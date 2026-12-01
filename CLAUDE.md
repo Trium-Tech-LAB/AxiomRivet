@@ -126,7 +126,7 @@ pnpm dev          # local Supabase (supabase start) + application on http://loca
 pnpm check        # biome check + tsc --noEmit
 pnpm test         # vitest (unit tests, and database tests against local Supabase)
 pnpm e2e          # playwright, starts `pnpm dev` if no server is running
-pnpm eval         # evaluation on the reference set, see evals/README.md (from step 5)
+pnpm eval         # evaluation bench; fictional set by default, see evals/README.md
 pnpm format       # biome check --write
 ```
 
