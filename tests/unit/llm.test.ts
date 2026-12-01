@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findBannedWords } from "@/i18n/banned-words";
 import {
   AnthropicModel,
   anthropicClientOptions,
@@ -8,6 +9,8 @@ import {
   LlmError,
   type MessagesClient,
   NoProviderError,
+  OPENAI_SCHEMA_INSTRUCTION,
+  OpenAiCompatibleModel,
   OUTPUT_LIMITS,
   SimulatedModel,
 } from "@/lib/llm";
@@ -116,6 +119,7 @@ describe("getAssessmentModel", () => {
   afterEach(() => vi.unstubAllEnvs());
   const env = (values: Record<string, string>) => {
     for (const name of [
+      "LLM_API",
       "LLM_PROVIDER",
       "ANTHROPIC_API_KEY",
       "LLM_MODEL",
@@ -180,6 +184,7 @@ describe("anthropicClientOptions", () => {
 
 describe("getAssessmentModel with a gateway", () => {
   afterEach(() => vi.unstubAllEnvs());
+  beforeEach(() => vi.stubEnv("LLM_API", ""));
 
   it("builds a Claude model behind the gateway", () => {
     vi.stubEnv("LLM_PROVIDER", "");
@@ -191,4 +196,193 @@ describe("getAssessmentModel with a gateway", () => {
     expect(chosen).toBeInstanceOf(AnthropicModel);
     expect(chosen.model).toBe("claude-haiku-5-5");
   });
+});
+
+const completion = (content: string | null, finish_reason = "stop") =>
+  new Response(JSON.stringify({ choices: [{ finish_reason, message: { content } }] }), {
+    status: 200,
+  });
+
+/** A fetch that plays `responses` in order (an Error is thrown) and records each request. */
+function fetchStub(
+  responses: (Response | Error)[],
+  requests: { url: string; init: RequestInit }[] = [],
+) {
+  const queue = [...responses];
+  const fn = async (url: unknown, init?: RequestInit) => {
+    requests.push({ url: String(url), init: init ?? {} });
+    const next = queue.shift();
+    if (!next) throw new Error("no response left");
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return fn as unknown as typeof fetch;
+}
+
+const waits: number[] = [];
+const openai = (
+  responses: (Response | Error)[],
+  requests?: { url: string; init: RequestInit }[],
+  base = "https://api.example/v1",
+) =>
+  new OpenAiCompatibleModel("m", base, "secret", fetchStub(responses, requests), async (ms) => {
+    waits.push(ms);
+  });
+
+describe("OpenAiCompatibleModel", () => {
+  afterEach(() => {
+    waits.length = 0;
+  });
+
+  it("returns the validated output of the first choice", async () => {
+    const result = await openai([completion(JSON.stringify(good))]).assess(prompt);
+    expect(result).toEqual(good);
+  });
+
+  it("sends the bearer token, the gateway headers, the model and the JSON mode", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    await openai([completion(JSON.stringify(good))], requests).assess(prompt);
+    const [request] = requests;
+    expect(request?.url).toBe("https://api.example/v1/chat/completions");
+    expect(request?.init.method).toBe("POST");
+    const headers = request?.init.headers as Record<string, string>;
+    expect(headers.authorization).toBe("Bearer secret");
+    expect(headers["user-agent"]).toBe("axiomrivet/0.1");
+    expect(headers["x-opencode-session"]).toMatch(/^[0-9a-f-]{36}$/);
+    const body = JSON.parse(String(request?.init.body));
+    expect(body).toMatchObject({
+      model: "m",
+      max_tokens: 16000,
+      response_format: { type: "json_object" },
+    });
+    expect(body.messages[0]).toMatchObject({ role: "system" });
+    expect(body.messages[0].content.startsWith("s")).toBe(true);
+    expect(body.messages[0].content).toContain("proposed_reply");
+    expect(body.messages[1]).toEqual({ role: "user", content: "u" });
+  });
+
+  it("adds no double slash when the base URL ends with one", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    await openai([completion(JSON.stringify(good))], requests, "https://api.example/v1/").assess(
+      prompt,
+    );
+    expect(requests[0]?.url).toBe("https://api.example/v1/chat/completions");
+  });
+
+  it("states no verdict word in its schema instruction", () => {
+    expect(findBannedWords(OPENAI_SCHEMA_INSTRUCTION)).toEqual([]);
+  });
+
+  it.each([
+    ["fenced JSON", completion(`\`\`\`json\n${JSON.stringify(good)}\n\`\`\``)],
+    ["text that is not JSON", completion("I cannot answer.")],
+    ["no content", completion(null)],
+    ["no choice", new Response(JSON.stringify({ choices: [] }))],
+    ["an unknown axis value", completion(JSON.stringify({ ...good, technical_merit: "perfect" }))],
+    [
+      `${OUTPUT_LIMITS.citations + 1} citations`,
+      completion(
+        JSON.stringify({
+          ...good,
+          citations: Array.from({ length: OUTPUT_LIMITS.citations + 1 }, () => good.citations[0]),
+        }),
+      ),
+    ],
+    [
+      `a ${OUTPUT_LIMITS.replyChars + 1}-character reply`,
+      completion(
+        JSON.stringify({ ...good, proposed_reply: "x".repeat(OUTPUT_LIMITS.replyChars + 1) }),
+      ),
+    ],
+    ["an output cut at the token cap", completion(JSON.stringify(good), "length")],
+    ["a content filter", completion(JSON.stringify(good), "content_filter")],
+    ["a 400", new Response("bad", { status: 400 })],
+    ["a 413", new Response("big", { status: 413 })],
+  ])("throws LlmError on %s", async (_name, response) => {
+    await expect(openai([response]).assess(prompt)).rejects.toBeInstanceOf(LlmError);
+  });
+
+  it.each([401, 403])("stops the run on a %i, without retry", async (status) => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const thrown = await openai([new Response("no", { status })], requests)
+      .assess(prompt)
+      .catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(LlmError);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("retries once after a 429, waiting one second", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const result = await openai(
+      [new Response("slow", { status: 429 }), completion(JSON.stringify(good))],
+      requests,
+    ).assess(prompt);
+    expect(result).toEqual(good);
+    expect(requests).toHaveLength(2);
+    expect(waits).toEqual([1000]);
+  });
+
+  it("retries a network error, then gives up after three attempts on 500", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const thrown = await openai(
+      [
+        new Error("offline"),
+        new Response("x", { status: 500 }),
+        new Response("x", { status: 500 }),
+      ],
+      requests,
+    )
+      .assess(prompt)
+      .catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(LlmError);
+    expect(requests).toHaveLength(3);
+    expect(waits).toEqual([1000, 3000]);
+  });
+
+  it("rethrows the network error itself when every attempt fails on it", async () => {
+    const error = new Error("offline");
+    const thrown = await openai([error, error, error])
+      .assess(prompt)
+      .catch((e: unknown) => e);
+    expect(thrown).toBe(error);
+  });
+});
+
+describe("getAssessmentModel with LLM_API=openai", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const env = (values: Record<string, string>) => {
+    for (const name of [
+      "LLM_API",
+      "LLM_PROVIDER",
+      "ANTHROPIC_API_KEY",
+      "LLM_MODEL",
+      "LLM_BASE_URL",
+      "LLM_API_KEY",
+    ])
+      vi.stubEnv(name, values[name] ?? "");
+  };
+  const all = {
+    LLM_API: "openai",
+    LLM_BASE_URL: "https://api.example/v1",
+    LLM_API_KEY: "k",
+    LLM_MODEL: "deepseek-v4.1-flash",
+  };
+
+  it("builds the OpenAI-compatible model with the id from the environment", () => {
+    env(all);
+    const chosen = getAssessmentModel();
+    expect(chosen).toBeInstanceOf(OpenAiCompatibleModel);
+    expect(chosen.model).toBe("deepseek-v4.1-flash");
+  });
+
+  it.each(["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"])(
+    "throws NoProviderError naming the variables when %s is missing",
+    (name) => {
+      env({ ...all, [name]: "" });
+      expect(() => getAssessmentModel()).toThrow(NoProviderError);
+      expect(() => getAssessmentModel()).toThrow(/LLM_BASE_URL.*LLM_API_KEY.*LLM_MODEL/);
+    },
+  );
 });
