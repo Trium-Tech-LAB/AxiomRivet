@@ -22,6 +22,7 @@ The domain is French construction practice. Use the English term in code and doc
 | specification (`specification`) | CCTP | Technical specification of a work package, part of the contract |
 | review sheet (`review_sheet`) | tableau de visa | Spreadsheet of the client's comments on submitted documents |
 | review cycle | cycle de visa | One round of submission, comments and replies |
+| BCF topic (`bcf`) | sujet BCF | An issue raised on a BIM model, exchanged as a BCF archive |
 | work package | lot | Contractual subdivision of the works |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
@@ -35,13 +36,17 @@ The domain is French construction practice. Use the English term in code and doc
 | Specification of the work package | PDF with native text, or Word `.docx` | Scanned PDF without a text layer, legacy `.doc` |
 | Review sheet | `.xlsx`, one row per comment, columns mapped by the user at import | Legacy `.xls`, merged cells on the comment column |
 | Annotated document | PDF with native annotations (text, note, commented highlight) | Annotations flattened into the page image |
+| BCF topics | BCF 2.1 archive (`.bcfzip` or `.bcf`), one topic per comment | Other BCF versions, with a message asking for a 2.1 export |
+
+The IFC model a BCF topic points to is not read: the model file name and the element identifiers
+are stored as plain references.
 
 Source documents are in French in v0 (see "Language" in `CLAUDE.md`).
 
 ## Output
 
-An `.xlsx` file: one row per comment, with the original comment, its location (sheet/cell or
-page), the cited specification reference (article, page when the source has pages, passage), the
+An `.xlsx` file: one row per comment, with the original comment, its location (sheet/cell,
+page, or BCF topic), the cited specification reference (article, page when the source has pages, passage), the
 two assessments, the
 proposed reply, and the human validation status. Rows that are not validated are marked as such
 in the export. Headers and labels use the interface locale active at export time.
@@ -50,7 +55,7 @@ in the export. Headers and labels use the interface locale active at export time
 
 1. **Create a project** and import the specification. The tool splits it into fragments (section,
    page, text).
-2. **Import the comments** (xlsx or annotated PDF). The tool displays the reconciliation: N
+2. **Import the comments** (xlsx, annotated PDF or BCF archive). The tool displays the reconciliation: N
    entries in the source, N comments extracted, list of unreadable items.
 3. **Run the assessment.** For each comment, the tool searches the relevant fragments and
    proposes: technical merit, contract status, cited references, reply.
@@ -81,12 +86,14 @@ The tool estimates no cost or schedule impact and never states that extra work i
 ## Minimal data model
 
 - `project` — name, owner.
-- `document` — project, type (`specification`, `review_sheet`, `annotated_pdf`), file name,
+- `document` — project, type (`specification`, `review_sheet`, `annotated_pdf`, `bcf`), file name,
   SHA-256 digest, storage path, import date.
 - `fragment` — document, section path, page (null for a `.docx` source, which has no stable
   pages), text, full-text vector.
-- `comment` — project, source document, anchor (sheet + cell, or page + coordinates), original
-  text, optional parent comment (sub-requests).
+- `comment` — project, source document, anchor (sheet + cell, page + coordinates, or BCF topic
+  identifier), original text, optional parent comment (sub-requests). For a BCF topic: status and
+  type as read, optional snapshot image, and the model file name and element identifiers it
+  points to, unresolved.
 - `assessment` — comment, the two axes, cited fragments with the exact passage, proposed reply,
   origin (`llm` or `human`), model and prompt version if `llm`, status (`proposed`, `validated`,
   `rejected`), author, date. **Insert-only**: the most recent row is authoritative.
@@ -123,12 +130,12 @@ If the thresholds are not met after step 9 of the plan: stop or change angle, do
   conditions (region, retention)? Otherwise, plan for a local model and re-evaluate quality.
 - **Real format of review sheets**: is column mapping enough, or are real sheets too heterogeneous?
 - **Share of scanned documents**: if it is high, the lack of OCR invalidates the measurement.
-- **BIM inputs**: does the partner receive comments as BCF topics, and does it hold the IFC model
-  they were made on? No evidence yet that French HVAC reviews work this way. If they do, the
-  candidates are, in order: BCF 2.1 import as a third comment source (same reconciliation); then
-  lookup of the IFC element a topic points to, properties only, knowing that MEP properties are
-  often missing or wrong in Revit exports. Checking model properties against requirements (IDS)
-  returns pass or fail, which invariant 1 forbids; a 3D viewer is not planned.
+- **BIM inputs**: BCF 2.1 import is in v0 on the maintainer's decision, but nothing shows yet that
+  French HVAC reviews arrive as BCF topics: measure how often it is used. The next candidate,
+  only after the stop criterion, is the lookup of the IFC element a topic points to, properties
+  only, knowing that MEP properties are often missing or wrong in Revit exports. Checking model
+  properties against requirements (IDS) returns pass or fail, which invariant 1 forbids; a 3D
+  viewer is not planned.
 - **Languages**: only French source documents are handled in v0. Supporting documents in another
   language means a per-project full-text configuration and a second evaluation; not before the
   stop criterion.

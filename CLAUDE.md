@@ -2,7 +2,7 @@
 
 Open-source tool for HVAC contractors and design offices. From the technical specification of a
 work package (French *CCTP*) and the comments sent back by the client (Excel review sheet,
-annotated PDFs), it produces a pre-filled response sheet, with sourced references to the
+annotated PDFs, BCF topics), it produces a pre-filled response sheet, with sourced references to the
 specification and a flag on requests that fall outside the contract. A human validates every line.
 
 - Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
@@ -47,7 +47,8 @@ Build nothing from this list, even if the reference report describes it or a tas
 for it. If a step appears to require it, stop and ask.
 
 Lean 4, Rust, Qdrant, Keycloak, Tauri, Temporal, Docling-Graph, autonomous agents, reading
-DWG/Revit/IFC drawings, OCR of scans, checker/approver workflow, multiple roles, management
+DWG/Revit/IFC drawings and models (BCF topics are imported, the IFC model they point to is not
+read), OCR of scans, checker/approver workflow, multiple roles, management
 dashboard, bitemporal history, ABAC, multi-tenancy, document-management connectors, Cloudflare
 deployment.
 

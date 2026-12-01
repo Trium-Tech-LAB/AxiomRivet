@@ -32,8 +32,9 @@ Steps 3 and 4 are independent and can run in parallel in two worktrees. So can s
 - Have the partner confirm: whether sending excerpts to an external LLM API is allowed, and the
   thresholds of the PRD's stop criterion.
 - Ask the partner, and two or three other HVAC design offices, how review comments really arrive:
-  share of Excel sheets, annotated PDFs, scans, and BCF topics on an IFC model. This decides
-  whether BCF import is worth building (see "BIM inputs" in the PRD).
+  share of Excel sheets, annotated PDFs, scans, and BCF topics on an IFC model. This tells
+  whether the BCF import is actually used and whether reading IFC is worth studying further (see
+  "BIM inputs" in the PRD).
 - Install Docker (required by `supabase start`).
 
 **Without a real corpus**, steps 1 to 8 can be built on fabricated documents (this is what
@@ -106,22 +107,32 @@ legacy `.doc` are refused cleanly.
 ## 4 — Comment import · Opus, fixtures by `implementer`
 
 ```text
-Implement the import of comments from two sources.
+Implement the import of comments from three sources.
 1. .xlsx review sheet: the user picks the sheet, then maps the columns (comment, reference of the
    reviewed document, item mark, author). One non-empty row = one comment, anchored on
    sheet + cell.
 2. Annotated PDF: one native annotation with text content = one comment, anchored on
    page + coordinates.
-In both cases, display the reconciliation required by invariant 5: number of entries in the
+3. BCF 2.1 archive (.bcfzip or .bcf): one topic = one comment, anchored on the topic identifier.
+   Its text is the title, the description, then the thread comments in date order with author
+   and date. Keep the topic status and type as read, the first snapshot image, and the model
+   file name and element identifiers of the viewpoint as plain references: the IFC model is not
+   read. Check the version file first: anything other than 2.1 is refused with a message asking
+   for a 2.1 export. The archive is untrusted input: reject entries whose path leaves the
+   archive, cap the uncompressed size and the number of entries, resolve no external entity in
+   the XML, accept a snapshot only if it really is a PNG or JPEG. Use a zip and an XML library
+   only, no BIM toolkit.
+In all three cases, display the reconciliation required by invariant 5: number of entries in the
 source, number of comments created, list of skipped entries with the reason (empty, unreadable,
-merged cell, annotation without text). No entry disappears without a trace.
+merged cell, annotation without text, topic without text). No entry disappears without a trace.
 Delegate to the `implementer` subagent the fixtures (an xlsx of 12 rows including 2 empty and
-1 merged, a PDF with 5 annotations including 1 without text) and the tests checking the exact
-counts.
+1 merged, a PDF with 5 annotations including 1 without text, a BCF 2.1 archive of 6 topics
+including 1 without text and 1 without viewpoint, a BCF 3.0 archive, an archive with a
+path-traversal entry) and the tests checking the exact counts and the refusals.
 ```
 
 **Done when**: on the fixtures, the displayed counts are exact and the skipped entries are listed
-with their reason.
+with their reason; the BCF 3.0 archive and the path-traversal archive are refused cleanly.
 
 ## 5 — Evaluation bench · designed by `expert`, implemented by `implementer`
 
@@ -179,7 +190,8 @@ for direction and ui-styling for the shadcn/ui implementation. Three zones: list
 a status filter; source in the centre (PDF displayed at the right page, or fragment text under
 its section path for a .docx source, cited passage highlighted in both cases); proposal on the right, editable, with three actions: validate, correct then
 validate, reject. Each action inserts a new `assessment` row of origin `human`. Full keyboard
-navigation (next, previous, validate). `undetermined` proposals are visually distinct without
+navigation (next, previous, validate). A comment that comes from a BCF topic shows its snapshot
+and its status as read next to its text. `undetermined` proposals are visually distinct without
 relying on colour alone. Little text, one obvious primary action. Every string comes from the
 catalogs; check the layout in French, whose labels are longer.
 Delegate to the `implementer` subagent a Playwright test of the full journey on the fixtures,
