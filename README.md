@@ -39,6 +39,16 @@ LLM_MODEL=<model id>
 LLM_EFFORT=medium      # low | medium | high
 ```
 
+An Anthropic-compatible gateway can stand in for the direct API, for example OpenCode Go, which
+serves Claude models: set its base URL and key instead of `ANTHROPIC_API_KEY` (the key is sent as
+a bearer token). The gateway then receives the same excerpts; check its retention terms first.
+
+```bash
+LLM_BASE_URL=https://opencode.ai/inference/go/anthropic
+LLM_API_KEY=...
+LLM_MODEL=claude-haiku-5-5
+```
+
 Without them the assessment does not run: the review screen shows an alert, and `pnpm eval`
 without a proposals file exits with code 2. For a demonstration or a test, `LLM_PROVIDER=simulated`
 selects a deterministic stand-in; its proposals measure the pipeline, they are not assessments.

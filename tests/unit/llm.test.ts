@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AnthropicModel,
+  anthropicClientOptions,
   getAssessmentModel,
   type LlmAssessment,
   LlmError,
@@ -114,7 +115,14 @@ describe("AnthropicModel", () => {
 describe("getAssessmentModel", () => {
   afterEach(() => vi.unstubAllEnvs());
   const env = (values: Record<string, string>) => {
-    for (const name of ["LLM_PROVIDER", "ANTHROPIC_API_KEY", "LLM_MODEL", "LLM_EFFORT"])
+    for (const name of [
+      "LLM_PROVIDER",
+      "ANTHROPIC_API_KEY",
+      "LLM_MODEL",
+      "LLM_EFFORT",
+      "LLM_BASE_URL",
+      "LLM_API_KEY",
+    ])
       vi.stubEnv(name, values[name] ?? "");
   };
 
@@ -138,5 +146,49 @@ describe("getAssessmentModel", () => {
     const chosen = getAssessmentModel();
     expect(chosen).toBeInstanceOf(AnthropicModel);
     expect(chosen.model).toBe("my-model-id");
+  });
+});
+
+describe("anthropicClientOptions", () => {
+  it("uses the Anthropic API key directly", () => {
+    const options = anthropicClientOptions({ ANTHROPIC_API_KEY: "direct-key" });
+    expect(options?.apiKey).toBe("direct-key");
+    expect(options?.baseURL).toBeUndefined();
+    expect(options?.maxRetries).toBe(2);
+  });
+
+  it("sends a gateway key as a bearer token, never as an Anthropic key", () => {
+    const options = anthropicClientOptions({
+      LLM_BASE_URL: "https://gateway.example/anthropic",
+      LLM_API_KEY: "gateway-key",
+      ANTHROPIC_API_KEY: "direct-key",
+    });
+    expect(options?.baseURL).toBe("https://gateway.example/anthropic");
+    expect(options?.authToken).toBe("gateway-key");
+    expect(options?.apiKey).toBeNull();
+    const headers = options?.defaultHeaders as Record<string, string>;
+    expect(headers["x-opencode-session"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(headers["user-agent"]).toBe("axiomrivet/0.1");
+  });
+
+  it("needs both the gateway URL and its key", () => {
+    expect(anthropicClientOptions({ LLM_BASE_URL: "https://gateway.example" })).toBeNull();
+    expect(anthropicClientOptions({ LLM_API_KEY: "gateway-key" })).toBeNull();
+    expect(anthropicClientOptions({})).toBeNull();
+  });
+});
+
+describe("getAssessmentModel with a gateway", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("builds a Claude model behind the gateway", () => {
+    vi.stubEnv("LLM_PROVIDER", "");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("LLM_BASE_URL", "https://gateway.example/anthropic");
+    vi.stubEnv("LLM_API_KEY", "gateway-key");
+    vi.stubEnv("LLM_MODEL", "claude-haiku-5-5");
+    const chosen = getAssessmentModel();
+    expect(chosen).toBeInstanceOf(AnthropicModel);
+    expect(chosen.model).toBe("claude-haiku-5-5");
   });
 });

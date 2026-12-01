@@ -1,7 +1,9 @@
 // The only LLM call site of the project (CLAUDE.md, deviation 3): one bounded call per comment,
 // no tool, structured output validated by Zod. Model, effort and key come from the environment.
+
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import Anthropic from "@anthropic-ai/sdk";
+import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
@@ -131,7 +133,8 @@ export class SimulatedModel implements AssessmentModel {
 
 /** Loads .env.local once if present, so the key can live there as documented. */
 function loadLocalEnv() {
-  if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+  // Tests set their environment explicitly and never read the developer's keys.
+  if (!process.env.VITEST && existsSync(".env.local")) process.loadEnvFile(".env.local");
 }
 
 /** No provider is configured: the run stops instead of silently answering with a stand-in. */
@@ -141,22 +144,41 @@ export class NoProviderError extends Error {}
  * LLM_PROVIDER=simulated gives the deterministic stand-in (demos, tests). Otherwise the key and
  * the model id are both required: the model never comes from code.
  */
+/** One session id per server process, sent to a gateway that asks for one (OpenCode Go). */
+const GATEWAY_SESSION = randomUUID();
+
+/**
+ * Client options from the environment: the Anthropic API with ANTHROPIC_API_KEY, or an
+ * Anthropic-compatible gateway with LLM_BASE_URL and LLM_API_KEY (sent as a bearer token).
+ * maxRetries bounds the calls per comment: one call plus at most two retries on transient errors.
+ */
+export function anthropicClientOptions(env: NodeJS.ProcessEnv): ClientOptions | null {
+  const common = { maxRetries: 2, timeout: 5 * 60_000 };
+  if (env.LLM_BASE_URL && env.LLM_API_KEY)
+    return {
+      ...common,
+      baseURL: env.LLM_BASE_URL,
+      apiKey: null,
+      authToken: env.LLM_API_KEY,
+      defaultHeaders: { "user-agent": "axiomrivet/0.1", "x-opencode-session": GATEWAY_SESSION },
+    };
+  if (env.ANTHROPIC_API_KEY) return { ...common, apiKey: env.ANTHROPIC_API_KEY };
+  return null;
+}
+
 export function getAssessmentModel(): AssessmentModel {
   loadLocalEnv();
   if (process.env.LLM_PROVIDER === "simulated") return new SimulatedModel();
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const options = anthropicClientOptions(process.env);
   const model = process.env.LLM_MODEL;
-  if (!apiKey || !model)
+  if (!options || !model)
     throw new NoProviderError(
-      "No LLM provider: set ANTHROPIC_API_KEY and LLM_MODEL, or LLM_PROVIDER=simulated",
+      "No LLM provider: set ANTHROPIC_API_KEY (or LLM_BASE_URL and LLM_API_KEY for a gateway) with LLM_MODEL, or LLM_PROVIDER=simulated",
     );
   const effort = process.env.LLM_EFFORT;
-  // maxRetries bounds the number of calls per comment: one call plus at most two retries on
-  // transient errors (429, 5xx, network).
-  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 5 * 60_000 });
   return new AnthropicModel(
     model,
     effort === "low" || effort === "high" ? effort : "medium",
-    client,
+    new Anthropic(options),
   );
 }
