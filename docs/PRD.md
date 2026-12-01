@@ -106,6 +106,12 @@ Everything in the exclusion list of `CLAUDE.md`. In particular: no calculation c
 velocities, pressure drops), no drawing reading, no impact analysis, nothing sent to the client.
 These topics are in the reference report and will only be reopened after the stop criterion below.
 
+**Required in the next version (maintainer decision):** reading the drawings and OCR. v0 still
+builds neither. A trial on real annotated drawings left most comments without support: callouts
+are a few words whose meaning lies in the drawing they point at, the drawing labels are vector
+graphics rather than text, and the comment text alone cannot be matched to the specification.
+The next version must read the drawing around each annotation, OCR included, before assessing it.
+
 ## Stop criterion
 
 Measured on a real, closed project supplied by a partner, with a reference set annotated by a
