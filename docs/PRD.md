@@ -114,24 +114,31 @@ and flags; none attests anything (invariant 1), and the human decides.
    drawing labels are vector graphics rather than text, and the comment text alone cannot be
    matched to the specification. The next version must read the drawing around each annotation
    before assessing it.
-2. **Tracking whether a remark is addressed at the next revision.** For each remark on revision
-   N, compare the zone it points at (the target of its callout line, else the callout itself)
-   with the same zone at revision N+1, show both extracts side by side, and list the unchanged
-   zones first. The output is evidence for the reviewer, never a statement that the remark is
-   closed. Feasibility measured on a real sample (54 remarks, 15 revision pairs, page renders
-   compared without any LLM): the zone a remark points at changed about twice as often as a
-   random zone of the same page (72 % against 45 % at the lowest threshold, 19 % against 9 % at
-   the highest). A real signal, not a proof: drawings change in many places between revisions.
-   To improve it: register the two revisions before comparing, and use revision clouds and the
-   title block's revision notes.
+2. **Tracking whether a remark is addressed at the next revision.** Built on direct signals:
+   - the thread of a remark across returns: a remark raised again in the next return is the
+     clearest sign it was not addressed (9 of 55 remarks on a real sample);
+   - the contractor's written reply to each remark (reply sheet), imported as a source: without
+     it, a remark refused with a justification cannot be told from a forgotten one;
+   - the review code of each return (for example code 2 or 3), followed from revision to revision.
+
+   Comparing the zone a remark points at between revision N and N+1 (page renders, or the objects
+   placed on the drawing) is supporting evidence only, shown to the reviewer side by side. On the
+   same sample it located change about twice as often as at random points, but it did not tell an
+   addressed remark from one raised again: a zone changes when the fix does not satisfy the
+   client, and stays unchanged when the remark is answered in writing or fixed elsewhere. The
+   output is evidence for the reviewer, never a statement that the remark is closed. Measuring it
+   needs a reference set where a practitioner marks each remark as addressed or not.
 3. **Identifying equipment and its characteristics, and flagging gaps with the contract.**
    Read the equipment and its characteristics in datasheets, technical notes and drawings, and
    flag where they differ from a requirement of the contract documents, citing both sides. No
    calculation check (flow rates, pressure drops), which stays out of scope. Feasibility on the
-   same sample: no equipment tag is readable in the text layer of the drawings (OCR needed), and
-   the tags of datasheets and notes are almost never written in the contract documents, so
-   pairing an item with its requirement needs reading for meaning, not tag matching. Its accuracy
-   must be measured with a practitioner before it is shown.
+   same sample: no equipment tag is readable in the text layer of the drawings, so identifying
+   equipment on drawings goes through OCR. Rectangle annotations carrying tag-like codes were
+   found on some returns only, apparently added by the client's review tool: not a source to rely
+   on. The tags of datasheets and notes are almost never written in the contract documents, so
+   pairing an item with its requirement needs reading for meaning, not tag matching. Part of the
+   contract documents that describe equipment is in English, which v0 does not read. Accuracy
+   must be measured with a practitioner before anything is shown.
 
 ## Stop criterion
 
