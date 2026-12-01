@@ -85,8 +85,8 @@ Denominator: annotated rows, end to end (a missed comment counts as wrong).
 "Displayed as valid" is every `citation` row of the `current_assessment` rows, whatever the axes.
 - *3a, mechanical, every comment*: the fragment is in the project and belongs to a specification;
   `fragment.text.includes(passage)` byte-exact; `norm(passage)` has at least 20 characters. The
-  database trigger accepts any non-blank substring, so a one-word citation passes today; step 6
-  should enforce the same floor.
+  database trigger accepts any non-blank substring; the server check of step 6
+  (`src/lib/assessment/verify.ts`) enforces the same 20-character floor before storing.
 - *3b, judged, annotated comments*: citations outside the acceptable sections (all of them for a
   `no_reference` row) go to `<set>.citations.xlsx`, next to the reference file. The practitioner
   sets `judgement` to `on_topic` or `wrong`, answering one question: does the passage deal with
@@ -117,10 +117,11 @@ database (nothing can delete one).
 3. Assess every comment, then read back under RLS (no service role).
 4. Score with the pure `score(reference, observed, judgements)` of `evals/lib/score.ts`.
 
-Until step 6 exists, and permanently for the fictional set, `<set>.proposals.json` is replayed
-through `record_assessment` (origin `llm`, model `replay`, prompt version `replay`). Replay is
-refused when any source path is outside `tests/fixtures/`. A real set without a proposals file
-stops with exit code 2: the live assessment is not wired yet (step 6).
+For the fictional set, `<set>.proposals.json` is replayed through `record_assessment` (origin
+`llm`, model `replay`, prompt version `replay`). Replay is refused when any source path is
+outside `tests/fixtures/`. A set without a proposals file is assessed live with
+`assessProject` and the model configured in the environment (`src/lib/llm.ts`); without an API
+key that is the simulated model, and the header says "NOT EVIDENCE".
 
 Proposals file: `{"proposals": [{"id", "technical_merit", "contract_status", "proposed_reply",
 "undetermined_reason", "citations": [{"file", "passage"}]}]}`, `id` being a reference row id and
@@ -139,7 +140,7 @@ never comment or passage text, so it can be pasted into `docs/MEASUREMENT-v0.md`
 |---|---|
 | 0 | measured; thresholds are information |
 | 1 | measured, and 3a is above 0 |
-| 2 | cannot measure (missing file, Supabase down, unresolved passage, ambiguous match, replay refused, live assessment not wired); names the input, prints no number |
+| 2 | cannot measure (missing file, Supabase down, unresolved passage, ambiguous match, replay refused); names the input, prints no number |
 
 Regression on the real set is compared by hand: a hard gate on a non-deterministic LLM would be
 flaky.
