@@ -17,6 +17,7 @@ import {
 import ExcelJS from "exceljs";
 import { type Zippable, strToU8, unzipSync, zipSync, zlibSync } from "fflate";
 import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts, rgb } from "pdf-lib";
+import { writeCitations, writeReference } from "../../evals/lib/reference.ts";
 import {
   ANNOTATED_PDF,
   BCF_IFC_PROJECT,
@@ -30,6 +31,10 @@ import {
   CCTP_PLAIN_DOCX,
   CCTP_PLAIN_PDF,
   CCTP_STYLES_DOCX,
+  EVAL_CITATIONS,
+  EVAL_PROPOSALS,
+  EVAL_REFERENCE,
+  EVAL_SET,
   FIXED_ISO_DATE,
   LEGACY_DOC,
   VISA_XLSX,
@@ -448,6 +453,17 @@ function genBcf(): void {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Evaluation bench: fictional reference set and the empty annotation template
+// ---------------------------------------------------------------------------------------------
+
+async function genEval(): Promise<void> {
+  write(EVAL_SET.reference, normalizeZip(await writeReference(EVAL_REFERENCE)));
+  write(EVAL_SET.proposals, strToU8(`${JSON.stringify(EVAL_PROPOSALS, null, 2)}\n`));
+  write(EVAL_SET.citations, normalizeZip(await writeCitations(EVAL_CITATIONS)));
+  // The template comes from the same writer, with no row.
+  const template = normalizeZip(await writeReference({ sources: [], comments: [], timing: [] }));
+  writeFileSync(join(import.meta.dirname, "../../evals/reference-template.xlsx"), template);
+}
 
 await genCctpNumbered();
 await genCctpPlainPdf();
@@ -459,4 +475,5 @@ await genCctpPlainDocx();
 genLegacyDoc();
 await genVisaXlsx();
 genBcf();
+await genEval();
 console.log(`fixtures written to ${OUT_DIR}`);

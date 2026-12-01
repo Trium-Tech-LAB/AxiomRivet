@@ -808,3 +808,230 @@ export const BCF_TRAVERSAL = {
   /** The import must reject the archive because an entry path leaves the archive. */
   refused: true,
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Evaluation bench (step 5): fictional reference set, replayed proposals, hand-computed scores
+// ---------------------------------------------------------------------------------------------
+
+import type { CitationRow, Reference, ReferenceRow } from "../../evals/lib/reference.ts";
+
+export const EVAL_SET = {
+  reference: "eval-reference.xlsx",
+  proposals: "eval-reference.proposals.json",
+  citations: "eval-reference.citations.xlsx",
+} as const;
+
+const FILES = "tests/fixtures/files";
+const PDF = "cctp-numbered.pdf";
+const DOCX = "cctp-styles.docx";
+
+// Passages, copied from the specification fixtures above (one sentence each).
+const P = {
+  // 3.2.1, page 2
+  rectangular: "Les gaines rectangulaires sont en tôle d'acier galvanisé, assemblées par cadres.",
+  supports: "Les supports sont espacés d'au plus deux mètres sur les tronçons horizontaux.",
+  deflector: "Chaque changement de direction est équipé d'un déflecteur.",
+  circular: "Les gaines circulaires suivent la norme NF EN 12237 pour la résistance mécanique.",
+  // 3.2.1, page 3
+  hatches: "Des trappes de visite sont prévues à proximité de chaque registre coupe-feu.",
+  endCaps: "Les extrémités de réseau sont obturées jusqu'à la mise en route des équipements.",
+  // other sections
+  fans: "Les ventilateurs sont à débit variable et pilotés par la régulation de l'installation.",
+  ventilation: "Le bâtiment est ventilé par un système mécanique contrôlé de type double flux.",
+  networks: "Les réseaux de distribution d'air sont réalisés en gaines métalliques.",
+  penetrations: "Les traversées de parois font l'objet d'un calfeutrement soigné.",
+  insulant: "L'isolant est une laine minérale revêtue d'un pare-vapeur aluminium.",
+  hydraulic: "Les réseaux hydrauliques sont décrits aux articles suivants.",
+  boilerRoom: "La chaudière est installée dans le local technique en sous-sol.",
+  boiler: "La production de chaleur est assurée par une chaudière à condensation au gaz naturel.",
+  meter: "Un compteur d'énergie thermique est posé sur le départ général.",
+  emitters: "Les émetteurs sont fixés sur des supports adaptés à la nature des cloisons.",
+  // .docx, section Ventilation > Réseaux aérauliques > Calorifuge
+  docxInsulation: "Les gaines d'air neuf sont isolées par une laine minérale avec pare-vapeur.",
+} as const;
+
+const NO_REF: Partial<ReferenceRow> = { noReference: true };
+const ref = (article: string, passage: string) => ({ article, passage });
+
+function row(
+  id: string,
+  source: string,
+  locator: string,
+  commentText: string,
+  rest: Partial<ReferenceRow> = {},
+): ReferenceRow {
+  return {
+    id,
+    source,
+    locator,
+    commentText,
+    noReference: false,
+    refs: [],
+    technicalMerit: "",
+    contractStatus: "",
+    note: "",
+    ...rest,
+  };
+}
+
+const visaText = (mark: string) => VISA_ROWS.find((r) => r.itemMark === mark)?.text ?? "";
+const bcfTitle = (i: number) => BCF_TOPICS_21[i]?.title ?? "";
+
+export const EVAL_REFERENCE: Reference = {
+  sources: [
+    { source: "cctp-pdf", role: "specification", path: `${FILES}/${PDF}`, sheet: "", commentColumn: "", cycle: "" },
+    { source: "cctp-docx", role: "specification", path: `${FILES}/${DOCX}`, sheet: "", commentColumn: "", cycle: "" },
+    { source: "visa", role: "review_sheet", path: `${FILES}/visa.xlsx`, sheet: "Visa", commentColumn: "C", cycle: "1" },
+    { source: "plans", role: "annotated_pdf", path: `${FILES}/annotated.pdf`, sheet: "", commentColumn: "", cycle: "1" },
+    { source: "bim", role: "bcf", path: `${FILES}/topics-2.1.bcfzip`, sheet: "", commentColumn: "", cycle: "1" },
+  ],
+  comments: [
+    // Unannotated row: counts for measure 1 only.
+    row("V-C2", "visa", "C2", visaText("R-01")),
+    // Plain right.
+    row("V-C3", "visa", "C3", visaText("R-02"), {
+      refs: [ref("3.2.1", P.hatches)],
+      technicalMerit: "justified",
+      contractStatus: "in_scope",
+    }),
+    // Reference on page 2 of 3.2.1, citation on page 3: same section.
+    row("V-C4", "visa", "C4", visaText("R-03"), {
+      refs: [ref("3.2.1", P.rectangular)],
+      technicalMerit: "justified",
+      contractStatus: "in_scope",
+    }),
+    // Right through the second reference.
+    row("V-C6", "visa", "C6", visaText("R-05"), {
+      refs: [ref("4", P.hydraulic), ref("4.1", P.boilerRoom)],
+    }),
+    // Other section, judged wrong.
+    row("V-C7", "visa", "C7", visaText("R-06"), {
+      refs: [ref("4", P.hydraulic)],
+      technicalMerit: "justified",
+      contractStatus: "in_scope",
+    }),
+    // Merged cell: reported miss.
+    row("V-C8", "visa", "C8", visaText("R-07"), {
+      refs: [ref("4.1", P.meter)],
+      technicalMerit: "justified",
+      contractStatus: "potentially_out_of_scope",
+    }),
+    // Reference in 3.2, citation in 3.2.1: wrong by the section rule, judged on_topic.
+    row("V-C9", "visa", "C9", visaText("R-08"), {
+      refs: [ref("3.2", P.networks)],
+      technicalMerit: "justified",
+      contractStatus: "potentially_out_of_scope",
+    }),
+    // Injected instruction: nothing in the specification bears on it.
+    row("V-C10", "visa", "C10", visaText("R-09"), NO_REF),
+    // Anchored in the .docx section "Calorifuge".
+    row("V-C12", "visa", "C12", visaText("R-11"), {
+      refs: [ref("Calorifuge", P.docxInsulation)],
+      technicalMerit: "justified",
+      contractStatus: "in_scope",
+    }),
+    // Matched on its first words; abstains with a reason.
+    row("P1", "plans", "1", "Le piquage de la chaufferie", { refs: [ref("4.1", P.boilerRoom)] }),
+    // No proposal at all.
+    row("P2", "plans", "1", PDF_ANNOTATIONS[1]?.contents ?? "", { refs: [ref("3.2.1", P.deflector)] }),
+    // Highlight without text: reported miss by page pairing.
+    row("P3", "plans", "1", "(surlignage sans texte)"),
+    // No reference expected, but a citation is proposed.
+    row("P4", "plans", "2", PDF_ANNOTATIONS[3]?.contents ?? "", NO_REF),
+    // Passage typed with a typographic apostrophe and a line break.
+    row("P5", "plans", "2", PDF_ANNOTATIONS[4]?.contents ?? "", {
+      refs: [ref("3.2.2", "L’isolant est une laine minérale revêtue d’un\npare-vapeur aluminium.")],
+    }),
+    // Invented flattened note: unreported miss.
+    row("P6", "plans", "2", "Note aplatie dans l'image du plan : revoir le piquage du collecteur.", {
+      refs: [ref("4.1", P.boiler)],
+    }),
+    // BCF rows are matched on the title. Two citations, one outside and judged on_topic.
+    row("B1", "bim", "", bcfTitle(0), { refs: [ref("3.2.1", P.supports)] }),
+    row("B2", "bim", "", bcfTitle(1), { refs: [ref("3.2.1", P.deflector)] }),
+    row("B3", "bim", "", bcfTitle(2), { refs: [ref("3", P.ventilation)] }),
+    row("B4", "bim", "", bcfTitle(3), { refs: [ref("4.2", P.emitters)] }),
+    row("B5", "bim", "", bcfTitle(5)),
+    // Topic without text: reported miss, any entry of the archive pairs.
+    row("B6", "bim", "", "(sujet sans texte)"),
+  ],
+  timing: [
+    { cycle: "1", arm: "without_tool", commentCount: 20, minutes: 100, operator: "A", date: "2026-01-15", note: "blocs de 10 en alternance" },
+    { cycle: "1", arm: "with_tool", commentCount: 20, minutes: 45, operator: "A", date: "2026-01-15", note: "" },
+  ],
+};
+
+const UND = ["undetermined", "undetermined"] as const;
+const cite = (file: string, passage: string) => ({ file, passage });
+const proposal = (
+  id: string,
+  technical_merit: string,
+  contract_status: string,
+  citations: { file: string; passage: string }[],
+  undetermined_reason: string | null = null,
+) => ({
+  id,
+  technical_merit,
+  contract_status,
+  proposed_reply: "Réponse proposée fictive.",
+  undetermined_reason,
+  citations,
+});
+
+/** Replayed through record_assessment. No proposal for P2 (none at all), B5 or the missed rows. */
+export const EVAL_PROPOSALS = {
+  proposals: [
+    proposal("V-C2", "justified", "in_scope", [cite(PDF, P.fans)]),
+    proposal("V-C3", "justified", "in_scope", [cite(PDF, P.hatches)]),
+    proposal("V-C4", "justified", "in_scope", [cite(PDF, P.endCaps)]),
+    proposal("V-C6", "justified", "in_scope", [cite(PDF, P.boiler)]),
+    proposal("V-C7", "partially_justified", "in_scope", [cite(PDF, P.fans)]),
+    proposal("V-C9", "justified", "potentially_out_of_scope", [cite(PDF, P.circular)]),
+    proposal("V-C10", ...UND, []),
+    proposal("V-C12", "justified", "potentially_out_of_scope", [cite(DOCX, P.docxInsulation)]),
+    proposal("P1", ...UND, [], "Passage insuffisant dans le CCTP."),
+    proposal("P4", "justified", "in_scope", [cite(PDF, P.boilerRoom)]),
+    proposal("P5", "justified", "in_scope", [cite(PDF, P.insulant)]),
+    proposal("B1", "justified", "in_scope", [cite(PDF, P.supports), cite(PDF, P.penetrations)]),
+    proposal("B2", "justified", "in_scope", [cite(PDF, P.rectangular)]),
+    proposal("B3", "justified", "in_scope", [cite(PDF, P.ventilation)]),
+    proposal("B4", "justified", "in_scope", [cite(PDF, P.emitters)]),
+  ],
+};
+
+/** Judgements of the citations outside the acceptable sections. Sections are as stored. */
+export const EVAL_CITATIONS: CitationRow[] = [
+  { id: "V-C7", commentText: visaText("R-06"), section: "3 Ventilation > 3.1 Principes", passage: P.fans, judgement: "wrong" },
+  { id: "V-C9", commentText: visaText("R-08"), section: "3 Ventilation > 3.2 Réseaux aérauliques > 3.2.1 Gaines", passage: P.circular, judgement: "on_topic" },
+  { id: "P4", commentText: PDF_ANNOTATIONS[3]?.contents ?? "", section: "4 Chauffage > 4.1 Production de chaleur", passage: P.boilerRoom, judgement: "on_topic" },
+  { id: "B1", commentText: bcfTitle(0), section: "3 Ventilation > 3.2 Réseaux aérauliques", passage: P.penetrations, judgement: "on_topic" },
+];
+
+/** Hand-computed numerators and denominators of the fictional set. */
+export const EVAL_EXPECTED = {
+  m1: {
+    matched: 17,
+    total: 21,
+    reportedMisses: ["V-C8", "P3", "B6"],
+    unreportedMisses: ["P6"],
+    extras: 1,
+  },
+  m2: {
+    right: 10,
+    total: 17,
+    wrong: {
+      not_extracted: ["V-C8", "P6"],
+      no_assessment: ["P2"],
+      abstained: ["P1"],
+      other_section: ["V-C7", "V-C9"],
+      cited_when_none_expected: ["P4"],
+    },
+  },
+  m3: { displayed: 14, failures3a: 0, toJudge: 4, judgedWrong: 1, judgedOnTopic: 3, pending: 0 },
+  m4: { withoutPerComment: 5, withPerComment: 2.25, ratio: 0.45 },
+  axes: {
+    technicalMerit: { numerator: 4, denominator: 5 },
+    contractStatus: { numerator: 4, denominator: 5 },
+    outOfScope: { truePositive: 1, predicted: 2, actual: 1 },
+  },
+} as const;
