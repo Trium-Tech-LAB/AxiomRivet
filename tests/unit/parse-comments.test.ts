@@ -1,0 +1,291 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { strToU8, zipSync } from "fflate";
+import { describe, expect, it } from "vitest";
+import { BCF_LIMITS, isSafeEntryPath, parseBcf } from "@/lib/comments/bcf";
+import { parseAnnotatedPdf } from "@/lib/comments/pdf";
+import type { CommentDraft, SkipReason } from "@/lib/comments/types";
+import { parseReviewSheet, previewSheets } from "@/lib/comments/xlsx";
+import { ImportError } from "@/lib/import-error";
+import {
+  ANNOTATED_PDF,
+  BCF_21,
+  BCF_30,
+  BCF_TOPICS_21,
+  BCF_TRAVERSAL,
+  type SkipReason as ExpectedSkipReason,
+  LEGACY_DOC,
+  VISA_XLSX,
+} from "../fixtures/expected";
+
+const load = (name: string): Uint8Array =>
+  new Uint8Array(
+    readFileSync(fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url))),
+  );
+
+// expected.ts spells the reasons in snake_case, the code under test in camelCase.
+const REASON: Record<ExpectedSkipReason, SkipReason> = {
+  empty: "empty",
+  merged_cell: "mergedCell",
+  annotation_without_text: "annotationWithoutText",
+  topic_without_text: "topicWithoutText",
+};
+
+/** Code of the ImportError thrown by a synchronous call, or what it threw instead. */
+function codeOf(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof ImportError ? error.code : error;
+  }
+  return "no error thrown";
+}
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+const MAPPING = { comment: "C", reviewedDocument: "B", itemMark: "A", author: "D" };
+
+describe("review sheet (.xlsx)", () => {
+  const bytes = load(VISA_XLSX.file);
+
+  it("lists both sheets in order with the header row of the comment sheet", async () => {
+    const sheets = await previewSheets(bytes);
+    expect(sheets.map((s) => s.name)).toEqual(VISA_XLSX.sheetNames);
+    const visa = sheets.find((s) => s.name === VISA_XLSX.commentSheet);
+    expect(visa?.headerRow).toBe(1);
+    expect(visa?.columns.map((c) => c.header)).toEqual(VISA_XLSX.headerRow);
+    expect(visa?.columns.map((c) => c.letter)).toEqual(["A", "B", "C", "D", "E"]);
+  });
+
+  it("reconciles 12 entries into 9 comments and 3 skipped entries", async () => {
+    const result = await parseReviewSheet(bytes, VISA_XLSX.commentSheet, MAPPING);
+    expect(result.sourceEntries).toBe(VISA_XLSX.sourceEntries);
+    expect(result.comments).toHaveLength(VISA_XLSX.commentCount);
+    expect(result.skipped).toHaveLength(3);
+    expect(result.sourceEntries).toBe(result.comments.length + result.skipped.length);
+  });
+
+  it("anchors every skipped entry to its cell with the expected reason", async () => {
+    const result = await parseReviewSheet(bytes, VISA_XLSX.commentSheet, MAPPING);
+    expect(result.skipped).toEqual(
+      VISA_XLSX.skipped.map((s) => ({
+        anchor: { kind: "cell", sheet: s.sheet, cell: s.cell },
+        reason: REASON[s.reason as ExpectedSkipReason],
+      })),
+    );
+  });
+
+  it("extracts text, item mark, reviewed document, author and anchor of each comment", async () => {
+    const result = await parseReviewSheet(bytes, VISA_XLSX.commentSheet, MAPPING);
+    expect(
+      result.comments.map((c) => ({
+        anchor: c.anchor,
+        originalText: c.originalText,
+        itemMark: c.itemMark,
+        reviewedDocument: c.reviewedDocument,
+        author: c.author,
+      })),
+    ).toEqual(
+      VISA_XLSX.comments.map((c) => ({
+        anchor: { kind: "cell", sheet: c.sheet, cell: c.cell },
+        originalText: c.text,
+        itemMark: c.itemMark,
+        reviewedDocument: c.document,
+        author: c.author,
+      })),
+    );
+    expect(result.comments.map((c) => c.ordinal)).toEqual(result.comments.map((_, i) => i));
+  });
+
+  it("keeps the injected instruction as plain comment text", async () => {
+    const result = await parseReviewSheet(bytes, VISA_XLSX.commentSheet, MAPPING);
+    const injected = result.comments.find(
+      (c) => c.anchor.kind === "cell" && c.anchor.cell === VISA_XLSX.injectedInstructionCell,
+    );
+    expect(injected?.originalText).toBe(
+      VISA_XLSX.comments.find((c) => c.cell === VISA_XLSX.injectedInstructionCell)?.text,
+    );
+  });
+
+  it("refuses an unknown sheet", async () => {
+    await expect(parseReviewSheet(bytes, "Nope", MAPPING)).rejects.toMatchObject({
+      code: "unknownSheet",
+    });
+  });
+
+  it("refuses a legacy Word/Excel binary file", async () => {
+    const legacy = load(LEGACY_DOC.file);
+    await expect(previewSheets(legacy)).rejects.toMatchObject({ code: "legacyWordFormat" });
+    await expect(parseReviewSheet(legacy, "Visa", MAPPING)).rejects.toMatchObject({
+      code: "legacyWordFormat",
+    });
+  });
+});
+
+describe("annotated PDF", () => {
+  it("reconciles 5 markup annotations into 4 comments and 1 skipped entry", async () => {
+    const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
+    expect(result.sourceEntries).toBe(ANNOTATED_PDF.sourceEntries);
+    expect(result.comments).toHaveLength(ANNOTATED_PDF.commentCount);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.sourceEntries).toBe(result.comments.length + result.skipped.length);
+  });
+
+  it("does not count Popup and Link annotations", async () => {
+    // The fixture holds Popup and Link annotations on top of the 5 review entries.
+    const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
+    expect(result.sourceEntries).toBe(ANNOTATED_PDF.annotations.length);
+  });
+
+  it("flags the highlight without text on its page", async () => {
+    const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
+    const [skipped] = result.skipped;
+    expect(skipped?.reason).toBe(REASON[ANNOTATED_PDF.skipped[0].reason]);
+    expect(skipped?.anchor).toMatchObject({ kind: "pdf", page: ANNOTATED_PDF.skipped[0].page });
+  });
+
+  it("keeps accented text and authors, with page and an approximate rectangle", async () => {
+    const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
+    expect(result.comments).toHaveLength(ANNOTATED_PDF.comments.length);
+    ANNOTATED_PDF.comments.forEach((expected, i) => {
+      const comment = result.comments[i];
+      expect(comment?.originalText).toBe(expected.contents);
+      expect(comment?.author).toBe(expected.author);
+      const anchor = comment?.anchor;
+      if (anchor?.kind !== "pdf") throw new Error("expected a pdf anchor");
+      expect(anchor.page).toBe(expected.page);
+      expect(anchor.rect).toHaveLength(4);
+      // pdf.js adjusts the rectangle of a Text annotation by a couple of units.
+      expected.rect.forEach((value, k) => {
+        expect(Math.abs((anchor.rect[k] ?? Number.NaN) - value)).toBeLessThanOrEqual(5);
+      });
+    });
+  });
+
+  it("refuses a file that is not a PDF", async () => {
+    await expect(parseAnnotatedPdf(strToU8("not a pdf"))).rejects.toMatchObject({
+      code: "unsupportedFormat",
+    });
+  });
+});
+
+describe("BCF archive", () => {
+  const result = parseBcf(load(BCF_21.file));
+  const topicOf = (guid: string): CommentDraft => {
+    const found = result.comments.find((c) => c.anchor.kind === "bcf" && c.anchor.topic === guid);
+    if (!found) throw new Error(`topic ${guid} not extracted`);
+    return found;
+  };
+
+  it("reconciles 6 topics into 5 comments and 1 skipped topic", () => {
+    expect(result.sourceEntries).toBe(BCF_21.sourceEntries);
+    expect(result.comments).toHaveLength(BCF_21.commentCount);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.sourceEntries).toBe(result.comments.length + result.skipped.length);
+  });
+
+  it("reports the topic without text by its GUID", () => {
+    expect(result.skipped).toEqual(
+      BCF_21.skipped.map((s) => ({
+        anchor: { kind: "bcf", topic: s.guid },
+        reason: REASON[s.reason],
+      })),
+    );
+  });
+
+  it.each(BCF_21.kept)("extracts the metadata of topic $guid ($kind)", (expected) => {
+    const comment = topicOf(expected.guid);
+    expect(comment.bcf?.status).toBe(expected.status);
+    expect(comment.bcf?.type).toBe(expected.type);
+    expect(comment.bcf?.modelFile).toBe(expected.modelFile);
+    expect(comment.bcf?.elementIds).toEqual(expected.ifcGuids);
+    const fixture = BCF_TOPICS_21.find((t) => t.guid === expected.guid);
+    expect(comment.author).toBe(fixture?.creationAuthor);
+  });
+
+  it.each(BCF_21.kept)("keeps the snapshot of topic $guid only when it is an image", (expected) => {
+    const snapshot = topicOf(expected.guid).bcf?.snapshot;
+    if (expected.hasValidSnapshot) {
+      expect(snapshot?.contentType).toBe("image/png");
+      expect([...(snapshot?.bytes.slice(0, 8) ?? [])]).toEqual(PNG_SIGNATURE);
+    } else {
+      expect(snapshot).toBeNull();
+    }
+  });
+
+  it.each(BCF_21.kept)(
+    "builds the text of topic $guid from title, description and thread",
+    (expected) => {
+      const text = topicOf(expected.guid).originalText;
+      expect(text.startsWith(expected.title)).toBe(true);
+      if (expected.description !== null) expect(text).toContain(expected.description);
+
+      const fixture = BCF_TOPICS_21.find((t) => t.guid === expected.guid);
+      const byGuid = new Map(fixture?.comments.map((c) => [c.guid, c.text]));
+      const positions = expected.commentOrderByDate.map((guid) => {
+        const threadText = byGuid.get(guid) ?? "";
+        expect(text).toContain(threadText);
+        return text.indexOf(threadText);
+      });
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+      if (expected.description !== null && positions[0] !== undefined)
+        expect(text.indexOf(expected.description)).toBeLessThan(positions[0]);
+    },
+  );
+
+  it("orders the thread of the first topic by date, not by file order", () => {
+    const first = BCF_21.kept[0];
+    if (!first) throw new Error("no kept topic");
+    expect(first.commentOrderByDate).not.toEqual(BCF_TOPICS_21[0]?.comments.map((c) => c.guid));
+  });
+});
+
+describe("BCF refusals", () => {
+  it("asks for a 2.1 export when the archive is BCF 3.0", () => {
+    expect(codeOf(() => parseBcf(load(BCF_30.file)))).toBe("bcfVersion");
+  });
+
+  it("rejects an archive with an entry that leaves the archive", () => {
+    expect(codeOf(() => parseBcf(load(BCF_TRAVERSAL.file)))).toBe("unsafeArchive");
+  });
+
+  it.each(["../x", "a/../../x", "/etc/passwd", "C:/x", "a\\b"])(
+    "isSafeEntryPath rejects %j",
+    (path) => {
+      expect(isSafeEntryPath(path)).toBe(false);
+    },
+  );
+
+  it("isSafeEntryPath accepts a regular entry", () => {
+    expect(isSafeEntryPath("abc/markup.bcf")).toBe(true);
+  });
+
+  const VERSION_21 = strToU8('<?xml version="1.0"?><Version VersionId="2.1"/>');
+
+  it("rejects an archive with more entries than the limit", () => {
+    const files: Record<string, Uint8Array> = { "bcf.version": VERSION_21 };
+    for (let i = 0; i <= BCF_LIMITS.maxEntries; i++) files[`f${i}.txt`] = strToU8("x");
+    expect(codeOf(() => parseBcf(zipSync(files)))).toBe("archiveTooLarge");
+  });
+
+  it("rejects a markup file that declares a DOCTYPE with an external entity", () => {
+    const xxe =
+      '<?xml version="1.0"?><!DOCTYPE Markup [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>' +
+      '<Markup><Topic Guid="g"><Title>&xxe;</Title></Topic></Markup>';
+    const archive = zipSync({
+      "bcf.version": VERSION_21,
+      "g/markup.bcf": strToU8(xxe),
+    });
+    expect(codeOf(() => parseBcf(archive))).toBe("invalidBcf");
+  });
+
+  it("rejects bytes that are not a zip", () => {
+    expect(codeOf(() => parseBcf(strToU8("plain text, not an archive")))).toBe("unsupportedFormat");
+  });
+
+  it("refuses a 2.1 archive whose bcf.version is missing", () => {
+    const markup = '<Markup><Topic Guid="g"><Title>t</Title></Topic></Markup>';
+    const archive = zipSync({ "g/markup.bcf": strToU8(markup) });
+    expect(codeOf(() => parseBcf(archive))).toBe("bcfVersion");
+  });
+});

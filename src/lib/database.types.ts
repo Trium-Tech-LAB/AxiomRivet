@@ -199,7 +199,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "import_specification":
+            "import_comments":
+{ Args: { "p_comments": Json,"p_file_name": string,"p_project_id": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string,"p_type": Database["public"]['Enums']["document_type"] }; Returns: string
+                           },
+"import_specification":
 { Args: { "p_file_name": string,"p_fragments": Json,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
                            },
 "owns_project":
