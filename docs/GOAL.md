@@ -20,14 +20,15 @@ no file, so the condition below forces Claude to **display its proof in the conv
   on a real project): they depend on you. Everything is built on fabricated documents, so quality
   on real specifications stays unknown at the end.
 - **Annotating the reference set** (end of step 5): human work.
-- No remote repository, no push, no cloud account touched, no `LICENSE` file.
+- No remote created, no visibility change, no cloud account touched, no `LICENSE` file. It
+  pushes only if you have already configured a private `origin`.
 
 ## The text to paste
 
 ```text
 /goal Steps 1 to 8 of docs/PLAN.md are delivered in this repository, in line with CLAUDE.md and docs/PRD.md, and the proof is displayed in this conversation.
 
-Method: go step by step in the order of the table in docs/PLAN.md, following each step's prompt and "Done when", and the model split of CLAUDE.md (subagents implementer, verifier, expert). Local atomic commits after each unit of work.
+Method: go step by step in the order of the table in docs/PLAN.md, following each step's prompt and "Done when", and the model split of CLAUDE.md (subagents implementer, verifier, expert). Atomic commits after each unit of work, pushed to `origin` only if that remote already exists.
 
 The condition is met when your last message contains a table "Step | Criterion | Command run | Actual result" covering steps 1 to 8, and everything below is true and demonstrated by a command run in this session:
 1. `pnpm check` exits 0.
@@ -43,7 +44,7 @@ Constraints:
 - Language: everything written to the repository is in English (code, comments, commit messages, docs, prompts), even if you answer me in French. User-facing strings live only in src/i18n/.
 - Scope: nothing from the exclusion list of CLAUDE.md, no feature absent from the PRD, no LICENSE file. Step 9 and the human annotation of step 5 are outside the goal: do not start them.
 - Never read corpus/ or evals/reference/. All test data is fabricated in tests/fixtures/.
-- Supabase local only. No `supabase link`, no remote repository, no push, no action on a cloud account.
+- Supabase local only. No `supabase link`, no action on a cloud account. Never create a git remote or change the repository's visibility.
 - LLM key: if none is present in .env.local, build step 6 with simulated responses and write "real assessment not run" in the table. Do not invent a measure.
 - Never turn a test green by weakening, skipping or deleting it. A failure is reported with its output.
 - Delegate verbose output to the verifier subagent to keep the context short.

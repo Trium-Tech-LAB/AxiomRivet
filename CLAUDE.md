@@ -34,8 +34,10 @@ specification and a flag on requests that fall outside the contract. A human val
 
 ## Open source
 
-- Everything committed must be publishable: no client content, no secret, no personal data, no
-  internal hostname.
+- The repository is private for now and will be opened later, together with its history. So
+  everything committed must be publishable from the first commit: no client content, no secret,
+  no personal data, no internal hostname.
+- Never change the repository's visibility and never create a remote: the maintainer does it.
 - The licence is not chosen yet (maintainer decision, step 0 of the plan). Do not add a `LICENSE`
   file or licence headers on your own.
 
