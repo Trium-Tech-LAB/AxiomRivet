@@ -378,6 +378,33 @@ describe("assessComment", () => {
     expect((await current(db, comment.data.id)).row.undetermined_reason).toBeNull();
   });
 
+  it("finds the fragment a remark is pinned on through its quote, and sends the quote", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [
+      { article: "3.2.1", text: GAINES },
+      { article: "4.1", text: "Les radiateurs sont munis de robinets thermostatiques." },
+    ]);
+    const comment = await db
+      .from("comment")
+      .insert({
+        project_id: projectId,
+        document_id: spec.documentId,
+        ordinal: 0,
+        anchor: { kind: "pdf", page: 1, rect: [0, 0, 1, 1], quote: GAINES },
+        original_text: "A revoir ?",
+      })
+      .select("id")
+      .single();
+    if (comment.error) throw comment.error;
+    const model = new ScriptedModel((_prompt, candidates) => {
+      expect(candidates[0]?.id).toBe(spec.fragments[0]?.id);
+      return answer({ technical_merit: "undetermined", contract_status: "undetermined" });
+    });
+    await assessComment(db, model, comment.data.id);
+    expect(model.prompts[0]?.user).toContain(`pinned on text: ${GAINES}\n`);
+  });
+
   it("skips a comment whose current assessment is human and adds no row", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);

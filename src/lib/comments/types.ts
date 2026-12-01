@@ -1,7 +1,8 @@
 /** Where a comment sits in its source. Stored as is in `comment.anchor`. */
 export type Anchor =
   | { kind: "cell"; sheet: string; cell: string }
-  | { kind: "pdf"; page: number; rect: number[] }
+  // quote: the page text the remark is pinned on (text-quote selector), when the page has one.
+  | { kind: "pdf"; page: number; rect: number[]; quote?: string }
   | { kind: "bcf"; topic: string };
 
 export type CommentDraft = {

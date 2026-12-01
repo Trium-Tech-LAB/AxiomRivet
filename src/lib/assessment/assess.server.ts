@@ -28,10 +28,12 @@ export async function findCandidates(
   supabase: Client,
   projectId: string,
   comment: string,
+  pinnedText?: string | null,
 ): Promise<CandidateFragment[]> {
   const { data, error } = await supabase.rpc("search_fragments", {
     p_project_id: projectId,
-    p_query: comment,
+    // The text a remark is pinned on names its subject better than a few words of remark.
+    p_query: pinnedText ? `${comment}\n${pinnedText}` : comment,
     p_articles: quotedArticles(comment),
     p_limit: MAX_CANDIDATES,
   });
@@ -74,21 +76,16 @@ export async function assessComment(
   if (current.data?.origin === "human") return "skippedHuman";
 
   const { project_id: projectId, original_text: text, anchor } = comment.data;
-  const page =
-    anchor &&
-    typeof anchor === "object" &&
-    !Array.isArray(anchor) &&
-    typeof anchor.page === "number"
-      ? anchor.page
-      : null;
+  const where = anchor && typeof anchor === "object" && !Array.isArray(anchor) ? anchor : {};
   const context: CommentContext = {
     sourceFile: comment.data.document?.file_name,
-    page,
+    page: typeof where.page === "number" ? where.page : null,
     reviewedDocument: comment.data.reviewed_document,
     itemMark: comment.data.item_mark,
+    pinnedText: typeof where.quote === "string" ? where.quote : null,
   };
-  // The search reads the comment only: the context locates it, it does not say what it is about.
-  const candidates = await findCandidates(supabase, projectId, text);
+  // File name, page and marks locate the remark; only the text it is pinned on says its subject.
+  const candidates = await findCandidates(supabase, projectId, text, context.pinnedText);
 
   const nothing: LlmAssessment = {
     technical_merit: "undetermined",
