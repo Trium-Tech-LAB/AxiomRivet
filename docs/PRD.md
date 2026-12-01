@@ -1,0 +1,124 @@
+# PRD v0 — response assistant for client review comments
+
+## Problem
+
+On an industrial project, the client returns its remarks on the execution design as an Excel
+review sheet and annotated PDFs. On the contractor's side, the person in charge must, for each
+comment, find the applicable requirement in the technical specification, judge whether the remark
+is justified, spot the requests that fall outside the contract, then write a reply. It is slow and
+repetitive, and an out-of-scope request that goes unnoticed is extra work that is never claimed.
+
+## User
+
+One person: the HVAC project manager or design lead who replies to the client. No checker, no
+approver, no management view in v0.
+
+## Glossary
+
+The domain is French construction practice. Use the English term in code and documentation.
+
+| English term (identifier) | French term | Meaning |
+|---|---|---|
+| specification (`specification`) | CCTP | Technical specification of a work package, part of the contract |
+| review sheet (`review_sheet`) | tableau de visa | Spreadsheet of the client's comments on submitted documents |
+| review cycle | cycle de visa | One round of submission, comments and replies |
+| work package | lot | Contractual subdivision of the works |
+| technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
+| contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
+| assessment (`assessment`) | qualification | The two axes, citations and proposed reply for one comment |
+| reconciliation | rapprochement | Entries in the source counted against comments extracted |
+
+## Inputs
+
+| Input | Accepted in v0 | Refused in v0, with an explicit message |
+|---|---|---|
+| Specification of the work package | PDF with native text | Scanned PDF without a text layer |
+| Review sheet | `.xlsx`, one row per comment, columns mapped by the user at import | Legacy `.xls`, merged cells on the comment column |
+| Annotated document | PDF with native annotations (text, note, commented highlight) | Annotations flattened into the page image |
+
+Source documents are in French in v0 (see "Language" in `CLAUDE.md`).
+
+## Output
+
+An `.xlsx` file: one row per comment, with the original comment, its location (sheet/cell or
+page), the cited specification reference (article, page, passage), the two assessments, the
+proposed reply, and the human validation status. Rows that are not validated are marked as such
+in the export. Headers and labels use the interface locale active at export time.
+
+## Journey
+
+1. **Create a project** and import the specification. The tool splits it into fragments (section,
+   page, text).
+2. **Import the comments** (xlsx or annotated PDF). The tool displays the reconciliation: N
+   entries in the source, N comments extracted, list of unreadable items.
+3. **Run the assessment.** For each comment, the tool searches the relevant fragments and
+   proposes: technical merit, contract status, cited references, reply.
+4. **Review.** A three-zone screen: list of comments, source displayed with the cited passage
+   highlighted, editable proposal. The user validates, corrects or rejects each row.
+5. **Export** the response sheet.
+
+The interface is available in English and French, switchable at any time (see `CLAUDE.md`).
+
+## Assessment
+
+Two independent fields, plus a computed combined display. Values are stored as the identifiers
+below; their labels are localized.
+
+| Field | Values |
+|---|---|
+| `technical_merit` | `justified`, `partially_justified`, `unjustified`, `undetermined` |
+| `contract_status` | `in_scope`, `potentially_out_of_scope`, `disputed`, `undetermined` |
+
+`undetermined` is a normal, expected answer when the sources are not enough. A proposal without a
+valid citation is forced to `undetermined` on both axes.
+
+The tool estimates no cost or schedule impact and never states that extra work is owed: it flags
+`potentially_out_of_scope` and the user decides.
+
+## Minimal data model
+
+- `project` — name, owner.
+- `document` — project, type (`specification`, `review_sheet`, `annotated_pdf`), file name,
+  SHA-256 digest, storage path, import date.
+- `fragment` — document, section path, page, text, full-text vector.
+- `comment` — project, source document, anchor (sheet + cell, or page + coordinates), original
+  text, optional parent comment (sub-requests).
+- `assessment` — comment, the two axes, cited fragments with the exact passage, proposed reply,
+  origin (`llm` or `human`), model and prompt version if `llm`, status (`proposed`, `validated`,
+  `rejected`), author, date. **Insert-only**: the most recent row is authoritative.
+
+Row-level security is enabled on every table: a user only sees their own projects.
+
+## Out of scope
+
+Everything in the exclusion list of `CLAUDE.md`. In particular: no calculation check (flow rates,
+velocities, pressure drops), no drawing reading, no impact analysis, nothing sent to the client.
+These topics are in the reference report and will only be reopened after the stop criterion below.
+
+## Stop criterion
+
+Measured on a real, closed project supplied by a partner, with a reference set annotated by a
+practitioner (`evals/`). The thresholds below are **proposals to confirm with the partner before
+the measurement**, not established references.
+
+| Measure | Proposed threshold |
+|---|---|
+| Comments extracted / actual comments | ≥ 95 %, and every miss is reported by the reconciliation |
+| Comments whose proposed specification reference is the right one | ≥ 80 % |
+| Citations displayed as valid that are wrong | 0 |
+| Processing time of one review cycle, according to the user | halved |
+
+If the thresholds are not met after step 9 of the plan: stop or change angle, do not add features.
+
+## Assumptions to lift before or during development
+
+- **Corpus**: a partner supplies a closed project under a non-disclosure agreement. Without it,
+  the code of steps 1 to 8 can be written on fabricated documents, but step 9 (measurement) is
+  blocked and quality on real documents stays unknown.
+- **LLM provider**: does the partner allow excerpts to be sent to an external API, and under which
+  conditions (region, retention)? Otherwise, plan for a local model and re-evaluate quality.
+- **Real format of review sheets**: is column mapping enough, or are real sheets too heterogeneous?
+- **Share of scanned documents**: if it is high, the lack of OCR invalidates the measurement.
+- **Languages**: only French source documents are handled in v0. Supporting documents in another
+  language means a per-project full-text configuration and a second evaluation; not before the
+  stop criterion.

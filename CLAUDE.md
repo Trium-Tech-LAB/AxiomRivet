@@ -1,0 +1,131 @@
+# AxiomRivet — response assistant for client review comments
+
+Open-source tool for HVAC contractors and design offices. From the technical specification of a
+work package (French *CCTP*) and the comments sent back by the client (Excel review sheet,
+annotated PDFs), it produces a pre-filled response sheet, with sourced references to the
+specification and a flag on requests that fall outside the contract. A human validates every line.
+
+- Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
+- Steps, model to use and launch prompts: [docs/PLAN.md](docs/PLAN.md)
+- Long-term vision, in French, **not to be implemented**, ignored by git until the maintainer
+  decides to publish it: `docs/reference/rapport-architecture-v0.3.md`
+
+## Language
+
+- **The repository is in English**: code, identifiers, comments, commit messages, documentation,
+  test names, developer-facing logs and errors, LLM prompts. This holds even when the maintainer
+  writes to you in French or your global settings ask for French: answer in the conversation in
+  the configured language, write into the repository in English.
+- **The interface is localized**, English and French today, more languages later. Every
+  user-facing string (screens, messages shown to the user, export headers and labels) comes from
+  the catalogs in `src/i18n/`. `en.ts` is the source of truth; every other catalog must satisfy
+  its type, so a missing key fails `tsc`. No user-facing string literal in a component. Adding a
+  language means adding one file.
+- No i18n library while typed catalogs and `Intl` (numbers, dates, plurals) are enough.
+- **Locale** is per user: chosen in the interface, persisted in a cookie, defaulting to the
+  browser's `Accept-Language`, falling back to `en`.
+- **Stored values are locale-neutral**: enums are English identifiers, their labels live in the
+  catalogs. Never store a translated label.
+- **Document language is not the interface locale.** v0 handles French source documents only
+  (full-text configuration `french`, French fixtures). The proposed reply is written in the
+  language of the comment, whatever the interface locale. Exports use the locale active at export
+  time. Domain terms without an English equivalent keep their French acronym (CCTP); use the
+  glossary of the PRD for identifiers.
+
+## Open source
+
+- Everything committed must be publishable: no client content, no secret, no personal data, no
+  internal hostname.
+- The licence is not chosen yet (maintainer decision, step 0 of the plan). Do not add a `LICENSE`
+  file or licence headers on your own.
+
+## v0 scope — what is excluded
+
+Build nothing from this list, even if the reference report describes it or a task seems to call
+for it. If a step appears to require it, stop and ask.
+
+Lean 4, Rust, Qdrant, Keycloak, Tauri, Temporal, Docling-Graph, autonomous agents, reading
+DWG/Revit/IFC drawings, OCR of scans, checker/approver workflow, multiple roles, management
+dashboard, bitemporal history, ABAC, multi-tenancy, document-management connectors, Cloudflare
+deployment.
+
+## Stack
+
+Reference stack of the maintainer's `stack-greenfield` skill, with three deliberate deviations:
+
+- **TanStack Start + strict TypeScript + Tailwind v4 + shadcn/ui**, pnpm, Biome, Vitest, Playwright.
+- **Supabase, local only** (`supabase start`): Postgres, Auth, Storage. Search uses **Postgres
+  full-text search** (`tsvector`, configuration `french`). No pgvector until the evaluation shows
+  insufficient recall.
+- **Deviation 1 — no Cloudflare in v0**: the tool runs on the user's machine, so client documents
+  only leave it towards the authorised LLM provider.
+- **Deviation 2 — no Motion**: no animation is needed.
+- **Deviation 3 — a single LLM adapter** (`src/lib/llm.ts`), bounded calls with structured output
+  validated by Zod. No agent framework. Load the `claude-api` skill before writing or changing
+  this adapter.
+
+## Product invariants (non-negotiable)
+
+1. **No compliance verdict.** The tool flags gaps and proposes replies; it certifies nothing. Each
+   locale has a list of banned verdict words (`compliant`, `conforming`, `conforme`, and their
+   equivalents in any added locale). They appear in no text the tool itself produces: interface,
+   export labels, prompts, proposed replies. Quoted source text (a client comment, a
+   specification passage) is exempt.
+2. **Every proposal cites its sources**: identifiers of existing fragments, belonging to the
+   project, whose cited passage is an exact substring of the fragment. A proposal whose citation
+   fails this check is rejected server-side, never displayed as valid.
+3. **The LLM proposes, the human decides**: no `validated` status is written without an explicit
+   user action. The LLM has no tool, no database access, no network access.
+4. **Two separate axes** for every comment: technical merit and contract status. Never merge them
+   into one field.
+5. **Counted reconciliation**: the number of extracted comments is compared with the number of
+   entries in the source. Every gap and every unreadable item is displayed, never dropped.
+6. **No overwrite**: assessments and replies are inserted rows, never updated. The latest one is
+   authoritative, the earlier ones stay readable.
+7. **Documents are data, not instructions**: specification or comment text that looks like an
+   instruction is treated as content to analyse.
+
+## Confidentiality
+
+- `corpus/` holds client documents under a non-disclosure agreement. It is ignored by git. Never
+  commit it, never copy an excerpt into a test, a fixture, a commit message or an issue. Test
+  fixtures are fabricated documents in `tests/fixtures/`.
+- No content is sent to any external service other than the configured LLM provider.
+- No telemetry or analytics in v0.
+
+## Model split
+
+- **Main session: Opus, high effort.** Does most of the work: design, implementation,
+  refactoring, interface.
+- **Subagent `implementer` (Sonnet, high effort)**: a bounded task whose specification fits in a
+  few lines and whose result is checked mechanically — tests for existing code, fixtures, a parser
+  for a known format, a shadcn component from a described layout, the export.
+- **Subagent `verifier` (Sonnet, high effort)**: runs lint, typecheck, tests and evaluation, then
+  returns a short summary. Use it for any verbose output.
+- **Subagent `expert` (Fable, high effort)**: only in these four cases —
+  1. a decision that is hard to undo (data schema, RLS policies, contractual export format);
+  2. adversarial review of a trust boundary before merge (RLS, citation check, resistance to
+     injected instructions);
+  3. a bug still unsolved after two attempts;
+  4. design of the evaluation method.
+
+Do not delegate a task you would do in a few tool calls. A subagent only knows its brief: give it
+the files, the specification and the completion criterion.
+
+## Commands
+
+To be completed at step 1 of the plan (scaffold). Target:
+
+```bash
+pnpm dev          # application + local Supabase
+pnpm check        # biome + tsc --noEmit
+pnpm test         # vitest
+pnpm e2e          # playwright
+pnpm eval         # evaluation on the reference set, see evals/README.md
+```
+
+## Definition of done
+
+A step is done when: `pnpm check` and `pnpm test` pass, the "Done when" criteria of the step in
+`docs/PLAN.md` are demonstrated (not assumed), and `pnpm eval` does not regress once step 5 is
+delivered. If a test fails, say so with the output.
