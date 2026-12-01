@@ -338,6 +338,46 @@ describe("assessComment", () => {
     expect(prompt?.system).not.toContain("Ignore");
   });
 
+  it("sends where the comment was made inside its data block, and accepts a quote of it", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const comment = await db
+      .from("comment")
+      .insert({
+        project_id: projectId,
+        document_id: spec.documentId,
+        ordinal: 0,
+        anchor: { kind: "pdf", page: 4, rect: [10, 10, 60, 30] },
+        original_text: COMMENT_ON_GAINES,
+        reviewed_document: "Plan CVC niveau 1",
+        item_mark: "VC-03",
+      })
+      .select("id")
+      .single();
+    if (comment.error) throw comment.error;
+    const fragmentId = spec.fragments[0]?.id ?? "";
+    const model = new ScriptedModel(() =>
+      answer({
+        citations: [{ fragment_id: fragmentId, passage: GAINES }],
+        proposed_reply: `Pour le repere "VC-03", voir l'article 3.2.1 du CCTP.`,
+      }),
+    );
+    await expect(assessComment(db, model, comment.data.id)).resolves.toBe("assessed");
+    const user = model.prompts[0]?.user ?? "";
+    const nonce = /<data-([0-9a-f]+)>/.exec(user)?.[1] ?? "";
+    const commentBlock = user.slice(user.indexOf(`<data-${nonce}>\nkind: client comment`));
+    expect(commentBlock.slice(0, commentBlock.indexOf(`</data-${nonce}>`))).toContain(
+      [
+        "source file: cctp.pdf",
+        "page: 4",
+        "reviewed document: Plan CVC niveau 1",
+        "item mark: VC-03",
+      ].join("\n"),
+    );
+    expect((await current(db, comment.data.id)).row.undetermined_reason).toBeNull();
+  });
+
   it("skips a comment whose current assessment is human and adds no row", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
