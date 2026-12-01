@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
 import { type AssessmentModel, type CandidateFragment, type LlmAssessment, LlmError } from "../llm";
-import { buildPrompt, PROMPT_VERSION } from "./prompt";
+import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import { decide, type UndeterminedReason, verifyCitations } from "./verify";
 
 type Client = SupabaseClient<Database>;
@@ -58,7 +58,9 @@ export async function assessComment(
 ): Promise<AssessOutcome> {
   const comment = await supabase
     .from("comment")
-    .select("id, project_id, original_text")
+    .select(
+      "id, project_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
+    )
     .eq("id", commentId)
     .single();
   if (comment.error) throw new Error(comment.error.message);
@@ -71,7 +73,21 @@ export async function assessComment(
   // A human decision is never buried under a new proposal.
   if (current.data?.origin === "human") return "skippedHuman";
 
-  const { project_id: projectId, original_text: text } = comment.data;
+  const { project_id: projectId, original_text: text, anchor } = comment.data;
+  const page =
+    anchor &&
+    typeof anchor === "object" &&
+    !Array.isArray(anchor) &&
+    typeof anchor.page === "number"
+      ? anchor.page
+      : null;
+  const context: CommentContext = {
+    sourceFile: comment.data.document?.file_name,
+    page,
+    reviewedDocument: comment.data.reviewed_document,
+    itemMark: comment.data.item_mark,
+  };
+  // The search reads the comment only: the context locates it, it does not say what it is about.
   const candidates = await findCandidates(supabase, projectId, text);
 
   const nothing: LlmAssessment = {
@@ -89,7 +105,7 @@ export async function assessComment(
     forcedReason = "noCandidate";
   } else {
     try {
-      output = await model.assess(buildPrompt(text, candidates), candidates, text);
+      output = await model.assess(buildPrompt(text, candidates, context), candidates, text);
     } catch (error) {
       if (!(error instanceof LlmError)) throw error;
       forcedReason = "modelError";
@@ -116,7 +132,8 @@ export async function assessComment(
     }
   }
   const decision = decide(output, verifyCitations(output.citations, fragments), {
-    comment: text,
+    // The reply may quote the context as it may quote the comment: both are source text.
+    comment: [text, contextText(context)].filter(Boolean).join("\n"),
     articles,
   });
   const reason = forcedReason ?? decision.undeterminedReason;
