@@ -106,11 +106,32 @@ Everything in the exclusion list of `CLAUDE.md`. In particular: no calculation c
 velocities, pressure drops), no drawing reading, no impact analysis, nothing sent to the client.
 These topics are in the reference report and will only be reopened after the stop criterion below.
 
-**Required in the next version (maintainer decision):** reading the drawings and OCR. v0 still
-builds neither. A trial on real annotated drawings left most comments without support: callouts
-are a few words whose meaning lies in the drawing they point at, the drawing labels are vector
-graphics rather than text, and the comment text alone cannot be matched to the specification.
-The next version must read the drawing around each annotation, OCR included, before assessing it.
+**Required in the next version (maintainer decision).** v0 builds none of them. Each one shows
+and flags; none attests anything (invariant 1), and the human decides.
+
+1. **Reading the drawings, OCR included.** A trial on real annotated drawings left most comments
+   without support: callouts are a few words whose meaning lies in the drawing they point at, the
+   drawing labels are vector graphics rather than text, and the comment text alone cannot be
+   matched to the specification. The next version must read the drawing around each annotation
+   before assessing it.
+2. **Tracking whether a remark is addressed at the next revision.** For each remark on revision
+   N, compare the zone it points at (the target of its callout line, else the callout itself)
+   with the same zone at revision N+1, show both extracts side by side, and list the unchanged
+   zones first. The output is evidence for the reviewer, never a statement that the remark is
+   closed. Feasibility measured on a real sample (54 remarks, 15 revision pairs, page renders
+   compared without any LLM): the zone a remark points at changed about twice as often as a
+   random zone of the same page (72 % against 45 % at the lowest threshold, 19 % against 9 % at
+   the highest). A real signal, not a proof: drawings change in many places between revisions.
+   To improve it: register the two revisions before comparing, and use revision clouds and the
+   title block's revision notes.
+3. **Identifying equipment and its characteristics, and flagging gaps with the contract.**
+   Read the equipment and its characteristics in datasheets, technical notes and drawings, and
+   flag where they differ from a requirement of the contract documents, citing both sides. No
+   calculation check (flow rates, pressure drops), which stays out of scope. Feasibility on the
+   same sample: no equipment tag is readable in the text layer of the drawings (OCR needed), and
+   the tags of datasheets and notes are almost never written in the contract documents, so
+   pairing an item with its requirement needs reading for meaning, not tag matching. Its accuracy
+   must be measured with a practitioner before it is shown.
 
 ## Stop criterion
 
