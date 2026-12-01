@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { BCF_LIMITS, isSafeEntryPath, parseBcf } from "@/lib/comments/bcf";
-import { parseAnnotatedPdf } from "@/lib/comments/pdf";
+import { anchorQuote, MAX_ANCHOR_QUOTE_CHARS, parseAnnotatedPdf } from "@/lib/comments/pdf";
 import type { CommentDraft, SkipReason } from "@/lib/comments/types";
 import { parseReviewSheet, previewSheets } from "@/lib/comments/xlsx";
 import { ImportError } from "@/lib/import-error";
@@ -299,5 +299,32 @@ describe("BCF refusals", () => {
     const markup = '<Markup><Topic Guid="g"><Title>t</Title></Topic></Markup>';
     const archive = zipSync({ "g/markup.bcf": strToU8(markup) });
     expect(codeOf(() => parseBcf(archive))).toBe("bcfVersion");
+  });
+});
+
+describe("anchorQuote", () => {
+  const item = (str: string, x: number, y: number) => ({ str, transform: [1, 0, 0, 1, x, y] });
+  const page = [
+    item("Titre", 50, 800),
+    item("second mot", 120, 500),
+    item("premier mot", 50, 500),
+    item("ligne suivante", 50, 486),
+    item("loin", 50, 300),
+  ];
+
+  it("keeps the highlighted lines only, top to bottom and left to right", () => {
+    expect(anchorQuote(page, [40, 495, 200, 510], true)).toBe("premier mot second mot");
+  });
+
+  it("keeps the lines beside a margin note, whatever their horizontal position", () => {
+    expect(anchorQuote(page, [500, 490, 560, 505], false)).toBe(
+      "premier mot second mot ligne suivante",
+    );
+  });
+
+  it("returns an empty quote when no text is near, and caps a long one", () => {
+    expect(anchorQuote(page, [500, 100, 560, 120], false)).toBe("");
+    const long = [item("x".repeat(2000), 50, 500)];
+    expect(anchorQuote(long, [0, 490, 600, 510], true)).toHaveLength(MAX_ANCHOR_QUOTE_CHARS);
   });
 });
