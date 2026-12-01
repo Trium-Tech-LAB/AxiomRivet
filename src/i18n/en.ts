@@ -72,6 +72,37 @@ export const en = {
       missingFile: "Choose a file to import.",
     },
   },
+  comments: {
+    title: "Client comments",
+    file: "Review sheet (.xlsx), annotated PDF or BCF 2.1 archive (.bcfzip, .bcf)",
+    mapping: "Where are the comments?",
+    sheet: "Sheet",
+    columns: {
+      comment: "Comment",
+      reviewedDocument: "Reviewed document",
+      itemMark: "Item mark",
+      author: "Author",
+      none: "(none)",
+    },
+    import: "Import comments",
+    duplicate: "This file was already imported. Nothing was duplicated.",
+    sourceEntries: "Entries in the source",
+    created: "Comments created",
+    skipped: "Entries skipped",
+    skippedList: "Skipped entries",
+    skipReasons: {
+      empty: "empty",
+      unreadable: "unreadable",
+      mergedCell: "merged cell",
+      annotationWithoutText: "annotation without text",
+      topicWithoutText: "topic without text",
+    },
+  },
+  anchor: {
+    cell: "{sheet}, cell {cell}",
+    pdf: "page {page}",
+    bcf: "BCF topic {topic}",
+  },
 };
 
 export type Messages = typeof en;
