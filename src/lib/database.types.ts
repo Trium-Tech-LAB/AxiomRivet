@@ -1,0 +1,332 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "assessment": {
+                  Row: {
+                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at": string,"id": string,"missing_information": string | null,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version": string | null,"proposed_reply": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at"?: string,"id"?: string,"missing_information"?: string | null,"model"?: string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version"?: string | null,"proposed_reply"?: string,"revises_id"?: string | null,"seq"?: never,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"comment_id"?: string,"contract_status"?: Database["public"]['Enums']["contract_status"],"created_at"?: string,"id"?: string,"missing_information"?: string | null,"model"?: string | null,"origin"?: Database["public"]['Enums']["assessment_origin"],"project_id"?: string,"prompt_version"?: string | null,"proposed_reply"?: string,"revises_id"?: string | null,"seq"?: never,"status"?: Database["public"]['Enums']["assessment_status"],"technical_merit"?: Database["public"]['Enums']["technical_merit"],"undetermined_reason"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assessment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "assessment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_assessment"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"citation": {
+                  Row: {
+                    "assessment_id": string,"fragment_id": string,"ordinal": number,"passage": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assessment_id": string,"fragment_id": string,"ordinal": number,"passage": string,"project_id": string
+                  }
+                  Update: {
+                    "assessment_id"?: string,"fragment_id"?: string,"ordinal"?: number,"passage"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "citation_assessment_id_project_id_fkey"
+      columns: ["assessment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "assessment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "citation_assessment_id_project_id_fkey"
+      columns: ["assessment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_assessment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "citation_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "citation_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"comment": {
+                  Row: {
+                    "anchor": NonNullable<Json>,"author": string | null,"bcf_status": string | null,"bcf_type": string | null,"created_at": string,"document_id": string,"element_ids": (string)[] | null,"id": string,"item_mark": string | null,"model_file": string | null,"ordinal": number,"original_text": string,"parent_id": string | null,"project_id": string,"reviewed_document": string | null,"snapshot_path": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anchor": NonNullable<Json>,"author"?: string | null,"bcf_status"?: string | null,"bcf_type"?: string | null,"created_at"?: string,"document_id": string,"element_ids"?: (string)[] | null,"id"?: string,"item_mark"?: string | null,"model_file"?: string | null,"ordinal": number,"original_text": string,"parent_id"?: string | null,"project_id": string,"reviewed_document"?: string | null,"snapshot_path"?: string | null
+                  }
+                  Update: {
+                    "anchor"?: NonNullable<Json>,"author"?: string | null,"bcf_status"?: string | null,"bcf_type"?: string | null,"created_at"?: string,"document_id"?: string,"element_ids"?: (string)[] | null,"id"?: string,"item_mark"?: string | null,"model_file"?: string | null,"ordinal"?: number,"original_text"?: string,"parent_id"?: string | null,"project_id"?: string,"reviewed_document"?: string | null,"snapshot_path"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comment_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "comment_parent_id_project_id_fkey"
+      columns: ["parent_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"document": {
+                  Row: {
+                    "file_name": string,"id": string,"imported_at": string,"project_id": string,"sha256": string,"skipped_entries": NonNullable<Json>,"source_entry_count": number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "file_name": string,"id"?: string,"imported_at"?: string,"project_id": string,"sha256": string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
+                  }
+                  Update: {
+                    "file_name"?: string,"id"?: string,"imported_at"?: string,"project_id"?: string,"sha256"?: string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path"?: string,"type"?: Database["public"]['Enums']["document_type"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fragment": {
+                  Row: {
+                    "article": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"project_id": string,"search": unknown,"section_path": (string)[],"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "article"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"project_id": string,"search"?: never,"section_path"?: (string)[],"text": string
+                  }
+                  Update: {
+                    "article"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"project_id"?: string,"search"?: never,"section_path"?: (string)[],"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fragment_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"project": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"owner_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"owner_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"owner_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            "current_assessment": {
+                  Row: {
+                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at": string,"id": string,"missing_information": string | null,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version": string | null,"proposed_reply": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "assessment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "assessment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_assessment"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            "import_specification":
+{ Args: { "p_file_name": string,"p_fragments": Json,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
+                           },
+"owns_project":
+{ Args: { "p_project_id": string }; Returns: boolean
+                           },
+"record_assessment":
+{ Args: { "p_citations"?: Json,"p_comment_id": string,"p_contract_status": Database["public"]['Enums']["contract_status"],"p_missing_information"?: string,"p_model"?: string,"p_origin": Database["public"]['Enums']["assessment_origin"],"p_prompt_version"?: string,"p_proposed_reply": string,"p_revises_id"?: string,"p_status": Database["public"]['Enums']["assessment_status"],"p_technical_merit": Database["public"]['Enums']["technical_merit"],"p_undetermined_reason"?: string }; Returns: string
+                           }
+          }
+          Enums: {
+            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"]
+          }
+        }
+} as const

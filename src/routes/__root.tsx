@@ -1,13 +1,19 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import type { ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { type Locale, LocaleContext, translate } from "@/i18n";
+import { Button } from "@/components/ui/button";
+import { type Locale, LocaleContext, translate, useT } from "@/i18n";
+import { getCurrentUser, signOut } from "@/lib/auth";
 import { getLocale } from "@/lib/locale";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
-  beforeLoad: async () => ({ locale: await getLocale() }),
-  loader: ({ context }) => ({ locale: context.locale }),
+  beforeLoad: async () => {
+    const [locale, user] = await Promise.all([getLocale(), getCurrentUser()]);
+    return { locale, user };
+  },
+  loader: ({ context }) => ({ locale: context.locale, signedIn: context.user !== null }),
   head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
@@ -36,11 +42,30 @@ function RootDocument({ children }: { children: ReactNode }) {
 }
 
 function RootLayout() {
+  const t = useT();
+  const signedIn = Route.useLoaderData()?.signedIn ?? false;
+  const doSignOut = useServerFn(signOut);
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b px-6 py-3">
-        <span className="font-semibold">{translate("en", "app.name")}</span>
-        <LanguageSwitcher />
+      <header className="flex items-center gap-6 border-b px-6 py-3">
+        <Link to="/" className="font-semibold">
+          {t("app.name")}
+        </Link>
+        {signedIn && (
+          <nav>
+            <Link to="/projects" className="text-sm hover:underline">
+              {t("nav.projects")}
+            </Link>
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-4">
+          <LanguageSwitcher />
+          {signedIn && (
+            <Button variant="ghost" size="sm" onClick={() => void doSignOut()}>
+              {t("auth.signOut")}
+            </Button>
+          )}
+        </div>
       </header>
       <main className="flex-1">
         <Outlet />
