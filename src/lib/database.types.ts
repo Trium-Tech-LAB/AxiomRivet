@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "assessment": {
                   Row: {
-                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at": string,"id": string,"missing_information": string | null,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version": string | null,"proposed_reply": string,"seq": number,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason": string | null
+                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at": string,"id": string,"missing_information": string | null,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version": string | null,"proposed_reply": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at"?: string,"id"?: string,"missing_information"?: string | null,"model"?: string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version"?: string | null,"proposed_reply"?: string,"seq"?: never,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason"?: string | null
+                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at"?: string,"id"?: string,"missing_information"?: string | null,"model"?: string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version"?: string | null,"proposed_reply"?: string,"revises_id"?: string | null,"seq"?: never,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason"?: string | null
                   }
                   Update: {
-                    "author_id"?: string,"comment_id"?: string,"contract_status"?: Database["public"]['Enums']["contract_status"],"created_at"?: string,"id"?: string,"missing_information"?: string | null,"model"?: string | null,"origin"?: Database["public"]['Enums']["assessment_origin"],"project_id"?: string,"prompt_version"?: string | null,"proposed_reply"?: string,"seq"?: never,"status"?: Database["public"]['Enums']["assessment_status"],"technical_merit"?: Database["public"]['Enums']["technical_merit"],"undetermined_reason"?: string | null
+                    "author_id"?: string,"comment_id"?: string,"contract_status"?: Database["public"]['Enums']["contract_status"],"created_at"?: string,"id"?: string,"missing_information"?: string | null,"model"?: string | null,"origin"?: Database["public"]['Enums']["assessment_origin"],"project_id"?: string,"prompt_version"?: string | null,"proposed_reply"?: string,"revises_id"?: string | null,"seq"?: never,"status"?: Database["public"]['Enums']["assessment_status"],"technical_merit"?: Database["public"]['Enums']["technical_merit"],"undetermined_reason"?: string | null
                   }
                   Relationships: [
                     {
@@ -22,6 +22,24 @@ export type Database = {
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "assessment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_assessment"
       referencedColumns: ["id","project_id"]
     }
                   ]
@@ -55,6 +73,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "citation_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
     }
                   ]
                 },"comment": {
@@ -85,14 +109,14 @@ isOneToOne: false
                   ]
                 },"document": {
                   Row: {
-                    "file_name": string,"id": string,"imported_at": string,"project_id": string,"sha256": string,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
+                    "file_name": string,"id": string,"imported_at": string,"project_id": string,"sha256": string,"skipped_entries": NonNullable<Json>,"source_entry_count": number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "file_name": string,"id"?: string,"imported_at"?: string,"project_id": string,"sha256": string,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
+                    "file_name": string,"id"?: string,"imported_at"?: string,"project_id": string,"sha256": string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
                   }
                   Update: {
-                    "file_name"?: string,"id"?: string,"imported_at"?: string,"project_id"?: string,"sha256"?: string,"storage_path"?: string,"type"?: Database["public"]['Enums']["document_type"]
+                    "file_name"?: string,"id"?: string,"imported_at"?: string,"project_id"?: string,"sha256"?: string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path"?: string,"type"?: Database["public"]['Enums']["document_type"]
                   }
                   Relationships: [
                     {
@@ -142,7 +166,7 @@ isOneToOne: false
           Views: {
             "current_assessment": {
                   Row: {
-                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at": string,"id": string,"missing_information": string | null,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version": string | null,"proposed_reply": string,"seq": number,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason": string | null
+                    "author_id": string,"comment_id": string,"contract_status": Database["public"]['Enums']["contract_status"],"created_at": string,"id": string,"missing_information": string | null,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"project_id": string,"prompt_version": string | null,"proposed_reply": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["assessment_status"],"technical_merit": Database["public"]['Enums']["technical_merit"],"undetermined_reason": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -152,16 +176,37 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "comment"
       referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "assessment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "assessment_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_assessment"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 }
           }
           Functions: {
-            "owns_project":
+            "import_specification":
+{ Args: { "p_file_name": string,"p_fragments": Json,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
+                           },
+"owns_project":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
 "record_assessment":
-{ Args: { "p_citations"?: Json,"p_comment_id": string,"p_contract_status": Database["public"]['Enums']["contract_status"],"p_missing_information"?: string,"p_model"?: string,"p_origin": Database["public"]['Enums']["assessment_origin"],"p_prompt_version"?: string,"p_proposed_reply": string,"p_status": Database["public"]['Enums']["assessment_status"],"p_technical_merit": Database["public"]['Enums']["technical_merit"],"p_undetermined_reason"?: string }; Returns: string
+{ Args: { "p_citations"?: Json,"p_comment_id": string,"p_contract_status": Database["public"]['Enums']["contract_status"],"p_missing_information"?: string,"p_model"?: string,"p_origin": Database["public"]['Enums']["assessment_origin"],"p_prompt_version"?: string,"p_proposed_reply": string,"p_revises_id"?: string,"p_status": Database["public"]['Enums']["assessment_status"],"p_technical_merit": Database["public"]['Enums']["technical_merit"],"p_undetermined_reason"?: string }; Returns: string
                            }
           }
           Enums: {

@@ -9,41 +9,38 @@ type Seed = {
   assessmentId: string;
 };
 
+const PERMISSION_DENIED = "42501";
+const CHECK_VIOLATION = "23514";
+const FOREIGN_KEY_VIOLATION = "23503";
+const NIL = "00000000-0000-0000-0000-000000000000";
+
 async function seedProject(db: Db): Promise<Seed> {
   const project = await db.from("project").insert({ name: "Projet test" }).select().single();
   if (project.error) throw project.error;
   const projectId = project.data.id;
-  const document = await db
-    .from("document")
-    .insert({
-      project_id: projectId,
-      type: "specification",
-      file_name: "cctp.pdf",
-      sha256: digest(),
-      storage_path: `${projectId}/cctp.pdf`,
-    })
-    .select()
-    .single();
+  const document = await db.rpc("import_specification", {
+    p_project_id: projectId,
+    p_file_name: "cctp.pdf",
+    p_sha256: digest(),
+    p_storage_path: `${projectId}/cctp`,
+    p_fragments: [
+      {
+        ordinal: 0,
+        section_path: ["3.2.1 Gaines"],
+        article: "3.2.1",
+        page: 4,
+        text: "Les gaines de ventilation sont en acier galvanise.",
+      },
+    ],
+  });
   if (document.error) throw document.error;
-  const fragment = await db
-    .from("fragment")
-    .insert({
-      project_id: projectId,
-      document_id: document.data.id,
-      ordinal: 0,
-      section_path: ["3.2.1 Gaines"],
-      article: "3.2.1",
-      page: 4,
-      text: "Les gaines de ventilation sont en acier galvanise.",
-    })
-    .select()
-    .single();
+  const fragment = await db.from("fragment").select("id").eq("document_id", document.data).single();
   if (fragment.error) throw fragment.error;
   const comment = await db
     .from("comment")
     .insert({
       project_id: projectId,
-      document_id: document.data.id,
+      document_id: document.data,
       ordinal: 0,
       anchor: { kind: "cell", sheet: "Visa", cell: "B2" },
       original_text: "Preciser la nature des gaines.",
@@ -65,7 +62,7 @@ async function seedProject(db: Db): Promise<Seed> {
   if (assessment.error) throw assessment.error;
   return {
     projectId,
-    documentId: document.data.id,
+    documentId: document.data,
     fragmentId: fragment.data.id,
     commentId: comment.data.id,
     assessmentId: assessment.data,
@@ -106,23 +103,23 @@ describe("isolation between two users", () => {
     expect(current.data).toEqual([]);
   });
 
-  it("an anonymous client reads nothing", async () => {
+  it("an anonymous client is denied every table", async () => {
     const anon = anonClient();
     for (const table of tables) {
-      const { data } = await anon.from(table).select("*");
-      expect(data ?? [], table).toEqual([]);
+      const { error } = await anon.from(table).select("*");
+      expect(error?.code, table).toBe(PERMISSION_DENIED);
     }
   });
 
   it("a second user cannot write into the first user's project", async () => {
-    const document = await bob.from("document").insert({
-      project_id: seed.projectId,
-      type: "review_sheet",
-      file_name: "visa.xlsx",
-      sha256: digest(),
-      storage_path: `${seed.projectId}/visa.xlsx`,
+    const document = await bob.rpc("import_specification", {
+      p_project_id: seed.projectId,
+      p_file_name: "intrus.pdf",
+      p_sha256: digest(),
+      p_storage_path: `${seed.projectId}/intrus`,
+      p_fragments: [],
     });
-    expect(document.error).not.toBeNull();
+    expect(document.error?.code).toBe(PERMISSION_DENIED);
 
     const fragment = await bob.from("fragment").insert({
       project_id: seed.projectId,
@@ -130,7 +127,7 @@ describe("isolation between two users", () => {
       ordinal: 99,
       text: "Texte injecte.",
     });
-    expect(fragment.error).not.toBeNull();
+    expect(fragment.error?.code).toBe(PERMISSION_DENIED);
 
     const comment = await bob.from("comment").insert({
       project_id: seed.projectId,
@@ -139,7 +136,7 @@ describe("isolation between two users", () => {
       anchor: { kind: "cell", sheet: "Visa", cell: "B9" },
       original_text: "Remarque injectee.",
     });
-    expect(comment.error).not.toBeNull();
+    expect(comment.error?.code).toBe(PERMISSION_DENIED);
 
     const assessment = await bob.rpc("record_assessment", {
       p_comment_id: seed.commentId,
@@ -149,37 +146,37 @@ describe("isolation between two users", () => {
       p_origin: "human",
       p_status: "validated",
     });
-    expect(assessment.error).not.toBeNull();
+    expect(assessment.error?.code).toBe(FOREIGN_KEY_VIOLATION);
+    expect((await alice.from("assessment").select("id")).data).toHaveLength(1);
   });
 
-  it("a second user cannot hijack a project by inserting rows that point to it", async () => {
+  it("a second user cannot attach their rows to the first user's project", async () => {
     const own = await bob.from("project").insert({ name: "Projet de Bob" }).select().single();
     expect(own.error).toBeNull();
-    // A document of Bob's project cannot reference Alice's project.
     const crossed = await bob.from("fragment").insert({
       project_id: own.data?.id ?? "",
       document_id: seed.documentId,
-      ordinal: 0,
+      ordinal: 77,
       text: "Fragment croise.",
     });
-    expect(crossed.error).not.toBeNull();
-    // A project cannot be created on behalf of someone else.
+    expect(crossed.error?.code).toBe(FOREIGN_KEY_VIOLATION);
     const { data: aliceProject } = await alice.from("project").select("owner_id").single();
     const forged = await bob
       .from("project")
       .insert({ name: "Usurpe", owner_id: aliceProject?.owner_id ?? "" });
-    expect(forged.error).not.toBeNull();
+    expect(forged.error?.code).toBe(PERMISSION_DENIED);
   });
 
-  it("a second user can neither update nor delete the first user's rows", async () => {
-    for (const table of ["project", "document", "fragment", "comment"] as const) {
-      const updated = await bob.from(table).update({ id: seed.projectId }).neq("id", "").select();
-      expect(updated.data ?? [], table).toEqual([]);
-      const deleted = await bob.from(table).delete().neq("id", "").select();
-      expect(deleted.data ?? [], table).toEqual([]);
+  it("nobody can update or delete projects, documents, fragments or comments", async () => {
+    for (const db of [alice, bob]) {
+      for (const table of ["project", "document", "fragment", "comment"] as const) {
+        const updated = await db.from(table).update({ id: seed.projectId }).neq("id", NIL);
+        expect(updated.error?.code, table).toBe(PERMISSION_DENIED);
+        const deleted = await db.from(table).delete().neq("id", NIL);
+        expect(deleted.error?.code, table).toBe(PERMISSION_DENIED);
+      }
     }
-    const { data } = await alice.from("comment").select("*");
-    expect(data).toHaveLength(1);
+    expect((await alice.from("comment").select("*")).data).toHaveLength(1);
   });
 });
 
@@ -197,24 +194,60 @@ describe("assessment is insert-only", () => {
       .from("assessment")
       .update({ status: "validated" })
       .eq("id", seed.assessmentId);
-    expect(error?.code).toBe("42501");
+    expect(error?.code).toBe(PERMISSION_DENIED);
   });
 
   it("refuses DELETE, even by the owner", async () => {
     const { error } = await alice.from("assessment").delete().eq("id", seed.assessmentId);
-    expect(error?.code).toBe("42501");
-    const { data } = await alice.from("assessment").select("id");
-    expect(data).toHaveLength(1);
+    expect(error?.code).toBe(PERMISSION_DENIED);
+    expect((await alice.from("assessment").select("id")).data).toHaveLength(1);
   });
 
-  it("refuses UPDATE and DELETE on citations", async () => {
+  it("refuses an upsert over an existing assessment", async () => {
+    const { error } = await alice.from("assessment").upsert({
+      id: seed.assessmentId,
+      project_id: seed.projectId,
+      comment_id: seed.commentId,
+      technical_merit: "unjustified",
+      contract_status: "disputed",
+      origin: "human",
+      status: "validated",
+      author_id: seed.projectId,
+    });
+    expect(error?.code).toBe(PERMISSION_DENIED);
+  });
+
+  it("refuses direct inserts, so the author and the date cannot be forged", async () => {
+    const assessment = await alice.from("assessment").insert({
+      project_id: seed.projectId,
+      comment_id: seed.commentId,
+      technical_merit: "justified",
+      contract_status: "in_scope",
+      origin: "human",
+      status: "validated",
+      author_id: seed.projectId,
+      created_at: "2001-01-01T00:00:00Z",
+    });
+    expect(assessment.error?.code).toBe(PERMISSION_DENIED);
+  });
+
+  it("refuses appending, updating or deleting citations of an existing assessment", async () => {
+    const appended = await alice.from("citation").insert({
+      assessment_id: seed.assessmentId,
+      ordinal: 1,
+      project_id: seed.projectId,
+      fragment_id: seed.fragmentId,
+      passage: "gaines",
+    });
+    expect(appended.error?.code).toBe(PERMISSION_DENIED);
     const updated = await alice
       .from("citation")
       .update({ passage: "galvanise" })
       .eq("assessment_id", seed.assessmentId);
-    expect(updated.error?.code).toBe("42501");
+    expect(updated.error?.code).toBe(PERMISSION_DENIED);
     const deleted = await alice.from("citation").delete().eq("assessment_id", seed.assessmentId);
-    expect(deleted.error?.code).toBe("42501");
+    expect(deleted.error?.code).toBe(PERMISSION_DENIED);
+    expect((await alice.from("citation").select("*")).data).toHaveLength(1);
   });
 
   it("current_assessment returns the most recent row, the earlier one stays readable", async () => {
@@ -225,13 +258,17 @@ describe("assessment is insert-only", () => {
       p_proposed_reply: "Reponse corrigee.",
       p_origin: "human",
       p_status: "validated",
+      p_revises_id: seed.assessmentId,
+      p_citations: [{ fragment_id: seed.fragmentId, passage: "acier galvanise" }],
     });
     expect(human.error).toBeNull();
     const current = await alice
       .from("current_assessment")
       .select("*")
       .eq("comment_id", seed.commentId);
-    expect(current.data?.map((row) => row.id)).toEqual([human.data]);
+    expect(current.data?.map((row) => [row.id, row.revises_id])).toEqual([
+      [human.data, seed.assessmentId],
+    ]);
     const all = await alice.from("assessment").select("id").eq("comment_id", seed.commentId);
     expect(all.data).toHaveLength(2);
   });
@@ -246,22 +283,101 @@ describe("assessment is insert-only", () => {
       p_status: "validated",
       p_model: "test-model",
       p_prompt_version: "test-1",
+      p_citations: [{ fragment_id: seed.fragmentId, passage: "acier galvanise" }],
     });
-    expect(error?.code).toBe("23514");
+    expect(error?.code).toBe(CHECK_VIOLATION);
   });
 
-  it("refuses a citation whose passage is not in the fragment", async () => {
+  it("refuses a determined LLM proposal without citation", async () => {
     const { error } = await alice.rpc("record_assessment", {
       p_comment_id: seed.commentId,
       p_technical_merit: "justified",
       p_contract_status: "in_scope",
       p_proposed_reply: "",
-      p_origin: "human",
+      p_origin: "llm",
       p_status: "proposed",
-      p_citations: [{ fragment_id: seed.fragmentId, passage: "acier inoxydable" }],
+      p_model: "test-model",
+      p_prompt_version: "test-1",
     });
-    expect(error?.code).toBe("23514");
+    expect(error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("refuses a citation whose passage is not in the fragment, and stores nothing", async () => {
+    for (const passage of ["acier inoxydable", " "]) {
+      const { error } = await alice.rpc("record_assessment", {
+        p_comment_id: seed.commentId,
+        p_technical_merit: "justified",
+        p_contract_status: "in_scope",
+        p_proposed_reply: "",
+        p_origin: "human",
+        p_status: "proposed",
+        p_citations: [{ fragment_id: seed.fragmentId, passage }],
+      });
+      expect(error?.code, passage).toBe(CHECK_VIOLATION);
+    }
     const { data } = await alice.from("assessment").select("id").eq("comment_id", seed.commentId);
     expect(data).toHaveLength(2);
+  });
+
+  it("refuses a revision that points to an assessment of another comment", async () => {
+    const other = await seedProject(alice);
+    const { error } = await alice.rpc("record_assessment", {
+      p_comment_id: seed.commentId,
+      p_technical_merit: "undetermined",
+      p_contract_status: "undetermined",
+      p_proposed_reply: "",
+      p_origin: "human",
+      p_status: "rejected",
+      p_revises_id: other.assessmentId,
+    });
+    expect(error?.code).toBe(FOREIGN_KEY_VIOLATION);
+  });
+});
+
+describe("row constraints", () => {
+  let alice: Db;
+  let seed: Seed;
+
+  beforeAll(async () => {
+    alice = (await newUser()).db;
+    seed = await seedProject(alice);
+  });
+
+  it("refuses a comment anchor without a known kind", async () => {
+    for (const anchor of [{}, [1], { kind: "other" }]) {
+      const { error } = await alice.from("comment").insert({
+        project_id: seed.projectId,
+        document_id: seed.documentId,
+        ordinal: 50,
+        anchor,
+        original_text: "Remarque.",
+      });
+      expect(error?.code, JSON.stringify(anchor)).toBe(CHECK_VIOLATION);
+    }
+  });
+
+  it("refuses a storage path outside the project's folder", async () => {
+    const other = await alice.from("project").insert({ name: "Autre" }).select().single();
+    const { error } = await alice.rpc("import_specification", {
+      p_project_id: seed.projectId,
+      p_file_name: "cctp.pdf",
+      p_sha256: digest(),
+      p_storage_path: `${other.data?.id}/cctp`,
+      p_fragments: [],
+    });
+    expect(error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("refuses fragment text that is not NFC normalized", async () => {
+    const { error } = await alice.rpc("import_specification", {
+      p_project_id: seed.projectId,
+      p_file_name: "nfd.pdf",
+      p_sha256: digest(),
+      p_storage_path: `${seed.projectId}/nfd`,
+      p_fragments: [{ ordinal: 0, text: "Réseau" }],
+    });
+    expect(error?.code).toBe(CHECK_VIOLATION);
+    const documents = await alice.from("document").select("id").eq("file_name", "nfd.pdf");
+    expect(documents.data).toEqual([]);
   });
 });
