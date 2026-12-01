@@ -117,14 +117,17 @@ the files, the specification and the completion criterion.
 
 ## Commands
 
-To be completed at step 1 of the plan (scaffold). Target:
+Local Supabase runs on the CLI's native runtime (experimental `stack`, enabled in
+`supabase/config.jsonc`): no Docker needed. The first `supabase start` of a new checkout needs
+`--runtime native`; the choice is then remembered.
 
 ```bash
-pnpm dev          # application + local Supabase
-pnpm check        # biome + tsc --noEmit
-pnpm test         # vitest
-pnpm e2e          # playwright
-pnpm eval         # evaluation on the reference set, see evals/README.md
+pnpm dev          # local Supabase (supabase start) + application on http://localhost:3000
+pnpm check        # biome check + tsc --noEmit
+pnpm test         # vitest (unit tests, and database tests against local Supabase)
+pnpm e2e          # playwright, starts `pnpm dev` if no server is running
+pnpm eval         # evaluation on the reference set, see evals/README.md (from step 5)
+pnpm format       # biome check --write
 ```
 
 ## Definition of done
