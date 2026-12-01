@@ -5,7 +5,13 @@ import ExcelJS from "exceljs";
 import { translate, translatePlural } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
-import { BCF_21, CCTP_NUMBERED, type SkipReason, VISA_XLSX } from "../fixtures/expected";
+import {
+  BCF_21,
+  CCTP_NUMBERED,
+  type SkipReason,
+  VISA_LONG_XLSX,
+  VISA_XLSX,
+} from "../fixtures/expected";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url));
@@ -454,4 +460,52 @@ test("a failing action shows an alert and records nothing", async ({ page }) => 
   await page.keyboard.press("v");
   await expect(page.getByRole("alert")).toHaveText(en.review.errors.actionFailed);
   await expect(items(page).nth(target)).toContainText(en.review.status.toReview);
+});
+
+// PLAN step 7, "Done when": twenty comments processed with the keyboard, without the mouse.
+test("twenty comments are decided with the keyboard only", async ({ page }) => {
+  test.setTimeout(180_000);
+  const total = VISA_LONG_XLSX.comments.length;
+  await signUp(page);
+  await createProject(page);
+  await importSpecification(page);
+  await page.getByLabel(en.comments.file).setInputFiles(fixture(VISA_LONG_XLSX.file));
+  await expect(page.getByLabel(en.comments.columns.comment, { exact: true })).toHaveValue("C");
+  await page.getByRole("button", { name: en.comments.import }).click();
+  await expect(card(page, VISA_LONG_XLSX.file)).toBeVisible();
+  await openReview(page);
+  await page
+    .getByRole("button", { name: translatePlural("en", "review.assess", total), exact: true })
+    .click();
+  await expect(list(page).getByText(en.review.status.notAssessed)).toHaveCount(0, {
+    timeout: 120_000,
+  });
+
+  // From here on, any mouse or pointer press is counted.
+  await page.evaluate(() => {
+    const counter = window as unknown as { presses: number };
+    counter.presses = 0;
+    for (const type of ["mousedown", "pointerdown"])
+      document.addEventListener(type, () => counter.presses++, true);
+  });
+  await expect(items(page)).toHaveCount(total);
+  await expect.poll(() => currentIndex(page)).toBe(0);
+
+  const decided = () =>
+    list(page)
+      .getByText(new RegExp(`^(${en.review.status.validated}|${en.review.status.rejected})$`))
+      .count();
+  for (let i = 0; i < 20; i++) {
+    // Every fifth comment is rejected, the others validated; each decision moves to the next.
+    await page.keyboard.press(i % 5 === 4 ? "x" : "v");
+    await expect.poll(decided, { timeout: 15_000 }).toBe(i + 1);
+    await expect.poll(() => currentIndex(page)).toBe(i + 1);
+  }
+
+  await expect(list(page).getByText(en.review.status.validated, { exact: true })).toHaveCount(16);
+  await expect(list(page).getByText(en.review.status.rejected, { exact: true })).toHaveCount(4);
+  await expect(list(page).getByText(en.review.status.toReview, { exact: true })).toHaveCount(
+    total - 20,
+  );
+  expect(await page.evaluate(() => (window as unknown as { presses: number }).presses)).toBe(0);
 });

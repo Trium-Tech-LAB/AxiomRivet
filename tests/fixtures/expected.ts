@@ -1035,3 +1035,33 @@ export const EVAL_EXPECTED = {
     outOfScope: { truePositive: 1, predicted: 2, actual: 1 },
   },
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Long review sheet: enough comments to process twenty of them with the keyboard (step 7)
+// ---------------------------------------------------------------------------------------------
+
+const LONG_SUBJECTS = [
+  "Préciser la classe d'étanchéité des gaines",
+  "Indiquer l'épaisseur du calorifuge",
+  "Coter le piquage sur la gaine principale",
+  "Justifier le débit d'air neuf du local",
+  "Repérer les trappes de visite",
+  "Préciser la référence du ventilateur",
+  "Indiquer le niveau sonore du caisson",
+  "Ajouter les registres d'équilibrage",
+  "Préciser le support des gaines en plafond",
+  "Indiquer la position des sondes",
+  "Justifier la puissance des émetteurs",
+] as const;
+
+export const VISA_LONG_XLSX = {
+  file: "visa-long.xlsx",
+  sheet: "Visa",
+  headerRow: ["N°", "Document", "Remarque", "Émetteur"],
+  comments: Array.from({ length: 22 }, (_, i) => ({
+    row: i + 2,
+    itemMark: `L-${String(i + 1).padStart(2, "0")}`,
+    document: `CVC-PLA-${String(100 + i)} ind. A`,
+    text: `${LONG_SUBJECTS[i % LONG_SUBJECTS.length]} (niveau R+${i % 4}, repère ${i + 1}).`,
+  })),
+} as const;

@@ -37,6 +37,7 @@ import {
   EVAL_SET,
   FIXED_ISO_DATE,
   LEGACY_DOC,
+  VISA_LONG_XLSX,
   VISA_XLSX,
 } from "./expected.ts";
 
@@ -315,6 +316,24 @@ async function genVisaXlsx(): Promise<void> {
   write(VISA_XLSX.file, normalizeZip(new Uint8Array(buffer)));
 }
 
+async function genVisaLongXlsx(): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "AxiomRivet fixtures";
+  wb.lastModifiedBy = "AxiomRivet fixtures";
+  wb.created = FIXED_DATE;
+  wb.modified = FIXED_DATE;
+  const sheet = wb.addWorksheet(VISA_LONG_XLSX.sheet);
+  sheet.addRow([...VISA_LONG_XLSX.headerRow]);
+  for (const c of VISA_LONG_XLSX.comments) {
+    const row = sheet.getRow(c.row);
+    row.getCell("A").value = c.itemMark;
+    row.getCell("B").value = c.document;
+    row.getCell("C").value = c.text;
+    row.getCell("D").value = "MOA";
+  }
+  write(VISA_LONG_XLSX.file, normalizeZip(new Uint8Array(await wb.xlsx.writeBuffer())));
+}
+
 // ---------------------------------------------------------------------------------------------
 // BCF archives
 // ---------------------------------------------------------------------------------------------
@@ -474,6 +493,7 @@ await genCctpNumberedParagraphsDocx();
 await genCctpPlainDocx();
 genLegacyDoc();
 await genVisaXlsx();
+await genVisaLongXlsx();
 genBcf();
 await genEval();
 console.log(`fixtures written to ${OUT_DIR}`);
