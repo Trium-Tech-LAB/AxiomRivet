@@ -32,7 +32,7 @@ The domain is French construction practice. Use the English term in code and doc
 
 | Input | Accepted in v0 | Refused in v0, with an explicit message |
 |---|---|---|
-| Specification of the work package | PDF with native text | Scanned PDF without a text layer |
+| Specification of the work package | PDF with native text, or Word `.docx` | Scanned PDF without a text layer, legacy `.doc` |
 | Review sheet | `.xlsx`, one row per comment, columns mapped by the user at import | Legacy `.xls`, merged cells on the comment column |
 | Annotated document | PDF with native annotations (text, note, commented highlight) | Annotations flattened into the page image |
 
@@ -41,7 +41,8 @@ Source documents are in French in v0 (see "Language" in `CLAUDE.md`).
 ## Output
 
 An `.xlsx` file: one row per comment, with the original comment, its location (sheet/cell or
-page), the cited specification reference (article, page, passage), the two assessments, the
+page), the cited specification reference (article, page when the source has pages, passage), the
+two assessments, the
 proposed reply, and the human validation status. Rows that are not validated are marked as such
 in the export. Headers and labels use the interface locale active at export time.
 
@@ -54,7 +55,9 @@ in the export. Headers and labels use the interface locale active at export time
 3. **Run the assessment.** For each comment, the tool searches the relevant fragments and
    proposes: technical merit, contract status, cited references, reply.
 4. **Review.** A three-zone screen: list of comments, source displayed with the cited passage
-   highlighted, editable proposal. The user validates, corrects or rejects each row.
+   highlighted, editable proposal. The user validates, corrects or rejects each row. A PDF source
+   is shown at the right page; a `.docx` source is shown as the fragment text under its section
+   path, not in its original layout.
 5. **Export** the response sheet.
 
 The interface is available in English and French, switchable at any time (see `CLAUDE.md`).
@@ -80,7 +83,8 @@ The tool estimates no cost or schedule impact and never states that extra work i
 - `project` — name, owner.
 - `document` — project, type (`specification`, `review_sheet`, `annotated_pdf`), file name,
   SHA-256 digest, storage path, import date.
-- `fragment` — document, section path, page, text, full-text vector.
+- `fragment` — document, section path, page (null for a `.docx` source, which has no stable
+  pages), text, full-text vector.
 - `comment` — project, source document, anchor (sheet + cell, or page + coordinates), original
   text, optional parent comment (sub-requests).
 - `assessment` — comment, the two axes, cited fragments with the exact passage, proposed reply,

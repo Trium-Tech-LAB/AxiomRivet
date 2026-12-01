@@ -32,7 +32,7 @@ Method: go step by step in the order of the table in docs/PLAN.md, following eac
 
 The condition is met when your last message contains a table "Step | Criterion | Command run | Actual result" covering steps 1 to 8, and everything below is true and demonstrated by a command run in this session:
 1. `pnpm check` exits 0.
-2. `pnpm test` exits 0 and includes: isolation between two users, UPDATE and DELETE refused on assessment, exact reconciliation counts, and the adversarial cases of step 6 (instruction injected in a specification and in a comment, invented citation, fragment from another project).
+2. `pnpm test` exits 0 and includes: splitting of a PDF and of a .docx specification, isolation between two users, UPDATE and DELETE refused on assessment, exact reconciliation counts, and the adversarial cases of step 6 (instruction injected in a specification and in a comment, invented citation, fragment from another project).
 3. `pnpm e2e` exits 0 on the journey import, assess, review, validate, export, keyboard navigation included, and on switching the interface between English and French.
 4. `pnpm eval` prints the four PRD measures on the fictional reference set.
 5. No banned verdict word (invariant 1 of CLAUDE.md) in any catalog, export label or prompt, and a test checks it.

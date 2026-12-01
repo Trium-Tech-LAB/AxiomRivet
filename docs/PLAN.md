@@ -81,19 +81,24 @@ point (fixed, or dismissed with a reason).
 ## 3 — Specification import · Opus, tests by `implementer`
 
 ```text
-Implement the import of a specification as a native-text PDF: file upload, SHA-256 digest,
-storage in Supabase Storage, text extraction page by page, splitting into fragments by section
-(numbered headings such as 3.2.1) with a fallback to per-page splitting when no heading is
-detected. A PDF without a text layer is refused with a message saying why. A file already
-imported (same digest) is not duplicated.
+Implement the import of a specification, in two formats, behind one fragment model: file upload,
+SHA-256 digest, storage in Supabase Storage, then splitting into fragments by section.
+1. Native-text PDF: text extraction page by page, sections from numbered headings such as 3.2.1,
+   fallback to per-page splitting when no heading is detected. A PDF without a text layer is
+   refused with a message saying why.
+2. Word .docx: sections from the heading styles, fallback to numbered headings found in the
+   paragraph text, then to blocks of consecutive paragraphs under a size cap. `page` stays null.
+   Use one maintained, permissively licensed library; no conversion through an office suite. A
+   legacy .doc is refused with a message saying why.
+A file already imported (same digest) is not duplicated.
 Minimal screen: upload, then the list of fragments with section and page.
-Delegate to the `implementer` subagent: fabricating two fictional French specifications in
-tests/fixtures/ (one with numbered headings, one without) and the Vitest tests of the splitting.
-Read nothing in corpus/.
+Delegate to the `implementer` subagent: fabricating three fictional French specifications in
+tests/fixtures/ (a PDF with numbered headings, a PDF without, a .docx with heading styles) and
+the Vitest tests of the splitting. Read nothing in corpus/.
 ```
 
-**Done when**: both fixtures are imported and split correctly; an image-only PDF is refused
-cleanly.
+**Done when**: the three fixtures are imported and split correctly; an image-only PDF and a
+legacy `.doc` are refused cleanly.
 
 ## 4 — Comment import · Opus, fixtures by `implementer`
 
@@ -168,8 +173,8 @@ measures are produced on the real set; no banned verdict word appears in any out
 ```text
 Build the review screen described in step 4 of the PRD journey, with the frontend-design skill
 for direction and ui-styling for the shadcn/ui implementation. Three zones: list of comments with
-a status filter; source in the centre (PDF displayed at the right page, cited passage
-highlighted); proposal on the right, editable, with three actions: validate, correct then
+a status filter; source in the centre (PDF displayed at the right page, or fragment text under
+its section path for a .docx source, cited passage highlighted in both cases); proposal on the right, editable, with three actions: validate, correct then
 validate, reject. Each action inserts a new `assessment` row of origin `human`. Full keyboard
 navigation (next, previous, validate). `undetermined` proposals are visually distinct without
 relying on colour alone. Little text, one obvious primary action. Every string comes from the
