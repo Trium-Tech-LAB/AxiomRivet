@@ -1,0 +1,144 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { Anchor } from "./comments/types";
+import { requireUser } from "./supabase.server";
+
+const STATUS_FILTERS = ["all", "toReview", "validated", "rejected", "undetermined"] as const;
+export type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+/** Everything the review screen shows for one project, current assessment per comment. */
+export const getReview = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const [comments, fragments, specifications] = await Promise.all([
+      supabase
+        .from("comment")
+        .select(
+          "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, status, created_at, citation(ordinal, fragment_id, passage))",
+        )
+        .eq("project_id", data.projectId)
+        .order("document_id")
+        .order("ordinal"),
+      supabase
+        .from("fragment")
+        .select("id, document_id, section_path, article, page, text")
+        .eq("project_id", data.projectId),
+      supabase
+        .from("document")
+        .select("id, file_name, storage_path")
+        .eq("project_id", data.projectId)
+        .eq("type", "specification"),
+    ]);
+    for (const result of [comments, fragments, specifications])
+      if (result.error) throw new Error(result.error.message);
+
+    // Short-lived signed URLs: the browser reads the files without a public bucket.
+    const sign = async (path: string) =>
+      (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data?.signedUrl ??
+      null;
+    const specificationUrls = Object.fromEntries(
+      await Promise.all(
+        (specifications.data ?? []).map(async (d) => [
+          d.id,
+          d.file_name.toLowerCase().endsWith(".pdf") ? await sign(d.storage_path) : null,
+        ]),
+      ),
+    ) as Record<string, string | null>;
+
+    const rows = await Promise.all(
+      (comments.data ?? []).map(async (comment) => {
+        const assessment = comment.current_assessment[0] ?? null;
+        return {
+          id: comment.id,
+          anchor: comment.anchor as Anchor,
+          text: comment.original_text,
+          author: comment.author,
+          itemMark: comment.item_mark,
+          reviewedDocument: comment.reviewed_document,
+          source: comment.document,
+          bcf:
+            comment.bcf_status || comment.bcf_type || comment.model_file
+              ? {
+                  status: comment.bcf_status,
+                  type: comment.bcf_type,
+                  modelFile: comment.model_file,
+                  elementIds: comment.element_ids ?? [],
+                  snapshotUrl: comment.snapshot_path ? await sign(comment.snapshot_path) : null,
+                }
+              : null,
+          assessment: assessment && {
+            ...assessment,
+            citation: [...assessment.citation].sort((a, b) => a.ordinal - b.ordinal),
+          },
+        };
+      }),
+    );
+    const specificationNames = Object.fromEntries(
+      (specifications.data ?? []).map((d) => [d.id, d.file_name]),
+    ) as Record<string, string>;
+    return {
+      comments: rows,
+      fragments: fragments.data ?? [],
+      specificationUrls,
+      specificationNames,
+    };
+  });
+
+export type Review = Awaited<ReturnType<typeof getReview>>;
+export type ReviewComment = Review["comments"][number];
+
+export function reviewStatus(comment: ReviewComment): Exclude<StatusFilter, "all"> | "notAssessed" {
+  const a = comment.assessment;
+  if (!a) return "notAssessed";
+  if (a.status === "validated") return "validated";
+  if (a.status === "rejected") return "rejected";
+  if (a.technical_merit === "undetermined" && a.contract_status === "undetermined")
+    return "undetermined";
+  return "toReview";
+}
+
+export const STATUS_FILTER_VALUES = STATUS_FILTERS;
+
+const decisionSchema = z.object({
+  commentId: z.uuid(),
+  revisesId: z.uuid(),
+  action: z.enum(["validate", "correct", "reject"]),
+  technicalMerit: z.enum(["justified", "partially_justified", "unjustified", "undetermined"]),
+  contractStatus: z.enum(["in_scope", "potentially_out_of_scope", "disputed", "undetermined"]),
+  proposedReply: z.string().max(8000),
+});
+
+/**
+ * The human decision (invariant 3): a new assessment row of origin `human`, linked to the row it
+ * revises, carrying over its verified citations. Nothing is updated.
+ */
+export const decide = createServerFn({ method: "POST" })
+  .validator(decisionSchema)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const revised = await supabase
+      .from("assessment")
+      .select("id, comment_id, missing_information, citation(ordinal, fragment_id, passage)")
+      .eq("id", data.revisesId)
+      .single();
+    if (revised.error) throw new Error(revised.error.message);
+    if (revised.data.comment_id !== data.commentId)
+      throw new Error("Assessment of another comment");
+    const citations = [...revised.data.citation]
+      .sort((a, b) => a.ordinal - b.ordinal)
+      .map(({ fragment_id, passage }) => ({ fragment_id, passage }));
+    const recorded = await supabase.rpc("record_assessment", {
+      p_comment_id: data.commentId,
+      p_revises_id: data.revisesId,
+      p_technical_merit: data.technicalMerit,
+      p_contract_status: data.contractStatus,
+      p_proposed_reply: data.proposedReply,
+      p_origin: "human",
+      p_status: data.action === "reject" ? "rejected" : "validated",
+      p_citations: citations,
+      p_missing_information: revised.data.missing_information ?? undefined,
+    });
+    if (recorded.error) throw new Error(recorded.error.message);
+    return { id: recorded.data };
+  });
