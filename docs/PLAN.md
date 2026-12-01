@@ -31,6 +31,9 @@ Steps 3 and 4 are independent and can run in parallel in two worktrees. So can s
   annotated PDFs, and the replies actually sent. Put them in `corpus/` (ignored by git).
 - Have the partner confirm: whether sending excerpts to an external LLM API is allowed, and the
   thresholds of the PRD's stop criterion.
+- Ask the partner, and two or three other HVAC design offices, how review comments really arrive:
+  share of Excel sheets, annotated PDFs, scans, and BCF topics on an IFC model. This decides
+  whether BCF import is worth building (see "BIM inputs" in the PRD).
 - Install Docker (required by `supabase start`).
 
 **Without a real corpus**, steps 1 to 8 can be built on fabricated documents (this is what

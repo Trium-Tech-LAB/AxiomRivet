@@ -123,6 +123,12 @@ If the thresholds are not met after step 9 of the plan: stop or change angle, do
   conditions (region, retention)? Otherwise, plan for a local model and re-evaluate quality.
 - **Real format of review sheets**: is column mapping enough, or are real sheets too heterogeneous?
 - **Share of scanned documents**: if it is high, the lack of OCR invalidates the measurement.
+- **BIM inputs**: does the partner receive comments as BCF topics, and does it hold the IFC model
+  they were made on? No evidence yet that French HVAC reviews work this way. If they do, the
+  candidates are, in order: BCF 2.1 import as a third comment source (same reconciliation); then
+  lookup of the IFC element a topic points to, properties only, knowing that MEP properties are
+  often missing or wrong in Revit exports. Checking model properties against requirements (IDS)
+  returns pass or fail, which invariant 1 forbids; a 3D viewer is not planned.
 - **Languages**: only French source documents are handled in v0. Supporting documents in another
   language means a per-project full-text configuration and a second evaluation; not before the
   stop criterion.
