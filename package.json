@@ -9,7 +9,8 @@
     "check": "biome check . && tsc --noEmit",
     "format": "biome check --write .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
