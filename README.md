@@ -29,18 +29,21 @@ Other commands: `pnpm check`, `pnpm test`, `pnpm e2e`, `pnpm eval`. See [CLAUDE.
 ### LLM provider
 
 The assessment makes one bounded call per comment to Claude, through `src/lib/llm.ts`. Put the
-key in `.env.local` (git-ignored):
+key and the model id in `.env.local` (git-ignored); both are required, the model never comes
+from the code:
 
 ```bash
 ANTHROPIC_API_KEY=...
+LLM_MODEL=<model id>
 # optional
-LLM_MODEL=claude-opus-5-5
 LLM_EFFORT=medium      # low | medium | high
 ```
 
-Without a key, or with `LLM_PROVIDER=simulated`, a deterministic stand-in answers instead: the
-journey works, but its proposals are not assessments. Only the comment and the candidate
-specification fragments are sent to the provider.
+Without them the assessment does not run: the review screen shows an alert, and `pnpm eval`
+without a proposals file exits with code 2. For a demonstration or a test, `LLM_PROVIDER=simulated`
+selects a deterministic stand-in; its proposals measure the pipeline, they are not assessments.
+`pnpm e2e` sets it for the server it starts. Only the comment and the candidate specification
+fragments are sent to the provider.
 
 The interface is available in English and French. Source documents are French in this version.
 

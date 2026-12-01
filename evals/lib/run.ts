@@ -9,7 +9,7 @@ import { assessProject } from "../../src/lib/assessment/assess.server.ts";
 import { PROMPT_VERSION } from "../../src/lib/assessment/prompt.ts";
 import type { CommentSource } from "../../src/lib/comments/import.server.ts";
 import { importCommentFile } from "../../src/lib/comments/import.server.ts";
-import { getAssessmentModel, SimulatedModel } from "../../src/lib/llm.ts";
+import { getAssessmentModel, NoProviderError, SimulatedModel } from "../../src/lib/llm.ts";
 import { importSpecificationFile } from "../../src/lib/specification/import.server.ts";
 import { newUser } from "../../tests/db/helpers.ts";
 import { EvalInputError } from "./norm.ts";
@@ -207,10 +207,24 @@ export async function run(input: RunInput): Promise<RunResult> {
         `proposals: row ${p.id} rejected by record_assessment (${recorded.error.message})`,
       );
   }
-  const model = live ? getAssessmentModel() : null;
-  if (model) {
-    let remaining = 1;
-    while (remaining > 0) remaining = (await assessProject(db, model, projectId)).remaining;
+  let model: ReturnType<typeof getAssessmentModel> | null = null;
+  if (live) {
+    try {
+      model = getAssessmentModel();
+    } catch (error) {
+      if (error instanceof NoProviderError)
+        throw new EvalInputError(
+          "no LLM provider for the live assessment: set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated), or provide a proposals file",
+        );
+      throw error;
+    }
+    // A comment that keeps failing on the model is retried by the next run: bound the runs.
+    for (let runs = 0, maxRuns = 1; ; ) {
+      const result = await assessProject(db, model, projectId);
+      const done = result.assessed + result.undetermined + result.skippedHuman;
+      if (++runs === 1) maxRuns = Math.ceil((done + result.remaining) / Math.max(done, 1));
+      if (result.remaining === 0 || runs >= maxRuns) break;
+    }
   }
   const final = await readBack(db, projectId, refusedSources);
 

@@ -3,14 +3,14 @@ import { z } from "zod";
 import type { Database } from "../database.types";
 import { type AssessmentModel, type CandidateFragment, type LlmAssessment, LlmError } from "../llm";
 import { buildPrompt, PROMPT_VERSION } from "./prompt";
-import { decide, verifyCitations } from "./verify";
+import { decide, type UndeterminedReason, verifyCitations } from "./verify";
 
 type Client = SupabaseClient<Database>;
 
 /** Candidate fragments sent to the model for one comment. */
 export const MAX_CANDIDATES = 8;
 /** Comments assessed per request, so that one click never runs an unbounded number of calls. */
-export const MAX_COMMENTS_PER_RUN = 200;
+export const MAX_COMMENTS_PER_RUN = 20;
 
 /** Article numbers quoted in a comment, e.g. "art. 3.2.1" or "article 4". */
 export function quotedArticles(text: string): string[] {
@@ -74,20 +74,26 @@ export async function assessComment(
   const { project_id: projectId, original_text: text } = comment.data;
   const candidates = await findCandidates(supabase, projectId, text);
 
-  let output: LlmAssessment;
-  let modelError = false;
-  try {
-    output = await model.assess(buildPrompt(text, candidates), candidates, text);
-  } catch (error) {
-    if (!(error instanceof LlmError)) throw error;
-    modelError = true;
-    output = {
-      technical_merit: "undetermined",
-      contract_status: "undetermined",
-      citations: [],
-      proposed_reply: "",
-      missing_information: "",
-    };
+  const nothing: LlmAssessment = {
+    technical_merit: "undetermined",
+    contract_status: "undetermined",
+    citations: [],
+    proposed_reply: "",
+    missing_information: "",
+  };
+  let output = nothing;
+  // Set when the answer is forced without the model's help; it wins over the decision's reasons.
+  let forcedReason: UndeterminedReason | null = null;
+  if (candidates.length === 0) {
+    // Nothing to read, nothing to pay for: no model call.
+    forcedReason = "noCandidate";
+  } else {
+    try {
+      output = await model.assess(buildPrompt(text, candidates), candidates, text);
+    } catch (error) {
+      if (!(error instanceof LlmError)) throw error;
+      forcedReason = "modelError";
+    }
   }
 
   // The citation check reads the project's fragments from the database, not the candidates:
@@ -96,17 +102,24 @@ export async function assessComment(
     (id) => z.uuid().safeParse(id).success,
   );
   const fragments = new Map<string, string>();
+  const articles = new Map<string, string | null>();
   if (citedIds.length > 0) {
     const rows = await supabase
       .from("fragment")
-      .select("id, text")
+      .select("id, text, article")
       .eq("project_id", projectId)
       .in("id", citedIds);
     if (rows.error) throw new Error(rows.error.message);
-    for (const row of rows.data) fragments.set(row.id, row.text);
+    for (const row of rows.data) {
+      fragments.set(row.id, row.text);
+      articles.set(row.id, row.article);
+    }
   }
-  const decision = decide(output, verifyCitations(output.citations, fragments));
-  const reason = modelError ? "modelError" : decision.undeterminedReason;
+  const decision = decide(output, verifyCitations(output.citations, fragments), {
+    comment: text,
+    articles,
+  });
+  const reason = forcedReason ?? decision.undeterminedReason;
 
   const recorded = await supabase.rpc("record_assessment", {
     p_comment_id: commentId,
@@ -121,6 +134,8 @@ export async function assessComment(
     p_model: model.model,
     p_prompt_version: PROMPT_VERSION,
   });
+  // A human decision recorded while the model was answering wins: the database refuses the row.
+  if (recorded.error?.message.startsWith("human decision exists")) return "skippedHuman";
   if (recorded.error) throw new Error(recorded.error.message);
   return decision.technicalMerit === "undetermined" && decision.contractStatus === "undetermined"
     ? "undetermined"
@@ -129,7 +144,11 @@ export async function assessComment(
 
 export type ProjectAssessment = Record<AssessOutcome, number> & { remaining: number };
 
-/** Assesses the project's comments that have no assessment yet, or only an LLM one when asked. */
+/**
+ * Assesses the project's comments that have no assessment yet, then those whose last attempt
+ * failed on the model (reason modelError). With `reassess`, every comment without a human
+ * decision.
+ */
 export async function assessProject(
   supabase: Client,
   model: AssessmentModel,
@@ -138,14 +157,20 @@ export async function assessProject(
 ): Promise<ProjectAssessment> {
   const comments = await supabase
     .from("comment")
-    .select("id, current_assessment(id)")
+    .select("id, current_assessment(id, origin, undetermined_reason)")
     .eq("project_id", projectId)
     .order("document_id")
     .order("ordinal");
   if (comments.error) throw new Error(comments.error.message);
-  const todo = comments.data
-    .filter((c) => options.reassess || c.current_assessment.length === 0)
-    .map((c) => c.id);
+  const last = (c: (typeof comments.data)[number]) => c.current_assessment[0];
+  const isRetry = (c: (typeof comments.data)[number]) =>
+    last(c)?.origin === "llm" &&
+    (last(c)?.undetermined_reason ?? "").split(",").includes("modelError");
+  // Never-assessed comments first, so a persistent model error cannot starve them.
+  const todo = [
+    ...comments.data.filter((c) => !last(c)),
+    ...comments.data.filter((c) => !!last(c) && (options.reassess || isRetry(c))),
+  ].map((c) => c.id);
   const result: ProjectAssessment = { assessed: 0, undetermined: 0, skippedHuman: 0, remaining: 0 };
   for (const id of todo.slice(0, MAX_COMMENTS_PER_RUN))
     result[await assessComment(supabase, model, id)]++;

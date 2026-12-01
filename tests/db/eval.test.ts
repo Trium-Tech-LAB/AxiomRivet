@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EvalInputError } from "../../evals/lib/norm.ts";
 import { parseReference, writeCitations, writeReference } from "../../evals/lib/reference.ts";
 import { REPO_ROOT, run } from "../../evals/lib/run.ts";
@@ -98,8 +99,30 @@ describe("evaluation bench, fictional set", () => {
     await expect(run({ ...input, referencePath })).rejects.toThrow(EvalInputError);
   });
 
-  it("asks for the live assessment, not wired yet, when there is no proposals file", async () => {
-    await expect(run({ ...input, proposalsPath: null })).rejects.toThrow(/step 6/);
+  describe("live assessment without a provider", () => {
+    const noProvider = { ANTHROPIC_API_KEY: "", LLM_MODEL: "", LLM_PROVIDER: "" };
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("refuses to simulate, and names the three settings", async () => {
+      for (const [name, value] of Object.entries(noProvider)) vi.stubEnv(name, value);
+      const failure = await run({ ...input, proposalsPath: null }).catch((e: unknown) => e);
+      expect(failure).toBeInstanceOf(EvalInputError);
+      for (const name of ["LLM_PROVIDER", "ANTHROPIC_API_KEY", "LLM_MODEL"])
+        expect((failure as Error).message).toContain(name);
+    });
+
+    it("exits with code 2 from the command line", () => {
+      const dir = mkdtempSync(join(tmpdir(), "eval-"));
+      const referencePath = join(dir, "no-proposals.xlsx");
+      copyFileSync(input.referencePath, referencePath);
+      const result = spawnSync("pnpm", ["eval", referencePath], {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        env: { ...process.env, ...noProvider },
+      });
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain("LLM_PROVIDER");
+    });
   });
 
   it("parses the empty template to zero rows", async () => {

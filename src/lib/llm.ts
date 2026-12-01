@@ -33,7 +33,7 @@ export type CandidateFragment = {
   text: string;
 };
 
-/** What the assessment needs from a model. The simulated one stands in when no key is set. */
+/** What the assessment needs from a model. The simulated one is selected explicitly. */
 export interface AssessmentModel {
   readonly model: string;
   assess(prompt: Prompt, candidates: CandidateFragment[], comment: string): Promise<LlmAssessment>;
@@ -45,35 +45,60 @@ export class LlmError extends Error {}
 /** Per call. Thinking is adaptive on current models and counts against this cap. */
 const MAX_TOKENS = 16000;
 
-class AnthropicModel implements AssessmentModel {
-  private client: Anthropic;
+/** What AnthropicModel needs from the SDK client: tests inject a stub with this shape. */
+export type MessagesClient = {
+  messages: {
+    create(
+      params: Anthropic.MessageCreateParamsNonStreaming,
+    ): Promise<Pick<Anthropic.Message, "stop_reason" | "content">>;
+  };
+};
+
+export class AnthropicModel implements AssessmentModel {
   constructor(
-    apiKey: string,
     readonly model: string,
     private effort: "low" | "medium" | "high",
-  ) {
-    // maxRetries bounds the number of calls per comment: one call plus at most two retries on
-    // transient errors (429, 5xx, network).
-    this.client = new Anthropic({ apiKey, maxRetries: 2, timeout: 5 * 60_000 });
-  }
+    private client: MessagesClient,
+  ) {}
 
   async assess(prompt: Prompt): Promise<LlmAssessment> {
-    const response = await this.client.messages.parse({
-      model: this.model,
-      max_tokens: MAX_TOKENS,
-      system: prompt.system,
-      messages: [{ role: "user", content: prompt.user }],
-      output_config: { effort: this.effort, format: zodOutputFormat(llmAssessmentSchema) },
-    });
+    let response: Awaited<ReturnType<MessagesClient["messages"]["create"]>>;
+    try {
+      response = await this.client.messages.create({
+        model: this.model,
+        max_tokens: MAX_TOKENS,
+        system: prompt.system,
+        messages: [{ role: "user", content: prompt.user }],
+        output_config: { effort: this.effort, format: zodOutputFormat(llmAssessmentSchema) },
+      });
+    } catch (error) {
+      // A request the API refuses (400, 413) concerns this comment only. Authentication,
+      // permission, rate-limit, server and connection errors concern the whole run: they pass.
+      if (
+        error instanceof Anthropic.BadRequestError ||
+        (error instanceof Anthropic.APIError && error.status === 413)
+      )
+        throw new LlmError(`request rejected (${error.status})`);
+      throw error;
+    }
     if (response.stop_reason === "refusal") throw new LlmError("model refusal");
     if (response.stop_reason === "max_tokens") throw new LlmError("output truncated");
-    if (!response.parsed_output) throw new LlmError("output does not match the schema");
-    return response.parsed_output;
+    const text = response.content.find((block) => block.type === "text");
+    if (text?.type !== "text") throw new LlmError("no text in the response");
+    let json: unknown;
+    try {
+      json = JSON.parse(text.text);
+    } catch {
+      throw new LlmError("output is not JSON");
+    }
+    const parsed = llmAssessmentSchema.safeParse(json);
+    if (!parsed.success) throw new LlmError("output does not match the schema");
+    return parsed.data;
   }
 }
 
 /**
- * Deterministic stand-in used when no API key is configured: it cites the opening sentence of
+ * Deterministic stand-in, selected only by LLM_PROVIDER=simulated: it cites the opening sentence of
  * the best candidate and never claims more. It exists so that the journey, the tests and the
  * evaluation run without a provider; its answers measure the pipeline, not a model.
  */
@@ -109,14 +134,29 @@ function loadLocalEnv() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 }
 
+/** No provider is configured: the run stops instead of silently answering with a stand-in. */
+export class NoProviderError extends Error {}
+
+/**
+ * LLM_PROVIDER=simulated gives the deterministic stand-in (demos, tests). Otherwise the key and
+ * the model id are both required: the model never comes from code.
+ */
 export function getAssessmentModel(): AssessmentModel {
   loadLocalEnv();
+  if (process.env.LLM_PROVIDER === "simulated") return new SimulatedModel();
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey || process.env.LLM_PROVIDER === "simulated") return new SimulatedModel();
+  const model = process.env.LLM_MODEL;
+  if (!apiKey || !model)
+    throw new NoProviderError(
+      "No LLM provider: set ANTHROPIC_API_KEY and LLM_MODEL, or LLM_PROVIDER=simulated",
+    );
   const effort = process.env.LLM_EFFORT;
+  // maxRetries bounds the number of calls per comment: one call plus at most two retries on
+  // transient errors (429, 5xx, network).
+  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 5 * 60_000 });
   return new AnthropicModel(
-    apiKey,
-    process.env.LLM_MODEL ?? "claude-opus-5-5",
+    model,
     effort === "low" || effort === "high" ? effort : "medium",
+    client,
   );
 }

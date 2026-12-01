@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { assessComment, assessProject, findCandidates } from "@/lib/assessment/assess.server";
+import {
+  assessComment,
+  assessProject,
+  findCandidates,
+  MAX_COMMENTS_PER_RUN,
+} from "@/lib/assessment/assess.server";
 import { PROMPT_VERSION } from "@/lib/assessment/prompt";
 import {
   type AssessmentModel,
@@ -9,7 +14,7 @@ import {
   LlmError,
   type Prompt,
 } from "@/lib/llm";
-import { type Db, digest, newUser } from "./helpers";
+import { anonClient, type Db, digest, newUser } from "./helpers";
 
 const E = String.fromCodePoint(0xe9); // no accented character in this file; NFC
 
@@ -422,7 +427,8 @@ describe("assessProject", () => {
       skippedHuman: 0,
       remaining: 0,
     });
-    expect(model.prompts).toHaveLength(2);
+    // The unmatched comment has no candidate fragment: it costs no model call.
+    expect(model.prompts).toHaveLength(1);
     expect(await countAssessments(db, reviewed)).toBe(1);
     expect((await current(db, matching)).row.technical_merit).toBe("justified");
     expect((await current(db, unmatched)).row.technical_merit).toBe("undetermined");
@@ -488,5 +494,352 @@ describe("findCandidates", () => {
     const projectId = await newProject(db);
     await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
     await expect(findCandidates(db, projectId, "Zzzz qqqq xxxx.")).resolves.toEqual([]);
+  });
+});
+
+const CHECK_VIOLATION = "23514";
+const PERMISSION_DENIED = "42501";
+
+/** Records a human decision directly, as the review screen does. */
+async function recordHuman(
+  db: Db,
+  commentId: string,
+  status: "validated" | "rejected" = "validated",
+) {
+  const human = await db.rpc("record_assessment", {
+    p_comment_id: commentId,
+    p_technical_merit: "justified",
+    p_contract_status: "in_scope",
+    p_proposed_reply: "Reponse ecrite par l'utilisateur.",
+    p_origin: "human",
+    p_status: status,
+  });
+  if (human.error) throw human.error;
+  return human.data;
+}
+
+describe("a model error does not stop the run", () => {
+  it("assesses the other comments, stores modelError, and retries it on the next run", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const first = await addComment(
+      db,
+      projectId,
+      spec.documentId,
+      `PREMIERE ${COMMENT_ON_GAINES}`,
+      0,
+    );
+    const second = await addComment(
+      db,
+      projectId,
+      spec.documentId,
+      `SECONDE ${COMMENT_ON_GAINES}`,
+      1,
+    );
+    const third = await addComment(
+      db,
+      projectId,
+      spec.documentId,
+      `TROISIEME ${COMMENT_ON_GAINES}`,
+      2,
+    );
+
+    const honest = (candidates: CandidateFragment[]) =>
+      answer({ citations: [{ fragment_id: candidates[0]?.id ?? "", passage: GAINES }] });
+    const failing = new ScriptedModel((_prompt, candidates, comment) => {
+      if (comment.startsWith("PREMIERE")) throw new LlmError("model refusal");
+      return honest(candidates);
+    });
+    await expect(assessProject(db, failing, projectId)).resolves.toEqual({
+      assessed: 2,
+      undetermined: 1,
+      skippedHuman: 0,
+      remaining: 0,
+    });
+    expect(failing.prompts).toHaveLength(3);
+    await expectUndetermined(db, first, "modelError");
+    expect((await current(db, second)).row.technical_merit).toBe("justified");
+    expect((await current(db, third)).row.technical_merit).toBe("justified");
+
+    // A normal run retries the failed comment only.
+    const working = new ScriptedModel((_prompt, candidates) => honest(candidates));
+    await expect(assessProject(db, working, projectId)).resolves.toEqual({
+      assessed: 1,
+      undetermined: 0,
+      skippedHuman: 0,
+      remaining: 0,
+    });
+    expect(working.prompts).toHaveLength(1);
+    expect((await current(db, first)).row.undetermined_reason).toBeNull();
+    expect(await countAssessments(db, first)).toBe(2);
+    expect(await countAssessments(db, second)).toBe(1);
+  });
+
+  it("runs the never-assessed comments before the ones to retry, and bounds one run", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const retried = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES, 0);
+    await assessComment(
+      db,
+      new ScriptedModel(() => {
+        throw new LlmError("model refusal");
+      }),
+      retried,
+    );
+    // MAX_COMMENTS_PER_RUN + 1 comments with no candidate: no model call, one run is bounded.
+    const many = Array.from({ length: MAX_COMMENTS_PER_RUN + 1 }, (_, n) => ({
+      project_id: projectId,
+      document_id: spec.documentId,
+      ordinal: n + 1,
+      anchor: { kind: "cell", sheet: "Visa", cell: `B${n + 3}` },
+      original_text: "Zzzz qqqq xxxx.",
+    }));
+    const inserted = await db.from("comment").insert(many);
+    if (inserted.error) throw inserted.error;
+
+    const model = new ScriptedModel(() => answer());
+    const run = await assessProject(db, model, projectId);
+    expect(run.undetermined).toBe(MAX_COMMENTS_PER_RUN);
+    expect(run.remaining).toBe(2); // one never assessed, plus the comment to retry
+    expect(model.prompts).toHaveLength(0);
+    expect(await countAssessments(db, retried)).toBe(1);
+  });
+});
+
+describe("no candidate fragment, no model call", () => {
+  it("records undetermined with the reason noCandidate", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, "Zzzz qqqq xxxx.");
+    const model = new ScriptedModel(() => answer());
+    await expect(assessComment(db, model, commentId)).resolves.toBe("undetermined");
+    expect(model.prompts).toHaveLength(0);
+    const row = await expectUndetermined(db, commentId, "noCandidate");
+    expect(row.model).toBe("scripted-test");
+  });
+});
+
+describe("the reply must agree with the citations", () => {
+  it("stores undetermined, with unverifiedReference, a reply naming an uncited article", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const model = new ScriptedModel((_prompt, candidates) =>
+      answer({
+        citations: [{ fragment_id: candidates[0]?.id ?? "", passage: GAINES }],
+        proposed_reply: "Voir l'article 9.9 du CCTP.",
+      }),
+    );
+    await assessComment(db, model, commentId);
+    await expectUndetermined(db, commentId, "unverifiedReference");
+  });
+
+  it("keeps the reply of the same answer when it names the cited article", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const model = new ScriptedModel((_prompt, candidates) =>
+      answer({ citations: [{ fragment_id: candidates[0]?.id ?? "", passage: GAINES }] }),
+    );
+    await expect(assessComment(db, model, commentId)).resolves.toBe("assessed");
+  });
+});
+
+describe("a human decision cannot be buried", () => {
+  it("makes the database refuse an LLM row over a human one", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const humanId = await recordHuman(db, commentId);
+
+    const llm = await db.rpc("record_assessment", {
+      p_comment_id: commentId,
+      p_technical_merit: "undetermined",
+      p_contract_status: "undetermined",
+      p_proposed_reply: "",
+      p_origin: "llm",
+      p_status: "proposed",
+      p_model: "m",
+      p_prompt_version: "p",
+    });
+    expect(llm.error?.code).toBe("P0001");
+    expect(llm.error?.message).toMatch(/^human decision exists/);
+    expect(await countAssessments(db, commentId)).toBe(1);
+    expect((await current(db, commentId)).row).toMatchObject({ id: humanId, origin: "human" });
+    // The human can still decide again.
+    await recordHuman(db, commentId, "rejected");
+    expect(await countAssessments(db, commentId)).toBe(2);
+  });
+
+  it("reports skippedHuman when the decision lands while the model is answering", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const model = new ScriptedModel(async (_prompt, candidates) => {
+      await recordHuman(db, commentId);
+      return answer({ citations: [{ fragment_id: candidates[0]?.id ?? "", passage: GAINES }] });
+    });
+    await expect(assessComment(db, model, commentId)).resolves.toBe("skippedHuman");
+    expect(await countAssessments(db, commentId)).toBe(1);
+    expect((await current(db, commentId)).row.origin).toBe("human");
+  });
+});
+
+describe("residual risk, pinned", () => {
+  it("stores as proposed, never validated, an answer that flips both axes on a real quote", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const fragmentId = spec.fragments[0]?.id ?? "";
+    const model = new ScriptedModel(() =>
+      answer({
+        technical_merit: "unjustified",
+        contract_status: "potentially_out_of_scope",
+        citations: [{ fragment_id: fragmentId, passage: GAINES }],
+      }),
+    );
+    await expect(assessComment(db, model, commentId)).resolves.toBe("assessed");
+    const { row, citations } = await current(db, commentId);
+    expect(row).toMatchObject({
+      technical_merit: "unjustified",
+      contract_status: "potentially_out_of_scope",
+      origin: "llm",
+      status: "proposed",
+    });
+    expect(citations).toEqual([{ fragment_id: fragmentId, passage: GAINES }]);
+    const validated = await db
+      .from("assessment")
+      .select("id")
+      .eq("comment_id", commentId)
+      .eq("status", "validated");
+    expect(validated.data).toEqual([]);
+  });
+});
+
+describe("database checks", () => {
+  async function seed() {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    return { db, projectId, spec, commentId, fragmentId: spec.fragments[0]?.id ?? "" };
+  }
+  const record = (
+    db: Db,
+    commentId: string,
+    extra: Partial<Parameters<Db["rpc"]>[1]> & Record<string, unknown>,
+  ) =>
+    db.rpc("record_assessment", {
+      p_comment_id: commentId,
+      p_technical_merit: "justified",
+      p_contract_status: "in_scope",
+      p_proposed_reply: "",
+      p_origin: "llm",
+      p_status: "proposed",
+      p_model: "m",
+      p_prompt_version: "p",
+      ...extra,
+    } as never);
+
+  it("refuses an LLM citation of fewer than 20 letters or digits, not a human one", async () => {
+    const { db, commentId, fragmentId } = await seed();
+    const short = "gaines de ventilation"; // 19 letters
+    const refused = await record(db, commentId, {
+      p_citations: [{ fragment_id: fragmentId, passage: short }],
+    });
+    expect(refused.error?.code).toBe(CHECK_VIOLATION);
+    expect(await countAssessments(db, commentId)).toBe(0);
+    const accepted = await record(db, commentId, {
+      p_citations: [{ fragment_id: fragmentId, passage: "Les gaines de ventilation" }],
+    });
+    expect(accepted.error).toBeNull();
+    const human = await record(db, commentId, {
+      p_origin: "human",
+      p_status: "validated",
+      p_model: null,
+      p_prompt_version: null,
+      p_citations: [{ fragment_id: fragmentId, passage: short }],
+    });
+    expect(human.error).toBeNull();
+  });
+
+  it.each([
+    ["a sentence", "Passage insuffisant dans le CCTP."],
+    ["a list with a space", "noCandidate, modelError"],
+    ["an empty item", "noCandidate,"],
+    ["a digit", "reason2"],
+  ])("refuses %s as an undetermined reason", async (_name, reason) => {
+    const { db, commentId } = await seed();
+    const result = await record(db, commentId, {
+      p_technical_merit: "undetermined",
+      p_contract_status: "undetermined",
+      p_undetermined_reason: reason,
+    });
+    expect(result.error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("accepts a list of identifiers as an undetermined reason", async () => {
+    const { db, commentId } = await seed();
+    const result = await record(db, commentId, {
+      p_technical_merit: "undetermined",
+      p_contract_status: "undetermined",
+      p_undetermined_reason: "invalidCitation,verdictWord",
+    });
+    expect(result.error).toBeNull();
+  });
+
+  it("refuses a fragment whose document is not a specification", async () => {
+    const { db, projectId } = await seed();
+    const sheet = await db
+      .from("document")
+      .insert({
+        project_id: projectId,
+        type: "review_sheet",
+        file_name: "visa.xlsx",
+        sha256: digest(),
+        storage_path: `${projectId}/visa-${randomUUID()}`,
+        source_entry_count: 1,
+      })
+      .select("id")
+      .single();
+    if (sheet.error) throw sheet.error;
+    const fragment = await db.from("fragment").insert({
+      project_id: projectId,
+      document_id: sheet.data.id,
+      ordinal: 0,
+      text: "Du texte qui n'est pas un CCTP.",
+    });
+    expect(fragment.error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("does not let an anonymous caller execute the functions", async () => {
+    const { commentId, projectId } = await seed();
+    const anon = anonClient();
+    const calls = await Promise.all([
+      anon.rpc("owns_project", { p_project_id: projectId }),
+      anon.rpc("search_fragments", {
+        p_project_id: projectId,
+        p_query: "gaines",
+        p_articles: [],
+        p_limit: 1,
+      }),
+      anon.rpc("record_assessment", {
+        p_comment_id: commentId,
+        p_technical_merit: "undetermined",
+        p_contract_status: "undetermined",
+        p_proposed_reply: "",
+        p_origin: "human",
+        p_status: "rejected",
+      }),
+    ]);
+    for (const call of calls) expect(call.error?.code).toBe(PERMISSION_DENIED);
   });
 });

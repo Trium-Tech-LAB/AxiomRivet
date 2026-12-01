@@ -17,7 +17,8 @@ export type UndeterminedReason =
   | "noCitation"
   | "verdictWord"
   | "modelError"
-  | "noCandidate";
+  | "noCandidate"
+  | "unverifiedReference";
 
 export type CitationFailure = {
   fragmentId: string;
@@ -54,20 +55,73 @@ export type AssessmentDecision = {
   undeterminedReason: string | null;
 };
 
+/** What the decision needs besides the output: the comment and the articles of cited fragments. */
+export type DecisionContext = { comment: string; articles: Map<string, string | null> };
+
+/** Spans between « », “ ” or straight double quotes, trimmed, empty ones dropped. */
+const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"/gu;
+const quotedSpans = (text: string) =>
+  [...text.matchAll(QUOTED)].map((m) => (m[1] ?? m[2] ?? m[3] ?? "").trim()).filter(Boolean);
+
+/** Explicit article references only ("art. 3.2", "article 4"), never a bare decimal number. */
+const ARTICLE_REFERENCE = /(?<![\p{L}\p{N}])(?:articles?|art\.?)\s*(\d+(?:\.\d+)*)/giu;
+
+/** "3.2" and "3.2.1" are related when one is a prefix of the other, at a dot boundary. */
+const related = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+
+const mentions = (text: string, reference: string) =>
+  new RegExp(`(?<![\\d.])${reference.replaceAll(".", "\\.")}(?!\\d|\\.\\d)`).test(text);
+
+/**
+ * The reply may only name articles of the cited fragments (or their ancestors and descendants)
+ * or articles the comment itself mentions, and may only quote text found in a cited passage or
+ * in the comment.
+ */
+function replyIsConsistent(
+  reply: string,
+  citations: LlmAssessment["citations"],
+  { comment, articles }: DecisionContext,
+): boolean {
+  const passages = citations.map((c) => c.passage.normalize("NFC"));
+  const source = comment.normalize("NFC");
+  const spans = quotedSpans(reply.normalize("NFC"));
+  if (!spans.every((span) => source.includes(span) || passages.some((p) => p.includes(span))))
+    return false;
+  const cited = citations.flatMap((c) => articles.get(c.fragment_id) ?? []);
+  const unquoted = reply.normalize("NFC").replace(QUOTED, " ");
+  return [...unquoted.matchAll(ARTICLE_REFERENCE)].every(
+    ([, reference = ""]) => cited.some((a) => related(a, reference)) || mentions(source, reference),
+  );
+}
+
 /**
  * Turns a model output into what is stored. Any failed citation, any banned verdict word in the
- * text the tool would write, or a determined answer without citation forces both axes to
- * undetermined, drops the citations and records the reasons: such a proposal is never displayed
- * as valid.
+ * text the tool would write (the verified cited passages are quoted source and exempt), a
+ * reference or a quotation in the reply that no cited fragment or comment supports, or a
+ * determined answer without citation forces both axes to undetermined, drops the citations and
+ * records the reasons: such a proposal is never displayed as valid.
  */
-export function decide(output: LlmAssessment, failures: CitationFailure[]): AssessmentDecision {
+export function decide(
+  output: LlmAssessment,
+  failures: CitationFailure[],
+  context: DecisionContext,
+): AssessmentDecision {
   const reasons: UndeterminedReason[] = [];
   if (failures.length > 0) reasons.push("invalidCitation");
-  if (findBannedWords(`${output.proposed_reply}\n${output.missing_information}`).length > 0)
-    reasons.push("verdictWord");
+  const failed = new Set(failures.map((f) => f.fragmentId));
+  let authored = `${output.proposed_reply}\n${output.missing_information}`.normalize("NFC");
+  for (const c of output.citations)
+    if (!failed.has(c.fragment_id)) authored = authored.replaceAll(c.passage.normalize("NFC"), " ");
+  if (findBannedWords(authored).length > 0) reasons.push("verdictWord");
   const determined =
     output.technical_merit !== "undetermined" || output.contract_status !== "undetermined";
   if (determined && output.citations.length === 0) reasons.push("noCitation");
+  // Without any citation the missing citation is the reason; it already says it all.
+  if (
+    !reasons.includes("noCitation") &&
+    !replyIsConsistent(output.proposed_reply, output.citations, context)
+  )
+    reasons.push("unverifiedReference");
 
   const base = {
     proposedReply: output.proposed_reply.normalize("NFC"),

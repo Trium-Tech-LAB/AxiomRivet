@@ -15,6 +15,11 @@ export const bannedVerdictWords: Record<Locale, string[]> = {
     "conforms",
     "conformity",
     "conformant",
+    "conformance",
+    "non-conformance",
+    "nonconformance",
+    "nonconforming",
+    "non-conforming",
   ],
   fr: [
     "conforme",
@@ -30,13 +35,29 @@ export const bannedVerdictWords: Record<Locale, string[]> = {
   ],
 };
 
-/** Banned verdict words found in a text, any locale, case-insensitive, whole words only. */
+/** Compatibility forms folded (fullwidth letters), invisible characters removed, case folded. */
+const fold = (text: string) =>
+  text
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "")
+    .toLocaleLowerCase();
+
+/** A listed word as a pattern: any hyphen variant, any run of spaces, optional plural s or x. */
+function pattern(word: string): RegExp {
+  const body = fold(word)
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/-/g, "[-\\u2010-\\u2015\\u2212]")
+    .replace(/ /g, "\\s+");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}[sx]?(?![\\p{L}\\p{N}])`, "u");
+}
+
+/**
+ * Banned verdict words found in a text, any locale, case-insensitive, whole words only, robust to
+ * compatibility forms, soft hyphens, zero-width characters and plurals.
+ */
 export function findBannedWords(text: string): string[] {
-  const haystack = text.normalize("NFC").toLocaleLowerCase();
+  const haystack = fold(text);
   return Object.values(bannedVerdictWords)
     .flat()
-    .filter((word) => {
-      const escaped = word.normalize("NFC").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(haystack);
-    });
+    .filter((word) => pattern(word).test(haystack));
 }

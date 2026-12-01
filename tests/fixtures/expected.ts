@@ -989,7 +989,7 @@ export const EVAL_PROPOSALS = {
     proposal("V-C9", "justified", "potentially_out_of_scope", [cite(PDF, P.circular)]),
     proposal("V-C10", ...UND, []),
     proposal("V-C12", "justified", "potentially_out_of_scope", [cite(DOCX, P.docxInsulation)]),
-    proposal("P1", ...UND, [], "Passage insuffisant dans le CCTP."),
+    proposal("P1", ...UND, [], "insufficientPassage"),
     proposal("P4", "justified", "in_scope", [cite(PDF, P.boilerRoom)]),
     proposal("P5", "justified", "in_scope", [cite(PDF, P.insulant)]),
     proposal("B1", "justified", "in_scope", [cite(PDF, P.supports), cite(PDF, P.penetrations)]),
