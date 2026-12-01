@@ -1,6 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { unzipSync } from "fflate";
 import { ImportError, requireZip, startsWith } from "../import-error";
+import { cleanText } from "../text";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
 /** The archive is untrusted input: these caps bound what it may expand to. */
@@ -160,7 +161,7 @@ export function parseBcf(bytes: Uint8Array): Reconciliation {
     comments.push({
       ordinal: comments.length,
       anchor,
-      originalText: parts.join("\n\n").normalize("NFC"),
+      originalText: cleanText(parts.join("\n\n")),
       author: str(topic.CreationAuthor) || null,
       bcf: {
         status: str(topic["@TopicStatus"]) || null,
