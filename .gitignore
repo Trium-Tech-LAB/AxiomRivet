@@ -10,3 +10,11 @@ node_modules/
 .output/
 dist/
 .DS_Store
+
+# Tooling output
+.tanstack/
+.nitro/
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/
