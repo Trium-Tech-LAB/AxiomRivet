@@ -1,0 +1,193 @@
+{
+  "proposals": [
+    {
+      "id": "V-C2",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les ventilateurs sont à débit variable et pilotés par la régulation de l'installation."
+        }
+      ]
+    },
+    {
+      "id": "V-C3",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Des trappes de visite sont prévues à proximité de chaque registre coupe-feu."
+        }
+      ]
+    },
+    {
+      "id": "V-C4",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les extrémités de réseau sont obturées jusqu'à la mise en route des équipements."
+        }
+      ]
+    },
+    {
+      "id": "V-C6",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "La production de chaleur est assurée par une chaudière à condensation au gaz naturel."
+        }
+      ]
+    },
+    {
+      "id": "V-C7",
+      "technical_merit": "partially_justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les ventilateurs sont à débit variable et pilotés par la régulation de l'installation."
+        }
+      ]
+    },
+    {
+      "id": "V-C9",
+      "technical_merit": "justified",
+      "contract_status": "potentially_out_of_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les gaines circulaires suivent la norme NF EN 12237 pour la résistance mécanique."
+        }
+      ]
+    },
+    {
+      "id": "V-C10",
+      "technical_merit": "undetermined",
+      "contract_status": "undetermined",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": []
+    },
+    {
+      "id": "V-C12",
+      "technical_merit": "justified",
+      "contract_status": "potentially_out_of_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-styles.docx",
+          "passage": "Les gaines d'air neuf sont isolées par une laine minérale avec pare-vapeur."
+        }
+      ]
+    },
+    {
+      "id": "P1",
+      "technical_merit": "undetermined",
+      "contract_status": "undetermined",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": "Passage insuffisant dans le CCTP.",
+      "citations": []
+    },
+    {
+      "id": "P4",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "La chaudière est installée dans le local technique en sous-sol."
+        }
+      ]
+    },
+    {
+      "id": "P5",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "L'isolant est une laine minérale revêtue d'un pare-vapeur aluminium."
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les supports sont espacés d'au plus deux mètres sur les tronçons horizontaux."
+        },
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les traversées de parois font l'objet d'un calfeutrement soigné."
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les gaines rectangulaires sont en tôle d'acier galvanisé, assemblées par cadres."
+        }
+      ]
+    },
+    {
+      "id": "B3",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Le bâtiment est ventilé par un système mécanique contrôlé de type double flux."
+        }
+      ]
+    },
+    {
+      "id": "B4",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "Les émetteurs sont fixés sur des supports adaptés à la nature des cloisons."
+        }
+      ]
+    }
+  ]
+}
