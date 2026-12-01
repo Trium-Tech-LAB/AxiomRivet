@@ -17,7 +17,7 @@ for each fixture is exported by `expected.ts`.
 ## Comments (step 4)
 
 - `visa.xlsx`: sheets "Légende" then "Visa"; 12 entries = 9 comments + 2 empty rows (5, 11) + 1 merged C:D (row 8); includes an article quote (C4) and an injected instruction (C10).
-- `annotated.pdf`: 2 pages; 5 markup annotations (4 with text, 1 highlight without /Contents) plus a /Popup and a /Link that are not entries.
+- `annotated.pdf`: 2 pages; 4 review entries (Text, FreeText, 2 Highlight: 3 with text, 1 highlight without /Contents) plus a /Square with text, a /Popup and a /Link that are not entries.
 - `topics-2.1.bcfzip`: BCF 2.1, 6 topics (4 normal, 1 without text, 1 without viewpoint); out-of-order comments in the first topic; one fake `snapshot.png` (text bytes).
 - `topics-3.0.bcfzip`: BCF 3.0 version file, 2 topics (to be refused).
 - `traversal.bcfzip`: valid 2.1 version file, one topic, and an entry named `../../evil.txt` (to be refused).

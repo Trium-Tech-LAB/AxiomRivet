@@ -95,7 +95,7 @@ describe("comment import", () => {
     expect(comments.map((c) => c.original_text)).toEqual(VISA_XLSX.comments.map((c) => c.text));
   });
 
-  it("stores the annotated PDF with its reconciliation (5 entries, 4 comments, 1 skipped)", async () => {
+  it("stores the annotated PDF with its reconciliation (4 entries, 3 comments, 1 skipped)", async () => {
     const { result } = await importAndCheck(pdf, pdfSource, {
       entries: ANNOTATED_PDF.sourceEntries,
       comments: ANNOTATED_PDF.commentCount,
@@ -141,7 +141,7 @@ describe("comment import", () => {
 
   it.each([
     { label: "review sheet", file: xlsx, source: visaSource, entries: 12, comments: 9 },
-    { label: "annotated PDF", file: pdf, source: pdfSource, entries: 5, comments: 4 },
+    { label: "annotated PDF", file: pdf, source: pdfSource, entries: 4, comments: 3 },
     { label: "BCF archive", file: bcf, source: bcfSource, entries: 6, comments: 5 },
   ])("recognises the $label imported again and creates nothing", async (c) => {
     const { db, projectId, result } = await importAndCheck(c.file, c.source, {

@@ -49,6 +49,18 @@ LLM_API_KEY=...
 LLM_MODEL=claude-haiku-5-5
 ```
 
+An OpenAI-compatible chat-completions endpoint is also supported, for example DeepSeek V4.1 Flash
+on OpenCode Go. `LLM_API=openai` selects it and the three other variables are then required. The
+provider receives the same excerpts, so its region and retention terms must be acceptable for
+the documents.
+
+```bash
+LLM_API=openai
+LLM_BASE_URL=https://opencode.ai/inference/go/openai/v1
+LLM_API_KEY=...
+LLM_MODEL=deepseek-v4.1-flash
+```
+
 Without them the assessment does not run: the review screen shows an alert, and `pnpm eval`
 without a proposals file exits with code 2. For a demonstration or a test, `LLM_PROVIDER=simulated`
 selects a deterministic stand-in; its proposals measure the pipeline, they are not assessments.

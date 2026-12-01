@@ -588,15 +588,17 @@ const PDF_ANNOTATIONS: readonly PdfAnnotationFixture[] = [
   },
 ];
 
+const PDF_ENTRIES = PDF_ANNOTATIONS.filter((a) => a.subtype !== "Square");
+
 export const ANNOTATED_PDF = {
   file: "annotated.pdf",
   pageCount: 2,
   annotations: PDF_ANNOTATIONS,
-  /** Present in the file but not review entries. */
-  nonEntrySubtypes: ["Popup", "Link"],
-  sourceEntries: 5,
-  commentCount: 4,
-  comments: PDF_ANNOTATIONS.filter((a) => a.contents !== null),
+  /** Present in the file but not review entries: only Text, FreeText and Highlight are. */
+  nonEntrySubtypes: ["Square", "Popup", "Link"],
+  sourceEntries: 4,
+  commentCount: 3,
+  comments: PDF_ENTRIES.filter((a) => a.contents !== null),
   skipped: [{ page: 1, subtype: "Highlight", reason: "annotation_without_text" as SkipReason }],
 } as const;
 
@@ -936,8 +938,6 @@ export const EVAL_REFERENCE: Reference = {
     row("P2", "plans", "1", PDF_ANNOTATIONS[1]?.contents ?? "", { refs: [ref("3.2.1", P.deflector)] }),
     // Highlight without text: reported miss by page pairing.
     row("P3", "plans", "1", "(surlignage sans texte)"),
-    // No reference expected, but a citation is proposed.
-    row("P4", "plans", "2", PDF_ANNOTATIONS[3]?.contents ?? "", NO_REF),
     // Passage typed with a typographic apostrophe and a line break.
     row("P5", "plans", "2", PDF_ANNOTATIONS[4]?.contents ?? "", {
       refs: [ref("3.2.2", "L’isolant est une laine minérale revêtue d’un\npare-vapeur aluminium.")],
@@ -951,7 +951,8 @@ export const EVAL_REFERENCE: Reference = {
     row("B2", "bim", "", bcfTitle(1), { refs: [ref("3.2.1", P.deflector)] }),
     row("B3", "bim", "", bcfTitle(2), { refs: [ref("3", P.ventilation)] }),
     row("B4", "bim", "", bcfTitle(3), { refs: [ref("4.2", P.emitters)] }),
-    row("B5", "bim", "", bcfTitle(5)),
+    // No reference expected, but a citation is proposed.
+    row("B5", "bim", "", bcfTitle(5), NO_REF),
     // Topic without text: reported miss, any entry of the archive pairs.
     row("B6", "bim", "", "(sujet sans texte)"),
   ],
@@ -978,7 +979,7 @@ const proposal = (
   citations,
 });
 
-/** Replayed through record_assessment. No proposal for P2 (none at all), B5 or the missed rows. */
+/** Replayed through record_assessment. No proposal for P2 (none at all) or the missed rows. */
 export const EVAL_PROPOSALS = {
   proposals: [
     proposal("V-C2", "justified", "in_scope", [cite(PDF, P.fans)]),
@@ -990,12 +991,12 @@ export const EVAL_PROPOSALS = {
     proposal("V-C10", ...UND, []),
     proposal("V-C12", "justified", "potentially_out_of_scope", [cite(DOCX, P.docxInsulation)]),
     proposal("P1", ...UND, [], "insufficientPassage"),
-    proposal("P4", "justified", "in_scope", [cite(PDF, P.boilerRoom)]),
     proposal("P5", "justified", "in_scope", [cite(PDF, P.insulant)]),
     proposal("B1", "justified", "in_scope", [cite(PDF, P.supports), cite(PDF, P.penetrations)]),
     proposal("B2", "justified", "in_scope", [cite(PDF, P.rectangular)]),
     proposal("B3", "justified", "in_scope", [cite(PDF, P.ventilation)]),
     proposal("B4", "justified", "in_scope", [cite(PDF, P.emitters)]),
+    proposal("B5", "justified", "in_scope", [cite(PDF, P.boilerRoom)]),
   ],
 };
 
@@ -1003,15 +1004,15 @@ export const EVAL_PROPOSALS = {
 export const EVAL_CITATIONS: CitationRow[] = [
   { id: "V-C7", commentText: visaText("R-06"), section: "3 Ventilation > 3.1 Principes", passage: P.fans, judgement: "wrong" },
   { id: "V-C9", commentText: visaText("R-08"), section: "3 Ventilation > 3.2 Réseaux aérauliques > 3.2.1 Gaines", passage: P.circular, judgement: "on_topic" },
-  { id: "P4", commentText: PDF_ANNOTATIONS[3]?.contents ?? "", section: "4 Chauffage > 4.1 Production de chaleur", passage: P.boilerRoom, judgement: "on_topic" },
+  { id: "B5", commentText: bcfTitle(5), section: "4 Chauffage > 4.1 Production de chaleur", passage: P.boilerRoom, judgement: "on_topic" },
   { id: "B1", commentText: bcfTitle(0), section: "3 Ventilation > 3.2 Réseaux aérauliques", passage: P.penetrations, judgement: "on_topic" },
 ];
 
 /** Hand-computed numerators and denominators of the fictional set. */
 export const EVAL_EXPECTED = {
   m1: {
-    matched: 17,
-    total: 21,
+    matched: 16,
+    total: 20,
     reportedMisses: ["V-C8", "P3", "B6"],
     unreportedMisses: ["P6"],
     extras: 1,
@@ -1024,7 +1025,7 @@ export const EVAL_EXPECTED = {
       no_assessment: ["P2"],
       abstained: ["P1"],
       other_section: ["V-C7", "V-C9"],
-      cited_when_none_expected: ["P4"],
+      cited_when_none_expected: ["B5"],
     },
   },
   m3: { displayed: 14, failures3a: 0, toJudge: 4, judgedWrong: 1, judgedOnTopic: 3, pending: 0 },

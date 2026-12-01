@@ -123,7 +123,7 @@ describe("review sheet (.xlsx)", () => {
 });
 
 describe("annotated PDF", () => {
-  it("reconciles 5 markup annotations into 4 comments and 1 skipped entry", async () => {
+  it("reconciles 4 review annotations into 3 comments and 1 skipped entry", async () => {
     const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
     expect(result.sourceEntries).toBe(ANNOTATED_PDF.sourceEntries);
     expect(result.comments).toHaveLength(ANNOTATED_PDF.commentCount);
@@ -131,10 +131,22 @@ describe("annotated PDF", () => {
     expect(result.sourceEntries).toBe(result.comments.length + result.skipped.length);
   });
 
-  it("does not count Popup and Link annotations", async () => {
-    // The fixture holds Popup and Link annotations on top of the 5 review entries.
+  it("counts neither the Square with text nor the Popup and Link annotations", async () => {
+    // The fixture holds 5 markup annotations; the Square (with text) is not a review entry.
     const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
-    expect(result.sourceEntries).toBe(ANNOTATED_PDF.annotations.length);
+    expect(ANNOTATED_PDF.annotations).toHaveLength(5);
+    expect(result.sourceEntries).toBe(ANNOTATED_PDF.annotations.length - 1);
+    const squareText = ANNOTATED_PDF.annotations.find((a) => a.subtype === "Square")?.contents;
+    expect(squareText).toBeTruthy();
+    expect(result.comments.map((c) => c.originalText)).not.toContain(squareText);
+  });
+
+  it("turns a Highlight with text into a comment", async () => {
+    const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
+    const highlight = ANNOTATED_PDF.annotations.find(
+      (a) => a.subtype === "Highlight" && a.contents !== null,
+    );
+    expect(result.comments.map((c) => c.originalText)).toContain(highlight?.contents);
   });
 
   it("flags the highlight without text on its page", async () => {

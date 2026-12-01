@@ -147,6 +147,94 @@ export class NoProviderError extends Error {}
 /** One session id per server process, sent to a gateway that asks for one (OpenCode Go). */
 const GATEWAY_SESSION = randomUUID();
 
+/** Appended to the system prompt: this API has no schema-constrained output, only a JSON mode. */
+export const OPENAI_SCHEMA_INSTRUCTION = `\n\nAnswer with one JSON object that matches this JSON Schema, and nothing else (no code fence, no commentary):\n${JSON.stringify(z.toJSONSchema(llmAssessmentSchema))}`;
+
+const RETRY_WAITS_MS = [1000, 3000];
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+type ChatCompletion = {
+  choices?: { finish_reason?: string | null; message?: { content?: string | null } }[];
+};
+
+/** Chat-completions client for an OpenAI-compatible endpoint (OpenCode Go, DeepSeek...). */
+export class OpenAiCompatibleModel implements AssessmentModel {
+  constructor(
+    readonly model: string,
+    private baseURL: string,
+    private apiKey: string,
+    private fetchFn: typeof fetch = fetch,
+    private sleep: (ms: number) => Promise<void> = wait,
+  ) {}
+
+  /** One call plus up to two retries on 429, 5xx and network errors; other failures pass at once. */
+  private async post(body: string): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      let response: Response | undefined;
+      let failure: unknown;
+      try {
+        response = await this.fetchFn(`${this.baseURL.replace(/\/+$/, "")}/chat/completions`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${this.apiKey}`,
+            "user-agent": "axiomrivet/0.1",
+            "x-opencode-session": GATEWAY_SESSION,
+          },
+          body,
+          signal: AbortSignal.timeout(5 * 60_000),
+        });
+      } catch (error) {
+        failure = error;
+      }
+      if (response && response.status !== 429 && response.status < 500) return response;
+      const wasted = RETRY_WAITS_MS[attempt];
+      if (wasted === undefined)
+        throw failure ?? new Error(`LLM provider error (${response?.status})`);
+      await this.sleep(wasted);
+    }
+  }
+
+  async assess(prompt: Prompt): Promise<LlmAssessment> {
+    const response = await this.post(
+      JSON.stringify({
+        model: this.model,
+        messages: [
+          { role: "system", content: prompt.system + OPENAI_SCHEMA_INSTRUCTION },
+          { role: "user", content: prompt.user },
+        ],
+        max_tokens: MAX_TOKENS,
+        response_format: { type: "json_object" },
+      }),
+    );
+    // A request the API refuses (400, 413) concerns this comment only; any other failure
+    // (authentication, permission, unknown route) concerns the whole run.
+    if (response.status === 400 || response.status === 413)
+      throw new LlmError(`request rejected (${response.status})`);
+    if (!response.ok) throw new Error(`LLM provider error (${response.status})`);
+    let completion: ChatCompletion;
+    try {
+      completion = (await response.json()) as ChatCompletion;
+    } catch {
+      throw new LlmError("response is not JSON");
+    }
+    const choice = completion.choices?.[0];
+    if (choice?.finish_reason === "length") throw new LlmError("output truncated");
+    if (choice?.finish_reason === "content_filter") throw new LlmError("model refusal");
+    const content = choice?.message?.content;
+    if (!content) throw new LlmError("no text in the response");
+    let json: unknown;
+    try {
+      json = JSON.parse(content);
+    } catch {
+      throw new LlmError("output is not JSON");
+    }
+    const parsed = llmAssessmentSchema.safeParse(json);
+    if (!parsed.success) throw new LlmError("output does not match the schema");
+    return parsed.data;
+  }
+}
+
 /**
  * Client options from the environment: the Anthropic API with ANTHROPIC_API_KEY, or an
  * Anthropic-compatible gateway with LLM_BASE_URL and LLM_API_KEY (sent as a bearer token).
@@ -169,6 +257,14 @@ export function anthropicClientOptions(env: NodeJS.ProcessEnv): ClientOptions | 
 export function getAssessmentModel(): AssessmentModel {
   loadLocalEnv();
   if (process.env.LLM_PROVIDER === "simulated") return new SimulatedModel();
+  if (process.env.LLM_API === "openai") {
+    const { LLM_BASE_URL: baseURL, LLM_API_KEY: apiKey, LLM_MODEL: id } = process.env;
+    if (!baseURL || !apiKey || !id)
+      throw new NoProviderError(
+        "No LLM provider: LLM_API=openai requires LLM_BASE_URL, LLM_API_KEY and LLM_MODEL",
+      );
+    return new OpenAiCompatibleModel(id, baseURL, apiKey);
+  }
   const options = anthropicClientOptions(process.env);
   const model = process.env.LLM_MODEL;
   if (!options || !model)

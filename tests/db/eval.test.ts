@@ -60,11 +60,11 @@ describe("evaluation bench, fictional set", () => {
     writeFileSync(
       judgementsPath,
       await writeCitations(
-        EVAL_CITATIONS.map((r) => (r.id === "P4" ? { ...r, judgement: "" } : r)),
+        EVAL_CITATIONS.map((r) => (r.id === "B5" ? { ...r, judgement: "" } : r)),
       ),
     );
     const result = await run({ ...input, judgementsPath });
-    expect(result.score.m3.pending.map((c) => c.id)).toEqual(["P4"]);
+    expect(result.score.m3.pending.map((c) => c.id)).toEqual(["B5"]);
     expect(result.score.m3.judgedWrong).toBe(1);
     expect(result.citationRows).toHaveLength(EVAL_CITATIONS.length);
   });
