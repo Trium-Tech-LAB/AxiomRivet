@@ -1,5 +1,6 @@
 import { getDocumentProxy } from "unpdf";
 import { ImportError, startsWith } from "../import-error";
+import { cleanText } from "../text";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
 /** Review entries per docs/PRD.md (text, note, highlight); shapes carry tool-made text. */
@@ -25,7 +26,7 @@ export async function parseAnnotatedPdf(bytes: Uint8Array): Promise<Reconciliati
       if (!annotation.subtype || !MARKUP.has(annotation.subtype)) continue;
       const rect = (annotation.rect ?? []).map((n) => Math.round(n * 100) / 100);
       const anchor = { kind: "pdf" as const, page, rect };
-      const text = (annotation.contentsObj?.str ?? "").trim();
+      const text = cleanText(annotation.contentsObj?.str ?? "").trim();
       if (!text) {
         skipped.push({ anchor, reason: "annotationWithoutText" });
         continue;
@@ -33,7 +34,7 @@ export async function parseAnnotatedPdf(bytes: Uint8Array): Promise<Reconciliati
       comments.push({
         ordinal: comments.length,
         anchor,
-        originalText: text.normalize("NFC"),
+        originalText: text,
         author: annotation.titleObj?.str?.trim() || null,
       });
     }

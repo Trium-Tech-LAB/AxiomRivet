@@ -1,6 +1,7 @@
 import mammoth from "mammoth";
 import { getDocumentProxy } from "unpdf";
 import { ImportError, requireZip, startsWith } from "../import-error";
+import { cleanText } from "../text";
 
 /** A specification fragment before it is stored. `page` is null for a .docx source. */
 export type FragmentDraft = {
@@ -43,7 +44,11 @@ export async function splitPdf(bytes: Uint8Array): Promise<FragmentDraft[]> {
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent();
-    for (const text of toLines(content.items)) lines.push({ text, page: pageNumber });
+    for (const raw of toLines(content.items)) {
+      // A line made of control characters only would become an empty fragment.
+      const text = cleanText(raw).trim();
+      if (text) lines.push({ text, page: pageNumber });
+    }
   }
   const visible = lines.reduce((n, line) => n + line.text.replace(/\s/g, "").length, 0);
   if (visible < MIN_PDF_TEXT) throw new ImportError("pdfWithoutText");
@@ -83,7 +88,9 @@ function toLines(items: unknown[]): string[] {
 export async function splitDocx(bytes: Uint8Array): Promise<FragmentDraft[]> {
   const paragraphs = await readDocxParagraphs(bytes);
   if (paragraphs.some((p) => p.level !== null)) return splitByStyles(paragraphs);
-  const lines = paragraphs.map((p) => ({ text: p.text, page: null }));
+  const lines = paragraphs
+    .map((p) => ({ text: cleanText(p.text).trim(), page: null }))
+    .filter((line) => line.text);
   return splitNumbered(lines) ?? splitBlocks(lines);
 }
 
@@ -183,7 +190,7 @@ function splitBlocks(lines: Line[]): FragmentDraft[] {
       sectionPath: [],
       article: null,
       page: null,
-      text: block.join("\n").normalize("NFC"),
+      text: cleanText(block.join("\n")),
     });
     block = [];
   };
@@ -236,7 +243,7 @@ class FragmentBuilder {
       sectionPath: this.stack.map((entry) => entry.title),
       article: this.stack.at(-1)?.article ?? null,
       page: this.page,
-      text: this.lines.join("\n").normalize("NFC"),
+      text: cleanText(this.lines.join("\n")),
     });
     this.lines = [];
   }

@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { ImportError, requireZip } from "../import-error";
+import { cleanText } from "../text";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
 /** Column letters chosen by the user for each field; only the comment column is required. */
@@ -31,6 +32,11 @@ type Cell = ExcelJS.Cell;
 
 /** Text of a cell, or null when its value is an error (#REF!, #N/A...). */
 function cellText(cell: Cell): string | null {
+  const text = rawCellText(cell);
+  return text === null ? null : cleanText(text).trim();
+}
+
+function rawCellText(cell: Cell): string | null {
   const value = cell.value;
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value.trim();
@@ -103,7 +109,7 @@ export async function parseReviewSheet(
       comments.push({
         ordinal: comments.length,
         anchor,
-        originalText: text.normalize("NFC"),
+        originalText: text,
         reviewedDocument: optional(mapping.reviewedDocument, row),
         itemMark: optional(mapping.itemMark, row),
         author: optional(mapping.author, row),
