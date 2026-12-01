@@ -20,6 +20,63 @@ export type UndeterminedReason =
   | "noCandidate"
   | "unverifiedReference";
 
+const LETTER = /\p{L}/u;
+const SPACE = /\s/;
+
+/**
+ * The passage as it stands in the fragment, when the model's copy differs only by whitespace or by
+ * a word split at a line end ("gal-\nvanise", "anti-\nvibratile"). A break is crossed inside a
+ * word only between two letters, so digits, ranges and signs are never glued. What is returned is
+ * always a substring of the fragment, so invariant 2 holds; null when there is no such span.
+ * Linear scan per start position: no regular expression, no backtracking, never throws.
+ */
+export function locatePassage(fragment: string, passage: string): string | null {
+  const normalized = passage.normalize("NFC");
+  if (fragment.includes(normalized)) return normalized;
+  const wanted = [...normalized.trim()];
+  const text = [...fragment];
+  if (wanted.length === 0) return null;
+  // Length of a line-end break at `at`: optional hyphen, blanks, a newline, then whitespace.
+  const lineBreak = (at: number, hyphen: boolean) => {
+    let k = at;
+    if (hyphen && text[k] === "-") k++;
+    while (text[k] === " " || text[k] === "\t") k++;
+    if (text[k] !== "\n") return 0;
+    k++;
+    while (k < text.length && SPACE.test(text[k] ?? "")) k++;
+    return k - at;
+  };
+  for (let start = 0; start < text.length; start++) {
+    if (text[start] !== wanted[0]) continue;
+    let i = 0;
+    let j = start;
+    while (i < wanted.length && j < text.length) {
+      const want = wanted[i] ?? "";
+      if (SPACE.test(want)) {
+        if (!SPACE.test(text[j] ?? "")) break;
+        while (i < wanted.length && SPACE.test(wanted[i] ?? "")) i++;
+        while (j < text.length && SPACE.test(text[j] ?? "")) j++;
+        continue;
+      }
+      if (text[j] === want) {
+        i++;
+        j++;
+        continue;
+      }
+      const previous = wanted[i - 1] ?? "";
+      const beforePrevious = wanted[i - 2] ?? "";
+      const inWord =
+        LETTER.test(want) &&
+        (LETTER.test(previous) || (previous === "-" && LETTER.test(beforePrevious)));
+      const skip = inWord ? lineBreak(j, LETTER.test(previous)) : 0;
+      if (skip === 0 || text[j + skip] !== want) break;
+      j += skip;
+    }
+    if (i === wanted.length) return text.slice(start, j).join("");
+  }
+  return null;
+}
+
 export type CitationFailure = {
   fragmentId: string;
   problem: "unknownFragment" | "passageTooShort" | "passageNotVerbatim";
@@ -56,7 +113,12 @@ export type AssessmentDecision = {
 };
 
 /** What the decision needs besides the output: the comment and the articles of cited fragments. */
-export type DecisionContext = { comment: string; articles: Map<string, string | null> };
+export type DecisionContext = {
+  comment: string;
+  articles: Map<string, string | null>;
+  /** The model's own wording of citations replaced by the fragment's span (locatePassage). */
+  copies?: { fragment_id: string; copy: string }[];
+};
 
 /** Spans between « », “ ” or straight double quotes, trimmed, empty ones dropped. */
 const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"/gu;
@@ -80,9 +142,11 @@ const mentions = (text: string, reference: string) =>
 function replyIsConsistent(
   reply: string,
   citations: LlmAssessment["citations"],
-  { comment, articles }: DecisionContext,
+  { comment, articles, copies = [] }: DecisionContext,
 ): boolean {
-  const passages = citations.map((c) => c.passage.normalize("NFC"));
+  const passages = [...citations.map((c) => c.passage), ...copies.map((c) => c.copy)].map((p) =>
+    p.normalize("NFC"),
+  );
   const source = comment.normalize("NFC");
   const spans = quotedSpans(reply.normalize("NFC"));
   if (!spans.every((span) => source.includes(span) || passages.some((p) => p.includes(span))))
@@ -110,8 +174,12 @@ export function decide(
   if (failures.length > 0) reasons.push("invalidCitation");
   const failed = new Set(failures.map((f) => f.fragmentId));
   let authored = `${output.proposed_reply}\n${output.missing_information}`.normalize("NFC");
-  for (const c of output.citations)
-    if (!failed.has(c.fragment_id)) authored = authored.replaceAll(c.passage.normalize("NFC"), " ");
+  const exempt = [
+    ...output.citations.map((c) => ({ fragment_id: c.fragment_id, text: c.passage })),
+    ...(context.copies ?? []).map((c) => ({ fragment_id: c.fragment_id, text: c.copy })),
+  ];
+  for (const c of exempt)
+    if (!failed.has(c.fragment_id)) authored = authored.replaceAll(c.text.normalize("NFC"), " ");
   if (findBannedWords(authored).length > 0) reasons.push("verdictWord");
   const determined =
     output.technical_merit !== "undetermined" || output.contract_status !== "undetermined";

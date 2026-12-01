@@ -405,6 +405,41 @@ describe("assessComment", () => {
     expect(model.prompts[0]?.user).toContain(`pinned on text: ${GAINES}\n`);
   });
 
+  it("stores the fragment's own span when the model's copy differs by line breaks only", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const multiline = "Les gaines de ventilation sont en acier\ngalvanise, d'epaisseur 0,8 mm.";
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: multiline }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const fragmentId = spec.fragments[0]?.id ?? "";
+    const model = new ScriptedModel(() =>
+      answer({ citations: [{ fragment_id: fragmentId, passage: multiline.replace("\n", " ") }] }),
+    );
+    await expect(assessComment(db, model, commentId)).resolves.toBe("assessed");
+    const { row, citations } = await current(db, commentId);
+    expect(row.undetermined_reason).toBeNull();
+    expect(citations).toEqual([{ fragment_id: fragmentId, passage: multiline }]);
+  });
+
+  it("refuses a citation of a project fragment that was never sent to the model", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [
+      { article: "3.2.1", text: GAINES },
+      { article: "9.1", text: "Les luminaires de secours sont autonomes et testables." },
+    ]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const unsent = spec.fragments[1];
+    const model = new ScriptedModel((_prompt, candidates) => {
+      expect(candidates.map((c) => c.id)).not.toContain(unsent?.id);
+      return answer({
+        citations: [{ fragment_id: unsent?.id ?? "", passage: unsent?.text ?? "" }],
+      });
+    });
+    await assessComment(db, model, commentId);
+    await expectUndetermined(db, commentId, "invalidCitation");
+  });
+
   it("skips a comment whose current assessment is human and adds no row", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);

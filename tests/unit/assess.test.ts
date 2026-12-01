@@ -8,6 +8,7 @@ import {
   type CitationFailure,
   type DecisionContext,
   decide as decideIn,
+  locatePassage,
   MIN_PASSAGE_CHARS,
   norm,
   verifyCitations,
@@ -130,6 +131,81 @@ describe("quotedArticles", () => {
     "Reunion en partie 5",
   ])("has no false positive on %j", (text) => {
     expect(quotedArticles(text)).toEqual([]);
+  });
+});
+
+describe("locatePassage", () => {
+  const fragment = "Les gaines sont en acier gal-\nvanise, d'epaisseur\n0,8 mm (classe A).";
+
+  it("returns an exact copy as is", () => {
+    expect(locatePassage(fragment, "d'epaisseur")).toBe("d'epaisseur");
+  });
+
+  it("returns the fragment's own span when the copy differs by whitespace or a split word", () => {
+    expect(locatePassage(fragment, "acier galvanise, d'epaisseur 0,8 mm (classe A).")).toBe(
+      "acier gal-\nvanise, d'epaisseur\n0,8 mm (classe A).",
+    );
+    expect(locatePassage(fragment, "  epaisseur   0,8 mm ")).toBe("epaisseur\n0,8 mm");
+  });
+
+  it("finds nothing for a paraphrase, a change of case or punctuation", () => {
+    expect(locatePassage(fragment, "acier galvanise d'epaisseur 0,8 mm")).toBeNull();
+    expect(locatePassage(fragment, "Acier galvanise")).toBeNull();
+    expect(locatePassage(fragment, "acier inoxydable")).toBeNull();
+  });
+
+  it("locates a long passage that differs by one line break, and rejects a long paraphrase", () => {
+    const words = Array.from({ length: 150 }, (_, i) => `mot${i}`);
+    const long = words.join(" ");
+    const broken = `${words.slice(0, 75).join(" ")}\n${words.slice(75).join(" ")}`;
+    expect(long.length).toBeGreaterThan(600);
+    expect(locatePassage(`avant ${broken} apres`, long)).toBe(broken);
+    expect(locatePassage(`avant ${broken} apres`, `${long} autre`)).toBeNull();
+  });
+
+  it("stays fast on dash-ruled lines", () => {
+    const started = performance.now();
+    expect(locatePassage("--\n".repeat(200), `${"-".repeat(33)} X`)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("crosses a line-end break inside a word only between letters", () => {
+    expect(locatePassage("plots anti-\nvibratiles poses", "anti-vibratiles")).toBe(
+      "anti-\nvibratiles",
+    );
+    expect(locatePassage("Epaisseur 0,8\n5 mm de jeu", "0,85 mm de jeu")).toBeNull();
+    expect(locatePassage("Debit\n2\n500 m3/h", "2500 m3/h")).toBeNull();
+    expect(locatePassage("plage 10-\n15 mm admise", "plage 1015 mm admise")).toBeNull();
+    expect(locatePassage("base:-\n7 degres", "base:7 degres")).toBeNull();
+  });
+
+  it("never returns anything but a substring of the fragment (seeded random cases)", () => {
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const alphabet = ["a", "b", "-", " ", "\n", "1", ",", "\t"];
+    const pick = (n: number) =>
+      Array.from({ length: n }, () => alphabet[Math.floor(random() * alphabet.length)]).join("");
+    for (let k = 0; k < 5000; k++) {
+      const fragment = pick(40);
+      const found = locatePassage(fragment, pick(1 + Math.floor(random() * 8)));
+      if (found !== null) expect(fragment.includes(found)).toBe(true);
+    }
+  });
+
+  it("never returns anything but a substring of the fragment", () => {
+    for (const passage of [
+      "gaines sont",
+      "acier  galvanise,",
+      "(classe A).",
+      ".*",
+      "0,8 mm (classe",
+    ]) {
+      const found = locatePassage(fragment, passage);
+      if (found !== null) expect(fragment.includes(found)).toBe(true);
+    }
   });
 });
 
@@ -456,6 +532,42 @@ describe("reasonLabel", () => {
       expect(reasonLabel(t, reason)).toBe(reason);
     },
   );
+});
+
+describe("decide: a citation located modulo line breaks", () => {
+  // Stored span (with the fragment's line break) and the model's own one-line wording of it.
+  const span = "Les gaines de ventilation sont en acier\ngalvanise";
+  const copy = "Les gaines de ventilation sont en acier galvanise";
+  const run = (reply: string, copies = [{ fragment_id: "f1", copy }]) =>
+    decide(
+      output({ citations: [{ fragment_id: "f1", passage: span }], proposed_reply: reply }),
+      [],
+      {
+        comment: "",
+        articles: new Map([["f1", "3.2.1"]]),
+        copies,
+      },
+    );
+
+  it("accepts a reply that quotes the model's wording of the passage", () => {
+    expect(run(`Le CCTP indique : "acier galvanise".`).undeterminedReason).toBeNull();
+    expect(run(`Le CCTP indique : "acier galvanise".`, []).undeterminedReason).toBe(
+      "unverifiedReference",
+    );
+  });
+
+  it("exempts the model's wording from the verdict-word check like the passage itself", () => {
+    const quoted = `${copy} conforme`;
+    const located = decide(
+      output({
+        citations: [{ fragment_id: "f1", passage: `${span} conforme` }],
+        proposed_reply: `"${quoted}"`,
+      }),
+      [],
+      { comment: "", articles: new Map(), copies: [{ fragment_id: "f1", copy: quoted }] },
+    );
+    expect(located.undeterminedReason).toBeNull();
+  });
 });
 
 describe("decide: the reply is consistent with the citations", () => {
