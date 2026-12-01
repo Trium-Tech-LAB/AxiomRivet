@@ -3,7 +3,14 @@ import { z } from "zod";
 import type { Database } from "../database.types";
 import { type AssessmentModel, type CandidateFragment, type LlmAssessment, LlmError } from "../llm";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
-import { decide, type UndeterminedReason, verifyCitations } from "./verify";
+import {
+  decide,
+  locatePassage,
+  MIN_PASSAGE_CHARS,
+  norm,
+  type UndeterminedReason,
+  verifyCitations,
+} from "./verify";
 
 type Client = SupabaseClient<Database>;
 
@@ -109,10 +116,11 @@ export async function assessComment(
     }
   }
 
-  // The citation check reads the project's fragments from the database, not the candidates:
-  // a fragment of another project, or one never sent, simply is not there.
+  // The citation check reads the fragments from the database, restricted to the project and to the
+  // candidates sent: a fragment of another project, or one never sent, simply is not there.
+  const sent = new Set(candidates.map((c) => c.id));
   const citedIds = [...new Set(output.citations.map((c) => c.fragment_id))].filter(
-    (id) => z.uuid().safeParse(id).success,
+    (id) => z.uuid().safeParse(id).success && sent.has(id),
   );
   const fragments = new Map<string, string>();
   const articles = new Map<string, string | null>();
@@ -128,9 +136,24 @@ export async function assessComment(
       articles.set(row.id, row.article);
     }
   }
+  // A copy that differs from the fragment by whitespace only is replaced by the exact span; the
+  // model's wording stays available to the reply checks, which compare against what it wrote.
+  const copies: { fragment_id: string; copy: string }[] = [];
+  const citations = output.citations.map((c) => {
+    const fragment = fragments.get(c.fragment_id);
+    const exact =
+      fragment === undefined || norm(c.passage).length < MIN_PASSAGE_CHARS
+        ? null
+        : locatePassage(fragment, c.passage);
+    if (!exact || exact === c.passage.normalize("NFC")) return c;
+    copies.push({ fragment_id: c.fragment_id, copy: c.passage });
+    return { ...c, passage: exact };
+  });
+  output = { ...output, citations };
   const decision = decide(output, verifyCitations(output.citations, fragments), {
     // The reply may quote the context as it may quote the comment: both are source text.
     comment: [text, contextText(context)].filter(Boolean).join("\n"),
+    copies,
     articles,
   });
   const reason = forcedReason ?? decision.undeterminedReason;
