@@ -119,7 +119,18 @@ function ReviewScreen() {
 
   const act = useCallback(
     async (action: "validate" | "reject") => {
-      if (!current || !assessment || pending || draft.assessmentId !== assessment.id) return;
+      if (!current || !assessment || pending) return;
+      // Right after a move the draft still belongs to the previous comment for one render: decide
+      // on the displayed proposal as it stands, never on another comment's draft.
+      const own = draft.assessmentId === assessment.id;
+      const decision = own
+        ? { merit: draft.merit, status: draft.status, reply: draft.reply, edited }
+        : {
+            merit: assessment.technical_merit,
+            status: assessment.contract_status,
+            reply: assessment.proposed_reply,
+            edited: false,
+          };
       setPending(true);
       setError(null);
       try {
@@ -127,10 +138,10 @@ function ReviewScreen() {
           data: {
             commentId: current.id,
             revisesId: assessment.id,
-            action: action === "reject" ? "reject" : edited ? "correct" : "validate",
-            technicalMerit: draft.merit as (typeof TECHNICAL_MERIT)[number],
-            contractStatus: draft.status as (typeof CONTRACT_STATUS)[number],
-            proposedReply: draft.reply,
+            action: action === "reject" ? "reject" : decision.edited ? "correct" : "validate",
+            technicalMerit: decision.merit as (typeof TECHNICAL_MERIT)[number],
+            contractStatus: decision.status as (typeof CONTRACT_STATUS)[number],
+            proposedReply: decision.reply,
           },
         });
         await router.invalidate();
