@@ -1,0 +1,12 @@
+# Client documents under a non-disclosure agreement: never in git
+corpus/
+evals/reference/
+
+# Internal long-term report, in French: local only until the maintainer decides to publish it
+docs/reference/
+
+.env*
+node_modules/
+.output/
+dist/
+.DS_Store
