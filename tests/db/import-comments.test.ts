@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type CommentSource, importCommentFile } from "@/lib/comments/import";
+import { type CommentSource, importCommentFile } from "@/lib/comments/import.server";
 import type { SkippedEntry } from "@/lib/comments/types";
 import { ANNOTATED_PDF, BCF_21, BCF_30, BCF_TRAVERSAL, VISA_XLSX } from "../fixtures/expected";
 import { type Db, digest, newUser } from "./helpers";

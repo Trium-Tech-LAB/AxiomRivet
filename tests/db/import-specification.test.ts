@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { importSpecificationFile } from "@/lib/specification/import";
+import { importSpecificationFile } from "@/lib/specification/import.server";
 import { CCTP_NUMBERED, CCTP_STYLES_DOCX, SCAN_PDF } from "../fixtures/expected";
 import { type Db, newUser } from "./helpers";
 
