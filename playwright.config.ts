@@ -10,6 +10,8 @@ export default defineConfig({
     command: "pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: true,
+    // The journey runs on the deterministic stand-in: no key, no provider call.
+    env: { LLM_PROVIDER: "simulated" },
     timeout: 300_000,
   },
 });

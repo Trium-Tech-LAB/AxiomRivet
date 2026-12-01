@@ -24,7 +24,26 @@ supabase start --runtime native   # first time only; afterwards `pnpm dev` start
 pnpm dev                          # http://localhost:3000
 ```
 
-Other commands: `pnpm check`, `pnpm test`, `pnpm e2e`. See [CLAUDE.md](CLAUDE.md).
+Other commands: `pnpm check`, `pnpm test`, `pnpm e2e`, `pnpm eval`. See [CLAUDE.md](CLAUDE.md).
+
+### LLM provider
+
+The assessment makes one bounded call per comment to Claude, through `src/lib/llm.ts`. Put the
+key and the model id in `.env.local` (git-ignored); both are required, the model never comes
+from the code:
+
+```bash
+ANTHROPIC_API_KEY=...
+LLM_MODEL=<model id>
+# optional
+LLM_EFFORT=medium      # low | medium | high
+```
+
+Without them the assessment does not run: the review screen shows an alert, and `pnpm eval`
+without a proposals file exits with code 2. For a demonstration or a test, `LLM_PROVIDER=simulated`
+selects a deterministic stand-in; its proposals measure the pipeline, they are not assessments.
+`pnpm e2e` sets it for the server it starts. Only the comment and the candidate specification
+fragments are sent to the provider.
 
 The interface is available in English and French. Source documents are French in this version.
 

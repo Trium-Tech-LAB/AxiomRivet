@@ -1,0 +1,63 @@
+import type { Locale } from "./index";
+
+/**
+ * Invariant 1: words that state a compliance verdict, per locale. The tool writes none of them in
+ * its interface, export labels, prompts or proposed replies. Kept out of the catalogs on purpose;
+ * non-ASCII letters are escaped so that only fr.ts holds accented characters.
+ */
+export const bannedVerdictWords: Record<Locale, string[]> = {
+  en: [
+    "compliant",
+    "non-compliant",
+    "noncompliant",
+    "compliance",
+    "conforming",
+    "conforms",
+    "conformity",
+    "conformant",
+    "conformance",
+    "non-conformance",
+    "nonconformance",
+    "nonconforming",
+    "non-conforming",
+  ],
+  fr: [
+    "conforme",
+    "conformes",
+    "non conforme",
+    "non-conforme",
+    "conformit\u00e9",
+    "non-conformit\u00e9",
+    // The same words typed without their accent.
+    "conformite",
+    "non conformite",
+    "non-conformite",
+  ],
+};
+
+/** Compatibility forms folded (fullwidth letters), invisible characters removed, case folded. */
+const fold = (text: string) =>
+  text
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "")
+    .toLocaleLowerCase();
+
+/** A listed word as a pattern: any hyphen variant, any run of spaces, optional plural s or x. */
+function pattern(word: string): RegExp {
+  const body = fold(word)
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/-/g, "[-\\u2010-\\u2015\\u2212]")
+    .replace(/ /g, "\\s+");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}[sx]?(?![\\p{L}\\p{N}])`, "u");
+}
+
+/**
+ * Banned verdict words found in a text, any locale, case-insensitive, whole words only, robust to
+ * compatibility forms, soft hyphens, zero-width characters and plurals.
+ */
+export function findBannedWords(text: string): string[] {
+  const haystack = fold(text);
+  return Object.values(bannedVerdictWords)
+    .flat()
+    .filter((word) => pattern(word).test(haystack));
+}

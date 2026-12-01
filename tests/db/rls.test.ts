@@ -57,7 +57,12 @@ async function seedProject(db: Db): Promise<Seed> {
     p_status: "proposed",
     p_model: "test-model",
     p_prompt_version: "test-1",
-    p_citations: [{ fragment_id: fragment.data.id, passage: "acier galvanise" }],
+    p_citations: [
+      {
+        fragment_id: fragment.data.id,
+        passage: "Les gaines de ventilation sont en acier galvanise.",
+      },
+    ],
   });
   if (assessment.error) throw assessment.error;
   return {
@@ -283,7 +288,12 @@ describe("assessment is insert-only", () => {
       p_status: "validated",
       p_model: "test-model",
       p_prompt_version: "test-1",
-      p_citations: [{ fragment_id: seed.fragmentId, passage: "acier galvanise" }],
+      p_citations: [
+        {
+          fragment_id: seed.fragmentId,
+          passage: "Les gaines de ventilation sont en acier galvanise.",
+        },
+      ],
     });
     expect(error?.code).toBe(CHECK_VIOLATION);
   });

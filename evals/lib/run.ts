@@ -5,8 +5,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { assessProject } from "../../src/lib/assessment/assess.server.ts";
+import { PROMPT_VERSION } from "../../src/lib/assessment/prompt.ts";
 import type { CommentSource } from "../../src/lib/comments/import.server.ts";
 import { importCommentFile } from "../../src/lib/comments/import.server.ts";
+import { getAssessmentModel, NoProviderError, SimulatedModel } from "../../src/lib/llm.ts";
 import { importSpecificationFile } from "../../src/lib/specification/import.server.ts";
 import { newUser } from "../../tests/db/helpers.ts";
 import { EvalInputError } from "./norm.ts";
@@ -94,11 +97,9 @@ export async function run(input: RunInput): Promise<RunResult> {
   if (reference.comments.length === 0)
     throw new EvalInputError(`${referenceName}: the comments sheet has no row`);
 
-  if (input.proposalsPath === null)
-    throw new EvalInputError(
-      "the live assessment is not wired yet (step 6): provide a proposals file to replay",
-    );
-  for (const s of reference.sources) {
+  // Without a proposals file, the comments are assessed live by the configured model.
+  const live = input.proposalsPath === null;
+  for (const s of live ? [] : reference.sources) {
     const absolute = resolve(REPO_ROOT, s.path);
     if (relative(FIXTURES, absolute).startsWith("..") || absolute === FIXTURES)
       throw new EvalInputError(`replay refused: source "${s.source}" is outside tests/fixtures/`);
@@ -109,16 +110,20 @@ export async function run(input: RunInput): Promise<RunResult> {
       "two sources point to the same file (a second sheet of one workbook is not imported)",
     );
 
-  const proposalsBytes = readInput(input.proposalsPath, "proposals file");
-  let proposals: Proposals;
-  try {
-    proposals = proposalsSchema.parse(
-      JSON.parse(new TextDecoder().decode(proposalsBytes)),
-    ).proposals;
-  } catch (error) {
-    throw new EvalInputError(
-      `${basename(input.proposalsPath)}: invalid proposals file (${(error as Error).message.slice(0, 200)})`,
-    );
+  const proposalsBytes = input.proposalsPath
+    ? readInput(input.proposalsPath, "proposals file")
+    : null;
+  let proposals: Proposals = [];
+  if (input.proposalsPath && proposalsBytes) {
+    try {
+      proposals = proposalsSchema.parse(
+        JSON.parse(new TextDecoder().decode(proposalsBytes)),
+      ).proposals;
+    } catch (error) {
+      throw new EvalInputError(
+        `${basename(input.proposalsPath)}: invalid proposals file (${(error as Error).message.slice(0, 200)})`,
+      );
+    }
   }
   const known = new Set(reference.comments.map((c) => c.id));
   for (const p of proposals)
@@ -130,7 +135,9 @@ export async function run(input: RunInput): Promise<RunResult> {
   }));
   const digests = [
     { label: `reference ${referenceName}`, sha256: sha(referenceBytes) },
-    { label: `proposals ${basename(input.proposalsPath)}`, sha256: sha(proposalsBytes) },
+    ...(input.proposalsPath && proposalsBytes
+      ? [{ label: `proposals ${basename(input.proposalsPath)}`, sha256: sha(proposalsBytes) }]
+      : []),
     ...files.map((f) => ({ label: `${f.source.role} ${f.source.source}`, sha256: sha(f.bytes) })),
   ];
 
@@ -200,6 +207,25 @@ export async function run(input: RunInput): Promise<RunResult> {
         `proposals: row ${p.id} rejected by record_assessment (${recorded.error.message})`,
       );
   }
+  let model: ReturnType<typeof getAssessmentModel> | null = null;
+  if (live) {
+    try {
+      model = getAssessmentModel();
+    } catch (error) {
+      if (error instanceof NoProviderError)
+        throw new EvalInputError(
+          "no LLM provider for the live assessment: set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated), or provide a proposals file",
+        );
+      throw error;
+    }
+    // A comment that keeps failing on the model is retried by the next run: bound the runs.
+    for (let runs = 0, maxRuns = 1; ; ) {
+      const result = await assessProject(db, model, projectId);
+      const done = result.assessed + result.undetermined + result.skippedHuman;
+      if (++runs === 1) maxRuns = Math.ceil((done + result.remaining) / Math.max(done, 1));
+      if (result.remaining === 0 || runs >= maxRuns) break;
+    }
+  }
   const final = await readBack(db, projectId, refusedSources);
 
   const judgements = new Map<string, string>();
@@ -231,12 +257,19 @@ export async function run(input: RunInput): Promise<RunResult> {
     reference,
     referenceName,
     digests,
-    adapter: {
-      name: "replay",
-      simulated: true,
-      model: REPLAY_MODEL,
-      promptVersion: REPLAY_PROMPT_VERSION,
-    },
+    adapter: model
+      ? {
+          name: "live",
+          simulated: model instanceof SimulatedModel,
+          model: model.model,
+          promptVersion: PROMPT_VERSION,
+        }
+      : {
+          name: "replay",
+          simulated: true,
+          model: REPLAY_MODEL,
+          promptVersion: REPLAY_PROMPT_VERSION,
+        },
     score: result,
     judgements,
     citationRows,
