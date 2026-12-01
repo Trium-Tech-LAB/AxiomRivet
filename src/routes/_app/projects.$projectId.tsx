@@ -1,6 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ExportButton } from "@/components/ExportButton";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
+import { buttonVariants } from "@/components/ui/button";
+import { useT } from "@/i18n";
 import { listCommentSources } from "@/lib/comments/import";
 import { getProject } from "@/lib/projects";
 import { listSpecifications } from "@/lib/specification/import";
@@ -19,10 +22,25 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
 });
 
 function ProjectPage() {
+  const t = useT();
   const { project, specifications, commentSources } = Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+        {commentSources.length > 0 && (
+          <div className="flex items-center gap-3">
+            <ExportButton projectId={project.id} />
+            <Link
+              to="/projects/$projectId/review"
+              params={{ projectId: project.id }}
+              className={buttonVariants()}
+            >
+              {t("review.open")}
+            </Link>
+          </div>
+        )}
+      </div>
       <SpecificationPanel projectId={project.id} specifications={specifications} />
       <CommentsPanel projectId={project.id} sources={commentSources} />
     </section>

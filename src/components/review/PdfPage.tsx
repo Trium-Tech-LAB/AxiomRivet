@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n";
+
+type Mark = { left: number; top: number; width: number; height: number };
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** A line is marked when it is part of the passage; a short line (a number, a word) proves nothing. */
+export function lineBelongsToPassage(line: string, passage: string) {
+  const text = squash(line);
+  const wanted = squash(passage);
+  return text.replace(/\s/g, "").length >= 12 && (wanted.includes(text) || text.includes(wanted));
+}
+
+/**
+ * Renders one page of a PDF and marks the lines of the cited passage. Runs in the browser only:
+ * pdf.js is loaded on demand so the server bundle never carries it.
+ */
+export function PdfPage({ url, page, passage }: { url: string; page: number; passage: string }) {
+  const t = useT();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+        "pdfjs-dist/build/pdf.worker.min.mjs",
+        import.meta.url,
+      ).toString();
+      const pdf = await pdfjs.getDocument({ url }).promise;
+      const pdfPage = await pdf.getPage(Math.min(Math.max(page, 1), pdf.numPages));
+      const target = canvas.current;
+      if (cancelled || !target) return;
+      const width = target.parentElement?.clientWidth ?? 640;
+      const viewport = pdfPage.getViewport({
+        scale: width / pdfPage.getViewport({ scale: 1 }).width,
+      });
+      const ratio = window.devicePixelRatio || 1;
+      target.width = Math.floor(viewport.width * ratio);
+      target.height = Math.floor(viewport.height * ratio);
+      setSize({ width: viewport.width, height: viewport.height });
+      await pdfPage.render({
+        canvas: target,
+        viewport,
+        transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+      }).promise;
+
+      // Mark every text line that belongs to the passage.
+      const content = await pdfPage.getTextContent();
+      const lines = new Map<
+        number,
+        { text: string; x0: number; x1: number; y: number; h: number }
+      >();
+      for (const item of content.items) {
+        if (!("str" in item) || !item.str.trim()) continue;
+        const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+        const h = Math.hypot(item.transform[2], item.transform[3]) * viewport.scale;
+        const key = Math.round(item.transform[5]);
+        const line = lines.get(key) ?? { text: "", x0: x, x1: x, y, h };
+        line.text = `${line.text} ${item.str}`;
+        line.x0 = Math.min(line.x0, x);
+        line.x1 = Math.max(line.x1, x + item.width * viewport.scale);
+        line.h = Math.max(line.h, h);
+        lines.set(key, line);
+      }
+      const found = [...lines.values()]
+        .filter((line) => lineBelongsToPassage(line.text, passage))
+        .map((line) => ({
+          left: line.x0 - 2,
+          top: line.y - line.h,
+          width: line.x1 - line.x0 + 4,
+          height: line.h * 1.25,
+        }));
+      if (!cancelled) setMarks(found);
+    })().catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [url, page, passage]);
+
+  if (failed) return <p className="text-sm text-muted-foreground">{t("review.pdfUnavailable")}</p>;
+  return (
+    <figure className="relative w-full" aria-label={t("review.pdfPage", { page })}>
+      <canvas ref={canvas} style={{ width: size.width || "100%", height: size.height || "auto" }} />
+      {marks.map((mark) => (
+        <span
+          key={`${mark.left}-${mark.top}`}
+          className="pointer-events-none absolute rounded-[2px] bg-[var(--highlight)] mix-blend-multiply"
+          style={mark}
+          data-testid="pdf-highlight"
+        />
+      ))}
+    </figure>
+  );
+}

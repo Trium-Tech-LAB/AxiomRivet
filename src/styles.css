@@ -133,3 +133,52 @@ body {
     @apply font-sans;
   }
 }
+
+/* AxiomRivet palette: slate ink on cool drawing paper, galvanized steel for actions. */
+:root {
+  --background: #f7f8f6;
+  --foreground: #1d2329;
+  --card: #ffffff;
+  --card-foreground: #1d2329;
+  --muted: #eceff0;
+  --muted-foreground: #56626c;
+  --border: #c9cfd4;
+  --input: #c9cfd4;
+  --primary: #4a6274;
+  --primary-foreground: #ffffff;
+  --ring: #4a6274;
+  --selected: #e2e8ec;
+  --highlight: #ffe27a;
+  --status-undetermined: #8a5a12;
+  --status-validated: #2f6b4f;
+  --status-rejected: #8c2f39;
+}
+
+.status-undetermined {
+  color: var(--status-undetermined);
+}
+.status-validated {
+  color: var(--status-validated);
+}
+.status-rejected {
+  color: var(--status-rejected);
+}
+
+/* Undetermined proposals are hatched, as an undetermined zone on a drawing: shape, not colour. */
+.undetermined {
+  padding: 1rem;
+  border: 1px dashed var(--status-undetermined);
+  border-radius: 0.5rem;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 9px,
+    color-mix(in srgb, var(--status-undetermined) 14%, transparent) 9px 10px
+  );
+}
+
+.citation-mark {
+  background: var(--highlight);
+  color: inherit;
+  padding: 0 0.1em;
+  border-radius: 2px;
+}
