@@ -32,6 +32,17 @@ type Leaves<T, P extends string = ""> = {
 }[keyof T & string];
 export type MessageKey = Leaves<Messages>;
 
+/** A plural message: one variant per `Intl.PluralRules` category the language uses. */
+export type Plural = { one: string; other: string };
+type PluralPaths<T, P extends string = ""> = {
+  [K in keyof T & string]: T[K] extends Plural
+    ? `${P}${K}`
+    : T[K] extends string
+      ? never
+      : PluralPaths<T[K], `${P}${K}.`>;
+}[keyof T & string];
+export type PluralKey = PluralPaths<Messages>;
+
 /** Resolves a dotted key and replaces `{name}` placeholders. */
 export function translate(
   locale: Locale,
@@ -47,6 +58,17 @@ export function translate(
   );
 }
 
+/** Picks the plural variant for `count` with Intl.PluralRules, then fills `{count}`. */
+export function translatePlural(
+  locale: Locale,
+  key: PluralKey,
+  count: number,
+  vars?: Record<string, string | number>,
+): string {
+  const category = new Intl.PluralRules(locale).select(count) === "one" ? "one" : "other";
+  return translate(locale, `${key}.${category}` as MessageKey, { ...vars, count });
+}
+
 function formatVar(locale: Locale, value: string | number | undefined) {
   return typeof value === "number" ? new Intl.NumberFormat(locale).format(value) : String(value);
 }
@@ -59,5 +81,9 @@ export function useLocale() {
 
 export function useT() {
   const locale = useContext(LocaleContext);
-  return (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  const t = (key: MessageKey, vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
+  t.plural = (key: PluralKey, count: number, vars?: Record<string, string | number>) =>
+    translatePlural(locale, key, count, vars);
+  return t;
 }
