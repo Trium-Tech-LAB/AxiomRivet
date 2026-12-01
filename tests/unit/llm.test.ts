@@ -254,6 +254,7 @@ describe("OpenAiCompatibleModel", () => {
       model: "m",
       max_tokens: 16000,
       response_format: { type: "json_object" },
+      temperature: 0,
     });
     expect(body.messages[0]).toMatchObject({ role: "system" });
     expect(body.messages[0].content.startsWith("s")).toBe(true);

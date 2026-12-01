@@ -204,6 +204,8 @@ export class OpenAiCompatibleModel implements AssessmentModel {
           { role: "user", content: prompt.user },
         ],
         max_tokens: MAX_TOKENS,
+        // The provider's default sampling changed the answer on a rerun in most real cases.
+        temperature: 0,
         response_format: { type: "json_object" },
       }),
     );
