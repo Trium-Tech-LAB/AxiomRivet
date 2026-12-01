@@ -10,9 +10,11 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "eval": "tsx evals/eval.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
@@ -25,6 +27,7 @@
     "fflate": "^0.8.3",
     "lucide-react": "^1.85.0",
     "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -44,6 +47,7 @@
     "docx": "^9.16.2",
     "pdf-lib": "^1.17.1",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^6",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
