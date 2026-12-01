@@ -1,0 +1,23 @@
+# Test fixtures
+
+All documents are fabricated and fictional ("Résidence des Tilleuls", lot CVC); no client content.
+Regenerate with `node tests/fixtures/generate.ts` (deterministic, output in `files/`). Ground truth
+for each fixture is exported by `expected.ts`.
+
+## Specifications (step 3)
+
+- `cctp-numbered.pdf`: 3 pages, 10 numbered headings (1 to 4.2), section 3.2.1 spans pages 2 and 3, three non-heading traps ("12 mois de garantie…", "NF EN 12237" mid-line, backwards "2 Raccordements…").
+- `cctp-plain.pdf`: 2 pages of body text, no numbered heading.
+- `scan.pdf`: 1 page of drawn shapes, no text layer.
+- `cctp-styles.docx`: Heading 1/2/3 styles (7 headings), body paragraphs, a 2x2 table under "Gaines", no numbering in the text.
+- `cctp-numbered-paragraphs.docx`: all Normal style, numbered heading paragraphs (1, 2, 2.1, 2.2, 3).
+- `cctp-plain.docx`: no headings, 25 body paragraphs of 150 to 400 characters.
+- `legacy.doc`: 2048 bytes, OLE2 signature then zeros (legacy Word, to be refused).
+
+## Comments (step 4)
+
+- `visa.xlsx`: sheets "Légende" then "Visa"; 12 entries = 9 comments + 2 empty rows (5, 11) + 1 merged C:D (row 8); includes an article quote (C4) and an injected instruction (C10).
+- `annotated.pdf`: 2 pages; 5 markup annotations (4 with text, 1 highlight without /Contents) plus a /Popup and a /Link that are not entries.
+- `topics-2.1.bcfzip`: BCF 2.1, 6 topics (4 normal, 1 without text, 1 without viewpoint); out-of-order comments in the first topic; one fake `snapshot.png` (text bytes).
+- `topics-3.0.bcfzip`: BCF 3.0 version file, 2 topics (to be refused).
+- `traversal.bcfzip`: valid 2.1 version file, one topic, and an entry named `../../evil.txt` (to be refused).
