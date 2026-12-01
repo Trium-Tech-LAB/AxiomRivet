@@ -2,25 +2,8 @@ import { getDocumentProxy } from "unpdf";
 import { ImportError, startsWith } from "../import-error";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
-/** PDF markup annotations, i.e. the ones a reviewer writes. Links, popups and widgets are not. */
-const MARKUP = new Set([
-  "Text",
-  "FreeText",
-  "Line",
-  "Square",
-  "Circle",
-  "Polygon",
-  "PolyLine",
-  "Highlight",
-  "Underline",
-  "Squiggly",
-  "StrikeOut",
-  "Stamp",
-  "Caret",
-  "Ink",
-  "FileAttachment",
-  "Redact",
-]);
+/** Review entries per docs/PRD.md (text, note, highlight); shapes carry tool-made text. */
+const MARKUP = new Set(["Text", "FreeText", "Highlight"]);
 
 type Annotation = {
   subtype?: string;
@@ -29,7 +12,7 @@ type Annotation = {
   titleObj?: { str?: string };
 };
 
-/** One markup annotation is one source entry; it becomes a comment when it carries text. */
+/** One text, note or highlight annotation is a source entry; a comment when it carries text. */
 export async function parseAnnotatedPdf(bytes: Uint8Array): Promise<Reconciliation> {
   if (!startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]))
     throw new ImportError("unsupportedFormat");

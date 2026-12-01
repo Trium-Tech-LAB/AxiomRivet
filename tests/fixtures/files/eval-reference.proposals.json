@@ -108,19 +108,6 @@
       "citations": []
     },
     {
-      "id": "P4",
-      "technical_merit": "justified",
-      "contract_status": "in_scope",
-      "proposed_reply": "Réponse proposée fictive.",
-      "undetermined_reason": null,
-      "citations": [
-        {
-          "file": "cctp-numbered.pdf",
-          "passage": "La chaudière est installée dans le local technique en sous-sol."
-        }
-      ]
-    },
-    {
       "id": "P5",
       "technical_merit": "justified",
       "contract_status": "in_scope",
@@ -186,6 +173,19 @@
         {
           "file": "cctp-numbered.pdf",
           "passage": "Les émetteurs sont fixés sur des supports adaptés à la nature des cloisons."
+        }
+      ]
+    },
+    {
+      "id": "B5",
+      "technical_merit": "justified",
+      "contract_status": "in_scope",
+      "proposed_reply": "Réponse proposée fictive.",
+      "undetermined_reason": null,
+      "citations": [
+        {
+          "file": "cctp-numbered.pdf",
+          "passage": "La chaudière est installée dans le local technique en sous-sol."
         }
       ]
     }
