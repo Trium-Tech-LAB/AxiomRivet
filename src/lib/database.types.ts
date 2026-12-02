@@ -161,6 +161,64 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reply": {
+                  Row: {
+                    "anchor": NonNullable<Json>,"created_at": string,"document_id": string,"id": string,"ordinal": number,"project_id": string,"reference": string | null,"remark_text": string | null,"reply_text": string,"review_return_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anchor": NonNullable<Json>,"created_at"?: string,"document_id": string,"id"?: string,"ordinal": number,"project_id": string,"reference"?: string | null,"remark_text"?: string | null,"reply_text": string,"review_return_id": string
+                  }
+                  Update: {
+                    "anchor"?: NonNullable<Json>,"created_at"?: string,"document_id"?: string,"id"?: string,"ordinal"?: number,"project_id"?: string,"reference"?: string | null,"remark_text"?: string | null,"reply_text"?: string,"review_return_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reply_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "reply_review_return_id_project_id_fkey"
+      columns: ["review_return_id","project_id"]
+isOneToOne: false
+      referencedRelation: "review_return"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"reply_link": {
+                  Row: {
+                    "author_id": string,"comment_id": string,"created_at": string,"decision": Database["public"]['Enums']["reply_link_decision"],"evidence": NonNullable<Json>,"id": string,"method": Database["public"]['Enums']["reply_link_method"],"project_id": string,"reply_id": string,"score": number | null,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"comment_id": string,"created_at"?: string,"decision": Database["public"]['Enums']["reply_link_decision"],"evidence"?: NonNullable<Json>,"id"?: string,"method": Database["public"]['Enums']["reply_link_method"],"project_id": string,"reply_id": string,"score"?: number | null,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"comment_id"?: string,"created_at"?: string,"decision"?: Database["public"]['Enums']["reply_link_decision"],"evidence"?: NonNullable<Json>,"id"?: string,"method"?: Database["public"]['Enums']["reply_link_method"],"project_id"?: string,"reply_id"?: string,"score"?: number | null,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reply_link_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "reply_link_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reply_link_reply_id_project_id_fkey"
+      columns: ["reply_id","project_id"]
+isOneToOne: false
+      referencedRelation: "reply"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 },"review_return": {
                   Row: {
                     "created_at": string,"document_id": string,"id": string,"project_id": string,"returned_on": string | null,"review_code": string | null,"submission_id": string
@@ -207,6 +265,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"thread_link": {
+                  Row: {
+                    "author_id": string,"created_at": string,"decision": Database["public"]['Enums']["link_decision"],"evidence": NonNullable<Json>,"from_comment_id": string,"id": string,"project_id": string,"score": number | null,"seq": number,"to_comment_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"created_at"?: string,"decision": Database["public"]['Enums']["link_decision"],"evidence"?: NonNullable<Json>,"from_comment_id": string,"id"?: string,"project_id": string,"score"?: number | null,"seq"?: never,"to_comment_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"decision"?: Database["public"]['Enums']["link_decision"],"evidence"?: NonNullable<Json>,"from_comment_id"?: string,"id"?: string,"project_id"?: string,"score"?: number | null,"seq"?: never,"to_comment_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "thread_link_from_comment_id_project_id_fkey"
+      columns: ["from_comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "thread_link_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "thread_link_to_comment_id_project_id_fkey"
+      columns: ["to_comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -251,7 +341,9 @@ isOneToOne: false
 "import_comments":
 { Args: { "p_comments": Json,"p_file_name": string,"p_project_id": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string,"p_type": Database["public"]['Enums']["document_type"] }; Returns: string
                            },
-
+"import_reply_sheet":
+{ Args: { "p_file_name": string,"p_replies": Json,"p_review_return_id": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string }; Returns: string
+                           },
 "import_review_return":
 { Args: { "p_comments": Json,"p_document_code": string,"p_file_name": string,"p_project_id": string,"p_returned_on"?: string,"p_review_code"?: string,"p_revision": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string }; Returns: string
                            },
@@ -271,7 +363,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined"
+            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","link_decision": "confirmed"|"rejected","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -387,7 +479,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"]
+            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"link_decision": ["confirmed", "rejected"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"]
           }
         }
 } as const
