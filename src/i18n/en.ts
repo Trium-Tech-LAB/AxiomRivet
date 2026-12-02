@@ -330,6 +330,49 @@ export const en = {
       notValidated: "Not validated",
     },
   },
+  requirements: {
+    open: "Requirements",
+    title: "Requirements register",
+    intro:
+      "The model may propose a requirement from each fragment of the specification. Validate, correct or reject each proposal: only a validated requirement can be used by a check.",
+    fragments: "Specification fragments",
+    list: "Requirements",
+    propose: "Propose requirements",
+    proposing: "Proposing\u2026",
+    proposalResult:
+      "{proposed} proposed, {examined} fragments examined, {refused} refused, {remaining} fragments left.",
+    noProvider: "No language model is configured: requirements cannot be proposed.",
+    counts: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
+    status: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
+    version: "Version {version}",
+    origin: { llm: "Proposed by the model", human: "Entered by a person" },
+    fields: {
+      text: "Requirement",
+      passage: "Cited passage (exact text of the fragment)",
+      kind: "Quantity",
+      comparator: "Comparator",
+      threshold: "Threshold",
+      unit: "Unit",
+      none: "Not quantified",
+    },
+    kinds: {
+      length: "Length",
+      area: "Area",
+      volume_flow: "Volume flow",
+      velocity: "Velocity",
+      pressure: "Pressure",
+      power: "Power",
+    },
+    comparators: { le: "at most", lt: "below", ge: "at least", gt: "above" },
+    validate: "Validate",
+    reject: "Reject",
+    keyboardHint: "J / K: move \u00b7 V: validate \u00b7 X: reject",
+    empty: "No requirement yet. Propose requirements from the specification.",
+    errors: {
+      passageNotInFragment: "The cited passage is not an exact extract of the fragment.",
+      forbidden: "You are not allowed to decide on requirements in this project.",
+    },
+  },
 };
 
 export type Messages = typeof en;
