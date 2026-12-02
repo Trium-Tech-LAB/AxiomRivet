@@ -161,6 +161,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"review_return": {
+                  Row: {
+                    "created_at": string,"document_id": string,"id": string,"project_id": string,"returned_on": string | null,"review_code": string | null,"submission_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_id": string,"id"?: string,"project_id": string,"returned_on"?: string | null,"review_code"?: string | null,"submission_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"document_id"?: string,"id"?: string,"project_id"?: string,"returned_on"?: string | null,"review_code"?: string | null,"submission_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_return_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "review_return_submission_id_project_id_fkey"
+      columns: ["submission_id","project_id"]
+isOneToOne: false
+      referencedRelation: "submission"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"submission": {
+                  Row: {
+                    "created_at": string,"document_code": string,"id": string,"project_id": string,"revision": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_code": string,"id"?: string,"project_id": string,"revision": string
+                  }
+                  Update: {
+                    "created_at"?: string,"document_code"?: string,"id"?: string,"project_id"?: string,"revision"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "submission_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -199,8 +245,15 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "import_comments":
+            "attach_review_return":
+{ Args: { "p_document_code": string,"p_document_id": string,"p_returned_on"?: string,"p_review_code"?: string,"p_revision": string }; Returns: string
+                           },
+"import_comments":
 { Args: { "p_comments": Json,"p_file_name": string,"p_project_id": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string,"p_type": Database["public"]['Enums']["document_type"] }; Returns: string
+                           },
+
+"import_review_return":
+{ Args: { "p_comments": Json,"p_document_code": string,"p_file_name": string,"p_project_id": string,"p_returned_on"?: string,"p_review_code"?: string,"p_revision": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string }; Returns: string
                            },
 "import_specification":
 { Args: { "p_file_name": string,"p_fragments": Json,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string

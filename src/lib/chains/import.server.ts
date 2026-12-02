@@ -1,0 +1,126 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { AlreadyInChainError, importCommentFile } from "../comments/import.server";
+import type { SkippedEntry } from "../comments/types";
+import type { Database } from "../database.types";
+import type { UploadErrorCode } from "../specification/import.server";
+import { compareRevisions } from "./pattern";
+
+type Client = SupabaseClient<Database>;
+
+const field = (max: number) =>
+  z
+    .string()
+    .transform((s) => s.normalize("NFC").trim())
+    .pipe(
+      z
+        .string()
+        .min(1)
+        .max(max)
+        .regex(/^[^\p{Cc}]*$/u),
+    );
+
+export const returnFieldsSchema = z.object({
+  documentCode: field(200),
+  revision: field(50),
+  reviewCode: field(50).nullable(),
+  returnedOn: z.iso.date().nullable(),
+});
+
+export type ChainFileResult =
+  | {
+      ok: true;
+      documentId: string;
+      duplicate: boolean;
+      sourceEntries: number;
+      created: number;
+      skipped: SkippedEntry[];
+    }
+  | { ok: false; error: UploadErrorCode | "alreadyInChain" };
+
+/** SQLSTATE of a unique violation: the revision already has a return, or the file is attached. */
+const UNIQUE_VIOLATION = "23505";
+/** SQLSTATE of a check violation: the file is in the project as another kind of document. */
+const CHECK_VIOLATION = "23514";
+
+/**
+ * Imports one returned PDF as an annotated document (same parser and reconciliation as any
+ * annotated PDF) and attaches it to its revision in the same transaction. A PDF imported earlier
+ * outside a chain is attached as is: nothing is duplicated.
+ */
+export async function importChainFile(
+  supabase: Client,
+  projectId: string,
+  file: { name: string; type: string; bytes: Uint8Array },
+  fields: z.infer<typeof returnFieldsSchema>,
+): Promise<ChainFileResult> {
+  let imported: Awaited<ReturnType<typeof importCommentFile>>;
+  try {
+    imported = await importCommentFile(
+      supabase,
+      projectId,
+      file,
+      { type: "annotated_pdf" },
+      fields,
+    );
+  } catch (error) {
+    if (error instanceof AlreadyInChainError) return { ok: false, error: "alreadyInChain" };
+    throw error;
+  }
+  if (!imported.ok || !imported.duplicate) return imported;
+  const attached = await supabase.rpc("attach_review_return", {
+    p_document_id: imported.documentId,
+    p_document_code: fields.documentCode,
+    p_revision: fields.revision,
+    p_review_code: fields.reviewCode ?? undefined,
+    p_returned_on: fields.returnedOn ?? undefined,
+  });
+  if (attached.error?.code === UNIQUE_VIOLATION) return { ok: false, error: "alreadyInChain" };
+  if (attached.error?.code === CHECK_VIOLATION) return { ok: false, error: "unsupportedFormat" };
+  if (attached.error) throw new Error(attached.error.message);
+  return imported;
+}
+
+export type ChainReturn = {
+  id: string;
+  submissionId: string;
+  documentId: string;
+  revision: string;
+  reviewCode: string | null;
+  returnedOn: string | null;
+  comments: number;
+};
+
+export type Chain = { documentCode: string; returns: ChainReturn[] };
+
+/** The chains of a project, each with its returns in revision order. */
+export async function readChains(supabase: Client, projectId: string): Promise<Chain[]> {
+  const result = await supabase
+    .from("review_return")
+    .select(
+      "id, document_id, review_code, returned_on, submission(id, document_code, revision), document(comment(count))",
+    )
+    .eq("project_id", projectId);
+  if (result.error) throw new Error(result.error.message);
+  const chains = new Map<string, ChainReturn[]>();
+  for (const row of result.data) {
+    if (!row.submission) continue;
+    const list = chains.get(row.submission.document_code) ?? [];
+    list.push({
+      id: row.id,
+      submissionId: row.submission.id,
+      documentId: row.document_id,
+      revision: row.submission.revision,
+      reviewCode: row.review_code,
+      returnedOn: row.returned_on,
+      comments: row.document?.comment[0]?.count ?? 0,
+    });
+    chains.set(row.submission.document_code, list);
+  }
+  return [...chains]
+    .map(([documentCode, returns]) => ({
+      documentCode,
+      returns: returns.sort((a, b) => compareRevisions(a.revision, b.revision)),
+    }))
+    .sort((a, b) => compareRevisions(a.documentCode, b.documentCode));
+}
