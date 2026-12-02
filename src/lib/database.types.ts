@@ -107,6 +107,32 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"comment_ocr": {
+                  Row: {
+                    "comment_id": string,"confidence": number | null,"created_at": string,"engine": string,"origin": Database["public"]['Enums']["ocr_zone_origin"],"project_id": string,"word_count": number,"words": string,"zone": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comment_id": string,"confidence"?: number | null,"created_at"?: string,"engine": string,"origin": Database["public"]['Enums']["ocr_zone_origin"],"project_id": string,"word_count": number,"words"?: string,"zone": NonNullable<Json>
+                  }
+                  Update: {
+                    "comment_id"?: string,"confidence"?: number | null,"created_at"?: string,"engine"?: string,"origin"?: Database["public"]['Enums']["ocr_zone_origin"],"project_id"?: string,"word_count"?: number,"words"?: string,"zone"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comment_ocr_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "comment_ocr_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"document": {
                   Row: {
                     "file_name": string,"id": string,"imported_at": string,"project_id": string,"sha256": string,"skipped_entries": NonNullable<Json>,"source_entry_count": number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
@@ -363,7 +389,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","link_decision": "confirmed"|"rejected","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined"
+            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","link_decision": "confirmed"|"rejected","ocr_zone_origin": "callout"|"rectangle","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -479,7 +505,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"link_decision": ["confirmed", "rejected"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"]
+            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"link_decision": ["confirmed", "rejected"],"ocr_zone_origin": ["callout", "rectangle"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"]
           }
         }
 } as const

@@ -239,6 +239,12 @@ export const en = {
     },
   },
   review: {
+    drawing: {
+      caption:
+        "The drawing around the remark, framed where it points. Its words were read on this machine by text recognition, which can be wrong; they help the search and are never cited.",
+      words: "Words read:",
+      none: "no word read",
+    },
     open: "Review the comments",
     title: "Review",
     back: "Back to the project",

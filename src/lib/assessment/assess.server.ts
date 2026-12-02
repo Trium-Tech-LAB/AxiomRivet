@@ -8,6 +8,7 @@ import {
   LlmError,
   type TokenUsage,
 } from "../llm";
+import { drawingContext } from "../ocr/context.server";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import {
   decide,
@@ -19,6 +20,9 @@ import {
 } from "./verify";
 
 type Client = SupabaseClient<Database>;
+
+/** Drawing words added to the search query, as many as the prompt shows. */
+const MAX_DRAWING_SEARCH_CHARS = 400;
 
 /** Candidate fragments sent to the model for one comment. */
 export const MAX_CANDIDATES = 8;
@@ -103,7 +107,7 @@ export async function assessComment(
   const comment = await supabase
     .from("comment")
     .select(
-      "id, project_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
+      "id, project_id, document_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
     )
     .eq("id", commentId)
     .single();
@@ -125,9 +129,21 @@ export async function assessComment(
     reviewedDocument: comment.data.reviewed_document,
     itemMark: comment.data.item_mark,
     pinnedText: typeof where.quote === "string" ? where.quote : null,
+    // The drawing around a callout names what a few words of remark designate (step 15).
+    drawingText: (await drawingContext(supabase, comment.data))?.words || null,
   };
-  // File name, page and marks locate the remark; only the text it is pinned on says its subject.
-  const candidates = await findCandidates(supabase, projectId, text, context.pinnedText);
+  // File name, page and marks locate the remark; the text it is pinned on, or the drawing words
+  // around it, say its subject.
+  const candidates = await findCandidates(
+    supabase,
+    projectId,
+    text,
+    // Drawing words weigh no more in the search than in the prompt: a dense zone must not choose
+    // the citable fragments over the remark itself.
+    [context.pinnedText, context.drawingText?.slice(0, MAX_DRAWING_SEARCH_CHARS)]
+      .filter(Boolean)
+      .join("\n") || null,
+  );
 
   const nothing: LlmAssessment = {
     technical_merit: "undetermined",

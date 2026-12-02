@@ -15,7 +15,7 @@ export const getReview = createServerFn({ method: "GET" })
       supabase
         .from("comment")
         .select(
-          "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, status, created_at, citation(ordinal, fragment_id, passage))",
+          "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, status, created_at, citation(ordinal, fragment_id, passage))",
         )
         .eq("project_id", data.projectId)
         .order("document_id")
@@ -56,7 +56,20 @@ export const getReview = createServerFn({ method: "GET" })
           author: comment.author,
           itemMark: comment.item_mark,
           reviewedDocument: comment.reviewed_document,
-          source: comment.document,
+          source: comment.document && {
+            id: comment.document.id,
+            file_name: comment.document.file_name,
+            type: comment.document.type,
+          },
+          // The zone the local OCR read, rendered next to the remark (step 15): evidence only.
+          drawing:
+            comment.comment_ocr[0] && comment.document?.type === "annotated_pdf"
+              ? {
+                  words: comment.comment_ocr[0].words,
+                  zone: comment.comment_ocr[0].zone as number[],
+                  url: await sign(comment.document.storage_path),
+                }
+              : null,
           bcf:
             comment.bcf_status || comment.bcf_type || comment.model_file
               ? {

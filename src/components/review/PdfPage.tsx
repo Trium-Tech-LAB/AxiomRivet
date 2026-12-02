@@ -21,12 +21,15 @@ export function PdfPage({
   page,
   passage = "",
   rect,
+  crop = false,
 }: {
   url: string;
   page: number;
   passage?: string;
   /** An annotation rectangle [x1, y1, x2, y2] in PDF points, framed on the page. */
   rect?: number[] | null;
+  /** Show only the rectangle, enlarged to the width available, instead of the whole page. */
+  crop?: boolean;
 }) {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -47,17 +50,29 @@ export function PdfPage({
       const target = canvas.current;
       if (cancelled || !target) return;
       const width = target.parentElement?.clientWidth ?? 640;
-      const viewport = pdfPage.getViewport({
-        scale: width / pdfPage.getViewport({ scale: 1 }).width,
-      });
       const ratio = window.devicePixelRatio || 1;
-      target.width = Math.floor(viewport.width * ratio);
-      target.height = Math.floor(viewport.height * ratio);
-      setSize({ width: viewport.width, height: viewport.height });
+      const [zx1 = 0, zy1 = 0, zx2 = 0, zy2 = 0] = rect ?? [];
+      const zoned = crop && rect && rect.length >= 4 && zx2 !== zx1 && zy2 !== zy1;
+      // A zone of a few centimetres on a large sheet would be a few pixels wide on the whole page.
+      const viewport = pdfPage.getViewport({
+        scale: zoned
+          ? Math.min(width / Math.abs(zx2 - zx1), 8)
+          : width / pdfPage.getViewport({ scale: 1 }).width,
+      });
+      const [ox, oy] = zoned
+        ? viewport.convertToViewportPoint(Math.min(zx1, zx2), Math.max(zy1, zy2))
+        : [0, 0];
+      const [ex, ey] = zoned
+        ? viewport.convertToViewportPoint(Math.max(zx1, zx2), Math.min(zy1, zy2))
+        : [viewport.width, viewport.height];
+      const shown = { width: Math.abs(ex - ox), height: Math.abs(ey - oy) };
+      target.width = Math.floor(shown.width * ratio);
+      target.height = Math.floor(shown.height * ratio);
+      setSize(shown);
       await pdfPage.render({
         canvas: target,
         viewport,
-        transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+        transform: [ratio, 0, 0, ratio, -Math.min(ox, ex) * ratio, -Math.min(oy, ey) * ratio],
       }).promise;
 
       // Mark every text line that belongs to the passage.
@@ -86,7 +101,7 @@ export function PdfPage({
           width: line.x1 - line.x0 + 4,
           height: line.h * 1.25,
         }));
-      if (rect && rect.length >= 4) {
+      if (rect && rect.length >= 4 && !zoned) {
         const [ax = 0, ay = 0, bx = 0, by = 0] = rect;
         const [x1, y1] = viewport.convertToViewportPoint(ax, ay);
         const [x2, y2] = viewport.convertToViewportPoint(bx, by);
@@ -102,7 +117,7 @@ export function PdfPage({
     return () => {
       cancelled = true;
     };
-  }, [url, page, passage, rect]);
+  }, [url, page, passage, rect, crop]);
 
   if (failed) return <p className="text-sm text-muted-foreground">{t("review.pdfUnavailable")}</p>;
   return (

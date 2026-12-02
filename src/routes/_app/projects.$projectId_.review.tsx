@@ -335,6 +335,25 @@ function ReviewScreen() {
                 <blockquote className="mt-2 max-w-[70ch] whitespace-pre-line border-l-2 pl-4 leading-relaxed">
                   {current.text}
                 </blockquote>
+                {current.drawing?.url && current.anchor.kind === "pdf" && (
+                  <figure className="mt-4 flex flex-col gap-2" data-testid="drawing-zone">
+                    <figcaption className="text-sm text-muted-foreground">
+                      {t("review.drawing.caption")}
+                    </figcaption>
+                    <PdfPage
+                      url={current.drawing.url}
+                      page={current.anchor.page}
+                      rect={current.drawing.zone}
+                      crop
+                    />
+                    <p className="text-sm">
+                      <span className="text-muted-foreground">{t("review.drawing.words")} </span>
+                      <span data-testid="drawing-words">
+                        {current.drawing.words || t("review.drawing.none")}
+                      </span>
+                    </p>
+                  </figure>
+                )}
                 {current.bcf && (
                   <div className="mt-4 flex gap-4">
                     {current.bcf.snapshotUrl && (

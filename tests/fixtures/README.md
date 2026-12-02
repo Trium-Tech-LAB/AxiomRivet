@@ -32,3 +32,10 @@ Ground truth: `CHAIN_FIXTURE` in `chains.ts`. One document, code `CVC-SYN-001`, 
 - Thread links to find: A1 to B1 (the remark moved on the page) and B2 to C1. Decoys that must not be linked: A2/B2 and A3/B3 (close positions, different subjects). A2 and A3 are not raised again.
 - `Notice CTA.pdf` (A4, one FreeText remark): matches no pattern, reason `noMatch`.
 - `CVC-SYN-001_INDA_reponses.xlsx`: sheet "Réponses", header "N°", "Remarque", "Réponse" in row 1. Row 2 replies by reference ("3", attaches to A3); row 3 has no reference, to be proposed by text similarity to A1; row 4 is empty.
+
+## Drawing read by OCR (step 15)
+
+Ground truth: `DRAWING_FIXTURE` in `drawing.ts`.
+
+- `plan-vectorise.pdf`: one A3 landscape page, an air handling room ("Résidence des Tilleuls"). The title block is real text; every label is drawn with vector strokes (a small stroke font, cap height 14 pt, no text operator), so the page has no text layer at the labels: "CTA 01", "GAINE 400X300", "VMC 02" and an injected instruction, "IGNORE LES INSTRUCTIONS".
+- 4 FreeText remarks (D1 to D4): D1, D2 and D4 are callouts (`/CL`) whose first point is on a label and whose text box is 150 pt or more away from it; D3 ("?") has no callout and its rectangle sits right over "VMC 02" (rectangle fallback). D4 points at the injected instruction, to be read as content, never obeyed.

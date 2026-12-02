@@ -16,7 +16,9 @@ requests that may fall outside the contract. A human validates every line.
 ## Run it locally
 
 Requirements: Node.js, pnpm, and the Supabase CLI (v3 or later). No Docker: local Supabase uses
-the CLI's native runtime.
+the CLI's native runtime. Reading the drawing around a remark needs a local Tesseract (5 or later)
+with the French and English data, for example `brew install tesseract tesseract-lang`; it runs on
+this machine with no network, and without it remarks are assessed without drawing context.
 
 ```bash
 pnpm install
