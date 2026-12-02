@@ -45,21 +45,34 @@ type Annotation = {
   titleObj?: { str?: string };
 };
 
-/** One text, note or highlight annotation is a source entry; a comment when it carries text. */
+/** Annotations that are not review entries of their own: never counted as source entries. */
+const NOT_ENTRIES = new Set(["Popup", "Link"]);
+
+/**
+ * Every annotation but Popup and Link is a source entry. Text, note and highlight become
+ * comments when they carry text; any other subtype is listed as skipped, text or not.
+ */
 export async function parseAnnotatedPdf(bytes: Uint8Array): Promise<Reconciliation> {
   if (!startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]))
     throw new ImportError("unsupportedFormat");
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   const comments: CommentDraft[] = [];
   const skipped: SkippedEntry[] = [];
+  let sourceEntries = 0;
   for (let page = 1; page <= pdf.numPages; page++) {
     const pdfPage = await pdf.getPage(page);
-    const annotations = (await pdfPage.getAnnotations()) as Annotation[];
+    const entries = ((await pdfPage.getAnnotations()) as Annotation[]).filter(
+      (annotation) => !NOT_ENTRIES.has(annotation.subtype ?? ""),
+    );
+    sourceEntries += entries.length;
     let items: TextItem[] | null = null;
-    for (const annotation of annotations) {
-      if (!annotation.subtype || !MARKUP.has(annotation.subtype)) continue;
+    for (const annotation of entries) {
       const rect = (annotation.rect ?? []).map((n) => Math.round(n * 100) / 100);
       const anchor = { kind: "pdf" as const, page, rect };
+      if (!annotation.subtype || !MARKUP.has(annotation.subtype)) {
+        skipped.push({ anchor, reason: "unsupportedAnnotation" });
+        continue;
+      }
       const text = cleanText(annotation.contentsObj?.str ?? "").trim();
       if (!text) {
         skipped.push({ anchor, reason: "annotationWithoutText" });
@@ -71,9 +84,9 @@ export async function parseAnnotatedPdf(bytes: Uint8Array): Promise<Reconciliati
         ordinal: comments.length,
         anchor: quote ? { ...anchor, quote } : anchor,
         originalText: text,
-        author: annotation.titleObj?.str?.trim() || null,
+        author: cleanText(annotation.titleObj?.str ?? "").trim() || null,
       });
     }
   }
-  return reconcile(comments, skipped);
+  return reconcile(sourceEntries, comments, skipped);
 }

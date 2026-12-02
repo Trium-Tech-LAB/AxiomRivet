@@ -8,6 +8,7 @@ for each fixture is exported by `expected.ts`.
 
 - `cctp-numbered.pdf`: 3 pages, 10 numbered headings (1 to 4.2), section 3.2.1 spans pages 2 and 3, three non-heading traps ("12 mois de garantie…", "NF EN 12237" mid-line, backwards "2 Raccordements…").
 - `cctp-plain.pdf`: 2 pages of body text, no numbered heading.
+- `cctp-toc.pdf`: 3 pages; page 1 is a table of contents ("SOMMAIRE", dot leaders, page numbers) for the 5 headings (1, 2, 2.1, 2.2, 3) that follow on pages 2 and 3; every page carries a running header ("Lot CVC – CCTP – indice A") and footer ("Page n/3").
 - `scan.pdf`: 1 page of drawn shapes, no text layer.
 - `cctp-styles.docx`: Heading 1/2/3 styles (7 headings), body paragraphs, a 2x2 table under "Gaines", no numbering in the text.
 - `cctp-numbered-paragraphs.docx`: all Normal style, numbered heading paragraphs (1, 2, 2.1, 2.2, 3).
@@ -17,7 +18,7 @@ for each fixture is exported by `expected.ts`.
 ## Comments (step 4)
 
 - `visa.xlsx`: sheets "Légende" then "Visa"; 12 entries = 9 comments + 2 empty rows (5, 11) + 1 merged C:D (row 8); includes an article quote (C4) and an injected instruction (C10).
-- `annotated.pdf`: 2 pages; 4 review entries (Text, FreeText, 2 Highlight: 3 with text, 1 highlight without /Contents) plus a /Square with text, a /Popup and a /Link that are not entries.
+- `annotated.pdf`: 2 pages; 5 source entries (every annotation but Popup and Link): Text, FreeText and 2 Highlight (3 comments, 1 highlight without /Contents skipped) plus a /Square with text, skipped as an unsupported annotation; a /Popup and a /Link are not counted.
 - `topics-2.1.bcfzip`: BCF 2.1, 6 topics (4 normal, 1 without text, 1 without viewpoint); out-of-order comments in the first topic; one fake `snapshot.png` (text bytes).
 - `topics-3.0.bcfzip`: BCF 3.0 version file, 2 topics (to be refused).
 - `traversal.bcfzip`: valid 2.1 version file, one topic, and an entry named `../../evil.txt` (to be refused).

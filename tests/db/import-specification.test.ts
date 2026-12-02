@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-import { importSpecificationFile } from "@/lib/specification/import.server";
+import { describe, expect, it, vi } from "vitest";
+import {
+  importSpecificationFile,
+  MAX_UPLOAD_BYTES,
+  readUpload,
+} from "@/lib/specification/import.server";
 import { CCTP_NUMBERED, CCTP_STYLES_DOCX, SCAN_PDF } from "../fixtures/expected";
 import { type Db, newUser } from "./helpers";
 
@@ -105,5 +109,46 @@ describe("specification import", () => {
     const rows = await fragmentsOf(db, result.documentId);
     expect(rows).toHaveLength(CCTP_STYLES_DOCX.sections.length);
     expect(rows.every((r) => r.page === null)).toBe(true);
+  });
+
+  it("stores the file name without control characters", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const result = await importSpecificationFile(db, projectId, {
+      ...pdfFile(CCTP_NUMBERED.file),
+      name: "cc\u0000tp\u0007.pdf",
+    });
+    expect(result).toMatchObject({ ok: true });
+    const stored = await db.from("document").select("file_name").eq("project_id", projectId);
+    expect(stored.data).toEqual([{ file_name: "cctp.pdf" }]);
+  });
+});
+
+describe("readUpload", () => {
+  const form = (file?: File) => {
+    const data = new FormData();
+    data.set("projectId", "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f");
+    if (file) data.set("file", file);
+    return data;
+  };
+
+  it("refuses an oversized file by its declared size, without reading its bytes", async () => {
+    const file = new File(["x"], "big.pdf");
+    Object.defineProperty(file, "size", { value: MAX_UPLOAD_BYTES + 1 });
+    const read = vi.spyOn(file, "arrayBuffer");
+    const upload = await readUpload(form(file));
+    expect(upload.error).toBe("fileTooLarge");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("accepts a file at the cap", async () => {
+    const file = new File(["x"], "ok.pdf");
+    Object.defineProperty(file, "size", { value: MAX_UPLOAD_BYTES });
+    expect((await readUpload(form(file))).error).toBeNull();
+  });
+
+  it("reports a missing or empty file", async () => {
+    expect((await readUpload(form())).error).toBe("missingFile");
+    expect((await readUpload(form(new File([], "empty.pdf")))).error).toBe("missingFile");
   });
 });

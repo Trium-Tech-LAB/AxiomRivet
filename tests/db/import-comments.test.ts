@@ -95,13 +95,16 @@ describe("comment import", () => {
     expect(comments.map((c) => c.original_text)).toEqual(VISA_XLSX.comments.map((c) => c.text));
   });
 
-  it("stores the annotated PDF with its reconciliation (4 entries, 3 comments, 1 skipped)", async () => {
+  it("stores the annotated PDF with its reconciliation (5 entries, 3 comments, 2 skipped)", async () => {
     const { result } = await importAndCheck(pdf, pdfSource, {
       entries: ANNOTATED_PDF.sourceEntries,
       comments: ANNOTATED_PDF.commentCount,
-      skipped: 1,
+      skipped: 2,
     });
-    expect(result.skipped[0]?.reason).toBe("annotationWithoutText");
+    expect(result.skipped.map((s) => s.reason)).toEqual([
+      "annotationWithoutText",
+      "unsupportedAnnotation",
+    ]);
   });
 
   it("stores the BCF topics with their metadata and snapshots (6 entries, 5 comments, 1 skipped)", async () => {
@@ -141,7 +144,7 @@ describe("comment import", () => {
 
   it.each([
     { label: "review sheet", file: xlsx, source: visaSource, entries: 12, comments: 9 },
-    { label: "annotated PDF", file: pdf, source: pdfSource, entries: 4, comments: 3 },
+    { label: "annotated PDF", file: pdf, source: pdfSource, entries: 5, comments: 3 },
     { label: "BCF archive", file: bcf, source: bcfSource, entries: 6, comments: 5 },
   ])("recognises the $label imported again and creates nothing", async (c) => {
     const { db, projectId, result } = await importAndCheck(c.file, c.source, {
@@ -193,5 +196,19 @@ describe("comment import", () => {
     });
     expect(result.error?.code).toBe("23514");
     expect(await documentsOf(db, projectId)).toEqual([]);
+  });
+
+  it("stores the file name without control characters", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const result = await importCommentFile(
+      db,
+      projectId,
+      { ...pdf, name: "pl\u0000an\u0007.pdf" },
+      pdfSource,
+    );
+    expect(result.ok).toBe(true);
+    const stored = await db.from("document").select("file_name").eq("project_id", projectId);
+    expect(stored.data).toEqual([{ file_name: "plan.pdf" }]);
   });
 });

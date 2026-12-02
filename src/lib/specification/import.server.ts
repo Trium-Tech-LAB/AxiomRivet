@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
+import { cleanText } from "../text";
 import { type FragmentDraft, ImportError, type ImportErrorCode, splitSpecification } from "./split";
 
 /** Upload cap for any imported file. */
@@ -66,7 +67,7 @@ export async function importSpecificationFile(
 
   const imported = await supabase.rpc("import_specification", {
     p_project_id: projectId,
-    p_file_name: file.name.slice(0, 255),
+    p_file_name: cleanText(file.name).slice(0, 255),
     p_sha256: digest,
     p_storage_path: storagePath,
     p_fragments: fragments.map((f) => ({

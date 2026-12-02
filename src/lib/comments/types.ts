@@ -26,6 +26,7 @@ export type SkipReason =
   | "unreadable"
   | "mergedCell"
   | "annotationWithoutText"
+  | "unsupportedAnnotation"
   | "topicWithoutText";
 
 export type SkippedEntry = { anchor: Anchor; reason: SkipReason };
@@ -37,6 +38,18 @@ export type Reconciliation = {
   skipped: SkippedEntry[];
 };
 
-export function reconcile(comments: CommentDraft[], skipped: SkippedEntry[]): Reconciliation {
-  return { sourceEntries: comments.length + skipped.length, comments, skipped };
+/**
+ * `sourceEntries` is counted by the parser from the source itself, apart from its classification
+ * loop. A gap means the parser dropped or invented an entry: a programming error, never silent.
+ */
+export function reconcile(
+  sourceEntries: number,
+  comments: CommentDraft[],
+  skipped: SkippedEntry[],
+): Reconciliation {
+  if (comments.length + skipped.length !== sourceEntries)
+    throw new Error(
+      `reconciliation gap: ${sourceEntries} source entries, ${comments.length} comments, ${skipped.length} skipped`,
+    );
+  return { sourceEntries, comments, skipped };
 }

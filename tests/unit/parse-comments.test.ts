@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
+import { PDFDocument, PDFHexString, PDFName } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { BCF_LIMITS, isSafeEntryPath, parseBcf } from "@/lib/comments/bcf";
 import { anchorQuote, MAX_ANCHOR_QUOTE_CHARS, parseAnnotatedPdf } from "@/lib/comments/pdf";
-import type { CommentDraft, SkipReason } from "@/lib/comments/types";
+import { type CommentDraft, reconcile, type SkipReason } from "@/lib/comments/types";
 import { parseReviewSheet, previewSheets } from "@/lib/comments/xlsx";
-import { ImportError } from "@/lib/import-error";
+import { ImportError, ZIP_LIMITS } from "@/lib/import-error";
 import {
   ANNOTATED_PDF,
   BCF_21,
@@ -17,6 +18,7 @@ import {
   LEGACY_DOC,
   VISA_XLSX,
 } from "../fixtures/expected";
+import { declareSizes } from "../fixtures/zip";
 
 const load = (name: string): Uint8Array =>
   new Uint8Array(
@@ -28,6 +30,7 @@ const REASON: Record<ExpectedSkipReason, SkipReason> = {
   empty: "empty",
   merged_cell: "mergedCell",
   annotation_without_text: "annotationWithoutText",
+  unsupported_annotation: "unsupportedAnnotation",
   topic_without_text: "topicWithoutText",
 };
 
@@ -122,23 +125,129 @@ describe("review sheet (.xlsx)", () => {
   });
 });
 
+/** Builds a one-page PDF whose annotations are given as raw subtype / author / contents. */
+async function pdfWithAnnotations(
+  annotations: { subtype: string; author?: string; contents?: string }[],
+): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([595, 842]);
+  for (const a of annotations) {
+    const dict = pdf.context.obj({
+      Type: "Annot",
+      Subtype: a.subtype,
+      Rect: [50, 600, 150, 650],
+    });
+    if (a.author !== undefined) dict.set(PDFName.of("T"), PDFHexString.fromText(a.author));
+    if (a.contents !== undefined)
+      dict.set(PDFName.of("Contents"), PDFHexString.fromText(a.contents));
+    page.node.addAnnot(pdf.context.register(dict));
+  }
+  return pdf.save({ useObjectStreams: false });
+}
+
+describe("reconcile", () => {
+  const draft = (ordinal: number): CommentDraft => ({
+    ordinal,
+    anchor: { kind: "bcf", topic: `t${ordinal}` },
+    originalText: "x",
+  });
+
+  it("throws when comments plus skipped entries differ from the counted source entries", () => {
+    expect(() => reconcile(3, [draft(0)], [])).toThrow(/reconciliation/i);
+    expect(() => reconcile(1, [draft(0)], [{ anchor: draft(1).anchor, reason: "empty" }])).toThrow(
+      /reconciliation/i,
+    );
+  });
+
+  it("returns the counted source entries when every entry is accounted for", () => {
+    const skipped = [{ anchor: draft(1).anchor, reason: "empty" as const }];
+    expect(reconcile(2, [draft(0)], skipped)).toEqual({
+      sourceEntries: 2,
+      comments: [draft(0)],
+      skipped,
+    });
+  });
+});
+
+describe("review sheet (.xlsx) expansion limits", () => {
+  const visa = load(VISA_XLSX.file);
+  const extra = (count: number): Record<string, Uint8Array> =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`extra/${i}.bin`, strToU8("x")]));
+  const entriesOf = (bytes: Uint8Array) => ({ ...unzipSync(bytes) });
+
+  const archives: [string, () => Uint8Array][] = [
+    [
+      "an entry declared over the per-entry cap",
+      () => declareSizes(visa, ZIP_LIMITS.maxEntryBytes + 1),
+    ],
+    [
+      "declared sizes over the total cap",
+      () =>
+        declareSizes(
+          zipSync({
+            ...entriesOf(visa),
+            ...extra(Math.ceil(ZIP_LIMITS.maxTotalBytes / ZIP_LIMITS.maxEntryBytes) + 1),
+          }),
+          ZIP_LIMITS.maxEntryBytes,
+        ),
+    ],
+    [
+      "more entries than the cap",
+      () => zipSync({ ...entriesOf(visa), ...extra(ZIP_LIMITS.maxEntries) }),
+    ],
+  ];
+
+  it.each(archives)("refuses a workbook with %s, before reading it", async (_label, build) => {
+    const bytes = build();
+    await expect(previewSheets(bytes)).rejects.toMatchObject({ code: "archiveTooLarge" });
+    await expect(parseReviewSheet(bytes, "Visa", MAPPING)).rejects.toMatchObject({
+      code: "archiveTooLarge",
+    });
+  });
+
+  it("still reads a workbook within the caps", async () => {
+    await expect(previewSheets(visa)).resolves.toHaveLength(2);
+  });
+});
+
 describe("annotated PDF", () => {
-  it("reconciles 4 review annotations into 3 comments and 1 skipped entry", async () => {
+  it("reconciles 5 source annotations into 3 comments and 2 skipped entries", async () => {
     const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
     expect(result.sourceEntries).toBe(ANNOTATED_PDF.sourceEntries);
     expect(result.comments).toHaveLength(ANNOTATED_PDF.commentCount);
-    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped).toHaveLength(ANNOTATED_PDF.skipped.length);
     expect(result.sourceEntries).toBe(result.comments.length + result.skipped.length);
   });
 
-  it("counts neither the Square with text nor the Popup and Link annotations", async () => {
-    // The fixture holds 5 markup annotations; the Square (with text) is not a review entry.
+  it("lists the Square with text as skipped, never as a comment, and ignores Popup and Link", async () => {
+    // The fixture holds 5 annotations, plus a Popup and a Link that are not source entries.
     const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
     expect(ANNOTATED_PDF.annotations).toHaveLength(5);
-    expect(result.sourceEntries).toBe(ANNOTATED_PDF.annotations.length - 1);
-    const squareText = ANNOTATED_PDF.annotations.find((a) => a.subtype === "Square")?.contents;
-    expect(squareText).toBeTruthy();
-    expect(result.comments.map((c) => c.originalText)).not.toContain(squareText);
+    expect(result.sourceEntries).toBe(ANNOTATED_PDF.annotations.length);
+    const square = ANNOTATED_PDF.annotations.find((a) => a.subtype === "Square");
+    expect(square?.contents).toBeTruthy();
+    expect(result.comments.map((c) => c.originalText)).not.toContain(square?.contents);
+    expect(result.skipped).toContainEqual({
+      anchor: expect.objectContaining({ kind: "pdf", page: square?.page }),
+      reason: "unsupportedAnnotation",
+    });
+  });
+
+  it("lists every annotation that is not text, note or highlight as unsupported, text or not", async () => {
+    const subtypes = ["Square", "Circle", "Line", "Polygon", "Ink", "Stamp", "Widget"];
+    const bytes = await pdfWithAnnotations([
+      ...subtypes.flatMap((subtype) => [{ subtype, contents: "note on a shape" }, { subtype }]),
+      { subtype: "Text", contents: "a real note" },
+      { subtype: "Popup" },
+      { subtype: "Link" },
+    ]);
+    const result = await parseAnnotatedPdf(bytes);
+    expect(result.sourceEntries).toBe(subtypes.length * 2 + 1);
+    expect(result.comments.map((c) => c.originalText)).toEqual(["a real note"]);
+    expect(result.skipped).toHaveLength(subtypes.length * 2);
+    expect(new Set(result.skipped.map((s) => s.reason))).toEqual(
+      new Set(["unsupportedAnnotation"]),
+    );
   });
 
   it("turns a Highlight with text into a comment", async () => {
@@ -149,11 +258,13 @@ describe("annotated PDF", () => {
     expect(result.comments.map((c) => c.originalText)).toContain(highlight?.contents);
   });
 
-  it("flags the highlight without text on its page", async () => {
+  it("flags each skipped annotation on its page with its reason", async () => {
     const result = await parseAnnotatedPdf(load(ANNOTATED_PDF.file));
-    const [skipped] = result.skipped;
-    expect(skipped?.reason).toBe(REASON[ANNOTATED_PDF.skipped[0].reason]);
-    expect(skipped?.anchor).toMatchObject({ kind: "pdf", page: ANNOTATED_PDF.skipped[0].page });
+    expect(result.skipped).toHaveLength(ANNOTATED_PDF.skipped.length);
+    ANNOTATED_PDF.skipped.forEach((expected, i) => {
+      expect(result.skipped[i]?.reason).toBe(REASON[expected.reason]);
+      expect(result.skipped[i]?.anchor).toMatchObject({ kind: "pdf", page: expected.page });
+    });
   });
 
   it("keeps accented text and authors, with page and an approximate rectangle", async () => {
@@ -172,6 +283,14 @@ describe("annotated PDF", () => {
         expect(Math.abs((anchor.rect[k] ?? Number.NaN) - value)).toBeLessThanOrEqual(5);
       });
     });
+  });
+
+  it("removes control characters from the annotation author", async () => {
+    const bytes = await pdfWithAnnotations([
+      { subtype: "Text", author: "J\u0000M\u0007D", contents: "A note" },
+    ]);
+    const result = await parseAnnotatedPdf(bytes);
+    expect(result.comments[0]?.author).toBe("JMD");
   });
 
   it("refuses a file that is not a PDF", async () => {
@@ -252,6 +371,34 @@ describe("BCF archive", () => {
   });
 });
 
+describe("BCF control characters", () => {
+  it("removes control characters from the metadata, identifiers and author of a topic", () => {
+    const markup = [
+      "<Markup><Header><File><Filename>mod\u0000el.i\u0007fc</Filename></File></Header>",
+      '<Topic Guid="g\u0000uid" TopicType="Is\u0007sue" TopicStatus="Op\u0000en">',
+      "<Title>Title</Title><CreationAuthor>a\u0000l@example.org</CreationAuthor></Topic>",
+      "<Viewpoints><Viewpoint>vp.bcfv</Viewpoint></Viewpoints></Markup>",
+    ].join("");
+    const viewpoint =
+      '<VisualizationInfo><Components><Selection><Component IfcGuid="1\u0000A\u0007B"/>' +
+      "</Selection></Components></VisualizationInfo>";
+    const archive = zipSync({
+      "bcf.version": strToU8('<Version VersionId="2.1"/>'),
+      "g/markup.bcf": strToU8(markup),
+      "g/vp.bcfv": strToU8(viewpoint),
+    });
+    const [comment] = parseBcf(archive).comments;
+    expect(comment?.anchor).toEqual({ kind: "bcf", topic: "guid" });
+    expect(comment?.author).toBe("al@example.org");
+    expect(comment?.bcf).toMatchObject({
+      status: "Open",
+      type: "Issue",
+      modelFile: "model.ifc",
+      elementIds: ["1AB"],
+    });
+  });
+});
+
 describe("BCF refusals", () => {
   it("asks for a 2.1 export when the archive is BCF 3.0", () => {
     expect(codeOf(() => parseBcf(load(BCF_30.file)))).toBe("bcfVersion");
@@ -278,6 +425,21 @@ describe("BCF refusals", () => {
     const files: Record<string, Uint8Array> = { "bcf.version": VERSION_21 };
     for (let i = 0; i <= BCF_LIMITS.maxEntries; i++) files[`f${i}.txt`] = strToU8("x");
     expect(codeOf(() => parseBcf(zipSync(files)))).toBe("archiveTooLarge");
+  });
+
+  it("rejects an archive with an entry declared over the per-entry cap", () => {
+    const archive = zipSync({ "bcf.version": VERSION_21, "g/big.bin": strToU8("x") });
+    expect(codeOf(() => parseBcf(declareSizes(archive, BCF_LIMITS.maxEntryBytes + 1)))).toBe(
+      "archiveTooLarge",
+    );
+  });
+
+  it("rejects an archive whose declared sizes exceed the total cap", () => {
+    const files: Record<string, Uint8Array> = { "bcf.version": VERSION_21 };
+    const count = Math.ceil(BCF_LIMITS.maxTotalBytes / BCF_LIMITS.maxEntryBytes) + 1;
+    for (let i = 0; i < count; i++) files[`f${i}.bin`] = strToU8("x");
+    const archive = declareSizes(zipSync(files), BCF_LIMITS.maxEntryBytes);
+    expect(codeOf(() => parseBcf(archive))).toBe("archiveTooLarge");
   });
 
   it("rejects a markup file that declares a DOCTYPE with an external entity", () => {

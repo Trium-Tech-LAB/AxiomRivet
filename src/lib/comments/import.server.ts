@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
+import { cleanText } from "../text";
 import { parseBcf } from "./bcf";
 import { parseAnnotatedPdf } from "./pdf";
 import type { Reconciliation, SkippedEntry } from "./types";
@@ -120,7 +121,7 @@ export async function importCommentFile(
   const imported = await supabase.rpc("import_comments", {
     p_project_id: projectId,
     p_type: source.type,
-    p_file_name: file.name.slice(0, 255),
+    p_file_name: cleanText(file.name).slice(0, 255),
     p_sha256: digest,
     p_storage_path: storagePath,
     p_source_entry_count: reconciliation.sourceEntries,

@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { ImportError, requireZip } from "../import-error";
+import { ImportError, requireZip, requireZipWithinLimits } from "../import-error";
 import { cleanText } from "../text";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
@@ -19,6 +19,7 @@ export type SheetPreview = {
 
 async function load(bytes: Uint8Array) {
   requireZip(bytes);
+  requireZipWithinLimits(bytes);
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
@@ -97,7 +98,13 @@ export async function parseReviewSheet(
     return text ? text : null;
   };
 
-  for (let row = headerRowOf(sheet) + 1; row <= sheet.rowCount; row++) {
+  const first = headerRowOf(sheet) + 1;
+  // Counted on the sheet itself, apart from the classification below.
+  let sourceEntries = 0;
+  for (let row = first; row <= sheet.rowCount; row++)
+    if (sheet.getRow(row).hasValues) sourceEntries++;
+
+  for (let row = first; row <= sheet.rowCount; row++) {
     if (!sheet.getRow(row).hasValues) continue;
     const cell = sheet.getCell(`${mapping.comment}${row}`);
     const anchor = { kind: "cell" as const, sheet: sheet.name, cell: cell.address };
@@ -115,5 +122,5 @@ export async function parseReviewSheet(
         author: optional(mapping.author, row),
       });
   }
-  return reconcile(comments, skipped);
+  return reconcile(sourceEntries, comments, skipped);
 }

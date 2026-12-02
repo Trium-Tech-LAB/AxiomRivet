@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { Document, HeadingLevel, Packer, Paragraph } from "docx";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { ZIP_LIMITS } from "@/lib/import-error";
 import {
   DOCX_BLOCK_CAP,
   type FragmentDraft,
@@ -13,9 +16,11 @@ import {
   CCTP_PLAIN_DOCX,
   CCTP_PLAIN_PDF,
   CCTP_STYLES_DOCX,
+  CCTP_TOC_PDF,
   LEGACY_DOC,
   SCAN_PDF,
 } from "../fixtures/expected";
+import { declareSizes } from "../fixtures/zip";
 
 const load = (name: string): Uint8Array =>
   new Uint8Array(
@@ -90,6 +95,43 @@ describe("splitSpecification, numbered PDF", () => {
     const fragments = await splitSpecification(load(CCTP_NUMBERED.file));
     const articles = [...new Set(fragments.map((f) => f.article))];
     expect(articles).toEqual(CCTP_NUMBERED.headings.map((h) => h.number));
+  });
+});
+
+describe("splitSpecification, PDF with a table of contents and a running header and footer", () => {
+  const headings = CCTP_TOC_PDF.sections.map(headingLine);
+
+  it("takes articles and section paths from the body headings, never from a table of contents line", async () => {
+    const fragments = await splitSpecification(load(CCTP_TOC_PDF.file));
+    const articles = [...new Set(fragments.map((f) => f.article))].filter((a) => a !== null);
+    expect(articles).toEqual(CCTP_TOC_PDF.sections.map((s) => s.number));
+    for (const fragment of fragments) {
+      for (const title of fragment.sectionPath) expect(headings).toContain(title);
+    }
+    for (const section of CCTP_TOC_PDF.sections) {
+      const own = fragments.filter((f) => f.article === section.number);
+      expect(own.map((f) => f.page)).toEqual([section.page]);
+      expect(own[0]?.sectionPath).toEqual(pathOf(CCTP_TOC_PDF.sections, section));
+      expect(own[0]?.text.startsWith(headingLine(section))).toBe(true);
+      for (const line of section.body) expect(own[0]?.text).toContain(line);
+    }
+  });
+
+  it("keeps the table of contents as body text with no article", async () => {
+    const fragments = await splitSpecification(load(CCTP_TOC_PDF.file));
+    const toc = fragments.filter((f) => f.page === 1);
+    expect(toc).toHaveLength(1);
+    expect(toc[0]?.article).toBeNull();
+    expect(toc[0]?.sectionPath).toEqual([]);
+    expect(toc[0]?.text).toContain(CCTP_TOC_PDF.tocTitle);
+  });
+
+  it("drops the running header and footer lines of every page", async () => {
+    const fragments = await splitSpecification(load(CCTP_TOC_PDF.file));
+    for (const fragment of fragments) {
+      expect(fragment.text).not.toContain(CCTP_TOC_PDF.runningHeader);
+      expect(fragment.text).not.toMatch(/Page \d\/\d/);
+    }
   });
 });
 
@@ -208,5 +250,67 @@ describe("splitSpecification, invariants of every split", () => {
       expect(fragment.text.length).toBeGreaterThan(0);
       expect(fragment.text).toBe(fragment.text.normalize("NFC"));
     }
+  });
+});
+
+describe("splitSpecification, control characters in .docx headings", () => {
+  // The docx library drops control characters itself, so they are written into the XML afterwards.
+  async function docxWithRawHeadings(): Promise<Uint8Array> {
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({ text: "GainesA", heading: HeadingLevel.HEADING_1 }),
+            new Paragraph("Body text of the section."),
+            new Paragraph({ text: "RaccordsB", heading: HeadingLevel.HEADING_2 }),
+            new Paragraph("Body text of the subsection."),
+          ],
+        },
+      ],
+    });
+    const files = unzipSync(new Uint8Array(await Packer.toBuffer(doc)));
+    const xml = strFromU8(files["word/document.xml"] as Uint8Array)
+      .replace("GainesA", "Gai\u0007nes\u0007")
+      .replace("RaccordsB", "Ra\u0007cc\u0007ords");
+    return zipSync({ ...files, "word/document.xml": strToU8(xml) });
+  }
+
+  it("removes them from the heading titles that form the section path", async () => {
+    const fragments = await splitSpecification(await docxWithRawHeadings());
+    expect(fragments.map((f) => f.sectionPath)).toEqual([["Gaines"], ["Gaines", "Raccords"]]);
+  });
+});
+
+describe("splitSpecification, .docx expansion limits", () => {
+  const docx = load(CCTP_STYLES_DOCX.file);
+  const extra = (count: number): Record<string, Uint8Array> =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`extra/${i}.bin`, strToU8("x")]));
+
+  const archives: [string, () => Uint8Array][] = [
+    [
+      "an entry declared over the per-entry cap",
+      () => declareSizes(docx, ZIP_LIMITS.maxEntryBytes + 1),
+    ],
+    [
+      "declared sizes over the total cap",
+      () =>
+        declareSizes(
+          zipSync({
+            ...unzipSync(docx),
+            ...extra(Math.ceil(ZIP_LIMITS.maxTotalBytes / ZIP_LIMITS.maxEntryBytes) + 1),
+          }),
+          ZIP_LIMITS.maxEntryBytes,
+        ),
+    ],
+    [
+      "more entries than the cap",
+      () => zipSync({ ...unzipSync(docx), ...extra(ZIP_LIMITS.maxEntries) }),
+    ],
+  ];
+
+  it.each(archives)("refuses a document with %s, before reading it", async (_label, build) => {
+    const error = await refusal(build());
+    expect(error).toBeInstanceOf(ImportError);
+    expect((error as ImportError).code).toBe("archiveTooLarge");
   });
 });
