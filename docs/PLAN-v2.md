@@ -179,8 +179,10 @@ state and assurance, revisions by workflow stage, items to revalidate. No score,
 of anything called compliance.
 ```
 
-**Done when**: altering one audit row as service role makes `pnpm audit:verify` fail; every
-dashboard figure equals the count of the list it opens (test).
+**Done when**: no role, the service role included, can update, delete or truncate an audit row;
+altering one audit row as the database owner, with the trigger disabled, makes `pnpm audit:verify`
+fail (maintainer decision, see [MEASUREMENT-v2.md](MEASUREMENT-v2.md)); every dashboard figure
+equals the count of the list it opens (test).
 
 ## 27 — End-to-end demonstrator · Opus, `verifier`
 
