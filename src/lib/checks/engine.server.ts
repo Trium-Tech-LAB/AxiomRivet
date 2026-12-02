@@ -59,6 +59,7 @@ export async function runEngine(request: EngineRequest): Promise<EngineOutcome> 
     timeoutMs: ENGINE_TIMEOUT_MS,
     maxOutputBytes: MAX_OUTPUT_BYTES,
     env: {},
+    writable: [],
   });
   if (run.timedOut) throw new EngineUnavailable("engine timed out");
   if (run.code !== 0 || run.truncated) throw new EngineUnavailable(`engine failed (${run.code})`);

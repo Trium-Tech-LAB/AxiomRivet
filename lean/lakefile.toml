@@ -1,0 +1,5 @@
+name = "check"
+defaultTargets = ["Check"]
+
+[[lean_lib]]
+name = "Check"

@@ -1,0 +1,226 @@
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { type EngineRequest, runEngine } from "@/lib/checks/engine.server";
+import {
+  ALLOWED_AXIOMS,
+  axiomsAllowed,
+  checkWithLean,
+  forbiddenTokens,
+  generateData,
+  type LeanInput,
+  leanInputFor,
+  leanPrefix,
+  PINNED_SOURCES,
+  PINNED_TOOLCHAIN,
+  printedAxioms,
+  runTemplate,
+} from "@/lib/checks/lean.server";
+import { networkDenied, runSandboxed } from "@/lib/checks/sandbox.server";
+
+const duct = (area: string): EngineRequest => ({
+  rule: "duct_air_velocity_max",
+  inputs: { flow: { value: "2000", unit: "m3/h" }, area: { value: area, unit: "m2" } },
+  requirement: { comparator: "le", threshold: { value: "3", unit: "m/s" } },
+});
+
+async function leanInput(request: EngineRequest): Promise<LeanInput> {
+  const input = leanInputFor(request, await runEngine(request));
+  if (!input) throw new Error("engine decided nothing");
+  return input;
+}
+
+const PINNED = readFileSync("lean/lean-toolchain", "utf8").trim();
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+const copies: string[] = [];
+afterAll(() => {
+  for (const dir of copies) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A copy of lean/ (with its build) whose template is edited, and the manifest of that copy. */
+function tamperedCopy(edit: (holds: string) => string) {
+  const dir = mkdtempSync(join(tmpdir(), "axiomrivet-lean-copy-"));
+  copies.push(dir);
+  cpSync(resolve("lean"), dir, { recursive: true });
+  const file = join(dir, "templates/Holds.lean");
+  writeFileSync(file, edit(readFileSync(file, "utf8")));
+  return dir;
+}
+
+describe("formal check in Lean 4", () => {
+  it(`runs the pinned toolchain ${PINNED}`, async () => {
+    const result = await checkWithLean(await leanInput(duct("0.20")));
+    console.info(`Lean toolchain: ${result.toolchain}`);
+    expect(result.toolchain).toContain(`version ${PINNED.replace(/^.*:v/, "")},`);
+  });
+
+  it("proves the first worked example (2000 m3/h on 0.20 m2, at most 3 m/s)", async () => {
+    const result = await checkWithLean(await leanInput(duct("0.20")));
+    console.info(`example 1: ${result.status}, axioms ${JSON.stringify(result.axioms)}`);
+    expect(result.status).toBe("proved");
+    expect(result.axioms).not.toBeNull();
+    expect(axiomsAllowed(result.axioms ?? {})).toBe(true);
+    for (const list of Object.values(result.axioms ?? {}))
+      for (const axiom of list) expect(ALLOWED_AXIOMS).toContain(axiom);
+    expect(result.statement).toContain("theorem requirement_holds");
+    expect(result.data).toContain("lhs := 25, rhs := 27");
+    expect(Object.keys(result.digests).sort()).toEqual(
+      ["Check/Rules.lean", "CheckData.lean", "bin/lean", "templates/Holds.lean"].sort(),
+    );
+    expect(result.statement).toContain("-- Check/Rules.lean");
+  });
+
+  it("refutes the second worked example (0.18 m2)", async () => {
+    const result = await checkWithLean(await leanInput(duct("0.18")));
+    console.info(`example 2: ${result.status}, axioms ${JSON.stringify(result.axioms)}`);
+    expect(result.status).toBe("refuted");
+    expect(axiomsAllowed(result.axioms ?? {})).toBe(true);
+  });
+
+  it("rejects a certificate altered by one unit", async () => {
+    const input = await leanInput(duct("0.20"));
+    const altered = { ...input, certificate: { ...input.certificate, lhs: "26" } };
+    // Against the value the engine displays, the checker refuses it before Lean runs.
+    const shown = await checkWithLean(altered);
+    expect([shown.status, shown.reason]).toEqual(["rejected", "value_mismatch"]);
+    // Without that display, Lean itself recomputes the certificate from the inputs and refuses.
+    const result = await checkWithLean({ ...altered, shown: undefined });
+    console.info(`altered certificate: ${result.status} (${result.reason})`);
+    expect(result.status).toBe("rejected");
+    expect(result.reason).toBe("not_proved");
+  });
+
+  it("detects a sorry planted in a copy of the template, even with matching pins", async () => {
+    const dir = tamperedCopy((t) =>
+      t.replace(
+        "requirement_holds : CheckData.problem.holds = true := by decide",
+        "requirement_holds : CheckData.problem.holds = true := by sorry",
+      ),
+    );
+    const holds = readFileSync(join(dir, "templates/Holds.lean"), "utf8");
+    expect(holds).toContain("by sorry");
+    // With the pins of the code, the digest check refuses first.
+    const pinned = await checkWithLean(await leanInput(duct("0.20")), { dir });
+    expect(pinned.reason).toBe("template_tampered");
+    // An attacker who also rewrites the pinned digests: the forbidden-token scan still refuses.
+    const pins = { ...PINNED_SOURCES, "templates/Holds.lean": sha256(holds) };
+    const scanned = await checkWithLean(await leanInput(duct("0.20")), { dir, pins });
+    console.info(`planted sorry: ${scanned.status} (${scanned.reason})`);
+    expect(scanned.status).toBe("rejected");
+    expect(scanned.reason).toBe("forbidden_token");
+    expect(forbiddenTokens(holds)).toContain("sorry");
+    // And the axiom check alone would catch it: Lean prints sorryAx for that theorem.
+    const data = generateData(await leanInput(duct("0.20")));
+    const prefix = await leanPrefix();
+    if (!data || !prefix) throw new Error("no data or no toolchain");
+    const rules = readFileSync(join(dir, "Check/Rules.lean"), "utf8");
+    const { run: raw } = await runTemplate(prefix, { rules, template: holds }, data);
+    if (!raw) throw new Error("the generated module did not compile");
+    const axioms = printedAxioms(raw.stdout, ["certificate_matches", "requirement_holds"]);
+    console.info(`axioms printed for the planted sorry: ${JSON.stringify(axioms)}`);
+    expect(axioms?.requirement_holds).toContain("sorryAx");
+    expect(axiomsAllowed(axioms ?? {})).toBe(false);
+  });
+
+  it("pins the toolchain and the sources in code, and they match lean/", () => {
+    expect(readFileSync("lean/lean-toolchain", "utf8").trim()).toBe(PINNED_TOOLCHAIN);
+    for (const [file, digest] of Object.entries(PINNED_SOURCES))
+      expect([file, sha256(readFileSync(join("lean", file), "utf8"))]).toEqual([file, digest]);
+  });
+
+  it("never uses build output of lean/: a forged Rules.olean there changes nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "axiomrivet-lean-forged-"));
+    copies.push(dir);
+    cpSync(resolve("lean"), dir, { recursive: true });
+    // A forged library in .lake, built from rules where every certificate matches.
+    const forged = join(dir, ".lake/build/lib/lean");
+    mkdirSync(join(forged, "Check"), { recursive: true });
+    for (const module of ["Check/Rules", "CheckData"])
+      writeFileSync(join(forged, `${module}.olean`), "forged");
+    const input = await leanInput(duct("0.20"));
+    const altered = {
+      ...input,
+      certificate: { ...input.certificate, lhs: "26" },
+      shown: undefined,
+    };
+    const result = await checkWithLean(altered, { dir });
+    expect([result.status, result.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("rejects a pipe claim proved on the wrong side of the pi bracket", async () => {
+    const base = {
+      a: { value: "1", unit: "m3/s" },
+      b: { value: "1", unit: "m" },
+      comparator: "le" as const,
+    };
+    // 4/pi is about 1.2732395: above 1,2732395 m/s, so the requirement fails.
+    const lower = await checkWithLean({
+      ...base,
+      method: "pipeLower",
+      expected: "holds",
+      bound: { value: "1,2732395", unit: "m/s" },
+      certificate: { lhs: "904000000", rhs: "904000045" },
+    });
+    expect(lower.status).toBe("rejected");
+    // Below 1,27326 m/s holds: the upper velocity must not be used to refute it.
+    const upper = await checkWithLean({
+      ...base,
+      method: "pipeUpper",
+      expected: "fails",
+      bound: { value: "1,27326", unit: "m/s" },
+      certificate: { lhs: "21200000", rhs: "21199779" },
+    });
+    expect(upper.status).toBe("rejected");
+  });
+
+  it("rejects a displayed value that is not the certificate", async () => {
+    const input = await leanInput(duct("0.20"));
+    const shown = { value: { num: "26", den: "9" }, bound: { num: "3", den: "1" } };
+    expect((await checkWithLean({ ...input, shown })).reason).toBe("value_mismatch");
+  });
+
+  it("scans #eval and #exit, and lets Lean write only in its own directory", async () => {
+    expect(forbiddenTokens("#eval IO.println 1")).toEqual(["#eval"]);
+    expect(forbiddenTokens("#exit")).toEqual(["#exit"]);
+    if (networkDenied) {
+      const target = join(tmpdir(), `axiomrivet-write-${process.pid}`);
+      const run = await runSandboxed("/usr/bin/touch", [target], {
+        timeoutMs: 5000,
+        maxOutputBytes: 4096,
+        env: {},
+        writable: [],
+      });
+      expect(run.code).not.toBe(0);
+    }
+  });
+
+  it("gives proof_unavailable, never a result, when lean is not on PATH", async () => {
+    const result = await checkWithLean(await leanInput(duct("0.20")), { path: "/usr/bin:/bin" });
+    console.info(`lean removed from PATH: ${result.status} (${result.reason})`);
+    expect(result.status).toBe("proof_unavailable");
+    expect(result.reason).toBe("toolchain_missing");
+  });
+
+  it("gives proof_unavailable on a timeout", async () => {
+    const result = await checkWithLean(await leanInput(duct("0.20")), { timeoutMs: 1 });
+    expect(result.status).toBe("proof_unavailable");
+  });
+
+  it("never writes injected text or oversized integers into the generated module", async () => {
+    const input = await leanInput(duct("0.20"));
+    const injected: LeanInput[] = [
+      { ...input, a: { value: "2000\ntheorem x : False := by sorry", unit: "m3/h" } },
+      { ...input, a: { value: "2000", unit: "m3/h } theorem x : False := sorry --" } },
+      { ...input, certificate: { lhs: "25 + 0", rhs: "27" } },
+      { ...input, certificate: { lhs: "9".repeat(81), rhs: "27" } },
+    ];
+    for (const bad of injected) {
+      expect(generateData(bad)).toBeNull();
+      const result = await checkWithLean(bad);
+      expect(result.status).toBe("proof_unavailable");
+      expect(result.reason).toBe("unsupported_input");
+    }
+  });
+});
