@@ -4,11 +4,13 @@ import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
 import { buttonVariants } from "@/components/ui/button";
+import { MembersPanel } from "@/components/workflow/WorkflowPanel";
 import { useT } from "@/i18n";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
 import { getProject } from "@/lib/projects";
 import { listSpecifications } from "@/lib/specification/import";
+import { getWorkflow } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
@@ -19,14 +21,15 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       listCommentSources({ data }),
       listChains({ data }),
     ]);
-    return { project, specifications, commentSources, chains };
+    const workflow = await getWorkflow({ data });
+    return { project, specifications, commentSources, chains, workflow };
   },
   component: ProjectPage,
 });
 
 function ProjectPage() {
   const t = useT();
-  const { project, specifications, commentSources, chains } = Route.useLoaderData();
+  const { project, specifications, commentSources, chains, workflow } = Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -65,6 +68,7 @@ function ProjectPage() {
       <SpecificationPanel projectId={project.id} specifications={specifications} />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ChainsPanel projectId={project.id} chains={chains} />
+      <MembersPanel projectId={project.id} workflow={workflow} />
     </section>
   );
 }

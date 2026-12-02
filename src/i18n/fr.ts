@@ -346,6 +346,52 @@ export const fr: Messages = {
       notValidated: "Non validée",
     },
   },
+  workflow: {
+    title: "Soumission et décisions",
+    revision: "Révision",
+    revisionLabel: "Indice de révision",
+    submit: "Soumettre à la vérification",
+    stale: "Contenu modifié depuis la soumission : soumettez une nouvelle révision",
+    stages: {
+      checking: "En attente de vérification",
+      approval: "En attente d'approbation",
+      approved: "Approuvée",
+      returned: "Retournée",
+    },
+    reason: "Motif",
+    validate: "Valider la vérification",
+    approve: "Approuver",
+    return: "Retourner",
+    derogation: "Dérogation",
+    grantDerogation: "Accorder une dérogation pour {object}",
+    members: "Membres et rôles",
+    email: "E-mail du compte",
+    role: "Rôle",
+    grant: "Attribuer",
+    roles: {
+      change_manager: "Responsable des modifications",
+      producer: "Producteur",
+      checker: "Vérificateur",
+      approver: "Approbateur",
+      compliance_officer: "Responsable réglementaire",
+      management: "Direction",
+      administrator: "Administrateur",
+    },
+    errors: {
+      forbidden: "Vos rôles dans ce projet ne permettent pas cette action.",
+      notValidated: "Une exigence ou une valeur n'est pas validée.",
+      separation:
+        "Producteur, vérificateur et approbateur d'une révision doivent être trois personnes différentes.",
+      stale:
+        "Le contenu a changé depuis la soumission de cette révision : elle ne peut pas être décidée.",
+      blocking:
+        "Un résultat bloque l'approbation : accordez une dérogation motivée ou retournez la révision.",
+      wrongStage:
+        "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
+      noAccount: "Aucun compte n'a cet e-mail.",
+      invalid: "Cette action a été refusée.",
+    },
+  },
   checks: {
     open: "Vérifications",
     title: "Vérifications",
