@@ -4,7 +4,7 @@
 re-reads the conversation and decides whether Claude must continue. It runs no command and reads
 no file, so the condition below forces Claude to **display its proof in the conversation**.
 
-This goal covers v2, steps 20 to 27 of [PLAN-v2.md](PLAN-v2.md). The goals of v0 and v1 are in
+The first goal covers v2, steps 20 to 27 of [PLAN-v2.md](PLAN-v2.md); the second, steps 28 to 30. The goals of v0 and v1 are in
 the git history of this file.
 
 ## Before launching
@@ -50,7 +50,7 @@ The condition is met when your last message contains a table "Step | Criterion |
 
 Constraints:
 - Language: everything written to the repository is in English, even if you answer me in French. User-facing strings live only in src/i18n/.
-- Scope: nothing from the exclusion list of CLAUDE.md, nothing beyond PLAN-v2; its table of deviations is binding (no Rust back end, no Keycloak, no Qdrant, no Tauri). Three rules only. No LICENSE file.
+- Scope: nothing from the exclusion list of CLAUDE.md, nothing beyond PLAN-v2 steps 20 to 27; its table of deviations is binding. Steps 28 to 30 are outside this goal. Three rules only. No LICENSE file.
 - No Lean text and no rule ever comes from a model or a document. No `sorry`, no `admit`, no new axiom.
 - Never read corpus/ or evals/reference/. Fabricated fixtures only. At most 200 real LLM calls; count and display them.
 - Never reset the local database. Supabase local only, no cloud action, no new remote, no visibility change.
@@ -59,6 +59,40 @@ Constraints:
 - Delegate verbose output to the verifier subagent.
 
 Stopping without success: if a step is blocked by something only I can provide (a product decision the plan does not settle, a tool that cannot be installed), do not work around it: display the blocker, what is done, what remains, and declare the goal impossible as it stands. Also stop after 80 turns and display the same status.
+```
+
+## Second goal: Qdrant, Keycloak, Tauri
+
+One `/goal` holds 4 000 characters, so steps 28 to 30 have their own. Launch it in a new session
+once the first one is met. Java (for Keycloak) and a Qdrant binary or a container runtime are
+installed by the session if missing.
+
+```text
+/goal Steps 28 to 30 of docs/PLAN-v2.md are delivered in this repository, in line with CLAUDE.md, and the proof is displayed in this conversation.
+
+Method: go step by step in the order of docs/PLAN-v2.md, following each step's prompt and "Done when", and the model split of CLAUDE.md. One branch per step, atomic commits, merged with --no-ff and pushed to `origin`.
+
+The condition is met when your last message contains a table "Step | Criterion | Command run | Actual result" covering steps 28 to 30, and everything below is true and demonstrated by a command run in this session:
+1. `pnpm check`, `pnpm test` and `pnpm e2e` exit 0, with no skipped test, and the demonstrator of step 27 still passes.
+2. Qdrant: its pinned version and the embedding model digest are displayed; a test proves a second user gets no hit from the first user's project through the vector search; rebuilding the index gives the same hits; with Qdrant stopped the search falls back to full text and says so.
+3. The comparison full text against hybrid is displayed for both real projects, with numerators, denominators and intervals, made with 0 real model call, and the default search follows the rule of step 28.
+4. Keycloak: its pinned version is displayed; the demonstrator passes with sign-in through Keycloak and a second factor; a token carrying an administrator role claim gains nothing (test); the test-mode sign-in is refused in normal mode (test); a disabled account loses access (test).
+5. Tauri: `pnpm desktop:build` succeeds on macOS; a smoke test opens the home page in the shell; navigation to another origin is refused (test).
+6. The expert reviews of steps 28 and 29 are listed point by point, each fixed or dismissed with its reason.
+7. docs/MEASUREMENT-v2.md and README.md are updated: how to run the three services, what is unverified (Windows and Linux builds).
+8. `git status` is clean.
+
+Constraints:
+- Language: everything written to the repository is in English, even if you answer me in French.
+- Scope: steps 28 to 30 only, nothing from the exclusion list of CLAUDE.md. No LICENSE file.
+- Qdrant and Keycloak run on this machine, bound to localhost. Embeddings are computed locally: no fragment text leaves the machine. No secret in the committed realm export.
+- Authorization stays in the database: no role or permission is read from a token.
+- Real sample: only through `pnpm measure`, counts and ratios only, 0 real model call. Never print a file name, a remark or a passage.
+- Never reset the local database. No cloud action, no new remote, no visibility change.
+- Installing tools with Homebrew is allowed: say what you install. Run no remote script piped into a shell.
+- Never turn a test green by weakening, skipping or deleting it. Do not invent a measure.
+
+Stopping without success: if a step is blocked by something only I can provide, do not work around it: display the blocker, what is done, what remains, and declare the goal impossible as it stands. Also stop after 60 turns.
 ```
 
 ## During and after
