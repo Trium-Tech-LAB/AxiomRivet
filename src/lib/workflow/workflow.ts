@@ -87,6 +87,7 @@ export const getWorkflow = createServerFn({ method: "GET" })
               state: string | null;
               assurance: "calculation" | "formal_proof" | null;
               computed_state?: string | null;
+              computed_assurance?: "calculation" | "formal_proof" | null;
             }[]
           ).map((c) => ({
             checkId: c.check_id,
@@ -94,6 +95,7 @@ export const getWorkflow = createServerFn({ method: "GET" })
             state: c.state,
             assurance: c.assurance,
             computedState: c.computed_state ?? null,
+            computedAssurance: c.computed_assurance ?? null,
             derogation:
               (derogations.data ?? []).find(
                 (d) => d.revision_id === r.id && d.check_id === c.check_id,
