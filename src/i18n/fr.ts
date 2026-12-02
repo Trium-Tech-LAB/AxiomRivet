@@ -370,9 +370,12 @@ export const fr: Messages = {
     reject: "Rejeter",
     keyboardHint: "J / K : se déplacer · V : valider · X : rejeter",
     empty: "Aucune exigence pour l'instant. Proposez des exigences à partir du CCTP.",
+    refusedCitation: "Proposition refusée : citation inexacte",
     errors: {
       passageNotInFragment: "Le passage cité n'est pas un extrait exact du fragment.",
       forbidden: "Vous n'avez pas le droit de décider des exigences de ce projet.",
+      superseded:
+        "Cette exigence a changé entre-temps. Rechargez la page et décidez sur sa version actuelle.",
     },
   },
 };

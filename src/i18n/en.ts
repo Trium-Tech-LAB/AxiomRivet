@@ -368,9 +368,12 @@ export const en = {
     reject: "Reject",
     keyboardHint: "J / K: move \u00b7 V: validate \u00b7 X: reject",
     empty: "No requirement yet. Propose requirements from the specification.",
+    refusedCitation: "Proposal refused: inexact citation",
     errors: {
       passageNotInFragment: "The cited passage is not an exact extract of the fragment.",
       forbidden: "You are not allowed to decide on requirements in this project.",
+      superseded:
+        "This requirement changed in the meantime. Reload the page and decide on its current version.",
     },
   },
 };

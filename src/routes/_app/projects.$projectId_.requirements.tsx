@@ -56,7 +56,7 @@ function RequirementsPage() {
   const t = useT();
   const router = useRouter();
   const { project, register } = Route.useLoaderData();
-  const { fragments, requirements, counts } = register;
+  const { fragments, requirements, counts, refusedFragmentIds } = register;
   const [index, setIndex] = useState(0);
   const selected = requirements[Math.min(index, requirements.length - 1)];
   const [draft, setDraft] = useState<Draft | null>(selected ? draftOf(selected) : null);
@@ -192,6 +192,11 @@ function RequirementsPage() {
               >
                 {f.article && <span className="mr-2 font-medium">{f.article}</span>}
                 <span className="whitespace-pre-line">{f.text}</span>
+                {refusedFragmentIds.includes(f.id) && (
+                  <Badge variant="outline" className="ml-2">
+                    {t("requirements.refusedCitation")}
+                  </Badge>
+                )}
               </li>
             ))}
           </ol>

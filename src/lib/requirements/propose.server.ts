@@ -11,7 +11,7 @@ type Client = SupabaseClient<Database>;
 /** Fragments sent to the model per request, so that one click never runs unbounded calls. */
 export const MAX_FRAGMENTS_PER_RUN = 20;
 
-export type RefusalReason = "citation" | "banned_word" | "model_error";
+export type RefusalReason = "citation" | "model_error";
 
 export type ProposalRun = {
   proposed: number;
@@ -24,6 +24,16 @@ export type ProposalRun = {
 
 type Fragment = { id: string; text: string; article: string | null; section_path: string[] };
 
+/** The threshold and its unit as written, on number boundaries, in the passage. */
+export function thresholdWritten(passage: string, threshold: string, unit: string): boolean {
+  const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const folded = passage.normalize("NFKC").toLowerCase();
+  return new RegExp(
+    `(?<![\\d.,])${escapeRegExp(threshold)}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}])`,
+    "u",
+  ).test(folded);
+}
+
 /** What a model answer may become: an exact citation, no banned word, a coherent quantity. */
 export function guardProposal(
   fragmentText: string,
@@ -33,16 +43,18 @@ export function guardProposal(
   | { ok: false; reason: RefusalReason } {
   const passage = locatePassage(fragmentText, answer.passage);
   if (!passage?.trim()) return { ok: false, reason: "citation" };
-  const text = answer.text.trim() || passage;
-  if (findBannedWords(text).length > 0) return { ok: false, reason: "banned_word" };
+  // A restatement with a banned verdict word is replaced by the quoted passage, which is exempt
+  // (invariant 1): "conforme" is routine in a specification.
+  const restated = answer.text.trim();
+  const text = restated && findBannedWords(restated).length === 0 ? restated : passage;
   const q = answer.quantity;
-  // A quantity is kept only when its threshold is written in the passage and its unit has the
-  // dimension of its kind; otherwise the human sees an unquantified proposal and may add one.
+  // A quantity is kept only when its threshold and unit are written together in the passage and
+  // the unit has the dimension of its kind; otherwise the human sees an unquantified proposal.
   const quantity =
     q &&
     THRESHOLD_PATTERN.test(q.threshold) &&
-    passage.includes(q.threshold) &&
-    UNIT_KINDS[foldUnit(q.unit)] === q.kind
+    UNIT_KINDS[foldUnit(q.unit)] === q.kind &&
+    thresholdWritten(passage, q.threshold, q.unit)
       ? q
       : null;
   return { ok: true, text, passage, quantity };
@@ -108,35 +120,38 @@ export async function proposeRequirements(
     }
     run.usage.inputTokens += answer.usage?.inputTokens ?? 0;
     run.usage.outputTokens += answer.usage?.outputTokens ?? 0;
+    run.examined++;
+    const guarded = answer.is_requirement ? guardProposal(fragment.text, answer) : null;
+    let outcome: "no_requirement" | "proposed" | "citation" = "no_requirement";
+    if (guarded && !guarded.ok) outcome = "citation";
+    if (guarded?.ok) {
+      const { error } = await supabase.rpc("propose_requirement", {
+        p_fragment_id: fragment.id,
+        p_text: guarded.text,
+        p_passage: guarded.passage,
+        p_origin: "llm",
+        p_model: model.model,
+        p_prompt_version: REQUIREMENT_PROMPT_VERSION,
+        ...(guarded.quantity && {
+          p_quantity_kind: guarded.quantity.kind,
+          p_comparator: guarded.quantity.comparator,
+          p_threshold: guarded.quantity.threshold,
+          p_unit: guarded.quantity.unit,
+        }),
+      });
+      // A citation the database refuses (too short, not exact) is a refused proposal.
+      if (error && error.code !== "23514") throw new Error(error.message);
+      outcome = error ? "citation" : "proposed";
+    }
+    if (outcome === "citation") run.refused.push({ fragmentId: fragment.id, reason: "citation" });
+    if (outcome === "proposed") run.proposed++;
     const examined = await supabase.rpc("mark_fragment_examined", {
       p_fragment_id: fragment.id,
       p_model: model.model,
       p_prompt_version: REQUIREMENT_PROMPT_VERSION,
+      p_outcome: outcome,
     });
     if (examined.error) throw new Error(examined.error.message);
-    run.examined++;
-    if (!answer.is_requirement) continue;
-    const guarded = guardProposal(fragment.text, answer);
-    if (!guarded.ok) {
-      run.refused.push({ fragmentId: fragment.id, reason: guarded.reason });
-      continue;
-    }
-    const { error } = await supabase.rpc("propose_requirement", {
-      p_fragment_id: fragment.id,
-      p_text: guarded.text,
-      p_passage: guarded.passage,
-      p_origin: "llm",
-      p_model: model.model,
-      p_prompt_version: REQUIREMENT_PROMPT_VERSION,
-      ...(guarded.quantity && {
-        p_quantity_kind: guarded.quantity.kind,
-        p_comparator: guarded.quantity.comparator,
-        p_threshold: guarded.quantity.threshold,
-        p_unit: guarded.quantity.unit,
-      }),
-    });
-    if (error) throw new Error(error.message);
-    run.proposed++;
   }
   return run;
 }

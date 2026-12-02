@@ -25,7 +25,7 @@ export const listRequirements = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [fragments, current] = await Promise.all([
+    const [fragments, current, refusedScans] = await Promise.all([
       supabase
         .from("fragment")
         .select("id, text, article, page, section_path, document_id, ordinal")
@@ -33,7 +33,13 @@ export const listRequirements = createServerFn({ method: "GET" })
         .order("document_id")
         .order("ordinal"),
       supabase.from("current_requirement").select("*").eq("project_id", data.projectId),
+      supabase
+        .from("requirement_scan")
+        .select("fragment_id")
+        .eq("project_id", data.projectId)
+        .eq("outcome", "citation"),
     ]);
+    if (refusedScans.error) throw new Error(refusedScans.error.message);
     if (fragments.error) throw new Error(fragments.error.message);
     if (current.error) throw new Error(current.error.message);
     const requirementIds = (current.data ?? []).map((v) => v.requirement_id as string);
@@ -48,7 +54,8 @@ export const listRequirements = createServerFn({ method: "GET" })
     const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
     const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
       requirementId: v.requirement_id as string,
-      fragmentId: fragmentOf.get(v.requirement_id as string) ?? "",
+      fragmentId:
+        (v.fragment_id as string | null) ?? fragmentOf.get(v.requirement_id as string) ?? "",
       versionId: v.id as string,
       status: v.status as RequirementRow["status"],
       version: v.version,
@@ -78,6 +85,7 @@ export const listRequirements = createServerFn({ method: "GET" })
         sectionPath: f.section_path,
       })),
       requirements,
+      refusedFragmentIds: refusedScans.data.map((r) => r.fragment_id),
       counts: {
         proposed: count("proposed"),
         validated: count("validated"),
@@ -135,6 +143,7 @@ export const decideRequirement = createServerFn({ method: "POST" })
     if (error?.code === "23514")
       return { ok: false as const, error: "passageNotInFragment" as const };
     if (error?.code === "42501") return { ok: false as const, error: "forbidden" as const };
+    if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });
