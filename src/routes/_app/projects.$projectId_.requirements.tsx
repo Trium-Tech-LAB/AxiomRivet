@@ -23,13 +23,18 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/requirements")({
-  loader: async ({ params }) => {
+  validateSearch: (search: Record<string, unknown>): { asOf?: string } =>
+    typeof search.asOf === "string" && !Number.isNaN(Date.parse(search.asOf))
+      ? { asOf: new Date(search.asOf).toISOString() }
+      : {},
+  loaderDeps: ({ search }) => ({ asOf: search.asOf }),
+  loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
     const [project, register] = await Promise.all([
       getProject({ data }),
-      listRequirements({ data }),
+      listRequirements({ data: { ...data, asOf: deps.asOf } }),
     ]);
-    return { project, register };
+    return { project, register, reading: deps.asOf ?? null };
   },
   component: RequirementsPage,
 });
@@ -55,7 +60,8 @@ const draftOf = (r: RequirementRow): Draft => ({
 function RequirementsPage() {
   const t = useT();
   const router = useRouter();
-  const { project, register } = Route.useLoaderData();
+  const { project, register, reading } = Route.useLoaderData();
+  const navigate = Route.useNavigate();
   const { fragments, requirements, counts, refusedFragmentIds } = register;
   const [index, setIndex] = useState(0);
   const selected = requirements[Math.min(index, requirements.length - 1)];
@@ -162,6 +168,29 @@ function RequirementsPage() {
         </Button>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("requirements.intro")}</p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = String(new FormData(event.currentTarget).get("asOf") ?? "");
+          void navigate({ search: value ? { asOf: new Date(`${value}Z`).toISOString() } : {} });
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="req-as-of">{t("checks.asOf")}</Label>
+          <Input
+            id="req-as-of"
+            name="asOf"
+            type="datetime-local"
+            step="1"
+            defaultValue={reading ? reading.slice(0, 19) : ""}
+            className="w-60"
+          />
+        </div>
+        <Button type="submit" size="sm" variant="outline">
+          {t("checks.asOfApply")}
+        </Button>
+      </form>
       {proposal && (
         <p role="status" className="text-sm">
           {proposal}

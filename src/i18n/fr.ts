@@ -393,6 +393,14 @@ export const fr: Messages = {
     },
   },
   checks: {
+    asOf: "Lire à la date du",
+    asOfApply: "Afficher",
+    asOfNow: "Revenir à maintenant",
+    asOfTitle: "État au {date}",
+    asOfDecisions: "Décisions à cette date",
+    impactTitle: "Impact possible d'un changement de chaque exigence",
+    impactIncomplete: "Signaux à examiner : cette liste peut être incomplète.",
+    impactKinds: { check: "Vérification", document: "Document", decision: "Décision" },
     open: "Vérifications",
     title: "Vérifications",
     intro:
@@ -433,6 +441,7 @@ export const fr: Messages = {
       not_verifiable: "Non vérifiable",
       not_checked: "Non vérifiée",
       not_applicable: "Sans objet",
+      to_revalidate: "À revalider",
     },
     assurance: { label: "Assurance", calculation: "Calcul", formal_proof: "Preuve formelle" },
     computation: "Calcul",

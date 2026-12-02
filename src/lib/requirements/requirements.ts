@@ -22,7 +22,7 @@ export type RequirementRow = {
 };
 
 export const listRequirements = createServerFn({ method: "GET" })
-  .validator(z.object({ projectId: z.uuid() }))
+  .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const [fragments, current, refusedScans] = await Promise.all([
@@ -32,7 +32,10 @@ export const listRequirements = createServerFn({ method: "GET" })
         .eq("project_id", data.projectId)
         .order("document_id")
         .order("ordinal"),
-      supabase.from("current_requirement").select("*").eq("project_id", data.projectId),
+      // Read as of a date: the latest row of each requirement inserted by then.
+      data.asOf
+        ? supabase.rpc("requirements_as_of", { p_project_id: data.projectId, p_as_of: data.asOf })
+        : supabase.from("current_requirement").select("*").eq("project_id", data.projectId),
       supabase
         .from("requirement_scan")
         .select("fragment_id")

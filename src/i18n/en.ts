@@ -388,6 +388,14 @@ export const en = {
     },
   },
   checks: {
+    asOf: "Read as of",
+    asOfApply: "Show",
+    asOfNow: "Back to now",
+    asOfTitle: "State as of {date}",
+    asOfDecisions: "Decisions as of this date",
+    impactTitle: "Possible impact of a change of each requirement",
+    impactIncomplete: "Signals to examine: this list may be incomplete.",
+    impactKinds: { check: "Check", document: "Document", decision: "Decision" },
     open: "Checks",
     title: "Checks",
     intro:
@@ -428,6 +436,7 @@ export const en = {
       not_verifiable: "Not verifiable",
       not_checked: "Not checked",
       not_applicable: "Not applicable",
+      to_revalidate: "To revalidate",
     },
     assurance: { label: "Assurance", calculation: "Calculation", formal_proof: "Formal proof" },
     computation: "Computation",

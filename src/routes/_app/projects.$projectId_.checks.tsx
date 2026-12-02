@@ -14,6 +14,7 @@ import {
   decideNotApplicable,
   enterInput,
   listChecks,
+  readAsOf,
   runCheckFn,
 } from "@/lib/checks/checks";
 import { RULES, type RuleId } from "@/lib/checks/rules";
@@ -21,14 +22,20 @@ import { getProject } from "@/lib/projects";
 import { getWorkflow } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/checks")({
-  loader: async ({ params }) => {
+  validateSearch: (search: Record<string, unknown>): { asOf?: string } =>
+    typeof search.asOf === "string" && !Number.isNaN(Date.parse(search.asOf))
+      ? { asOf: new Date(search.asOf).toISOString() }
+      : {},
+  loaderDeps: ({ search }) => ({ asOf: search.asOf }),
+  loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
     const [project, checks, workflow] = await Promise.all([
       getProject({ data }),
       listChecks({ data }),
       getWorkflow({ data }),
     ]);
-    return { project, checks, workflow };
+    const asOf = await readAsOf({ data: { ...data, asOf: deps.asOf } });
+    return { project, checks, workflow, asOf, reading: deps.asOf ?? null };
   },
   component: ChecksPage,
 });
@@ -68,7 +75,8 @@ function useAction() {
 
 function ChecksPage() {
   const t = useT();
-  const { project, checks, workflow } = Route.useLoaderData();
+  const { project, checks, workflow, asOf, reading } = Route.useLoaderData();
+  const stateNow = new Map(asOf.checks.map((c) => [c.check_id, c]));
   const { act, pending, errorAlert } = useAction();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
@@ -97,20 +105,31 @@ function ChecksPage() {
         </Button>
       </form>
       {errorAlert}
-      {checks.deliverables.map((deliverable) => (
-        <section
-          key={deliverable.id}
-          aria-label={deliverable.title}
-          className="flex flex-col gap-4 rounded-lg border p-4"
-        >
-          <h2 className="text-lg font-semibold">{deliverable.title}</h2>
-          <NewCheck deliverableId={deliverable.id} requirements={checks.requirements} />
-          {deliverable.checks.map((check) => (
-            <CheckCard key={check.id} check={check} fragments={checks.fragments} />
-          ))}
-          <WorkflowPanel deliverableId={deliverable.id} workflow={workflow} />
-        </section>
-      ))}
+      <AsOfPanel asOf={asOf} reading={reading} />
+      {!reading &&
+        checks.deliverables.map((deliverable) => (
+          <section
+            key={deliverable.id}
+            aria-label={deliverable.title}
+            className="flex flex-col gap-4 rounded-lg border p-4"
+          >
+            <h2 className="text-lg font-semibold">{deliverable.title}</h2>
+            <NewCheck deliverableId={deliverable.id} requirements={checks.requirements} />
+            {deliverable.checks.map((check) => (
+              <CheckCard
+                key={check.id}
+                check={check}
+                fragments={checks.fragments}
+                revalidation={
+                  stateNow.get(check.id)?.state === "to_revalidate"
+                    ? (stateNow.get(check.id)?.revalidation_reason ?? "")
+                    : null
+                }
+              />
+            ))}
+            <WorkflowPanel deliverableId={deliverable.id} workflow={workflow} />
+          </section>
+        ))}
     </section>
   );
 }
@@ -176,7 +195,15 @@ function NewCheck({
   );
 }
 
-function CheckCard({ check, fragments }: { check: Check; fragments: Data["fragments"] }) {
+function CheckCard({
+  check,
+  fragments,
+  revalidation,
+}: {
+  check: Check;
+  fragments: Data["fragments"];
+  revalidation: string | null;
+}) {
   const t = useT();
   const { act, pending, errorAlert } = useAction();
   const result = check.result;
@@ -185,6 +212,12 @@ function CheckCard({ check, fragments }: { check: Check; fragments: Data["fragme
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-medium">{check.objectLabel}</h3>
         <span className="text-sm text-muted-foreground">{t(`checks.rules.${check.rule}`)}</span>
+        {revalidation !== null && (
+          <Badge data-testid="check-revalidate" variant="destructive">
+            {t("checks.states.to_revalidate")}
+            {revalidation && ` \u2014 ${revalidation}`}
+          </Badge>
+        )}
       </header>
       {check.requirement && (
         <div className="text-sm">
@@ -430,5 +463,91 @@ function InputForm({
       </Button>
       {errorAlert}
     </form>
+  );
+}
+
+type AsOf = Awaited<ReturnType<typeof readAsOf>>;
+
+/** Reading as of a date, and the possible impact of a change of each requirement. */
+function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
+  const t = useT();
+  const navigate = Route.useNavigate();
+  const local = (iso: string) => new Date(iso).toISOString().slice(0, 19);
+  return (
+    <section aria-label={t("checks.asOf")} className="flex flex-col gap-3">
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = String(new FormData(event.currentTarget).get("asOf") ?? "");
+          if (value) void navigate({ search: { asOf: new Date(`${value}Z`).toISOString() } });
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="as-of">{t("checks.asOf")}</Label>
+          <Input
+            id="as-of"
+            name="asOf"
+            type="datetime-local"
+            step="1"
+            defaultValue={reading ? local(reading) : ""}
+            className="w-60"
+          />
+        </div>
+        <Button type="submit" size="sm" variant="outline">
+          {t("checks.asOfApply")}
+        </Button>
+        {reading && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => void navigate({ search: {} })}
+          >
+            {t("checks.asOfNow")}
+          </Button>
+        )}
+      </form>
+      {reading && (
+        <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+          <h2 className="font-semibold">
+            {t("checks.asOfTitle", { date: `${local(reading)} UTC` })}
+          </h2>
+          <ul data-testid="as-of-checks">
+            {asOf.checks.map((c) => (
+              <li key={c.check_id}>
+                {c.object_label}:{" "}
+                {c.state ? t(`checks.states.${c.state as "satisfied"}`) : t("checks.noResult")}
+                {c.assurance && ` (${t(`checks.assurance.${c.assurance}`)})`}
+                {c.value_num && ` \u2014 ${c.value_num}/${c.value_den} ${c.unit}`}
+              </li>
+            ))}
+          </ul>
+          <h3 className="font-semibold">{t("checks.asOfDecisions")}</h3>
+          <ul data-testid="as-of-decisions">
+            {asOf.decisions.map((d) => (
+              <li key={d.revision_id}>
+                {t("workflow.revision")} {d.label}: {t(`workflow.stages.${d.stage}`)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {asOf.impacts.some((i) => i.items.length > 0) && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">{t("checks.impactTitle")}</summary>
+          <p className="text-muted-foreground">{t("checks.impactIncomplete")}</p>
+          <ul>
+            {asOf.impacts.flatMap((impact) =>
+              impact.items.map((item) => (
+                <li key={`${impact.requirementId}-${item.kind}-${item.id}`}>
+                  {t(`checks.impactKinds.${item.kind as "check"}`)}: {item.label}
+                </li>
+              )),
+            )}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }
