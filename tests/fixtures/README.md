@@ -23,3 +23,12 @@ for each fixture is exported by `expected.ts`.
 - `topics-2.1.bcfzip`: BCF 2.1, 6 topics (4 normal, 1 without text, 1 without viewpoint); out-of-order comments in the first topic; one fake `snapshot.png` (text bytes).
 - `topics-3.0.bcfzip`: BCF 3.0 version file, 2 topics (to be refused).
 - `traversal.bcfzip`: valid 2.1 version file, one topic, and an entry named `../../evil.txt` (to be refused).
+
+## Revision chains (steps 12-13)
+
+Ground truth: `CHAIN_FIXTURE` in `chains.ts`. One document, code `CVC-SYN-001`, file pattern `{code}_IND{revision}_VISA{reviewCode}`.
+
+- `CVC-SYN-001_INDA_VISA3.pdf`, `..._INDB_VISA2.pdf`, `..._INDC_VISA1.pdf`: one A3 landscape page each, a title line ("Synoptique de ventilation - indice X"), a few drawn shapes, and the client's remarks as FreeText annotations (A: 3, B: 3, C: 1).
+- Thread links to find: A1 to B1 (the remark moved on the page) and B2 to C1. Decoys that must not be linked: A2/B2 and A3/B3 (close positions, different subjects). A2 and A3 are not raised again.
+- `Notice CTA.pdf` (A4, one FreeText remark): matches no pattern, reason `noMatch`.
+- `CVC-SYN-001_INDA_reponses.xlsx`: sheet "Réponses", header "N°", "Remarque", "Réponse" in row 1. Row 2 replies by reference ("3", attaches to A3); row 3 has no reference, to be proposed by text similarity to A1; row 4 is empty.

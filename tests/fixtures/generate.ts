@@ -18,6 +18,7 @@ import ExcelJS from "exceljs";
 import { type Zippable, strToU8, unzipSync, zipSync, zlibSync } from "fflate";
 import { PDFDocument, type PDFPage, PDFHexString, PDFName, PDFString, StandardFonts, rgb } from "pdf-lib";
 import { writeCitations, writeReference } from "../../evals/lib/reference.ts";
+import { genChains } from "./chains.ts";
 import {
   ANNOTATED_PDF,
   BCF_IFC_PROJECT,
@@ -559,4 +560,5 @@ await genVisaXlsx();
 await genVisaLongXlsx();
 genBcf();
 await genEval();
+await genChains(write, { newPdf, normalizeZip });
 console.log(`fixtures written to ${OUT_DIR}`);

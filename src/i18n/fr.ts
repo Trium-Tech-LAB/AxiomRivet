@@ -100,6 +100,55 @@ export const fr: Messages = {
       topicWithoutText: "sujet sans texte",
     },
   },
+  chains: {
+    title: "Chaînes de révisions",
+    intro:
+      "Importez les retours annotés du client sur plusieurs indices d’un document. Écrivez le motif des noms de fichiers : l’aperçu montre ce que donne chaque fichier. Un fichier qui ne correspond pas est listé et n’est pas importé.",
+    files: "Fichiers PDF retournés",
+    pattern: "Motif des noms de fichiers",
+    patternHelp:
+      "Champs : {code} code du document, {revision} indice, {reviewCode} code de visa, {date} date de retour (2026-03-14, 20260314 ou 14.03.2026). * remplace n’importe quoi. L’extension .pdf est omise. Exemple : {code}_IND{revision}_*",
+    patternErrors: {
+      adjacentFields: "Séparez deux champs, ou un champ et *, par au moins un caractère.",
+      tooManyWildcards: "Utilisez * au plus deux fois.",
+      tooLong: "Le motif dépasse 200 caractères.",
+      missingCode: "Le motif doit contenir {code}.",
+      missingRevision: "Le motif doit contenir {revision}.",
+      repeatedField: "Chaque champ ne peut apparaître qu’une fois.",
+      unknownField: "Champ inconnu : utilisez {code}, {revision}, {reviewCode} ou {date}.",
+    },
+    preview: "Aperçu des fichiers sélectionnés",
+    columns: {
+      file: "Fichier",
+      code: "Code du document",
+      revision: "Indice",
+      reviewCode: "Code de visa",
+      date: "Date de retour",
+      returns: "Retours, dans l’ordre des indices",
+    },
+    unmatchedReasons: {
+      ambiguous: "le nom peut se découper de plusieurs façons : précisez le motif",
+      tooLong: "un champ lu dans le nom est trop long",
+      notPdf: "pas un fichier PDF",
+      noMatch: "ne correspond pas au motif",
+      invalidDate: "la date lue dans le nom n’est pas une date valide",
+      duplicateRevision:
+        "un autre fichier sélectionné donne le même code de document et le même indice",
+    },
+    import: {
+      one: "Importer {count} fichier",
+      other: "Importer {count} fichiers",
+    },
+    result: "Résultat de l’import",
+    imported: "{entries} entrées dans la source, {created} commentaires, {skipped} ignorées",
+    alreadyInChain: "cet indice ou ce fichier appartient déjà à une chaîne : rien n’a été modifié",
+    final:
+      "Vérifiez l’aperçu : une fois importé, un fichier reste rattaché à son indice. Un indice qui a déjà un retour est refusé.",
+    importFailed: "l’import a échoué : rien n’est connu comme écrit pour ce fichier",
+    unmatched: "Fichiers non importés",
+    list: "Chaînes du projet",
+    returnSummary: "Ind. {revision} (code {code}) : {comments} remarques",
+  },
   anchor: {
     cell: "{sheet}, cellule {cell}",
     pdf: "page {page}",

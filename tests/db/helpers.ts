@@ -63,9 +63,11 @@ function statusServiceKey(): string {
     const listed = cli(["stack", "list", "--output-format", "json"]) as {
       stacks?: { id: string; project_root: string; owner: string }[];
     } | null;
-    const running = listed?.stacks?.find(
-      (s) => s.owner === "reachable" && s.project_root === process.cwd(),
-    );
+    // This checkout's running stack, else the only running one (a git worktree has no stack).
+    const reachable = listed?.stacks?.filter((s) => s.owner === "reachable") ?? [];
+    const running =
+      reachable.find((s) => s.project_root === process.cwd()) ??
+      (reachable.length === 1 ? reachable[0] : undefined);
     if (running) status = cli(["status", "--env", "--stack", running.id]);
   }
   const key = status?.SERVICE_ROLE_KEY;

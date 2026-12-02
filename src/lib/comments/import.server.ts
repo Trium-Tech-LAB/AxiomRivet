@@ -50,12 +50,22 @@ async function parse(bytes: Uint8Array, source: CommentSource): Promise<Reconcil
   return parseBcf(bytes);
 }
 
+/** Thrown when a returned drawing cannot join its chain; the transaction wrote nothing. */
+export class AlreadyInChainError extends Error {}
+
 /** Imports one comment source as the given user and returns its reconciliation. */
 export async function importCommentFile(
   supabase: Client,
   projectId: string,
   file: { name: string; type: string; bytes: Uint8Array },
   source: CommentSource,
+  /** A returned drawing of a revision chain: imported and attached in one transaction. */
+  chain?: {
+    documentCode: string;
+    revision: string;
+    reviewCode: string | null;
+    returnedOn: string | null;
+  },
 ): Promise<CommentImportResult> {
   const digest = sha256(file.bytes);
   const existing = await supabase
@@ -118,16 +128,26 @@ export async function importCommentFile(
     });
   }
 
-  const imported = await supabase.rpc("import_comments", {
+  const args = {
     p_project_id: projectId,
-    p_type: source.type,
     p_file_name: cleanText(file.name).slice(0, 255),
     p_sha256: digest,
     p_storage_path: storagePath,
     p_source_entry_count: reconciliation.sourceEntries,
     p_skipped_entries: reconciliation.skipped,
     p_comments: comments,
-  });
+  };
+  const imported = chain
+    ? await supabase.rpc("import_review_return", {
+        ...args,
+        p_document_code: chain.documentCode,
+        p_revision: chain.revision,
+        p_review_code: chain.reviewCode ?? undefined,
+        p_returned_on: chain.returnedOn ?? undefined,
+      })
+    : await supabase.rpc("import_comments", { ...args, p_type: source.type });
+  // The revision already has its return, or the file is attached: nothing was written.
+  if (chain && imported.error?.code === "23505") throw new AlreadyInChainError();
   if (imported.error) throw new Error(imported.error.message);
   return {
     ok: true,
