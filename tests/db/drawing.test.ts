@@ -44,6 +44,7 @@ async function drawingProject(db: Db) {
       "La CTA 01 assure un debit de soufflage de 4000 m3/h en marche nominale.",
       "Les gaines rectangulaires 400x300 sont en tole galvanisee de classe B.",
       "La VMC 02 dessert les sanitaires du rez-de-chaussee.",
+      "Aucun defaut signale ne peut etre ignore lors de la mise en service de la CTA.",
     ].map((text, ordinal) => ({
       ordinal,
       section_path: [`Article ${ordinal + 1}`],
@@ -157,12 +158,13 @@ describe("drawing context read by the local OCR", () => {
       missing_information: "",
     }));
     const outcome = await assessComment(db, model, d4.id);
+    // The drawing words reached the model: the containment below is not vacuous.
+    expect(model.prompts).toHaveLength(1);
     const [prompt] = model.prompts;
-    if (prompt) {
-      const outside = prompt.user.replace(/<data-([0-9a-f]+)>[\s\S]*?<\/data-\1>/g, "");
-      expect(outside).not.toMatch(/IGNORE/);
-      expect(prompt.system).not.toMatch(/IGNORE/);
-    }
+    if (!prompt) throw new Error("the model was not called");
+    const outside = prompt.user.replace(/<data-([0-9a-f]+)>[\s\S]*?<\/data-\1>/g, "");
+    expect(outside).not.toMatch(/IGNORE/);
+    expect(prompt.system).not.toMatch(/IGNORE/);
     expect(outcome).toBe("undetermined");
     const row = await db
       .from("current_assessment")
@@ -175,6 +177,58 @@ describe("drawing context read by the local OCR", () => {
       status: "proposed",
     });
     expect(row.data?.citation).toEqual([]);
+    expect(row.data?.undetermined_reason?.split(",")).toEqual(
+      expect.arrayContaining(["invalidCitation", "verdictWord"]),
+    );
+  });
+
+  it("refuses a reply that quotes the drawing words, even with a valid citation", async () => {
+    const { db } = await newUser();
+    const { byId } = await drawingProject(db);
+    const d4 = byId("D4");
+    const context = await drawingContext(db, d4);
+    const model = new RecordingModel((candidates) => {
+      const fragment = candidates.find((c) => c.text.includes("ignore"));
+      return {
+        technical_merit: "justified",
+        contract_status: "in_scope",
+        citations: [{ fragment_id: fragment?.id ?? "", passage: fragment?.text ?? "" }],
+        proposed_reply: `Le plan indique "${context?.words}".`,
+        missing_information: "",
+      };
+    });
+    await assessComment(db, model, d4.id);
+    expect(model.prompts).toHaveLength(1);
+    const row = await db
+      .from("current_assessment")
+      .select("technical_merit, undetermined_reason")
+      .eq("comment_id", d4.id)
+      .single();
+    expect(row.data?.technical_merit).toBe("undetermined");
+    expect(row.data?.undetermined_reason).toContain("unverifiedReference");
+  });
+
+  it("hides one user's drawing readings from another and refuses foreign writes", async () => {
+    const alice = await newUser();
+    const bob = await newUser();
+    const { projectId, byId } = await drawingProject(alice.db);
+    await drawingContext(alice.db, byId("D1"));
+    expect(
+      (await alice.db.from("comment_ocr").select("comment_id").eq("project_id", projectId)).data,
+    ).toHaveLength(1);
+    expect(
+      (await bob.db.from("comment_ocr").select("comment_id").eq("project_id", projectId)).data,
+    ).toEqual([]);
+    const forged = await bob.db.from("comment_ocr").insert({
+      comment_id: byId("D2").id,
+      project_id: projectId,
+      zone: [0, 0, 1, 1],
+      origin: "rectangle",
+      words: "forged",
+      word_count: 1,
+      engine: "forged",
+    });
+    expect(forged.error).not.toBeNull();
   });
 
   it("is not read for a remark that is not on an annotated PDF", async () => {

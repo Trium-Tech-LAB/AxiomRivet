@@ -21,6 +21,9 @@ import {
 
 type Client = SupabaseClient<Database>;
 
+/** Drawing words added to the search query, as many as the prompt shows. */
+const MAX_DRAWING_SEARCH_CHARS = 400;
+
 /** Candidate fragments sent to the model for one comment. */
 export const MAX_CANDIDATES = 8;
 /** Comments assessed per request, so that one click never runs an unbounded number of calls. */
@@ -135,7 +138,11 @@ export async function assessComment(
     supabase,
     projectId,
     text,
-    [context.pinnedText, context.drawingText].filter(Boolean).join("\n") || null,
+    // Drawing words weigh no more in the search than in the prompt: a dense zone must not choose
+    // the citable fragments over the remark itself.
+    [context.pinnedText, context.drawingText?.slice(0, MAX_DRAWING_SEARCH_CHARS)]
+      .filter(Boolean)
+      .join("\n") || null,
   );
 
   const nothing: LlmAssessment = {
