@@ -152,3 +152,59 @@ the equipment label the remark is about. An honest measure of usable context nee
 mark, on a seeded sample of about 30 zones, whether the words name what the remark designates.
 The floor, the zone size and the segmentation were set before this run and not tuned on it.
 Whether the words help the assessment is measured by step 16, not here.
+
+## Assessment with drawing context and three runs (step 16)
+
+Code: prompt `assess-5` with the drawing words of step 15; each assessment runs the model three
+times on the same prompt (`ASSESSMENT_RUNS=3`) and keeps an axis only when the three runs agree,
+with the citations common to the three, else `undetermined` with reason `unstable`. Same
+projects, same seed, same 40 comments, three passes:
+
+```bash
+pnpm measure <contract project> --repeat 3 --sample 40 --seed 20261202 --max-calls 360
+pnpm measure <drawings project> --repeat 3 --sample 40 --seed 20261202 --max-calls 360
+```
+
+- **Model calls: 720** (360 planned and 360 made per project). **Total for steps 11 to 16: 960**
+  logical calls (240 baseline, 720 here).
+- After step 16 a row is one assessment of three calls: "time" is the wall time of the three
+  parallel calls, tokens and cost are summed over them.
+
+### Before and after
+
+Baseline: step 11 (one run per assessment). After: step 16. Figures of pass 1, then the three
+passes in parentheses.
+
+| Figure | Contract before | Contract after | Drawings before | Drawings after |
+|---|---|---|---|---|
+| At least one axis determined | 19 / 40 (47.5 %, [32.9–62.5]) (19 / 21 / 16) | 5 / 40 (12.5 %, [5.5–26.1]) (5 / 5 / 3) | 5 / 40 (12.5 %, [5.5–26.1]) (5 / 4 / 4) | 3 / 40 (7.5 %, [2.6–19.9]) (3 / 2 / 0) |
+| Both axes determined | 12 / 40 (30.0 %, [18.1–45.4]) | 2 / 40 (5.0 %, [1.4–16.5]) | 2 / 40 (5.0 %, [1.4–16.5]) | 1 / 40 (2.5 %, [0.4–12.9]) |
+| Citation on the pinned page (proxy) | 15 / 39 (38.5 %, [24.9–54.1]) | 5 / 39 (12.8 %, [5.6–26.7]) | undefined | undefined |
+| Same, among comments that cite | 15 / 19 (78.9 %, [56.7–91.5]) | 5 / 5 (100 %, [56.6–100]) | undefined | undefined |
+| Citations on the pinned page / all | 28 / 48 (58.3 %) | 6 / 6 (100 %) | undefined | undefined |
+| Rejected by the guards, of which `unstable` | 13, 0 | 31, 25 | 6, 0 | 28, 13 |
+| Undetermined by the model | 8 | 4 | 29 | 9 |
+| Agreement over 3 passes, both axes, all comments | 16 / 40 (40.0 %, [26.3–55.4]) | 32 / 40 (80.0 %, [65.2–89.5]) | 32 / 40 (80.0 %, [65.2–89.5]) | 36 / 40 (90.0 %, [76.9–96.0]) |
+| Agreement over 3 passes, both axes, determined | 3 / 27 (11.1 %, [3.9–28.1]) | 1 / 9 (11.1 %, [2.0–43.5]) | 1 / 9 (11.1 %, [2.0–43.5]) | 0 / 4 (0.0 %, [0.0–49.0]) |
+| Stable and determined on at least one axis | 8 / 40 (20.0 %, [10.5–34.8]) | 1 / 40 (2.5 %, [0.4–12.9]) | 1 / 40 (2.5 %, [0.4–12.9]) | 0 / 40 (0.0 %, [0.0–8.8]) |
+| Time per assessment, median / 90th percentile | 35.4 s / 95.5 s | 62.7 s / 109.5 s | 13.0 s / 39.7 s | 43.4 s / 89.0 s |
+| Tokens per assessment, input / output (mean) | 9 945 / 4 381 | 30 373 / 12 769 | 9 491 / 1 778 | 29 463 / 8 455 |
+| Cost per comment (list price of the baseline) | USD 0.0082 | USD 0.0244 | USD 0.0050 | USD 0.0190 |
+
+### What these figures say
+
+- **The vote trades coverage for consistency, and the trade is poor on this sample.** On the
+  contract set, three runs agree on a determined axis for 5 comments of 40 instead of 19 for one
+  run; the citations kept all sit on the pinned page (6 of 6), but the comments with such a
+  citation fall from 15 to 5. The agreement of the kept axes across passes did not improve where
+  it matters: among comments where a position is taken, both axes agree in 1 of 9 after, 3 of 27
+  before. The rise of the all-comment agreement (16 to 32 of 40) is agreement on `undetermined`.
+- **The drawing words did not make the drawings assessable.** Determined comments on the drawings
+  set go from 5 to 3 of 40; the model leaves fewer comments undetermined on its own (29 to 9) but
+  its answers are refused by the guards (`unverifiedReference` 12, `unstable` 13).
+- **Cost triples**, as expected from three calls, and the input grows a little with the drawing
+  words.
+- Two changes are measured together (drawing words and the vote) and cannot be separated by these
+  runs. The samples are small: only differences of about 20 points are visible, and the drawings
+  figures rest on a handful of comments.
+- Nothing here says whether a proposal is right: practitioner judgment is still pending.
