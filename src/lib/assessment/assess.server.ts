@@ -1,7 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
-import { type AssessmentModel, type CandidateFragment, type LlmAssessment, LlmError } from "../llm";
+import {
+  type AssessmentModel,
+  type CandidateFragment,
+  type LlmAssessment,
+  LlmError,
+  type TokenUsage,
+} from "../llm";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import {
   decide,
@@ -19,34 +25,56 @@ export const MAX_CANDIDATES = 8;
 /** Comments assessed per request, so that one click never runs an unbounded number of calls. */
 export const MAX_COMMENTS_PER_RUN = 20;
 
+// Without "l" alone: "voir 3.2 l'article" quotes an article.
+const UNIT = String.raw`%|\u00b0|(?:mm|cm|km|m|kwh|kw|w|kg|g|kpa|pa|bar|hz|dba?|m[23\u00b2\u00b3])(?:/[sh])?(?![\p{L}\p{N}])|l/[sh]`;
+const NUMBERED_ARTICLE = new RegExp(
+  String.raw`(?<![\d.])(\d{1,2}(?:\.\d{1,2}){1,5})(?!\.?\d)(?!\s?(?:${UNIT}))`,
+  "giu",
+);
+
 /** Article numbers quoted in a comment, e.g. "art. 3.2.1" or "article 4". */
 export function quotedArticles(text: string): string[] {
   const found = new Set<string>();
-  // Not a date or a longer number: "12.03.2024" quotes no article.
-  for (const match of text.matchAll(/(?<![\d.])(\d{1,2}(?:\.\d{1,2}){1,5})(?!\.?\d)/g))
-    found.add(match[1] ?? "");
+  // Not a date or a longer number ("12.03.2024"), nor a measure ("12.5 m", "0.8 m/s", "2.5 %").
+  for (const match of text.matchAll(NUMBERED_ARTICLE)) found.add(match[1] ?? "");
   for (const match of text.matchAll(/\bart(?:icle|\.)?\s*(\d{1,2}(?:\.\d{1,2}){0,5})\b/gi))
     found.add(match[1] ?? "");
   found.delete("");
   return [...found];
 }
 
+/**
+ * The candidates of a comment: at most half of the cap goes to the fragments of the quoted
+ * articles (the quoted article itself first, then its sub-articles in order), then the full-text
+ * hits by rank, then the rest of the quoted ones. A short article number such as "4" quotes a
+ * dozen sub-articles and must not evict every full-text hit.
+ */
 export async function findCandidates(
   supabase: Client,
   projectId: string,
   comment: string,
   pinnedText?: string | null,
 ): Promise<CandidateFragment[]> {
+  const articles = quotedArticles(comment);
   const { data, error } = await supabase.rpc("search_fragments", {
     p_project_id: projectId,
     // The text a remark is pinned on names its subject better than a few words of remark.
     p_query: pinnedText ? `${comment}\n${pinnedText}` : comment,
-    p_articles: quotedArticles(comment),
+    p_articles: articles,
     p_limit: MAX_CANDIDATES,
   });
   if (error) throw new Error(error.message);
-  return data
-    .sort((a, b) => Number(b.quoted) - Number(a.quoted) || b.rank - a.rank)
+  const exact = (article: string | null) => Number(articles.includes(article ?? ""));
+  const quoted = data
+    .filter((row) => row.quoted)
+    .sort(
+      (a, b) =>
+        exact(b.article) - exact(a.article) ||
+        (a.article ?? "").localeCompare(b.article ?? "", "en", { numeric: true }),
+    );
+  const found = data.filter((row) => !row.quoted).sort((a, b) => b.rank - a.rank);
+  const half = Math.floor(MAX_CANDIDATES / 2);
+  return [...quoted.slice(0, half), ...found, ...quoted.slice(half)]
     .slice(0, MAX_CANDIDATES)
     .map((row) => ({
       id: row.id,
@@ -56,6 +84,9 @@ export async function findCandidates(
       text: row.text,
     }));
 }
+
+/** SQLSTATE of a check the database refused a row for. */
+const CHECK_VIOLATION = "23514";
 
 export type AssessOutcome = "assessed" | "undetermined" | "skippedHuman";
 
@@ -102,6 +133,7 @@ export async function assessComment(
     missing_information: "",
   };
   let output = nothing;
+  let usage: TokenUsage | undefined;
   // Set when the answer is forced without the model's help; it wins over the decision's reasons.
   let forcedReason: UndeterminedReason | null = null;
   if (candidates.length === 0) {
@@ -109,7 +141,9 @@ export async function assessComment(
     forcedReason = "noCandidate";
   } else {
     try {
-      output = await model.assess(buildPrompt(text, candidates, context), candidates, text);
+      const answer = await model.assess(buildPrompt(text, candidates, context), candidates, text);
+      output = answer;
+      usage = answer.usage;
     } catch (error) {
       if (!(error instanceof LlmError)) throw error;
       forcedReason = "modelError";
@@ -158,19 +192,44 @@ export async function assessComment(
   });
   const reason = forcedReason ?? decision.undeterminedReason;
 
-  const recorded = await supabase.rpc("record_assessment", {
-    p_comment_id: commentId,
-    p_technical_merit: decision.technicalMerit,
-    p_contract_status: decision.contractStatus,
-    p_proposed_reply: decision.proposedReply,
-    p_origin: "llm",
-    p_status: "proposed",
-    p_citations: decision.citations,
-    p_missing_information: decision.missingInformation ?? undefined,
-    p_undetermined_reason: reason ?? undefined,
-    p_model: model.model,
-    p_prompt_version: PROMPT_VERSION,
-  });
+  const record = (
+    row: Pick<
+      typeof decision,
+      "technicalMerit" | "contractStatus" | "proposedReply" | "citations" | "missingInformation"
+    >,
+    undeterminedReason: string | null,
+  ) =>
+    supabase.rpc("record_assessment", {
+      p_comment_id: commentId,
+      p_technical_merit: row.technicalMerit,
+      p_contract_status: row.contractStatus,
+      p_proposed_reply: row.proposedReply,
+      p_origin: "llm",
+      p_status: "proposed",
+      p_citations: row.citations,
+      p_missing_information: row.missingInformation ?? undefined,
+      p_undetermined_reason: undeterminedReason ?? undefined,
+      p_model: model.model,
+      p_prompt_version: PROMPT_VERSION,
+      p_input_tokens: usage?.inputTokens,
+      p_output_tokens: usage?.outputTokens,
+    });
+  let recorded = await record(decision, reason);
+  // The database refused the row although the application accepted it: record that, without
+  // citation, so that this one comment does not stop the run or come first again forever.
+  if (recorded.error?.code === CHECK_VIOLATION) {
+    recorded = await record(
+      {
+        technicalMerit: "undetermined",
+        contractStatus: "undetermined",
+        proposedReply: "",
+        citations: [],
+        missingInformation: null,
+      },
+      "rejectedByDatabase",
+    );
+    if (!recorded.error) return "undetermined";
+  }
   // A human decision recorded while the model was answering wins: the database refuses the row.
   if (recorded.error?.message.startsWith("human decision exists")) return "skippedHuman";
   if (recorded.error) throw new Error(recorded.error.message);

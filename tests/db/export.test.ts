@@ -266,6 +266,129 @@ describe("response sheet export", () => {
     ]);
   });
 
+  it("writes the cells a person reading the sheet expects, from values written by hand", async () => {
+    // Not derived from the export logic: every expected cell below is a literal (audit finding 15).
+    const { db } = await newUser();
+    const project = await must(
+      db.from("project").insert({ name: "Export literal" }).select("id").single(),
+    );
+    const spec = await must(
+      db.rpc("import_specification", {
+        p_project_id: project.id,
+        p_file_name: "cctp.pdf",
+        p_sha256: digest(),
+        p_storage_path: `${project.id}/cctp-${randomUUID()}`,
+        p_fragments: [
+          { ordinal: 0, article: "3.2.1", page: 4, text: "Les gaines sont en acier galvanise." },
+        ],
+      }),
+    );
+    const fragment = await must(db.from("fragment").select("id").eq("document_id", spec).single());
+    const addComment = async (ordinal: number, anchor: Anchor, text: string) =>
+      (
+        await must(
+          db
+            .from("comment")
+            .insert({
+              project_id: project.id,
+              document_id: spec,
+              ordinal,
+              anchor,
+              original_text: text,
+            })
+            .select("id")
+            .single(),
+        )
+      ).id;
+    const proposed = await addComment(
+      0,
+      { kind: "cell", sheet: "Visa", cell: "B2" },
+      "Nature des gaines ?",
+    );
+    await addComment(1, { kind: "pdf", page: 7, rect: [0, 0, 1, 1] }, "Autre remarque.");
+    const validated = await addComment(2, { kind: "bcf", topic: "T-12" }, "Sujet BCF.");
+    const record = async (commentId: string, extra: Record<string, unknown>) => {
+      const recorded = await db.rpc("record_assessment", {
+        p_comment_id: commentId,
+        p_proposed_reply: "Voir ci-dessus.",
+        p_citations: [{ fragment_id: fragment.id, passage: "Les gaines sont en acier" }],
+        ...extra,
+      } as never);
+      expect(recorded.error).toBeNull();
+    };
+    await record(proposed, {
+      p_technical_merit: "justified",
+      p_contract_status: "in_scope",
+      p_origin: "llm",
+      p_status: "proposed",
+      p_model: "m",
+      p_prompt_version: "p",
+    });
+    await record(validated, {
+      p_technical_merit: "partially_justified",
+      p_contract_status: "disputed",
+      p_proposed_reply: "Reponse corrigee.",
+      p_origin: "human",
+      p_status: "validated",
+    });
+
+    const { rows } = await readSheet(await buildResponseSheet(db, project.id, "en"));
+    expect(rows).toEqual([
+      [
+        "Original comment",
+        "Location",
+        "Specification article",
+        "Page",
+        "Cited passage",
+        "Technical merit",
+        "Contract status",
+        "Proposed reply",
+        "Validation status",
+      ],
+      [
+        "Nature des gaines ?",
+        "Visa, cell B2",
+        "[1] 3.2.1",
+        "[1] 4",
+        "[1] Les gaines sont en acier",
+        "Justified",
+        "In the contract",
+        "Voir ci-dessus.",
+        "Not validated",
+      ],
+      ["Autre remarque.", "page 7", "", "", "", "", "", "", "Not validated"],
+      [
+        "Sujet BCF.",
+        "BCF topic T-12",
+        "[1] 3.2.1",
+        "[1] 4",
+        "[1] Les gaines sont en acier",
+        "Partially justified",
+        "Open to interpretation",
+        "Reponse corrigee.",
+        "Validated",
+      ],
+    ]);
+
+    // French: accented labels written as escapes, so that this file keeps to ASCII.
+    const french = await readSheet(await buildResponseSheet(db, project.id, "fr"));
+    expect(french.rows[0]).toEqual([
+      "Remarque d'origine",
+      "Localisation",
+      "Article du CCTP",
+      "Page",
+      "Passage cit\u00e9",
+      "Bien-fond\u00e9 technique",
+      "Statut contractuel",
+      "R\u00e9ponse propos\u00e9e",
+      "Statut de validation",
+    ]);
+    expect(french.rows[1]?.[1]).toBe("Visa, cellule B2");
+    expect(french.rows[1]?.slice(5, 7)).toEqual(["Fond\u00e9e", "Dans le march\u00e9"]);
+    expect(french.rows[1]?.[8]).toBe("Non valid\u00e9e");
+    expect(french.rows[3]?.[8]).toBe("Valid\u00e9e");
+  });
+
   it("uses no banned verdict word in any export label", () => {
     for (const catalog of Object.values(catalogs))
       expect(findBannedWords(JSON.stringify(catalog.export))).toEqual([]);

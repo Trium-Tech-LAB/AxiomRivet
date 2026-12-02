@@ -35,10 +35,24 @@ export type CandidateFragment = {
   text: string;
 };
 
+/** Tokens one call consumed, as the provider reports them. */
+export type TokenUsage = { inputTokens: number; outputTokens: number };
+
+/** An answer, with the usage when the provider gave it (a model without a provider has none). */
+export type ModelAnswer = LlmAssessment & { usage?: TokenUsage };
+
 /** What the assessment needs from a model. The simulated one is selected explicitly. */
 export interface AssessmentModel {
   readonly model: string;
-  assess(prompt: Prompt, candidates: CandidateFragment[], comment: string): Promise<LlmAssessment>;
+  assess(prompt: Prompt, candidates: CandidateFragment[], comment: string): Promise<ModelAnswer>;
+}
+
+/** The usage of a call, or nothing when a count is missing or is not a non-negative integer. */
+function tokenUsage(input: unknown, output: unknown): { usage: TokenUsage } | undefined {
+  const valid = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  return valid(input) && valid(output)
+    ? { usage: { inputTokens: input, outputTokens: output } }
+    : undefined;
 }
 
 /** Thrown when the model declines or its output cannot be used; the comment stays unassessed. */
@@ -50,9 +64,11 @@ const MAX_TOKENS = 16000;
 /** What AnthropicModel needs from the SDK client: tests inject a stub with this shape. */
 export type MessagesClient = {
   messages: {
-    create(
-      params: Anthropic.MessageCreateParamsNonStreaming,
-    ): Promise<Pick<Anthropic.Message, "stop_reason" | "content">>;
+    create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<
+      Pick<Anthropic.Message, "stop_reason" | "content"> & {
+        usage?: Pick<Anthropic.Usage, "input_tokens" | "output_tokens">;
+      }
+    >;
   };
 };
 
@@ -63,7 +79,7 @@ export class AnthropicModel implements AssessmentModel {
     private client: MessagesClient,
   ) {}
 
-  async assess(prompt: Prompt): Promise<LlmAssessment> {
+  async assess(prompt: Prompt): Promise<ModelAnswer> {
     let response: Awaited<ReturnType<MessagesClient["messages"]["create"]>>;
     try {
       response = await this.client.messages.create({
@@ -95,7 +111,10 @@ export class AnthropicModel implements AssessmentModel {
     }
     const parsed = llmAssessmentSchema.safeParse(json);
     if (!parsed.success) throw new LlmError("output does not match the schema");
-    return parsed.data;
+    return {
+      ...parsed.data,
+      ...tokenUsage(response.usage?.input_tokens, response.usage?.output_tokens),
+    };
   }
 }
 
@@ -155,6 +174,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 type ChatCompletion = {
   choices?: { finish_reason?: string | null; message?: { content?: string | null } }[];
+  usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
 };
 
 /** Chat-completions client for an OpenAI-compatible endpoint (OpenCode Go, DeepSeek...). */
@@ -195,7 +215,7 @@ export class OpenAiCompatibleModel implements AssessmentModel {
     }
   }
 
-  async assess(prompt: Prompt): Promise<LlmAssessment> {
+  async assess(prompt: Prompt): Promise<ModelAnswer> {
     const response = await this.post(
       JSON.stringify({
         model: this.model,
@@ -233,7 +253,10 @@ export class OpenAiCompatibleModel implements AssessmentModel {
     }
     const parsed = llmAssessmentSchema.safeParse(json);
     if (!parsed.success) throw new LlmError("output does not match the schema");
-    return parsed.data;
+    return {
+      ...parsed.data,
+      ...tokenUsage(completion.usage?.prompt_tokens, completion.usage?.completion_tokens),
+    };
   }
 }
 

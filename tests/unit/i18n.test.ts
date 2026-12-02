@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogs, negotiateLocale, translate } from "@/i18n";
+import { findBannedWords } from "@/i18n/banned-words";
 
 function keys(node: unknown, prefix = ""): string[] {
   return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) =>
@@ -28,4 +29,15 @@ describe("catalogs", () => {
   it("translate a dotted key with placeholders", () => {
     expect(translate("en", "app.name")).toBe("AxiomRivet");
   });
+});
+
+describe("banned verdict words", () => {
+  // Maintainer decision owed (docs/reviews/test-audit-v0.md, finding 9): whether a paraphrased
+  // verdict is in scope of invariant 1. If it is, this test is to be replaced, not weakened.
+  it.each(["respecte le CCTP", "meets the specification", "est en accord avec le CCTP"])(
+    "pins current behaviour: paraphrased verdict %j is not banned (decision owed, audit finding 9)",
+    (text) => {
+      expect(findBannedWords(text)).toEqual([]);
+    },
+  );
 });

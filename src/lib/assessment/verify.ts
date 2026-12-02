@@ -18,7 +18,8 @@ export type UndeterminedReason =
   | "verdictWord"
   | "modelError"
   | "noCandidate"
-  | "unverifiedReference";
+  | "unverifiedReference"
+  | "rejectedByDatabase";
 
 const LETTER = /\p{L}/u;
 const SPACE = /\s/;
