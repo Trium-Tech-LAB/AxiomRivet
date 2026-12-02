@@ -291,6 +291,7 @@ describe("a check references only a validated requirement", () => {
       p_text: "x",
       p_passage: r?.passage as string,
     });
-    expect(decided.error?.code).toBe("23503");
+    // Since step 24 a missing role is refused with 42501, whether the row exists or not.
+    expect(decided.error?.code).toBe("42501");
   });
 });
