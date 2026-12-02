@@ -8,6 +8,7 @@ import {
   LlmError,
   type TokenUsage,
 } from "../llm";
+import { drawingContext } from "../ocr/context.server";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import {
   decide,
@@ -103,7 +104,7 @@ export async function assessComment(
   const comment = await supabase
     .from("comment")
     .select(
-      "id, project_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
+      "id, project_id, document_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
     )
     .eq("id", commentId)
     .single();
@@ -125,9 +126,17 @@ export async function assessComment(
     reviewedDocument: comment.data.reviewed_document,
     itemMark: comment.data.item_mark,
     pinnedText: typeof where.quote === "string" ? where.quote : null,
+    // The drawing around a callout names what a few words of remark designate (step 15).
+    drawingText: (await drawingContext(supabase, comment.data))?.words || null,
   };
-  // File name, page and marks locate the remark; only the text it is pinned on says its subject.
-  const candidates = await findCandidates(supabase, projectId, text, context.pinnedText);
+  // File name, page and marks locate the remark; the text it is pinned on, or the drawing words
+  // around it, say its subject.
+  const candidates = await findCandidates(
+    supabase,
+    projectId,
+    text,
+    [context.pinnedText, context.drawingText].filter(Boolean).join("\n") || null,
+  );
 
   const nothing: LlmAssessment = {
     technical_merit: "undetermined",
