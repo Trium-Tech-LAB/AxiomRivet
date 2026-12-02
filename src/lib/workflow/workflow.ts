@@ -80,17 +80,25 @@ export const getWorkflow = createServerFn({ method: "GET" })
           submittedBy: r.submitted_by,
           stage: stage?.stage ?? null,
           stale: digests[r.deliverable_id] !== r.content_digest,
-          checks: (r.content as { check_id: string; object: string; state: string | null }[]).map(
-            (c) => ({
-              checkId: c.check_id,
-              object: c.object,
-              state: c.state,
-              derogation:
-                (derogations.data ?? []).find(
-                  (d) => d.revision_id === r.id && d.check_id === c.check_id,
-                )?.reason ?? null,
-            }),
-          ),
+          checks: (
+            r.content as {
+              check_id: string;
+              object: string;
+              state: string | null;
+              assurance: "calculation" | "formal_proof" | null;
+              computed_state?: string | null;
+            }[]
+          ).map((c) => ({
+            checkId: c.check_id,
+            object: c.object,
+            state: c.state,
+            assurance: c.assurance,
+            computedState: c.computed_state ?? null,
+            derogation:
+              (derogations.data ?? []).find(
+                (d) => d.revision_id === r.id && d.check_id === c.check_id,
+              )?.reason ?? null,
+          })),
         };
       }),
     };

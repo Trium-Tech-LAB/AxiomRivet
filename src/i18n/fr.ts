@@ -381,7 +381,7 @@ export const fr: Messages = {
       forbidden: "Vos rôles dans ce projet ne permettent pas cette action.",
       notValidated: "Une exigence ou une valeur n'est pas validée.",
       separation:
-        "Producteur, vérificateur et approbateur d'une révision doivent être trois personnes différentes.",
+        "Producteur, vérificateur et approbateur d'une révision doivent être trois comptes différents.",
       stale:
         "Le contenu a changé depuis la soumission de cette révision : elle ne peut pas être décidée.",
       blocking:

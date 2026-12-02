@@ -106,6 +106,10 @@ export function WorkflowPanel({
                 <li key={c.checkId}>
                   {c.object}:{" "}
                   {c.state ? t(`checks.states.${c.state as "satisfied"}`) : t("checks.noResult")}
+                  {c.assurance && ` (${t(`checks.assurance.${c.assurance}`)})`}
+                  {c.state === "not_applicable" &&
+                    c.computedState &&
+                    ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}`}
                   {c.derogation && ` — ${t("workflow.derogation")}: ${c.derogation}`}
                 </li>
               ))}
@@ -140,7 +144,10 @@ function Decision({
       }),
     );
   const blocking = revision.checks.filter(
-    (c) => c.state !== "satisfied" && c.state !== "not_applicable" && !c.derogation,
+    (c) =>
+      !c.derogation &&
+      c.state !== "satisfied" &&
+      !(c.state === "not_applicable" && (c.computedState ?? "satisfied") === "satisfied"),
   );
   return (
     <div className="flex flex-col gap-2">

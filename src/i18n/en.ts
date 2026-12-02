@@ -378,7 +378,7 @@ export const en = {
     errors: {
       forbidden: "Your roles in this project do not allow this action.",
       notValidated: "A requirement or a value is not validated.",
-      separation: "Producer, checker and approver of a revision must be three different people.",
+      separation: "Producer, checker and approver of a revision must be three different accounts.",
       stale: "The content changed since this revision was submitted: it cannot be decided.",
       blocking: "A result blocks the approval: grant a reasoned derogation or return the revision.",
       wrongStage:
