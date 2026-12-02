@@ -57,8 +57,24 @@ export function runSandboxed(
         child.kill("SIGKILL");
       } else append(chunk.toString("utf8"));
     };
-    child.stdout.on("data", collect((s) => { stdout += s; }, () => stdout));
-    child.stderr.on("data", collect((s) => { stderr += s; }, () => stderr));
+    child.stdout.on(
+      "data",
+      collect(
+        (s) => {
+          stdout += s;
+        },
+        () => stdout,
+      ),
+    );
+    child.stderr.on(
+      "data",
+      collect(
+        (s) => {
+          stderr += s;
+        },
+        () => stderr,
+      ),
+    );
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGKILL");
