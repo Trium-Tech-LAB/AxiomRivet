@@ -8,11 +8,13 @@
     "build": "vite build",
     "check": "biome check . && tsc --noEmit",
     "format": "biome check --write .",
-    "test": "vitest run",
+    "test": "pnpm engine:test && pnpm engine:build && vitest run",
     "e2e": "playwright test",
     "eval": "tsx evals/eval.ts",
     "measure": "tsx evals/measure.ts",
-    "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts"
+    "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
+    "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",
+    "engine:test": "cargo test --quiet --manifest-path engine/Cargo.toml"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
