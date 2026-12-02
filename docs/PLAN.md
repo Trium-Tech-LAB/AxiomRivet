@@ -1,5 +1,9 @@
 # Development plan v0
 
+> **Status: delivered.** Steps 1 to 8 are built, step 9 is measured in part
+> ([MEASUREMENT-v0.md](MEASUREMENT-v0.md)). The current plan is [PLAN-v1.md](PLAN-v1.md). Docker
+> is no longer needed: see "Commands" in `CLAUDE.md`.
+
 One step = one Claude Code session (`/clear` between two steps). The main session runs on Opus,
 high effort (set in `.claude/settings.json`). The "Models" column says whom to delegate to. Each
 prompt is pasted as is; it assumes `CLAUDE.md` and `docs/PRD.md` are loaded.

@@ -6,7 +6,9 @@ annotated PDFs, BCF topics), it produces a pre-filled response sheet, with sourc
 specification and a flag on requests that fall outside the contract. A human validates every line.
 
 - Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
-- Steps, model to use and launch prompts: [docs/PLAN.md](docs/PLAN.md)
+- Steps, model to use and launch prompts: [docs/PLAN-v1.md](docs/PLAN-v1.md), the current plan;
+  [docs/PLAN.md](docs/PLAN.md) is v0, delivered and measured in
+  [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md)
 - Long-term vision, in French, **not to be implemented**, ignored by git until the maintainer
   decides to publish it: `docs/reference/rapport-architecture-v0.3.md`
 
@@ -41,14 +43,19 @@ specification and a flag on requests that fall outside the contract. A human val
 - The licence is not chosen yet (maintainer decision, step 0 of the plan). Do not add a `LICENSE`
   file or licence headers on your own.
 
-## v0 scope — what is excluded
+## Scope — what is excluded
 
 Build nothing from this list, even if the reference report describes it or a task seems to call
 for it. If a step appears to require it, stop and ask.
 
+v1 adds exactly what `docs/PLAN-v1.md` describes: revision chains, remark threads, reply sheets,
+and the text around an annotation on a PDF drawing, read by a local OCR. Nothing else of a
+drawing is read.
+
 Lean 4, Rust, Qdrant, Keycloak, Tauri, Temporal, Docling-Graph, autonomous agents, reading
 DWG/Revit/IFC drawings and models (BCF topics are imported, the IFC model they point to is not
-read), OCR of scans, checker/approver workflow, multiple roles, management
+read), OCR of scanned specifications, any OCR or vision service outside the user's machine,
+calculation checks, checker/approver workflow, multiple roles, management
 dashboard, bitemporal history, ABAC, multi-tenancy, document-management connectors, Cloudflare
 deployment.
 
@@ -93,6 +100,9 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
 - `corpus/` holds client documents under a non-disclosure agreement. It is ignored by git. Never
   commit it, never copy an excerpt into a test, a fixture, a commit message or an issue. Test
   fixtures are fabricated documents in `tests/fixtures/`.
+- The real sample may be imported through the tool and measured with `pnpm measure`. Only counts,
+  ratios and durations leave the tool: never a file name, a remark, a passage or a drawing
+  excerpt, neither in the repository nor in the conversation.
 - No content is sent to any external service other than the configured LLM provider.
 - No telemetry or analytics in v0.
 
