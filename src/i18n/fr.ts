@@ -346,6 +346,22 @@ export const fr: Messages = {
       notValidated: "Non validée",
     },
   },
+  dashboard: {
+    open: "Tableau de bord",
+    title: "Tableau de bord",
+    intro:
+      "Des décomptes seulement, chacun ouvrant la liste qu'il compte. Un chiffre décrit des lignes de ce projet ; il ne dit rien du projet dans son ensemble.",
+    forbidden: "Vos rôles dans ce projet ne comprennent pas la lecture du tableau de bord.",
+    list: "Éléments comptés",
+    notAssessed: "Non qualifiée",
+    checks: "Vérifications",
+    metrics: {
+      remarks_by_signal: "Remarques par signal contractuel",
+      checks_by_state: "Vérifications par état et assurance",
+      revisions_by_stage: "Révisions par étape du circuit",
+      to_revalidate: "Éléments à revalider",
+    },
+  },
   workflow: {
     title: "Soumission et décisions",
     revision: "Révision",
