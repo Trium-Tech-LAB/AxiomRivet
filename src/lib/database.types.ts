@@ -273,14 +273,14 @@ isOneToOne: false
                   ]
                 },"requirement_scan": {
                   Row: {
-                    "created_at": string,"fragment_id": string,"model": string,"project_id": string,"prompt_version": string
+                    "created_at": string,"fragment_id": string,"model": string,"outcome": string,"project_id": string,"prompt_version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"fragment_id": string,"model": string,"project_id": string,"prompt_version": string
+                    "created_at"?: string,"fragment_id": string,"model": string,"outcome"?: string,"project_id": string,"prompt_version": string
                   }
                   Update: {
-                    "created_at"?: string,"fragment_id"?: string,"model"?: string,"project_id"?: string,"prompt_version"?: string
+                    "created_at"?: string,"fragment_id"?: string,"model"?: string,"outcome"?: string,"project_id"?: string,"prompt_version"?: string
                   }
                   Relationships: [
                     {
@@ -299,17 +299,23 @@ isOneToOne: false
                   ]
                 },"requirement_version": {
                   Row: {
-                    "author_id": string,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"unit": string | null,"version": number | null
+                    "author_id": string,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"fragment_id": string,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"unit": string | null,"version": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"comparator"?: Database["public"]['Enums']["comparator"] | null,"created_at"?: string,"id"?: string,"model"?: string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version"?: string | null,"quantity_kind"?: Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id"?: string | null,"seq"?: never,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold"?: string | null,"unit"?: string | null,"version"?: number | null
+                    "author_id": string,"comparator"?: Database["public"]['Enums']["comparator"] | null,"created_at"?: string,"fragment_id": string,"id"?: string,"model"?: string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version"?: string | null,"quantity_kind"?: Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id"?: string | null,"seq"?: never,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold"?: string | null,"unit"?: string | null,"version"?: number | null
                   }
                   Update: {
-                    "author_id"?: string,"comparator"?: Database["public"]['Enums']["comparator"] | null,"created_at"?: string,"id"?: string,"model"?: string | null,"origin"?: Database["public"]['Enums']["assessment_origin"],"passage"?: string,"project_id"?: string,"prompt_version"?: string | null,"quantity_kind"?: Database["public"]['Enums']["quantity_kind"] | null,"requirement_id"?: string,"revises_id"?: string | null,"seq"?: never,"status"?: Database["public"]['Enums']["requirement_status"],"text"?: string,"threshold"?: string | null,"unit"?: string | null,"version"?: number | null
+                    "author_id"?: string,"comparator"?: Database["public"]['Enums']["comparator"] | null,"created_at"?: string,"fragment_id"?: string,"id"?: string,"model"?: string | null,"origin"?: Database["public"]['Enums']["assessment_origin"],"passage"?: string,"project_id"?: string,"prompt_version"?: string | null,"quantity_kind"?: Database["public"]['Enums']["quantity_kind"] | null,"requirement_id"?: string,"revises_id"?: string | null,"seq"?: never,"status"?: Database["public"]['Enums']["requirement_status"],"text"?: string,"threshold"?: string | null,"unit"?: string | null,"version"?: number | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "requirement_version_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "requirement_version_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -482,11 +488,17 @@ isOneToOne: false
                   ]
                 },"current_requirement": {
                   Row: {
-                    "author_id": string,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"unit": string | null,"version": number | null
+                    "author_id": string,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"fragment_id": string,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"unit": string | null,"version": number | null
                   }
                   ComputedFields: never
                   Relationships: [
                     {
+      foreignKeyName: "requirement_version_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "requirement_version_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -520,11 +532,17 @@ isOneToOne: false
                   ]
                 },"requirement_decision": {
                   Row: {
-                    "author_id": string,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"unit": string | null,"version": number | null
+                    "author_id": string,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"fragment_id": string,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"unit": string | null,"version": number | null
                   }
                   ComputedFields: never
                   Relationships: [
                     {
+      foreignKeyName: "requirement_version_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "requirement_version_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -563,7 +581,7 @@ isOneToOne: false
 { Args: { "p_document_code": string,"p_document_id": string,"p_returned_on"?: string,"p_review_code"?: string,"p_revision": string }; Returns: string
                            },
 "decide_requirement":
-{ Args: { "p_comparator"?: Database["public"]['Enums']["comparator"],"p_passage": string,"p_quantity_kind"?: Database["public"]['Enums']["quantity_kind"],"p_revises_id": string,"p_status": Database["public"]['Enums']["requirement_status"],"p_text": string,"p_threshold"?: string,"p_unit"?: string }; Returns: string
+{ Args: { "p_comparator"?: Database["public"]['Enums']["comparator"],"p_fragment_id"?: string,"p_passage": string,"p_quantity_kind"?: Database["public"]['Enums']["quantity_kind"],"p_revises_id": string,"p_status": Database["public"]['Enums']["requirement_status"],"p_text": string,"p_threshold"?: string,"p_unit"?: string }; Returns: string
                            },
 "import_comments":
 { Args: { "p_comments": Json,"p_file_name": string,"p_project_id": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string,"p_type": Database["public"]['Enums']["document_type"] }; Returns: string
@@ -578,7 +596,7 @@ isOneToOne: false
 { Args: { "p_file_name": string,"p_fragments": Json,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
                            },
 "mark_fragment_examined":
-{ Args: { "p_fragment_id": string,"p_model": string,"p_prompt_version": string }; Returns: undefined
+{ Args: { "p_fragment_id": string,"p_model": string,"p_outcome": string,"p_prompt_version": string }; Returns: undefined
                            },
 "owns_project":
 { Args: { "p_project_id": string }; Returns: boolean
