@@ -137,6 +137,44 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"check_revalidation": {
+                  Row: {
+                    "cause": string,"cause_id": string,"check_id": string,"created_at": string,"id": string,"project_id": string,"reason": string,"result_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cause": string,"cause_id": string,"check_id": string,"created_at"?: string,"id"?: string,"project_id": string,"reason": string,"result_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "cause"?: string,"cause_id"?: string,"check_id"?: string,"created_at"?: string,"id"?: string,"project_id"?: string,"reason"?: string,"result_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "check_revalidation_check_id_project_id_fkey"
+      columns: ["check_id","project_id"]
+isOneToOne: false
+      referencedRelation: "rule_check"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "check_revalidation_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "check_revalidation_result_id_project_id_fkey"
+      columns: ["result_id","project_id"]
+isOneToOne: false
+      referencedRelation: "check_result"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "check_revalidation_result_id_project_id_fkey"
+      columns: ["result_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_check_result"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 },"citation": {
                   Row: {
                     "assessment_id": string,"fragment_id": string,"ordinal": number,"passage": string,"project_id": string
@@ -927,11 +965,21 @@ isOneToOne: false
 "blocking_results":
 { Args: { "p_revision_id": string }; Returns: string[]
                            },
+"change_impact":
+{ Args: { "p_requirement_id": string }; Returns: {
+              "detail": string,"id": string,"kind": string,"label": string
+            }[]
+                           },
 "check_revision":
 { Args: { "p_action": string,"p_content_digest": string,"p_reason": string,"p_revision_id": string }; Returns: undefined
                            },
 "check_snapshot":
 { Args: { "p_check_id": string }; Returns: Json
+                           },
+"checks_as_of":
+{ Args: { "p_as_of"?: string,"p_project_id": string }; Returns: {
+              "assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"deliverable_id": string,"object_label": string,"requirement_version_id": string,"result_at": string,"result_id": string,"revalidation_reason": string,"rule": Database["public"]['Enums']["check_rule"],"state": string,"unit": string,"value_decimal": string,"value_den": string,"value_num": string
+            }[]
                            },
 "create_check":
 { Args: { "p_deliverable_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
@@ -947,6 +995,11 @@ isOneToOne: false
                            },
 "decide_requirement":
 { Args: { "p_comparator"?: Database["public"]['Enums']["comparator"],"p_fragment_id"?: string,"p_passage": string,"p_quantity_kind"?: Database["public"]['Enums']["quantity_kind"],"p_revises_id": string,"p_status": Database["public"]['Enums']["requirement_status"],"p_text": string,"p_threshold"?: string,"p_unit"?: string }; Returns: string
+                           },
+"decisions_as_of":
+{ Args: { "p_as_of"?: string,"p_project_id": string }; Returns: {
+              "action": string,"author_id": string,"content_digest": string,"decided_at": string,"deliverable_id": string,"label": string,"revision_id": string,"stage": Database["public"]['Enums']["workflow_stage"]
+            }[]
                            },
 "deliverable_content":
 { Args: { "p_deliverable_id": string }; Returns: Json
@@ -1013,6 +1066,34 @@ isOneToOne: false
 "require_role":
 { Args: { "p_project_id": string,"p_roles": (Database["public"]['Enums']["project_role"])[] }; Returns: undefined
                            },
+"requirements_as_of":
+{ Args: { "p_as_of"?: string,"p_project_id": string }; Returns: {
+              "author_id": string,
+"comparator": Database["public"]['Enums']["comparator"] | null,
+"created_at": string,
+"fragment_id": string,
+"id": string,
+"model": string | null,
+"origin": Database["public"]['Enums']["assessment_origin"],
+"passage": string,
+"project_id": string,
+"prompt_version": string | null,
+"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,
+"requirement_id": string,
+"revises_id": string | null,
+"seq": number,
+"status": Database["public"]['Enums']["requirement_status"],
+"text": string,
+"threshold": string | null,
+"unit": string | null,
+"version": number | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "requirement_version"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "revoke_role":
 { Args: { "p_project_id": string,"p_role": Database["public"]['Enums']["project_role"],"p_user_id": string }; Returns: undefined
                            },
