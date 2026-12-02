@@ -238,3 +238,26 @@ export const decideNotApplicable = createServerFn({ method: "POST" })
       ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
+
+/** Checks and decisions of a project as they stood at a date, and the impact of each requirement. */
+export const readAsOf = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const at = data.asOf ?? new Date().toISOString();
+    const [checks, decisions, requirementIds] = await Promise.all([
+      supabase.rpc("checks_as_of", { p_project_id: data.projectId, p_as_of: at }),
+      supabase.rpc("decisions_as_of", { p_project_id: data.projectId, p_as_of: at }),
+      supabase.from("rule_check").select("requirement_id").eq("project_id", data.projectId),
+    ]);
+    for (const r of [checks, decisions, requirementIds])
+      if (r.error) throw new Error(r.error.message);
+    const impacts = await Promise.all(
+      [...new Set((requirementIds.data ?? []).map((r) => r.requirement_id))].map(async (id) => {
+        const impact = await supabase.rpc("change_impact", { p_requirement_id: id });
+        if (impact.error) throw new Error(impact.error.message);
+        return { requirementId: id, items: impact.data ?? [] };
+      }),
+    );
+    return { at, checks: checks.data ?? [], decisions: decisions.data ?? [], impacts };
+  });
