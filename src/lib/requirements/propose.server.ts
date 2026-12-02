@@ -29,7 +29,8 @@ export function thresholdWritten(passage: string, threshold: string, unit: strin
   const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const folded = passage.normalize("NFKC").toLowerCase();
   return new RegExp(
-    `(?<![\\d.,])${escapeRegExp(threshold)}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}])`,
+    // Not the tail of a grouped number ("1 500"), nor a unit that goes on ("m" of "m/s").
+    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold)}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
     "u",
   ).test(folded);
 }

@@ -109,7 +109,7 @@ export function WorkflowPanel({
                   {c.assurance && ` (${t(`checks.assurance.${c.assurance}`)})`}
                   {c.state === "not_applicable" &&
                     c.computedState &&
-                    ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}`}
+                    ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}${c.computedAssurance ? ` (${t(`checks.assurance.${c.computedAssurance}`)})` : ""}`}
                   {c.derogation && ` — ${t("workflow.derogation")}: ${c.derogation}`}
                 </li>
               ))}
