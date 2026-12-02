@@ -69,6 +69,10 @@ selects a deterministic stand-in; its proposals measure the pipeline, they are n
 `pnpm e2e` sets it for the server it starts. Only the comment and the candidate specification
 fragments are sent to the provider.
 
+Each assessment calls the model once. `ASSESSMENT_RUNS` (1 to 5) calls it that many times and keeps
+an axis only when every run agrees; it multiplies the cost and, on the measured sample, left fewer
+comments determined (see `docs/MEASUREMENT-v1.md`).
+
 The interface is available in English and French. Source documents are French in this version.
 
 ## Status

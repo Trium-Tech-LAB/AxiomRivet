@@ -208,3 +208,8 @@ passes in parentheses.
   runs. The samples are small: only differences of about 20 points are visible, and the drawings
   figures rest on a handful of comments.
 - Nothing here says whether a proposal is right: practitioner judgment is still pending.
+
+### Decision
+
+On these figures the maintainer set the default back to one run (`ASSESSMENT_RUNS=1`). The vote
+stays available by setting `ASSESSMENT_RUNS` to 2 to 5; `pnpm measure` plans its calls from it.
