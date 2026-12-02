@@ -2,6 +2,7 @@
 // evals/README.md. Usage:
 //   pnpm measure <project id> [--rows current|legacy|<run id>]
 //   pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]
+//   pnpm measure <project id> --ocr-gate   (step 15 gate: local rendering and OCR, no model call)
 // Only counts, ratios and durations are printed: never a file name, a comment, a passage, an e-mail.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -23,6 +24,7 @@ import {
   type RunRatio,
   sampleFrame,
 } from "./lib/measure.ts";
+import { formatGate, ocrGate } from "./lib/ocr-gate.ts";
 import { assertLocalStack, MeasureInputError, ownerSession } from "./lib/owner-session.ts";
 import type { Rate } from "./lib/score.ts";
 import { wilson } from "./lib/wilson.ts";
@@ -178,22 +180,28 @@ function parse(argv: string[]) {
         sample: { type: "string" },
         seed: { type: "string" },
         "max-calls": { type: "string" },
+        "ocr-gate": { type: "boolean" },
       },
     });
   } catch (error) {
     throw new MeasureInputError(`usage: ${(error as { code?: string }).code ?? "bad arguments"}`);
   }
   const { values, positionals } = parsed as {
-    values: Record<string, string | undefined>;
+    values: Record<string, string | boolean | undefined>;
     positionals: string[];
   };
   const projectId = positionals[0] ?? "";
   if (positionals.length !== 1 || !UUID.test(projectId))
     throw new MeasureInputError("usage: pnpm measure <project id> [options]");
-  const repeat = integer("repeat", values.repeat, 1, MAX_REPEAT);
-  const sample = integer("sample", values.sample, 1);
-  const seed = integer("seed", values.seed, Number.MIN_SAFE_INTEGER);
-  const maxCalls = integer("max-calls", values["max-calls"], 0);
+  const text = (key: string) =>
+    typeof values[key] === "string" ? (values[key] as string) : undefined;
+  const repeat = integer("repeat", text("repeat"), 1, MAX_REPEAT);
+  const sample = integer("sample", text("sample"), 1);
+  const seed = integer("seed", text("seed"), Number.MIN_SAFE_INTEGER);
+  const maxCalls = integer("max-calls", text("max-calls"), 0);
+  const ocrGate = values["ocr-gate"] === true;
+  if (ocrGate && (repeat !== undefined || values.rows !== undefined))
+    throw new MeasureInputError("--ocr-gate is a report of its own: no --rows, no --repeat");
   if (repeat === undefined) {
     if (sample !== undefined || seed !== undefined || maxCalls !== undefined)
       throw new MeasureInputError("--sample, --seed and --max-calls need --repeat");
@@ -201,7 +209,7 @@ function parse(argv: string[]) {
     throw new MeasureInputError("--rows cannot be used with --repeat");
   if (sample !== undefined && seed === undefined)
     throw new MeasureInputError("--sample needs --seed");
-  return { projectId, rows: values.rows ?? "current", repeat, sample, seed, maxCalls };
+  return { projectId, rows: text("rows") ?? "current", repeat, sample, seed, maxCalls, ocrGate };
 }
 
 /** A message that can only hold what the tool wrote itself: never a database or model message. */
@@ -330,6 +338,11 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     const args = parse(argv);
     assertLocalStack();
     const db = await (deps.session ?? ownerSession)(args.projectId);
+    if (args.ocrGate) {
+      // No model call: the drawings are rendered and read on this machine.
+      for (const line of formatGate(await ocrGate(db, args.projectId))) io.out(line);
+      return 0;
+    }
     if (args.repeat !== undefined) return await runMode(db, args, deps, io, env);
     const data = await collect(db, args.projectId, args.rows);
     for (const line of formatReport(figures(data, prices(env)), "calls: none made (report only)"))
