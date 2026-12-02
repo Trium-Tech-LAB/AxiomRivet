@@ -8,7 +8,6 @@ import {
   calloutFor,
   calloutLines,
   ocr,
-  openPdf,
   renderZone,
   usableWords,
   zoneOf,
@@ -24,8 +23,12 @@ export const GATE_THRESHOLD = 0.5;
 export type GateFigures = {
   callouts: number;
   read: number;
+  /** Documents holding at least one callout: zones cluster by sheet. */
+  documents: number;
   fromCallout: number;
   fromRectangle: number;
+  readFromCallout: number;
+  readFromRectangle: number;
   renderFailed: number;
   ocrFailed: number;
   medianWords: number;
@@ -53,8 +56,11 @@ export async function ocrGate(
   const figures: GateFigures = {
     callouts: 0,
     read: 0,
+    documents: 0,
     fromCallout: 0,
     fromRectangle: 0,
+    readFromCallout: 0,
+    readFromRectangle: 0,
     renderFailed: 0,
     ocrFailed: 0,
     medianWords: 0,
@@ -81,24 +87,22 @@ export async function ocrGate(
       figures.renderFailed += pinned.length;
       continue;
     }
+    figures.documents++;
     const bytes = new Uint8Array(await file.data.arrayBuffer());
     const lines = await calloutLines(bytes);
-    let pdf: Awaited<ReturnType<typeof openPdf>>;
-    try {
-      pdf = await openPdf(bytes);
-    } catch {
-      figures.renderFailed += pinned.length;
-      continue;
-    }
     for (const anchor of pinned) {
       const page = anchor.page as number;
       const rect = anchor.rect as number[];
       const zone = zoneOf(rect, calloutFor(lines, page, rect));
+      if (!zone) {
+        figures.renderFailed++;
+        continue;
+      }
       figures[zone.origin === "callout" ? "fromCallout" : "fromRectangle"]++;
       const started = performance.now();
       let png: Uint8Array;
       try {
-        png = await renderZone(pdf, page, zone);
+        png = await renderZone(bytes, page, zone);
       } catch {
         figures.renderFailed++;
         continue;
@@ -112,9 +116,11 @@ export async function ocrGate(
       }
       seconds.push((performance.now() - started) / 1000);
       words.push(count);
-      if (count >= GATE_MIN_WORDS) figures.read++;
+      if (count >= GATE_MIN_WORDS) {
+        figures.read++;
+        figures[zone.origin === "callout" ? "readFromCallout" : "readFromRectangle"]++;
+      }
     }
-    await pdf.cleanup();
   }
   figures.medianWords = median(words);
   figures.medianSeconds = Math.round(median(seconds) * 100) / 100;
@@ -128,8 +134,8 @@ export function formatGate(f: GateFigures): string[] {
   const pct = (x: number) => (x * 100).toFixed(1);
   return [
     `ocr_gate: callouts with at least ${GATE_MIN_WORDS} words above confidence ${CONFIDENCE_FLOOR}: ${f.read}/${f.callouts} ${pct(share)} % [${pct(lo)}–${pct(hi)}]`,
-    `ocr_gate_zones: from callout line ${f.fromCallout}, from rectangle ${f.fromRectangle}, render failed ${f.renderFailed}, ocr failed ${f.ocrFailed}`,
-    `ocr_gate_detail: median usable words per zone ${f.medianWords}, median seconds per zone ${f.medianSeconds}`,
+    `ocr_gate_zones: from callout line ${f.fromCallout} (read ${f.readFromCallout}), from rectangle ${f.fromRectangle} (read ${f.readFromRectangle}), documents ${f.documents}, render failed ${f.renderFailed}, ocr failed ${f.ocrFailed}`,
+    `ocr_gate_detail: median usable words per zone ${f.medianWords}, median seconds per zone ${f.medianSeconds} (download excluded)`,
     `ocr_gate_decision: ${f.callouts > 0 && share >= GATE_THRESHOLD ? "passed" : "stopped"} (threshold ${GATE_THRESHOLD * 100} %)`,
   ];
 }

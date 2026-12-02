@@ -22,14 +22,19 @@ describe("zoneOf", () => {
   });
 
   it("never renders more than the maximum zone, whatever rectangle a hostile PDF declares", () => {
-    const { box } = zoneOf([-1e9, -1e9, 1e9, 1e9], null);
+    const { box } = zoneOf([-1e9, -1e9, 1e9, 1e9], null) ?? { box: [] };
     const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = box;
     expect(x2 - x1).toBeLessThanOrEqual(MAX_ZONE_PT);
     expect(y2 - y1).toBeLessThanOrEqual(MAX_ZONE_PT);
   });
 
   it("ignores a malformed callout line", () => {
-    expect(zoneOf([0, 0, 10, 10], [5]).origin).toBe("rectangle");
+    expect(zoneOf([0, 0, 10, 10], [5])?.origin).toBe("rectangle");
+  });
+
+  it("refuses coordinates that are not finite numbers", () => {
+    expect(zoneOf([0, 0, 1e308 * 10, 10], null)).toBeNull();
+    expect(zoneOf([0, 0, 10, 10], [Number.NaN, 0, 1, 1])).toBeNull();
   });
 });
 
