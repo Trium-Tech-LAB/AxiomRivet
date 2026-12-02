@@ -331,7 +331,7 @@ describe("roles and the three-stage workflow", () => {
     expect(after.state).toBe("violated");
   });
 
-  it("gives the service role no way around the workflow", async () => {
+  it("closes direct writes of the service role on decisions", async () => {
     const { revisionId, digest } = await submitted(t.owner, t.projectId, t.requirementId);
     const service = serviceClient();
     expect(
@@ -350,6 +350,99 @@ describe("roles and the three-stage workflow", () => {
       .from("project_member")
       .insert({ project_id: t.projectId, user_id: t.owner.userId, role: "approver" });
     expect(member.error?.code).toBe(PERMISSION_DENIED);
+  });
+
+  it("refuses a checker who validated a value of the revision (AR002)", async () => {
+    const valuer = await account();
+    const author = await account();
+    const s = await team([
+      [valuer, "checker"],
+      [author, "approver"],
+    ]);
+    const { deliverableId, checkId } = await ductCheck(s.owner.db, s.projectId, s.requirementId);
+    // The checker validates a new value of the section: they now took part in producing it.
+    const entered = ok(
+      await s.owner.db.rpc("enter_check_input", {
+        p_check_id: checkId,
+        p_name: "area",
+        p_value: "0,22",
+        p_unit: "m2",
+        p_source: "manual",
+      }),
+    );
+    ok(await valuer.db.rpc("decide_check_input", { p_revises_id: entered, p_status: "validated" }));
+    await runCheck(s.owner.db, serviceClient(), s.owner.userId, checkId);
+    const revisionId = ok(
+      await s.owner.db.rpc("submit_revision", { p_deliverable_id: deliverableId, p_label: "A" }),
+    );
+    const digest = ok(
+      await s.owner.db.from("revision").select("content_digest").eq("id", revisionId).single(),
+    ).content_digest;
+    expect(
+      (await decide(valuer.db, "check_revision", revisionId, "validate", digest)).error?.code,
+    ).toBe(SEPARATION);
+  });
+
+  it("keeps a violated result blocking under a not_applicable decision (AR004)", async () => {
+    const { checkId, deliverableId } = await ductCheck(
+      t.owner.db,
+      t.projectId,
+      t.requirementId,
+      "0,18",
+    );
+    await runCheck(t.owner.db, serviceClient(), t.owner.userId, checkId);
+    const setter = await account();
+    ok(
+      await t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: setter.email,
+        p_role: "checker",
+      }),
+    );
+    ok(
+      await setter.db.rpc("decide_not_applicable", {
+        p_check_id: checkId,
+        p_reason: "Out of scope",
+      }),
+    );
+    const revisionId = ok(
+      await t.owner.db.rpc("submit_revision", { p_deliverable_id: deliverableId, p_label: "A" }),
+    );
+    const digest = ok(
+      await t.owner.db.from("revision").select("content_digest").eq("id", revisionId).single(),
+    ).content_digest;
+    // The person who set the check aside does not check the revision either.
+    expect(
+      (await decide(setter.db, "check_revision", revisionId, "validate", digest)).error?.code,
+    ).toBe(SEPARATION);
+    done(await decide(checker.db, "check_revision", revisionId, "validate", digest));
+    expect(
+      (await decide(approver.db, "approve_revision", revisionId, "approve", digest)).error?.code,
+    ).toBe(BLOCKING);
+  });
+
+  it("refuses removing the creator's administrator role, and a derogation before approval", async () => {
+    const admin = await account();
+    ok(
+      await t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: admin.email,
+        p_role: "administrator",
+      }),
+    );
+    const removed = await admin.db.rpc("revoke_role", {
+      p_project_id: t.projectId,
+      p_user_id: t.owner.userId,
+      p_role: "administrator",
+    });
+    expect(removed.error?.code).toBe(PERMISSION_DENIED);
+    const { checkId, revisionId } = await submitted(t.owner, t.projectId, t.requirementId, "0,18");
+    const early = await approver.db.rpc("grant_derogation", {
+      p_revision_id: revisionId,
+      p_check_id: checkId,
+      p_reason: "Early",
+    });
+    expect(early.error?.code).toBe(WRONG_STAGE);
   });
 
   it("refuses UPDATE and DELETE of transitions and revisions, for users and the service role", async () => {
