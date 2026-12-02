@@ -662,6 +662,110 @@ export const ANNOTATED_PDF = {
   ],
 } as const;
 
+/** A body line of a section of cctp-numbered.pdf: segment `segment`, line `line`. */
+const specLine = (number: string, segment: number, line: number): string =>
+  CCTP_NUMBERED_SECTIONS.find((s) => s.number === number)?.segments[segment]?.body[line] ?? "";
+
+export interface MeasureRemark {
+  /** Key of the scripted answers of the measurement tests. */
+  id: string;
+  page: number;
+  subtype: "Highlight" | "Text";
+  author: string;
+  contents: string;
+  rect: readonly [number, number, number, number];
+  /** The page text under the annotation; empty for a note in an empty band of the page. */
+  quote: string;
+}
+
+// Rect y ranges below hold exactly one text line of the page: lines are drawn from y = 771.89,
+// 30 pt per heading and 16 pt per body line, so on page 2 the baselines are 725.89, 709.89,
+// 693.89 and 677.89; on page 1 section 2's second line sits at 631.89; on page 3 the first line
+// is at 755.89 and the text stops at about 428, leaving an empty band lower down.
+const MEASURE_REMARKS: readonly MeasureRemark[] = [
+  {
+    id: "T5",
+    page: 1,
+    subtype: "Highlight",
+    author: "JMD",
+    contents: "Les notices constructeur sont-elles opposables à l'entreprise ?",
+    rect: [56, 628, 540, 644],
+    quote: specLine("2", 0, 1),
+  },
+  {
+    id: "T1",
+    page: 2,
+    subtype: "Highlight",
+    author: "AL",
+    contents: "Préciser l'épaisseur de tôle des gaines rectangulaires.",
+    rect: [56, 722, 540, 738],
+    quote: specLine("3.2.1", 0, 0),
+  },
+  {
+    id: "T2",
+    page: 2,
+    subtype: "Highlight",
+    author: "AL",
+    contents: "Confirmer l'entraxe des supports sur les tronçons horizontaux.",
+    rect: [56, 690, 540, 706],
+    quote: specLine("3.2.1", 0, 2),
+  },
+  {
+    id: "T4",
+    page: 2,
+    subtype: "Highlight",
+    author: "CB",
+    contents: "Un déflecteur à chaque changement de direction est-il bien prévu ?",
+    rect: [56, 674, 540, 690],
+    quote: specLine("3.2.1", 0, 3),
+  },
+  {
+    id: "T3",
+    page: 3,
+    subtype: "Highlight",
+    author: "JMD",
+    contents: "Voir l'article 2 : les trappes de visite doivent suivre les notices.",
+    rect: [56, 752, 540, 768],
+    quote: specLine("3.2.1", 1, 0),
+  },
+  {
+    id: "T6",
+    page: 3,
+    subtype: "Text",
+    author: "CB",
+    contents: "?",
+    rect: [60, 300, 80, 320],
+    quote: "",
+  },
+];
+
+/** A highlight without /Contents, on page 2: a source entry that produces no comment. */
+const MEASURE_SKIPPED: PdfAnnotationFixture = {
+  page: 2,
+  subtype: "Highlight",
+  author: "AL",
+  contents: null,
+  rect: [56, 706, 300, 722],
+};
+
+/**
+ * The pages of cctp-numbered.pdf with annotations, as a client's review tool leaves them: it is a
+ * second copy of the specification (a "twin"), so the measurement can pin each remark to a page of
+ * the specification. Comments are T1 to T6; T7 is the skipped highlight.
+ */
+export const CCTP_NUMBERED_ANNOTATED = {
+  file: "cctp-numbered-annotated.pdf",
+  pageCount: CCTP_NUMBERED.pageCount,
+  remarks: MEASURE_REMARKS,
+  annotations: [
+    ...MEASURE_REMARKS.map(({ id: _id, quote: _quote, ...annotation }) => annotation),
+    MEASURE_SKIPPED,
+  ] as readonly PdfAnnotationFixture[],
+  sourceEntries: MEASURE_REMARKS.length + 1,
+  commentCount: MEASURE_REMARKS.length,
+  skipped: [{ page: 2, subtype: "Highlight", reason: "annotation_without_text" as SkipReason }],
+} as const;
+
 export interface BcfCommentFixture {
   guid: string;
   date: string;

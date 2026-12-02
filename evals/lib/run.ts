@@ -77,7 +77,7 @@ function readInput(path: string, what: string): Uint8Array {
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
 /** PostgREST caps a response at 1000 rows by default. */
-async function all<T>(query: (from: number, to: number) => Page<T>): Promise<T[]> {
+export async function all<T>(query: (from: number, to: number) => Page<T>): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await query(from, from + 999);

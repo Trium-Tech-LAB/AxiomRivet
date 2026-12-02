@@ -1,0 +1,348 @@
+// Measurement of the assessment on a real project. See "Measurement on a real project" in
+// evals/README.md. Usage:
+//   pnpm measure <project id> [--rows current|legacy|<run id>]
+//   pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]
+// Only counts, ratios and durations are printed: never a file name, a comment, a passage, an e-mail.
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { assessComment, findCandidates } from "../src/lib/assessment/assess.server.ts";
+import { type AssessmentModel, getAssessmentModel, NoProviderError } from "../src/lib/llm.ts";
+import type { Db } from "../tests/db/helpers.ts";
+import type { AxisAgreement } from "./lib/agreement.ts";
+import {
+  collect,
+  type Figures,
+  type FrameItem,
+  figures,
+  loadFrame,
+  type Prices,
+  type Ratio,
+  type RunRatio,
+  sampleFrame,
+} from "./lib/measure.ts";
+import { assertLocalStack, MeasureInputError, ownerSession } from "./lib/owner-session.ts";
+import type { Rate } from "./lib/score.ts";
+import { wilson } from "./lib/wilson.ts";
+
+const IN_FLIGHT = 4;
+const MAX_REPEAT = 5;
+
+/** Thrown before the call that would exceed --max-calls. */
+class CallCapError extends MeasureInputError {}
+
+export interface Io {
+  out(line: string): void;
+  err(line: string): void;
+}
+export interface Deps {
+  io?: Io;
+  /** The database client of the project's owner; by default a session minted on the local stack. */
+  session?: (projectId: string) => Promise<Db>;
+  /** The model of a run; by default the configured one. */
+  model?: () => AssessmentModel;
+  env?: NodeJS.ProcessEnv;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------------------------------
+
+const pct = (x: number) => (100 * x).toFixed(1);
+const DASH = String.fromCodePoint(0x2013);
+
+function ratio(r: Ratio, ci = true): string {
+  if (r.n === 0) return "0/0";
+  const [lo, hi] = wilson(r.k, r.n);
+  return `${r.k}/${r.n} ${pct(r.k / r.n)} %${ci ? ` [${pct(lo)}${DASH}${pct(hi)}]` : ""}`;
+}
+const perRun = (r: RunRatio) => `${ratio(r)} | per run: ${r.perRun.join(" ")}`;
+const seconds = (ms: number) => (ms / 1000).toFixed(3);
+const counts = (o: Record<string, number[]>) =>
+  Object.entries(o)
+    .map(([key, runs]) => `${key} ${runs[0] ?? 0}`)
+    .join(", ");
+const perRunCounts = (o: Record<string, number[]>) =>
+  Object.entries(o)
+    .map(([key, runs]) => `${key} ${runs.join(" ")}`)
+    .join("; ");
+
+export function formatReport(
+  f: Figures,
+  callsLine: string,
+  seed: string = "not recorded",
+): string[] {
+  const h = f.header;
+  const lines = [
+    `project: ${h.projectId}`,
+    `rows: ${h.rows}`,
+    `model: ${h.models.join(", ") || "none"}`,
+    `prompt_version: ${h.promptVersions.join(", ") || "none"}`,
+    `adapter: ${h.simulated ? "simulated: NOT EVIDENCE" : "provider"}`,
+    `sample: ${h.sample.k} of ${h.sample.of}`,
+    `seed: ${seed}`,
+    `humans_excluded: ${h.humansExcluded}`,
+    callsLine,
+    `reconciliation: entries ${f.reconciliation.entries}, comments ${f.reconciliation.comments}, skipped ${f.reconciliation.skipped}, gap ${f.reconciliation.gap}`,
+    `skipped_by_reason: ${Object.entries(f.skippedByReason)
+      .map(([key, n]) => `${key} ${n}`)
+      .join(", ")}`,
+    `pinned_page: annotated documents paired ${f.pinned.paired.k}/${f.pinned.paired.n}, in scope ${f.pinned.inScope}, excluded_no_page ${f.pinned.excludedNoPage}, excluded_unpaired_document ${f.pinned.excludedUnpairedDocument}`,
+  ];
+  const undefinedProxy = `undefined (${f.pinned.paired.k} of ${f.pinned.paired.n} annotated documents paired, ${f.pinned.excludedNoPage + f.pinned.excludedUnpairedDocument} comments excluded)`;
+  lines.push(
+    `candidates_containing_pinned_page: ${
+      f.candidates
+        ? `census ${ratio(f.candidates.census, false)}${f.candidates.sample ? ` | sample ${ratio(f.candidates.sample)}` : ""}`
+        : undefinedProxy
+    }`,
+    `determined_at_least_one_axis: ${perRun(f.determinedAtLeastOneAxis)}`,
+    `determined_both_axes: ${perRun(f.determinedBothAxes)}`,
+  );
+  const c = f.citationOnPinnedPage;
+  lines.push(
+    `citation_on_pinned_page: ${
+      c
+        ? `comments with one ${perRun(c.commentsWithCitation)}; among citing ${perRun(c.amongCiting)}; citations ${ratio(c.citations, false)}; citing only another document ${c.citingOnlyOtherDocument}`
+        : undefinedProxy
+    }`,
+    `outcome: ${counts(f.outcome)} | per run: ${perRunCounts(f.outcome)}`,
+    `guard_reasons: ${counts(f.guardReasons)} | per run: ${perRunCounts(f.guardReasons)}`,
+  );
+  lines.push(
+    `time_per_call_s: ${
+      f.time
+        ? `median ${seconds(f.time.medianMs)}, p90 ${seconds(f.time.p90Ms)}, n ${f.time.n}, not recorded ${f.time.notRecorded}`
+        : "not recorded"
+    }`,
+    `tokens_per_call: input ${f.tokens.meanInput?.toFixed(1) ?? "n/a"}, output ${f.tokens.meanOutput?.toFixed(1) ?? "n/a"}, n ${f.tokens.n}, calls without usage ${f.tokens.callsWithoutUsage}`,
+    `cost_per_comment: ${
+      f.cost === "noPrice"
+        ? "not reported: no price configured"
+        : f.cost === "noUsage"
+          ? "not reported: no token usage"
+          : `${f.cost.perComment.toFixed(6)} (per call ${f.cost.perCall.toFixed(6)})`
+    }`,
+  );
+  const a = f.agreement;
+  const rate = (r: Rate) => ratio({ k: r.numerator, n: r.denominator });
+  const axes = (r: AxisAgreement) =>
+    `technical_merit ${rate(r.technicalMerit)}, contract_status ${rate(r.contractStatus)}, both ${rate(r.both)}`;
+  lines.push(
+    a
+      ? `agreement: runs ${a.runs}, incomplete ${a.incomplete} | all: ${axes(a.full.all)} | determined: ${axes(a.full.determined)} | runs 1-2 only, all: ${axes(a.firstTwo.all)} | runs 1-2 only, determined: ${axes(a.firstTwo.determined)}`
+      : "agreement: not applicable (fewer than 2 rows per comment)",
+    a
+      ? `stable_and_determined: technical_merit ${ratio({ k: a.stable.technicalMerit, n: a.stable.n })}, contract_status ${ratio({ k: a.stable.contractStatus, n: a.stable.n })}, at least one axis ${ratio({ k: a.stable.either, n: a.stable.n })}, both axes ${ratio({ k: a.stable.both, n: a.stable.n })}`
+      : "stable_and_determined: not applicable (fewer than 2 rows per comment)",
+  );
+  const l = f.legacyOnSample;
+  lines.push(
+    l
+      ? `legacy_on_sample: determined_at_least_one_axis ${l.determinedAtLeastOneAxis}/${l.k}, determined_both_axes ${l.determinedBothAxes}/${l.k}, citing ${l.citing}/${l.k}, citation_on_pinned_page ${l.citationOnPinnedPage.k}/${l.citationOnPinnedPage.n}, same axes as run 1: ${l.sameAxesAsRun1}/${l.k}`
+      : "legacy_on_sample: none",
+  );
+  return lines;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arguments and errors
+// ---------------------------------------------------------------------------------------------
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function integer(
+  name: string,
+  value: string | undefined,
+  min: number,
+  max = Number.MAX_SAFE_INTEGER,
+) {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!/^-?\d+$/.test(value) || n < min || n > max)
+    throw new MeasureInputError(`--${name} is not an integer in the accepted range`);
+  return n;
+}
+
+function parse(argv: string[]) {
+  let parsed: ReturnType<typeof parseArgs>;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        rows: { type: "string" },
+        repeat: { type: "string" },
+        sample: { type: "string" },
+        seed: { type: "string" },
+        "max-calls": { type: "string" },
+      },
+    });
+  } catch (error) {
+    throw new MeasureInputError(`usage: ${(error as { code?: string }).code ?? "bad arguments"}`);
+  }
+  const { values, positionals } = parsed as {
+    values: Record<string, string | undefined>;
+    positionals: string[];
+  };
+  const projectId = positionals[0] ?? "";
+  if (positionals.length !== 1 || !UUID.test(projectId))
+    throw new MeasureInputError("usage: pnpm measure <project id> [options]");
+  const repeat = integer("repeat", values.repeat, 1, MAX_REPEAT);
+  const sample = integer("sample", values.sample, 1);
+  const seed = integer("seed", values.seed, Number.MIN_SAFE_INTEGER);
+  const maxCalls = integer("max-calls", values["max-calls"], 0);
+  if (repeat === undefined) {
+    if (sample !== undefined || seed !== undefined || maxCalls !== undefined)
+      throw new MeasureInputError("--sample, --seed and --max-calls need --repeat");
+  } else if (values.rows !== undefined)
+    throw new MeasureInputError("--rows cannot be used with --repeat");
+  if (sample !== undefined && seed === undefined)
+    throw new MeasureInputError("--sample needs --seed");
+  return { projectId, rows: values.rows ?? "current", repeat, sample, seed, maxCalls };
+}
+
+/** A message that can only hold what the tool wrote itself: never a database or model message. */
+function explain(error: unknown): string {
+  if (error instanceof MeasureInputError) return error.message;
+  const code = (error as { code?: unknown } | null)?.code;
+  const name = error instanceof Error ? error.constructor.name : typeof error;
+  return `unexpected error: ${name}${typeof code === "string" || typeof code === "number" ? ` (code ${code})` : ""}`;
+}
+
+function prices(env: NodeJS.ProcessEnv): Prices {
+  const price = (value: string | undefined) => {
+    const n = value === undefined || value.trim() === "" ? Number.NaN : Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  return {
+    input: price(env.LLM_PRICE_INPUT_PER_MTOK),
+    output: price(env.LLM_PRICE_OUTPUT_PER_MTOK),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Run mode
+// ---------------------------------------------------------------------------------------------
+
+/** Counts the invocations of the model and refuses the one that would exceed the cap. */
+function counting(model: AssessmentModel, cap: number) {
+  const state = { made: 0 };
+  const counted: AssessmentModel = {
+    model: model.model,
+    assess: (...args) => {
+      if (state.made >= cap) throw new CallCapError("call cap reached");
+      state.made++;
+      return model.assess(...args);
+    },
+  };
+  return { state, model: counted };
+}
+
+/** Runs `task` on every item, at most `size` at a time; stops dispatching at the first failure. */
+async function pool<T>(items: T[], size: number, task: (item: T) => Promise<unknown>) {
+  let next = 0;
+  let failure: { error: unknown } | null = null;
+  const worker = async () => {
+    while (!failure) {
+      const item = items[next++];
+      if (item === undefined) return;
+      try {
+        await task(item);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  if (failure) throw (failure as { error: unknown }).error;
+}
+
+async function runMode(
+  db: Db,
+  args: ReturnType<typeof parse>,
+  deps: Deps,
+  io: Io,
+  env: NodeJS.ProcessEnv,
+): Promise<number> {
+  const { projectId, repeat = 1, sample, seed, maxCalls } = args;
+  const { frame, humans } = await loadFrame(db, projectId);
+  const sampled: FrameItem[] = sample === undefined ? frame : sampleFrame(frame, sample, seed ?? 0);
+  // The plan: one call per pass for each sampled comment with something to read.
+  let withCandidate = 0;
+  for (const item of sampled)
+    if ((await findCandidates(db, projectId, item.text, item.quote)).length > 0) withCandidate++;
+  const planned = repeat * withCandidate;
+  io.out(
+    `plan: frame ${frame.length}, humans excluded ${humans}, sample ${sampled.length}, seed ${seed ?? "none"}, passes ${repeat}, comments with a candidate ${withCandidate}`,
+  );
+  const calls = (made: number) => `calls: planned ${planned}, made ${made}`;
+  if (maxCalls === undefined) {
+    io.out(calls(0));
+    io.out("dry run, no call made");
+    return 0;
+  }
+  if (planned > maxCalls) {
+    io.out(calls(0));
+    io.err(`planned calls ${planned} exceed --max-calls ${maxCalls}: nothing was run`);
+    return 2;
+  }
+
+  let model: AssessmentModel;
+  try {
+    model = (deps.model ?? getAssessmentModel)();
+  } catch (error) {
+    throw error instanceof NoProviderError ? new MeasureInputError(error.message) : error;
+  }
+  const counter = counting(model, maxCalls);
+  const runId = randomUUID();
+  let reported = false;
+  try {
+    for (let pass = 0; pass < repeat; pass++)
+      await pool(sampled, IN_FLIGHT, (item) =>
+        assessComment(db, counter.model, item.id, { runId }),
+      );
+    io.out(`run: ${runId}`);
+    const data = await collect(db, projectId, runId);
+    reported = true;
+    for (const line of formatReport(
+      figures(data, prices(env)),
+      calls(counter.state.made),
+      String(seed ?? "none"),
+    ))
+      io.out(line);
+    return 0;
+  } finally {
+    if (!reported) io.out(calls(counter.state.made));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entry
+// ---------------------------------------------------------------------------------------------
+
+export async function main(argv: string[], deps: Deps = {}): Promise<number> {
+  const io = deps.io ?? { out: (line) => console.log(line), err: (line) => console.error(line) };
+  const env = deps.env ?? process.env;
+  try {
+    const args = parse(argv);
+    assertLocalStack();
+    const db = await (deps.session ?? ownerSession)(args.projectId);
+    if (args.repeat !== undefined) return await runMode(db, args, deps, io, env);
+    const data = await collect(db, args.projectId, args.rows);
+    for (const line of formatReport(figures(data, prices(env)), "calls: none made (report only)"))
+      io.out(line);
+    return 0;
+  } catch (error) {
+    io.err(`cannot measure: ${explain(error)}`);
+    return 2;
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  // The prices may live in .env.local, like the provider key (src/lib/llm.ts).
+  if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+  process.exit(await main(process.argv.slice(2)));
+}
