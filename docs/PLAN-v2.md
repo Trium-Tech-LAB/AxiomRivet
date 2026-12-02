@@ -1,0 +1,195 @@
+# Development plan v2 — checked rules, roles and audit
+
+v1 (steps 10 to 16 of [PLAN-v1.md](PLAN-v1.md)) is delivered and measured in
+[MEASUREMENT-v1.md](MEASUREMENT-v1.md). On maintainer decision, v2 builds the vertical slice of
+the reference report (its phase P1): requirements, a deterministic rule engine in Rust, a formal
+check in Lean 4, the checker and approver workflow, change impact, audit trail and dashboard.
+
+What v2 is, and is not:
+
+- It is one end-to-end case on fabricated documents, with every right and every proof testable.
+  It is not the phases P2 to P4 of the report: those need a blind corpus, practitioners and an
+  independent security review, which no development session can supply.
+- The model's reading is still unreliable ([MEASUREMENT-v1.md](MEASUREMENT-v1.md): a determined
+  and stable axis on 8 of 40 remarks). So **no check ever runs on a value or a requirement a human
+  has not validated**. The engine and the proof make the arithmetic certain, not the reading.
+- Lean proves an inequality between validated numbers. Exact rational arithmetic gives the same
+  answer; what Lean adds is an independent second computation and a stored, replayable proof.
+
+## Deviations from the reference report
+
+| Report | v2 | Why |
+|---|---|---|
+| Rust back end (Axum, SQLx) | Rust rule engine only, a local command called by the server | The TypeScript and Supabase application works and is tested; rewriting it proves nothing |
+| Keycloak, RBAC and ABAC | Supabase Auth, roles and project membership enforced in the database | One machine, a handful of accounts |
+| Qdrant, hybrid search | Postgres full-text search | No measured recall problem that vectors would fix |
+| Bitemporal history | Insert-only rows read "as of" a date | Transaction time is enough to reconstitute a decision |
+| Tauri, Temporal, Docling-Graph, connectors | Not built | Still in the exclusion list of `CLAUDE.md` |
+
+## Steps
+
+| # | Step | Models | Depends on |
+|---|---|---|---|
+| 20 | Requirements register | Opus, then `expert` review | — |
+| 21 | Rule engine in Rust | Opus, `implementer` for tests | — |
+| 22 | Formal check in Lean 4 | Opus, then `expert` review | 21 |
+| 23 | Checks: validated values, results, assurance | Opus, `implementer` for E2E | 20, 22 |
+| 24 | Roles and the three-stage workflow | Opus, then `expert` review | 23 |
+| 25 | Change impact and "as of" reading | Opus | 23 |
+| 26 | Audit trail and dashboard | Opus, `implementer` | 24, 25 |
+| 27 | End-to-end demonstrator | Opus, `verifier` | 26 |
+
+---
+
+## 20 — Requirements register · Opus, `expert` review
+
+```text
+A `requirement` is a statement of the specification a human has validated. The model may propose
+one from a fragment (one bounded call, same adapter and guards as the assessment): text, exact
+citation, and when it is quantified a quantity kind, a comparator, a threshold and its unit as
+written. A human validates, corrects or rejects each proposal; only a validated requirement can
+be used by a check. Requirements are versioned by inserted rows; a new version never rewrites the
+old one. Screen: fragments on the left, proposed requirements on the right, keyboard decisions,
+counts of proposed, validated and rejected. Ask the `expert` subagent to review the schema and
+the policies before merge.
+```
+
+**Done when**: on the fabricated specification, the expected quantified requirements can be
+validated; a requirement whose citation is not an exact substring is refused; an unvalidated
+requirement cannot be referenced by a check (database test).
+
+## 21 — Rule engine in Rust · Opus, tests by `implementer`
+
+```text
+Create the crate `engine/`: a command reading one JSON request on stdin and writing one JSON
+result on stdout. No network, no file access beyond stdin and stdout. Exact rational arithmetic,
+no floating point in a comparison; quantities carry a unit and a dimension, conversions are
+explicit, a dimension mismatch is an error. A rule has a stable identifier, a version, typed
+inputs, preconditions and a method. First rules, nothing more:
+1. `duct_air_velocity_max`: v = Q / S against a maximum velocity.
+2. `pipe_water_velocity_max`: v = Q / (pi d^2 / 4) against a maximum, pi bounded by rationals and
+   the bound stated in the result.
+3. `threshold`: a validated value against a required bound of the same dimension.
+The result carries the state (`satisfied`, `violated`, `not_verifiable` with its reason), the
+computed value as a rational and as a rounded decimal, the rule version, and for the rules that
+support it a certificate: the integers of the cross-multiplied inequality.
+The server calls the command as a child process with a time limit; rules are compiled in, never
+loaded from a document or a model. Add `pnpm engine:test` (cargo test) and call it from
+`pnpm test`. Property tests on conversions and on the boundary (equal to the threshold).
+```
+
+**Done when**: `cargo test` passes; the example of the report (2 000 m3/h, 0.20 m2, maximum
+3 m/s) gives `satisfied` with value 25/9; the same flow with 0.18 m2 gives `violated`; mixed
+units and a missing input give `not_verifiable`.
+
+## 22 — Formal check in Lean 4 · Opus, `expert` review
+
+```text
+Create `lean/`: a Lake project with a pinned toolchain file, no mathlib unless a statement
+cannot be written without it (say why). For each supported rule, one hand-written theorem
+template over natural numbers: the cross-multiplied inequality the engine certifies. The checker
+writes the certificate integers into a generated data file and runs Lean on the controlled
+template; no Lean text ever comes from a model or a document. A check is `proved` only if Lean
+exits 0, the file holds no `sorry` or `admit`, and the axioms printed for the theorem are within
+an explicit allow-list. Run it with no network, no secret in its environment, and limits on time
+and memory; a failure, a timeout or a missing toolchain is `proof_unavailable`, never a result
+on the requirement. Store statement, inputs, certificate, toolchain version, output and digests.
+Differential test: on seeded random inputs, engine and Lean agree, including at the boundary.
+If `lean` is missing, install elan with Homebrew and say so; if that fails, stop.
+Ask the `expert` subagent for an adversarial review of the chain: certificate that does not match
+the stored values, tampered template, injected text in an input, resource exhaustion.
+```
+
+**Done when**: the two worked examples are `proved` and `refuted` by Lean; a certificate altered
+by one unit is rejected; a `sorry` planted in a copy of the template is detected; the review is
+handled point by point.
+
+## 23 — Checks · Opus, E2E by `implementer`
+
+```text
+A `check` binds one validated requirement, one rule and its input values. Each value has a
+source: a cited passage of a document (exact substring, same rule as invariant 2), a drawing
+zone, or a manual entry with its author; the model may propose values from technical notes, a
+human validates each one. Running a check freezes a snapshot (digests of the requirement version
+and of the values), calls the engine, then the Lean checker when the rule supports it, and
+inserts a result row. States: `satisfied`, `violated`, `not_verifiable`, `not_checked`,
+`not_applicable` (a reasoned human decision). Assurance level shown next to every result:
+`calculation` or `formal_proof`. A result speaks of one requirement and one object only; no
+screen and no export aggregates results into a statement on a document or a project, and a
+required proof that is unavailable never shows `satisfied`.
+Screen: the requirement and its citation, the values with their sources, the computation, the
+result and its assurance. Export: one sheet of checks in the response file.
+```
+
+**Done when**: the E2E journey validate a requirement → validate values → run → read the result
+passes in both languages; a check on an unvalidated value is refused by the database.
+
+## 24 — Roles and workflow · Opus, `expert` review
+
+```text
+Project membership with the seven profiles of the report as role identifiers: change manager,
+producer, checker, approver, compliance officer, management, administrator. Permissions follow
+its indicative matrix, enforced in the database (policies and RPCs), deny by default; the
+interface only hides what the database refuses. Workflow of a submitted revision: automatic
+controls → human checker → final approver, each transition an inserted row with author, reason,
+date and the snapshot digest. The persons who produce, check and approve one revision must be
+three distinct accounts. A revision whose content changes goes back to the start. A blocking
+result (`violated`, or a required check `not_verifiable`) prevents standard approval; an explicit
+derogation is a separate, reasoned, signed row that does not change the result. Management reads
+aggregates and approves nothing. Administrators manage accounts and approve nothing.
+Ask the `expert` subagent for an adversarial review: privilege escalation, one person holding
+two stages, approving a stale snapshot, bypass through the service role.
+```
+
+**Done when**: database tests prove each refusal of the matrix with its error code, the
+separation of persons, and the refusal to approve a stale snapshot; the review is handled.
+
+## 25 — Change impact · Opus
+
+```text
+When a requirement gets a new version or an input value is replaced, every check that used the
+old one is marked `to_revalidate` by an inserted row, with the reason; its earlier result stays
+readable as it was. List the impacted checks, documents and decisions for a given change. Any
+screen of requirements, checks and decisions can be read "as of" a date. The list is a set of
+signals to examine, labelled as possibly incomplete.
+```
+
+**Done when**: the report's example passes as a test: a validated change of a flow turns the
+dependent check to `to_revalidate`, the new run gives its own result, and the state as of the
+earlier approval date is unchanged.
+
+## 26 — Audit trail and dashboard · Opus, `implementer`
+
+```text
+Audit trail: one append-only table of events (who, what, when, on which row, snapshot digest),
+each row carrying the hash of the previous one; a command `pnpm audit:verify` recomputes the
+chain. Written by the database, not by the client. Dashboard for the management profile:
+deterministic counts only, each one opening the list it counts — remarks by signal, checks by
+state and assurance, revisions by workflow stage, items to revalidate. No score, no percentage
+of anything called compliance.
+```
+
+**Done when**: altering one audit row as service role makes `pnpm audit:verify` fail; every
+dashboard figure equals the count of the list it opens (test).
+
+## 27 — End-to-end demonstrator · Opus, `verifier`
+
+```text
+One Playwright scenario on fabricated documents, three accounts: specification imported and a
+requirement validated → revision A submitted → automatic check `violated`, proved → checker
+returns it → revision B → check `satisfied`, proved → checker validates → approver approves →
+client remark imported and assessed → a change of the requirement is validated → the check turns
+`to_revalidate` → the dashboard shows it → the state as of the approval date is still readable →
+the audit chain verifies. Update README.md and the "Commands" section of CLAUDE.md. Write
+docs/MEASUREMENT-v2.md: what is demonstrated on fabricated data, and the list of what is not
+measured on real documents.
+```
+
+**Done when**: the scenario passes; the demonstrator document lists its own limits.
+
+## Human inputs still owed
+
+- Practitioner judgment of the samples and timing of one review cycle (pending since v0).
+- A practitioner validating the three rules, their units, tolerances and limits of use: until
+  then they are illustrations, and the report's 3 m/s is a fictional threshold.
+- Licence, and the licences of the Lean and Rust dependencies, before the first public push.

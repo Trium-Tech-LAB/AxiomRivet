@@ -6,11 +6,12 @@ annotated PDFs, BCF topics), it produces a pre-filled response sheet, with sourc
 specification and a flag on requests that fall outside the contract. A human validates every line.
 
 - Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
-- Steps, model to use and launch prompts: [docs/PLAN-v1.md](docs/PLAN-v1.md), the current plan;
-  [docs/PLAN.md](docs/PLAN.md) is v0, delivered and measured in
-  [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md)
-- Long-term vision, in French, **not to be implemented**, ignored by git until the maintainer
-  decides to publish it: `docs/reference/rapport-architecture-v0.3.md`
+- Steps, model to use and launch prompts: [docs/PLAN-v2.md](docs/PLAN-v2.md), the current plan.
+  [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
+  measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
+  [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md)
+- Long-term vision, in French, ignored by git until the maintainer decides to publish it:
+  `docs/reference/rapport-architecture-v0.3.md`. Build from it only what a plan step names.
 
 ## Language
 
@@ -52,12 +53,16 @@ v1 adds exactly what `docs/PLAN-v1.md` describes: revision chains, remark thread
 and the text around an annotation on a PDF drawing, read by a local OCR. Nothing else of a
 drawing is read.
 
-Lean 4, Rust, Qdrant, Keycloak, Tauri, Temporal, Docling-Graph, autonomous agents, reading
+v2 adds exactly what `docs/PLAN-v2.md` describes: a requirements register, a Rust rule engine
+(`engine/`), a Lean 4 checker (`lean/`), checks on validated values, roles and the three-stage
+workflow, change impact, an audit trail and a dashboard. Its table of deviations from the
+reference report is binding.
+
+A Rust back end, Qdrant, Keycloak, Tauri, Temporal, Docling-Graph, autonomous agents, reading
 DWG/Revit/IFC drawings and models (BCF topics are imported, the IFC model they point to is not
 read), OCR of scanned specifications, any OCR or vision service outside the user's machine,
-calculation checks, checker/approver workflow, multiple roles, management
-dashboard, bitemporal history, ABAC, multi-tenancy, document-management connectors, Cloudflare
-deployment.
+rules other than those a plan step names, rules or Lean text loaded from a document or a model,
+bitemporal history, ABAC, multi-tenancy, document-management connectors, Cloudflare deployment.
 
 ## Stack
 
@@ -73,6 +78,9 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
 - **Deviation 3 — a single LLM adapter** (`src/lib/llm.ts`), bounded calls with structured output
   validated by Zod. No agent framework. Load the `claude-api` skill before writing or changing
   this adapter.
+- **v2 — a Rust rule engine and a Lean 4 checker**, both local commands called by the server as
+  child processes with time and memory limits, no network and no secret in their environment.
+  The application itself stays in TypeScript.
 
 ## Product invariants (non-negotiable)
 
@@ -81,6 +89,11 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
    equivalents in any added locale). They appear in no text the tool itself produces: interface,
    export labels, prompts, proposed replies. Quoted source text (a client comment, a
    specification passage) is exempt.
+   **The one exception is a check result (v2)**: `satisfied` or `violated` may be stated for one
+   validated requirement on one object, when a human validated the requirement and every input
+   value, the rule engine computed it, and the assurance level is shown beside it. The model never
+   produces such a result. Results are never aggregated into a statement on a document, a
+   revision or a project, and the banned words stay banned everywhere.
 2. **Every proposal cites its sources**: identifiers of existing fragments, belonging to the
    project, whose cited passage is an exact substring of the fragment. A proposal whose citation
    fails this check is rejected server-side, never displayed as valid.
@@ -143,5 +156,5 @@ pnpm format       # biome check --write
 ## Definition of done
 
 A step is done when: `pnpm check` and `pnpm test` pass, the "Done when" criteria of the step in
-`docs/PLAN.md` are demonstrated (not assumed), and `pnpm eval` does not regress once step 5 is
+current plan are demonstrated (not assumed), and `pnpm eval` does not regress once step 5 is
 delivered. If a test fails, say so with the output.
