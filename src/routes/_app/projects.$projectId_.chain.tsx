@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { z } from "zod";
 import { ExportButton } from "@/components/ExportButton";
+import { PdfPage } from "@/components/review/PdfPage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,10 +31,21 @@ export const Route = createFileRoute("/_app/projects/$projectId_/chain")({
 type View = ChainView & { urls: Record<string, string | null> };
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
+function Signal({ id }: { id: ViewRemark["threadSignal"] | ViewRemark["replySignal"] }) {
+  const t = useT();
+  if (!id) return null;
+  return (
+    <Badge variant="outline" data-signal={id}>
+      {t(`chains.signals.${id}`)}
+    </Badge>
+  );
+}
+
 function ChainScreen() {
   const t = useT();
   const { projectId } = Route.useParams();
   const view = Route.useLoaderData() as View;
+  const [thread, setThread] = useState<number | null>(null);
   const remarks = new Map(view.returns.flatMap((r) => r.remarks.map((m) => [m.id, m])));
   const revisionOf = new Map(
     view.returns.flatMap((r) => r.remarks.map((m) => [m.id, r.revision] as const)),
@@ -57,8 +69,158 @@ function ChainScreen() {
         <ExportButton projectId={projectId} />
       </div>
 
+      <Tracking view={view} open={setThread} />
+      {thread !== null && view.threads[thread] && (
+        <ThreadDetail view={view} row={view.threads[thread]} close={() => setThread(null)} />
+      )}
       <Links view={view} projectId={projectId} remarks={remarks} revisionOf={revisionOf} />
       <Replies view={view} projectId={projectId} remarks={remarks} />
+    </section>
+  );
+}
+
+function Tracking({ view, open }: { view: View; open: (row: number) => void }) {
+  const t = useT();
+  const rows = useRef<(HTMLTableRowElement | null)[]>([]);
+  const remarks = new Map(view.returns.flatMap((r) => r.remarks.map((m) => [m.id, m])));
+  const move = (index: number) =>
+    rows.current[Math.max(0, Math.min(index, view.threads.length - 1))]?.focus();
+  return (
+    <section aria-labelledby="tracking-title" className="flex flex-col gap-3">
+      <h2 id="tracking-title" className="text-lg font-semibold">
+        {t("chains.tracking.title")}
+      </h2>
+      <p className="max-w-[75ch] text-sm text-muted-foreground">{t("chains.tracking.intro")}</p>
+      <p className="text-xs text-muted-foreground">{t("chains.tracking.keyboard")}</p>
+      <div className="overflow-x-auto rounded-md border">
+        <table className="w-full text-sm" aria-label={t("chains.tracking.table")}>
+          <thead className="border-b bg-muted/40 text-left align-top">
+            <tr>
+              {view.returns.map((r) => (
+                <th key={r.id} scope="col" className="min-w-56 px-3 py-2 font-medium">
+                  <div>{t("chains.revisionHeader", { revision: r.revision })}</div>
+                  <div
+                    className="text-xs font-normal text-muted-foreground"
+                    data-testid="review-code"
+                  >
+                    {r.reviewCode
+                      ? t("chains.reviewCodeLine", { code: r.reviewCode })
+                      : t("chains.noReviewCode")}
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {view.threads.map((row, index) => (
+              <tr
+                key={row.find(Boolean) ?? index}
+                ref={(el) => {
+                  rows.current[index] = el;
+                }}
+                tabIndex={0}
+                aria-label={t("chains.tracking.open")}
+                data-testid="thread-row"
+                className="cursor-pointer border-b align-top last:border-0 hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
+                onClick={() => open(index)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    move(index + 1);
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    move(index - 1);
+                  } else if (event.key === "Enter") {
+                    // Else the same key press lands on the detail's focused close button.
+                    event.preventDefault();
+                    open(index);
+                  }
+                }}
+              >
+                {row.map((id, column) => {
+                  const remark = id ? remarks.get(id) : undefined;
+                  return (
+                    <td key={view.returns[column]?.id} className="px-3 py-2">
+                      {remark ? (
+                        <div className="flex flex-col gap-1.5">
+                          <span className="line-clamp-3">{remark.text}</span>
+                          <span className="flex flex-wrap gap-1">
+                            <Signal id={remark.threadSignal} />
+                            <Signal id={remark.replySignal} />
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">{t("chains.tracking.empty")}</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function ThreadDetail({
+  view,
+  row,
+  close,
+}: {
+  view: View;
+  row: (string | null)[];
+  close: () => void;
+}) {
+  const t = useT();
+  const remarks = new Map(view.returns.flatMap((r) => r.remarks.map((m) => [m.id, m])));
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="flex flex-col gap-4 rounded-md border p-4"
+      data-testid="thread-detail"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={heading} className="text-lg font-semibold">
+          {t("chains.thread.title")}
+        </h2>
+        <Button variant="outline" size="sm" onClick={close} autoFocus>
+          {t("chains.thread.close")}
+        </Button>
+      </div>
+      <p className="max-w-[75ch] text-sm text-muted-foreground">
+        {t("chains.thread.evidenceOnly")}
+      </p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {view.returns.map((ret, column) => {
+          const id = row[column];
+          const remark = id ? remarks.get(id) : undefined;
+          const url = view.urls[ret.documentId];
+          return (
+            <figure key={ret.id} className="flex flex-col gap-2">
+              <figcaption className="text-sm">
+                <span className="font-medium">
+                  {t("chains.thread.atRevision", { revision: ret.revision })}
+                </span>
+                {remark ? (
+                  <span className="mt-1 block">{remark.text}</span>
+                ) : (
+                  <span className="mt-1 block text-muted-foreground">
+                    {t("chains.thread.notInReturn")}
+                  </span>
+                )}
+              </figcaption>
+              {remark && url && remark.page !== null ? (
+                <PdfPage url={url} page={remark.page} rect={remark.rect} />
+              ) : remark ? (
+                <p className="text-sm text-muted-foreground">{t("chains.thread.noPage")}</p>
+              ) : null}
+            </figure>
+          );
+        })}
+      </div>
     </section>
   );
 }

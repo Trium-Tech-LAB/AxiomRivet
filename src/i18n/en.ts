@@ -200,6 +200,24 @@ export const en = {
       replied: "Replied",
       no_reply_found: "No reply found",
     },
+    tracking: {
+      title: "Tracking",
+      intro:
+        "One row per remark thread, one column per revision. The signals report what the returns and the replies show; the judgement on each remark stays yours.",
+      table: "Remark threads by revision",
+      empty: "—",
+      open: "Open the thread",
+      keyboard: "Up and down arrows move between threads, Enter opens one.",
+    },
+    thread: {
+      title: "Thread",
+      close: "Back to the table",
+      atRevision: "At revision {revision}",
+      notInReturn: "Not in this return",
+      evidenceOnly:
+        "The zone the remark points at, at each revision, shown side by side as evidence. No comparison is made by the tool.",
+      noPage: "This remark has no page.",
+    },
   },
   anchor: {
     cell: "{sheet}, cell {cell}",

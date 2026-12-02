@@ -202,6 +202,24 @@ export const fr: Messages = {
       replied: "Réponse trouvée",
       no_reply_found: "Aucune réponse trouvée",
     },
+    tracking: {
+      title: "Suivi",
+      intro:
+        "Une ligne par fil de remarque, une colonne par indice. Les signaux rapportent ce que montrent les retours et les réponses ; juger si une remarque est prise en compte vous revient.",
+      table: "Fils de remarques par indice",
+      empty: "—",
+      open: "Ouvrir le fil",
+      keyboard: "Flèches haut et bas pour passer d’un fil à l’autre, Entrée pour l’ouvrir.",
+    },
+    thread: {
+      title: "Fil",
+      close: "Retour au tableau",
+      atRevision: "À l’indice {revision}",
+      notInReturn: "Absente de ce retour",
+      evidenceOnly:
+        "La zone que vise la remarque, à chaque indice, montrée côte à côte comme élément d’appréciation. L’outil ne fait aucune comparaison.",
+      noPage: "Cette remarque n’a pas de page.",
+    },
   },
   anchor: {
     cell: "{sheet}, cellule {cell}",
