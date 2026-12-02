@@ -155,6 +155,72 @@ describe("requirements register on the fabricated specification", () => {
   });
 });
 
+describe("decisions after the expert review of step 20", () => {
+  it("refuses a vacuous citation, a decision on a superseded row, and inserts nothing for a no-op", async () => {
+    const { db } = await newUser();
+    const projectId = await quantifiedProject(db);
+    await proposeRequirements(db, new SimulatedModel(), projectId);
+    const [r] = await current(db, projectId);
+    if (!r) throw new Error("no requirement");
+    for (const passage of ["\n", "e"]) {
+      const vacuous = await db.rpc("decide_requirement", {
+        p_revises_id: r.id as string,
+        p_status: "validated",
+        p_text: r.text as string,
+        p_passage: passage,
+      });
+      expect(vacuous.error?.code).toBe(CHECK_VIOLATION);
+    }
+    const decide = (revises: string) =>
+      db.rpc("decide_requirement", {
+        p_revises_id: revises,
+        p_status: "validated",
+        p_text: r.text as string,
+        p_passage: r.passage as string,
+      });
+    const first = await decide(r.id as string);
+    expect(first.error).toBeNull();
+    expect((await decide(r.id as string)).error?.code).toBe("AR003");
+    const again = await decide(first.data as string);
+    expect(again.data).toBe(first.data);
+    const rows = await db
+      .from("requirement_version")
+      .select("id")
+      .eq("requirement_id", r.requirement_id as string);
+    expect(rows.data).toHaveLength(2);
+  });
+
+  it("refuses UPDATE and DELETE of a check, even for the service role", async () => {
+    const { db } = await newUser();
+    const projectId = await quantifiedProject(db);
+    await proposeRequirements(db, new SimulatedModel(), projectId);
+    const [r] = await current(db, projectId);
+    await db.rpc("decide_requirement", {
+      p_revises_id: r?.id as string,
+      p_status: "validated",
+      p_text: r?.text as string,
+      p_passage: r?.passage as string,
+    });
+    const check = await db
+      .from("rule_check")
+      .insert({ project_id: projectId, requirement_id: r?.requirement_id as string })
+      .select("id")
+      .single();
+    expect(check.error).toBeNull();
+    const service = serviceClient();
+    const updated = await service
+      .from("rule_check")
+      .update({ created_at: new Date().toISOString() })
+      .eq("id", check.data?.id as string);
+    expect(updated.error?.code).toBe(PERMISSION_DENIED);
+    const deleted = await service
+      .from("rule_check")
+      .delete()
+      .eq("id", check.data?.id as string);
+    expect(deleted.error?.code).toBe(PERMISSION_DENIED);
+  });
+});
+
 describe("a check references only a validated requirement", () => {
   it("refuses a proposed or rejected requirement with AR001 and accepts a validated one", async () => {
     const { db } = await newUser();

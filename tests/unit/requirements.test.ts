@@ -39,11 +39,27 @@ describe("proposal guard", () => {
       reason: "citation",
     });
   });
-  it("refuses a banned verdict word", () => {
-    expect(guardProposal(FRAGMENT, { ...answer, text: "Ducts must be compliant" })).toEqual({
-      ok: false,
-      reason: "banned_word",
+  it("replaces a restatement with a banned verdict word by the quoted passage", () => {
+    expect(guardProposal(FRAGMENT, { ...answer, text: "Ducts must be compliant" })).toMatchObject({
+      ok: true,
+      text: answer.passage,
     });
+  });
+  it("anchors the threshold on number boundaries followed by its unit", () => {
+    const q = answer.quantity;
+    const thirteen = `La vitesse ne d${E}passe pas 13 m/s.`;
+    expect(guardProposal(thirteen, { ...answer, passage: thirteen })).toMatchObject({
+      quantity: null,
+    });
+    const pressure = "La pression est au moins 300 Pa.";
+    expect(
+      guardProposal(pressure, {
+        ...answer,
+        passage: pressure,
+        quantity: { kind: "pressure", comparator: "ge", threshold: "300", unit: "kPa" },
+      }),
+    ).toMatchObject({ quantity: null });
+    expect(guardProposal(FRAGMENT, answer)).toMatchObject({ quantity: q });
   });
   it("drops a quantity whose threshold is not written in the passage or whose unit has another dimension", () => {
     const q = answer.quantity;
