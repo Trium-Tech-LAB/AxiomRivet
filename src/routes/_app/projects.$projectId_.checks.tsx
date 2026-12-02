@@ -1,0 +1,427 @@
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n";
+import {
+  createCheck,
+  createDeliverable,
+  decideInput,
+  decideNotApplicable,
+  enterInput,
+  listChecks,
+  runCheckFn,
+} from "@/lib/checks/checks";
+import { RULES, type RuleId } from "@/lib/checks/rules";
+import { getProject } from "@/lib/projects";
+
+export const Route = createFileRoute("/_app/projects/$projectId_/checks")({
+  loader: async ({ params }) => {
+    const data = { projectId: params.projectId };
+    const [project, checks] = await Promise.all([getProject({ data }), listChecks({ data })]);
+    return { project, checks };
+  },
+  component: ChecksPage,
+});
+
+type Data = Awaited<ReturnType<typeof listChecks>>;
+type Check = Data["deliverables"][number]["checks"][number];
+type Outcome =
+  | { ok: true }
+  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" };
+
+const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+
+/** Runs a server action, shows its refusal, reloads the page data on success. */
+function useAction() {
+  const router = useRouter();
+  const t = useT();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const act = async (call: () => Promise<Outcome>) => {
+    setPending(true);
+    setError(null);
+    try {
+      const outcome = await call();
+      if (!outcome.ok) setError(t(`checks.errors.${outcome.error}`));
+      else await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  };
+  const errorAlert = error && (
+    <Alert variant="destructive">
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
+  );
+  return { act, pending, errorAlert };
+}
+
+function ChecksPage() {
+  const t = useT();
+  const { project, checks } = Route.useLoaderData();
+  const { act, pending, errorAlert } = useAction();
+  return (
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
+      <div>
+        <p className="text-sm text-muted-foreground">{project.name}</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
+      </div>
+      <p className="max-w-3xl text-sm text-muted-foreground">{t("checks.intro")}</p>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const title = String(new FormData(form).get("title") ?? "");
+          void act(() => createDeliverable({ data: { projectId: project.id, title } })).then(() =>
+            form.reset(),
+          );
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="deliverable-title">{t("checks.deliverableTitle")}</Label>
+          <Input id="deliverable-title" name="title" required className="w-72" />
+        </div>
+        <Button type="submit" disabled={pending}>
+          {t("checks.addDeliverable")}
+        </Button>
+      </form>
+      {errorAlert}
+      {checks.deliverables.map((deliverable) => (
+        <section
+          key={deliverable.id}
+          aria-label={deliverable.title}
+          className="flex flex-col gap-4 rounded-lg border p-4"
+        >
+          <h2 className="text-lg font-semibold">{deliverable.title}</h2>
+          <NewCheck deliverableId={deliverable.id} requirements={checks.requirements} />
+          {deliverable.checks.map((check) => (
+            <CheckCard key={check.id} check={check} fragments={checks.fragments} />
+          ))}
+        </section>
+      ))}
+    </section>
+  );
+}
+
+function NewCheck({
+  deliverableId,
+  requirements,
+}: {
+  deliverableId: string;
+  requirements: Data["requirements"];
+}) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction();
+  if (requirements.length === 0)
+    return <p className="text-sm text-muted-foreground">{t("checks.noRequirement")}</p>;
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void act(() =>
+          createCheck({
+            data: {
+              deliverableId,
+              requirementId: String(form.get("requirement")),
+              rule: String(form.get("rule")) as RuleId,
+              objectLabel: String(form.get("object")),
+            },
+          }),
+        );
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`req-${deliverableId}`}>{t("checks.requirement")}</Label>
+        <select id={`req-${deliverableId}`} name="requirement" className={`${selectClass} w-72`}>
+          {requirements.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.text}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`rule-${deliverableId}`}>{t("checks.rule")}</Label>
+        <select id={`rule-${deliverableId}`} name="rule" className={selectClass}>
+          {RULES.map((rule) => (
+            <option key={rule} value={rule}>
+              {t(`checks.rules.${rule}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`object-${deliverableId}`}>{t("checks.object")}</Label>
+        <Input id={`object-${deliverableId}`} name="object" required className="w-48" />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending}>
+        {t("checks.addCheck")}
+      </Button>
+      {errorAlert}
+    </form>
+  );
+}
+
+function CheckCard({ check, fragments }: { check: Check; fragments: Data["fragments"] }) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction();
+  const result = check.result;
+  return (
+    <article aria-label={check.objectLabel} className="flex flex-col gap-3 rounded-md border p-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-medium">{check.objectLabel}</h3>
+        <span className="text-sm text-muted-foreground">{t(`checks.rules.${check.rule}`)}</span>
+      </header>
+      {check.requirement && (
+        <div className="text-sm">
+          <p>
+            {check.requirement.text}{" "}
+            <span className="text-muted-foreground">
+              ({t("checks.version", { version: check.requirement.version })})
+            </span>
+          </p>
+          <blockquote className="mt-1 border-l-2 pl-3 text-muted-foreground">
+            {check.requirement.article && <span className="mr-2">{check.requirement.article}</span>}
+            {check.requirement.passage}
+          </blockquote>
+        </div>
+      )}
+      <h4 className="text-sm font-semibold">{t("checks.values")}</h4>
+      <ul className="flex flex-col gap-3">
+        {check.inputNames.map((name) => {
+          const input = check.inputs.find((i) => i.name === name);
+          return (
+            <li key={name} className="flex flex-col gap-2 text-sm" data-testid={`input-${name}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-32 font-medium">{t(`checks.inputs.${name as "flow"}`)}</span>
+                {input ? (
+                  <>
+                    <span>
+                      {input.value} {input.unit}
+                    </span>
+                    <Badge variant={input.status === "validated" ? "default" : "outline"}>
+                      {t(`checks.status.${input.status}`)}
+                    </Badge>
+                    <span className="text-muted-foreground">
+                      {t(`checks.sources.${input.source}`)}
+                      {input.article && ` ${input.article}`}
+                      {input.passage && ` « ${input.passage} »`}
+                      {input.note && ` — ${input.note}`}
+                    </span>
+                    {input.status === "proposed" && (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={pending}
+                          aria-label={`${t("checks.validate")} ${t(`checks.inputs.${name as "flow"}`)}`}
+                          onClick={() =>
+                            void act(() =>
+                              decideInput({ data: { inputId: input.id, status: "validated" } }),
+                            )
+                          }
+                        >
+                          {t("checks.validate")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={pending}
+                          onClick={() =>
+                            void act(() =>
+                              decideInput({ data: { inputId: input.id, status: "rejected" } }),
+                            )
+                          }
+                        >
+                          {t("checks.reject")}
+                        </Button>
+                      </>
+                    )}
+                  </>
+                ) : null}
+              </div>
+              <InputForm checkId={check.id} name={name} fragments={fragments} />
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={pending}
+          onClick={() => void act(() => runCheckFn({ data: { checkId: check.id } }))}
+        >
+          {pending ? t("checks.running") : t("checks.run")}
+        </Button>
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
+            void act(() => decideNotApplicable({ data: { checkId: check.id, reason } }));
+          }}
+        >
+          <Input
+            name="reason"
+            required
+            aria-label={t("checks.notApplicableReason")}
+            placeholder={t("checks.notApplicableReason")}
+            className="w-64"
+          />
+          <Button type="submit" variant="outline" disabled={pending}>
+            {t("checks.notApplicable")}
+          </Button>
+        </form>
+      </div>
+      {errorAlert}
+      <section aria-label={t("checks.computation")} className="rounded-md bg-muted p-3 text-sm">
+        {result ? (
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+            <dt className="text-muted-foreground">{t("checks.reason")}</dt>
+            <dd>
+              <Badge
+                data-testid="check-state"
+                variant={result.state === "violated" ? "destructive" : "default"}
+              >
+                {t(`checks.states.${result.state}`)}
+              </Badge>{" "}
+              {result.assurance && (
+                <span data-testid="check-assurance">
+                  {t("checks.assurance.label")}: {t(`checks.assurance.${result.assurance}`)}
+                </span>
+              )}
+              {result.reason && <span className="ml-2 text-muted-foreground">{result.reason}</span>}
+            </dd>
+            {result.valueNum && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.computed")}</dt>
+                <dd data-testid="check-value">
+                  {result.valueNum}/{result.valueDen} ≈ {result.valueDecimal} {result.unit}
+                </dd>
+              </>
+            )}
+            {result.certificate && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.certificate")}</dt>
+                <dd>
+                  {result.certificate.lhs} {result.certificate.comparator} {result.certificate.rhs}
+                  {result.ruleVersion && (
+                    <span className="ml-2 text-muted-foreground">
+                      {t("checks.ruleVersion", { version: result.ruleVersion })}
+                    </span>
+                  )}
+                </dd>
+              </>
+            )}
+            {result.proof && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.proof")}</dt>
+                <dd data-testid="check-proof">
+                  {result.proof.status}
+                  {result.proof.toolchain && ` — ${result.proof.toolchain}`}
+                </dd>
+              </>
+            )}
+          </dl>
+        ) : (
+          <p className="text-muted-foreground">{t("checks.noResult")}</p>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">{t("checks.scope")}</p>
+      </section>
+    </article>
+  );
+}
+
+function InputForm({
+  checkId,
+  name,
+  fragments,
+}: {
+  checkId: string;
+  name: string;
+  fragments: Data["fragments"];
+}) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction();
+  const [source, setSource] = useState<"manual" | "passage">("manual");
+  const label = t(`checks.inputs.${name as "flow"}`);
+  const id = `${checkId}-${name}`;
+  return (
+    <form
+      aria-label={`${t("checks.enter")} ${label}`}
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        void act(() =>
+          enterInput({
+            data: {
+              checkId,
+              name,
+              value: String(data.get("value") ?? ""),
+              unit: String(data.get("unit") ?? ""),
+              source,
+              fragmentId: source === "passage" ? String(data.get("fragment")) : undefined,
+              passage: source === "passage" ? String(data.get("passage") ?? "") : undefined,
+              note: String(data.get("note") ?? "") || undefined,
+            },
+          }),
+        ).then(() => form.reset());
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-value`}>{`${label} — ${t("checks.value")}`}</Label>
+        <Input id={`${id}-value`} name="value" required className="w-28" />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-unit`}>{`${label} — ${t("checks.unit")}`}</Label>
+        <Input id={`${id}-unit`} name="unit" required className="w-20" />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-source`}>{`${label} — ${t("checks.source")}`}</Label>
+        <select
+          id={`${id}-source`}
+          className={selectClass}
+          value={source}
+          onChange={(e) => setSource(e.target.value as "manual" | "passage")}
+        >
+          <option value="manual">{t("checks.sources.manual")}</option>
+          <option value="passage">{t("checks.sources.passage")}</option>
+        </select>
+      </div>
+      {source === "passage" ? (
+        <>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-fragment`}>{t("checks.fragment")}</Label>
+            <select id={`${id}-fragment`} name="fragment" className={`${selectClass} w-48`}>
+              {fragments.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.article ?? ""} {f.text.slice(0, 60)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-passage`}>{t("checks.passage")}</Label>
+            <Input id={`${id}-passage`} name="passage" required className="w-64" />
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-note`}>{`${label} — ${t("checks.note")}`}</Label>
+          <Input id={`${id}-note`} name="note" className="w-56" />
+        </div>
+      )}
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {`${t("checks.enter")} — ${label}`}
+      </Button>
+      {errorAlert}
+    </form>
+  );
+}

@@ -1,7 +1,10 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { RULES, type RuleId } from "./rules";
 import { runSandboxed } from "./sandbox.server";
+
+export { RULE_INPUTS, RULES, type RuleId } from "./rules";
 
 /** The compiled rule engine (`pnpm engine:build`); ENGINE_BIN overrides it. */
 export const engineBinary = () =>
@@ -9,16 +12,6 @@ export const engineBinary = () =>
 
 export const ENGINE_TIMEOUT_MS = 5000;
 const MAX_OUTPUT_BYTES = 64 * 1024;
-
-export const RULES = ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold"] as const;
-export type RuleId = (typeof RULES)[number];
-
-/** The inputs each rule reads, by name (engine/src/lib.rs is authoritative). */
-export const RULE_INPUTS: Record<RuleId, readonly string[]> = {
-  duct_air_velocity_max: ["flow", "area"],
-  pipe_water_velocity_max: ["flow", "diameter"],
-  threshold: ["value"],
-};
 
 const quantity = z.object({ value: z.string(), unit: z.string() });
 export type EngineRequest = {
