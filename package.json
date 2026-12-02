@@ -16,7 +16,8 @@
     "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",
     "engine:test": "cargo test --quiet --manifest-path engine/Cargo.toml",
     "lean:build": "cd lean && lake build --quiet",
-    "audit:verify": "tsx scripts/audit-verify.ts"
+    "audit:verify": "tsx scripts/audit-verify.ts",
+    "audit:anchor": "tsx scripts/audit-anchor.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
