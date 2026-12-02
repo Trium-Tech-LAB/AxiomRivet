@@ -9,7 +9,11 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { assessComment, findCandidates } from "../src/lib/assessment/assess.server.ts";
+import {
+  assessComment,
+  assessmentRuns,
+  findCandidates,
+} from "../src/lib/assessment/assess.server.ts";
 import { type AssessmentModel, getAssessmentModel, NoProviderError } from "../src/lib/llm.ts";
 import type { Db } from "../tests/db/helpers.ts";
 import type { AxisAgreement } from "./lib/agreement.ts";
@@ -282,7 +286,8 @@ async function runMode(
   let withCandidate = 0;
   for (const item of sampled)
     if ((await findCandidates(db, projectId, item.text, item.quote)).length > 0) withCandidate++;
-  const planned = repeat * withCandidate;
+  // Each assessment makes one call per run of the model (ASSESSMENT_RUNS, step 16).
+  const planned = repeat * withCandidate * assessmentRuns();
   io.out(
     `plan: frame ${frame.length}, humans excluded ${humans}, sample ${sampled.length}, seed ${seed ?? "none"}, passes ${repeat}, comments with a candidate ${withCandidate}`,
   );
