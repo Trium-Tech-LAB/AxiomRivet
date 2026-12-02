@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WorkflowPanel } from "@/components/workflow/WorkflowPanel";
 import { useT } from "@/i18n";
 import {
   createCheck,
@@ -17,12 +18,17 @@ import {
 } from "@/lib/checks/checks";
 import { RULES, type RuleId } from "@/lib/checks/rules";
 import { getProject } from "@/lib/projects";
+import { getWorkflow } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/checks")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, checks] = await Promise.all([getProject({ data }), listChecks({ data })]);
-    return { project, checks };
+    const [project, checks, workflow] = await Promise.all([
+      getProject({ data }),
+      listChecks({ data }),
+      getWorkflow({ data }),
+    ]);
+    return { project, checks, workflow };
   },
   component: ChecksPage,
 });
@@ -62,7 +68,7 @@ function useAction() {
 
 function ChecksPage() {
   const t = useT();
-  const { project, checks } = Route.useLoaderData();
+  const { project, checks, workflow } = Route.useLoaderData();
   const { act, pending, errorAlert } = useAction();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
@@ -102,6 +108,7 @@ function ChecksPage() {
           {deliverable.checks.map((check) => (
             <CheckCard key={check.id} check={check} fragments={checks.fragments} />
           ))}
+          <WorkflowPanel deliverableId={deliverable.id} workflow={workflow} />
         </section>
       ))}
     </section>

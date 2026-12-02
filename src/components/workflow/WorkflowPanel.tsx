@@ -1,0 +1,258 @@
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n";
+import {
+  decideRevision,
+  type getWorkflow,
+  grantDerogation,
+  grantRole,
+  PROJECT_ROLES,
+  type ProjectRole,
+  submitRevision,
+} from "@/lib/workflow/workflow";
+
+type Workflow = Awaited<ReturnType<typeof getWorkflow>>;
+type Refusal = Exclude<Awaited<ReturnType<typeof submitRevision>>, { ok: true }>["error"];
+
+function useAction() {
+  const router = useRouter();
+  const t = useT();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
+    setPending(true);
+    setError(null);
+    try {
+      const outcome = await call();
+      if (!outcome.ok) setError(t(`workflow.errors.${outcome.error}`));
+      else await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  };
+  const errorAlert = error && (
+    <Alert variant="destructive">
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
+  );
+  return { act, pending, errorAlert };
+}
+
+const has = (workflow: Workflow, ...roles: ProjectRole[]) =>
+  roles.some((role) => workflow.roles.includes(role));
+
+/** Submission and decisions of one deliverable. Buttons follow the caller's roles; the database
+ * refuses anything else. */
+export function WorkflowPanel({
+  deliverableId,
+  workflow,
+}: {
+  deliverableId: string;
+  workflow: Workflow;
+}) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction();
+  const revisions = workflow.revisions.filter((r) => r.deliverableId === deliverableId);
+  return (
+    <section
+      aria-label={t("workflow.title")}
+      className="flex flex-col gap-3 rounded-md border border-dashed p-3"
+    >
+      <h3 className="text-sm font-semibold">{t("workflow.title")}</h3>
+      {has(workflow, "producer") && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const label = String(new FormData(event.currentTarget).get("label") ?? "");
+            void act(() => submitRevision({ data: { deliverableId, label } }));
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`label-${deliverableId}`}>{t("workflow.revisionLabel")}</Label>
+            <Input id={`label-${deliverableId}`} name="label" required className="w-24" />
+          </div>
+          <Button type="submit" size="sm" disabled={pending}>
+            {t("workflow.submit")}
+          </Button>
+        </form>
+      )}
+      {errorAlert}
+      <ul className="flex flex-col gap-3">
+        {revisions.map((revision) => (
+          <li
+            key={revision.id}
+            aria-label={`${t("workflow.revision")} ${revision.label}`}
+            className="flex flex-col gap-2 text-sm"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">
+                {t("workflow.revision")} {revision.label}
+              </span>
+              {revision.stage && (
+                <Badge data-testid="revision-stage" variant="outline">
+                  {t(`workflow.stages.${revision.stage}`)}
+                </Badge>
+              )}
+              {revision.stale && <Badge variant="destructive">{t("workflow.stale")}</Badge>}
+            </div>
+            <ul className="pl-4 text-muted-foreground">
+              {revision.checks.map((c) => (
+                <li key={c.checkId}>
+                  {c.object}:{" "}
+                  {c.state ? t(`checks.states.${c.state as "satisfied"}`) : t("checks.noResult")}
+                  {c.assurance && ` (${t(`checks.assurance.${c.assurance}`)})`}
+                  {c.state === "not_applicable" &&
+                    c.computedState &&
+                    ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}`}
+                  {c.derogation && ` — ${t("workflow.derogation")}: ${c.derogation}`}
+                </li>
+              ))}
+            </ul>
+            <Decision revision={revision} workflow={workflow} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Decision({
+  revision,
+  workflow,
+}: {
+  revision: Workflow["revisions"][number];
+  workflow: Workflow;
+}) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction();
+  const [reason, setReason] = useState("");
+  const checking = revision.stage === "checking" && has(workflow, "checker", "compliance_officer");
+  const approving =
+    revision.stage === "approval" && has(workflow, "approver", "compliance_officer");
+  if (!checking && !approving) return null;
+  const stage = checking ? ("checking" as const) : ("approval" as const);
+  const decide = (action: "validate" | "approve" | "return") =>
+    act(() =>
+      decideRevision({
+        data: { revisionId: revision.id, stage, action, reason, digest: revision.digest },
+      }),
+    );
+  const blocking = revision.checks.filter(
+    (c) =>
+      !c.derogation &&
+      c.state !== "satisfied" &&
+      !(c.state === "not_applicable" && (c.computedState ?? "satisfied") === "satisfied"),
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <Input
+          aria-label={t("workflow.reason")}
+          placeholder={t("workflow.reason")}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          className="w-72"
+        />
+        <Button
+          size="sm"
+          disabled={pending}
+          onClick={() => void decide(checking ? "validate" : "approve")}
+        >
+          {checking ? t("workflow.validate") : t("workflow.approve")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => void decide("return")}
+        >
+          {t("workflow.return")}
+        </Button>
+      </div>
+      {approving &&
+        blocking.map((c) => (
+          <Button
+            key={c.checkId}
+            size="sm"
+            variant="outline"
+            disabled={pending || !reason.trim()}
+            onClick={() =>
+              void act(() =>
+                grantDerogation({ data: { revisionId: revision.id, checkId: c.checkId, reason } }),
+              )
+            }
+          >
+            {t("workflow.grantDerogation", { object: c.object })}
+          </Button>
+        ))}
+      {errorAlert}
+    </div>
+  );
+}
+
+/** Members and roles; administrators grant roles. */
+export function MembersPanel({ projectId, workflow }: { projectId: string; workflow: Workflow }) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction();
+  return (
+    <section aria-labelledby="members-title" className="flex flex-col gap-3">
+      <h2 id="members-title" className="text-lg font-semibold">
+        {t("workflow.members")}
+      </h2>
+      <ul className="text-sm">
+        {workflow.members.map((m) => (
+          <li key={`${m.user_id}-${m.role}`}>
+            {m.email} — {t(`workflow.roles.${m.role}`)}
+          </li>
+        ))}
+      </ul>
+      {has(workflow, "administrator") && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            void act(() =>
+              grantRole({
+                data: {
+                  projectId,
+                  email: String(form.get("email")),
+                  role: String(form.get("role")) as ProjectRole,
+                },
+              }),
+            );
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="member-email">{t("workflow.email")}</Label>
+            <Input id="member-email" name="email" type="email" required className="w-64" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="member-role">{t("workflow.role")}</Label>
+            <select
+              id="member-role"
+              name="role"
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+            >
+              {PROJECT_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {t(`workflow.roles.${role}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" size="sm" disabled={pending}>
+            {t("workflow.grant")}
+          </Button>
+        </form>
+      )}
+      {errorAlert}
+    </section>
+  );
+}

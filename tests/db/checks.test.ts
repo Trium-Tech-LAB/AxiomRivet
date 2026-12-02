@@ -259,13 +259,21 @@ describe("checks: validated values, results, assurance", () => {
     expect(wrongName.error?.code).toBe(CHECK_VIOLATION);
   });
 
-  it("records not applicable only with a reason", async () => {
+  it("records not applicable only with a reason, decided by a checker", async () => {
     const { checkId } = await ductCheck(db, projectId, requirementId);
+    // Since step 24 the producer may not set a check aside: a checker decides it.
     expect(
-      (await db.rpc("decide_not_applicable", { p_check_id: checkId, p_reason: " " })).error?.code,
+      (await db.rpc("decide_not_applicable", { p_check_id: checkId, p_reason: "x" })).error?.code,
+    ).toBe(PERMISSION_DENIED);
+    const checker = await newUser();
+    const email = (await checker.db.auth.getUser()).data.user?.email as string;
+    ok(await db.rpc("grant_role", { p_project_id: projectId, p_email: email, p_role: "checker" }));
+    expect(
+      (await checker.db.rpc("decide_not_applicable", { p_check_id: checkId, p_reason: " " })).error
+        ?.code,
     ).toBe(CHECK_VIOLATION);
     ok(
-      await db.rpc("decide_not_applicable", {
+      await checker.db.rpc("decide_not_applicable", {
         p_check_id: checkId,
         p_reason: "Duct G3 is removed from the design.",
       }),

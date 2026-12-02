@@ -25,6 +25,11 @@ export const ok = <T>(r: {
   return r.data;
 };
 
+/** Asserts a call that returns nothing succeeded. */
+export const done = (r: { error: { message: string; code?: string } | null }): void => {
+  if (r.error) throw new Error(`${r.error.code}: ${r.error.message}`);
+};
+
 /** A project with the fabricated quantified specification and its 2.1 requirement validated. */
 export async function projectWithAirVelocity(db: Db) {
   const project = ok(await db.from("project").insert({ name: "Checks" }).select().single());
