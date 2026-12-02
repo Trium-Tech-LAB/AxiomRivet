@@ -200,13 +200,23 @@ describe("decisions after the expert review of step 20", () => {
       p_status: "validated",
       p_text: r?.text as string,
       p_passage: r?.passage as string,
+      p_quantity_kind: r?.quantity_kind ?? undefined,
+      p_comparator: r?.comparator ?? undefined,
+      p_threshold: r?.threshold ?? undefined,
+      p_unit: r?.unit ?? undefined,
     });
-    const check = await db
-      .from("rule_check")
-      .insert({ project_id: projectId, requirement_id: r?.requirement_id as string })
-      .select("id")
-      .single();
-    expect(check.error).toBeNull();
+    const deliverable = await db.rpc("create_deliverable", {
+      p_project_id: projectId,
+      p_title: "Note",
+    });
+    const created = await db.rpc("create_check", {
+      p_deliverable_id: deliverable.data as string,
+      p_requirement_id: r?.requirement_id as string,
+      p_rule: "threshold",
+      p_object_label: "Object",
+    });
+    expect(created.error).toBeNull();
+    const check = { data: { id: created.data as string } };
     const service = serviceClient();
     const updated = await service
       .from("rule_check")
@@ -228,10 +238,18 @@ describe("a check references only a validated requirement", () => {
     await proposeRequirements(db, new SimulatedModel(), projectId);
     const [r] = await current(db, projectId);
     if (!r) throw new Error("no requirement");
+    const deliverable = await db.rpc("create_deliverable", {
+      p_project_id: projectId,
+      p_title: "Note",
+    });
+    // Checks are created through create_check since step 23; the guard of step 20 still holds.
     const insertCheck = () =>
-      db
-        .from("rule_check")
-        .insert({ project_id: projectId, requirement_id: r.requirement_id as string });
+      db.rpc("create_check", {
+        p_deliverable_id: deliverable.data as string,
+        p_requirement_id: r.requirement_id as string,
+        p_rule: "threshold",
+        p_object_label: "Object",
+      });
 
     expect((await insertCheck()).error?.code).toBe(NOT_VALIDATED);
 
@@ -249,6 +267,10 @@ describe("a check references only a validated requirement", () => {
       p_status: "validated",
       p_text: r.text as string,
       p_passage: r.passage as string,
+      p_quantity_kind: r.quantity_kind ?? undefined,
+      p_comparator: r.comparator ?? undefined,
+      p_threshold: r.threshold ?? undefined,
+      p_unit: r.unit ?? undefined,
     });
     expect(validated.error).toBeNull();
     expect((await insertCheck()).error).toBeNull();
