@@ -91,6 +91,7 @@ export async function buildResponseSheet(
     row.alignment = { wrapText: true, vertical: "top" };
   });
   await addChainSheets(supabase, projectId, locale, workbook);
+  await addChecksSheet(workbook, supabase, projectId, locale);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
 
@@ -147,6 +148,96 @@ async function addChainSheets(
     sheet.getRow(1).font = { bold: true };
     sheet.eachRow((row) => {
       row.alignment = { wrapText: true, vertical: "top" };
+    });
+  }
+}
+
+const CHECK_COLUMNS = [
+  { key: "deliverable", width: 24 },
+  { key: "object", width: 20 },
+  { key: "requirement", width: 40 },
+  { key: "article", width: 14 },
+  { key: "passage", width: 50 },
+  { key: "rule", width: 30 },
+  { key: "inputs", width: 50 },
+  { key: "value", width: 22 },
+  { key: "state", width: 18 },
+  { key: "assurance", width: 18 },
+  { key: "date", width: 22 },
+] as const;
+
+/**
+ * One sheet of checks: one row per check, its latest result. Each row speaks of one requirement
+ * on one object; the sheet states nothing about a document or the project as a whole.
+ */
+async function addChecksSheet(
+  workbook: ExcelJS.Workbook,
+  supabase: SupabaseClient<Database>,
+  projectId: string,
+  locale: Locale,
+) {
+  const [checks, inputs, results, decisions, fragments, deliverables] = await Promise.all([
+    supabase
+      .from("rule_check")
+      .select("id, deliverable_id, requirement_id, rule, object_label")
+      .eq("project_id", projectId)
+      .not("deliverable_id", "is", null)
+      .order("created_at"),
+    supabase.from("current_check_input").select("*").eq("project_id", projectId),
+    supabase.from("current_check_result").select("*").eq("project_id", projectId),
+    supabase.from("requirement_decision").select("*").eq("project_id", projectId),
+    supabase.from("fragment").select("id, article").eq("project_id", projectId),
+    supabase.from("deliverable").select("id, title").eq("project_id", projectId),
+  ]);
+  for (const r of [checks, inputs, results, decisions, fragments, deliverables])
+    if (r.error) throw new Error(r.error.message);
+  if ((checks.data ?? []).length === 0) return;
+  const t = (key: MessageKey) => translate(locale, key);
+  const sheet = workbook.addWorksheet(t("export.checksSheet"), {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  sheet.columns = CHECK_COLUMNS.map(({ key, width }) => ({
+    header: t(`export.checkHeaders.${key}`),
+    key,
+    width,
+  }));
+  const titleOf = new Map((deliverables.data ?? []).map((d) => [d.id, d.title]));
+  const articleOf = new Map((fragments.data ?? []).map((f) => [f.id, f.article]));
+  for (const check of checks.data ?? []) {
+    const result = (results.data ?? []).find((r) => r.check_id === check.id);
+    // The requirement version the result used; the current validated one before any run.
+    const decision = (decisions.data ?? []).find((d) => d.requirement_id === check.requirement_id);
+    const requirement = result?.snapshot
+      ? ((
+          await supabase
+            .from("requirement_version")
+            .select("*")
+            .eq("id", result.requirement_version_id as string)
+            .maybeSingle()
+        ).data ?? decision)
+      : decision;
+    const values = (inputs.data ?? [])
+      .filter((i) => i.check_id === check.id)
+      .map(
+        (i) =>
+          `${translate(locale, `checks.inputs.${i.name as "flow"}`)}: ${i.value} ${i.unit} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${i.passage ? ` "${i.passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`,
+      );
+    sheet.addRow({
+      deliverable: titleOf.get(check.deliverable_id ?? "") ?? "",
+      object: check.object_label ?? "",
+      requirement: requirement?.text ?? "",
+      article: requirement?.fragment_id ? (articleOf.get(requirement.fragment_id) ?? "") : "",
+      passage: requirement?.passage ?? "",
+      rule: translate(locale, `checks.rules.${check.rule}`),
+      inputs: values.join("\n"),
+      value: result?.value_num
+        ? `${result.value_num}/${result.value_den} (${result.value_decimal} ${result.unit})`
+        : "",
+      state: result
+        ? translate(locale, `checks.states.${result.state as "satisfied"}`)
+        : translate(locale, "checks.noResult"),
+      assurance: result?.assurance ? translate(locale, `checks.assurance.${result.assurance}`) : "",
+      date: result?.created_at ? new Date(result.created_at).toISOString() : "",
     });
   }
 }

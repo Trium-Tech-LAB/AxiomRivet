@@ -53,6 +53,15 @@ function ProjectPage() {
           {t("requirements.open")}
         </Link>
       )}
+      {specifications.length > 0 && (
+        <Link
+          to="/projects/$projectId/checks"
+          params={{ projectId: project.id }}
+          className={buttonVariants({ variant: "outline", className: "self-start" })}
+        >
+          {t("checks.open")}
+        </Link>
+      )}
       <SpecificationPanel projectId={project.id} specifications={specifications} />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ChainsPanel projectId={project.id} chains={chains} />
