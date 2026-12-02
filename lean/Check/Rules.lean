@@ -3,7 +3,9 @@ Hand-written statements of the rules the engine certifies (engine/src/lib.rs). N
 file comes from a model or a document. Quantities are natural numbers: a value as written is
 `num / 10 ^ scale` in its unit, and each unit has an exact factor to the SI unit of its dimension.
 The checker writes one `Problem` per check into a generated module `CheckData` (digits and the
-constructor names below only); the templates in `templates/` state what Lean must prove.
+constructor names below only); the templates in `templates/` state what Lean must prove. At each
+check the checker copies this file and the template, verified against digests pinned in its code,
+into a fresh directory and compiles them there: no build output of this project is ever used.
 -/
 namespace Check
 
@@ -109,8 +111,14 @@ def Problem.cross (p : Problem) : Nat × Nat :=
 def Problem.certified (p : Problem) : Bool :=
   p.wellFormed && p.cross == (p.lhs, p.rhs)
 
-/-- The requirement holds on this object: value `cmp` bound, decided on the certificate. -/
+/-- The requirement holds on this object: value `cmp` bound, decided on the certificate. For the
+pipe rule only the upper velocity (`pipeUpper`) can show that it holds. -/
 def Problem.holds (p : Problem) : Bool :=
-  p.cmp.holds p.lhs p.rhs
+  p.method != .pipeLower && p.cmp.holds p.lhs p.rhs
+
+/-- The requirement fails on this object. For the pipe rule only the lower velocity (`pipeLower`)
+can show that it fails. -/
+def Problem.fails (p : Problem) : Bool :=
+  p.method != .pipeUpper && !p.cmp.holds p.lhs p.rhs
 
 end Check

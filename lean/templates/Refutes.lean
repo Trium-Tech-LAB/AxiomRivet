@@ -5,7 +5,7 @@ import CheckData
 open Check
 
 theorem certificate_matches : CheckData.problem.certified = true := by decide
-theorem requirement_fails : CheckData.problem.holds = false := by decide
+theorem requirement_fails : CheckData.problem.fails = true := by decide
 
 #print axioms certificate_matches
 #print axioms requirement_fails
