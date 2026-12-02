@@ -90,11 +90,15 @@ const CHECK_VIOLATION = "23514";
 
 export type AssessOutcome = "assessed" | "undetermined" | "skippedHuman";
 
-/** Assesses one comment and inserts the result as a new `assessment` row of origin `llm`. */
+/**
+ * Assesses one comment and inserts the result as a new `assessment` row of origin `llm`. With a
+ * `runId` the row is tagged as a measurement run: it never becomes the comment's current assessment.
+ */
 export async function assessComment(
   supabase: Client,
   model: AssessmentModel,
   commentId: string,
+  options: { runId?: string } = {},
 ): Promise<AssessOutcome> {
   const comment = await supabase
     .from("comment")
@@ -134,12 +138,15 @@ export async function assessComment(
   };
   let output = nothing;
   let usage: TokenUsage | undefined;
+  // Wall time of the model call, retries included, search and database excluded; null without call.
+  let durationMs: number | undefined;
   // Set when the answer is forced without the model's help; it wins over the decision's reasons.
   let forcedReason: UndeterminedReason | null = null;
   if (candidates.length === 0) {
     // Nothing to read, nothing to pay for: no model call.
     forcedReason = "noCandidate";
   } else {
+    const started = performance.now();
     try {
       const answer = await model.assess(buildPrompt(text, candidates, context), candidates, text);
       output = answer;
@@ -148,6 +155,7 @@ export async function assessComment(
       if (!(error instanceof LlmError)) throw error;
       forcedReason = "modelError";
     }
+    durationMs = Math.round(performance.now() - started);
   }
 
   // The citation check reads the fragments from the database, restricted to the project and to the
@@ -213,6 +221,8 @@ export async function assessComment(
       p_prompt_version: PROMPT_VERSION,
       p_input_tokens: usage?.inputTokens,
       p_output_tokens: usage?.outputTokens,
+      p_run_id: options.runId,
+      p_duration_ms: durationMs,
     });
   let recorded = await record(decision, reason);
   // The database refused the row although the application accepted it: record that, without
