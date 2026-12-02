@@ -241,6 +241,12 @@ export const fr: Messages = {
     },
   },
   review: {
+    drawing: {
+      caption:
+        "Le plan autour de la remarque, cadré là où elle pointe. Ses mots ont été lus sur cette machine par reconnaissance de texte, qui peut se tromper ; ils aident la recherche et ne sont jamais cités.",
+      words: "Mots lus :",
+      none: "aucun mot lu",
+    },
     open: "Passer en revue les remarques",
     title: "Revue",
     back: "Retour au projet",
