@@ -53,7 +53,9 @@ revision ([docs/PLAN-v2.md](docs/PLAN-v2.md), steps 20 to 27):
 - **Change impact**: a validated change flags dependent checks `to_revalidate`; screens of
   requirements, checks and decisions can be read as of a date.
 - **Audit**: a hash-chained, append-only trail written by the database; `pnpm audit:verify`
-  recomputes it. The dashboard shows counts only, each opening its list.
+  recomputes it and checks it against anchors that `pnpm audit:anchor` writes outside the
+  database (`~/.axiomrivet/audit-anchors.jsonl`; keep a copy where the database owner cannot
+  edit it). The dashboard shows counts only, each opening its list.
 
 What this demonstrates and what it does not: [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
 

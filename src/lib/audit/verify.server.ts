@@ -16,7 +16,7 @@ export type ChainReport =
   | { ok: true; events: number; last: string }
   | { ok: false; events: number; seq: number; problem: string };
 
-type AuditRow = Database["public"]["Tables"]["audit_event"]["Row"];
+export type AuditRow = Database["public"]["Tables"]["audit_event"]["Row"];
 
 /**
  * Recomputes the audit chain over rows in order: each row's hash is sha256(previous hash ||

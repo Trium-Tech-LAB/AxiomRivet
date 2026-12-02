@@ -16,6 +16,7 @@ document.
 | 23 | A check runs only on a validated requirement and validated values; the result is written by the server's role only, on a recomputed snapshot (`AR003` when stale); a required proof that is unavailable shows `not_verifiable`, never `satisfied` | `tests/db/checks.test.ts`, `tests/e2e/checks.spec.ts` (English and French) |
 | 24 | Each refusal of the role matrix (`42501`); producer, checker and approver of one revision are three accounts (`AR002`); a stale snapshot is not approved (`AR003`); a blocking result needs a derogation (`AR004`); wrong stage (`AR005`); no update or delete of transitions or revisions, even by the service role | `tests/db/workflow.test.ts` |
 | 25 | The report's example: a validated change of the requirement turns the check `to_revalidate`, the new run gives its own result, the state as of the approval date is unchanged | `tests/db/impact.test.ts` |
+| 26 | Anchors outside the database: a rewrite of an anchored event with its hash recomputed passes the chain alone and is caught by the anchor; a cut chain is caught | `tests/unit/audit-anchor.test.ts`, `pnpm audit:anchor` then `pnpm audit:verify` |
 | 26 | Audit chain recomputed by `pnpm audit:verify`; no role, the service role included, updates, deletes or truncates an audit row; a row rewritten by the database owner with the trigger disabled is detected, then verifies again once restored; every dashboard figure equals the count of the list it opens | `tests/db/audit.test.ts`, `pnpm audit:verify` |
 | 27 | Three accounts, English and French: requirement validated, revision A violated and proved, returned by the checker, revision B satisfied and proved, validated, approved, client remark imported and assessed, requirement changed, check to revalidate, dashboard, state as of the approval date, audit chain verified | `tests/e2e/demonstrator.spec.ts` |
 | all | No banned verdict word in any screen, export or prompt; no result column on a project, document, deliverable or revision; the export has one row per check and no summary row | `tests/unit/verdict-words.test.ts`, `tests/db/export-checks.test.ts` |
@@ -130,8 +131,11 @@ trigger, and the chain detects it.
 ## Limits of what is built
 
 - The database owner can disable the audit trigger and rewrite a row: the chain detects it
-  (`pnpm audit:verify`); the chain is not anchored outside the database, so the owner could also
-  rewrite it entirely.
+  (`pnpm audit:verify`). A rewrite that recomputes every hash after the change passes the chain
+  alone; it is caught only for events covered by an anchor (`pnpm audit:anchor` writes the head
+  of the chain to `~/.axiomrivet/audit-anchors.jsonl`, or `AUDIT_ANCHOR_FILE`). Anchors are taken
+  by hand, not on a schedule, and protect only as well as the place they are kept: on the same
+  machine and account, the owner can edit them too.
 - The network sandbox and the write restriction of the engine and of Lean rely on macOS
   `sandbox-exec`; on another system they run with the user's network. Lean's `--memory` limit is
   passed but not tested to stop it.
