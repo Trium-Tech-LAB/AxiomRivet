@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogs, negotiateLocale, translate } from "@/i18n";
-import { findBannedWords } from "@/i18n/banned-words";
+import { bannedStatusWords, bannedVerdictWords, findBannedWords } from "@/i18n/banned-words";
 
 function keys(node: unknown, prefix = ""): string[] {
   return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) =>
@@ -40,4 +40,27 @@ describe("banned verdict words", () => {
       expect(findBannedWords(text)).toEqual([]);
     },
   );
+});
+
+describe("chain screens: no word saying a remark is settled", () => {
+  const leaves = (node: unknown): string[] =>
+    Object.values(node as Record<string, unknown>).flatMap((v) =>
+      typeof v === "string" ? [v] : leaves(v),
+    );
+
+  it.each(Object.entries(catalogs))("has none in the chains section of %s", (_locale, catalog) => {
+    const texts = leaves(catalog.chains);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts)
+      expect(findBannedWords(text, [bannedVerdictWords, bannedStatusWords])).toEqual([]);
+  });
+
+  it.each([
+    ["The remark is closed", "closed"],
+    ["Remarque lev\u00e9e", "lev\u00e9e"],
+    ["remarque r\u00e9solue", "r\u00e9solue"],
+    ["Resolved at revision B", "resolved"],
+  ])("finds %j", (text, word) => {
+    expect(findBannedWords(text, [bannedStatusWords])).toContain(word);
+  });
 });

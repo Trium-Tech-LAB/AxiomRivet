@@ -35,6 +35,32 @@ export const bannedVerdictWords: Record<Locale, string[]> = {
   ],
 };
 
+/**
+ * Words that would say a remark is settled. The chain screens report what the returns and the
+ * replies show (raised again, not raised again, replied, no reply found) and never these words:
+ * whether a remark is addressed is the reviewer's judgement.
+ */
+export const bannedStatusWords: Record<Locale, string[]> = {
+  en: ["closed", "resolved", "settled", "addressed"],
+  fr: [
+    "clos",
+    "close",
+    "cl\u00f4tur\u00e9",
+    "cl\u00f4tur\u00e9e",
+    "cloturee",
+    "r\u00e9solu",
+    "r\u00e9solue",
+    "resolu",
+    "resolue",
+    "lev\u00e9e",
+    "levee",
+    "sold\u00e9e",
+    "soldee",
+    "trait\u00e9e",
+    "traitee",
+  ],
+};
+
 /** Compatibility forms folded (fullwidth letters), invisible characters removed, case folded. */
 const fold = (text: string) =>
   text
@@ -55,9 +81,12 @@ function pattern(word: string): RegExp {
  * Banned verdict words found in a text, any locale, case-insensitive, whole words only, robust to
  * compatibility forms, soft hyphens, zero-width characters and plurals.
  */
-export function findBannedWords(text: string): string[] {
+export function findBannedWords(
+  text: string,
+  lists: Record<Locale, string[]>[] = [bannedVerdictWords],
+): string[] {
   const haystack = fold(text);
-  return Object.values(bannedVerdictWords)
-    .flat()
+  return lists
+    .flatMap((list) => Object.values(list).flat())
     .filter((word) => pattern(word).test(haystack));
 }
