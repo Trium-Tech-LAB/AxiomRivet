@@ -19,6 +19,45 @@ export interface Report {
   pendingJudgements: number;
 }
 
+/** Measure 2 alone: the bench prints it for the scripted pipeline pass as well. */
+export function measure2Lines(m2: Score["m2"]): string[] {
+  const lines: string[] = [];
+  const out = (line = "") => lines.push(line);
+  out(`2. Right reference         ${m2.total === 0 ? "0/0" : rate(m2.right, m2.total)}`);
+  if (m2.total === 0) out("   threshold >= 80%: not measured (no annotated row)");
+  else {
+    const proven = wilson(m2.right, m2.total)[0] >= 0.8;
+    out(
+      `   threshold >= 80%: ${m2.right / m2.total >= 0.8 ? "met" : "not met"} (demonstrated: ${proven ? "yes" : "no"})`,
+    );
+  }
+  const part = (r: { right: number; total: number }) =>
+    r.total === 0 ? "n/a" : `${r.right}/${r.total}`;
+  out(`   with references: ${part(m2.withReference)}; no_reference: ${part(m2.noReference)}`);
+  out(
+    `   citation precision, rows with references: ${part({ right: m2.citationPrecision.numerator, total: m2.citationPrecision.denominator })} citations in an acceptable section`,
+  );
+  const categories = [
+    "not_extracted",
+    "no_assessment",
+    "abstained",
+    "model_error",
+    "other_section",
+    "cited_when_none_expected",
+  ] as const;
+  for (const c of categories) {
+    const ids = m2.wrong.filter((w) => w.category === c).map((w) => w.id);
+    if (ids.length) out(`   wrong, ${c}: ${ids.length} (${ids.join(", ")})`);
+  }
+  out(
+    `   fragments with an empty section path: ${m2.emptySectionPath.numerator}/${m2.emptySectionPath.denominator}`,
+  );
+  out(
+    `   splitting discrepancies (article differs, score unchanged): ${list(m2.splitDiscrepancies)}`,
+  );
+  return lines;
+}
+
 export function report(reference: Reference, s: Score): Report {
   const lines: string[] = [];
   const { m1, m2, m3 } = s;
@@ -37,32 +76,7 @@ export function report(reference: Reference, s: Score): Report {
   out();
 
   // 2. Right reference.
-  out(`2. Right reference         ${m2.total === 0 ? "0/0" : rate(m2.right, m2.total)}`);
-  if (m2.total === 0) out("   threshold >= 80%: not measured (no annotated row)");
-  else {
-    const proven = wilson(m2.right, m2.total)[0] >= 0.8;
-    out(
-      `   threshold >= 80%: ${m2.right / m2.total >= 0.8 ? "met" : "not met"} (demonstrated: ${proven ? "yes" : "no"})`,
-    );
-  }
-  const categories = [
-    "not_extracted",
-    "no_assessment",
-    "abstained",
-    "other_section",
-    "cited_when_none_expected",
-  ] as const;
-  for (const c of categories) {
-    const ids = m2.wrong.filter((w) => w.category === c).map((w) => w.id);
-    if (ids.length) out(`   wrong, ${c}: ${ids.length} (${ids.join(", ")})`);
-  }
-  out(
-    `   fragments with an empty section path: ${m2.emptySectionPath.numerator}/${m2.emptySectionPath.denominator}`,
-  );
-  out(
-    `   splitting discrepancies (article differs, score unchanged): ${list(m2.splitDiscrepancies)}`,
-  );
-  out();
+  lines.push(...measure2Lines(m2), "");
 
   // 3. Wrong citations displayed as valid.
   const wrong = m3.failures3a.length + m3.judgedWrong;

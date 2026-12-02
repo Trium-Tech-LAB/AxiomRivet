@@ -1,6 +1,6 @@
 import mammoth from "mammoth";
 import { getDocumentProxy } from "unpdf";
-import { ImportError, requireZip, startsWith } from "../import-error";
+import { ImportError, requireZip, requireZipWithinLimits, startsWith } from "../import-error";
 import { cleanText } from "../text";
 
 /** A specification fragment before it is stored. `page` is null for a .docx source. */
@@ -22,6 +22,10 @@ export const DOCX_BLOCK_CAP = 1200;
 const MIN_PDF_TEXT = 20;
 
 const HEADING = /^(\d{1,2}(?:\.\d{1,2}){0,5})\.?\s+(\p{Lu}.{0,118})$/u;
+// A table-of-contents entry looks like a heading but ends with dot leaders and a page number.
+// shortcut: leaders are required, so a leaderless "1 Title 2" stays a heading (it may be "Class 2");
+// upgrade if real specifications show leaderless tables of contents.
+const TOC_LEADERS = /(?:\.\s?){3,}\d{0,4}$|\u2026\s*\d{0,4}$/u;
 
 export function detectFormat(bytes: Uint8Array): SpecificationFormat {
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return "pdf";
@@ -40,19 +44,47 @@ type Line = { text: string; page: number | null };
 /** Native-text PDF: sections from numbered headings, else one fragment per page. */
 export async function splitPdf(bytes: Uint8Array): Promise<FragmentDraft[]> {
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const lines: Line[] = [];
+  const pages: Line[][] = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent();
+    const pageLines: Line[] = [];
     for (const raw of toLines(content.items)) {
       // A line made of control characters only would become an empty fragment.
       const text = cleanText(raw).trim();
-      if (text) lines.push({ text, page: pageNumber });
+      if (text) pageLines.push({ text, page: pageNumber });
     }
+    pages.push(pageLines);
   }
+  const lines = dropRunningLines(pages);
   const visible = lines.reduce((n, line) => n + line.text.replace(/\s/g, "").length, 0);
   if (visible < MIN_PDF_TEXT) throw new ImportError("pdfWithoutText");
   return splitNumbered(lines) ?? splitPerPage(lines);
+}
+
+/** A line with its digits masked, so "Page 2/9" and "Page 3/9" are the same running line. */
+const shape = (text: string) => text.replace(/\d+/g, "#");
+/** Header and footer zone: this many lines at the top and at the bottom of a page. */
+const EDGE_LINES = 2;
+
+/**
+ * Drops the running header and footer: a line in the top or bottom zone whose shape repeats on at
+ * least three pages and half of them. A numbered heading is never dropped.
+ */
+function dropRunningLines(pages: Line[][]): Line[] {
+  const isEdge = (page: Line[], i: number) => i < EDGE_LINES || i >= page.length - EDGE_LINES;
+  const seen = new Map<string, number>();
+  for (const page of pages) {
+    const shapes = new Set(page.filter((_, i) => isEdge(page, i)).map((l) => shape(l.text)));
+    for (const key of shapes) seen.set(key, (seen.get(key) ?? 0) + 1);
+  }
+  const minPages = Math.max(3, Math.ceil(pages.length / 2));
+  return pages.flatMap((page) =>
+    page.filter(
+      (line, i) =>
+        !isEdge(page, i) || HEADING.test(line.text) || (seen.get(shape(line.text)) ?? 0) < minPages,
+    ),
+  );
 }
 
 type TextItem = { str: string; transform: number[]; width: number };
@@ -110,6 +142,7 @@ type MammothNode = {
 };
 
 async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
+  requireZipWithinLimits(bytes);
   let paragraphs: MammothNode[] = [];
   try {
     await mammoth.convertToHtml(
@@ -126,7 +159,7 @@ async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
   }
   return paragraphs
     .map((paragraph) => ({
-      text: textOf(paragraph).replace(/\s+/g, " ").trim(),
+      text: cleanText(textOf(paragraph)).replace(/\s+/g, " ").trim(),
       level: headingLevel(paragraph),
     }))
     .filter((p) => p.text.length > 0);
@@ -163,7 +196,7 @@ function splitNumbered(lines: Line[]): FragmentDraft[] | null {
   let previous: number[] | null = null;
   let found = false;
   for (const line of lines) {
-    const number = HEADING.exec(line.text)?.[1];
+    const number = TOC_LEADERS.test(line.text) ? undefined : HEADING.exec(line.text)?.[1];
     const parts = number?.split(".").map(Number);
     if (number && parts && (previous === null || compareNumbers(parts, previous) > 0)) {
       builder.heading(parts.length, line.text, number, line.page);

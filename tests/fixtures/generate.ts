@@ -31,6 +31,7 @@ import {
   CCTP_PLAIN_DOCX,
   CCTP_PLAIN_PDF,
   CCTP_STYLES_DOCX,
+  CCTP_TOC_PDF,
   EVAL_CITATIONS,
   EVAL_PROPOSALS,
   EVAL_REFERENCE,
@@ -118,6 +119,40 @@ async function genCctpNumbered(): Promise<void> {
     });
   }
   write("cctp-numbered.pdf", await pdf.save({ useObjectStreams: false }));
+}
+
+async function genCctpTocPdf(): Promise<void> {
+  const pdf = await newPdf("CCTP lot CVC avec sommaire - Résidence des Tilleuls (fixture)");
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const pages = Array.from({ length: CCTP_TOC_PDF.pageCount }, (_, i) => {
+    const page = pdf.addPage(A4);
+    // Running header at the top and footer at the bottom of every page, table of contents included.
+    page.drawText(CCTP_TOC_PDF.runningHeader, { x: MARGIN_X, y: A4[1] - 40, size: 9, font: regular });
+    page.drawText(CCTP_TOC_PDF.runningFooter(i + 1), { x: MARGIN_X, y: 36, size: 9, font: regular });
+    return page;
+  });
+  const toc = pages[0];
+  if (!toc) throw new Error("no page 1");
+  let y = A4[1] - 90;
+  toc.drawText(CCTP_TOC_PDF.tocTitle, { x: MARGIN_X, y, size: 14, font: bold });
+  for (const s of CCTP_TOC_PDF.sections) {
+    y -= 20;
+    toc.drawText(`${s.number} ${s.title} ........ ${s.page}`, { x: MARGIN_X, y, size: 10, font: regular });
+  }
+  const cursor = new Map<number, number>();
+  for (const s of CCTP_TOC_PDF.sections) {
+    const page = pages[s.page - 1];
+    if (!page) throw new Error(`no page ${s.page}`);
+    const next = (step: number): number => {
+      const value = (cursor.get(s.page) ?? A4[1] - 90) - step;
+      cursor.set(s.page, value);
+      return value;
+    };
+    page.drawText(`${s.number} ${s.title}`, { x: MARGIN_X, y: next(30), size: 13, font: bold });
+    for (const line of s.body) page.drawText(line, { x: MARGIN_X, y: next(16), size: 10, font: regular });
+  }
+  write(CCTP_TOC_PDF.file, await pdf.save({ useObjectStreams: false }));
 }
 
 async function genCctpPlainPdf(): Promise<void> {
@@ -486,6 +521,7 @@ async function genEval(): Promise<void> {
 
 await genCctpNumbered();
 await genCctpPlainPdf();
+await genCctpTocPdf();
 await genScanPdf();
 await genAnnotatedPdf();
 await genCctpStylesDocx();

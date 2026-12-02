@@ -1,15 +1,11 @@
 import { XMLParser } from "fast-xml-parser";
 import { unzipSync } from "fflate";
-import { ImportError, requireZip, startsWith } from "../import-error";
+import { ImportError, requireZip, startsWith, ZIP_LIMITS } from "../import-error";
 import { cleanText } from "../text";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
 /** The archive is untrusted input: these caps bound what it may expand to. */
-export const BCF_LIMITS = {
-  maxEntries: 5000,
-  maxEntryBytes: 20 * 1024 * 1024,
-  maxTotalBytes: 200 * 1024 * 1024,
-};
+export const BCF_LIMITS = ZIP_LIMITS;
 
 /** An entry path is safe when it stays inside the archive. */
 export function isSafeEntryPath(path: string): boolean {
@@ -86,8 +82,9 @@ function parseXml(data: Uint8Array | undefined): Xml {
   }
 }
 
+// Every value read from the archive is cleaned here: Postgres refuses NUL in any stored text.
 const str = (value: unknown): string =>
-  typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+  typeof value === "string" || typeof value === "number" ? cleanText(String(value)).trim() : "";
 const obj = (value: unknown): Xml => (value && typeof value === "object" ? (value as Xml) : {});
 const list = (value: unknown): Xml[] => (Array.isArray(value) ? value.map(obj) : []);
 
@@ -111,8 +108,10 @@ export function parseBcf(bytes: Uint8Array): Reconciliation {
   const version = obj(parseXml(versionFile).Version);
   if (str(version["@VersionId"]) !== "2.1") throw new ImportError("bcfVersion");
 
-  const topics = [...files.keys()]
-    .filter((name) => /^[^/]+\/markup\.bcf$/.test(name))
+  const markupPaths = [...files.keys()].filter((name) => /^[^/]+\/markup\.bcf$/.test(name));
+  // One source entry per topic folder, counted from the archive apart from the loop below.
+  const sourceEntries = markupPaths.length;
+  const topics = markupPaths
     .map((name) => {
       const folder = name.slice(0, name.indexOf("/"));
       const markup = obj(parseXml(files.get(name)).Markup);
@@ -174,5 +173,5 @@ export function parseBcf(bytes: Uint8Array): Reconciliation {
       },
     });
   }
-  return reconcile(comments, skipped);
+  return reconcile(sourceEntries, comments, skipped);
 }

@@ -96,6 +96,7 @@ export const fr: Messages = {
       unreadable: "illisible",
       mergedCell: "cellule fusionnée",
       annotationWithoutText: "annotation sans texte",
+      unsupportedAnnotation: "type d'annotation non importé",
       topicWithoutText: "sujet sans texte",
     },
   },
@@ -165,6 +166,7 @@ export const fr: Messages = {
       noCandidate: "Aucun passage du CCTP ne correspond à cette remarque.",
       unverifiedReference:
         "La réponse proposée nommait un article ou citait un texte qu'aucun passage cité ne soutient.",
+      rejectedByDatabase: "La base de données a refusé la proposition ; elle a été écartée.",
     },
     errors: {
       noProvider:

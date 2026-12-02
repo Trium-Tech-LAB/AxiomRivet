@@ -95,6 +95,7 @@ export const en = {
       unreadable: "unreadable",
       mergedCell: "merged cell",
       annotationWithoutText: "annotation without text",
+      unsupportedAnnotation: "annotation type not imported",
       topicWithoutText: "topic without text",
     },
   },
@@ -164,6 +165,7 @@ export const en = {
       noCandidate: "No specification passage matches this comment.",
       unverifiedReference:
         "The proposed reply named an article or quoted a text that no cited passage supports.",
+      rejectedByDatabase: "The database refused the proposal; it was discarded.",
     },
     errors: {
       noProvider:

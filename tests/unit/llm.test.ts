@@ -60,6 +60,34 @@ describe("AnthropicModel", () => {
     expect(config.format.type).toBe("json_schema");
   });
 
+  it("sends exactly these request fields: no tool, no sampling parameter, no extra key", async () => {
+    const calls: Record<string, unknown>[] = [];
+    await model(text(JSON.stringify(good)), calls).assess(prompt);
+    const request = calls[0] ?? {};
+    expect(Object.keys(request).sort()).toEqual([
+      "max_tokens",
+      "messages",
+      "model",
+      "output_config",
+      "system",
+    ]);
+    expect(Object.keys(request.output_config as object).sort()).toEqual(["effort", "format"]);
+    expect(request.messages).toEqual([{ role: "user", content: "u" }]);
+  });
+
+  it("returns the token usage the API reports, and none when it reports none", async () => {
+    const withUsage = {
+      ...text(JSON.stringify(good)),
+      usage: { input_tokens: 120, output_tokens: 45 },
+    };
+    await expect(model(withUsage).assess(prompt)).resolves.toEqual({
+      ...good,
+      usage: { inputTokens: 120, outputTokens: 45 },
+    });
+    const without = await model(text(JSON.stringify(good))).assess(prompt);
+    expect(without).not.toHaveProperty("usage");
+  });
+
   it("skips a thinking block and reads the text block", async () => {
     const response = {
       stop_reason: "end_turn",
@@ -260,6 +288,41 @@ describe("OpenAiCompatibleModel", () => {
     expect(body.messages[0].content.startsWith("s")).toBe(true);
     expect(body.messages[0].content).toContain("proposed_reply");
     expect(body.messages[1]).toEqual({ role: "user", content: "u" });
+  });
+
+  it("sends exactly these body fields: no tool, no extra key", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    await openai([completion(JSON.stringify(good))], requests).assess(prompt);
+    const body = JSON.parse(String(requests[0]?.init.body));
+    expect(Object.keys(body).sort()).toEqual([
+      "max_tokens",
+      "messages",
+      "model",
+      "response_format",
+      "temperature",
+    ]);
+    expect(body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user"]);
+  });
+
+  it("returns the token usage the provider reports, and none when it reports none", async () => {
+    const reply = (usage?: unknown) =>
+      new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(good) } }],
+          usage,
+        }),
+        { status: 200 },
+      );
+    await expect(
+      openai([reply({ prompt_tokens: 200, completion_tokens: 30, total_tokens: 230 })]).assess(
+        prompt,
+      ),
+    ).resolves.toEqual({ ...good, usage: { inputTokens: 200, outputTokens: 30 } });
+    expect(await openai([reply()]).assess(prompt)).not.toHaveProperty("usage");
+    // A malformed count is dropped, never stored.
+    expect(
+      await openai([reply({ prompt_tokens: -1, completion_tokens: "x" })]).assess(prompt),
+    ).not.toHaveProperty("usage");
   });
 
   it("adds no double slash when the base URL ends with one", async () => {

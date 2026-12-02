@@ -31,6 +31,8 @@ export interface ObservedAssessment {
   technicalMerit: string;
   contractStatus: string;
   citations: { fragmentId: string; passage: string }[];
+  /** Why the assessment was forced to undetermined, comma-separated; null when it was not. */
+  undeterminedReason?: string | null;
 }
 export interface Observed {
   documents: ObservedDocument[];
@@ -47,6 +49,7 @@ export type WrongCategory =
   | "not_extracted"
   | "no_assessment"
   | "abstained"
+  | "model_error"
   | "other_section"
   | "cited_when_none_expected";
 
@@ -55,13 +58,19 @@ export const baseName = (path: string): string => path.split("/").pop() ?? path;
 const documentOf = (source: SourceRow, observed: Observed) =>
   observed.documents.find((d) => d.type === source.role && d.fileName === baseName(source.path));
 
+/** Rows that a practitioner cannot tell apart: same source, locator and trimmed text. */
+const rowKey = (r: ReferenceRow) => `${r.source}|${r.locator}|${r.commentText.trim()}`;
+/** Comments that a practitioner cannot tell apart: same page and same trimmed text. */
+const twinKey = (c: ObservedComment) =>
+  `${c.anchor.kind === "pdf" ? c.anchor.page : ""}|${c.originalText.trim()}`;
+
 /** Maps each reference row to its extracted comment id, or null for a miss. */
 export function matchComments(
   reference: Reference,
   observed: Observed,
 ): Map<string, string | null> {
   const matches = new Map<string, string | null>();
-  const taken = new Map<string, string>();
+  const taken = new Map<string, ReferenceRow>();
   for (const row of reference.comments) {
     const source = reference.sources.find((s) => s.source === row.source) as SourceRow;
     const document = documentOf(source, observed);
@@ -73,6 +82,7 @@ export function matchComments(
       throw new EvalInputError(`row ${row.id}: source "${source.source}" has no imported document`);
     }
     const wanted = norm(row.commentText);
+    const rawWanted = row.commentText.trim();
     const found = observed.comments.filter((c) => {
       if (c.documentId !== document.id) return false;
       if (source.role === "review_sheet")
@@ -81,22 +91,32 @@ export function matchComments(
           c.anchor.sheet === source.sheet &&
           c.anchor.cell === row.locator
         );
-      if (wanted === "" || !norm(c.originalText).startsWith(wanted)) return false;
+      // A text without letters or digits ("?") has no norm prefix: compare the raw texts.
+      const sameText =
+        wanted === ""
+          ? rawWanted !== "" && c.originalText.trim() === rawWanted
+          : norm(c.originalText).startsWith(wanted);
+      if (!sameText) return false;
       if (source.role === "annotated_pdf")
         return c.anchor.kind === "pdf" && c.anchor.page === Number(row.locator);
       return c.anchor.kind === "bcf";
     });
-    if (found.length > 1)
-      throw new EvalInputError(
-        `row ${row.id}: ambiguous match, ${found.length} extracted comments`,
-      );
-    const comment = found[0];
-    if (comment) {
+    let comment = found[0];
+    if (found.length > 1) {
+      if (new Set(found.map(twinKey)).size > 1)
+        throw new EvalInputError(
+          `row ${row.id}: ambiguous match, ${found.length} extracted comments`,
+        );
+      // Indistinguishable comments pair one to one with identical rows, in order.
+      comment = found.find((c) => !taken.has(c.id));
+    } else if (comment) {
       const other = taken.get(comment.id);
-      if (other)
-        throw new EvalInputError(`rows ${other} and ${row.id} match the same extracted comment`);
-      taken.set(comment.id, row.id);
+      // An identical row after the first one has no comment of its own left: a miss.
+      if (other && rowKey(other) === rowKey(row)) comment = undefined;
+      else if (other)
+        throw new EvalInputError(`rows ${other.id} and ${row.id} match the same extracted comment`);
     }
+    if (comment) taken.set(comment.id, row);
     matches.set(row.id, comment?.id ?? null);
   }
   return matches;
@@ -192,6 +212,11 @@ export interface Score {
     right: number;
     total: number;
     wrong: { id: string; category: WrongCategory }[];
+    /** The same measure over rows with references, and over no_reference rows. */
+    withReference: { right: number; total: number };
+    noReference: { right: number; total: number };
+    /** Citations of rows with references whose section is acceptable, over all of them. */
+    citationPrecision: Rate;
     emptySectionPath: Rate;
     splitDiscrepancies: string[];
   };
@@ -282,31 +307,38 @@ export function score(
   const fragments = new Map(observed.fragments.map((f) => [f.id, f]));
   const wrong: { id: string; category: WrongCategory }[] = [];
   let annotated = 0;
+  const withReference = { right: 0, total: 0 };
+  const noReference = { right: 0, total: 0 };
+  const citationPrecision = { numerator: 0, denominator: 0 };
   for (const row of reference.comments.filter(isAnnotated)) {
     annotated++;
-    const commentId = matches.get(row.id);
-    if (!commentId) {
-      wrong.push({ id: row.id, category: "not_extracted" });
-      continue;
-    }
-    const assessment = assessments.get(commentId);
-    if (!assessment) {
-      wrong.push({ id: row.id, category: "no_assessment" });
-      continue;
-    }
-    const cited = assessment.citations;
-    if (row.noReference) {
-      if (cited.length > 0) wrong.push({ id: row.id, category: "cited_when_none_expected" });
-    } else if (cited.length === 0) {
-      wrong.push({ id: row.id, category: "abstained" });
-    } else {
+    const population = row.noReference ? noReference : withReference;
+    population.total++;
+    const category = ((): WrongCategory | null => {
+      const commentId = matches.get(row.id);
+      if (!commentId) return "not_extracted";
+      const assessment = assessments.get(commentId);
+      if (!assessment) return "no_assessment";
+      const cited = assessment.citations;
+      if (row.noReference) {
+        if (cited.length > 0) return "cited_when_none_expected";
+        // A failed model call is not an abstention: it says nothing about the reference.
+        return (assessment.undeterminedReason ?? "").split(",").includes("modelError")
+          ? "model_error"
+          : null;
+      }
       const ok = (resolved.get(row.id) as ResolvedRow).sections;
-      const hit = cited.some((c) => {
+      const inOk = cited.filter((c) => {
         const f = fragments.get(c.fragmentId);
         return f !== undefined && ok.has(sectionKey(f));
       });
-      if (!hit) wrong.push({ id: row.id, category: "other_section" });
-    }
+      citationPrecision.numerator += inOk.length;
+      citationPrecision.denominator += cited.length;
+      if (cited.length === 0) return "abstained";
+      return inOk.length > 0 ? null : "other_section";
+    })();
+    if (category) wrong.push({ id: row.id, category });
+    else population.right++;
   }
   const specs = new Set(
     observed.documents.filter((d) => d.type === "specification").map((d) => d.id),
@@ -392,6 +424,9 @@ export function score(
       right: annotated - wrong.length,
       total: annotated,
       wrong,
+      withReference,
+      noReference,
+      citationPrecision,
       emptySectionPath: {
         numerator: specFragments.filter((f) => f.sectionPath.length === 0).length,
         denominator: specFragments.length,

@@ -120,6 +120,10 @@ describe("quotedArticles", () => {
     ["Conforme a l'art. 4 ?", ["4"]],
     ["Article 4 et art 7.1", ["4", "7.1"]],
     ["voir 3.2", ["3.2"]],
+    ["art. 3.2", ["3.2"]],
+    ["voir 3.2 et 3.3", ["3.2", "3.3"]],
+    ["voir 3.2 l'article", ["3.2"]],
+    ["voir 3.2 mur", ["3.2"]],
   ])("finds the article in %j", (text, expected) => {
     expect(quotedArticles(text).sort()).toEqual([...expected].sort());
   });
@@ -129,6 +133,12 @@ describe("quotedArticles", () => {
     "Pose le 12/03/2024 au plus tard",
     "Date de revue : 2024-03-12",
     "Reunion en partie 5",
+    // A decimal followed by a unit is a measure, not an article.
+    "Gaine de 12.5 m de long",
+    "Puissance de 1.5 kW",
+    "Vitesse limitee a 0.8 m/s",
+    "Taux de fuite de 2.5 %",
+    "Debit de 1.2 l/s",
   ])("has no false positive on %j", (text) => {
     expect(quotedArticles(text)).toEqual([]);
   });

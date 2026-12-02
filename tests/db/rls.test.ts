@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { anonClient, type Db, digest, newUser } from "./helpers";
+import { anonClient, type Db, digest, newUser, serviceClient } from "./helpers";
 
 type Seed = {
   projectId: string;
@@ -389,5 +389,49 @@ describe("row constraints", () => {
     expect(error?.code).toBe(CHECK_VIOLATION);
     const documents = await alice.from("document").select("id").eq("file_name", "nfd.pdf");
     expect(documents.data).toEqual([]);
+  });
+});
+
+// The service role has every grant and ignores row-level security, so the only thing left between
+// it and the data is the trigger (audit finding 15): these tests exercise the triggers themselves.
+describe("insert-only, enforced by triggers", () => {
+  it.each([
+    ["assessment", { proposed_reply: "Rewritten." }],
+    ["citation", { passage: "Les gaines" }],
+    ["fragment", { text: "Rewritten." }],
+  ] as const)("refuses an UPDATE of %s even as the service role", async (table, change) => {
+    const seed = await seedProject((await newUser()).db);
+    const service = serviceClient();
+    const updated = await service
+      .from(table)
+      .update(change as never)
+      .eq("project_id", seed.projectId)
+      .select();
+    expect(updated.error?.message).toMatch(/is insert-only/);
+    expect(updated.error?.code).toBe(PERMISSION_DENIED);
+  });
+
+  it.each(["assessment", "citation"] as const)(
+    "refuses a DELETE of %s even as the service role",
+    async (table) => {
+      const seed = await seedProject((await newUser()).db);
+      const service = serviceClient();
+      const deleted = await service.from(table).delete().eq("project_id", seed.projectId).select();
+      expect(deleted.error?.message).toMatch(/is insert-only/);
+      const left = await service.from(table).select("project_id").eq("project_id", seed.projectId);
+      expect(left.data).toHaveLength(1);
+    },
+  );
+
+  it("still lets the deletion of a whole project remove its assessments and citations", async () => {
+    const seed = await seedProject((await newUser()).db);
+    const service = serviceClient();
+    const deleted = await service.from("project").delete().eq("id", seed.projectId);
+    expect(deleted.error).toBeNull();
+    for (const table of ["assessment", "citation", "comment", "fragment"] as const) {
+      const left = await service.from(table).select("project_id").eq("project_id", seed.projectId);
+      expect(left.error).toBeNull();
+      expect(left.data, table).toEqual([]);
+    }
   });
 });

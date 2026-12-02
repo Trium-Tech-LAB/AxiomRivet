@@ -4,6 +4,7 @@ import {
   assessComment,
   assessProject,
   findCandidates,
+  MAX_CANDIDATES,
   MAX_COMMENTS_PER_RUN,
 } from "@/lib/assessment/assess.server";
 import { PROMPT_VERSION } from "@/lib/assessment/prompt";
@@ -12,11 +13,14 @@ import {
   type CandidateFragment,
   type LlmAssessment,
   LlmError,
+  type ModelAnswer,
   type Prompt,
 } from "@/lib/llm";
 import { anonClient, type Db, digest, newUser } from "./helpers";
 
 const E = String.fromCodePoint(0xe9); // no accented character in this file; NFC
+const FI = String.fromCodePoint(0xfb01); // "fi" ligature, as PDF text extraction yields it
+const FL = String.fromCodePoint(0xfb02);
 
 /** A model whose answer is a function of what it receives; it records every prompt it gets. */
 class ScriptedModel implements AssessmentModel {
@@ -27,7 +31,7 @@ class ScriptedModel implements AssessmentModel {
       prompt: Prompt,
       candidates: CandidateFragment[],
       comment: string,
-    ) => LlmAssessment | Promise<LlmAssessment>,
+    ) => ModelAnswer | Promise<ModelAnswer>,
   ) {}
   async assess(prompt: Prompt, candidates: CandidateFragment[], comment: string) {
     this.prompts.push(prompt);
@@ -597,6 +601,35 @@ describe("findCandidates", () => {
     await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
     await expect(findCandidates(db, projectId, "Zzzz qqqq xxxx.")).resolves.toEqual([]);
   });
+
+  it("keeps a full-text hit when the quoted article has more sub-articles than the cap", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    // 40 fragments: article 4 and its 20 sub-articles (no digit in their text, so that the digit
+    // of the comment matches none of them), one distinctive passage in article 7.3, filler.
+    const letters = "abcdefghijklmnopqrst";
+    const spec = await addSpecification(db, projectId, [
+      { article: "4", text: "Les installations de ventilation suivent les prescriptions du lot." },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        article: `4.${i + 1}`,
+        text: `Prescription particuliere ${letters[i]} du lot ventilation.`,
+      })),
+      { article: "7.3", text: "Le pressostat differentiel de chaque filtre est regle a 250 Pa." },
+      ...Array.from({ length: 18 }, (_, i) => ({
+        article: `9.${i + 1}`,
+        text: `Disposition ${letters[i]} sans rapport avec la remarque.`,
+      })),
+    ]);
+    expect(spec.fragments).toHaveLength(40);
+    const distinctive = spec.fragments.find((f) => f.article === "7.3");
+
+    const found = await findCandidates(db, projectId, "Voir article 4 : le pressostat manque");
+    expect(found).toHaveLength(MAX_CANDIDATES);
+    expect(found.map((c) => c.id)).toContain(distinctive?.id);
+    // The quoted article itself is kept, and quoted fragments do not fill the whole list.
+    expect(found.map((c) => c.article)).toContain("4");
+    expect(found.filter((c) => c.article?.startsWith("4")).length).toBeLessThan(MAX_CANDIDATES);
+  });
 });
 
 const CHECK_VIOLATION = "23514";
@@ -722,6 +755,23 @@ describe("no candidate fragment, no model call", () => {
     const row = await expectUndetermined(db, commentId, "noCandidate");
     expect(row.model).toBe("scripted-test");
   });
+
+  it.each([
+    ["a stop word", "A"],
+    ["a punctuation mark", "?"],
+  ])(
+    "pins current behaviour: a 1-character comment (%s) has no candidate and costs no call",
+    async (_name, text) => {
+      const { db } = await newUser();
+      const projectId = await newProject(db);
+      const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+      const commentId = await addComment(db, projectId, spec.documentId, text);
+      const model = new ScriptedModel(() => answer());
+      await expect(assessComment(db, model, commentId)).resolves.toBe("undetermined");
+      expect(model.prompts).toHaveLength(0);
+      await expectUndetermined(db, commentId, "noCandidate");
+    },
+  );
 });
 
 describe("the reply must agree with the citations", () => {
@@ -943,5 +993,247 @@ describe("database checks", () => {
       }),
     ]);
     for (const call of calls) expect(call.error?.code).toBe(PERMISSION_DENIED);
+  });
+});
+
+describe("token usage", () => {
+  async function seed() {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    return { db, projectId, spec, commentId };
+  }
+
+  it("stores the usage the model reports with the assessment", async () => {
+    const { db, commentId } = await seed();
+    const model = new ScriptedModel(() => ({
+      ...answer(),
+      usage: { inputTokens: 1234, outputTokens: 56 },
+    }));
+    await assessComment(db, model, commentId);
+    expect((await current(db, commentId)).row).toMatchObject({
+      input_tokens: 1234,
+      output_tokens: 56,
+    });
+  });
+
+  it("stores null when the model reports none, and for a comment that costs no call", async () => {
+    const { db, projectId, spec, commentId } = await seed();
+    await assessComment(db, new ScriptedModel(() => answer()), commentId);
+    expect((await current(db, commentId)).row).toMatchObject({
+      input_tokens: null,
+      output_tokens: null,
+    });
+    const unmatched = await addComment(db, projectId, spec.documentId, "Zzzz qqqq xxxx.", 1);
+    await assessComment(db, new ScriptedModel(() => answer()), unmatched);
+    expect((await current(db, unmatched)).row.input_tokens).toBeNull();
+  });
+
+  it("refuses a negative count", async () => {
+    const { db, commentId } = await seed();
+    const refused = await db.rpc("record_assessment", {
+      p_comment_id: commentId,
+      p_technical_merit: "undetermined",
+      p_contract_status: "undetermined",
+      p_proposed_reply: "",
+      p_origin: "llm",
+      p_status: "proposed",
+      p_model: "m",
+      p_prompt_version: "p",
+      p_input_tokens: -1,
+    });
+    expect(refused.error?.code).toBe(CHECK_VIOLATION);
+    expect(await countAssessments(db, commentId)).toBe(0);
+  });
+});
+
+/**
+ * A client whose `record_assessment` is refused with `error`, as the database would, for the LLM
+ * rows that carry a citation (of one comment only, when given); every other call goes through.
+ */
+function refusingCitedRows(
+  db: Db,
+  error: { code: string; message: string },
+  onlyComment?: string,
+): Db {
+  return new Proxy(db, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (property !== "rpc") return typeof value === "function" ? value.bind(target) : value;
+      return (name: string, args: Record<string, unknown> | undefined, ...rest: unknown[]) => {
+        const cited = Array.isArray(args?.p_citations) && args.p_citations.length > 0;
+        if (
+          name === "record_assessment" &&
+          args?.p_origin === "llm" &&
+          cited &&
+          (onlyComment === undefined || args.p_comment_id === onlyComment)
+        )
+          return Promise.resolve({ data: null, error, count: null, status: 400, statusText: "" });
+        return (target.rpc as (...a: unknown[]) => unknown)(name, args, ...rest);
+      };
+    },
+  });
+}
+
+describe("one comment cannot block the assessment of a project", () => {
+  async function seed() {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [
+      {
+        article: "3.2.1",
+        text: `Les ${FI}ltres ${FI}naux ${FL}exibles sont garnis. ${GAINES}`,
+      },
+    ]);
+    const ordered = [];
+    for (const [n, label] of ["PREMIERE", "SECONDE", "TROISIEME"].entries())
+      ordered.push(
+        await addComment(db, projectId, spec.documentId, `${label} ${COMMENT_ON_GAINES}`, n),
+      );
+    const [first = "", second = "", third = ""] = ordered;
+    const fragmentId = spec.fragments[0]?.id ?? "";
+    return { db, projectId, first, second, third, fragmentId };
+  }
+
+  it("stores a citation of ligatures that the application counts and the database counted short", async () => {
+    // 22 letters for the application (NFKC splits each ligature), 19 characters before.
+    const passage = `${FI}ltres ${FI}naux ${FL}exibles`;
+    const { db, projectId, first, second, third, fragmentId } = await seed();
+    const model = new ScriptedModel((_prompt, _candidates, comment) =>
+      answer({
+        citations: [
+          comment.startsWith("PREMIERE")
+            ? { fragment_id: fragmentId, passage }
+            : { fragment_id: fragmentId, passage: GAINES },
+        ],
+      }),
+    );
+    await expect(assessProject(db, model, projectId)).resolves.toEqual({
+      assessed: 3,
+      undetermined: 0,
+      skippedHuman: 0,
+      remaining: 0,
+    });
+    expect((await current(db, first)).citations).toEqual([{ fragment_id: fragmentId, passage }]);
+    for (const id of [second, third])
+      expect((await current(db, id)).row.undetermined_reason).toBeNull();
+  });
+
+  it("records rejectedByDatabase, without citation, and assesses the other comments", async () => {
+    const { db, projectId, first, second, third, fragmentId } = await seed();
+    // Only the first comment is refused: the others go to the real database.
+    const refusing = refusingCitedRows(db, { code: CHECK_VIOLATION, message: "refused" }, first);
+    const model = new ScriptedModel((_prompt, candidates) =>
+      answer({ citations: [{ fragment_id: candidates[0]?.id ?? fragmentId, passage: GAINES }] }),
+    );
+    await expect(assessProject(refusing, model, projectId)).resolves.toEqual({
+      assessed: 2,
+      undetermined: 1,
+      skippedHuman: 0,
+      remaining: 0,
+    });
+    await expectUndetermined(db, first, "rejectedByDatabase");
+    for (const id of [second, third])
+      expect((await current(db, id)).row.technical_merit).toBe("justified");
+
+    // Not retried by the next run, which would only meet the same refusal first again.
+    const next = new ScriptedModel(() => answer());
+    await expect(assessProject(db, next, projectId)).resolves.toMatchObject({
+      remaining: 0,
+      assessed: 0,
+    });
+    expect(next.prompts).toHaveLength(0);
+    expect(await countAssessments(db, first)).toBe(1);
+  });
+
+  it("lets any other database error stop the run", async () => {
+    const { db, first, fragmentId } = await seed();
+    const broken = refusingCitedRows(db, { code: "08006", message: "connection failure" });
+    const model = new ScriptedModel(() =>
+      answer({ citations: [{ fragment_id: fragmentId, passage: GAINES }] }),
+    );
+    await expect(assessComment(broken, model, first)).rejects.toThrow("connection failure");
+    expect(await countAssessments(db, first)).toBe(0);
+  });
+});
+
+describe("human decisions", () => {
+  async function twoModelRows() {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
+    const commentId = await addComment(db, projectId, spec.documentId, COMMENT_ON_GAINES);
+    const fragmentId = spec.fragments[0]?.id ?? "";
+    const llm = async (
+      technical: "justified" | "unjustified",
+      contract: "disputed" | "in_scope",
+    ) => {
+      const recorded = await db.rpc("record_assessment", {
+        p_comment_id: commentId,
+        p_technical_merit: technical,
+        p_contract_status: contract,
+        p_proposed_reply: "Voir l'article 3.2.1.",
+        p_origin: "llm",
+        p_status: "proposed",
+        p_model: "m",
+        p_prompt_version: "p",
+        p_citations: [{ fragment_id: fragmentId, passage: GAINES }],
+      });
+      if (recorded.error) throw recorded.error;
+      return recorded.data;
+    };
+    return { db, commentId, fragmentId, llm };
+  }
+
+  it("pins current behaviour: a human row may revise a superseded model row of the same comment (decision owed, audit finding 14)", async () => {
+    const { db, commentId, fragmentId, llm } = await twoModelRows();
+    const superseded = await llm("justified", "in_scope");
+    const latest = await llm("unjustified", "disputed");
+    const human = await db.rpc("record_assessment", {
+      p_comment_id: commentId,
+      p_revises_id: superseded,
+      p_technical_merit: "justified",
+      p_contract_status: "in_scope",
+      p_proposed_reply: "Reponse ecrite par l'utilisateur.",
+      p_origin: "human",
+      p_status: "validated",
+      p_citations: [{ fragment_id: fragmentId, passage: GAINES }],
+    });
+    expect(human.error).toBeNull();
+    const { row } = await current(db, commentId);
+    expect(row).toMatchObject({ id: human.data, revises_id: superseded, origin: "human" });
+    expect(row.revises_id).not.toBe(latest);
+  });
+
+  it("a decision that changes one axis keeps the other as the proposal had it, and the proposal stays", async () => {
+    const { db, commentId, fragmentId, llm } = await twoModelRows();
+    const proposal = await llm("unjustified", "disputed");
+    // What `decide` (src/lib/review.ts) records: the axes of the form, the proposal's citations.
+    const human = await db.rpc("record_assessment", {
+      p_comment_id: commentId,
+      p_revises_id: proposal,
+      p_technical_merit: "partially_justified",
+      p_contract_status: "disputed",
+      p_proposed_reply: "Voir l'article 3.2.1.",
+      p_origin: "human",
+      p_status: "validated",
+      p_citations: [{ fragment_id: fragmentId, passage: GAINES }],
+    });
+    expect(human.error).toBeNull();
+    const { row } = await current(db, commentId);
+    expect(row).toMatchObject({
+      technical_merit: "partially_justified",
+      contract_status: "disputed",
+      origin: "human",
+      status: "validated",
+    });
+    const earlier = await db.from("assessment").select("*").eq("id", proposal).single();
+    expect(earlier.data).toMatchObject({
+      technical_merit: "unjustified",
+      contract_status: "disputed",
+      origin: "llm",
+      status: "proposed",
+    });
   });
 });

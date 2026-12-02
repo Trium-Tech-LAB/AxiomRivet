@@ -2,7 +2,12 @@
 // so a test that compares an importer's output with them checks the importer, not the generator.
 // All content is fictional ("Résidence des Tilleuls", lot CVC).
 
-export type SkipReason = "empty" | "merged_cell" | "annotation_without_text" | "topic_without_text";
+export type SkipReason =
+  | "empty"
+  | "merged_cell"
+  | "annotation_without_text"
+  | "unsupported_annotation"
+  | "topic_without_text";
 
 export const FIXED_ISO_DATE = "2026-01-15T10:00:00Z";
 
@@ -229,6 +234,57 @@ export const CCTP_PLAIN_PDF = {
       "Les garanties courent à compter de la réception des travaux sans réserve.",
       "Tout remplacement de matériel en cours de chantier est soumis à l'accord du maître d'oeuvre.",
     ],
+  ],
+} as const;
+
+/**
+ * A specification with a one-page table of contents (dot leaders and page numbers) and a running
+ * header and footer on every page. The body headings are the only real ones.
+ */
+export const CCTP_TOC_PDF = {
+  file: "cctp-toc.pdf",
+  pageCount: 3,
+  tocTitle: "SOMMAIRE",
+  runningHeader: "Lot CVC – CCTP – indice A",
+  runningFooter: (page: number): string => `Page ${page}/3`,
+  /** Body headings in order; `page` is where the heading is, and what the table of contents says. */
+  sections: [
+    {
+      number: "1",
+      title: "Généralités",
+      page: 2,
+      body: [
+        "Le présent lot décrit la ventilation et le chauffage de la Résidence des Tilleuls.",
+        "Les ouvrages sont réalisés en site occupé, par phases successives.",
+      ],
+    },
+    {
+      number: "2",
+      title: "Ventilation",
+      page: 2,
+      body: ["La ventilation du bâtiment est assurée par un système mécanique double flux."],
+    },
+    {
+      number: "2.1",
+      title: "Réseaux",
+      page: 3,
+      body: [
+        "Les gaines sont en tôle d'acier galvanisé, assemblées par cadres.",
+        "Chaque traversée de paroi est calfeutrée.",
+      ],
+    },
+    {
+      number: "2.2",
+      title: "Calorifuge",
+      page: 3,
+      body: ["Les gaines d'air neuf sont isolées par une laine minérale avec pare-vapeur."],
+    },
+    {
+      number: "3",
+      title: "Chauffage",
+      page: 3,
+      body: ["La production de chaleur est assurée par une chaudière à condensation."],
+    },
   ],
 } as const;
 
@@ -594,12 +650,16 @@ export const ANNOTATED_PDF = {
   file: "annotated.pdf",
   pageCount: 2,
   annotations: PDF_ANNOTATIONS,
-  /** Present in the file but not review entries: only Text, FreeText and Highlight are. */
-  nonEntrySubtypes: ["Square", "Popup", "Link"],
-  sourceEntries: 4,
+  /** Present in the file but not source entries: popups and links are never counted. */
+  nonEntrySubtypes: ["Popup", "Link"],
+  /** Every annotation but Popup and Link; only Text, FreeText and Highlight become comments. */
+  sourceEntries: 5,
   commentCount: 3,
   comments: PDF_ENTRIES.filter((a) => a.contents !== null),
-  skipped: [{ page: 1, subtype: "Highlight", reason: "annotation_without_text" as SkipReason }],
+  skipped: [
+    { page: 1, subtype: "Highlight", reason: "annotation_without_text" as SkipReason },
+    { page: 2, subtype: "Square", reason: "unsupported_annotation" as SkipReason },
+  ],
 } as const;
 
 export interface BcfCommentFixture {
@@ -1013,8 +1073,10 @@ export const EVAL_EXPECTED = {
   m1: {
     matched: 16,
     total: 20,
-    reportedMisses: ["V-C8", "P3", "B6"],
-    unreportedMisses: ["P6"],
+    // P6 is a note flattened into the plan: it pairs with the Square of page 2, which is now
+    // listed as skipped (unsupported annotation), so its miss is reported.
+    reportedMisses: ["V-C8", "P3", "P6", "B6"],
+    unreportedMisses: [],
     extras: 1,
   },
   m2: {

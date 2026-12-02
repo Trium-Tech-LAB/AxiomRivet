@@ -711,3 +711,176 @@ describe("reference file", () => {
     await expect(parseCitations(bad)).rejects.toThrow(/judgement/);
   });
 });
+
+describe("measure 2, split populations and citation precision (audit finding 6)", () => {
+  const assess = (
+    commentId: string,
+    passages: [string, string][],
+    extra: { undeterminedReason?: string | null } = {},
+  ) => ({
+    commentId,
+    technicalMerit: "justified",
+    contractStatus: "in_scope",
+    citations: passages.map(([fragmentId, passage]) => ({ fragmentId, passage })),
+    ...extra,
+  });
+
+  it("stays right with one acceptable citation among six, and reports precision 1/6", () => {
+    const reference = {
+      sources,
+      comments: [row("sprayed", "sheet", "C3", "x", { refs: [ref(A)] })],
+      timing: [],
+    };
+    const obs = observed({
+      assessments: [
+        assess("c-sheet3", [
+          ["f1", A],
+          ["f3", C],
+          ["f3", C],
+          ["f3", C],
+          ["f3", C],
+          ["f3", C],
+        ]),
+      ],
+    });
+    const s = score(reference, obs, new Map());
+    expect(s.m2.right).toBe(1);
+    expect(s.m2.withReference).toEqual({ right: 1, total: 1 });
+    expect(s.m2.citationPrecision).toEqual({ numerator: 1, denominator: 6 });
+  });
+
+  it("reports rows with references and no_reference rows separately, and keeps the overall figure", () => {
+    const reference = {
+      sources,
+      comments: [
+        row("with-ok", "sheet", "C3", "x", { refs: [ref(A)] }),
+        row("with-wrong", "sheet", "C4", "x", { refs: [ref(C)] }),
+        row("none-ok", "bcf", "", "Duct clashes", { noReference: true }),
+      ],
+      timing: [],
+    };
+    const obs = observed({
+      assessments: [
+        assess("c-sheet3", [["f1", A]]),
+        assess("c-sheet4", [["f1", A]]),
+        assess("c-bcf1", []),
+      ],
+    });
+    const s = score(reference, obs, new Map());
+    expect(s.m2.right).toBe(2);
+    expect(s.m2.total).toBe(3);
+    expect(s.m2.withReference).toEqual({ right: 1, total: 2 });
+    expect(s.m2.noReference).toEqual({ right: 1, total: 1 });
+    expect(s.m2.citationPrecision).toEqual({ numerator: 1, denominator: 2 });
+  });
+
+  it("does not count a no_reference row as right when the model failed", () => {
+    const reference = {
+      sources,
+      comments: [
+        row("failed", "bcf", "", "Duct clashes", { noReference: true }),
+        row("abstained-ok", "sheet", "C3", "x", { noReference: true }),
+      ],
+      timing: [],
+    };
+    const obs = observed({
+      assessments: [
+        assess("c-bcf1", [], { undeterminedReason: "modelError" }),
+        assess("c-sheet3", [], { undeterminedReason: "noCitation,verdictWord" }),
+      ],
+    });
+    const s = score(reference, obs, new Map());
+    expect(s.m2.wrong).toEqual([{ id: "failed", category: "model_error" }]);
+    expect(s.m2.noReference).toEqual({ right: 1, total: 2 });
+  });
+});
+
+describe("matching comments of one character or punctuation only (audit finding 7)", () => {
+  const sheetDoc = { id: "pdf", type: "annotated_pdf", fileName: "plans.pdf", skipped: [] };
+  const pdfComment = (id: string, page: number, originalText: string) => ({
+    id,
+    documentId: "pdf",
+    anchor: { kind: "pdf" as const, page },
+    originalText,
+  });
+  const world = (texts: [string, number, string][]) =>
+    observed({
+      documents: [
+        { id: "spec", type: "specification", fileName: "spec.pdf", skipped: [] },
+        sheetDoc,
+      ],
+      comments: texts.map(([id, page, text]) => pdfComment(id, page, text)),
+    });
+  const refOf = (rows: ReferenceRow[]) => ({ sources, comments: rows, timing: [] });
+
+  it("tells two 1-character comments of one page apart on their raw text", () => {
+    const m = matchComments(
+      refOf([row("r1", "pdf", "1", "1"), row("r2", "pdf", "1", "2")]),
+      world([
+        ["c1", 1, "1"],
+        ["c2", 1, "2"],
+      ]),
+    );
+    expect(m.get("r1")).toBe("c1");
+    expect(m.get("r2")).toBe("c2");
+  });
+
+  it("matches a punctuation-only comment on its trimmed raw text", () => {
+    const m = matchComments(
+      refOf([row("q", "pdf", "1", "?")]),
+      world([
+        ["c1", 1, " ? "],
+        ["c2", 1, "!"],
+      ]),
+    );
+    expect(m.get("q")).toBe("c1");
+  });
+
+  it("pairs identical comments one to one, in sheet order and in ordinal order", () => {
+    const m = matchComments(
+      refOf([row("d1", "pdf", "1", "-"), row("d2", "pdf", "1", "-")]),
+      world([
+        ["c1", 1, "-"],
+        ["c2", 1, "-"],
+      ]),
+    );
+    expect(m.get("d1")).toBe("c1");
+    expect(m.get("d2")).toBe("c2");
+  });
+
+  it("pairs identical texts that have letters too, and still refuses a prefix shared by two rows", () => {
+    const same = matchComments(
+      refOf([row("a", "pdf", "1", "Move the hatch"), row("b", "pdf", "1", "Move the hatch")]),
+      world([
+        ["c1", 1, "Move the hatch"],
+        ["c2", 1, "Move the hatch"],
+      ]),
+    );
+    expect([same.get("a"), same.get("b")]).toEqual(["c1", "c2"]);
+    expect(() =>
+      matchComments(
+        refOf([row("a", "pdf", "1", "Move the hatch"), row("b", "pdf", "1", "Move the")]),
+        world([["c1", 1, "Move the hatch"]]),
+      ),
+    ).toThrow(/same extracted comment/);
+  });
+
+  it("leaves the surplus identical row a miss, and still refuses other ambiguities", () => {
+    const m = matchComments(
+      refOf([row("d1", "pdf", "1", "-"), row("d2", "pdf", "1", "-")]),
+      world([["c1", 1, "-"]]),
+    );
+    expect(m.get("d1")).toBe("c1");
+    expect(m.get("d2")).toBeNull();
+    // Same page, same norm text but different raw text: distinguishable, so still ambiguous.
+    expect(() =>
+      matchComments(
+        refOf([row("a", "pdf", "1", "Move the hatch")]),
+        world([
+          ["c1", 1, "Move the hatch"],
+          ["c2", 1, "Move the hatch!"],
+        ]),
+      ),
+    ).toThrow(/ambiguous/);
+  });
+});
