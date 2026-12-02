@@ -4,52 +4,59 @@
 re-reads the conversation and decides whether Claude must continue. It runs no command and reads
 no file, so the condition below forces Claude to **display its proof in the conversation**.
 
+This goal covers v1, steps 10 to 16 of [PLAN-v1.md](PLAN-v1.md), and the machine part of step 19.
+The v0 goal (steps 1 to 8) is in the git history of this file.
+
 ## Before launching
 
 1. Open the `AxiomRivet/` folder in Claude Code.
-2. Check that Docker is running, and that `node`, `pnpm` and the `supabase` CLI are installed.
-3. Optional but recommended: create `.env.local` with the LLM provider key. Without it, step 6
-   is built and tested on simulated responses, with no real call.
-4. Switch the session to automatic permission mode, otherwise it stops at every prompt.
-5. Type `/goal` alone to check that the command exists in your version.
+2. Check that `node`, `pnpm` and the `supabase` CLI are installed. No Docker.
+3. `.env.local` holds the provider accepted by the partner. Steps 11 and 16 make real calls on
+   the real sample: the goal caps them, check your budget.
+4. The real project must still be imported in the local database (it is, unless you reset it).
+5. Switch the session to automatic permission mode, otherwise it stops at every prompt.
 6. Do not run `/clear` while it is working: that erases the goal.
 
 ## What this goal will not do
 
-- **Step 0** (real corpus, partner agreement, licence) and **step 9** (measurement
-  on a real project): they depend on you. Everything is built on fabricated documents, so quality
-  on real specifications stays unknown at the end.
-- **Annotating the reference set** (end of step 5): human work.
-- No remote created, no visibility change, no cloud account touched, no `LICENSE` file. It
-  pushes only if you have already configured a private `origin`.
+- **Steps 17 and 18** (second language, equipment gap flags): blocked on a practitioner.
+- **Your judgment**: 30 proposals, 30 thread links, the timing of one review cycle. Until then
+  every quality figure is a proxy.
+- No remote created, no visibility change, no cloud account touched, no `LICENSE` file.
+- It is long. Splitting is safer: replace "10 to 16" with "10 to 11", then "12 to 14", then
+  "15 to 16", one session each.
 
 ## The text to paste
 
 ```text
-/goal Steps 1 to 8 of docs/PLAN.md are delivered in this repository, in line with CLAUDE.md and docs/PRD.md, and the proof is displayed in this conversation.
+/goal Steps 10 to 16 of docs/PLAN-v1.md are delivered in this repository, in line with CLAUDE.md and docs/PRD.md, docs/MEASUREMENT-v1.md is written, and the proof is displayed in this conversation.
 
-Method: go step by step in the order of the table in docs/PLAN.md, following each step's prompt and "Done when", and the model split of CLAUDE.md (subagents implementer, verifier, expert). Atomic commits after each unit of work, pushed to `origin` only if that remote already exists.
+Method: go step by step in the order of the table in docs/PLAN-v1.md, following each step's prompt and "Done when", and the model split of CLAUDE.md (subagents implementer, verifier, expert). One branch per step, atomic commits, merged with --no-ff and pushed to `origin`.
 
-The condition is met when your last message contains a table "Step | Criterion | Command run | Actual result" covering steps 1 to 8, and everything below is true and demonstrated by a command run in this session:
-1. `pnpm check` exits 0.
-2. `pnpm test` exits 0 and includes: splitting of a PDF and of a .docx specification, isolation between two users, UPDATE and DELETE refused on assessment, exact reconciliation counts for xlsx, annotated PDF and BCF 2.1, refusal of a BCF 3.0 archive and of a path-traversal archive, and the adversarial cases of step 6 (instruction injected in a specification and in a comment, invented citation, fragment from another project).
-3. `pnpm e2e` exits 0 on the journey import, assess, review, validate, export, keyboard navigation included, and on switching the interface between English and French.
-4. `pnpm eval` prints the four PRD measures on the fictional reference set.
-5. No banned verdict word (invariant 1 of CLAUDE.md) in any catalog, export label or prompt, and a test checks it.
-6. Removing a key from src/i18n/fr.ts makes `pnpm check` fail (show it, then restore the file), and `rg -l '[àâçéèêëîïôùûœ]' src supabase tests -g '!src/i18n/fr.ts' -g '!tests/fixtures/**'` prints nothing.
-7. The expert subagent's reviews at steps 2 and 6 are listed point by point, each marked fixed or dismissed with its reason.
-8. `git status` is clean.
+The condition is met when your last message contains a table "Step | Criterion | Command run | Actual result" covering steps 10 to 16, and everything below is true and demonstrated by a command run in this session:
+1. `pnpm check`, `pnpm test` and `pnpm e2e` exit 0, with no skipped test.
+2. docs/reviews/test-audit-v0-outcome.md lists the 15 findings of the audit, each fixed or dismissed with its test name.
+3. Setting the candidate cap of the search to 1 makes `pnpm test` or `pnpm eval` fail (show it, then restore).
+4. `pnpm measure` exists, is tested on the fictional set, and its baseline on the real project is in docs/MEASUREMENT-v1.md with numerators, denominators, agreement over 3 runs and cost per comment.
+5. Tests cover: a chain of three revisions imported with exact counts, an unmatched file listed, the expected thread links proposed and the decoys not linked, a reply attached to its remark, isolation between two users on the new tables.
+6. `pnpm e2e` covers the journey import chain, confirm links, tracking screen, export, in English and French.
+7. The OCR gate figure of step 15 is displayed. If it is under 50 %, steps 15 and 16 are marked "stopped at the gate" in the table and that counts as delivered.
+8. If the gate passed: determined share, proxy, agreement and cost are shown before and after step 16.
+9. The expert reviews of steps 12 and 15 are listed point by point, each fixed or dismissed with its reason.
+10. `rg -l '[àâçéèêëîïôùûœ]' src supabase tests evals -g '!src/i18n/fr.ts' -g '!tests/fixtures/**' -g '!evals/ANNOTATION.fr.md'` prints nothing, and `git status` is clean.
 
 Constraints:
-- Language: everything written to the repository is in English (code, comments, commit messages, docs, prompts), even if you answer me in French. User-facing strings live only in src/i18n/.
-- Scope: nothing from the exclusion list of CLAUDE.md, no feature absent from the PRD, no LICENSE file. Step 9 and the human annotation of step 5 are outside the goal: do not start them.
-- Never read corpus/ or evals/reference/. All test data is fabricated in tests/fixtures/.
-- Supabase local only. No `supabase link`, no action on a cloud account. Never create a git remote or change the repository's visibility.
-- LLM key: if none is present in .env.local, build step 6 with simulated responses and write "real assessment not run" in the table. Do not invent a measure.
-- Never turn a test green by weakening, skipping or deleting it. A failure is reported with its output.
-- Delegate verbose output to the verifier subagent to keep the context short.
+- Language: everything written to the repository is in English, even if you answer me in French. User-facing strings live only in src/i18n/.
+- Scope: nothing from the exclusion list of CLAUDE.md, nothing beyond PLAN-v1 steps 10 to 16. Steps 17 and 18 are outside the goal. No LICENSE file.
+- Real sample: import and measure it only through the tool and `pnpm measure`. Never print, commit or copy a file name, a remark, a passage or a drawing excerpt. Tests use fabricated fixtures only.
+- OCR runs on this machine, with no network. No vision or OCR service.
+- Real LLM calls: at most 1500 in total for the whole goal. Count them and display the count. No call outside `pnpm measure` and the assessment.
+- Never reset the local database. Supabase local only, no cloud action, no new remote, no visibility change.
+- No verdict: none of the banned words of invariant 1, and never "closed" or "resolved" for a remark.
+- Never turn a test green by weakening, skipping or deleting it. A failure is reported with its output. Do not invent a measure.
+- Delegate verbose output to the verifier subagent.
 
-Stopping without success: if a step is blocked by something only I can provide (Docker stopped, missing tool, product decision the PRD does not settle), do not work around it: display the blocker, what is done, what remains, and declare the goal impossible as it stands. Also stop after 40 turns and display the same status.
+Stopping without success: if a step is blocked by something only I can provide (a product decision the PRD does not settle, a missing tool, the call budget reached), do not work around it: display the blocker, what is done, what remains, and declare the goal impossible as it stands. Also stop after 60 turns and display the same status.
 ```
 
 ## During and after
@@ -57,5 +64,4 @@ Stopping without success: if a step is blocked by something only I can provide (
 - `/goal` alone shows the state (turns, tokens, last verdict). `/goal clear` stops it.
 - At the end, re-read the proof table and run `pnpm check`, `pnpm test` and `pnpm dev` yourself
   before trusting the result: the evaluator judges what Claude wrote, not the repository.
-- If the session grows very long, you can split the goal in two: replace "1 to 8" with "1 to 4",
-  then start a new session with "5 to 8".
+- Then do your part of step 19: judge the samples and time one cycle.
