@@ -43,6 +43,20 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"audit_event": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"created_at": string,"hash": string,"payload": string,"prev_hash": string,"project_id": string | null,"row_id": string,"seq": number,"snapshot_digest": string | null,"table_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"hash": string,"payload": string,"prev_hash": string,"project_id"?: string | null,"row_id": string,"seq"?: never,"snapshot_digest"?: string | null,"table_name": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"hash"?: string,"payload"?: string,"prev_hash"?: string,"project_id"?: string | null,"row_id"?: string,"seq"?: never,"snapshot_digest"?: string | null,"table_name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"check_input": {
                   Row: {
                     "author_id": string,"check_id": string,"created_at": string,"document_id": string | null,"fragment_id": string | null,"id": string,"name": string,"note": string | null,"page": number | null,"passage": string | null,"project_id": string,"rect": Json | null,"revises_id": string | null,"seq": number,"source": Database["public"]['Enums']["value_source"],"status": Database["public"]['Enums']["requirement_status"],"unit": string,"value": string
@@ -987,6 +1001,19 @@ isOneToOne: false
 "create_deliverable":
 { Args: { "p_project_id": string,"p_title": string }; Returns: string
                            },
+"dashboard_counts":
+{ Args: { "p_project_id": string }; Returns: {
+              "count": number,"key": string,"metric": string
+            }[]
+                           },
+"dashboard_items":
+{ Args: { "p_project_id": string }; Returns: Database["public"]['CompositeTypes']["dashboard_item"][]
+                          SetofOptions: {
+        from: "*"
+        to: "dashboard_item"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "decide_check_input":
 { Args: { "p_revises_id": string,"p_status": Database["public"]['Enums']["requirement_status"] }; Returns: string
                            },
@@ -1122,7 +1149,9 @@ isOneToOne: false
             "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","link_decision": "confirmed"|"rejected","ocr_zone_origin": "callout"|"rectangle","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned"
           }
           CompositeTypes: {
-            [_ in never]: never
+            "dashboard_item": {
+                        "metric": string | null,"key": string | null,"item_id": string | null,"label": string | null,"detail": string | null
+                      }
           }
         }
 }
