@@ -267,3 +267,41 @@ describe("threads and replies: isolation between users", () => {
     expect((await service.from("project").delete().eq("id", projectId)).error).toBeNull();
   });
 });
+
+describe("export of a chain", () => {
+  async function chainSheet(db: Db, projectId: string, locale: "en" | "fr") {
+    const { buildResponseSheet } = await import("@/lib/export.server");
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      (await buildResponseSheet(db, projectId, locale)) as unknown as ArrayBuffer,
+    );
+    const sheet = workbook.getWorksheet(CHAIN_FIXTURE.documentCode);
+    if (!sheet) throw new Error(`no chain sheet in ${workbook.worksheets.map((w) => w.name)}`);
+    const rows: string[][] = [];
+    sheet.eachRow((row) => {
+      rows.push((row.values as unknown[]).slice(1).map((v) => String(v ?? "")));
+    });
+    return { rows, sheetNames: workbook.worksheets.map((w) => w.name) };
+  }
+
+  it("adds one sheet per chain to the response file, labelled in the export locale", async () => {
+    const { db } = await newUser();
+    const { projectId, ids } = await chainProject(db);
+    await decide(db, projectId, ids.A1 ?? "", ids.B1 ?? "", "confirmed");
+    const english = await chainSheet(db, projectId, "en");
+    expect(english.sheetNames).toHaveLength(2);
+    expect(english.rows[0]).toEqual(["Rev. A", "Rev. B", "Rev. C"]);
+    expect(english.rows[1]).toEqual(["Review code: 3", "Review code: 2", "Review code: 1"]);
+    const a1 = CHAIN_FIXTURE.returns[0]?.remarks[0]?.text ?? "";
+    const b1 = CHAIN_FIXTURE.returns[1]?.remarks[0]?.text ?? "";
+    expect(english.rows).toContainEqual([`${a1}\n[Raised again]`, `${b1}\n[Not raised again]`, ""]);
+    // One row per thread: 7 remarks, one confirmed link, 6 rows after the two header rows.
+    expect(english.rows).toHaveLength(2 + 6);
+
+    const french = await chainSheet(db, projectId, "fr");
+    expect(french.rows[0]).toEqual(["Ind. A", "Ind. B", "Ind. C"]);
+    expect(french.rows[1]?.[0]).toBe("Code de visa : 3");
+    expect(french.rows.flat().join("\n")).toContain("[Reprise au retour suivant]");
+  });
+});

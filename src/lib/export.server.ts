@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
+import { readChains } from "./chains/import.server";
+import { readChainView } from "./chains/view.server";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
 
@@ -88,5 +90,63 @@ export async function buildResponseSheet(
   sheet.eachRow((row) => {
     row.alignment = { wrapText: true, vertical: "top" };
   });
+  await addChainSheets(supabase, projectId, locale, workbook);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
+
+/** Characters Excel refuses in a sheet name, and its length limit. */
+const sheetName = (name: string, taken: Set<string>) => {
+  const base = name.replace(/[[\]:*?/\\]/g, "-").slice(0, 31);
+  let unique = base;
+  for (let i = 2; taken.has(unique.toLowerCase()); i++)
+    unique = `${base.slice(0, 31 - String(i).length - 1)}~${i}`;
+  taken.add(unique.toLowerCase());
+  return unique;
+};
+
+/**
+ * One sheet per revision chain: revisions in columns, remark threads in rows, the review code of
+ * each return under its revision, and each remark with its signals. Labels from the catalog.
+ */
+async function addChainSheets(
+  supabase: SupabaseClient<Database>,
+  projectId: string,
+  locale: Locale,
+  workbook: ExcelJS.Workbook,
+) {
+  const t = (key: MessageKey, vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
+  const taken = new Set(workbook.worksheets.map((w) => w.name.toLowerCase()));
+  for (const chain of await readChains(supabase, projectId)) {
+    const view = await readChainView(supabase, projectId, chain.documentCode);
+    if (!view) continue;
+    const sheet = workbook.addWorksheet(sheetName(chain.documentCode, taken), {
+      views: [{ state: "frozen", ySplit: 2 }],
+    });
+    sheet.columns = view.returns.map(() => ({ width: 50 }));
+    sheet.addRow(view.returns.map((r) => t("chains.revisionHeader", { revision: r.revision })));
+    sheet.addRow(
+      view.returns.map((r) =>
+        r.reviewCode
+          ? t("chains.reviewCodeLine", { code: r.reviewCode })
+          : t("chains.noReviewCode"),
+      ),
+    );
+    const remarks = new Map(view.returns.flatMap((r) => r.remarks.map((m) => [m.id, m])));
+    for (const row of view.threads)
+      sheet.addRow(
+        row.map((id) => {
+          const remark = id ? remarks.get(id) : undefined;
+          if (!remark) return "";
+          const signals = [remark.threadSignal, remark.replySignal]
+            .filter((signal) => signal !== null)
+            .map((signal) => t(`chains.signals.${signal}`));
+          return [remark.text, ...signals.map((label) => `[${label}]`)].join("\n");
+        }),
+      );
+    sheet.getRow(1).font = { bold: true };
+    sheet.eachRow((row) => {
+      row.alignment = { wrapText: true, vertical: "top" };
+    });
+  }
 }
