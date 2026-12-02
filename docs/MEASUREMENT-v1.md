@@ -121,3 +121,28 @@ third of the contract remarks coming from one document.
 - The search recall proxy on drawings: the drawing returns are not specification documents, so
   no fragment can sit on their pages.
 - The cost actually billed by the gateway.
+
+## OCR gate (step 15)
+
+```bash
+pnpm measure <drawings project> --ocr-gate
+```
+
+No model call. For each callout of the drawings set, pdf.js renders the zone it points at (a
+200 pt square around the start of its callout line, else its rectangle enlarged by 100 pt),
+without the annotations, at 300 dpi; the local Tesseract (French and English data, no network)
+reads it. A callout counts as read when its zone yields at least three words of confidence 60 or
+more, each with at least two letters or digits.
+
+| Figure | Value |
+|---|---|
+| Callouts whose zone yields at least 3 words | **42 / 69 (60.9 %, [49.1–71.5])** |
+| Zone from the callout line / from the rectangle | 50 / 19 |
+| Render failures / OCR failures | 0 / 0 |
+| Median usable words per zone | 4 |
+| Median time per zone (render and OCR) | 0.2 s |
+
+**Gate: passed** (threshold 50 %), steps 15 and 16 go on. The lower bound of the interval is
+under 50 %: on another sample of the same kind the gate could fail. The figure counts words, not
+useful words: a dimension, a grid reference or a title-block entry in the zone counts as much as
+the equipment label the remark is about. Whether the words help is measured by step 16, not here.
