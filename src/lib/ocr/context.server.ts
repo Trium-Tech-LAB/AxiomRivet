@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { cleanText } from "../text";
-import { calloutFor, calloutLines, ocr, openPdf, renderZone, usableWords, zoneOf } from "./zone";
+import { calloutFor, calloutLines, ocr, renderZone, usableWords, zoneOf } from "./zone";
 
 type Client = SupabaseClient<Database>;
 
@@ -16,8 +16,6 @@ export type DrawingContext = {
   zone: number[];
   origin: "callout" | "rectangle";
 };
-
-const UNIQUE_VIOLATION = "23505";
 
 /**
  * The drawing text around a remark pinned on an annotated PDF: read once by the local OCR, then
@@ -35,6 +33,7 @@ export async function drawingContext(
     .from("comment_ocr")
     .select("words, word_count, zone, origin")
     .eq("comment_id", comment.id)
+    .eq("engine", OCR_ENGINE)
     .maybeSingle();
   if (stored.error) throw new Error(stored.error.message);
   if (stored.data)
@@ -61,32 +60,32 @@ export async function drawingContext(
     words: string;
     wordCount: number;
     confidence: number | null;
-    zone: ReturnType<typeof zoneOf>;
+    zone: NonNullable<ReturnType<typeof zoneOf>>;
   };
   try {
     const bytes = new Uint8Array(await file.data.arrayBuffer());
     const zone = zoneOf(rect, calloutFor(await calloutLines(bytes), page, rect));
-    const pdf = await openPdf(bytes);
-    try {
-      const kept = usableWords(await ocr(await renderZone(pdf, page, zone)));
-      const words = cleanText(kept.map((w) => w.text).join(" "))
-        .slice(0, MAX_DRAWING_TEXT_CHARS)
-        .replace(/[\uD800-\uDBFF]$/, "");
-      read = {
-        words,
-        wordCount: kept.length,
-        confidence:
-          kept.length === 0 ? null : kept.reduce((sum, w) => sum + w.confidence, 0) / kept.length,
-        zone,
-      };
-    } finally {
-      await pdf.cleanup();
-    }
+    if (!zone) return null;
+    const kept = usableWords(await ocr(await renderZone(bytes, page, zone)));
+    const words = cleanText(kept.map((w) => w.text).join(" "))
+      // Control characters Postgres refuses and cleanText keeps (U+0085): never stored.
+      .replace(/\p{Cc}/gu, " ")
+      .slice(0, MAX_DRAWING_TEXT_CHARS)
+      .replace(/[\uD800-\uDBFF]$/, "");
+    read = {
+      words,
+      wordCount: kept.length,
+      confidence:
+        kept.length === 0 ? null : kept.reduce((sum, w) => sum + w.confidence, 0) / kept.length,
+      zone,
+    };
   } catch {
-    // A drawing pdf.js or Tesseract cannot read, or one over the time cap: no context this time.
+    // A drawing pdf.js or Tesseract cannot read, or one over a time or size cap: no context now.
     return null;
   }
-  const inserted = await supabase.from("comment_ocr").insert({
+  // A refused insert (a concurrent assessment stored the same reading first) only loses the
+  // cache: the context is optional and never stops an assessment.
+  await supabase.from("comment_ocr").insert({
     comment_id: comment.id,
     project_id: comment.project_id,
     zone: read.zone.box,
@@ -96,9 +95,6 @@ export async function drawingContext(
     confidence: read.confidence,
     engine: OCR_ENGINE,
   });
-  // A concurrent assessment stored the same reading first: keep its row.
-  if (inserted.error && inserted.error.code !== UNIQUE_VIOLATION)
-    throw new Error(inserted.error.message);
   return {
     words: read.words,
     wordCount: read.wordCount,
