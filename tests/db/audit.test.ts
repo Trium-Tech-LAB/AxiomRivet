@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { verifyAuditChain } from "@/lib/audit/verify.server";
+import { readAuditRows, verifyAuditChain, verifyRows } from "@/lib/audit/verify.server";
 import { runCheck } from "@/lib/checks/run.server";
 import { ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
 import { anonClient, type Db, serviceClient } from "./helpers";
@@ -42,7 +42,7 @@ describe("audit trail", () => {
     expect(report.ok).toBe(true);
   });
 
-  it("refuses UPDATE and DELETE of audit rows to users, and DELETE to the service role", async () => {
+  it("refuses UPDATE and DELETE of audit rows to every role, the service role included", async () => {
     const owner = await account();
     const s = await projectWithAirVelocity(owner.db);
     const event = ok(
@@ -53,57 +53,41 @@ describe("audit trail", () => {
         .limit(1)
         .single(),
     );
-    expect(
-      (await owner.db.from("audit_event").update({ action: "x" }).eq("seq", event.seq)).error?.code,
-    ).toBe("42501");
-    expect((await owner.db.from("audit_event").delete().eq("seq", event.seq)).error?.code).toBe(
-      "42501",
-    );
-    expect((await owner.db.from("audit_event").insert({ action: "x" } as never)).error?.code).toBe(
-      "42501",
-    );
     const service = serviceClient();
-    expect((await service.from("audit_event").delete().eq("seq", event.seq)).error?.code).toBe(
-      "42501",
-    );
-    expect((await service.from("audit_event").insert({ action: "x" } as never)).error?.code).toBe(
-      "42501",
-    );
-  });
-
-  it("detects one audit row altered by the service role, and verifies again once restored", async () => {
-    const owner = await account();
-    const s = await projectWithAirVelocity(owner.db);
-    const service = serviceClient();
-    const event = ok(
-      await service
-        .from("audit_event")
-        .select("seq, row_id")
-        .eq("project_id", s.projectId)
-        .order("seq")
-        .limit(1)
-        .single(),
-    );
-    ok(
-      await service.from("audit_event").update({ row_id: "altered" }).eq("seq", event.seq).select(),
-    );
-    try {
-      const report = await verifyAuditChain(service);
-      expect(report).toMatchObject({
-        ok: false,
-        seq: event.seq,
-        problem: "column row_id differs from its payload",
-      });
-    } finally {
-      ok(
-        await service
-          .from("audit_event")
-          .update({ row_id: event.row_id })
-          .eq("seq", event.seq)
-          .select(),
+    for (const db of [owner.db, service]) {
+      expect(
+        (await db.from("audit_event").update({ action: "x" }).eq("seq", event.seq)).error?.code,
+      ).toBe("42501");
+      expect((await db.from("audit_event").delete().eq("seq", event.seq)).error?.code).toBe(
+        "42501",
+      );
+      expect((await db.from("audit_event").insert({ action: "x" } as never)).error?.code).toBe(
+        "42501",
       );
     }
-    expect((await verifyAuditChain(service)).ok).toBe(true);
+  });
+
+  it("detects one altered audit row, wherever it sits in the chain", async () => {
+    const rows = await readAuditRows(serviceClient());
+    expect(verifyRows(rows).ok).toBe(true);
+    const at = Math.floor(rows.length / 2);
+    const target = rows[at];
+    if (!target) throw new Error("no audit row");
+    // The same rewrite a privileged account could make with the trigger disabled.
+    const altered = rows.map((row, i) => (i === at ? { ...row, row_id: "altered" } : row));
+    expect(verifyRows(altered)).toMatchObject({
+      ok: false,
+      seq: target.seq,
+      problem: "column row_id differs from its payload",
+    });
+    const rehashed = rows.map((row, i) =>
+      i === at ? { ...row, payload: row.payload.replace(target.row_id, "altered") } : row,
+    );
+    expect(verifyRows(rehashed)).toMatchObject({
+      ok: false,
+      seq: target.seq,
+      problem: "hash does not match its payload",
+    });
   });
 });
 

@@ -445,6 +445,70 @@ describe("roles and the three-stage workflow", () => {
     expect(early.error?.code).toBe(WRONG_STAGE);
   });
 
+  it("counts as an author whoever entered a value, through every decision on it (re-review 24.1)", async () => {
+    const entrant = await account();
+    const other = await account();
+    const s = await team([
+      [entrant, "producer"],
+      [entrant, "checker"],
+      [other, "checker"],
+    ]);
+    const { deliverableId, checkId } = await ductCheck(s.owner.db, s.projectId, s.requirementId);
+    const entered = ok(
+      await entrant.db.rpc("enter_check_input", {
+        p_check_id: checkId,
+        p_name: "area",
+        p_value: "0,22",
+        p_unit: "m2",
+        p_source: "manual",
+      }),
+    );
+    const rejected = ok(
+      await other.db.rpc("decide_check_input", { p_revises_id: entered, p_status: "rejected" }),
+    );
+    ok(await other.db.rpc("decide_check_input", { p_revises_id: rejected, p_status: "validated" }));
+    await runCheck(s.owner.db, serviceClient(), s.owner.userId, checkId);
+    const revisionId = ok(
+      await s.owner.db.rpc("submit_revision", { p_deliverable_id: deliverableId, p_label: "A" }),
+    );
+    const digest = ok(
+      await s.owner.db.from("revision").select("content_digest").eq("id", revisionId).single(),
+    ).content_digest;
+    expect(
+      (await decide(entrant.db, "check_revision", revisionId, "validate", digest)).error?.code,
+    ).toBe(SEPARATION);
+  });
+
+  it("lets an approver who validated the requirement approve (re-review N2)", async () => {
+    const validator = await account();
+    const s = await team([
+      [checker, "checker"],
+      [validator, "approver"],
+    ]);
+    const current = ok(
+      await s.owner.db
+        .from("current_requirement")
+        .select("*")
+        .eq("requirement_id", s.requirementId)
+        .single(),
+    );
+    ok(
+      await validator.db.rpc("decide_requirement", {
+        p_revises_id: current.id as string,
+        p_status: "validated",
+        p_text: `${current.text} (reread)`,
+        p_passage: current.passage as string,
+        p_quantity_kind: "velocity",
+        p_comparator: "le",
+        p_threshold: "3",
+        p_unit: "m/s",
+      }),
+    );
+    const { revisionId, digest } = await submitted(s.owner, s.projectId, s.requirementId);
+    done(await decide(checker.db, "check_revision", revisionId, "validate", digest));
+    done(await decide(validator.db, "approve_revision", revisionId, "approve", digest));
+  });
+
   it("refuses UPDATE and DELETE of transitions and revisions, for users and the service role", async () => {
     const { revisionId } = await submitted(t.owner, t.projectId, t.requirementId);
     for (const db of [t.owner.db, serviceClient()]) {
