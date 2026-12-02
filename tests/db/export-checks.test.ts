@@ -1,0 +1,40 @@
+import ExcelJS from "exceljs";
+import { describe, expect, it } from "vitest";
+import { translate } from "@/i18n";
+import { findBannedWords } from "@/i18n/banned-words";
+import { runCheck } from "@/lib/checks/run.server";
+import { buildResponseSheet } from "@/lib/export.server";
+import { ductCheck, projectWithAirVelocity } from "./checks-setup";
+import { newUser, serviceClient } from "./helpers";
+
+describe("the sheet of checks in the export", () => {
+  it.each(["en", "fr"] as const)(
+    "has one row per check, no summary row and no banned verdict word (%s)",
+    async (locale) => {
+      const { db, userId } = await newUser();
+      const s = await projectWithAirVelocity(db);
+      const checks = [
+        await ductCheck(db, s.projectId, s.requirementId, "0,20"),
+        await ductCheck(db, s.projectId, s.requirementId, "0,18"),
+      ];
+      for (const { checkId } of checks) await runCheck(db, serviceClient(), userId, checkId);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load((await buildResponseSheet(db, s.projectId, locale)) as never);
+      const sheet = workbook.getWorksheet(translate(locale, "export.checksSheet"));
+      if (!sheet) throw new Error("no sheet of checks");
+      const rows: string[][] = [];
+      sheet.eachRow((row) =>
+        rows.push((row.values as unknown[]).slice(1).map((v) => String(v ?? ""))),
+      );
+      // Header and one row per check: nothing states a result for the deliverable or the project.
+      expect(rows).toHaveLength(1 + checks.length);
+      const states = rows.slice(1).map((r) => r[8]);
+      expect(states).toEqual([
+        translate(locale, "checks.states.satisfied"),
+        translate(locale, "checks.states.violated"),
+      ]);
+      for (const row of rows)
+        for (const cell of row) expect(findBannedWords(cell), cell).toEqual([]);
+    },
+  );
+});

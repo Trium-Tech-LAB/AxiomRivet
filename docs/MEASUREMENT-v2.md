@@ -1,0 +1,120 @@
+# Measurement v2 — checked rules, roles and audit (steps 20 to 27)
+
+v2 is one end-to-end case on fabricated documents ([PLAN-v2.md](PLAN-v2.md)). This document says
+what that case demonstrates, how, and what it does not measure. Every figure below was produced by
+a command run on 2026-12-03 on the maintainer's machine (macOS, arm64); none comes from a real
+document.
+
+## What is demonstrated on fabricated data
+
+| Step | What | How it is shown |
+|---|---|---|
+| 20 | Requirements proposed from fragments, validated, corrected or rejected; a citation that is not an exact substring is refused; a check cannot bind an unvalidated requirement (`AR001`) | `tests/db/requirements.test.ts`, on `tests/fixtures/files/cctp-quantified.docx` |
+| 21 | Rule engine: 2 000 m3/h on 0.20 m2 against 3 m/s is `satisfied` at 25/9; 0.18 m2 is `violated` at 250/81; mixed units and a missing input are `not_verifiable` with their reason | `engine/tests/cli.rs`, `engine/tests/properties.rs` (512 seeded cases per property), `tests/unit/engine.test.ts` |
+| 22 | Lean 4 (toolchain `leanprover/lean4:v4.36.0`) proves the first example, refutes the second, rejects a certificate altered by one unit, detects a planted `sorry`, allows only `propext`, `Classical.choice`, `Quot.sound`; without `lean` on PATH the result is `proof_unavailable` | `tests/unit/lean.test.ts` |
+| 22 | Differential test engine against Lean: 54 seeded cases (seed 20261203), 6 of them at the boundary (value equal to the threshold for every comparator); 24 satisfied, 30 violated, all agreed | `tests/unit/lean-differential.test.ts` |
+| 23 | A check runs only on a validated requirement and validated values; the result is written by the server's role only, on a recomputed snapshot (`AR003` when stale); a required proof that is unavailable shows `not_verifiable`, never `satisfied` | `tests/db/checks.test.ts`, `tests/e2e/checks.spec.ts` (English and French) |
+| 24 | Each refusal of the role matrix (`42501`); producer, checker and approver of one revision are three accounts (`AR002`); a stale snapshot is not approved (`AR003`); a blocking result needs a derogation (`AR004`); wrong stage (`AR005`); no update or delete of transitions or revisions, even by the service role | `tests/db/workflow.test.ts` |
+| 25 | The report's example: a validated change of the requirement turns the check `to_revalidate`, the new run gives its own result, the state as of the approval date is unchanged | `tests/db/impact.test.ts` |
+| 26 | Audit chain recomputed by `pnpm audit:verify`; one row altered by the service role is detected, then verifies again once restored; every dashboard figure equals the count of the list it opens | `tests/db/audit.test.ts` |
+| 27 | Three accounts, English and French: requirement validated, revision A violated and proved, returned by the checker, revision B satisfied and proved, validated, approved, client remark imported and assessed, requirement changed, check to revalidate, dashboard, state as of the approval date, audit chain verified | `tests/e2e/demonstrator.spec.ts` |
+| all | No banned verdict word in any screen, export or prompt; no result column on a project, document, deliverable or revision; the export has one row per check and no summary row | `tests/unit/verdict-words.test.ts`, `tests/db/export-checks.test.ts` |
+
+### Real model calls
+
+The test suites and the Playwright scenarios run on the deterministic stand-in
+(`LLM_PROVIDER=simulated`). One measure used the configured provider, on the fabricated
+quantified specification only:
+
+| Measure | Model | Calls | Proposals | Expected quantified requirements found exactly | Tokens in / out |
+|---|---|---|---|---|---|
+| Requirement proposal, `cctp-quantified.docx`, 8 fragments | `deepseek-v4.1-flash` (OpenAI-compatible gateway) | 8 | 5 (4 quantified) | 4 of 4 | 4 122 / 1 639 |
+
+Eight real calls in total during the delivery of steps 20 to 27. Four expected requirements on one
+fabricated document says the pipeline works end to end; it says nothing about the model's reading
+of real specifications.
+
+## Expert reviews and how each point was handled
+
+### Step 20 — requirements register
+
+1. A check bound a requirement, not a version. **Fixed in part**: the guard locks the requirement
+   and checks are insert-only; the version a run used is frozen in each result's snapshot (step
+   23), which is what change impact needs. A version column on the check was **dismissed**: it
+   would force a new check per version.
+2. The fragment sat on the requirement only. **Fixed**: each version carries its fragment.
+3. Vacuous citations. **Fixed**: at least ten letters or digits.
+4. Unanchored threshold. **Fixed**: threshold and unit must be written together on number
+   boundaries.
+5. Silent loss of refused proposals. **Fixed**: scan outcome stored and refused fragments listed;
+   a restatement with a banned word falls back to the quoted passage. Manual entry of a
+   requirement without a proposal is **not built** (not asked by the plan).
+6. No-op and stale decisions. **Fixed**: decisions apply to the current row only (`AR003`); an
+   identical validation inserts nothing.
+7. Cross-project oracle. **Fixed**: grant revoked.
+8. Provenance and gates for step 24. **Fixed at step 24** (role checks); the caller-chosen
+   `origin` of a proposal stays (it only ever yields a proposal, never a validation).
+
+### Step 22 — Lean check
+
+1. Compiled rules were not pinned. **Fixed**: the checker compiles the verified sources in a fresh
+   directory at each check and never reads build output.
+2. The library shadowed the generated module. **Fixed**: the work directory alone, then the
+   toolchain.
+3. The manifest sat beside the files it pinned. **Fixed**: digests and toolchain pinned in code,
+   compared with `lean/` by a test.
+4. `holds` ignored the side of the pi bracket. **Fixed**: `holds` needs the upper velocity,
+   `fails` the lower one; only the template of the engine's claim runs.
+5. `#eval` not matched; writes allowed. **Fixed**: scanned; Lean may write only its directory.
+6. Prototype lookup of units. **Fixed** with `Object.hasOwn`.
+7. A crash read as `rejected`. **Fixed**: `proof_unavailable`.
+8. Incomplete replay. **Fixed**: the statement stores the rules and the `lean` binary digest.
+9. The displayed value was outside the proof. **Fixed**: value and bound must give the
+   certificate.
+
+### Step 24 — roles and workflow
+
+1. Separation tied to the submitter only. **Fixed**: authors of checks, values, results and
+   requirement versions cannot check, approve or grant a derogation (`AR002`).
+2. `not_applicable` could hide a violated result. **Fixed**: it still blocks (`AR004`).
+3. Administrator turned approver by removing the creator's role. **Fixed**: that role cannot be
+   removed; grants and revocations are audited (step 26).
+4. Three accounts are not three persons. **Dismissed as unfixable in the database; stated** here
+   and in the interface ("three different accounts").
+5. Service role. Direct writes are closed. **Dismissed**: `record_check_result` trusts the actor
+   the server passes (the server always passes the session user); a holder of the service key can
+   also act through the Auth admin API or delete a whole project. The key is a local server secret.
+6. State shown without its assurance. **Fixed** in the decision panel.
+7. Matrix gaps. **Stated** below as limits.
+8. Derogation without stage or lock; e-mail oracle. **Fixed** for the derogation; the oracle of
+   `grant_role` is **stated** below.
+
+## What is not measured on real documents
+
+- No real specification, review sheet or drawing went through steps 20 to 27: the requirement
+  proposal, the checks and the workflow ran on fabricated documents only.
+- The model's reading of real specifications into requirements (precision, recall, quantities,
+  units) is not measured; 4 of 4 on one fabricated document is not a measure of it.
+- The three rules, their units, tolerances and limits of use are not validated by a practitioner;
+  the 3 m/s threshold is fictional.
+- No practitioner used the screens; the time of a check, review and approval cycle is not
+  measured.
+- Input values were typed by hand in the tests; values read from real technical notes or real
+  drawing zones are not measured, and the model does not propose values (allowed by the plan,
+  not built).
+- The dashboard's interpretation by management is not tested with users.
+
+## Limits of what is built
+
+- A holder of the service role key can rewrite an audit row: the chain detects it
+  (`pnpm audit:verify`), nothing prevents it; the chain is not anchored outside the database, so
+  a database owner could rewrite it entirely.
+- The network sandbox and the write restriction of the engine and of Lean rely on macOS
+  `sandbox-exec`; on another system they run with the user's network. Lean's `--memory` limit is
+  passed but not tested to stop it.
+- v0 and v1 actions (imports, assessments, stored files) stay with the project creator; roles
+  apply to the v2 actions. Members, management included, read the project's rows, not only
+  aggregates.
+- `grant_role` tells an administrator whether an e-mail has an account.
+- A value can cite a drawing zone in the database, but no screen enters one yet.
+- Windows and Linux are not tested.

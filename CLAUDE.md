@@ -9,7 +9,8 @@ specification and a flag on requests that fall outside the contract. A human val
 - Steps, model to use and launch prompts: [docs/PLAN-v2.md](docs/PLAN-v2.md), the current plan.
   [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
-  [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md)
+  [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
+  data and described, with their limits, in [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)
 - Long-term vision, in French, ignored by git until the maintainer decides to publish it:
   `docs/reference/rapport-architecture-v0.3.md`. Build from it only what a plan step names.
 
@@ -153,7 +154,15 @@ pnpm test         # vitest (unit tests, and database tests against local Supabas
 pnpm e2e          # playwright, starts `pnpm dev` if no server is running
 pnpm eval         # evaluation bench; fictional set by default, see evals/README.md
 pnpm format       # biome check --write
+pnpm engine:build # cargo build --release of the rule engine (engine/), called by the server
+pnpm engine:test  # cargo test of the rule engine; `pnpm test` runs it first
+pnpm lean:build   # lake build of lean/ (for development; the checker compiles its own copy)
+pnpm audit:verify # recomputes the hash chain of the audit trail; exits 1 when it is broken
 ```
+
+`pnpm test` and `pnpm e2e` need a built engine and Lean on PATH (elan, toolchain pinned in
+`lean/lean-toolchain`). On a branch without its own native stack, export `SUPABASE_STACK` with
+the id of the running stack (`supabase stack list`).
 
 ## Definition of done
 

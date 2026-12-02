@@ -20,13 +20,42 @@ the CLI's native runtime. Reading the drawing around a remark needs a local Tess
 with the French and English data, for example `brew install tesseract tesseract-lang`; it runs on
 this machine with no network, and without it remarks are assessed without drawing context.
 
+Checks (v2) also need Rust (`cargo`) for the rule engine and Lean 4 for the formal check. Lean is
+installed through elan, for example `brew install elan-init`; the toolchain version is pinned in
+`lean/lean-toolchain` and elan fetches it on first use. Without Lean, a check shows
+`not_verifiable` (proof unavailable), never `satisfied`.
+
 ```bash
 pnpm install
 supabase start --runtime native   # first time only; afterwards `pnpm dev` starts it
+pnpm engine:build                 # the Rust rule engine called by the server
 pnpm dev                          # http://localhost:3000
 ```
 
-Other commands: `pnpm check`, `pnpm test`, `pnpm e2e`, `pnpm eval`. See [CLAUDE.md](CLAUDE.md).
+Other commands: `pnpm check`, `pnpm test`, `pnpm e2e`, `pnpm eval`, `pnpm audit:verify`. See
+[CLAUDE.md](CLAUDE.md).
+
+## Checks, roles and audit (v2)
+
+On a fabricated specification, the v2 slice goes from a validated requirement to an approved
+revision ([docs/PLAN-v2.md](docs/PLAN-v2.md), steps 20 to 27):
+
+- **Requirements**: the model proposes a requirement from a fragment, with an exact citation; a
+  person validates, corrects or rejects it. Only a validated requirement can be checked.
+- **Checks**: a rule (`duct_air_velocity_max`, `pipe_water_velocity_max`, `threshold`) runs in
+  the Rust engine (`engine/`, exact rational arithmetic) on values a person validated, each with
+  its source. Lean 4 (`lean/`) recomputes the certificate and proves or refutes the inequality.
+  A result concerns one requirement on one object, with its assurance level: `calculation` or
+  `formal_proof`. Nothing is aggregated into a statement on a document or a project.
+- **Roles and workflow**: seven project roles enforced by the database; producer, checker and
+  approver of one revision are three different accounts; a stale snapshot cannot be approved; a
+  blocking result needs a reasoned, signed derogation.
+- **Change impact**: a validated change flags dependent checks `to_revalidate`; screens of
+  requirements, checks and decisions can be read as of a date.
+- **Audit**: a hash-chained, append-only trail written by the database; `pnpm audit:verify`
+  recomputes it. The dashboard shows counts only, each opening its list.
+
+What this demonstrates and what it does not: [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
 
 ### LLM provider
 
@@ -77,7 +106,8 @@ The interface is available in English and French. Source documents are French in
 
 ## Status
 
-Early development (v0). Scope and acceptance criteria: [docs/PRD.md](docs/PRD.md).
+Early development: v0 and v1 delivered, v2 steps 20 to 27 delivered on fabricated data. Scope
+and acceptance criteria: [docs/PRD.md](docs/PRD.md).
 
 ## Licence
 
