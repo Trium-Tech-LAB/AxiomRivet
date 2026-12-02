@@ -31,6 +31,7 @@ const GUARD_REASONS = Object.keys({
   noCandidate: 1,
   unverifiedReference: 1,
   rejectedByDatabase: 1,
+  unstable: 1,
 } satisfies Record<UndeterminedReason, 1>);
 
 /** Models that stand in for a real one: figures measured with them are never evidence. */

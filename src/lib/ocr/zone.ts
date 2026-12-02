@@ -83,7 +83,19 @@ export async function calloutLines(bytes: Uint8Array): Promise<Map<string, numbe
   // A PDF pdf-lib cannot walk (encrypted object streams, broken tree) gives no callout line: the
   // remarks fall back to their rectangle.
   try {
-    const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    // pdf-lib warns on the console with values read from the file: none of them may leave the
+    // tool (no document content in logs or in the measure output).
+    const warn = console.warn;
+    const log = console.log;
+    let pdf: PDFDocument;
+    try {
+      console.warn = () => {};
+      console.log = () => {};
+      pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    } finally {
+      console.warn = warn;
+      console.log = log;
+    }
     pdf.getPages().forEach((page, index) => {
       const annots = page.node.Annots();
       if (!annots) return;

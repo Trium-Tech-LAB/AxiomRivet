@@ -292,6 +292,7 @@ export const en = {
       unverifiedReference:
         "The proposed reply named an article or quoted a text that no cited passage supports.",
       rejectedByDatabase: "The database refused the proposal; it was discarded.",
+      unstable: "The runs of the model did not agree; no axis is kept.",
     },
     errors: {
       noProvider:

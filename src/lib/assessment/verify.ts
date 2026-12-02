@@ -19,7 +19,8 @@ export type UndeterminedReason =
   | "modelError"
   | "noCandidate"
   | "unverifiedReference"
-  | "rejectedByDatabase";
+  | "rejectedByDatabase"
+  | "unstable";
 
 const LETTER = /\p{L}/u;
 const SPACE = /\s/;
