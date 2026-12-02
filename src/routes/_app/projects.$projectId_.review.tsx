@@ -344,6 +344,7 @@ function ReviewScreen() {
                       url={current.drawing.url}
                       page={current.anchor.page}
                       rect={current.drawing.zone}
+                      crop
                     />
                     <p className="text-sm">
                       <span className="text-muted-foreground">{t("review.drawing.words")} </span>
