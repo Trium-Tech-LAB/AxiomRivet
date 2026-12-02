@@ -58,7 +58,7 @@ export const listCommentSources = createServerFn({ method: "GET" })
         "id, type, file_name, imported_at, source_entry_count, skipped_entries, comment(count)",
       )
       .eq("project_id", data.projectId)
-      .neq("type", "specification")
+      .in("type", ["review_sheet", "annotated_pdf", "bcf"])
       .order("imported_at");
     if (result.error) throw new Error(result.error.message);
     return result.data.map((document) => ({

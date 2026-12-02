@@ -1,6 +1,6 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
@@ -203,7 +203,19 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
             <tbody>
               {chains.map((chain) => (
                 <tr key={chain.documentCode} className="border-b last:border-0">
-                  <td className="px-3 py-2 align-top font-medium">{chain.documentCode}</td>
+                  <td className="px-3 py-2 align-top font-medium">
+                    <div className="flex flex-col items-start gap-2">
+                      {chain.documentCode}
+                      <Link
+                        to="/projects/$projectId/chain"
+                        params={{ projectId }}
+                        search={{ code: chain.documentCode }}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        {t("chains.open")}
+                      </Link>
+                    </div>
+                  </td>
                   <td className="px-3 py-2">
                     <ol className="flex flex-wrap gap-x-4 gap-y-1">
                       {chain.returns.map((r) => (

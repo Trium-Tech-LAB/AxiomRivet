@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
+import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 
 const IndexRoute = IndexRouteImport.update({
@@ -40,6 +41,12 @@ const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
   path: '/projects/$projectId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsProjectIdChainRoute =
+  AppProjectsProjectIdChainRouteImport.update({
+    id: '/projects/$projectId_/chain',
+    path: '/projects/$projectId/chain',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdReviewRoute =
   AppProjectsProjectIdReviewRouteImport.update({
     id: '/projects/$projectId_/review',
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
 }
 export interface FileRoutesByTo {
@@ -59,6 +67,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
 }
 export interface FileRoutesById {
@@ -68,6 +77,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
 }
 export interface FileRouteTypes {
@@ -77,6 +87,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/projects/$projectId'
     | '/projects/'
+    | '/projects/$projectId/chain'
     | '/projects/$projectId/review'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -84,6 +95,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/projects/$projectId'
     | '/projects'
+    | '/projects/$projectId/chain'
     | '/projects/$projectId/review'
   id:
     | '__root__'
@@ -92,6 +104,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/projects/$projectId'
     | '/_app/projects/'
+    | '/_app/projects/$projectId_/chain'
     | '/_app/projects/$projectId_/review'
   fileRoutesById: FileRoutesById
 }
@@ -138,6 +151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/chain': {
+      id: '/_app/projects/$projectId_/chain'
+      path: '/projects/$projectId/chain'
+      fullPath: '/projects/$projectId/chain'
+      preLoaderRoute: typeof AppProjectsProjectIdChainRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/review': {
       id: '/_app/projects/$projectId_/review'
       path: '/projects/$projectId/review'
@@ -151,12 +171,14 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
 }
 
