@@ -344,6 +344,22 @@ export const en = {
       notValidated: "Not validated",
     },
   },
+  dashboard: {
+    open: "Dashboard",
+    title: "Dashboard",
+    intro:
+      "Counts only, each opening the list it counts. A figure describes rows of this project; it states nothing about the project as a whole.",
+    forbidden: "Your roles in this project do not include reading the dashboard.",
+    list: "Counted items",
+    notAssessed: "Not assessed",
+    checks: "Checks",
+    metrics: {
+      remarks_by_signal: "Remarks by contract signal",
+      checks_by_state: "Checks by state and assurance",
+      revisions_by_stage: "Revisions by workflow stage",
+      to_revalidate: "Items to revalidate",
+    },
+  },
   workflow: {
     title: "Submission and decisions",
     revision: "Revision",

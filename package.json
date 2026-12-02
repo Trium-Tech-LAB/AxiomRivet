@@ -15,7 +15,8 @@
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
     "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",
     "engine:test": "cargo test --quiet --manifest-path engine/Cargo.toml",
-    "lean:build": "cd lean && lake build --quiet"
+    "lean:build": "cd lean && lake build --quiet",
+    "audit:verify": "tsx scripts/audit-verify.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

@@ -65,6 +65,13 @@ function ProjectPage() {
           {t("checks.open")}
         </Link>
       )}
+      <Link
+        to="/projects/$projectId/dashboard"
+        params={{ projectId: project.id }}
+        className={buttonVariants({ variant: "outline", className: "self-start" })}
+      >
+        {t("dashboard.open")}
+      </Link>
       <SpecificationPanel projectId={project.id} specifications={specifications} />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ChainsPanel projectId={project.id} chains={chains} />
