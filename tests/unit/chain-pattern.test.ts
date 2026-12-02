@@ -126,10 +126,13 @@ describe("matchFiles: what the user did not write is never guessed", () => {
     });
   });
 
-  it("answers quickly on a long name that does not match", () => {
+  it("stays polynomial on the worst pattern allowed and the longest file name", () => {
+    // Four fields and two wildcards, every one separated, against 255 characters that almost
+    // match: an exponential expression would not end; this one ends in milliseconds.
+    const worst = regex("{code}_{revision}_{reviewCode}_{date}_*_*!");
     const started = performance.now();
-    matchFiles([`${"a_".repeat(120)}.pdf`], regex("{code}_*_{revision}_*!"));
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(matchFiles([`${"a_".repeat(125)}a.pdf`], worst)[0]).toMatchObject({ reason: "noMatch" });
+    expect(performance.now() - started).toBeLessThan(5000);
   });
 });
 

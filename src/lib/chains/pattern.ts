@@ -30,8 +30,10 @@ export type UnmatchedReason =
   | "invalidDate"
   | "duplicateRevision";
 
-/** A compiled pattern: the same expression with shortest and longest fields. */
-export type CompiledPattern = { regex: RegExp; greedy: RegExp };
+/** A compiled pattern: literal text and fields (a null name is a `*`), never two fields in a row. */
+export type CompiledPattern = {
+  tokens: ({ literal: string } | { field: PatternField | null })[];
+};
 
 export type FileMatch =
   | { fileName: string; ok: true; fields: ReturnFields }
@@ -43,47 +45,87 @@ export const MAX_WILDCARDS = 2;
 /** Longest values stored (same bounds as the database). */
 export const MAX_FIELD_CHARS = { documentCode: 200, revision: 50, reviewCode: 50 } as const;
 
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /**
- * Compiles a pattern such as `{code}_IND{revision}_VISA{reviewCode}` into an expression matched
- * against the whole file name without its extension. `*` matches any run of characters. Two
- * fields or wildcards must be separated by literal text, so that the split is written by the user.
+ * Compiles a pattern such as `{code}_IND{revision}_VISA{reviewCode}`, matched against the whole
+ * file name without its extension. `*` matches any run of characters, a field a non-empty run.
+ * Two fields or wildcards must be separated by literal text, so that the split is the user's.
  */
 export function compilePattern(
   pattern: string,
 ): ({ ok: true } & CompiledPattern) | { ok: false; error: PatternError } {
   if (pattern.length > MAX_PATTERN_CHARS) return { ok: false, error: "tooLong" };
   const seen = new Set<string>();
-  let lazy = "";
-  let greedy = "";
+  const tokens: CompiledPattern["tokens"] = [];
   let wildcards = 0;
-  let previousWasField = false;
   for (const part of pattern.normalize("NFC").split(/(\{[^{}]*\}|\*)/)) {
     if (part === "") continue;
     const isField = part === "*" || (part.startsWith("{") && part.endsWith("}"));
-    if (isField && previousWasField) return { ok: false, error: "adjacentFields" };
-    previousWasField = isField;
+    const previous = tokens.at(-1);
+    if (isField && previous && "field" in previous) return { ok: false, error: "adjacentFields" };
     if (part === "*") {
       if (++wildcards > MAX_WILDCARDS) return { ok: false, error: "tooManyWildcards" };
-      lazy += ".*?";
-      greedy += ".*";
+      tokens.push({ field: null });
     } else if (isField) {
       const field = part.slice(1, -1);
       if (!(PATTERN_FIELDS as readonly string[]).includes(field))
         return { ok: false, error: "unknownField" };
       if (seen.has(field)) return { ok: false, error: "repeatedField" };
       seen.add(field);
-      lazy += `(?<${field}>.+?)`;
-      greedy += `(?<${field}>.+)`;
-    } else {
-      lazy += escapeRegex(part);
-      greedy += escapeRegex(part);
-    }
+      tokens.push({ field: field as PatternField });
+    } else tokens.push({ literal: part });
   }
   if (!seen.has("code")) return { ok: false, error: "missingCode" };
   if (!seen.has("revision")) return { ok: false, error: "missingRevision" };
-  return { ok: true, regex: new RegExp(`^${lazy}$`, "u"), greedy: new RegExp(`^${greedy}$`, "u") };
+  return { ok: true, tokens };
+}
+
+/**
+ * Splits a name by the pattern. Counts the ways to split it (dynamic programming, at most
+ * tokens × length² steps, so no pattern can hang the page): none is no match, more than one is
+ * ambiguous, exactly one gives the fields.
+ */
+function split(
+  stem: string,
+  { tokens }: CompiledPattern,
+): "noMatch" | "ambiguous" | Partial<Record<PatternField, string>> {
+  const n = stem.length;
+  // ways[i][pos]: splits of stem[pos..] by tokens[i..], capped at 2.
+  const ways = tokens.map(() => new Array<number>(n + 1).fill(0));
+  ways.push(Array.from({ length: n + 1 }, (_, pos) => (pos === n ? 1 : 0)));
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const token = tokens[i];
+    const row = ways[i] as number[];
+    const next = ways[i + 1] as number[];
+    for (let pos = n; pos >= 0; pos--) {
+      if (!token) continue;
+      if ("literal" in token)
+        row[pos] = stem.startsWith(token.literal, pos)
+          ? (next[pos + token.literal.length] ?? 0)
+          : 0;
+      else {
+        let count = 0;
+        for (let end = token.field ? pos + 1 : pos; end <= n && count < 2; end++)
+          count += next[end] ?? 0;
+        row[pos] = Math.min(count, 2);
+      }
+    }
+  }
+  const total = ways[0]?.[0] ?? 0;
+  if (total === 0) return "noMatch";
+  if (total > 1) return "ambiguous";
+  const fields: Partial<Record<PatternField, string>> = {};
+  let pos = 0;
+  tokens.forEach((token, i) => {
+    if ("literal" in token) {
+      pos += token.literal.length;
+      return;
+    }
+    let end = token.field ? pos + 1 : pos;
+    while ((ways[i + 1]?.[end] ?? 0) === 0) end++;
+    if (token.field) fields[token.field] = stem.slice(pos, end);
+    pos = end;
+  });
+  return fields;
 }
 
 /** yyyy-mm-dd, yyyymmdd or dd.mm.yyyy (any of . / - as separator) to ISO, or null if invalid. */
@@ -104,19 +146,18 @@ export function parseDate(text: string): string | null {
 
 /**
  * What the pattern gives for each file, in the order of the selection. A name the pattern can
- * split in two ways (shortest and longest fields differ) is listed as ambiguous, never guessed.
+ * split in more than one way is listed as ambiguous, never guessed.
  */
 export function matchFiles(fileNames: string[], pattern: CompiledPattern): FileMatch[] {
   const matches = fileNames.map((fileName): FileMatch => {
     if (!/\.pdf$/i.test(fileName)) return { fileName, ok: false, reason: "notPdf" };
     const stem = fileName.normalize("NFC").replace(/\.pdf$/i, "");
-    const groups = pattern.regex.exec(stem)?.groups;
-    const documentCode = groups?.code?.trim();
-    const revision = groups?.revision?.trim();
-    if (!groups || !documentCode || !revision) return { fileName, ok: false, reason: "noMatch" };
-    const other = pattern.greedy.exec(stem)?.groups ?? {};
-    if (PATTERN_FIELDS.some((field) => groups[field] !== other[field]))
-      return { fileName, ok: false, reason: "ambiguous" };
+    const groups = split(stem, pattern);
+    if (groups === "ambiguous") return { fileName, ok: false, reason: "ambiguous" };
+    const documentCode = groups === "noMatch" ? "" : groups.code?.trim();
+    const revision = groups === "noMatch" ? "" : groups.revision?.trim();
+    if (groups === "noMatch" || !documentCode || !revision)
+      return { fileName, ok: false, reason: "noMatch" };
     const reviewCode = groups.reviewCode?.trim() || null;
     if (
       documentCode.length > MAX_FIELD_CHARS.documentCode ||
