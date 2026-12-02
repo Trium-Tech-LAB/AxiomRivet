@@ -157,7 +157,8 @@ pnpm format       # biome check --write
 pnpm engine:build # cargo build --release of the rule engine (engine/), called by the server
 pnpm engine:test  # cargo test of the rule engine; `pnpm test` runs it first
 pnpm lean:build   # lake build of lean/ (for development; the checker compiles its own copy)
-pnpm audit:verify # recomputes the hash chain of the audit trail; exits 1 when it is broken
+pnpm audit:verify # recomputes the audit chain and checks it against the anchors; exits 1 if broken
+pnpm audit:anchor # appends the verified head of the chain to the anchor file outside the database
 ```
 
 `pnpm test` and `pnpm e2e` need a built engine and Lean on PATH (elan, toolchain pinned in
