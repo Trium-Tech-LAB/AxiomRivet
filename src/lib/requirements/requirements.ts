@@ -1,0 +1,149 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { getAssessmentModel, NoProviderError } from "../llm";
+import { requireUser } from "../supabase.server";
+import { proposeRequirements } from "./propose.server";
+import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "./values";
+
+export type RequirementRow = {
+  requirementId: string;
+  fragmentId: string;
+  versionId: string;
+  status: "proposed" | "validated" | "rejected";
+  version: number | null;
+  text: string;
+  passage: string;
+  quantityKind: (typeof QUANTITY_KINDS)[number] | null;
+  comparator: (typeof COMPARATORS)[number] | null;
+  threshold: string | null;
+  unit: string | null;
+  origin: "llm" | "human";
+  createdAt: string;
+};
+
+export const listRequirements = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const [fragments, current, refusedScans] = await Promise.all([
+      supabase
+        .from("fragment")
+        .select("id, text, article, page, section_path, document_id, ordinal")
+        .eq("project_id", data.projectId)
+        .order("document_id")
+        .order("ordinal"),
+      supabase.from("current_requirement").select("*").eq("project_id", data.projectId),
+      supabase
+        .from("requirement_scan")
+        .select("fragment_id")
+        .eq("project_id", data.projectId)
+        .eq("outcome", "citation"),
+    ]);
+    if (refusedScans.error) throw new Error(refusedScans.error.message);
+    if (fragments.error) throw new Error(fragments.error.message);
+    if (current.error) throw new Error(current.error.message);
+    const requirementIds = (current.data ?? []).map((v) => v.requirement_id as string);
+    const owners = await supabase
+      .from("requirement")
+      .select("id, fragment_id")
+      .in(
+        "id",
+        requirementIds.length > 0 ? requirementIds : ["00000000-0000-0000-0000-000000000000"],
+      );
+    if (owners.error) throw new Error(owners.error.message);
+    const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
+    const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
+      requirementId: v.requirement_id as string,
+      fragmentId:
+        (v.fragment_id as string | null) ?? fragmentOf.get(v.requirement_id as string) ?? "",
+      versionId: v.id as string,
+      status: v.status as RequirementRow["status"],
+      version: v.version,
+      text: v.text as string,
+      passage: v.passage as string,
+      quantityKind: v.quantity_kind,
+      comparator: v.comparator,
+      threshold: v.threshold,
+      unit: v.unit,
+      origin: v.origin as RequirementRow["origin"],
+      createdAt: v.created_at as string,
+    }));
+    const order = new Map(fragments.data.map((f, i) => [f.id, i]));
+    requirements.sort(
+      (a, b) =>
+        (order.get(a.fragmentId) ?? 0) - (order.get(b.fragmentId) ?? 0) ||
+        a.createdAt.localeCompare(b.createdAt),
+    );
+    const count = (s: RequirementRow["status"]) =>
+      requirements.filter((r) => r.status === s).length;
+    return {
+      fragments: fragments.data.map((f) => ({
+        id: f.id,
+        text: f.text,
+        article: f.article,
+        page: f.page,
+        sectionPath: f.section_path,
+      })),
+      requirements,
+      refusedFragmentIds: refusedScans.data.map((r) => r.fragment_id),
+      counts: {
+        proposed: count("proposed"),
+        validated: count("validated"),
+        rejected: count("rejected"),
+      },
+    };
+  });
+
+export const runRequirementProposal = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    let model: ReturnType<typeof getAssessmentModel>;
+    try {
+      model = getAssessmentModel();
+    } catch (error) {
+      if (error instanceof NoProviderError)
+        return { ok: false as const, error: "noProvider" as const };
+      throw error;
+    }
+    return { ok: true as const, ...(await proposeRequirements(supabase, model, data.projectId)) };
+  });
+
+const quantitySchema = z.object({
+  kind: z.enum(QUANTITY_KINDS),
+  comparator: z.enum(COMPARATORS),
+  threshold: z.string().regex(THRESHOLD_PATTERN),
+  unit: z.string().trim().min(1).max(20),
+});
+
+export const decideRequirement = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      versionId: z.uuid(),
+      status: z.enum(["validated", "rejected"]),
+      text: z.string().trim().min(1).max(2000),
+      passage: z.string().min(1).max(4000),
+      quantity: quantitySchema.nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("decide_requirement", {
+      p_revises_id: data.versionId,
+      p_status: data.status,
+      p_text: data.text,
+      p_passage: data.passage.normalize("NFC"),
+      ...(data.quantity && {
+        p_quantity_kind: data.quantity.kind,
+        p_comparator: data.quantity.comparator,
+        p_threshold: data.quantity.threshold,
+        p_unit: data.quantity.unit,
+      }),
+    });
+    if (error?.code === "23514")
+      return { ok: false as const, error: "passageNotInFragment" as const };
+    if (error?.code === "42501") return { ok: false as const, error: "forbidden" as const };
+    if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });

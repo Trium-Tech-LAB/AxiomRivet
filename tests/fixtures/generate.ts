@@ -20,6 +20,7 @@ import { PDFDocument, type PDFPage, PDFHexString, PDFName, PDFString, StandardFo
 import { writeCitations, writeReference } from "../../evals/lib/reference.ts";
 import { genChains } from "./chains.ts";
 import { genDrawing } from "./drawing.ts";
+import { CCTP_QUANTIFIED_DOCX } from "./requirements.ts";
 import {
   ANNOTATED_PDF,
   BCF_IFC_PROJECT,
@@ -326,6 +327,15 @@ async function genCctpNumberedParagraphsDocx(): Promise<void> {
   await writeDocx(CCTP_NUMBERED_PARAGRAPHS_DOCX.file, children);
 }
 
+async function genCctpQuantifiedDocx(): Promise<void> {
+  const children: Paragraph[] = [];
+  for (const s of CCTP_QUANTIFIED_DOCX.sections) {
+    children.push(new Paragraph(`${s.number} ${s.title}`));
+    for (const line of s.body) children.push(new Paragraph(line));
+  }
+  await writeDocx(CCTP_QUANTIFIED_DOCX.file, children);
+}
+
 async function genCctpPlainDocx(): Promise<void> {
   const paragraphs = CCTP_PLAIN_DOCX.paragraphs;
   if (paragraphs.length !== CCTP_PLAIN_DOCX.paragraphCount) throw new Error("paragraph count");
@@ -556,6 +566,7 @@ await genAnnotatedPdf();
 await genCctpStylesDocx();
 await genCctpNumberedParagraphsDocx();
 await genCctpPlainDocx();
+await genCctpQuantifiedDocx();
 genLegacyDoc();
 await genVisaXlsx();
 await genVisaLongXlsx();
