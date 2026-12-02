@@ -16,7 +16,7 @@ import {
 } from "docx";
 import ExcelJS from "exceljs";
 import { type Zippable, strToU8, unzipSync, zipSync, zlibSync } from "fflate";
-import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, type PDFPage, PDFHexString, PDFName, PDFString, StandardFonts, rgb } from "pdf-lib";
 import { writeCitations, writeReference } from "../../evals/lib/reference.ts";
 import {
   ANNOTATED_PDF,
@@ -27,6 +27,7 @@ import {
   BCF_TOPICS_TRAVERSAL,
   type BcfTopicFixture,
   CCTP_NUMBERED,
+  CCTP_NUMBERED_ANNOTATED,
   CCTP_NUMBERED_PARAGRAPHS_DOCX,
   CCTP_PLAIN_DOCX,
   CCTP_PLAIN_PDF,
@@ -38,6 +39,7 @@ import {
   EVAL_SET,
   FIXED_ISO_DATE,
   LEGACY_DOC,
+  type PdfAnnotationFixture,
   VISA_LONG_XLSX,
   VISA_XLSX,
 } from "./expected.ts";
@@ -90,8 +92,8 @@ async function newPdf(title: string): Promise<PDFDocument> {
 const A4: [number, number] = [595.28, 841.89];
 const MARGIN_X = 56;
 
-async function genCctpNumbered(): Promise<void> {
-  const pdf = await newPdf("CCTP lot CVC - Résidence des Tilleuls (fixture)");
+async function buildCctpNumbered(title: string): Promise<{ pdf: PDFDocument; pages: PDFPage[] }> {
+  const pdf = await newPdf(title);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const pages = Array.from({ length: CCTP_NUMBERED.pageCount }, () => pdf.addPage(A4));
@@ -118,7 +120,21 @@ async function genCctpNumbered(): Promise<void> {
       }
     });
   }
+  return { pdf, pages };
+}
+
+async function genCctpNumbered(): Promise<void> {
+  const { pdf } = await buildCctpNumbered("CCTP lot CVC - Résidence des Tilleuls (fixture)");
   write("cctp-numbered.pdf", await pdf.save({ useObjectStreams: false }));
+}
+
+/** The pages of cctp-numbered.pdf with review annotations, as a client's review tool leaves them. */
+async function genCctpNumberedAnnotated(): Promise<void> {
+  const { pdf, pages } = await buildCctpNumbered(
+    "CCTP lot CVC annoté - Résidence des Tilleuls (fixture)",
+  );
+  addAnnotations(pdf, pages, CCTP_NUMBERED_ANNOTATED.annotations);
+  write(CCTP_NUMBERED_ANNOTATED.file, await pdf.save({ useObjectStreams: false }));
 }
 
 async function genCctpTocPdf(): Promise<void> {
@@ -184,19 +200,17 @@ async function genScanPdf(): Promise<void> {
   write("scan.pdf", await pdf.save({ useObjectStreams: false }));
 }
 
-async function genAnnotatedPdf(): Promise<void> {
-  const pdf = await newPdf("Plan annoté (fixture)");
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const pages = Array.from({ length: ANNOTATED_PDF.pageCount }, (_, i) => {
-    const page = pdf.addPage(A4);
-    page.drawText(`Plan de principe CVC - feuille ${i + 1}`, { x: MARGIN_X, y: 780, size: 12, font });
-    return page;
-  });
+/** Adds annotations to the pages; a sticky note gets its popup, which is not a review entry. */
+function addAnnotations(
+  pdf: PDFDocument,
+  pages: readonly PDFPage[],
+  annotations: readonly PdfAnnotationFixture[],
+): void {
   const ctx = pdf.context;
   const hex = (text: string) => PDFHexString.fromText(text);
   const modified = PDFString.of("D:20260115100000Z");
 
-  for (const a of ANNOTATED_PDF.annotations) {
+  for (const a of annotations) {
     const page = pages[a.page - 1];
     if (!page) throw new Error(`no page ${a.page}`);
     const [x1, y1, x2, y2] = a.rect;
@@ -232,6 +246,18 @@ async function genAnnotatedPdf(): Promise<void> {
       page.node.addAnnot(popupRef);
     }
   }
+}
+
+async function genAnnotatedPdf(): Promise<void> {
+  const pdf = await newPdf("Plan annoté (fixture)");
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const pages = Array.from({ length: ANNOTATED_PDF.pageCount }, (_, i) => {
+    const page = pdf.addPage(A4);
+    page.drawText(`Plan de principe CVC - feuille ${i + 1}`, { x: MARGIN_X, y: 780, size: 12, font });
+    return page;
+  });
+  const ctx = pdf.context;
+  addAnnotations(pdf, pages, ANNOTATED_PDF.annotations);
 
   // A hyperlink on page 1: not a review entry either.
   const link = ctx.obj({
@@ -520,6 +546,7 @@ async function genEval(): Promise<void> {
 }
 
 await genCctpNumbered();
+await genCctpNumberedAnnotated();
 await genCctpPlainPdf();
 await genCctpTocPdf();
 await genScanPdf();

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "eval": "tsx evals/eval.ts",
+    "measure": "tsx evals/measure.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts"
   },
   "dependencies": {

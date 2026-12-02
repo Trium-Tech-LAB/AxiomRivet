@@ -7,6 +7,7 @@ for each fixture is exported by `expected.ts`.
 ## Specifications (step 3)
 
 - `cctp-numbered.pdf`: 3 pages, 10 numbered headings (1 to 4.2), section 3.2.1 spans pages 2 and 3, three non-heading traps ("12 mois de garantie…", "NF EN 12237" mid-line, backwards "2 Raccordements…").
+- `cctp-numbered-annotated.pdf`: the 3 pages of `cctp-numbered.pdf` with 7 annotations (step 11, `pnpm measure`): 5 highlights and 1 note carrying a comment (T1 to T6, each over one line of the page, the note in an empty band) and 1 highlight without contents (skipped). A second copy of the specification with remarks pinned on its pages.
 - `cctp-plain.pdf`: 2 pages of body text, no numbered heading.
 - `cctp-toc.pdf`: 3 pages; page 1 is a table of contents ("SOMMAIRE", dot leaders, page numbers) for the 5 headings (1, 2, 2.1, 2.2, 3) that follow on pages 2 and 3; every page carries a running header ("Lot CVC – CCTP – indice A") and footer ("Page n/3").
 - `scan.pdf`: 1 page of drawn shapes, no text layer.

@@ -191,7 +191,8 @@ At least 100 comments, taken as whole annotated cycles with every entry listed a
 - Intervals are optimistic: comments from one reviewer are correlated, and a single LLM run hides
   run-to-run variance. `axisAgreement` (`evals/lib/agreement.ts`) measures that variance: given N
   runs per comment, the comments whose axes are identical in all N runs, per axis and on both,
-  over all comments and over those not undetermined in every run. It is not wired to the bench yet.
+  over all comments and over those not undetermined in every run. `pnpm eval` does not use it;
+  `pnpm measure` does (next section).
 - One project supports no claim about other clients.
 
 ## 7. Annotation procedure (summary; details in ANNOTATION.fr.md)
@@ -227,11 +228,76 @@ At least 100 comments, taken as whole annotated cycles with every entry listed a
 - Not checked: the real corpus's fragment sizes. If per-page fallback dominates there, the section
   rule is too lenient and needs a passage-window rule.
 
+## Measurement on a real project
+
+`pnpm measure` measures the assessment on a project already imported in the local Supabase, in
+place, with no copy of the project. It reads and writes under row-level security as the project's
+owner: it mints a session of the owner (`evals/lib/owner-session.ts`, no password is touched) and
+refuses any Supabase URL that is not `127.0.0.1`, `localhost` or `::1`.
+
+```bash
+pnpm measure <project id> [--rows current|legacy|<run id>]               # report, 0 LLM call
+pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]   # run, then report
+```
+
+- **Row sets.** `current`: the LLM rows of `current_assessment`. `legacy`: the untagged LLM rows
+  (`run_id` null), whatever came after. `<run id>`: the rows tagged by one run. A run writes
+  tagged rows (`assessment.run_id`, always origin `llm`, and `duration_ms`): they never become the
+  current assessment, so the review screen and the export do not change. A comment whose current
+  assessment is a human decision is excluded from the run frame and counted in the header
+  (`humans_excluded`); it never gets a new row.
+- **Run.** `--repeat N` (1 to 5) passes over the frame: the comments without a human decision,
+  sorted by (document digest, ordinal), a key that survives a re-import. `--sample K` needs
+  `--seed`: Fisher-Yates with mulberry32 on the seed, first K kept. The plan is printed first
+  (`planned` = N x the sampled comments that have at least one candidate). Without `--max-calls`
+  it stops there (`dry run, no call made`); with a plan above `--max-calls` it exits 2. Otherwise
+  it runs with 4 comments in flight, and prints `calls: planned P, made X` whatever happens. The
+  budget counts logical calls: one can be up to 3 HTTP requests (adapter retries). Exit code 0:
+  measured or dry run; 2: anything else.
+- **Output.** One line per figure, `key: k/n p % [lo-hi] | per run: k1 k2 ...`: the headline is the
+  first row of each comment (run 1), the per-run counts are the same figure on run 1, 2, ...;
+  `[lo-hi]` is Wilson 95 %, given on ratios over comments or rows, never on a census. Only counts,
+  ratios and durations are printed: no file name, comment, passage or e-mail; an unexpected error
+  prints its class and code only; a reason or a skip reason the tool does not know counts as
+  `other`. `adapter: simulated: NOT EVIDENCE` marks the stand-in models.
+- **Twin pairing.** A file cannot be imported twice in a project, so an annotated PDF is not also
+  a specification: it is paired by content. A comment of annotated document A whose `norm(quote)`
+  has at least 20 characters votes for the specification D when the first 40 characters of
+  `norm(quote)` occur in the `norm` text of D's fragments on exactly the comment's page (fragments
+  in ordinal order). The top D is the twin if it has at least one vote and at least twice the
+  runner-up's, else A has none. A comment is **in scope** when it has an integer PDF page and its
+  document has a twin; its **pinned pages** are the twin's pages p-1, p, p+1. Counted apart:
+  `excluded_no_page` (no PDF page), `excluded_unpaired_document`. With nothing in scope, the two
+  proxies print `undefined (...)`, never a ratio.
+
+Figures (n is the number of comments with a row in the set; "run 1" is the first row by `seq`):
+
+| Line | Numerator / denominator |
+|---|---|
+| `reconciliation` | census: entries E of the sources, comments C, skipped S, `gap = E - C - S` |
+| `skipped_by_reason` | skipped entries per known reason; any other reason is `other` |
+| `pinned_page` | annotated documents paired / annotated documents; in-scope and excluded comments |
+| `candidates_containing_pinned_page` | in-scope comments with a `findCandidates` fragment of the twin on a pinned page / in-scope comments (search recall proxy, no model call): census, then the same restricted to the sample when there is one |
+| `determined_at_least_one_axis`, `determined_both_axes` | comments whose run-1 row has at least one / both axes other than `undetermined` / n |
+| `citation_on_pinned_page` | proxy for the right reference. Over in-scope comments with a row: (a) with at least one citation in the twin on a pinned page / in scope; (b) the same numerator / in-scope comments that cite; (c) such citations / all citations of those rows; and the count of citing comments none of whose citations is in the twin |
+| `outcome` | partition of the rows, sum = n: `determined`; `undetermined_by_model` (both axes undetermined, no reason); `no_candidate`; `model_error`; `rejected_by_guards` (any other reason) |
+| `guard_reasons` | rows carrying each reason identifier (not exclusive, `rejectedByDatabase` included) |
+| `time_per_call_s` | median and p90 of `duration_ms` over all rows of the set that have one (quantile q = sorted value at index `ceil(q n) - 1`); `not recorded` = rows with a model call and no duration (rows older than the column) |
+| `tokens_per_call` | mean input and output tokens over rows with both counts; `calls without usage` = rows with a model call and a missing count |
+| `cost_per_comment` | `cost_per_call x calls / rows`, `cost_per_call` = mean of `(in x Pin + out x Pout) / 1e6`; prices from `LLM_PRICE_INPUT_PER_MTOK` and `LLM_PRICE_OUTPUT_PER_MTOK` (environment or `.env.local`), else `not reported: no price configured` |
+| `agreement` | `axisAgreement` over the rows of each comment ordered by `seq`, never the current assessment; a comment with fewer rows than the maximum is `incomplete` and left out; a `modelError` row counts as an undetermined run; all and determined, both axes and each, plus `runs 1-2 only` (the v0 definition) |
+| `stable_and_determined` | comments whose rows all give the same value other than `undetermined`: per axis, on at least one axis, on both / comments with all their rows |
+| `legacy_on_sample` | the first untagged LLM row of the comments of the set, when there is one: the four count figures (determined on one axis, on both, citing, citation on a pinned page) and `same axes as run 1: k/K` |
+
+A "model call" is a row without `noCandidate`: assessing a comment with no candidate fragment makes
+no call and records no duration.
+
 ## Files
 
 `eval.ts` (command line), `lib/reference.ts` (workbook reader and writer), `lib/score.ts` (pure
 scoring), `lib/run.ts` (database pipeline), `lib/scripted.ts` (scripted model and its pinned
 expectation), `lib/agreement.ts` (run-to-run stability), `lib/report.ts`, `lib/norm.ts`,
-`lib/wilson.ts`.
+`lib/wilson.ts`; `measure.ts` (real-project measurement), `lib/measure.ts` (collection and figures),
+`lib/owner-session.ts`.
 Tests: `tests/unit/eval-score.test.ts`, `tests/unit/agreement.test.ts`, `tests/db/eval.test.ts`,
-`tests/db/pipeline-eval.test.ts`; hand-computed expected values in `tests/fixtures/expected.ts`.
+`tests/db/pipeline-eval.test.ts`, `tests/db/measure.test.ts`, `tests/unit/measure.test.ts`; hand-computed expected values in `tests/fixtures/expected.ts`.
