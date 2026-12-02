@@ -4,7 +4,7 @@ import { buildRequirementPrompt } from "@/lib/requirements/prompt";
 import { guardProposal } from "@/lib/requirements/propose.server";
 import { simulatedRequirement } from "@/lib/requirements/simulated";
 
-const E = "é";
+const E = String.fromCodePoint(0xe9);
 const FRAGMENT = `Les gaines sont en acier galvanis${E}. La vitesse de l'air ne d${E}passe pas 3 m/s.`;
 
 describe("simulated requirement proposal", () => {
