@@ -1,4 +1,5 @@
-// The only LLM call site of the project (CLAUDE.md, deviation 3): one bounded call per comment,
+// The only LLM call site of the project (CLAUDE.md, deviation 3): one bounded call per comment
+// (assessment) or per fragment (requirement proposal, step 20),
 // no tool, structured output validated by Zod. Model, effort and key come from the environment.
 
 import { randomUUID } from "node:crypto";
@@ -8,6 +9,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
+import { simulatedRequirement } from "./requirements/simulated";
+import { COMPARATORS, QUANTITY_KINDS } from "./requirements/values";
 
 export { CONTRACT_STATUS, TECHNICAL_MERIT };
 
@@ -47,6 +50,29 @@ export interface AssessmentModel {
   assess(prompt: Prompt, candidates: CandidateFragment[], comment: string): Promise<ModelAnswer>;
 }
 
+/** Step 20: one requirement proposed from one specification fragment. */
+export const requirementProposalSchema = z.object({
+  is_requirement: z.boolean(),
+  text: z.string().max(1000),
+  passage: z.string().max(2000),
+  quantity: z
+    .object({
+      kind: z.enum(QUANTITY_KINDS),
+      comparator: z.enum(COMPARATORS),
+      threshold: z.string().max(30),
+      unit: z.string().max(20),
+    })
+    .nullable(),
+});
+export type RequirementProposal = z.infer<typeof requirementProposalSchema>;
+export type RequirementAnswer = RequirementProposal & { usage?: TokenUsage };
+
+/** What the requirement proposal needs from a model. */
+export interface RequirementModel {
+  readonly model: string;
+  proposeRequirement(prompt: Prompt, fragment: CandidateFragment): Promise<RequirementAnswer>;
+}
+
 /** The usage of a call, or nothing when a count is missing or is not a non-negative integer. */
 function tokenUsage(input: unknown, output: unknown): { usage: TokenUsage } | undefined {
   const valid = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
@@ -72,7 +98,7 @@ export type MessagesClient = {
   };
 };
 
-export class AnthropicModel implements AssessmentModel {
+export class AnthropicModel implements AssessmentModel, RequirementModel {
   constructor(
     readonly model: string,
     private effort: "low" | "medium" | "high",
@@ -80,6 +106,17 @@ export class AnthropicModel implements AssessmentModel {
   ) {}
 
   async assess(prompt: Prompt): Promise<ModelAnswer> {
+    return this.call(prompt, llmAssessmentSchema);
+  }
+
+  async proposeRequirement(prompt: Prompt): Promise<RequirementAnswer> {
+    return this.call(prompt, requirementProposalSchema);
+  }
+
+  private async call<T extends z.ZodType>(
+    prompt: Prompt,
+    schema: T,
+  ): Promise<z.infer<T> & { usage?: TokenUsage }> {
     let response: Awaited<ReturnType<MessagesClient["messages"]["create"]>>;
     try {
       response = await this.client.messages.create({
@@ -87,7 +124,7 @@ export class AnthropicModel implements AssessmentModel {
         max_tokens: MAX_TOKENS,
         system: prompt.system,
         messages: [{ role: "user", content: prompt.user }],
-        output_config: { effort: this.effort, format: zodOutputFormat(llmAssessmentSchema) },
+        output_config: { effort: this.effort, format: zodOutputFormat(schema) },
       });
     } catch (error) {
       // A request the API refuses (400, 413) concerns this comment only. Authentication,
@@ -109,12 +146,12 @@ export class AnthropicModel implements AssessmentModel {
     } catch {
       throw new LlmError("output is not JSON");
     }
-    const parsed = llmAssessmentSchema.safeParse(json);
+    const parsed = schema.safeParse(json);
     if (!parsed.success) throw new LlmError("output does not match the schema");
     return {
-      ...parsed.data,
+      ...(parsed.data as object),
       ...tokenUsage(response.usage?.input_tokens, response.usage?.output_tokens),
-    };
+    } as z.infer<T> & { usage?: TokenUsage };
   }
 }
 
@@ -123,8 +160,15 @@ export class AnthropicModel implements AssessmentModel {
  * the best candidate and never claims more. It exists so that the journey, the tests and the
  * evaluation run without a provider; its answers measure the pipeline, not a model.
  */
-export class SimulatedModel implements AssessmentModel {
+export class SimulatedModel implements AssessmentModel, RequirementModel {
   readonly model = "simulated";
+
+  async proposeRequirement(
+    _prompt: Prompt,
+    fragment: CandidateFragment,
+  ): Promise<RequirementAnswer> {
+    return simulatedRequirement(fragment.text);
+  }
 
   async assess(_prompt: Prompt, candidates: CandidateFragment[]): Promise<LlmAssessment> {
     const best = candidates[0];
@@ -167,7 +211,9 @@ export class NoProviderError extends Error {}
 const GATEWAY_SESSION = randomUUID();
 
 /** Appended to the system prompt: this API has no schema-constrained output, only a JSON mode. */
-export const OPENAI_SCHEMA_INSTRUCTION = `\n\nAnswer with one JSON object that matches this JSON Schema, and nothing else (no code fence, no commentary):\n${JSON.stringify(z.toJSONSchema(llmAssessmentSchema))}`;
+export const schemaInstruction = (schema: z.ZodType) =>
+  `\n\nAnswer with one JSON object that matches this JSON Schema, and nothing else (no code fence, no commentary):\n${JSON.stringify(z.toJSONSchema(schema))}`;
+export const OPENAI_SCHEMA_INSTRUCTION = schemaInstruction(llmAssessmentSchema);
 
 const RETRY_WAITS_MS = [1000, 3000];
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -178,7 +224,7 @@ type ChatCompletion = {
 };
 
 /** Chat-completions client for an OpenAI-compatible endpoint (OpenCode Go, DeepSeek...). */
-export class OpenAiCompatibleModel implements AssessmentModel {
+export class OpenAiCompatibleModel implements AssessmentModel, RequirementModel {
   constructor(
     readonly model: string,
     private baseURL: string,
@@ -216,11 +262,27 @@ export class OpenAiCompatibleModel implements AssessmentModel {
   }
 
   async assess(prompt: Prompt): Promise<ModelAnswer> {
+    return this.call(prompt, llmAssessmentSchema, OPENAI_SCHEMA_INSTRUCTION);
+  }
+
+  async proposeRequirement(prompt: Prompt): Promise<RequirementAnswer> {
+    return this.call(
+      prompt,
+      requirementProposalSchema,
+      schemaInstruction(requirementProposalSchema),
+    );
+  }
+
+  private async call<T extends z.ZodType>(
+    prompt: Prompt,
+    schema: T,
+    instruction: string,
+  ): Promise<z.infer<T> & { usage?: TokenUsage }> {
     const response = await this.post(
       JSON.stringify({
         model: this.model,
         messages: [
-          { role: "system", content: prompt.system + OPENAI_SCHEMA_INSTRUCTION },
+          { role: "system", content: prompt.system + instruction },
           { role: "user", content: prompt.user },
         ],
         max_tokens: MAX_TOKENS,
@@ -251,12 +313,12 @@ export class OpenAiCompatibleModel implements AssessmentModel {
     } catch {
       throw new LlmError("output is not JSON");
     }
-    const parsed = llmAssessmentSchema.safeParse(json);
+    const parsed = schema.safeParse(json);
     if (!parsed.success) throw new LlmError("output does not match the schema");
     return {
-      ...parsed.data,
+      ...(parsed.data as object),
       ...tokenUsage(completion.usage?.prompt_tokens, completion.usage?.completion_tokens),
-    };
+    } as z.infer<T> & { usage?: TokenUsage };
   }
 }
 
@@ -279,7 +341,7 @@ export function anthropicClientOptions(env: NodeJS.ProcessEnv): ClientOptions | 
   return null;
 }
 
-export function getAssessmentModel(): AssessmentModel {
+export function getAssessmentModel(): AssessmentModel & RequirementModel {
   loadLocalEnv();
   if (process.env.LLM_PROVIDER === "simulated") return new SimulatedModel();
   if (process.env.LLM_API === "openai") {
