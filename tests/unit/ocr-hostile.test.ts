@@ -88,7 +88,7 @@ describe("calloutLines", () => {
 describe("calloutLines output", () => {
   it("prints nothing read from the file while parsing it", async () => {
     const bytes = await onePage((pdf) => {
-      pdf.getPage(0).node.set(PDFName.of("Rotate"), PDFNumber.of(9223372036854775807));
+      pdf.getPage(0).node.set(PDFName.of("Rotate"), PDFNumber.of(2 ** 63));
     });
     const printed: unknown[] = [];
     const original = { warn: console.warn, log: console.log };
