@@ -16,7 +16,18 @@ export function lineBelongsToPassage(line: string, passage: string) {
  * Renders one page of a PDF and marks the lines of the cited passage. Runs in the browser only:
  * pdf.js is loaded on demand so the server bundle never carries it.
  */
-export function PdfPage({ url, page, passage }: { url: string; page: number; passage: string }) {
+export function PdfPage({
+  url,
+  page,
+  passage = "",
+  rect,
+}: {
+  url: string;
+  page: number;
+  passage?: string;
+  /** An annotation rectangle [x1, y1, x2, y2] in PDF points, framed on the page. */
+  rect?: number[] | null;
+}) {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -68,19 +79,30 @@ export function PdfPage({ url, page, passage }: { url: string; page: number; pas
         lines.set(key, line);
       }
       const found = [...lines.values()]
-        .filter((line) => lineBelongsToPassage(line.text, passage))
+        .filter((line) => passage !== "" && lineBelongsToPassage(line.text, passage))
         .map((line) => ({
           left: line.x0 - 2,
           top: line.y - line.h,
           width: line.x1 - line.x0 + 4,
           height: line.h * 1.25,
         }));
+      if (rect && rect.length >= 4) {
+        const [ax = 0, ay = 0, bx = 0, by = 0] = rect;
+        const [x1, y1] = viewport.convertToViewportPoint(ax, ay);
+        const [x2, y2] = viewport.convertToViewportPoint(bx, by);
+        found.push({
+          left: Math.min(x1, x2) - 4,
+          top: Math.min(y1, y2) - 4,
+          width: Math.abs(x2 - x1) + 8,
+          height: Math.abs(y2 - y1) + 8,
+        });
+      }
       if (!cancelled) setMarks(found);
     })().catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [url, page, passage]);
+  }, [url, page, passage, rect]);
 
   if (failed) return <p className="text-sm text-muted-foreground">{t("review.pdfUnavailable")}</p>;
   return (
