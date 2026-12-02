@@ -84,3 +84,22 @@ describe("calloutLines", () => {
     expect(calloutFor(lines, 1, [500, 500, 600, 540])).toEqual([120, 130, 300, 400, 500, 520]);
   });
 });
+
+describe("calloutLines output", () => {
+  it("prints nothing read from the file while parsing it", async () => {
+    const bytes = await onePage((pdf) => {
+      pdf.getPage(0).node.set(PDFName.of("Rotate"), PDFNumber.of(9223372036854775807));
+    });
+    const printed: unknown[] = [];
+    const original = { warn: console.warn, log: console.log };
+    console.warn = (...a: unknown[]) => printed.push(a);
+    console.log = (...a: unknown[]) => printed.push(a);
+    try {
+      await calloutLines(bytes);
+    } finally {
+      console.warn = original.warn;
+      console.log = original.log;
+    }
+    expect(printed).toEqual([]);
+  });
+});
