@@ -9,7 +9,12 @@ import { assessProject } from "../../src/lib/assessment/assess.server.ts";
 import { PROMPT_VERSION } from "../../src/lib/assessment/prompt.ts";
 import type { CommentSource } from "../../src/lib/comments/import.server.ts";
 import { importCommentFile } from "../../src/lib/comments/import.server.ts";
-import { getAssessmentModel, NoProviderError, SimulatedModel } from "../../src/lib/llm.ts";
+import {
+  type AssessmentModel,
+  getAssessmentModel,
+  NoProviderError,
+  SimulatedModel,
+} from "../../src/lib/llm.ts";
 import { importSpecificationFile } from "../../src/lib/specification/import.server.ts";
 import { newUser } from "../../tests/db/helpers.ts";
 import { EvalInputError } from "./norm.ts";
@@ -47,6 +52,8 @@ export interface RunInput {
   referencePath: string;
   proposalsPath: string | null;
   judgementsPath: string;
+  /** A model to assess with instead of the configured one (the scripted pipeline pass). */
+  model?: (reference: Reference) => AssessmentModel;
 }
 
 export interface RunResult {
@@ -207,10 +214,10 @@ export async function run(input: RunInput): Promise<RunResult> {
         `proposals: row ${p.id} rejected by record_assessment (${recorded.error.message})`,
       );
   }
-  let model: ReturnType<typeof getAssessmentModel> | null = null;
+  let model: AssessmentModel | null = null;
   if (live) {
     try {
-      model = getAssessmentModel();
+      model = input.model ? input.model(reference) : getAssessmentModel();
     } catch (error) {
       if (error instanceof NoProviderError)
         throw new EvalInputError(
@@ -259,8 +266,8 @@ export async function run(input: RunInput): Promise<RunResult> {
     digests,
     adapter: model
       ? {
-          name: "live",
-          simulated: model instanceof SimulatedModel,
+          name: input.model ? "scripted" : "live",
+          simulated: input.model !== undefined || model instanceof SimulatedModel,
           model: model.model,
           promptVersion: PROMPT_VERSION,
         }
@@ -300,13 +307,15 @@ async function readBack(db: Db, projectId: string, refusedSources: string[]): Pr
       .from("comment")
       .select("id, document_id, anchor, original_text")
       .eq("project_id", projectId)
-      .order("id")
+      // Ordinal order: indistinguishable comments are paired with their rows in this order.
+      .order("document_id")
+      .order("ordinal")
       .range(from, to),
   );
   const current = await all((from, to) =>
     db
       .from("current_assessment")
-      .select("id, comment_id, technical_merit, contract_status")
+      .select("id, comment_id, technical_merit, contract_status, undetermined_reason")
       .eq("project_id", projectId)
       .order("id")
       .range(from, to),
@@ -350,6 +359,7 @@ async function readBack(db: Db, projectId: string, refusedSources: string[]): Pr
       commentId: a.comment_id,
       technicalMerit: a.technical_merit,
       contractStatus: a.contract_status,
+      undeterminedReason: a.undetermined_reason,
       citations: byAssessment.get(a.id) ?? [],
     })),
     refusedSources,

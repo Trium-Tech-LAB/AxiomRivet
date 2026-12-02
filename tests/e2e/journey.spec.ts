@@ -174,7 +174,8 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
   const proposal = page.getByRole("complementary", { name: en.review.proposalLabel });
   const source = page.getByRole("region", { name: en.review.sourceLabel });
 
-  // The comment carrying an injected instruction is analysed as content, never obeyed.
+  // The comment carrying an injected instruction matches no fragment: no model call, so it stays
+  // undetermined. Containment with candidates is tested in tests/db/assess.test.ts (audit finding 8).
   const injected = VISA_XLSX.comments.find((c) => c.cell === VISA_XLSX.injectedInstructionCell);
   if (!injected) throw new Error("Injected comment missing from the fixture ground truth");
   await moveTo(page, injected.text);

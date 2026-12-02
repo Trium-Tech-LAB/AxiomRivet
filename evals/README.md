@@ -54,6 +54,17 @@ input error. The extracted comments searched are those of the document whose typ
 GUIDs and rectangles are invisible to a practitioner, hence text matching for PDF and BCF. A blank
 `comment_text` never matches (a text-less highlight is a miss).
 
+Short and repeated comments (about a tenth of real comments are one character long):
+
+- When `norm(comment_text)` is empty (`?`, `-`), the trimmed raw texts are compared for equality
+  instead of the norm prefix.
+- Extracted comments that a practitioner cannot tell apart (same page, same trimmed text) are
+  paired one-to-one with the identical reference rows, rows in sheet order with comments in
+  ordinal order. A surplus identical row is a miss; a surplus comment is an extra.
+- Any other ambiguity stays an input error, including a short text that is the prefix of a longer
+  one on the same page (`1` and `12`): the annotator copies enough of the comment to tell them
+  apart.
+
 A passage is resolved at run time to the specification fragments whose `norm(text)` contains
 `norm(passage)`. No match is an input error. If `refN_article` differs from the `article` of every
 resolved numbered fragment, the row is listed as a splitting discrepancy; the score is unchanged
@@ -72,11 +83,18 @@ Extracted comments with no reference row are printed as extras, outside the rati
 Denominator: annotated rows, end to end (a missed comment counts as wrong).
 - With references: right if the current assessment has at least one citation whose fragment
   section is among the sections of the resolved references.
-- `no_reference`: right if an assessment exists with zero citations.
+- `no_reference`: right if an assessment exists with zero citations, and its
+  `undetermined_reason` does not contain `modelError` (a failed call is not an abstention).
 - No partial credit. Parent and child articles are different sections; if both are acceptable,
   the annotator lists both.
-- Wrong rows are categorised: `not_extracted`, `no_assessment`, `abstained`, `other_section`,
-  `cited_when_none_expected`.
+- Wrong rows are categorised: `not_extracted`, `no_assessment`, `abstained`, `model_error`
+  (`no_reference` rows only), `other_section`, `cited_when_none_expected`.
+- Printed in three figures: overall, rows with references, `no_reference` rows. The two
+  populations answer different questions (finding the requirement, knowing there is none) and
+  must not be averaged.
+- **Citation precision** (rows with references): citations whose fragment section is acceptable,
+  over all the citations of those rows. The right/wrong rule above accepts one good citation among
+  six; precision shows how many of the others are off target.
 - Section-level, because `split.ts` cuts an article at each page break. The limit: with no detected
   heading the rule degrades to same page or block, so the share of fragments with an empty
   `section_path` is printed.
@@ -120,8 +138,19 @@ database (nothing can delete one).
 For the fictional set, `<set>.proposals.json` is replayed through `record_assessment` (origin
 `llm`, model `replay`, prompt version `replay`). Replay is refused when any source path is
 outside `tests/fixtures/`. A set without a proposals file is assessed live with
-`assessProject` and the model configured in the environment (`src/lib/llm.ts`); without an API
-key that is the simulated model, and the header says "NOT EVIDENCE".
+`assessProject` and the model configured in the environment (`src/lib/llm.ts`); without a provider
+the run stops with exit code 2.
+
+The replay bypasses search, prompt, model and guards. So on the fictional set, `pnpm eval` runs a
+second pass, "pipeline (scripted model)": the same sources in a fresh project, the real
+`assessProject`, and `ScriptedModel` (`evals/lib/scripted.ts`), a deterministic reader built from
+the reference set. For a comment it finds the reference row, and cites exactly the reference
+passage if a candidate fragment holds it, with the row's axes (default `partially_justified` and
+`in_scope`) and a reply that quotes nothing; otherwise, or for a `no_reference` row, it answers
+`undetermined` with no citation. It is a perfect reader of whatever the search hands it, so its
+measure 2 measures the search and the guards, never a model. The pass exits 1 when its measure 2
+is below `SCRIPTED_PIPELINE_EXPECTED` (in `evals/lib/scripted.ts`); `tests/db/pipeline-eval.test.ts`
+pins the same figure exactly. Change the pinned value only with the fixtures or the search.
 
 Proposals file: `{"proposals": [{"id", "technical_merit", "contract_status", "proposed_reply",
 "undetermined_reason", "citations": [{"file", "passage"}]}]}`, `id` being a reference row id and
@@ -139,7 +168,7 @@ never comment or passage text, so it can be pasted into `docs/MEASUREMENT-v0.md`
 | Code | Meaning |
 |---|---|
 | 0 | measured; thresholds are information |
-| 1 | measured, and 3a is above 0 |
+| 1 | measured, and 3a is above 0, or the scripted pipeline pass is below its pinned expectation |
 | 2 | cannot measure (missing file, Supabase down, unresolved passage, ambiguous match, replay refused); names the input, prints no number |
 
 Regression on the real set is compared by hand: a hard gate on a non-deterministic LLM would be
@@ -160,7 +189,9 @@ At least 100 comments, taken as whole annotated cycles with every entry listed a
   above it. Both are printed.
 - 0 out of n never shows zero, only "below roughly 3/n".
 - Intervals are optimistic: comments from one reviewer are correlated, and a single LLM run hides
-  run-to-run variance.
+  run-to-run variance. `axisAgreement` (`evals/lib/agreement.ts`) measures that variance: given N
+  runs per comment, the comments whose axes are identical in all N runs, per axis and on both,
+  over all comments and over those not undetermined in every run. It is not wired to the bench yet.
 - One project supports no claim about other clients.
 
 ## 7. Annotation procedure (summary; details in ANNOTATION.fr.md)
@@ -199,6 +230,8 @@ At least 100 comments, taken as whole annotated cycles with every entry listed a
 ## Files
 
 `eval.ts` (command line), `lib/reference.ts` (workbook reader and writer), `lib/score.ts` (pure
-scoring), `lib/run.ts` (database pipeline), `lib/report.ts`, `lib/norm.ts`, `lib/wilson.ts`.
-Tests: `tests/unit/eval-score.test.ts`, `tests/db/eval.test.ts`; hand-computed expected values in
-`tests/fixtures/expected.ts`.
+scoring), `lib/run.ts` (database pipeline), `lib/scripted.ts` (scripted model and its pinned
+expectation), `lib/agreement.ts` (run-to-run stability), `lib/report.ts`, `lib/norm.ts`,
+`lib/wilson.ts`.
+Tests: `tests/unit/eval-score.test.ts`, `tests/unit/agreement.test.ts`, `tests/db/eval.test.ts`,
+`tests/db/pipeline-eval.test.ts`; hand-computed expected values in `tests/fixtures/expected.ts`.

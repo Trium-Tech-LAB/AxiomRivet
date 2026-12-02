@@ -1,11 +1,13 @@
 // Evaluation bench of the stop criterion. See evals/README.md.
 // Usage: pnpm eval [reference.xlsx]   (no argument: the fictional set)
 import { existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { EvalInputError } from "./lib/norm.ts";
 import { writeCitations } from "./lib/reference.ts";
-import { type Report, report } from "./lib/report.ts";
+import { measure2Lines, type Report, report } from "./lib/report.ts";
 import { REPO_ROOT, run } from "./lib/run.ts";
+import { SCRIPTED_PIPELINE_EXPECTED, scriptedRun } from "./lib/scripted.ts";
 
 const FICTIONAL = join(REPO_ROOT, "tests/fixtures/files/eval-reference.xlsx");
 
@@ -33,6 +35,23 @@ async function main(argv: string[]): Promise<number> {
     console.log(
       `\n${rep.pendingJudgements} citations to judge: fill the judgement column of ${basename(judgementsPath)} (in ${basename(dirname(judgementsPath))}/), then run again.`,
     );
+  if (referencePath !== FICTIONAL) return rep.exitCode;
+
+  // The replay above bypasses search, prompt, model and guards. This pass runs the real
+  // assessProject with a scripted reader of the reference set, so a change to what the model is
+  // given or to the checks that follow it shows up here.
+  console.log("\npipeline (scripted model: measures the search and the guards, not a model)");
+  const scripted = await run(scriptedRun(referencePath, join(tmpdir(), "scripted.citations.xlsx")));
+  for (const line of measure2Lines(scripted.score.m2)) console.log(line);
+  const { right, total } = scripted.score.m2;
+  const expected = SCRIPTED_PIPELINE_EXPECTED;
+  console.log(`   pinned expectation: at least ${expected.right}/${expected.total}`);
+  if (right < expected.right || total !== expected.total) {
+    console.log(
+      `   REGRESSION: ${right}/${total} below the pinned ${expected.right}/${expected.total}`,
+    );
+    return 1;
+  }
   return rep.exitCode;
 }
 
