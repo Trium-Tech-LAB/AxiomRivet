@@ -113,12 +113,12 @@ describe("consolidate", () => {
 
 describe("assessmentRuns", () => {
   it.each([
-    [undefined, 3],
-    ["1", 1],
+    [undefined, 1],
+    ["3", 3],
     ["5", 5],
-    ["0", 3],
-    ["9", 3],
-    ["two", 3],
+    ["0", 1],
+    ["9", 1],
+    ["two", 1],
   ])("ASSESSMENT_RUNS=%j gives %j", (value, runs) => {
     expect(assessmentRuns(value === undefined ? {} : { ASSESSMENT_RUNS: value })).toBe(runs);
   });

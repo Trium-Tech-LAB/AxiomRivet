@@ -28,11 +28,12 @@ const MAX_DRAWING_SEARCH_CHARS = 400;
 
 /** Candidate fragments sent to the model for one comment. */
 export const MAX_CANDIDATES = 8;
-/** Runs of the model per assessment (ASSESSMENT_RUNS, 1 to 5, default 3): an axis is kept only
- * when every run gives it the same value. */
+/** Runs of the model per assessment (ASSESSMENT_RUNS, 1 to 5, default 1): with more than one, an
+ * axis is kept only when every run gives it the same value. Default 1 since the step 16 measure:
+ * the vote cost three times as much and left fewer comments determined. */
 export function assessmentRuns(env: NodeJS.ProcessEnv = process.env): number {
-  const runs = Number(env.ASSESSMENT_RUNS ?? 3);
-  return Number.isInteger(runs) && runs >= 1 && runs <= 5 ? runs : 3;
+  const runs = Number(env.ASSESSMENT_RUNS ?? 1);
+  return Number.isInteger(runs) && runs >= 1 && runs <= 5 ? runs : 1;
 }
 
 type RunResult = { decision: AssessmentDecision; reason: string | null };
