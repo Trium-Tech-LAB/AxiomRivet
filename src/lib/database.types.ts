@@ -1121,6 +1121,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"revision_authors":
+{ Args: { "p_revision_id": string }; Returns: string[]
+                           },
 "revoke_role":
 { Args: { "p_project_id": string,"p_role": Database["public"]['Enums']["project_role"],"p_user_id": string }; Returns: undefined
                            },
