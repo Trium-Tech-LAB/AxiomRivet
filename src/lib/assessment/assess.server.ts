@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
@@ -11,6 +12,7 @@ import {
 import { drawingContext } from "../ocr/context.server";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import {
+  type AssessmentDecision,
   decide,
   locatePassage,
   MIN_PASSAGE_CHARS,
@@ -26,6 +28,70 @@ const MAX_DRAWING_SEARCH_CHARS = 400;
 
 /** Candidate fragments sent to the model for one comment. */
 export const MAX_CANDIDATES = 8;
+/** Runs of the model per assessment (ASSESSMENT_RUNS, 1 to 5, default 3): an axis is kept only
+ * when every run gives it the same value. */
+export function assessmentRuns(env: NodeJS.ProcessEnv = process.env): number {
+  const runs = Number(env.ASSESSMENT_RUNS ?? 3);
+  return Number.isInteger(runs) && runs >= 1 && runs <= 5 ? runs : 3;
+}
+
+type RunResult = { decision: AssessmentDecision; reason: string | null };
+
+/**
+ * The assessment kept from several runs on the same prompt. An axis is kept when every run gives
+ * it the same value; the citations kept are those every run made; the reply is that of the first
+ * run whose citations are all kept. Disagreement, or agreement without a common citation, gives
+ * undetermined with reason `unstable` (invariant 2: no determined axis without a citation).
+ */
+export function consolidate(runs: RunResult[]): RunResult {
+  const [first] = runs;
+  if (!first) throw new Error("no run to consolidate");
+  if (runs.length === 1) return first;
+  const same = <K extends "technicalMerit" | "contractStatus">(key: K) =>
+    runs.every((r) => r.decision[key] === first.decision[key])
+      ? first.decision[key]
+      : "undetermined";
+  const technicalMerit = same("technicalMerit");
+  const contractStatus = same("contractStatus");
+  const undetermined = (reason: string | null): RunResult => ({
+    decision: {
+      technicalMerit: "undetermined",
+      contractStatus: "undetermined",
+      citations: [],
+      proposedReply: "",
+      missingInformation: runs.map((r) => r.decision.missingInformation).find((m) => m) ?? null,
+      undeterminedReason: reason,
+    },
+    reason,
+  });
+  const nothingDetermined = (r: RunResult) =>
+    r.decision.technicalMerit === "undetermined" && r.decision.contractStatus === "undetermined";
+  if (technicalMerit === "undetermined" && contractStatus === "undetermined") {
+    if (!runs.every(nothingDetermined)) return undetermined("unstable");
+    // Every run undetermined: keep their reasons, as one run would have.
+    const reasons = [...new Set(runs.flatMap((r) => (r.reason ? r.reason.split(",") : [])))];
+    return undetermined(reasons.length > 0 ? reasons.join(",") : null);
+  }
+  const key = (c: { fragment_id: string; passage: string }) => `${c.fragment_id}\u0000${c.passage}`;
+  const common = first.decision.citations.filter((c) =>
+    runs.every((r) => r.decision.citations.some((d) => key(d) === key(c))),
+  );
+  if (common.length === 0) return undetermined("unstable");
+  const kept = new Set(common.map(key));
+  const replying = runs.find((r) => r.decision.citations.every((c) => kept.has(key(c))));
+  return {
+    decision: {
+      technicalMerit,
+      contractStatus,
+      citations: common,
+      proposedReply: replying?.decision.proposedReply ?? "",
+      missingInformation: replying?.decision.missingInformation ?? null,
+      undeterminedReason: null,
+    },
+    reason: null,
+  };
+}
+
 /** Comments assessed per request, so that one click never runs an unbounded number of calls. */
 export const MAX_COMMENTS_PER_RUN = 20;
 
@@ -152,76 +218,88 @@ export async function assessComment(
     proposed_reply: "",
     missing_information: "",
   };
-  let output = nothing;
-  let usage: TokenUsage | undefined;
-  // Wall time of the model call, retries included, search and database excluded; null without call.
-  let durationMs: number | undefined;
-  // Set when the answer is forced without the model's help; it wins over the decision's reasons.
-  let forcedReason: UndeterminedReason | null = null;
-  if (candidates.length === 0) {
-    // Nothing to read, nothing to pay for: no model call.
-    forcedReason = "noCandidate";
-  } else {
-    const started = performance.now();
-    try {
-      const answer = await model.assess(buildPrompt(text, candidates, context), candidates, text);
-      output = answer;
-      usage = answer.usage;
-    } catch (error) {
-      if (!(error instanceof LlmError)) throw error;
-      forcedReason = "modelError";
+  // One run: one model call (none without candidate), its output checked like any proposal.
+  const runOnce = async () => {
+    let output = nothing;
+    let usage: TokenUsage | undefined;
+    // Wall time of the model call, retries included, search and database excluded; null without call.
+    let durationMs: number | undefined;
+    // Set when the answer is forced without the model's help; it wins over the decision's reasons.
+    let forcedReason: UndeterminedReason | null = null;
+    if (candidates.length === 0) {
+      // Nothing to read, nothing to pay for: no model call.
+      forcedReason = "noCandidate";
+    } else {
+      const started = performance.now();
+      try {
+        const answer = await model.assess(buildPrompt(text, candidates, context), candidates, text);
+        output = answer;
+        usage = answer.usage;
+      } catch (error) {
+        if (!(error instanceof LlmError)) throw error;
+        forcedReason = "modelError";
+      }
+      durationMs = Math.round(performance.now() - started);
     }
-    durationMs = Math.round(performance.now() - started);
-  }
 
-  // The citation check reads the fragments from the database, restricted to the project and to the
-  // candidates sent: a fragment of another project, or one never sent, simply is not there.
-  const sent = new Set(candidates.map((c) => c.id));
-  const citedIds = [...new Set(output.citations.map((c) => c.fragment_id))].filter(
-    (id) => z.uuid().safeParse(id).success && sent.has(id),
-  );
-  const fragments = new Map<string, string>();
-  const articles = new Map<string, string | null>();
-  if (citedIds.length > 0) {
-    const rows = await supabase
-      .from("fragment")
-      .select("id, text, article")
-      .eq("project_id", projectId)
-      .in("id", citedIds);
-    if (rows.error) throw new Error(rows.error.message);
-    for (const row of rows.data) {
-      fragments.set(row.id, row.text);
-      articles.set(row.id, row.article);
+    // The citation check reads the fragments from the database, restricted to the project and to the
+    // candidates sent: a fragment of another project, or one never sent, simply is not there.
+    const sent = new Set(candidates.map((c) => c.id));
+    const citedIds = [...new Set(output.citations.map((c) => c.fragment_id))].filter(
+      (id) => z.uuid().safeParse(id).success && sent.has(id),
+    );
+    const fragments = new Map<string, string>();
+    const articles = new Map<string, string | null>();
+    if (citedIds.length > 0) {
+      const rows = await supabase
+        .from("fragment")
+        .select("id, text, article")
+        .eq("project_id", projectId)
+        .in("id", citedIds);
+      if (rows.error) throw new Error(rows.error.message);
+      for (const row of rows.data) {
+        fragments.set(row.id, row.text);
+        articles.set(row.id, row.article);
+      }
     }
-  }
-  // A copy that differs from the fragment by whitespace only is replaced by the exact span; the
-  // model's wording stays available to the reply checks, which compare against what it wrote.
-  const copies: { fragment_id: string; copy: string }[] = [];
-  const citations = output.citations.map((c) => {
-    const fragment = fragments.get(c.fragment_id);
-    const exact =
-      fragment === undefined || norm(c.passage).length < MIN_PASSAGE_CHARS
-        ? null
-        : locatePassage(fragment, c.passage);
-    if (!exact || exact === c.passage.normalize("NFC")) return c;
-    copies.push({ fragment_id: c.fragment_id, copy: c.passage });
-    return { ...c, passage: exact };
-  });
-  output = { ...output, citations };
-  const decision = decide(output, verifyCitations(output.citations, fragments), {
-    // The reply may quote the context as it may quote the comment: both are source text.
-    comment: [text, contextText(context)].filter(Boolean).join("\n"),
-    copies,
-    articles,
-  });
-  const reason = forcedReason ?? decision.undeterminedReason;
+    // A copy that differs from the fragment by whitespace only is replaced by the exact span; the
+    // model's wording stays available to the reply checks, which compare against what it wrote.
+    const copies: { fragment_id: string; copy: string }[] = [];
+    const citations = output.citations.map((c) => {
+      const fragment = fragments.get(c.fragment_id);
+      const exact =
+        fragment === undefined || norm(c.passage).length < MIN_PASSAGE_CHARS
+          ? null
+          : locatePassage(fragment, c.passage);
+      if (!exact || exact === c.passage.normalize("NFC")) return c;
+      copies.push({ fragment_id: c.fragment_id, copy: c.passage });
+      return { ...c, passage: exact };
+    });
+    output = { ...output, citations };
+    const decision = decide(output, verifyCitations(output.citations, fragments), {
+      // The reply may quote the context as it may quote the comment: both are source text.
+      comment: [text, contextText(context)].filter(Boolean).join("\n"),
+      copies,
+      articles,
+    });
+    const reason = forcedReason ?? decision.undeterminedReason;
+    return { decision, reason, usage, durationMs };
+  };
+
+  // Several runs on the same prompt (step 16): an axis is kept only when they all agree. Every run
+  // is recorded, as a row of its own vote run that never becomes the current assessment.
+  const runCount = candidates.length === 0 ? 1 : assessmentRuns();
+  const started = performance.now();
+  const results = await Promise.all(Array.from({ length: runCount }, () => runOnce()));
+  const wallMs = candidates.length === 0 ? undefined : Math.round(performance.now() - started);
 
   const record = (
     row: Pick<
-      typeof decision,
+      AssessmentDecision,
       "technicalMerit" | "contractStatus" | "proposedReply" | "citations" | "missingInformation"
     >,
     undeterminedReason: string | null,
+    meta: { runId?: string; usage?: TokenUsage; durationMs?: number },
   ) =>
     supabase.rpc("record_assessment", {
       p_comment_id: commentId,
@@ -235,16 +313,21 @@ export async function assessComment(
       p_undetermined_reason: undeterminedReason ?? undefined,
       p_model: model.model,
       p_prompt_version: PROMPT_VERSION,
-      p_input_tokens: usage?.inputTokens,
-      p_output_tokens: usage?.outputTokens,
-      p_run_id: options.runId,
-      p_duration_ms: durationMs,
+      p_input_tokens: meta.usage?.inputTokens,
+      p_output_tokens: meta.usage?.outputTokens,
+      p_run_id: meta.runId,
+      p_duration_ms: meta.durationMs,
     });
-  let recorded = await record(decision, reason);
   // The database refused the row although the application accepted it: record that, without
   // citation, so that this one comment does not stop the run or come first again forever.
-  if (recorded.error?.code === CHECK_VIOLATION) {
-    recorded = await record(
+  const recordChecked = async (
+    decision: AssessmentDecision,
+    reason: string | null,
+    meta: { runId?: string; usage?: TokenUsage; durationMs?: number },
+  ) => {
+    const recorded = await record(decision, reason, meta);
+    if (recorded.error?.code !== CHECK_VIOLATION) return { recorded, refused: false };
+    const fallback = await record(
       {
         technicalMerit: "undetermined",
         contractStatus: "undetermined",
@@ -253,13 +336,46 @@ export async function assessComment(
         missingInformation: null,
       },
       "rejectedByDatabase",
+      meta,
     );
-    if (!recorded.error) return "undetermined";
+    return { recorded: fallback, refused: true };
+  };
+  const settled = (error: { message: string } | null) => {
+    // A human decision recorded while the model was answering wins: the database refuses the row.
+    if (error?.message.startsWith("human decision exists")) return "skippedHuman" as const;
+    if (error) throw new Error(error.message);
+    return null;
+  };
+
+  if (results.length > 1) {
+    const voteRun = randomUUID();
+    for (const run of results) {
+      const { recorded } = await recordChecked(run.decision, run.reason, {
+        runId: voteRun,
+        usage: run.usage,
+        durationMs: run.durationMs,
+      });
+      const stop = settled(recorded.error);
+      if (stop) return stop;
+    }
   }
-  // A human decision recorded while the model was answering wins: the database refuses the row.
-  if (recorded.error?.message.startsWith("human decision exists")) return "skippedHuman";
-  if (recorded.error) throw new Error(recorded.error.message);
-  return decision.technicalMerit === "undetermined" && decision.contractStatus === "undetermined"
+  const kept = consolidate(results);
+  const tokens = results.every((r) => r.usage)
+    ? {
+        inputTokens: results.reduce((n, r) => n + (r.usage?.inputTokens ?? 0), 0),
+        outputTokens: results.reduce((n, r) => n + (r.usage?.outputTokens ?? 0), 0),
+      }
+    : undefined;
+  const { recorded, refused } = await recordChecked(kept.decision, kept.reason, {
+    runId: options.runId,
+    usage: tokens,
+    durationMs: wallMs,
+  });
+  const stop = settled(recorded.error);
+  if (stop) return stop;
+  return refused ||
+    (kept.decision.technicalMerit === "undetermined" &&
+      kept.decision.contractStatus === "undetermined")
     ? "undetermined"
     : "assessed";
 }

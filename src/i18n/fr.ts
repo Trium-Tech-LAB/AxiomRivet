@@ -294,6 +294,7 @@ export const fr: Messages = {
       unverifiedReference:
         "La réponse proposée nommait un article ou citait un texte qu'aucun passage cité ne soutient.",
       rejectedByDatabase: "La base de données a refusé la proposition ; elle a été écartée.",
+      unstable: "Les passages du modèle ne concordent pas ; aucun axe n’est retenu.",
     },
     errors: {
       noProvider:
