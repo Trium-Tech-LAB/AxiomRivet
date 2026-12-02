@@ -55,10 +55,11 @@ drawing is read.
 
 v2 adds exactly what `docs/PLAN-v2.md` describes: a requirements register, a Rust rule engine
 (`engine/`), a Lean 4 checker (`lean/`), checks on validated values, roles and the three-stage
-workflow, change impact, an audit trail and a dashboard. Its table of deviations from the
+workflow, change impact, an audit trail and a dashboard, then Qdrant as a derived search index,
+Keycloak for identity only, and a Tauri desktop shell. Its table of deviations from the
 reference report is binding.
 
-A Rust back end, Qdrant, Keycloak, Tauri, Temporal, Docling-Graph, autonomous agents, reading
+A Rust back end, Temporal, Docling-Graph, autonomous agents, reading
 DWG/Revit/IFC drawings and models (BCF topics are imported, the IFC model they point to is not
 read), OCR of scanned specifications, any OCR or vision service outside the user's machine,
 rules other than those a plan step names, rules or Lean text loaded from a document or a model,
@@ -116,7 +117,8 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
 - The real sample may be imported through the tool and measured with `pnpm measure`. Only counts,
   ratios and durations leave the tool: never a file name, a remark, a passage or a drawing
   excerpt, neither in the repository nor in the conversation.
-- No content is sent to any external service other than the configured LLM provider.
+- No content is sent to any external service other than the configured LLM provider. Embeddings
+  are computed on the user's machine; Qdrant and Keycloak run on it, bound to localhost.
 - No telemetry or analytics in v0.
 
 ## Model split

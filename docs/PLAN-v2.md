@@ -21,10 +21,15 @@ What v2 is, and is not:
 | Report | v2 | Why |
 |---|---|---|
 | Rust back end (Axum, SQLx) | Rust rule engine only, a local command called by the server | The TypeScript and Supabase application works and is tested; rewriting it proves nothing |
-| Keycloak, RBAC and ABAC | Supabase Auth, roles and project membership enforced in the database | One machine, a handful of accounts |
-| Qdrant, hybrid search | Postgres full-text search | No measured recall problem that vectors would fix |
+| Keycloak, RBAC and ABAC | Keycloak for identity and MFA only (step 29); roles and project membership stay enforced in the database | The database is the security boundary; ABAC is not built |
+| Qdrant, hybrid search | Qdrant as a derived, rebuildable index beside Postgres full-text search (step 28), default only if it measures better | The baseline already finds the pinned page for 35 of 39 remarks |
 | Bitemporal history | Insert-only rows read "as of" a date | Transaction time is enough to reconstitute a decision |
-| Tauri, Temporal, Docling-Graph, connectors | Not built | Still in the exclusion list of `CLAUDE.md` |
+| Tauri desktop applications | A Tauri 2 shell around the web application, built and tested on macOS only (step 30) | Windows and Linux builds cannot be verified on the maintainer's machine |
+| Temporal, Docling-Graph, connectors | Not built | Still in the exclusion list of `CLAUDE.md` |
+
+Keycloak, Qdrant and Tauri are in v2 on maintainer decision. They add three services to install
+and keep running for a tool that one person uses on one machine; each step below says how to
+tell whether it earned its place.
 
 ## Steps
 
@@ -38,6 +43,11 @@ What v2 is, and is not:
 | 25 | Change impact and "as of" reading | Opus | 23 |
 | 26 | Audit trail and dashboard | Opus, `implementer` | 24, 25 |
 | 27 | End-to-end demonstrator | Opus, `verifier` | 26 |
+| 28 | Hybrid search with Qdrant | `expert` designs the measure, Opus | 27 |
+| 29 | Identity with Keycloak | Opus, then `expert` review | 27 |
+| 30 | Desktop shell with Tauri | Opus | 29 |
+
+Steps 28 to 30 come after the demonstrator on purpose: each must leave it passing.
 
 ---
 
@@ -186,6 +196,60 @@ measured on real documents.
 ```
 
 **Done when**: the scenario passes; the demonstrator document lists its own limits.
+
+## 28 — Hybrid search with Qdrant · measure by `expert`, Opus
+
+```text
+Add Qdrant as a second, derived index of the specification fragments. Run it locally at a pinned
+version (native binary if one exists for this machine, else a container; say which), bound to
+localhost. Embeddings are computed on this machine by a multilingual model downloaded once and
+pinned by digest: no fragment text leaves the machine for an embedding. Every point carries its
+project identifier and every query filters on it; every hit is read back from Postgres under
+row-level security before use, so Qdrant is never a security boundary. The index is rebuildable
+from Postgres by one command and holds nothing Postgres does not. Candidates merge full-text and
+vector hits by reciprocal rank fusion, the existing cap unchanged. With Qdrant stopped, search
+falls back to full text and says so.
+Ask the `expert` subagent how to compare the two searches with `pnpm measure` without real model
+calls (candidates containing the pinned page, on both real projects, all remarks). Run it.
+Hybrid becomes the default only if that figure improves beyond its interval; else it stays an
+option, off, and docs/MEASUREMENT-v2.md says so.
+```
+
+**Done when**: isolation between two users holds through the vector search (test); the index
+rebuilds to the same hits; the comparison is recorded with numerators and denominators; the
+default follows the rule above.
+
+## 29 — Identity with Keycloak · Opus, `expert` review
+
+```text
+Keycloak becomes the identity provider: sign-in by OpenID Connect through Supabase Auth's
+Keycloak provider, one-time-password as second factor, e-mail and password sign-in disabled when
+Keycloak is configured. Run Keycloak locally at a pinned version, bound to localhost; commit a
+realm export with fabricated test users and no secret. Keycloak proves who the person is and
+nothing else: roles, project membership and every permission stay in the database as built at
+step 24, and no role claim of the token is trusted. An account disabled in Keycloak loses access
+at the next token refresh. The test suites keep a way to sign in that needs no browser round
+trip, usable only when the server runs in test mode.
+Ask the `expert` subagent for an adversarial review: forged or replayed tokens, a role claim
+injected in the token, redirect handling, the test-mode sign-in reachable in normal mode.
+```
+
+**Done when**: the demonstrator of step 27 passes with sign-in through Keycloak; a token carrying
+an administrator role claim gains nothing (test); the test-mode sign-in is refused in normal
+mode (test); the review is handled point by point.
+
+## 30 — Desktop shell with Tauri · Opus
+
+```text
+Add `desktop/`: a Tauri 2 application that opens the web application of a configured server
+address in its window. No business logic, no secret and no document storage in the shell; no
+Tauri command exposed to the page beyond what the window needs; navigation restricted to the
+configured origin; sign-in goes through the same Keycloak flow. `pnpm desktop:build` builds it
+for macOS. Windows and Linux are configured but marked unverified in README.md.
+```
+
+**Done when**: the macOS build succeeds and a smoke test opens the home page in the shell; a
+navigation to another origin is refused (test).
 
 ## Human inputs still owed
 
