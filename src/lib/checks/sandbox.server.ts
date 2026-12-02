@@ -17,6 +17,8 @@ export type SandboxOptions = {
   cwd?: string;
   /** The whole environment of the child: nothing is inherited, so no secret leaks into it. */
   env: Record<string, string>;
+  /** When given, the child may write only under these directories (and /dev), on macOS. */
+  writable?: string[];
 };
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -37,8 +39,15 @@ export function runSandboxed(
 ): Promise<SandboxResult> {
   // shortcut: the network is denied by sandbox-exec on macOS only; on another system the commands
   // run with the network of the user, until a platform sandbox is added there.
+  const quote = (path: string) => JSON.stringify(path);
+  const profile =
+    options.writable === undefined
+      ? NO_NETWORK_PROFILE
+      : `${NO_NETWORK_PROFILE}(deny file-write*)(allow file-write* (subpath "/dev")${options.writable
+          .map((dir) => ` (subpath ${quote(dir)})`)
+          .join("")})`;
   const [file, argv] = networkDenied
-    ? [SANDBOX_EXEC, ["-p", NO_NETWORK_PROFILE, command, ...args]]
+    ? [SANDBOX_EXEC, ["-p", profile, command, ...args]]
     : [command, args];
   return new Promise((resolve, reject) => {
     const child = spawn(file, argv, {

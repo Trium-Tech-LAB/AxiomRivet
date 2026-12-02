@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import {
   accessSync,
   constants,
-  existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -24,6 +25,8 @@ export type LeanMethod = "duct" | "pipeUpper" | "pipeLower" | "threshold";
 
 export type LeanInput = {
   method: LeanMethod;
+  /** What the engine claims, and the only template run: `holds` (satisfied) or `fails`. */
+  expected: "holds" | "fails";
   /** Flow, or the value of the threshold rule, as written. */
   a: { value: string; unit: string };
   /** Area or diameter as written; absent for the threshold rule. */
@@ -31,13 +34,15 @@ export type LeanInput = {
   bound: { value: string; unit: string };
   comparator: "le" | "lt" | "ge" | "gt";
   certificate: { lhs: string; rhs: string };
+  /** The value and bound the engine displays, which must give the certificate. */
+  shown?: { value: { num: string; den: string }; bound: { num: string; den: string } };
 };
 
 export type LeanResult = {
   status: LeanStatus;
   reason: string | null;
   toolchain: string | null;
-  /** The generated module and the template that was run: the stored, replayable statement. */
+  /** Rules, template and generated module as run: the stored, replayable statement. */
   statement: string | null;
   data: string | null;
   output: string;
@@ -50,9 +55,21 @@ export type LeanResult = {
 /** Axioms a proof may rest on; anything else (sorryAx, ofReduceBool, a new axiom) is refused. */
 export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as const;
 
+/**
+ * The toolchain and the sources Lean runs, pinned here in code rather than beside the files:
+ * changing a rule or a template means changing these digests in a reviewed commit (a unit test
+ * compares them with lean/).
+ */
+export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
+export const PINNED_SOURCES: Record<string, string> = {
+  "Check/Rules.lean": "32e88c2d01be462a058116be549065c9dfb8211c3f54da0e83040fa384a306b8",
+  "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
+  "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
+};
+
 /** Tokens that must not appear in any file Lean runs. */
 const FORBIDDEN =
-  /\b(sorry|admit|axiom|native_decide|implemented_by|extern|unsafe|opaque|macro|syntax|elab|run_cmd|#eval)\b/;
+  /(?<![\w#])(sorry|admit|axiom|native_decide|implemented_by|extern|unsafe|opaque|macro|syntax|elab|run_cmd|#eval|#exit)(?!\w)/;
 
 export const LEAN_TIMEOUT_MS = 60_000;
 export const LEAN_MEMORY_MB = 2048;
@@ -84,19 +101,7 @@ const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+
 
 export const leanDirectory = () => resolve(process.env.LEAN_DIR ?? "lean");
 
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-
-/** Files whose digests are pinned in `lean/templates.sha256`. */
-export const PINNED_FILES = ["Check/Rules.lean", "templates/Holds.lean", "templates/Refutes.lean"];
-
-export function readManifest(dir: string): Record<string, string> {
-  const manifest: Record<string, string> = {};
-  for (const line of readFileSync(join(dir, "templates.sha256"), "utf8").split("\n")) {
-    const match = /^([0-9a-f]{64}) {2}(.+)$/.exec(line.trim());
-    if (match?.[1] && match[2]) manifest[match[2]] = match[1];
-  }
-  return manifest;
-}
+const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 /** Finds an executable on PATH, as the shell would. */
 function which(name: string, path = process.env.PATH ?? ""): string | null {
@@ -114,7 +119,8 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
 /** A value as written to `{ num, scale }`, or null when it is not a plain decimal. */
 function qty(q: { value: string; unit: string }): string | null {
   const match = /^([0-9]{1,12})(?:[.,]([0-9]{1,12}))?$/.exec(q.value.trim());
-  const unit = UNIT_CONSTRUCTORS[fold(q.unit)];
+  const folded = fold(q.unit);
+  const unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
   if (!match || !unit) return null;
   const digits = `${match[1]}${match[2] ?? ""}`.replace(/^0+(?=\d)/, "");
   return `{ num := ${digits}, scale := ${(match[2] ?? "").length}, unit := .${unit} }`;
@@ -170,6 +176,20 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
     list.every((axiom) => (ALLOWED_AXIOMS as readonly string[]).includes(axiom)),
   );
 
+/** The display the engine gives must be the certificate Lean checks: lhs = a*d, rhs = c*b. */
+export function shownMatchesCertificate(input: LeanInput): boolean {
+  if (!input.shown) return true;
+  const { value, bound } = input.shown;
+  try {
+    return (
+      BigInt(value.num) * BigInt(bound.den) === BigInt(input.certificate.lhs) &&
+      BigInt(bound.num) * BigInt(value.den) === BigInt(input.certificate.rhs)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The real `lean` binary of the active toolchain, resolved through the elan shim on PATH. */
 export async function leanPrefix(
   path = process.env.PATH ?? "",
@@ -188,57 +208,88 @@ export async function leanPrefix(
   return run.code === 0 && prefix ? prefix : null;
 }
 
+const binaryDigests = new Map<string, string>();
+/** Digest of the lean binary, computed once per process. */
+function binaryDigest(file: string): string {
+  let digest = binaryDigests.get(file);
+  if (!digest) {
+    digest = sha256(readFileSync(file));
+    binaryDigests.set(file, digest);
+  }
+  return digest;
+}
+
 /**
- * Compiles the generated module in a fresh directory, then runs Lean on one template of `dir`.
- * The child sees only LEAN_PATH, with limits on time and memory, and no network.
+ * Compiles the verified rules and the generated module in a fresh directory, then runs Lean on
+ * the template copied there. Lean sees only that directory and the toolchain library, may write
+ * only there, has limits on time and memory, and no network. No build output of lean/ is used.
  */
 export async function runTemplate(
-  dir: string,
   prefix: string,
+  sources: { rules: string; template: string },
   data: string,
-  template: string,
   timeoutMs = LEAN_TIMEOUT_MS,
 ) {
-  const work = mkdtempSync(join(tmpdir(), "axiomrivet-lean-"));
+  const work = realpathSync(mkdtempSync(join(tmpdir(), "axiomrivet-lean-")));
   try {
+    mkdirSync(join(work, "Check"));
+    writeFileSync(join(work, "Check", "Rules.lean"), sources.rules);
     writeFileSync(join(work, "CheckData.lean"), data);
-    const library = join(dir, ".lake", "build", "lib", "lean");
-    const env = { LEAN_PATH: [library, join(prefix, "lib", "lean"), work].join(delimiter) };
-    const limits = { timeoutMs, maxOutputBytes: MAX_OUTPUT_BYTES, env, cwd: work };
+    writeFileSync(join(work, "Template.lean"), sources.template);
+    const env = { LEAN_PATH: [work, join(prefix, "lib", "lean")].join(delimiter) };
+    const limits = {
+      timeoutMs,
+      maxOutputBytes: MAX_OUTPUT_BYTES,
+      env,
+      cwd: work,
+      writable: [work],
+    };
     const lean = join(prefix, "bin", "lean");
-    const memory = `--memory=${LEAN_MEMORY_MB}`;
-    const compiled = await runSandboxed(
-      lean,
-      [memory, "-o", join(work, "CheckData.olean"), join(work, "CheckData.lean")],
-      limits,
-    );
-    if (compiled.code !== 0 || compiled.timedOut) return { compiled, run: null };
-    return { compiled, run: await runSandboxed(lean, [memory, join(dir, template)], limits) };
+    const options = [`--memory=${LEAN_MEMORY_MB}`, `--root=${work}`];
+    const compile = (module: string) =>
+      runSandboxed(
+        lean,
+        [...options, "-o", join(work, `${module}.olean`), join(work, `${module}.lean`)],
+        limits,
+      );
+    for (const module of ["Check/Rules", "CheckData"]) {
+      const compiled = await compile(module);
+      if (compiled.code !== 0 || compiled.timedOut) return { compiled, run: null };
+    }
+    return {
+      compiled: null,
+      run: await runSandboxed(lean, [...options, join(work, "Template.lean")], limits),
+    };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
 const TEMPLATES = {
-  holds: { file: "templates/Holds.lean", theorems: ["certificate_matches", "requirement_holds"] },
-  refutes: {
+  holds: {
+    status: "proved",
+    file: "templates/Holds.lean",
+    theorems: ["certificate_matches", "requirement_holds"],
+  },
+  fails: {
+    status: "refuted",
     file: "templates/Refutes.lean",
     theorems: ["certificate_matches", "requirement_fails"],
   },
 } as const;
 
 /**
- * Runs Lean on the controlled templates for one certificate. `proved`: the requirement holds;
- * `refuted`: it fails; `rejected`: Lean ran and proved neither (for instance a certificate that
- * does not match the inputs) or a file was tampered with; `proof_unavailable`: no toolchain, a
- * timeout or a crash. Neither of the last two is ever a result on the requirement.
+ * Runs Lean on the controlled template of what the engine claims. `proved`: the requirement holds;
+ * `refuted`: it fails; `rejected`: Lean ran and did not prove the claim (for instance a certificate
+ * that does not match the inputs), or a file differs from its pinned digest; `proof_unavailable`:
+ * no toolchain, a timeout or a crash. Neither of the last two is ever a result on the requirement.
  */
 export async function checkWithLean(
   input: LeanInput,
   options: {
     dir?: string;
     path?: string;
-    manifest?: Record<string, string>;
+    pins?: Record<string, string>;
     timeoutMs?: number;
   } = {},
 ): Promise<LeanResult> {
@@ -263,70 +314,67 @@ export async function checkWithLean(
 
   const prefix = await leanPrefix(options.path ?? process.env.PATH ?? "", dir);
   if (!prefix) return result("proof_unavailable", "toolchain_missing");
-  const pinned = readFileSync(join(dir, "lean-toolchain"), "utf8").trim();
   const lean = join(prefix, "bin", "lean");
   const version = await runSandboxed(lean, ["--version"], {
     timeoutMs: 20_000,
     maxOutputBytes: 4096,
     env: {},
+    writable: [],
   });
   const toolchain = version.stdout.trim();
-  const expected = pinned.replace(/^.*:v?/, "");
-  if (version.code !== 0 || !toolchain.includes(`version ${expected},`))
+  if (
+    version.code !== 0 ||
+    !toolchain.includes(`version ${PINNED_TOOLCHAIN.replace(/^.*:v/, "")},`)
+  )
     return result("proof_unavailable", "toolchain_mismatch", { toolchain });
 
-  const digests: Record<string, string> = {};
-  const manifest = options.manifest ?? readManifest(dir);
-  for (const file of PINNED_FILES) {
+  // Each source is read once: the bytes verified are the bytes Lean compiles.
+  const pins = options.pins ?? PINNED_SOURCES;
+  const template = TEMPLATES[input.expected];
+  const digests: Record<string, string> = { "bin/lean": binaryDigest(lean) };
+  const sources: Record<string, string> = {};
+  for (const file of ["Check/Rules.lean", template.file]) {
     const text = readFileSync(join(dir, file), "utf8");
     digests[file] = sha256(text);
-    if (manifest[file] !== digests[file])
+    sources[file] = text;
+    if (pins[file] !== digests[file])
       return result("rejected", "template_tampered", { toolchain, digests });
     if (forbiddenTokens(text).length > 0)
       return result("rejected", "forbidden_token", { toolchain, digests });
   }
-  const library = join(dir, ".lake", "build", "lib", "lean");
-  if (!existsSync(join(library, "Check", "Rules.olean")))
-    return result("proof_unavailable", "library_not_built", { toolchain, digests });
-
   const data = generateData(input);
   if (!data) return result("proof_unavailable", "unsupported_input", { toolchain, digests });
   digests["CheckData.lean"] = sha256(data);
+  if (!shownMatchesCertificate(input))
+    return result("rejected", "value_mismatch", { toolchain, digests });
 
-  let output = "";
-  for (const [state, template] of [
-    ["proved", TEMPLATES.holds],
-    ["refuted", TEMPLATES.refutes],
-  ] as const) {
-    const { compiled, run } = await runTemplate(
-      dir,
-      prefix,
-      data,
-      template.file,
-      options.timeoutMs,
-    );
-    output += compiled.stdout + compiled.stderr + (run ? run.stdout + run.stderr : "");
-    const statement = `${readFileSync(join(dir, template.file), "utf8")}\n-- CheckData.lean\n${data}`;
-    const extra = { toolchain, digests, data, output, statement };
-    if (compiled.timedOut || run?.timedOut) return result("proof_unavailable", "timeout", extra);
-    if (!run) return result("proof_unavailable", "lean_failed", extra);
-    if (run.truncated) return result("proof_unavailable", "output_too_large", extra);
-    if (run.code !== 0) continue;
-    const axioms = printedAxioms(run.stdout, [...template.theorems]);
-    if (
-      !axioms ||
-      !axiomsAllowed(axioms) ||
-      /declaration uses .sorry./.test(run.stdout + run.stderr)
-    )
-      return result("rejected", "axioms_not_allowed", { ...extra, axioms });
-    return result(state, null, { ...extra, axioms });
-  }
-  return result("rejected", "not_proved", { toolchain, digests, data, output });
+  const rules = sources["Check/Rules.lean"] ?? "";
+  const text = sources[template.file] ?? "";
+  const statement = `-- Check/Rules.lean\n${rules}\n-- ${template.file}\n${text}\n-- CheckData.lean\n${data}`;
+  const { compiled, run } = await runTemplate(
+    prefix,
+    { rules, template: text },
+    data,
+    options.timeoutMs,
+  );
+  const output =
+    (compiled ? compiled.stdout + compiled.stderr : "") + (run ? run.stdout + run.stderr : "");
+  const extra = { toolchain, digests, data, output, statement };
+  const last = run ?? compiled;
+  if (last?.timedOut) return result("proof_unavailable", "timeout", extra);
+  if (!last || last.code === null) return result("proof_unavailable", "crashed", extra);
+  if (!run) return result("proof_unavailable", "lean_failed", extra);
+  if (run.truncated) return result("proof_unavailable", "output_too_large", extra);
+  if (run.code !== 0) return result("rejected", "not_proved", extra);
+  const axioms = printedAxioms(run.stdout, [...template.theorems]);
+  if (!axioms || !axiomsAllowed(axioms) || /declaration uses .sorry./.test(output))
+    return result("rejected", "axioms_not_allowed", { ...extra, axioms });
+  return result(template.status, null, { ...extra, axioms });
 }
 
 /**
- * What Lean must check for an engine result: the inputs as written and the engine's certificate.
- * Null when the engine decided nothing (not_verifiable).
+ * What Lean must check for an engine result: the inputs as written, the engine's certificate and
+ * the claim to prove. Null when the engine decided nothing (not_verifiable).
  */
 export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): LeanInput | null {
   if (!outcome.certificate || outcome.state === "not_verifiable") return null;
@@ -343,6 +391,7 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
   if (!a) return null;
   return {
     method,
+    expected: outcome.state === "satisfied" ? "holds" : "fails",
     a,
     b:
       request.rule === "threshold"
@@ -351,5 +400,12 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
     bound: request.requirement.threshold,
     comparator: request.requirement.comparator,
     certificate: { lhs: outcome.certificate.lhs, rhs: outcome.certificate.rhs },
+    ...(outcome.value &&
+      outcome.bound && {
+        shown: {
+          value: { num: outcome.value.num, den: outcome.value.den },
+          bound: { num: outcome.bound.num, den: outcome.bound.den },
+        },
+      }),
   };
 }
