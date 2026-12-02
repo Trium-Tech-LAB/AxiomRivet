@@ -137,12 +137,18 @@ more, each with at least two letters or digits.
 | Figure | Value |
 |---|---|
 | Callouts whose zone yields at least 3 words | **42 / 69 (60.9 %, [49.1–71.5])** |
-| Zone from the callout line / from the rectangle | 50 / 19 |
+| Zone from the callout line: read / total | 32 / 50 |
+| Zone from the rectangle: read / total | 10 / 19 |
+| Drawing returns holding the callouts | 17 |
 | Render failures / OCR failures | 0 / 0 |
 | Median usable words per zone | 4 |
-| Median time per zone (render and OCR) | 0.2 s |
+| Median time per zone (rendering process and OCR, download excluded) | 0.51 s |
 
 **Gate: passed** (threshold 50 %), steps 15 and 16 go on. The lower bound of the interval is
-under 50 %: on another sample of the same kind the gate could fail. The figure counts words, not
+under 50 %, and the interval is optimistic: it treats the 69 zones as independent while they
+cluster on 17 sheets. On another sample of the same kind the gate could fail. The figure counts words, not
 useful words: a dimension, a grid reference or a title-block entry in the zone counts as much as
-the equipment label the remark is about. Whether the words help is measured by step 16, not here.
+the equipment label the remark is about. An honest measure of usable context needs a person to
+mark, on a seeded sample of about 30 zones, whether the words name what the remark designates.
+The floor, the zone size and the segmentation were set before this run and not tuned on it.
+Whether the words help the assessment is measured by step 16, not here.
