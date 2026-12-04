@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { translatePlural } from "../../src/i18n";
@@ -91,7 +90,7 @@ for (const [locale, c] of [
     expect((await download).suggestedFilename()).toBe(`visa-indA-${c.replySheet.fileSuffix}.xlsx`);
 
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(await readFile(file));
+    await workbook.xlsx.readFile(file);
     const sheet = workbook.getWorksheet(TEMPLATE.sheet);
     expect(sheet?.getCell("D3").value).toBe(REPLY);
     expect(String(sheet?.getCell("G3").value)).toMatch(/\d/);
