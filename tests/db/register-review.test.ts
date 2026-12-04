@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { saveMapping } from "@/lib/comments/mapping.server";
 import { serviceClient } from "./helpers";
 import {
   deposit,
@@ -81,5 +82,43 @@ describe("review of the register (R10)", () => {
         { table_name: "review_return", row_id: visa.id, actor_id: t.owner.userId },
       ]),
     );
+  });
+
+  it("lets only the roles that import returns save a review sheet mapping, and only a usable one", async () => {
+    const t = await registerTeam();
+    const mapping = (columns: object, created_by?: string) => ({
+      project_id: t.projectId,
+      sheet: "Visa",
+      columns: columns as never,
+      ...(created_by ? { created_by } : {}),
+    });
+    const good = { comment: { column: "C", header: "Remarque" } };
+    expect((await t.checker.db.from("review_sheet_mapping").insert(mapping(good))).error?.code).toBe(
+      PERMISSION_DENIED,
+    );
+    expect(
+      (await t.owner.db.from("review_sheet_mapping").insert(mapping(good, t.checker.userId))).error
+        ?.code,
+    ).toBe(PERMISSION_DENIED);
+    for (const bad of [
+      { comment: { column: "C", header: " " } },
+      { comment: { column: "C" } },
+      { comment: { column: "C", header: "Remarque" }, author: { column: "C", header: "Remarque" } },
+    ])
+      expect((await t.owner.db.from("review_sheet_mapping").insert(mapping(bad))).error?.code).toBe(
+        CHECK_VIOLATION,
+      );
+    expect((await t.owner.db.from("review_sheet_mapping").insert(mapping(good))).error).toBeNull();
+    // The import skips a layout the database would refuse instead of failing after its writes.
+    await saveMapping(
+      t.owner.db,
+      t.projectId,
+      { name: "Visa", headerRow: 1, columns: [{ letter: "D", header: "Remarque" }] },
+      { sheet: "Visa", mapping: { comment: "D", author: "D" }, codeCell: null },
+    );
+    const saved = await must(
+      t.owner.db.from("review_sheet_mapping").select("id").eq("project_id", t.projectId),
+    );
+    expect(saved).toHaveLength(1);
   });
 });
