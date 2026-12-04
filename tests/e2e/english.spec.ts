@@ -60,9 +60,15 @@ for (const locale of ["en", "fr"] as const) {
     await page.getByRole("link", { name: t("contract.open") }).click();
     const select = page.getByLabel(t("contract.languageOf", { file: TECHNICAL_NOTE_DOCX.file }));
     await expect(select).toHaveValue("english");
-    await select.selectOption("french");
     const piece = page.getByRole("row", { name: new RegExp(TECHNICAL_NOTE_DOCX.file) });
-    await piece.getByRole("button", { name: t("contract.save") }).click();
+    const save = piece.getByRole("button", { name: t("contract.save") });
+    // A choice made before the page is hydrated is lost: choose again until the button shows.
+    await expect(async () => {
+      await select.selectOption("english");
+      await select.selectOption("french");
+      await expect(save).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await save.click();
     await expect(piece.getByRole("button", { name: t("contract.save") })).toHaveCount(0);
     await page.reload();
     await expect(select).toHaveValue("french");
