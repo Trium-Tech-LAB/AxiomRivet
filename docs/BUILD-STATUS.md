@@ -42,10 +42,10 @@ with the maintainer's OK.
 | R23 | CVCD dictionary | to do | |
 | R24 | Ventilation rules | to do | |
 | R25 | Pressure drops and fan duty | to do | |
-| R26 | Acoustics | to do | |
+| R26 | Acoustics | not built | Left out by the maintainer, 2026-12-04 |
 | R27 | Smoke control | to do | |
 | R28 | CVCD datasheets | to do | |
-| R29 | Heat losses and loads | to do | |
+| R29 | Heat losses and loads, water flows and pipe velocities | to do | Kept in 0.9 by the maintainer, 2026-12-04 |
 | R30 | Measurement M-CVCD | to do | Gate, human: real notes and a reviewer |
 | R31 | Invitation and reset e-mails | to do | No SMTP given: copy-link invitations |
 | R32 | Guided first project, user test | to do | Gate, human: user test before publication |
