@@ -28,7 +28,8 @@ The domain is French construction practice. Use the English term in code and doc
 | contract piece (`contract_piece`) | pièce du marché | One document of the contract baseline: CCTP, CCAP, DPGF, drawings, schedule, or any other piece the contract lists (v3, proposed) |
 | change order (`change_order`) | fiche modificative (FM) | A later document that amends the contract baseline once accepted (v3, proposed) |
 | interface (`interface_item`) | interface entre lots | Something one work package needs from, or delivers to, another (v3, proposed) |
-| steering | pilotage | Following remarks, deadlines, change orders and interfaces per work package (v3, proposed) |
+| steering | pilotage | Following documents to produce, remarks, deadlines, change orders and interfaces per work package (v3, proposed) |
+| document register (`document_register`) | liste des documents | The documents a work package must produce, each with its planned date and status (v3, proposed) |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
 | assessment (`assessment`) | qualification | The two axes, citations and proposed reply for one comment |
@@ -219,8 +220,8 @@ it.
 - A project has work packages (code, name). Pieces, remarks, deliverables, change orders and
   interfaces belong to one or several of them; a piece common to all (a CCAP) belongs to none.
 - A piece has a kind from a short list (`cctp`, `ccap`, `dpgf`, `drawing`, `schedule`,
-  `technical_note`, `meeting_minutes`, `other` with a label), a signature or reference date, and
-  belongs to the baseline or not. No kind is required: a project without a CCTP works.
+  `technical_note`, `meeting_minutes`, `document_list`, `other` with a label) and belongs to the
+  baseline from an effective date, recorded beside its date of entry. No kind is required: a project without a CCTP works.
 - Text-bearing pieces are split into fragments and citable as the CCTP is today. A DPGF is
   imported row by row (designation, unit, quantity, mapped by the user); its prices are not read.
   Drawings of the baseline are listed, not read (`CLAUDE.md`).
@@ -232,9 +233,14 @@ it.
 
 - A change order is imported as a piece of kind `change_order`, with its number, work packages
   and a status recorded by humans as inserted rows: `draft`, `submitted`, `accepted`, `refused`,
-  `withdrawn`. Only an accepted change order, with its effective date, amends the baseline.
-- The baseline "in force at a date" is the baseline plus the change orders accepted with an
-  effective date on or before it. Citations name the piece and the change order they rely on.
+  `withdrawn`. Only an accepted change order, with its effective date, amends the baseline. It
+  carries no amount.
+- What was contractual at a date can be read: the baseline is bitemporal (effective date and
+  date of entry), so "in force at X, as recorded at T" is answerable. Only the baseline and the
+  requirements amended through it carry the effective date; everything else keeps the date of
+  entry only. A change order entered after its effective date lists the decisions already made on
+  the earlier baseline; nothing is rewritten. Citations name the piece and the change order they
+  rely on.
 - A requirement amended by a change order gets a new version whose cause is the change order and
   whose citation is in the change order; the checks that used the earlier version turn
   `to_revalidate` (step 25 of v2). A reading correction and a contractual amendment stay
@@ -244,12 +250,18 @@ it.
 
 **Steering**
 
+- A document register per work package: the documents to produce, each with a planned date,
+  linked to its submissions by document code. Its status is derived and shown with its reason:
+  `to_do`, `in_progress`, `validated` (the client's review code, mapped per project by a human,
+  says accepted), and `late` when the planned date has passed. A human may record a status with a
+  reason. This is the first indicator of the steering view.
 - Per remark: work package, assignee (a project member), due date (from a mapped column of the
-  review sheet, or a reply delay per review return entered by a human), and a follow-up status
+  review sheet, or a delay from the return date entered by a human; the project chooses its
+  default, any item can have its own date, the source is shown), and a follow-up status
   recorded by a human as inserted rows (`open`, `answered`, `closed`, `reopened`), shown beside
   the tool's signals of v1 (`raised_again`, `replied`...). The tool never sets a status.
 - Per work package: deterministic counts, each opening the list it counts (rule of step 26 of
-  v2): open remarks, overdue, due soon, raised again, out-of-scope flags without change order,
+  v2): documents to do, in progress, validated and late first, then open remarks, overdue, due soon, raised again, out-of-scope flags without change order,
   change orders by status, checks to revalidate, interfaces open and overdue.
 - Alerts: a list in the application, computed when read, each alert opening its item. No e-mail
   or push in v3.
@@ -266,10 +278,10 @@ it.
 - From validated items only, the tool flags an item no piece assigns to a work package, or one
   that pieces of two work packages both assign, citing both sides.
 
-### Users and open questions
+### Users and decisions
 
 v3 adds the person who follows the works (project manager, works supervisor) and management
-reading indicators, on the roles of step 24 of v2. Open questions for the maintainer, in
-[PLAN-v3.md](PLAN-v3.md): whether change orders carry amounts, where deadlines come from, which
-indicators come first. Decided on 2026-12-04: steering serves one contractor's work packages
-first, then a coordination view of every work package on the same data model.
+reading indicators, on the roles of step 24 of v2. Steering serves one contractor's work packages
+first, then a coordination view of every work package on the same data model. The words `closed`
+and `resolved` are no longer banned: a remark is closed by a status a human records, never by the
+tool. The maintainer's decisions of 2026-12-04 are listed in [PLAN-v3.md](PLAN-v3.md) (D1 to D6).
