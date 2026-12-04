@@ -324,7 +324,9 @@ describe("checks: validated values, results, assurance", () => {
       }),
     );
     await runCheck(db, serviceClient(), userId, checkId);
-    const rows = ok(await db.from("check_result").select("*").eq("check_id", checkId).order("seq"));
+    const rows = ok(
+      await db.from("displayed_check_result").select("*").eq("check_id", checkId).order("seq"),
+    );
     expect(rows.map((r) => [r.state, r.rule_version, r.value_num, r.value_den])).toEqual([
       ["satisfied", 1, "25", "9"],
       ["satisfied", 2, "25", "9"],

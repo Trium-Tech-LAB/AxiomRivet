@@ -28,6 +28,7 @@ const HEADERS = [
   "contractStatus",
   "reply",
   "status",
+  "model",
 ] as const;
 
 async function must<T>(
@@ -81,6 +82,8 @@ async function expectedRows(db: Db, projectId: string, locale: Locale) {
         : latest?.status === "rejected"
           ? t("export.status.rejected")
           : t("export.status.notValidated"),
+      // A model proposal carries the label of its feature, not validated in this database.
+      latest?.origin === "llm" ? t("validation.featureIndicative") : "",
     ];
   });
 }
@@ -344,6 +347,7 @@ describe("response sheet export", () => {
         "Contract status",
         "Proposed reply",
         "Validation status",
+        "Model proposal",
       ],
       [
         "Nature des gaines ?",
@@ -355,8 +359,10 @@ describe("response sheet export", () => {
         "In the contract",
         "Voir ci-dessus.",
         "Not validated",
+        // A model proposal whose prompt version names no validated feature version.
+        "Not validated: indicative result",
       ],
-      ["Autre remarque.", "page 7", "", "", "", "", "", "", "Not validated"],
+      ["Autre remarque.", "page 7", "", "", "", "", "", "", "Not validated", ""],
       [
         "Sujet BCF.",
         "BCF topic T-12",
@@ -367,6 +373,7 @@ describe("response sheet export", () => {
         "Open to interpretation",
         "Reponse corrigee.",
         "Validated",
+        "",
       ],
     ]);
 
@@ -382,11 +389,14 @@ describe("response sheet export", () => {
       "Statut contractuel",
       "R\u00e9ponse propos\u00e9e",
       "Statut de validation",
+      "Proposition du mod\u00e8le",
     ]);
     expect(french.rows[1]?.[1]).toBe("Visa, cellule B2");
     expect(french.rows[1]?.slice(5, 7)).toEqual(["Fond\u00e9e", "Dans le march\u00e9"]);
     expect(french.rows[1]?.[8]).toBe("Non valid\u00e9e");
     expect(french.rows[3]?.[8]).toBe("Valid\u00e9e");
+    expect(french.rows[1]?.[9]).toBe("Non valid\u00e9 : r\u00e9sultat indicatif");
+    expect(french.rows[3]?.[9]).toBe("");
   });
 
   it("uses no banned verdict word in any export label", () => {
