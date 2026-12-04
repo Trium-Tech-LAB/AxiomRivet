@@ -1,0 +1,141 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import pkg from "../../../package.json" with { type: "json" };
+import type { Database } from "../database.types";
+
+type Db = SupabaseClient<Database>;
+type Enums = Database["public"]["Enums"];
+
+/** The application's version, stamped by the server on each bug report. */
+export const APP_VERSION: string = pkg.version;
+
+const outcome = (error: { code?: string } | null) =>
+  error
+    ? {
+        ok: false as const,
+        error: error.code === "42501" ? ("forbidden" as const) : ("invalid" as const),
+      }
+    : { ok: true as const };
+
+/**
+ * Feedback on one result. The database derives the project and the rule or feature from the
+ * result itself; the row stays in this deployment: nothing here calls anything but Supabase.
+ */
+export async function sendFeedback(
+  db: Db,
+  input: {
+    kind: Enums["result_kind"];
+    subjectId: string;
+    category: Enums["feedback_category"];
+    comment?: string;
+  },
+) {
+  const { error } = await db.rpc("send_feedback", {
+    p_subject_kind: input.kind,
+    p_subject_id: input.subjectId,
+    p_category: input.category,
+    ...(input.comment?.trim() && { p_comment: input.comment }),
+  });
+  return outcome(error);
+}
+
+/** A bug report on a screen, with the application's version. */
+export async function reportBug(
+  db: Db,
+  input: { projectId?: string; screen: string; action?: string; comment: string },
+) {
+  const { error } = await db.rpc("report_bug", {
+    // A bug report outside a project has none: an explicit null selects the function.
+    p_project_id: (input.projectId ?? null) as string,
+    p_screen: input.screen,
+    p_action: input.action ?? "",
+    p_comment: input.comment,
+    p_app_version: APP_VERSION,
+  });
+  return outcome(error);
+}
+
+export async function triageFeedback(
+  db: Db,
+  input: {
+    feedbackId: string;
+    decision: Enums["triage_decision"];
+    commentReviewed: boolean;
+    regressionTest?: string;
+  },
+) {
+  const { error } = await db.rpc("triage_feedback", {
+    p_feedback_id: input.feedbackId,
+    p_decision: input.decision,
+    p_comment_reviewed: input.commentReviewed,
+    ...(input.regressionTest?.trim() && { p_regression_test: input.regressionTest.trim() }),
+  });
+  return outcome(error);
+}
+
+/** Counts by default; the reviewed comments only on request. Administrators only. */
+export async function exportFeedback(db: Db, projectId: string, reviewedComments: boolean) {
+  const { data, error } = await db.rpc("feedback_export", {
+    p_project_id: projectId,
+    p_reviewed_comments: reviewedComments,
+  });
+  if (error)
+    return {
+      ok: false as const,
+      error: error.code === "42501" ? ("forbidden" as const) : ("invalid" as const),
+    };
+  return { ok: true as const, export: data };
+}
+
+/** What the administrators' screen shows: counts, reports with their triage, bug reports. */
+export async function readFeedback(db: Db, projectId: string) {
+  const counts = await db.rpc("feedback_export", { p_project_id: projectId });
+  if (counts.error?.code === "42501") return { allowed: false as const };
+  if (counts.error) throw new Error(counts.error.message);
+  const [reports, triage, bugs] = await Promise.all([
+    db.from("feedback").select("*").eq("project_id", projectId).order("seq"),
+    db.from("current_feedback_triage").select("*").eq("project_id", projectId),
+    db.from("bug_report").select("*").eq("project_id", projectId).order("seq"),
+  ]);
+  for (const r of [reports, triage, bugs]) if (r.error) throw new Error(r.error.message);
+  const triageOf = new Map((triage.data ?? []).map((t) => [t.feedback_id as string, t]));
+  return {
+    allowed: true as const,
+    counts: (counts.data as { feedback: FeedbackCount[] }).feedback,
+    reports: (reports.data ?? []).map((f) => {
+      const t = triageOf.get(f.id);
+      return {
+        id: f.id,
+        kind: f.subject_kind,
+        subjectKey: f.subject_key,
+        subjectVersion: f.subject_version,
+        category: f.category,
+        comment: f.comment,
+        createdAt: f.created_at,
+        triage: t
+          ? {
+              decision: t.decision as Enums["triage_decision"],
+              commentReviewed: t.comment_reviewed === true,
+              regressionTest: t.regression_test,
+            }
+          : null,
+      };
+    }),
+    bugs: (bugs.data ?? []).map((b) => ({
+      id: b.id,
+      screen: b.screen,
+      action: b.action,
+      comment: b.comment,
+      appVersion: b.app_version,
+      createdAt: b.created_at,
+    })),
+  };
+}
+
+export type FeedbackCount = {
+  subject_kind: Enums["result_kind"];
+  subject_key: string;
+  subject_version: number | null;
+  category: Enums["feedback_category"];
+  triage: Enums["triage_decision"] | "untriaged";
+  count: number;
+};

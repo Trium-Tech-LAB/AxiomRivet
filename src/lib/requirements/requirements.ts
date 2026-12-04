@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getAssessmentModel, NoProviderError } from "../llm";
 import { requireUser } from "../supabase.server";
+import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
 import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "./values";
 
@@ -20,6 +21,8 @@ export type RequirementRow = {
   tolerance: string | null;
   unit: string | null;
   origin: "llm" | "human";
+  /** A model proposal of a feature version not validated. */
+  indicative: boolean;
   createdAt: string;
 };
 
@@ -27,7 +30,7 @@ export const listRequirements = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [fragments, current, refusedScans] = await Promise.all([
+    const [fragments, current, refusedScans, validated] = await Promise.all([
       supabase
         .from("fragment")
         .select("id, text, article, page, section_path, document_id, ordinal")
@@ -43,6 +46,7 @@ export const listRequirements = createServerFn({ method: "GET" })
         .select("fragment_id")
         .eq("project_id", data.projectId)
         .eq("outcome", "citation"),
+      validatedFeatures(supabase),
     ]);
     if (refusedScans.error) throw new Error(refusedScans.error.message);
     if (fragments.error) throw new Error(fragments.error.message);
@@ -72,6 +76,9 @@ export const listRequirements = createServerFn({ method: "GET" })
       tolerance: v.tolerance,
       unit: v.unit,
       origin: v.origin as RequirementRow["origin"],
+      indicative:
+        v.origin === "llm" &&
+        featureIndicative(validated, "requirement_proposal", v.prompt_version as string | null),
       createdAt: v.created_at as string,
     }));
     const order = new Map(fragments.data.map((f, i) => [f.id, i]));
