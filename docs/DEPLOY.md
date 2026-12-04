@@ -341,8 +341,8 @@ it: with cron, `17 * * * * cd ~/axiomrivet && AUDIT_ANCHOR_FILE=... pnpm -s audi
 same command. A non-zero exit means the chain was broken or rewritten: nothing is appended, and
 someone must look.
 
-To check the server against the anchors at any time (for instance after a restore), send the
-anchor file to it:
+To check the server against the anchors at any time, send the anchor file to it (a quick check
+that the server itself performs, so it trusts the server; the check that counts is the pull):
 
 ```bash
 ssh admin@server sudo axr audit-verify < ~/axiomrivet-anchors/server.jsonl
@@ -389,10 +389,12 @@ Restore, on a fresh server (or a fresh install):
 2. Copy the backup directory to the server, then `sudo axr restore /path/to/backup`. It checks
    the checksums and the commit, refuses a database that already holds accounts or audit events,
    then loads the rows with triggers off, so that they come back exactly as they were.
-3. Check the restored chain against the off-server anchors:
-   `ssh admin@server sudo axr audit-verify < anchors.jsonl`. **A restored backup must pass
-   `pnpm audit:verify` (which `axr audit-verify` runs) before the server is used again.** A backup
-   taken after a rewrite fails it against anchors taken before.
+3. Check the restored chain from the anchor machine: `AUDIT_ANCHOR_FILE=... pnpm audit:pull --
+   admin@server` on the workstation. **A restored server must pass that pull before it is used
+   again**: the workstation recomputes the whole chain itself, off the server, against its own
+   anchors. `sudo axr audit-verify` on the server is only a convenience, since a server that
+   cannot be trusted would also run its own verification. A backup taken after a rewrite fails
+   the pull against anchors taken before.
 4. Upgrade to the current commit as below, and `sudo axr pnpm search:reindex` if hybrid search is
    on.
 
