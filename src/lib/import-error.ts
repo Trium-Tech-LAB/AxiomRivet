@@ -2,6 +2,7 @@ import { unzipSync } from "fflate";
 
 export type ImportErrorCode =
   | "pdfWithoutText"
+  | "drawingNotRead"
   | "legacyWordFormat"
   | "unsupportedFormat"
   | "emptyDocument"
