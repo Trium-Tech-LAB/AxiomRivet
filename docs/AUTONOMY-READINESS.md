@@ -10,7 +10,7 @@ continuous improvement, 43 of the 50 steps (R1 to R48, with R5a and R5b) can rea
 when" without anyone, and no practitioner review blocks the build any more. What remains: three
 inputs to give once (the server, a model budget; the copyright holder is now given), human reviews that run
 beside the build without blocking it (M0, the sampled audits), and two things only people can
-do before 1.0 is tagged (M0, the user test), plus one merge OK per release. It never fakes a
+do before the repository is published after 1.2 (M0, the user test), plus one merge OK per release. It never fakes a
 gate: a step whose gate is pending is reported as "built, gate pending", never as done.
 
 ## Verdicts
@@ -28,8 +28,8 @@ gate is not repeated per step.
 | R1 | Shared server | Input | A VPS (fresh Linux, SSH key access from the Mac, sudo), a domain name with its DNS record, the place where audit anchors are written off the server |
 | R2 | Second factor | Auto | After R1 |
 | R3 | Rule amendments | Auto | Ships `not_validated`; a practitioner's review comes later, on feedback and audit |
-| R4 | Licence, CONTRIBUTING, SECURITY | Human | Copyright holder given: `Barbonymous` (maintainer, 2026-12-04). Human: the OK for the history rewrite of personal e-mail addresses, needed only before the first public push |
-| R5 | Measurement M0 | Human, not blocking | A real closed project, a practitioner's annotated references, one review cycle timed by the person doing it, real calculation notes for the replay, then the maintainer's decision; needed before the 1.0 tag, no longer before R8 |
+| R4 | Licence, CONTRIBUTING, SECURITY | Human | Copyright holder given: `Barbonymous` (maintainer, 2026-12-04). Human: the OK to prepare a cleaned copy of the history (personal e-mail addresses replaced) for the new public repository, needed only at publication |
+| R5 | Measurement M0 | Human, not blocking | A real closed project, a practitioner's annotated references, one review cycle timed by the person doing it, real calculation notes for the replay, then the maintainer's decision; needed before publication (after 1.2), no longer before R8 |
 | R5a | Validation status, indicative results, feedback | Auto | — |
 | R5b | Sampled audit | Auto, review Human, not blocking | Drawing and scoring the sample is automatic; a competent person reviews each audit when it runs |
 | R6 | Schema with trades | Auto | `expert` review by subagent |
@@ -77,7 +77,7 @@ gate is not repeated per step.
 | R48 | Steering demonstrator | Auto | — |
 
 Count over 50 steps: 43 Auto, 2 Auto with a human review that runs beside the build (R5b, R30),
-2 Input (R1, R43), 3 Human (R4 for the history-rewrite OK before the public push; R5 and R32 before the 1.0 tag only). On top: one merge OK per release, and the
+2 Input (R1, R43), 3 Human (R4 for the history-rewrite OK before the public push; R5 and R32 before publication only). On top: one merge OK per release, and the
 practitioner reviews that move rules from `not_validated` to `validated`, which no longer block
 anything. "Auto" means reaching "Done when"; it never means a rule is validated.
 
@@ -89,12 +89,12 @@ maintainer merges.
 ## M0 no longer stops the build, and the risk that remains
 
 With continuous improvement, [ROADMAP.md](ROADMAP.md) moves M0 from "before R8" to "before the
-1.0 tag". The build therefore runs through to 1.2 without waiting for it. What this costs: the
+publication", which comes after 1.2. The build therefore runs through to 1.2 without waiting for it. What this costs: the
 weeks of build happen before anyone knows whether the core value holds on real documents
 (the only real figures today are a 38 % proxy for the right reference and no measured human
 time). Feedback cannot answer that question, because nothing in it compares with the work done
-without the tool. So M0 still has to be run, by people, and its result is stated in the 1.0
-release notes whatever it is. Running it early remains the cheaper choice.
+without the tool. So M0 still has to be run, by people, and its result is stated in the
+publication's release notes whatever it is. Running it early remains the cheaper choice.
 
 ## Where each kind of work runs
 
@@ -139,13 +139,13 @@ There is only one Mac: its database and end-to-end runs are serialized (one loca
 | Checkpoint | Blocks | What the build does meanwhile |
 |---|---|---|
 | VPS and domain (R1) | R1, R2, the server half of R31 and R33 | Continues with R3, R6, R7 and the rest, none of which needs the server |
-| M0 (R5) | The 1.0 tag only | Everything; 1.0 is built, merged with the OK, and stays untagged until M0 is done |
+| M0 (R5) | Publication only | Nothing up to 1.2 |
 | Practitioner reviews | Nothing | Rules ship `not_validated`; a review moves them to `validated` whenever it happens |
 | Fire safety review (R27) | Showing no-gap results of smoke control | Shows possible gaps only, as designed |
 | Real CVCD notes and a reviewer (R30) | Nothing | The first audit runs when they exist; its result goes into the 0.9 measurement |
-| Site users (R32) | The 1.0 tag | Builds 1.1 and 1.2; 1.0 stays untagged |
+| Site users (R32) | Publication only | Nothing up to 1.2; the test runs on 1.0 or later, when people are available |
 | Merge OK per release | `main` | Next release on a branch stacked on the previous one; at most two releases waiting, then the build pauses so that review stays possible |
-| History rewrite OK and the repository made public | The public 1.0 | Nothing: only the maintainer changes visibility |
+| Cleaned history published into a new public repository | Publication | Nothing: the build prepares the cleaned copy with the maintainer's OK; only he creates the repository and pushes |
 
 **Merging is not shipping.** A release may be merged into `main` with its measurements marked
 "pending" and its rules `not_validated`; it is tagged and announced only when its gates pass.
@@ -198,22 +198,22 @@ So that the build does not stop on an input, the maintainer gives, once:
 
 Needed later, not to start (they no longer stop the build):
 
-7. **M0**, before the 1.0 tag: the closed project to use, its calculation notes in `corpus/`, who
+7. **M0**, before publication: the closed project to use, its calculation notes in `corpus/`, who
    annotates, when the timed cycle happens.
 8. **Audits**: real CVCD notes in `corpus/`, and who reviews the samples; for smoke control, a
    competent fire safety person.
-9. **The user test**, before the 1.0 tag: two or three site users.
+9. **The user test**, before publication: two or three site users.
 10. **Optional corrections**: a real project's document practice (R10), where heat losses and
     loads go (R29), the answer to D8 (R40). Defaults apply until then.
 
 ## Human gates that remain whatever is given up front
 
-- The M0 annotations, the timed review cycle and the decision that follows (before the 1.0 tag).
+- The M0 annotations, the timed review cycle and the decision that follows (before publication).
 - The review of each sampled audit, and the review that moves a rule to `validated`; for smoke
   control, by a competent fire safety person.
-- The user test with site users (before the 1.0 tag).
-- The maintainer's OK for each merge into `main`, for the history rewrite, and making the
-  repository public.
+- The user test with site users (before publication).
+- The maintainer's OK for each merge into `main` and for the cleaned copy of the history; only
+  he creates the new public repository and publishes it.
 - The operator's own acts on the maintainer's deployment: importing standards and recording the
   licence declaration.
 
@@ -247,5 +247,5 @@ run is serialized on one Mac. Assuming half that pace, three to four steps a day
 Calendar time: **about three to five weeks**, if the up-front inputs are given at the start,
 the Mac stays available, and each release's merge is answered within a day. Continuous
 improvement takes practitioner reviews off the critical path; what stays on it is the VPS (for
-0.5 only), the merges, and, for the 1.0 tag alone, M0 and the user test. The real pace is
+0.5 only) and the merges; M0 and the user test gate only the publication, after 1.2. The real pace is
 tracked in `docs/BUILD-STATUS.md`, and this estimate is revised after 0.6.
