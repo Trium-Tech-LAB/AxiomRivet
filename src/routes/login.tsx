@@ -1,8 +1,9 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { Logo, Wordmark } from "@/components/brand/Logo";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
@@ -29,14 +30,20 @@ function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-sm px-6 py-16">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>{t("auth.title")}</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+    <div className="grid min-h-screen bg-card md:grid-cols-2">
+      <div className="flex flex-col items-center justify-center gap-4 bg-[#111827] px-6 py-12 text-[#f1f5f9]">
+        <Logo onNight className="h-16" />
+        <span className="text-4xl">
+          <Wordmark onNight />
+        </span>
+        <p className="text-sm text-[#94a3b8]">{t("app.motto")}</p>
+      </div>
+      <div className="relative flex items-center justify-center px-6 py-16">
+        <div className="absolute top-4 right-4">
+          <LanguageSwitcher />
+        </div>
+        <div className="flex w-full max-w-sm flex-col gap-5">
+          <h1 className="text-3xl font-semibold tracking-tight">{t("auth.title")}</h1>
           <form
             className="flex flex-col gap-4"
             onSubmit={(event) => {
@@ -46,7 +53,14 @@ function Login() {
           >
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">{t("auth.email")}</Label>
-              <Input id="email" name="email" type="email" autoComplete="username" required />
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                className="h-11"
+                required
+              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password">{t("auth.password")}</Label>
@@ -55,6 +69,7 @@ function Login() {
                 name="password"
                 type="password"
                 autoComplete="current-password"
+                className="h-11"
                 minLength={8}
                 required
               />
@@ -64,12 +79,14 @@ function Login() {
                 <AlertDescription>{t(`auth.errors.${error}`)}</AlertDescription>
               </Alert>
             )}
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" size="lg" className="h-11" disabled={pending}>
               {t("auth.signIn")}
             </Button>
             <Button
               type="button"
               variant="outline"
+              size="lg"
+              className="h-11"
               disabled={pending}
               onClick={(event) => {
                 const form = event.currentTarget.form;
@@ -79,8 +96,8 @@ function Login() {
               {t("auth.signUp")}
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

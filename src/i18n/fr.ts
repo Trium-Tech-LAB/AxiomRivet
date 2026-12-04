@@ -5,6 +5,7 @@ export const fr: Messages = {
   app: {
     name: "AxiomRivet",
     tagline: "Assistant de réponse aux remarques de visa",
+    motto: "Chaque exigence, sa source.",
   },
   language: {
     label: "Langue",
@@ -29,6 +30,11 @@ export const fr: Messages = {
     },
   },
   nav: {
+    main: "Projet",
+    project: "Imports",
+    withDesignOffice: "Chez le BE",
+    withProjectManager: "Chez le MOE",
+    groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     projects: "Projets",
     modelSettings: "Réglages du modèle",
   },
@@ -312,7 +318,7 @@ export const fr: Messages = {
       words: "Mots lus :",
       none: "aucun mot lu",
     },
-    open: "Passer en revue les remarques",
+    open: "Commentaires",
     title: "Revue",
     back: "Retour au projet",
     filter: "Afficher",
@@ -528,7 +534,7 @@ export const fr: Messages = {
     impactTitle: "Impact possible d'un changement de chaque exigence",
     impactIncomplete: "Signaux à examiner : cette liste peut être incomplète.",
     impactKinds: { check: "Vérification", document: "Document", decision: "Décision" },
-    open: "Vérifications",
+    open: "Vérifier",
     title: "Vérifications",
     intro:
       "Une vérification relie une exigence validée, une règle et ses valeurs d'entrée validées sur un objet. Son résultat porte sur cette exigence et cet objet seulement.",
@@ -666,7 +672,7 @@ export const fr: Messages = {
     failed: "Le signalement n'a pas pu être enregistré.",
   },
   bug: {
-    button: "Signaler un bogue",
+    button: "Un problème ?",
     title: "Signaler un bogue sur cet écran",
     action: "Que faisiez-vous ?",
     comment: "Que s'est-il passé ?",
@@ -785,8 +791,8 @@ export const fr: Messages = {
     },
   },
   contract: {
-    open: "Marché",
-    title: "Marché",
+    open: "Contrat",
+    title: "Contrat",
     workPackages: "Lots",
     noWorkPackage: "Aucun lot.",
     addWorkPackage: "Ajouter un lot",
@@ -932,8 +938,8 @@ export const fr: Messages = {
     },
   },
   register: {
-    open: "Registre des documents",
-    title: "Registre des documents",
+    open: "Livrables",
+    title: "Livrables",
     empty: "Aucun document : ajoutez-en un ou importez une liste.",
     common: "Commun à tous",
     allHolders: "Tous",

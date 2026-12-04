@@ -1,13 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 import { ExportButton } from "@/components/ExportButton";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
 import { ReplySheetPanel } from "@/components/project/ReplySheetPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
-import { buttonVariants } from "@/components/ui/button";
 import { MembersPanel } from "@/components/workflow/WorkflowPanel";
-import { useT } from "@/i18n";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
 import { listWorkPackages } from "@/lib/contract/contract";
@@ -46,7 +43,6 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
 });
 
 function ProjectPage() {
-  const t = useT();
   const {
     project,
     specifications,
@@ -58,85 +54,11 @@ function ProjectPage() {
     workflow,
   } = Route.useLoaderData();
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
+    <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-        <div className="flex items-center gap-3">
-          <Link
-            to="/projects/$projectId/search"
-            params={{ projectId: project.id }}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            <Search aria-hidden />
-            {t("search.open")}
-          </Link>
-          {commentSources.length > 0 && (
-            <>
-              <ExportButton projectId={project.id} />
-              <Link
-                to="/projects/$projectId/review"
-                params={{ projectId: project.id }}
-                className={buttonVariants()}
-              >
-                {t("review.open")}
-              </Link>
-            </>
-          )}
-        </div>
+        {commentSources.length > 0 && <ExportButton projectId={project.id} />}
       </div>
-      {specifications.length > 0 && (
-        <Link
-          to="/projects/$projectId/requirements"
-          params={{ projectId: project.id }}
-          className={buttonVariants({ variant: "outline", className: "self-start" })}
-        >
-          {t("requirements.open")}
-        </Link>
-      )}
-      {specifications.length > 0 && (
-        <Link
-          to="/projects/$projectId/checks"
-          params={{ projectId: project.id }}
-          className={buttonVariants({ variant: "outline", className: "self-start" })}
-        >
-          {t("checks.open")}
-        </Link>
-      )}
-      <Link
-        to="/projects/$projectId/register"
-        params={{ projectId: project.id }}
-        className={buttonVariants({ variant: "outline", className: "self-start" })}
-      >
-        {t("register.open")}
-      </Link>
-      <Link
-        to="/projects/$projectId/contract"
-        params={{ projectId: project.id }}
-        className={buttonVariants({ variant: "outline", className: "self-start" })}
-      >
-        {t("contract.open")}
-      </Link>
-      <Link
-        to="/projects/$projectId/dashboard"
-        params={{ projectId: project.id }}
-        className={buttonVariants({ variant: "outline", className: "self-start" })}
-      >
-        {t("dashboard.open")}
-      </Link>
-      <Link
-        to="/projects/$projectId/feedback"
-        params={{ projectId: project.id }}
-        className={buttonVariants({ variant: "outline", className: "self-start" })}
-      >
-        {t("feedbackAdmin.open")}
-      </Link>
-      <Link
-        to="/projects/$projectId/audit"
-        params={{ projectId: project.id }}
-        className={buttonVariants({ variant: "outline", className: "self-start" })}
-      >
-        {t("sampledAudit.open")}
-      </Link>
       <SpecificationPanel
         projectId={project.id}
         specifications={specifications}

@@ -4,6 +4,7 @@ export const en = {
   app: {
     name: "AxiomRivet",
     tagline: "Response assistant for client review comments",
+    motto: "Every requirement, its source.",
   },
   language: {
     label: "Language",
@@ -28,8 +29,13 @@ export const en = {
     },
   },
   nav: {
+    main: "Project",
     projects: "Projects",
     modelSettings: "Model settings",
+    project: "Imports",
+    withDesignOffice: "With the design office",
+    withProjectManager: "With the project manager",
+    groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
   },
   search: {
     open: "Search",
@@ -309,7 +315,7 @@ export const en = {
       words: "Words read:",
       none: "no word read",
     },
-    open: "Review the comments",
+    open: "Comments",
     title: "Review",
     back: "Back to the project",
     filter: "Show",
@@ -658,7 +664,7 @@ export const en = {
     failed: "The report could not be recorded.",
   },
   bug: {
-    button: "Report a bug",
+    button: "A problem?",
     title: "Report a bug on this screen",
     action: "What were you doing?",
     comment: "What happened?",
@@ -918,8 +924,8 @@ export const en = {
     },
   },
   register: {
-    open: "Document register",
-    title: "Document register",
+    open: "Deliverables",
+    title: "Deliverables",
     empty: "No document yet: add one or import a list.",
     common: "Common to all",
     allHolders: "All holders",
