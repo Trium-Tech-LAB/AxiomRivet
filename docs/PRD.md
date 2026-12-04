@@ -323,8 +323,8 @@ it.
   client document.
 - Minimal e-mails through the operator's SMTP server: invitation, password reset, a daily digest
   of counts and links that carries no document content.
-- A licence, CONTRIBUTING and SECURITY files. The licence is the maintainer's decision, still
-  open ([PLAN-v3.md](PLAN-v3.md), D10).
+- Licence Apache-2.0 for the whole repository (maintainer, 2026-12-04), with CONTRIBUTING and
+  SECURITY files.
 
 ### Users and decisions
 

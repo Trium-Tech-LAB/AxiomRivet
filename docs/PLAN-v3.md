@@ -1,6 +1,6 @@
 # Development plan v3 — contract baseline and project steering (outline, proposed)
 
-**Status: proposed, not approved.** The maintainer has settled decisions D1 to D9 below (D10 is open); the
+**Status: proposed, not approved.** The maintainer has settled decisions D1 to D10 below; the
 plan as a whole still awaits approval. Build nothing from it until the maintainer approves it and
 `CLAUDE.md` names v3; until then the exclusion list of `CLAUDE.md` applies as it stands. The
 requirements are in the v3 section of [PRD.md](PRD.md).
@@ -82,9 +82,9 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
   screens speak the words of a site (remark, review, change order, document to send), and the
   terms of v2 (requirement, check, assurance level, derogation) are explained where they appear;
   each new screen has an empty state that says what to do first. Step 52 tests it with people.
-- **D10 — Licence: to decide.** The maintainer wants a licence similar to those of two named
-  projects; both are under Apache-2.0, one of them with some components under BUSL-1.1 (see
-  step 55). Nothing about the licence is written until the maintainer decides.
+- **D10 — Licence: Apache-2.0 for the whole repository** (maintainer, 2026-12-04), with no
+  component under a source-available licence. The LICENSE file comes with step 55, after the
+  dependency licence check.
 
 ## Steps
 
@@ -105,7 +105,7 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 | 52 | Guided first project and a test with non-technical users | Opus, `implementer` for E2E | 50 |
 | 53 | Installation in one command, demonstration project included | Opus, `verifier` | step 29 of v2 |
 | 54 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 51, 52, 53 |
-| 55 | Licence, CONTRIBUTING and SECURITY | Opus, after decision D10 | — |
+| 55 | Licence (Apache-2.0), CONTRIBUTING and SECURITY | Opus | — |
 | 56 | Coordination view of every work package | Opus, then `expert` review | 54 |
 
 Steps 43, 51, 52, 53 and 55 were accepted by the maintainer on 2026-12-04 for the first public
@@ -495,11 +495,11 @@ whose citation is not in a CCTP, of interface items proposed. Counts only.
 **Done when**: the scenario passes; `pnpm check`, `pnpm test` and `pnpm e2e` pass; the
 measurement document lists its own limits.
 
-## 55 — Licence, CONTRIBUTING and SECURITY · Opus, after decision D10
+## 55 — Licence, CONTRIBUTING and SECURITY · Opus
 
 ```text
-Only once the maintainer has chosen the licence (decision D10): add the LICENSE file and, if the
-licence asks for them, the notices; CONTRIBUTING.md (how to build, test, the language and
+Decision D10: Apache-2.0 for the whole repository. Add the LICENSE file (the Apache License 2.0
+text, unchanged) and a NOTICE file if a dependency requires one; CONTRIBUTING.md (how to build, test, the language and
 confidentiality rules of CLAUDE.md, no client document in any issue or pull request); and
 SECURITY.md (how to report a vulnerability privately). List the licences of every dependency,
 the Lean toolchain, the Rust crates, Qdrant and the embedding model included, and flag any that
@@ -507,7 +507,7 @@ conflicts with the chosen licence. Before the first public push, the history rew
 the maintainer for personal addresses is done, and the publishable check passes on every commit.
 ```
 
-**Done when**: the maintainer's choice is recorded; the three files exist; the dependency licence
+**Done when**: the three files exist; the dependency licence
 report shows no conflict, or each conflict is listed with its resolution; the publishable check
 passes on the whole history.
 
@@ -532,7 +532,6 @@ handled.
 ## Human inputs owed for v3
 
 - Whether other elements should calibrate themselves (decision D8), and the defaults K and M.
-- The licence (decision D10).
 - Two or three people who work on sites, for the test of step 52.
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
   the exclusion of bitemporal history narrowed to everything but the contract baseline.
