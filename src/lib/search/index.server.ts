@@ -28,6 +28,8 @@ export function collectionFor(embedder: Pick<Embedder, "id">): string {
 }
 
 const BATCH = 32;
+/** Rows per request, the API's max_rows. */
+const PAGE = 1000;
 
 type FragmentRow = { id: string; project_id: string; text: string };
 
@@ -69,18 +71,23 @@ export async function indexDocument(
 ): Promise<number> {
   const { qdrant, embedder: load } = resolveDeps(deps);
   const embedder = await load();
-  const fragments = await supabase
-    .from("fragment")
-    .select("id, project_id, text")
-    .eq("document_id", documentId)
-    .order("ordinal");
-  if (fragments.error) throw new Error(fragments.error.message);
   const collection = await ensureCollection(qdrant, embedder);
-  await upsertFragments(qdrant, embedder, collection, fragments.data);
-  return fragments.data.length;
+  let total = 0;
+  // Paged: the API returns at most max_rows (1000) rows per request.
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabase
+      .from("fragment")
+      .select("id, project_id, text")
+      .eq("document_id", documentId)
+      .order("ordinal")
+      .range(from, from + PAGE - 1);
+    if (page.error) throw new Error(page.error.message);
+    await upsertFragments(qdrant, embedder, collection, page.data);
+    total += page.data.length;
+    if (page.data.length < PAGE) break;
+  }
+  return total;
 }
-
-const PAGE = 1000;
 
 /**
  * Drops the index of the current model and builds it again from every fragment in Postgres. Run

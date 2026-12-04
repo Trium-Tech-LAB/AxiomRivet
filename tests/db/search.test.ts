@@ -212,6 +212,17 @@ describe("hybrid search", () => {
     expect(down.candidates).toEqual(fullText.candidates);
   });
 
+  it("indexes every fragment of a specification longer than one page of the API", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const texts = Array.from({ length: 1005 }, (_, i) => `Clause ${i} des gaines de soufflage.`);
+    const spec = await addSpecification(db, projectId, texts);
+    await expect(indexDocument(db, spec.documentId, deps)).resolves.toBe(1005);
+    await expect(qdrant.count(collectionFor(embedder), projectId)).resolves.toBe(1005);
+    const result = await searchCandidates(db, projectId, "gaines", null, { mode: "hybrid", deps });
+    expect(result.search.fallback).toBeNull();
+  });
+
   it("falls back when the project's fragments are not all indexed", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
