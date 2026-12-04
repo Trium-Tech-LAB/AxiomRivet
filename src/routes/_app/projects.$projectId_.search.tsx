@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { FileSearch, Search } from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
 import { useOpenSource } from "@/components/source/SourceViewer";
@@ -40,6 +40,8 @@ function SearchScreen() {
   const set = (patch: Partial<typeof search>) =>
     navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
   const codeOf = new Map(workPackages.map((w) => [w.id, w.code]));
+  // The filters work through the router: disabled until hydration so that an early change is not lost.
+  const hydrated = useHydrated();
 
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
@@ -76,6 +78,7 @@ function SearchScreen() {
               {t("search.phase")}
               <select
                 className={selectClass}
+                disabled={!hydrated}
                 value={search.phase ?? ""}
                 onChange={(e) =>
                   set({ phase: (e.target.value || undefined) as typeof search.phase })
@@ -93,6 +96,7 @@ function SearchScreen() {
               {t("search.workPackage")}
               <select
                 className={selectClass}
+                disabled={!hydrated}
                 value={search.wp ?? ""}
                 onChange={(e) => set({ wp: e.target.value || undefined })}
               >
@@ -108,6 +112,7 @@ function SearchScreen() {
               {t("search.kind")}
               <select
                 className={selectClass}
+                disabled={!hydrated}
                 value={search.kind ?? ""}
                 onChange={(e) => set({ kind: (e.target.value || undefined) as typeof search.kind })}
               >
@@ -125,6 +130,7 @@ function SearchScreen() {
                 id="search-on"
                 type="date"
                 className="h-9 w-auto"
+                disabled={!hydrated}
                 value={search.on ?? ""}
                 onChange={(e) => set({ on: e.target.value || undefined })}
               />
