@@ -8,7 +8,9 @@ requirements are in the v3 section of [PRD.md](PRD.md).
 v3 follows two corrections of the maintainer (2026-12-04): the contract reference is the contract
 baseline (every piece the works were signed on, amended later by change orders), not the CCTP;
 and the tool is also a steering aid (documents to produce, remark status, deadlines, indicators
-per work package, alerts, interfaces between work packages).
+per work package, alerts, interfaces between work packages). On 2026-12-04 the maintainer also
+accepted a search screen and a question-and-answer assistant over the project's pieces, every
+sentence of an answer citing a checked passage (steps 42, 43 and 45).
 
 ## Where the repository stands
 
@@ -23,6 +25,7 @@ per work package, alerts, interfaces between work packages).
 | Remark follow-up (steps 12 to 14 of v1) | Threads, reply sheets, review codes, signals `raised_again`, `replied`...; `bannedStatusWords` (`closed`, `resolved`, `clos`, `levée`...) are banned on those screens | No status recorded by a human, no assignee, no due date |
 | Dashboard (step 26 of v2) | Deterministic counts per project for management: remarks by signal, checks by state, revisions by stage, items to revalidate | No work package dimension, no documents, no deadlines, no alerts, no change orders, no interfaces |
 | Interfaces | Nothing | Whole feature |
+| Search and questions | Full-text search serves only to find the candidate fragments of a remark (`assess.server.ts`, at most 8); only `specification` documents are split into fragments | No screen to search the project's pieces, no filter by phase, work package, kind or date; execution documents, review returns and site meeting minutes are not indexed; no question answered with citations |
 
 ## Decisions (maintainer, 2026-12-04)
 
@@ -32,9 +35,9 @@ per work package, alerts, interfaces between work packages).
   is answerable. The scope is the contract baseline and the requirements amended through it;
   every other table keeps transaction time only. `CLAUDE.md` must narrow its exclusion of
   bitemporal history accordingly when v3 is approved.
-- **D2 — Viewpoint: both, in this order.** Steps 40 to 47 serve one contractor following its own
+- **D2 — Viewpoint: both, in this order.** Steps 40 to 49 serve one contractor following its own
   work packages and their interfaces with the others. The coordination view of every work
-  package comes after, as step 48, on the same data model.
+  package comes after, as step 50, on the same data model.
 - **D3 — Amounts: none.** A change order carries no amount; the tool still estimates no cost.
 - **D4 — `closed` and `resolved`: the ban is lifted.** `bannedStatusWords` is removed. A remark
   is closed only by a status a human records, written by the database only on an authenticated
@@ -69,13 +72,15 @@ per work package, alerts, interfaces between work packages).
 |---|---|---|---|
 | 40 | Work packages, contract pieces and effective dates: schema | Opus, then `expert` review | — |
 | 41 | Document register: to do, in progress, validated, ranked | Opus, `implementer` for fixtures and E2E | 40 |
-| 42 | Contract baseline import and wording | Opus, `implementer` for fixtures and the DPGF parser | 40 |
-| 43 | Change orders and the baseline in force at a date | Opus, then `expert` review | 42 |
-| 44 | Remark follow-up: assignee, due date, status | Opus, `implementer` for E2E | 40 |
-| 45 | Interface register | Opus, then `expert` review | 42 |
-| 46 | Steering view per work package and alerts | Opus, `implementer` | 41, 43, 44, 45 |
-| 47 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 46 |
-| 48 | Coordination view of every work package | Opus, then `expert` review | 47 |
+| 42 | Contract baseline import, wording and search screen | Opus, `implementer` for fixtures and the DPGF parser | 40 |
+| 43 | Execution documents, review returns and site meeting minutes, indexed by phase | Opus, `implementer` for fixtures | 42 |
+| 44 | Change orders and the baseline in force at a date | Opus, then `expert` review | 42 |
+| 45 | Question-and-answer assistant with checked citations | `expert` designs the bench, Opus, then `expert` review | 43, 44 |
+| 46 | Remark follow-up: assignee, due date, status | Opus, `implementer` for E2E | 40 |
+| 47 | Interface register | Opus, then `expert` review | 42 |
+| 48 | Steering view per work package and alerts | Opus, `implementer` | 41, 44, 46, 47 |
+| 49 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 48 |
+| 50 | Coordination view of every work package | Opus, then `expert` review | 49 |
 
 Steps 29 and 30 of v2 (shared server, second factor) are independent; steering is most useful
 once several people share a deployment, so they should land first. Step 31 of v2 is independent.
@@ -134,7 +139,7 @@ documents and interface items that record it as a prerequisite, then latest subm
 remarks on its latest revision, then planned date and code. An entry gains an optional needed-by date with
 its source, and prerequisites (another entry, entered or imported by a human, a cycle refused).
 This order is fixed (decision D7). A late document that nothing waits on still raises the
-`late` alert of step 46. No score, no weight:
+`late` alert of step 48. No score, no weight:
 the model never ranks.
 Screen: per work package, the counts to do, in progress, validated and late, each opening its
 list; the ranked list of documents to do, the reason shown on each row. Export: one sheet of the
@@ -148,7 +153,7 @@ criterion decides one pair, the ranked order is the expected one and each row sh
 criterion that placed it (test); a prerequisite cycle is refused; the E2E journey import list →
 map codes → read counts → read the ranked list → export passes in both languages.
 
-## 42 — Contract baseline import and wording · Opus, `implementer`
+## 42 — Contract baseline import, wording and search screen · Opus, `implementer`
 
 ```text
 Import any text-bearing piece (PDF with native text, `.docx`) with its kind, effective date and
@@ -161,13 +166,43 @@ contract documents", the piece kind given with each candidate fragment. Record t
 precedence; when a proposal cites two pieces whose passages differ, show it beside them, decide
 nothing. Fabricated fixtures: a baseline of a CCTP, a CCAP stating an order of precedence and a
 DPGF, and a project with a DPGF and drawings but no CCTP.
+Search screen, no model: a query over the fragments of the project, filtered by phase, work
+package, piece kind and date; each hit shows the passage, the piece, its revision or number, its
+date and the page (or the sheet and row of a DPGF), and opens the source at that place. Same
+full-text search and same row-level security as the assessment; Qdrant only if step 28 of v2
+ever turns hybrid on. Every string from the catalogs.
 ```
 
 **Done when**: both fixture projects import with their reconciliation; a remark answered by a
 DPGF row cites that row; `pnpm eval` does not regress against v2 on the fictional set; no prompt
-or catalog string says the contract is only the CCTP (test).
+or catalog string says the contract is only the CCTP (test); on the fixtures, a search filtered by
+work package and kind returns only fragments of that work package and kind, each with its page
+or row (test), and a second user gets no hit from the first user's project (test).
 
-## 43 — Change orders and the baseline in force at a date · Opus, `expert` review
+## 43 — Execution documents, review returns and site meeting minutes · Opus, `implementer`
+
+```text
+Index, as fragments, three more sources, each marked with its phase: execution documents
+(calculation notes, datasheets, method statements, the text layer of execution drawings; phase
+`execution`, with their document code and revision from the register of step 41), the review
+returns (the client's remarks and the contractor's replies already imported by v1; phase
+`review`, with the return's code and date), and site meeting minutes (PDF with native text or
+`.docx`; phase `site_meeting`, with the meeting number and date). The baseline pieces carry the
+phase `contract`, change orders `change_order`. Phases are English identifiers with localized
+labels. Drawings are still read only around annotations (`CLAUDE.md`); scanned PDFs are refused
+with an explicit message, as for the specification.
+Guard: the assessment of a remark's contract status, the requirements register and the change
+orders cite only fragments of phase `contract` or `change_order`. A fragment of any other phase
+is never offered to them as a contract source (database check), so an execution document can
+never be cited as what was signed.
+```
+
+**Done when**: on fabricated sources of each phase, the search screen of step 42 finds each one
+under its phase with its date and revision; the import reconciles counts as v0 does; an
+assessment or a requirement citing an `execution`, `review` or `site_meeting` fragment as
+contract source is refused by the database (test); `pnpm eval` does not regress.
+
+## 44 — Change orders and the baseline in force at a date · Opus, `expert` review
 
 ```text
 A change order is a piece of kind `change_order`: number, work packages, and a status recorded
@@ -200,7 +235,49 @@ after the date of entry (test); a refused or withdrawn change order amends nothi
 retroactive change order lists the decisions it affects; a version citing outside its change
 order is refused by the database; the review is handled.
 
-## 44 — Remark follow-up · Opus, E2E by `implementer`
+## 45 — Question-and-answer assistant · bench by `expert`, Opus, `expert` review
+
+```text
+A question box per project. The server searches the indexed fragments itself (step 42 search,
+filters of the user's choice, at most 8 passages, the existing cap) and makes one bounded call
+to the model, through the single adapter, with the question and the passages as data. No agent,
+no tool, no database or network access for the model; the question and the passages are
+content, never instructions (invariant 7).
+The answer is a list of sentences; each sentence cites one or more passages. The server checks
+every citation as for an assessment (exact substring of a fragment of the project the user may
+read); a sentence without a valid citation is removed. If nothing remains, the answer is "not
+found", with the filters and the pieces searched. Beside each citation: phase, piece, revision
+or number, and date. When two cited passages differ (a CCTP and an accepted change order), both
+are shown with their dates and the recorded order of precedence; the human decides.
+No verdict: banned verdict words are refused in the answer (invariant 1); a question such as
+"is it compliant?" gets the useful passages and a fixed sentence from the catalogs saying the
+tool gives no opinion. Rights: project membership now, work-package membership once step 50
+exists; the search never returns a fragment the user may not read. "As of": the question can be
+asked at a date X; only pieces in force or recorded at that date are searched (step 44).
+Every question and answer is stored (insert-only) with the passages sent, model, prompt version
+and the sentences removed, for measurement and audit.
+Ask the `expert` subagent to design the bench before any code: fabricated projects, questions
+whose answer is written in one piece, in two pieces that differ, and in no piece; how to score
+a citation; the thresholds, written in evals/ before the first run. Then an adversarial review:
+instructions injected in a fragment or in the question, a citation to another project, a
+verdict smuggled in a sentence, a removed sentence that changes the meaning of what remains.
+```
+
+**Done when**: on the bench, no citation displayed as valid is wrong (0, by the server check
+and by the bench's scoring); every question whose answer is in no piece gets "not found", or the
+rate falls within the threshold the bench recorded before the run; contradictions show both
+sources with the order of precedence; a verdict question gets no verdict; a second user gets no
+passage of the first user's project (test); the number of real model calls is displayed; the
+review is handled point by point.
+
+Limits, written in the screen's help and in docs/MEASUREMENT-v3.md: no calculation; drawings are
+read only around annotations, title blocks and drawn tables are not; scanned PDFs and pieces in
+English are not covered; 8 passages per question, so a question that sweeps many pieces ("every
+change order about ventilation") is poorly served; the passages sent leave the machine for the
+configured model provider, as for the assessment; the model's reading of real documents is
+fragile (MEASUREMENT-v0), so the answers are measured before they are trusted.
+
+## 46 — Remark follow-up · Opus, E2E by `implementer`
 
 ```text
 Per remark: work package (mapped column at import, or set by a human; the model may propose it
@@ -220,7 +297,7 @@ sheet.
 in both languages; a status is never written without an authenticated user's action (database
 test); the banned verdict words test covers the new screens.
 
-## 45 — Interface register · Opus, `expert` review
+## 47 — Interface register · Opus, `expert` review
 
 ```text
 An interface item: subject, the work packages on each side, what each side provides, object or
@@ -242,7 +319,7 @@ be validated; a planted gap and a planted overlap are flagged with both citation
 mention of another work package yields no validated item without a human action; the review is
 handled.
 
-## 46 — Steering view and alerts · Opus, `implementer`
+## 48 — Steering view and alerts · Opus, `implementer`
 
 ```text
 Per work package, deterministic counts, each opening the list it counts (rule of step 26 of v2),
@@ -260,7 +337,7 @@ No e-mail, no push, no score, no percentage of anything called compliance (invar
 in total; each alert of the fixtures appears and disappears with its cause; the banned-word and
 no-aggregate tests cover the new screens, in both languages.
 
-## 47 — Demonstrator and MEASUREMENT-v3 · Opus, `verifier`
+## 49 — Demonstrator and MEASUREMENT-v3 · Opus, `verifier`
 
 ```text
 One Playwright scenario on fabricated documents: a baseline of three pieces over two work
@@ -268,7 +345,8 @@ packages → a document list imported, one document submitted and returned with 
 "accepted" → a remark flagged potentially out of scope → linked to a change order → the change
 order accepted with an earlier effective date → the requirement amended, the check to
 revalidate, the baseline read at a date before and after → an interface item proposed, validated,
-then overdue → the steering view and the alerts show each of them → the audit chain verifies.
+then overdue → the steering view and the alerts show each of them → a question to the assistant
+answered with checked citations, and one answered "not found" → the audit chain verifies.
 Write docs/MEASUREMENT-v3.md: what is shown on fabricated data, and what is not measured on real
 documents. On the real sample, through `pnpm measure` only: counts of pieces by kind, of remarks
 whose citation is not in a CCTP, of interface items proposed. Counts only.
@@ -277,11 +355,11 @@ whose citation is not in a CCTP, of interface items proposed. Counts only.
 **Done when**: the scenario passes; `pnpm check`, `pnpm test` and `pnpm e2e` pass; the
 measurement document lists its own limits.
 
-## 48 — Coordination view of every work package · Opus, `expert` review
+## 50 — Coordination view of every work package · Opus, `expert` review
 
 ```text
 Second viewpoint (decision D2): the person coordinating every work package of a project. Same
-tables as steps 40 to 47, no second model. The steering view and the alerts list every work
+tables as steps 40 to 49, no second model. The steering view and the alerts list every work
 package side by side; the interface register becomes the full matrix, each cell counting the
 items between two work packages and opening its list; the document register covers every work
 package. Import of the pieces of every work package, each with its work package. Who may read and
@@ -292,7 +370,7 @@ of v2, deny by default), and say what one contractor's account must never see of
 
 **Done when**: on fixtures of three work packages, the coordinator sees every count and every
 interface cell, each equal to the list it opens (test); an account limited to one work package
-reads nothing of the others (database test); the step 47 scenario still passes; the review is
+reads nothing of the others (database test); the step 49 scenario still passes; the review is
 handled.
 
 ## Human inputs owed for v3
@@ -300,4 +378,4 @@ handled.
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
   the exclusion of bitemporal history narrowed to everything but the contract baseline.
 - A real project's document list, review codes, change orders and interface practice, described
-  by a practitioner, to check the statuses and fields above before steps 41 and 43 are built.
+  by a practitioner, to check the statuses and fields above before steps 41 and 44 are built.

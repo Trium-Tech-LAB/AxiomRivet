@@ -283,6 +283,24 @@ it.
 - From validated items only, the tool flags an item no piece assigns to a work package, or one
   that pieces of two work packages both assign, citing both sides.
 
+**Search and questions**
+
+- A search screen without model over every indexed piece, filtered by phase (`contract`,
+  `change_order`, `execution`, `review`, `site_meeting`), work package, piece kind and date; each
+  hit gives the passage and its page.
+- Execution documents, review returns and site meeting minutes are indexed with their phase.
+  Only `contract` and `change_order` fragments may be cited as what was signed.
+- A question-and-answer assistant: the server searches, then makes one bounded call to the model,
+  without agent or tool. Every sentence cites an exact, server-checked passage, shown with its
+  phase, piece, revision and date; a sentence without a valid citation is removed, and the
+  answer is "not found" when nothing remains. Differing sources are shown side by side with the
+  order of precedence. No verdict. It respects project and work-package rights and the reading at
+  a date. It is measured on a bench of questions before it is trusted: no wrong citation shown as
+  valid, "not found" when the answer is in no piece.
+- Its limits are stated to the user: no calculation, drawings read only around annotations, at
+  most 8 passages per question, and the passages sent leave the machine for the configured model
+  provider.
+
 ### Users and decisions
 
 v3 adds the person who follows the works (project manager, works supervisor) and management
