@@ -5,7 +5,7 @@ dependencies included), the crates of the rule engine, and the tools and model t
 The repository is under Apache-2.0 (`LICENSE`). A licence not known to be compatible is
 flagged below with its resolution; none is resolved by the script.
 
-Packages: 718. Flagged: 5. Unresolved: 0.
+Packages: 625. Flagged: 4. Unresolved: 0.
 
 ## Flagged
 
@@ -14,28 +14,27 @@ Packages: 718. Flagged: 5. Unresolved: 0.
 | crate | axiomrivet-engine | 0.1.0 | UNKNOWN | This repository's own crate, under its LICENSE. |
 | npm | @fontsource-variable/geist | 5.3.0 | OFL-1.1 | Font under the SIL Open Font License 1.1, which allows bundling it with software under any licence; the font keeps its own licence. |
 | npm | @img/sharp-libvips-darwin-arm64 | 1.3.5 | LGPL-3.0-or-later | Prebuilt library loaded dynamically by sharp (through @huggingface/transformers), installed by the package manager and never redistributed by this repository; LGPL-3.0 permits that use. |
-| npm | buffers | 0.1.1 | UNKNOWN | Open: the package states no licence (exceljs → unzipper → binary → buffers). Installed by the package manager, never redistributed by this repository. To settle before publication: upstream licence or a replacement. |
 | npm | duck | 0.1.12 | BSD | Its LICENSE file is the BSD 2-clause text (mammoth → lop → duck). |
 
 ## Licences by count
 
 | Licence | Packages |
 |---|---|
-| MIT | 554 |
+| MIT | 467 |
 | MIT OR Apache-2.0 | 38 |
-| ISC | 29 |
 | Apache-2.0 | 27 |
+| ISC | 26 |
 | BSD-3-Clause | 22 |
 | BSD-2-Clause | 8 |
 | Apache-2.0 OR MIT | 6 |
 | MIT/Apache-2.0 | 4 |
 | BlueOak-1.0.0 | 4 |
-| Unlicense | 3 |
-| UNKNOWN | 2 |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 2 |
+| Unlicense | 2 |
 | MPL-2.0 | 2 |
 | 0BSD | 2 |
 | (MIT OR CC0-1.0) | 2 |
+| UNKNOWN | 1 |
 | Apache-2.0 / MIT | 1 |
 | Unlicense OR MIT | 1 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 1 |
@@ -44,7 +43,6 @@ Packages: 718. Flagged: 5. Unresolved: 0.
 | LGPL-3.0-or-later | 1 |
 | Python-2.0 | 1 |
 | CC-BY-4.0 | 1 |
-| MIT/X11 | 1 |
 | BSD | 1 |
 | (MIT OR GPL-3.0-or-later) | 1 |
 | (MIT AND Zlib) | 1 |
