@@ -194,6 +194,7 @@ def Problem.value (p : Problem) : Nat × Nat :=
   | .pipeUpper => (4 * q.1 * 106 * (s.2 * s.2), q.2 * 333 * (s.1 * s.1))
   | .pipeLower => (4 * q.1 * 113 * (s.2 * s.2), q.2 * 355 * (s.1 * s.1))
   | .threshold => q
+  | _ => (0, 1)
 
 /-- The bound the value is compared with, in SI, as an unreduced fraction: threshold + tolerance
 for a maximum, threshold - tolerance for a minimum, where natural subtraction stops at zero. It
