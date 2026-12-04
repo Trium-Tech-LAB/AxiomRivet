@@ -2,8 +2,9 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
+import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type MessageKey, useT } from "@/i18n";
@@ -652,10 +653,12 @@ export function EntryDetail({
   projectId,
   entry,
   roles,
+  today,
 }: {
   projectId: string;
   entry: Entry;
   roles: ProjectRole[];
+  today: string;
 }) {
   const t = useT();
   const id = useId();
@@ -679,19 +682,27 @@ export function EntryDetail({
 
   return (
     <section aria-label={t("register.detailLabel")} className="flex flex-col gap-4 border-t pt-6">
-      <h2 className="text-lg font-semibold">
-        {row.code} — {row.title}
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        {[
-          row.index,
-          row.holder && t(`register.holders.${row.holder}`),
-          t(`register.steps.${row.step}`),
-          row.depositedOn,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight">{row.title}</h2>
+          <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
+        </div>
+        <HolderChip row={row} />
+      </div>
+      <Lanes events={entry.events} row={row} />
+      <Timeline
+        events={entry.events}
+        row={row}
+        action={
+          row.step === "sort" ? (
+            <a href={`#${id}-remarks`} className={buttonVariants()}>
+              {t.plural("register.actions.sort", row.toSort)}
+            </a>
+          ) : (
+            <RowAction row={row} roles={roles} today={today} projectId={projectId} />
+          )
+        }
+      />
       <Refusal error={error} />
 
       {returnStep && (
@@ -734,7 +745,11 @@ export function EntryDetail({
               </Button>
             ))}
           </div>
-          <table className="w-full text-sm" aria-label={t("register.columns.remark")}>
+          <table
+            id={`${id}-remarks`}
+            className="w-full text-sm"
+            aria-label={t("register.columns.remark")}
+          >
             <tbody>
               {entry.remarks.map((remark) => (
                 <tr key={remark.id} className="border-t align-top" data-testid="remark">
@@ -783,121 +798,100 @@ export function EntryDetail({
         </>
       )}
 
-      {entry.events.length > 0 && (
-        <table className="text-sm" aria-label={t("register.columns.act")}>
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              {(["index", "act", "date", "reason"] as const).map((c) => (
-                <th key={c} className="pr-6 font-medium">
-                  {t(`register.columns.${c}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {entry.events.map((e) => (
-              <tr key={e.id} className="border-t">
-                <td className="py-1 pr-6">{e.index_label}</td>
-                <td className="py-1 pr-6">{t(`register.events.${e.kind}`)}</td>
-                <td className="py-1 pr-6 tabular-nums">
-                  {e.occurred_on ?? e.created_at.slice(0, 10)}
-                </td>
-                <td className="py-1">{e.reason}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
       {has(roles, "change_manager") && (
-        <div className="flex flex-wrap gap-6">
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(() =>
-                status({
-                  data: {
-                    projectId,
-                    entryId: row.entryId,
-                    status: (recorded.status || null) as (typeof STATUSES)[number] | null,
-                    reason: recorded.reason,
-                  },
-                }),
-              );
-            }}
-          >
-            <div className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-status`}>{t("register.record.status")}</Label>
-              <select
-                id={`${id}-status`}
-                className={selectClass}
-                value={recorded.status}
-                onChange={(e) => setRecorded({ ...recorded, status: e.target.value })}
-              >
-                <option value="">{t("register.record.none")}</option>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`register.statuses.${s}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-status-reason`}>{t("register.record.reason")}</Label>
-              <Input
-                id={`${id}-status-reason`}
-                required
-                value={recorded.reason}
-                onChange={(e) => setRecorded({ ...recorded, reason: e.target.value })}
-              />
-            </div>
-            <Button variant="outline" size="sm" disabled={pending}>
-              {t("register.record.save")}
-            </Button>
-          </form>
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(() =>
-                pin({
-                  data: {
-                    projectId,
-                    entryId: row.entryId,
-                    position: pinned.position ? Number(pinned.position) : null,
-                    reason: pinned.reason,
-                  },
-                }),
-              );
-            }}
-          >
-            <div className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-pin`}>{t("register.pin.position")}</Label>
-              <Input
-                id={`${id}-pin`}
-                type="number"
-                min={1}
-                className="w-24"
-                placeholder={t("register.pin.none")}
-                value={pinned.position}
-                onChange={(e) => setPinned({ ...pinned, position: e.target.value })}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-pin-reason`}>{t("register.pin.reason")}</Label>
-              <Input
-                id={`${id}-pin-reason`}
-                required
-                value={pinned.reason}
-                onChange={(e) => setPinned({ ...pinned, reason: e.target.value })}
-              />
-            </div>
-            <Button variant="outline" size="sm" disabled={pending}>
-              {t("register.pin.save")}
-            </Button>
-          </form>
-        </div>
+        <details>
+          <summary className="w-fit cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">
+            {t("register.more")}
+          </summary>
+          <div className="mt-3 flex flex-wrap gap-6">
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(() =>
+                  status({
+                    data: {
+                      projectId,
+                      entryId: row.entryId,
+                      status: (recorded.status || null) as (typeof STATUSES)[number] | null,
+                      reason: recorded.reason,
+                    },
+                  }),
+                );
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-status`}>{t("register.record.status")}</Label>
+                <select
+                  id={`${id}-status`}
+                  className={selectClass}
+                  value={recorded.status}
+                  onChange={(e) => setRecorded({ ...recorded, status: e.target.value })}
+                >
+                  <option value="">{t("register.record.none")}</option>
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`register.statuses.${s}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-status-reason`}>{t("register.record.reason")}</Label>
+                <Input
+                  id={`${id}-status-reason`}
+                  required
+                  value={recorded.reason}
+                  onChange={(e) => setRecorded({ ...recorded, reason: e.target.value })}
+                />
+              </div>
+              <Button variant="outline" size="sm" disabled={pending}>
+                {t("register.record.save")}
+              </Button>
+            </form>
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(() =>
+                  pin({
+                    data: {
+                      projectId,
+                      entryId: row.entryId,
+                      position: pinned.position ? Number(pinned.position) : null,
+                      reason: pinned.reason,
+                    },
+                  }),
+                );
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-pin`}>{t("register.pin.position")}</Label>
+                <Input
+                  id={`${id}-pin`}
+                  type="number"
+                  min={1}
+                  className="w-24"
+                  placeholder={t("register.pin.none")}
+                  value={pinned.position}
+                  onChange={(e) => setPinned({ ...pinned, position: e.target.value })}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-pin-reason`}>{t("register.pin.reason")}</Label>
+                <Input
+                  id={`${id}-pin-reason`}
+                  required
+                  value={pinned.reason}
+                  onChange={(e) => setPinned({ ...pinned, reason: e.target.value })}
+                />
+              </div>
+              <Button variant="outline" size="sm" disabled={pending}>
+                {t("register.pin.save")}
+              </Button>
+            </form>
+          </div>
+        </details>
       )}
     </section>
   );
