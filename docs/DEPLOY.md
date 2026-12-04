@@ -481,15 +481,27 @@ header on the `localhost` site; sandbox, engine and Lean tests 42 of 42 under th
 hardening and limits, an empty `/run` and the engine's `prlimit` limits included; pnpm installed
 from its checked tarball.
 
+Then on an x86-64 server shared with other services, on 2026-12-04: a VPS (Ubuntu 26.04.1 LTS,
+x86-64, 4 CPUs, 7.6 GiB, Docker 29.9.3 and compose 5.7.1) already running a reverse proxy on 80
+and 443, two containers on three loopback ports, other services, fail2ban and ufw (25 rules). A
+fresh install at the commit of the review's fixes, with `LLM_PROVIDER=simulated` and no LLM key on
+the server, fabricated documents only; the code was sent with `git archive` (see
+[Install](#install)), the repository being private.
+
+| Check | Result |
+|---|---|
+| Images | `docker compose pull` resolves the five pinned index digests to `linux/amd64` images |
+| Install | the first run of `install.sh` stopped after 295 s: the embedding model's download (about 0.7 MB/s) was cut (`terminated`); `sudo axr pnpm search:setup` alone then completed in 689 s, and a second run of `install.sh` in 50 s: about 17 minutes in all, downloads included except the images, pulled just before. 7 packages installed (`cargo`, `rustc` and their libraries), 0 upgraded. No change was needed for x86-64 |
+| `sudo axr selftest` | 15 of 15 checks pass (sandbox, engine and Lean tests 42 of 42) |
+| Demonstrator | the step 27 demonstrator over HTTPS, from another machine through `ssh -L 8443:127.0.0.1:8443`, in English and French: 2 of 2 pass (1.4 min), signed in with three accounts made by `axr user-add` (`E2E_BASE_URL` and `E2E_ACCOUNTS`; HTTPS errors of the private authority ignored for that run only). Its last step, `pnpm audit:verify` on the local database, is skipped against a server: the next row checks the chain |
+| Anchor | `pnpm audit:pull` from that machine: 76 events recomputed and verified, the head anchored there; a second pull verified the chain against that anchor; `axr audit-verify` with the anchor file passes |
+| Backup | `axr backup` on the copy sent with `git archive`: the commit read from `REVISION`, checksums verified |
+| Port scan | from that machine, TCP 1 to 65535 (`nc -z`): 2 ports open, 22 and 80, both held by the server's other services before the install; 0 new |
+| Other services | before and after: 5 new listeners, all on `127.0.0.1` (8443, 8310, 8311, 8333, 8334); ufw rules unchanged; the two existing containers unchanged and their ports still answer; 2 new units and 1 timer, 6 containers, 2 networks and 1 volume, all of the deployment; no other service restarted |
+
 Not demonstrated:
 
-- **The step 27 demonstrator over HTTPS** (`tests/e2e/demonstrator.spec.ts`). It creates its three
-  accounts through the sign-up button, which this deployment refuses by design, and its last step
-  runs `pnpm audit:verify` on the machine that runs Playwright. Running it against a server needs
-  it to sign in with accounts created by `axr user-add` and to verify the chain through
-  `axr audit-verify`; that change is not made. Only the sign-in, the projects page, the signed
-  download and the audit chain were exercised over HTTPS.
-- A port scan from another machine: listeners were checked with `ss` on the server itself.
-- A fresh install with the review's fixes: they were checked by upgrading the existing install.
-- The domain option with a public certificate, an x86-64 server, directory federation, SMTP.
+- The demonstrator's last step against a server (`pnpm audit:verify` reads the local database);
+  `pnpm audit:pull` checks the server's chain instead.
+- The domain option with a public certificate, directory federation, SMTP.
 - The `expert` adversarial review that step 29 asks for.
