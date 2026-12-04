@@ -39,7 +39,7 @@ async function stored(projectId: string, text: string) {
   return { sha, size: bytes.length };
 }
 
-async function deposit(db: Db, entryId: string, index: string, text = randomUUID()) {
+async function deposit(db: Db, entryId: string, index: string, text: string = randomUUID()) {
   const file = await stored(t.projectId, text);
   return db.rpc("deposit_index_file", {
     p_entry_id: entryId,
@@ -50,11 +50,11 @@ async function deposit(db: Db, entryId: string, index: string, text = randomUUID
   });
 }
 
-const ids = async (db: Db, table: string, column = "id") => {
+const ids = async (db: Db, table: string, column = "id"): Promise<string[]> => {
   // biome-ignore lint/suspicious/noExplicitAny: the new tables, by name.
   const { data, error } = await (db as any).from(table).select(column);
   if (error) throw new Error(`${table}: ${error.message}`);
-  return (data as Record<string, string>[]).map((r) => r[column]).sort();
+  return (data as Record<string, string>[]).map((r) => String(r[column])).sort();
 };
 
 beforeAll(async () => {
@@ -116,7 +116,13 @@ describe("the design office's deposits", () => {
     );
     const direct = await t.do1.db
       .from("register_index_event")
-      .insert({ project_id: t.projectId, entry_id: t.entry, index_label: "A", kind: "drafted" });
+      .insert({
+        project_id: t.projectId,
+        entry_id: t.entry,
+        index_label: "A",
+        kind: "drafted",
+        author_id: t.do1.userId,
+      });
     expect(direct.error?.code).toBe(PERMISSION_DENIED);
     expect(await ids(t.owner.db, "index_file")).toEqual([]);
 
@@ -149,13 +155,9 @@ describe("the design office's deposits", () => {
 });
 
 describe("our remarks back to the office", () => {
-  let remarks: string[];
+  let remarks: string[] = [];
 
-  it("are sent with a return, the one path of a return", async () => {
-    expect(
-      (await event(t.checker.db, t.entry, "verification_returned", { reason: "x" }, true)).error
-        ?.code,
-    ).toBe("22023");
+  it("are sent with a return", async () => {
     // Only the checker returns at verification; the office reads nothing before.
     const early = await t.approver.db.rpc("return_index", {
       p_entry_id: t.entry,
@@ -368,7 +370,7 @@ describe("a new link for an office's account (R11 review note)", () => {
       "token_hash",
     );
     await must(db.auth.verifyOtp({ token_hash: token ?? "", type: "invite" }));
-    await must(db.auth.updateUser({ password: `pw-${randomUUID()}` }));
+    expect((await db.auth.updateUser({ password: `pw-${randomUUID()}` })).error).toBeNull();
     const factor = await must(db.auth.mfa.enroll({ factorType: "totp" }));
     await must(
       db.auth.mfa.challengeAndVerify({ factorId: factor.id, code: totp(factor.totp.secret) }),

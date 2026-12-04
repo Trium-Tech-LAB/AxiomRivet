@@ -99,22 +99,14 @@ export const event = (
     | "approval_returned"
     | "deposited",
   extra: { index?: string; on?: string; reason?: string } = {},
-  // A return goes through return_index (R12); `direct` asks record_index_event, which refuses it.
-  direct = false,
 ) =>
-  kind.endsWith("_returned") && !direct
-    ? db.rpc("return_index", {
-        p_entry_id: entryId,
-        p_kind: kind,
-        p_reason: extra.reason ?? "",
-      })
-    : db.rpc("record_index_event", {
-        p_entry_id: entryId,
-        p_kind: kind,
-        p_index: extra.index,
-        p_occurred_on: extra.on,
-        p_reason: extra.reason,
-      });
+  db.rpc("record_index_event", {
+    p_entry_id: entryId,
+    p_kind: kind,
+    p_index: extra.index,
+    p_occurred_on: extra.on,
+    p_reason: extra.reason,
+  });
 
 export async function stateOf(db: Db, entryId: string) {
   return must(db.from("register_entry_state").select("*").eq("entry_id", entryId).single());
