@@ -260,6 +260,7 @@ describe("the catalog (design test 2)", () => {
         "propose_requirement",
         "record_baseline_entry",
         "record_index_event",
+        "set_document_language",
         "record_precedence_order",
         "record_sampled_audit_verdict",
         "rename_work_package",

@@ -725,6 +725,13 @@ describe("an internal account limited to A (step 56)", () => {
     await denied(
       t.limited.db.rpc("deliverable_digest", { p_deliverable_id: t.deliverables.deliverableB }),
     );
+    // R16's correction of a piece's language, as change manager.
+    await denied(
+      t.limited.db.rpc("set_document_language", {
+        p_document_id: t.docs.cctpB,
+        p_language: "english",
+      }),
+    );
     await denied(
       t.limited.db.from("register_entry").insert({
         project_id: t.projectId,
