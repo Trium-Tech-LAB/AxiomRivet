@@ -1,0 +1,363 @@
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useId, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useLocale, useT } from "@/i18n";
+import { getProject } from "@/lib/projects";
+import type { Estimate } from "@/lib/sampled-audit/estimate";
+import {
+  AUDIT_VERDICTS,
+  createAuditFn,
+  getAudits,
+  recordVerdictFn,
+} from "@/lib/sampled-audit/sampled-audit";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const Route = createFileRoute("/_app/projects/$projectId_/audit")({
+  validateSearch: (search: Record<string, unknown>): { audit?: string } =>
+    typeof search.audit === "string" && UUID.test(search.audit) ? { audit: search.audit } : {},
+  loaderDeps: ({ search }) => ({ audit: search.audit }),
+  loader: async ({ params, deps }) => {
+    const data = { projectId: params.projectId };
+    const [project, audits] = await Promise.all([
+      getProject({ data }),
+      getAudits({ data: { ...data, auditId: deps.audit } }),
+    ]);
+    return { project, audits };
+  },
+  component: AuditPage,
+});
+
+type Loaded = Extract<Awaited<ReturnType<typeof getAudits>>, { allowed: true }>;
+type Campaign = NonNullable<Loaded["audit"]>;
+type Item = Campaign["items"][number];
+
+const day = (iso: string) => iso.slice(0, 10);
+
+function AuditPage() {
+  const t = useT();
+  const { project, audits } = Route.useLoaderData();
+  return (
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
+      <div>
+        <p className="text-sm text-muted-foreground">{project.name}</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("sampledAudit.title")}</h1>
+      </div>
+      {!audits.allowed ? (
+        <p className="text-sm">{t("sampledAudit.forbidden")}</p>
+      ) : (
+        <>
+          <p className="max-w-3xl text-sm text-muted-foreground">{t("sampledAudit.intro")}</p>
+          <DrawForm projectId={project.id} />
+          <nav aria-label={t("sampledAudit.campaigns")} className="text-sm">
+            <h2 className="mb-2 font-semibold">{t("sampledAudit.campaigns")}</h2>
+            {audits.audits.length === 0 && (
+              <p className="text-muted-foreground">{t("sampledAudit.none")}</p>
+            )}
+            <ul className="flex flex-col gap-1">
+              {audits.audits.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    to="/projects/$projectId/audit"
+                    params={{ projectId: project.id }}
+                    search={{ audit: a.id }}
+                    aria-current={a.id === audits.audit?.id ? "page" : undefined}
+                    className="underline-offset-4 hover:underline aria-[current=page]:font-medium"
+                  >
+                    {t("sampledAudit.campaign", {
+                      from: day(a.period_start),
+                      to: day(a.period_end),
+                      seed: String(a.seed),
+                    })}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {audits.audit && <CampaignView campaign={audits.audit} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+function DrawForm({ projectId }: { projectId: string }) {
+  const t = useT();
+  const id = useId();
+  const navigate = useNavigate();
+  const draw = useServerFn(createAuditFn);
+  const [error, setError] = useState<"invalid" | "forbidden" | null>(null);
+  const [pending, setPending] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <form
+      aria-label={t("sampledAudit.draw")}
+      className="flex flex-wrap items-end gap-3 rounded-md border p-4 text-sm"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const seed = String(form.get("seed") ?? "").trim();
+        const to = new Date(`${form.get("to")}T00:00:00Z`);
+        to.setUTCDate(to.getUTCDate() + 1);
+        setPending(true);
+        setError(null);
+        try {
+          const result = await draw({
+            data: {
+              projectId,
+              periodStart: new Date(`${form.get("from")}T00:00:00Z`).toISOString(),
+              // The whole last day; the database cuts a period ending in the future at now.
+              periodEnd: to.toISOString(),
+              ...(seed && { seed: Number(seed) }),
+            },
+          });
+          if (!result.ok) setError(result.error);
+          else
+            await navigate({
+              to: "/projects/$projectId/audit",
+              params: { projectId },
+              search: { audit: result.id },
+            });
+        } catch {
+          setError("invalid");
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-from`}>{t("sampledAudit.from")}</Label>
+        <Input id={`${id}-from`} name="from" type="date" required defaultValue={today} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-to`}>{t("sampledAudit.to")}</Label>
+        <Input id={`${id}-to`} name="to" type="date" required defaultValue={today} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-seed`}>{t("sampledAudit.seed")}</Label>
+        <Input
+          id={`${id}-seed`}
+          name="seed"
+          inputMode="numeric"
+          pattern="[0-9]{1,15}"
+          className="w-48"
+          aria-describedby={`${id}-seed-hint`}
+        />
+      </div>
+      <Button type="submit" disabled={pending}>
+        {t("sampledAudit.draw")}
+      </Button>
+      <p id={`${id}-seed-hint`} className="w-full text-xs text-muted-foreground">
+        {t("sampledAudit.seedHint")}
+      </p>
+      {error && (
+        <Alert variant="destructive" className="w-full">
+          <AlertDescription>{t(`sampledAudit.errors.${error}`)}</AlertDescription>
+        </Alert>
+      )}
+    </form>
+  );
+}
+
+function CampaignView({ campaign }: { campaign: Campaign }) {
+  const t = useT();
+  const locale = useLocale();
+  const count = (verdict: Item["verdict"]) =>
+    campaign.items.filter((i) => i.verdict === verdict).length;
+  const reviewed = campaign.items.length - count(null);
+  const percent = (x: number) =>
+    new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(x);
+  const rate = (e: Estimate) =>
+    e.missRate === null ? t("sampledAudit.notAvailable") : percent(e.missRate);
+  const interval = (e: Estimate) =>
+    e.interval
+      ? t("sampledAudit.range", { low: percent(e.interval[0]), high: percent(e.interval[1]) })
+      : t("sampledAudit.notAvailable");
+  return (
+    <>
+      <section aria-label={t("sampledAudit.items")} className="flex flex-col gap-3">
+        <h2 className="font-semibold">{t("sampledAudit.items")}</h2>
+        <p role="status" data-testid="audit-progress" className="text-sm">
+          {t("sampledAudit.progress", {
+            reviewed,
+            drawn: campaign.items.length,
+            agreed: count("agreed"),
+            wrong: count("wrong"),
+            missed: count("missed"),
+          })}
+        </p>
+        {campaign.items.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t("sampledAudit.empty")}</p>
+        )}
+        {campaign.items.map((item) => (
+          <ItemCard key={item.id} item={item} />
+        ))}
+      </section>
+      <section aria-label={t("sampledAudit.estimate")} className="text-sm">
+        <h2 className="mb-2 font-semibold">{t("sampledAudit.estimate")}</h2>
+        <table className="w-full border-collapse" data-testid="audit-estimate">
+          <thead>
+            <tr className="border-b text-left">
+              <th className="py-1 pr-3">{t("sampledAudit.subject")}</th>
+              <th className="pr-3">{t("sampledAudit.stratum")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.population")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.drawn")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.reviewed")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.verdicts.agreed")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.verdicts.wrong")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.verdicts.missed")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.missRate")}</th>
+              <th className="text-right">{t("sampledAudit.interval")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {campaign.subjects.flatMap((s) =>
+              [...s.strata, { ...s, stratum: "all" as const }].map((e) => (
+                <tr key={`${s.kind}/${s.key}/${s.version}/${e.stratum}`} className="border-b">
+                  <td className="py-1 pr-3">
+                    {s.key} {s.version}
+                  </td>
+                  <td className="pr-3">{t(`sampledAudit.strata.${e.stratum}`)}</td>
+                  <td className="pr-3 text-right">{e.population}</td>
+                  <td className="pr-3 text-right">{e.drawn}</td>
+                  <td className="pr-3 text-right">{e.reviewed}</td>
+                  <td className="pr-3 text-right">{e.agreed}</td>
+                  <td className="pr-3 text-right">{e.wrong}</td>
+                  <td className="pr-3 text-right">{e.missed}</td>
+                  <td className="pr-3 text-right">{rate(e)}</td>
+                  <td className="text-right">{interval(e)}</td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </section>
+    </>
+  );
+}
+
+/** One drawn result as the tool displays it, its label, and the three verdict buttons. */
+function ItemCard({ item }: { item: Item }) {
+  const t = useT();
+  const router = useRouter();
+  const record = useServerFn(recordVerdictFn);
+  const [error, setError] = useState<"invalid" | "forbidden" | null>(null);
+  const [pending, setPending] = useState(false);
+  const label = t("sampledAudit.item", { order: item.order });
+  const indicative =
+    item.subjectKind === "rule"
+      ? t(item.indicative ? "validation.ruleIndicative" : "validation.ruleValidated")
+      : item.indicative
+        ? t("validation.featureIndicative")
+        : null;
+  return (
+    <article aria-label={label} className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{label}</span>
+        <span className="text-xs text-muted-foreground">
+          {t(`feedbackAdmin.kinds.${item.kind}`)} · {item.subjectKey} {item.subjectVersion}
+        </span>
+        <Badge variant="outline" data-testid="audit-verdict">
+          {item.verdict
+            ? t(`sampledAudit.verdicts.${item.verdict}`)
+            : t("sampledAudit.notReviewed")}
+        </Badge>
+      </div>
+      {item.check && (
+        <p>
+          {item.check.object && <span className="font-medium">{item.check.object} · </span>}
+          {t(`checks.rules.${item.check.rule}`)} ·{" "}
+          <Badge
+            variant={
+              item.check.state === "violated" || item.check.state === "possible_gap"
+                ? "destructive"
+                : "default"
+            }
+          >
+            {t(`checks.states.${item.check.state as "satisfied"}`)}
+          </Badge>
+          {item.check.assurance &&
+            ` ${t("checks.assurance.label")}: ${t(`checks.assurance.${item.check.assurance}`)}`}
+          {item.check.value && ` · ${item.check.value}`}
+        </p>
+      )}
+      {item.assessment && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          {item.assessment.comment && (
+            <>
+              <dt className="text-muted-foreground">{t("sampledAudit.comment")}</dt>
+              <dd>{item.assessment.comment}</dd>
+            </>
+          )}
+          <dt className="text-muted-foreground">{t("review.technicalMerit")}</dt>
+          <dd>{t(`assessment.technicalMerit.${item.assessment.merit}`)}</dd>
+          <dt className="text-muted-foreground">{t("review.contractStatus")}</dt>
+          <dd>{t(`assessment.contractStatus.${item.assessment.status}`)}</dd>
+          <dt className="text-muted-foreground">{t("sampledAudit.reply")}</dt>
+          <dd>{item.assessment.reply}</dd>
+        </dl>
+      )}
+      {item.requirement && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted-foreground">{t("sampledAudit.requirement")}</dt>
+          <dd>{item.requirement.text}</dd>
+          {item.requirement.threshold && item.requirement.comparator && (
+            <>
+              <dt className="text-muted-foreground">{t("sampledAudit.threshold")}</dt>
+              <dd>
+                {t(`requirements.comparators.${item.requirement.comparator}`)}{" "}
+                {item.requirement.threshold} {item.requirement.unit}
+              </dd>
+            </>
+          )}
+          <dt className="text-muted-foreground">{t("sampledAudit.passage")}</dt>
+          <dd>
+            <q>{item.requirement.passage}</q>
+          </dd>
+        </dl>
+      )}
+      {indicative && (
+        <p className="text-xs text-muted-foreground" data-testid="audit-indicative">
+          {indicative}
+        </p>
+      )}
+      <fieldset className="flex flex-wrap items-center gap-2">
+        <legend className="sr-only">{t("sampledAudit.verdict")}</legend>
+        {AUDIT_VERDICTS.map((verdict) => (
+          <Button
+            key={verdict}
+            type="button"
+            size="sm"
+            variant={item.verdict === verdict ? "default" : "outline"}
+            aria-pressed={item.verdict === verdict}
+            title={t(`sampledAudit.verdictHints.${verdict}`)}
+            disabled={pending}
+            onClick={async () => {
+              setPending(true);
+              setError(null);
+              try {
+                const result = await record({ data: { itemId: item.id, verdict } });
+                if (!result.ok) setError(result.error);
+                else await router.invalidate();
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            {t(`sampledAudit.verdicts.${verdict}`)}
+          </Button>
+        ))}
+      </fieldset>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(`sampledAudit.errors.${error}`)}</AlertDescription>
+        </Alert>
+      )}
+    </article>
+  );
+}

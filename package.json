@@ -23,6 +23,7 @@
     "audit:anchor": "tsx scripts/audit-anchor.ts",
     "audit:export": "tsx scripts/audit-export.ts",
     "audit:pull": "tsx scripts/audit-pull.ts",
+    "audit:sample": "tsx scripts/audit-sample.ts",
     "search:setup": "tsx scripts/search-setup.ts",
     "search:qdrant": "tsx scripts/qdrant.ts",
     "search:reindex": "tsx scripts/search-reindex.ts",
