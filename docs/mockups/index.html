@@ -373,6 +373,26 @@ button.kpi{font:inherit;text-align:left;cursor:pointer}
 .hub{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .hub .c0{font-weight:700;border:2px solid var(--pri);border-radius:10px;padding:6px 12px}
 .hub .ar{color:var(--mut)}
+
+/* titles first, codes small; document picker */
+.code{font:500 .75rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);letter-spacing:0}
+.pkl{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}
+.pk{border:1px solid var(--line);border-radius:14px;background:var(--surf);padding:10px;position:sticky;top:0}
+.pk input{margin-bottom:6px}
+.pk details{border-top:1px solid var(--line)}
+.pk details:first-of-type{border-top:0}
+.pk summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 6px;cursor:pointer;font-weight:600;font-size:.9375rem;list-style:none}
+.pk summary::-webkit-details-marker{display:none}
+.pk summary::before{content:"";width:6px;height:6px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .1s}
+.pk details[open] summary::before{transform:rotate(45deg)}
+.pk summary span{margin-left:auto;font-weight:500;color:var(--mut);font-size:.8125rem}
+.pk button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 10px 7px 20px;cursor:pointer;min-height:44px}
+.pk button:hover{background:var(--hov)}
+.pk button[aria-pressed=true]{background:var(--soft);color:var(--pri);font-weight:600}
+.pk .more{padding:4px 20px 8px;font-size:.8125rem;color:var(--mut)}
+.pk .none{padding:8px 10px;font-size:.875rem;color:var(--mut);display:none}
+tr.grp td{background:var(--hov);font-weight:600;font-size:.8125rem;color:var(--mut);padding-top:8px;padding-bottom:8px}
+@media (max-width:820px){.pkl{grid-template-columns:minmax(0,1fr)}.pk{position:static}}
 </style>
 </head>
 <body>
@@ -452,7 +472,7 @@ const q=t=>`<button type="button" class="q" data-tip="${esc(t)}" aria-label="Aid
 const NAV=[['aujourdhui',"Aujourd'hui",'today'],['documents','Livrables','docs'],['liens','Documents liés','link'],['h','À faire chez nous'],['calculs','Vérifier','calc',3],['approuver','Approuver','check',2],['remarques','Commentaires','msg',3],['h','En attente'],['be','Chez le BE','be',11],['moe','Chez le MOE','stamp',9],['h','Outils'],['assistant','Assistant','ask'],['pilotage','Pilotage','steer']];
 const LOW=[['nouveau','Nouveau projet','plus'],['parametres','Paramètres','gear']];
 const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Livrables · R10, R39',livrable:'Circuit d\'un livrable · R39, R11 à R14',import:'Import du visa MOE · R10',remarques:'Tri des commentaires MOE et lecteur · R8, R10',calculs:'Vérification calcul et principe · R5a, R19 à R27',approuver:'Approbation puis dépôt GED · étape 24 du plan v2',be:"Chez le BE · R11 à R14",liens:'Documents liés · nouvelle étape, en cours d\'ajout à la feuille de route',depot:'Dépôt d\'un indice, vu par le BE · R12',moe:'Chez le MOE · R10',pilotage:'Pilotage · R35 à R41, R37a, R37b',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
-const S={lk:0,lkc:{},imp:{},pr:'rec',grp:false,nc:{},liv:0,appr:false,sent:false,tab:'sort',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
+const S={lkd:'NDC-VEN-01',lk:0,lkc:{},imp:{},pr:'rec',grp:false,nc:{},liv:0,appr:false,sent:false,tab:'sort',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
 
 /* ---------- source documents (fabricated) ---------- */
 const m=(k,h,t)=>k===h?`<mark class="hl" id="hl">${t}</mark>`:t;
@@ -495,6 +515,8 @@ dsf:[
  {t:'Classe · VE-DSF-01',v:'F300 60',o:'F400 120',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'cls',l:'Note DSF · p. 6'}]},
  {t:'Zone ZD-4 · absente des plans',v:'dans la note',o:'note = plans',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'zd4',l:'Note DSF · p. 6'}]}]};
 const ASK=[{d:'cctp',p:18,h:'t104',l:'CCTP · ind. B · 12/03/2026 · p. 18'},{d:'fm004',p:1,h:'fm',l:'FM-004 · acceptée · 20/10/2026'},{d:'plan',p:1,h:'p104',l:'Plan R+1 · ind. C · 21/11/2026'}];
+const DT={'NDC-VEN-01':'Note de calcul ventilation','NDC-VEN-03':'Note de calcul ventilation R+2','NDC-DSF-01':'Note de calcul désenfumage','NDC-ACO-01':'Note acoustique','FT-VCF-02':'Fiche technique volets coupe-feu','FT-CTA-01':'Fiche technique CTA','FT-BOU-03':'Fiche technique bouches','PLN-VEN-R1':'Plan réseaux ventilation R+1','PLN-VEN-R2':'Plan réseaux ventilation R+2','PLN-DSF-R1':'Plan désenfumage R+1','SYN-VEN':'Synoptique ventilation','DOE-VEN-02':'DOE réseaux ventilation','LOT05-ALIM':'Alimentation CTA toiture (lot 05)'};
+const cd=c=>`<span class="code">${c}</span>`;
 const PT={nous:['Nous','user'],be:['BE','be'],moe:['MOE','stamp']};
 const STEPS=[['be','Rédaction BE','Rédaction'],['nous','Vérification','Vérification'],['nous','Approbation','Approbation'],['moe','Visa MOE','Visa'],['nous','Tri des commentaires','Tri']];
 const pb=(p,t)=>`<span class="pty ${p}">${ic(PT[p][1])}${t||PT[p][0]}</span>`;
@@ -504,7 +526,7 @@ const LIV=[
  prev:'Indice A · visa VAO, 12 commentaires : 9 acceptés et repris en B, 3 réponses au MOE'},
 {c:'NDC-DSF-01',t:'Note de calcul désenfumage',ind:'A',st:1,due:'15/12',late:0,info:'Remise par le BE le 03/12',go:'calculs'},
 {c:'FT-VCF-02',t:'Fiche technique volets coupe-feu',ind:'A',st:2,due:'01/12',late:3,info:'Vérifiée par Nadia B. le 03/12',go:'approuver'},
-{c:'PLN-VEN-R1',t:'Plan réseaux R+1',ind:'B',st:0,due:'10/12',late:0,info:'9 commentaires envoyés au BE le 28/11',go:'be',prev:'Indice A · visa VAO, 11 commentaires : 9 acceptés, 2 réponses au MOE'},
+{c:'PLN-VEN-R1',t:'Plan réseaux ventilation R+1',ind:'B',st:0,due:'10/12',late:0,info:'9 commentaires envoyés au BE le 28/11',go:'be',prev:'Indice A · visa VAO, 11 commentaires : 9 acceptés, 2 réponses au MOE'},
 {c:'FT-CTA-01',t:'Fiche technique CTA',ind:'A',st:3,due:'09/12',late:0,info:'Déposée sur la GED le 25/11',go:'moe'},
 {c:'SYN-VEN',t:'Synoptique ventilation',ind:'B',st:5,done:1,due:'14/11',late:0,info:'Visa VSO le 20/11',prev:'Indice A · visa VAO, 4 commentaires'}];
 const who=l=>l.done?`<span class="chip k-done">${ic('check')}Validé · VSO</span>`:pb(STEPS[l.st][0],(STEPS[l.st][0]==='nous'?'Nous':PT[STEPS[l.st][0]][0])+' · '+STEPS[l.st][2]);
@@ -520,6 +542,8 @@ const LNK={
  ['DOE',[['DOE-VEN-02','Fiche DOE réseaux ventilation','à mettre à jour en fin de chantier','k']]]]},
 'FT-CTA-01':{t:'Fiche technique CTA',g:[['Notes de calcul',[['NDC-VEN-01','Note de calcul ventilation','débit total et pression','k']]],['Synoptique (PID)',[['SYN-VEN','Synoptique ventilation','repère CTA-01','s','même repère CTA-01']]],['Autres lots',[['LOT05-ALIM','Alimentation CTA toiture · lot 05','puissance électrique','k']]]]},
 'PLN-VEN-R1':{t:'Plan réseaux R+1',g:[['Notes de calcul',[['NDC-VEN-01','Note de calcul ventilation','sections de gaine','k']]],['Matériel',[['FT-BOU-03','Fiche technique bouches','repères des bouches','s','mêmes repères B-101 à B-105']]]]}};
+const PKG=[['Notes de calcul',14,['NDC-VEN-01','NDC-VEN-03','NDC-DSF-01','NDC-ACO-01']],['Plans',52,['PLN-VEN-R1','PLN-VEN-R2','PLN-DSF-R1']],['Fiches techniques',131,['FT-CTA-01','FT-BOU-03','FT-VCF-02']],['Synoptiques',6,['SYN-VEN']],['DOE',38,['DOE-VEN-02']]];
+const picker=sel=>`<nav class="pk" aria-label="Documents"><input class="t" type="search" data-pks="1" placeholder="Titre ou code" aria-label="Rechercher un document">${PKG.map(([g,n,L])=>`<details${L.includes(sel)?' open':''}><summary>${g}<span>${n}</span></summary>${L.map(c=>`<button type="button" data-pk="${c}" aria-pressed="${c===sel}">${DT[c]}${cd(c)}</button>`).join('')}${n>L.length?`<div class="more">et ${n-L.length} autres : tapez pour chercher</div>`:''}</details>`).join('')}<div class="none">Aucun document</div></nav>`;
 const st2=(x,id)=>{const v=S.lkc[id];return x[3]==='k'||v==='c'?'<span class="chip k-done">Confirmé</span>':v==='x'?'<span class="chip k-out">Écarté</span>':`<span class="chip k-ind">Suggéré</span>`};
 
 /* ---------- viewer ---------- */
@@ -565,21 +589,23 @@ V.aujourdhui=()=>{
  </div>
  <div class="sec"><h2>À faire</h2></div>
  <div class="list">
-  <div class="li"><span class="ic pri">${ic('msg')}</span><div class="tx"><b>NDC-VEN-01 ind. B · 18 commentaires du MOE</b><span>À accepter ou non · visa VAO du 02/12</span></div><a class="btn pri" href="#remarques">Trier</a></div>
-  <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>NDC-DSF-01 ind. A · remise par le BE</b><span>Calcul et principe à vérifier</span></div><a class="btn" href="#calculs">Vérifier</a></div>
-  <div class="li"><span class="ic late">${ic('check')}</span><div class="tx"><b>FT-VCF-02 ind. A · vérifiée</b><span>À approuver · 3 j de retard</span></div><a class="btn" href="#approuver">Approuver</a></div>
+  <div class="li"><span class="ic pri">${ic('msg')}</span><div class="tx"><b>Note de calcul ventilation · ind. B</b><span>18 commentaires du MOE à trier · visa VAO du 02/12</span></div><a class="btn pri" href="#remarques">Trier</a></div>
+  <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>Note de calcul désenfumage · ind. A</b><span>Remise par le BE · calcul et principe à vérifier</span></div><a class="btn" href="#calculs">Vérifier</a></div>
+  <div class="li"><span class="ic late">${ic('check')}</span><div class="tx"><b>Fiche technique volets coupe-feu · ind. A</b><span>Vérifiée · à approuver · 3 j de retard</span></div><a class="btn" href="#approuver">Approuver</a></div>
   <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>Question du BE · Q-07</b><span>Hauteur sous plafond R+2 · attend notre réponse depuis 3 j</span></div><a class="btn" href="#be">Répondre</a></div>
  </div></div>`;
 };
 
 V.documents=()=>{
  const f=S.home, ok=l=>f==='all'||(f==='late'?l.late:f==='done'?l.done:!l.done&&STEPS[l.st][0]===f);
- const rows=LIV.map((l,i)=>[l,i]).filter(([l])=>ok(l));
+ const ord=c=>c.startsWith('NDC')?0:c.startsWith('PLN')?1:c.startsWith('FT')?2:3;
+ const rows=LIV.map((l,i)=>[l,i]).filter(([l])=>ok(l)).sort((a,b)=>ord(a[0].c)-ord(b[0].c));
  return `<div class="wrap"><div class="ph"><h1>Livrables</h1><button class="btn" type="button" data-toast="Exemple : ajout d'un livrable à la liste du projet.">${ic('plus')}Ajouter</button></div>
+ <input class="t" type="search" placeholder="Rechercher un livrable : titre ou code" aria-label="Rechercher un livrable" style="margin-bottom:10px">
  <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Filtre">${[['all','Tous',36],['nous','Chez nous',8],['be','Chez le BE',11],['moe','Chez le MOE',9],['done','Validés',8],['late','En retard',3]].map(([k,l,n])=>`<button type="button" data-home="${k}" aria-pressed="${f===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div></div>
  <div class="tw"><table class="stk"><thead><tr><th>Livrable</th><th>Indice</th><th>Qui a la main</th><th>Étape</th><th class="r">Échéance</th></tr></thead><tbody>
- ${rows.map(([l,i])=>`<tr class="go" data-go="livrable" data-liv="${i}"><td data-l="Livrable"><span><b style="font-weight:600">${l.c}</b><br><span class="sm mut">${l.t}</span></span></td><td data-l="Indice"><b>${l.ind}</b></td><td data-l="Qui a la main">${who(l)}</td><td data-l="Étape">${trk(l)}</td><td class="r num" data-l="Échéance">${l.due}${l.late?`<br><span class="chip k-late">${l.late} j de retard</span>`:''}</td></tr>`).join('')}
- </tbody></table></div><p class="sm mut" style="margin-top:8px">Exemple : ${rows.length} lignes affichées · cliquez une ligne pour voir son circuit</p></div>`;
+ ${rows.map(([l,i],j)=>{const g=l.c.startsWith('NDC')?'Notes de calcul':l.c.startsWith('PLN')?'Plans':l.c.startsWith('FT')?'Fiches techniques':'Synoptiques';const pg=j?(r=>r.startsWith('NDC')?'Notes de calcul':r.startsWith('PLN')?'Plans':r.startsWith('FT')?'Fiches techniques':'Synoptiques')(rows[j-1][0].c):'';return `${g!==pg?`<tr class="grp"><td colspan="5">${g}</td></tr>`:''}<tr class="go" data-go="livrable" data-liv="${i}"><td data-l="Livrable"><span><b style="font-weight:600">${l.t}</b><br>${cd(l.c)}</span></td><td data-l="Indice"><b>${l.ind}</b></td><td data-l="Qui a la main">${who(l)}</td><td data-l="Étape">${trk(l)}</td><td class="r num" data-l="Échéance">${l.due}${l.late?`<br><span class="chip k-late">${l.late} j de retard</span>`:''}</td></tr>`}).join('')}
+ </tbody></table></div><p class="sm mut" style="margin-top:8px">Exemple : ${rows.length} lignes affichées sur 36, regroupées par type · cliquez une ligne pour voir son circuit</p></div>`;
 };
 
 V.livrable=()=>{
@@ -598,11 +624,11 @@ V.livrable=()=>{
   const a=k==='now'&&ACT[i]?`<a class="btn${i===0?'':' pri'}" href="#${ACT[i][1]}">${ACT[i][0]}</a>`:'';
   return `<li class="${k}"><span class="dot ${k==='d'?'':k}" style="--pc:var(--p-${x[0]})">${k==='d'?ic('check'):''}</span><span class="tt"><b>${x[1]}</b><span>${pb(x[0])} ${sub}</span></span>${a}</li>`}).join('');
  const nxt=l.done?'':`<li class="next"><span class="dot next" style="--pc:var(--p-be)"></span><span class="tt"><b>Indice ${String.fromCharCode(l.ind.charCodeAt(0)+1)} · rédaction BE</b><span>${pb('be')} après l'envoi des commentaires acceptés</span></span></li>`;
- return `<div class="wrap"><div class="ph"><div><a class="sm" href="#documents">${ic('left')}Livrables</a><h1 style="margin-top:6px">${l.c} · ind. ${l.ind}</h1><div class="meta">${l.t}</div></div>${who(l)}</div>
+ return `<div class="wrap"><div class="ph"><div><a class="sm" href="#documents">${ic('left')}Livrables</a><h1 style="margin-top:6px">${l.t}</h1><div class="meta">Indice ${l.ind} · ${cd(l.c)}</div></div>${who(l)}</div>
  ${lanes}
  <section class="card"><h2 style="margin-bottom:6px">Indice ${l.ind}</h2><ol class="tl2">${steps}${nxt}</ol></section>
  ${l.c==='NDC-VEN-01'?`<section class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2>Documents liés à vérifier</h2>${q("L'indice "+l.ind+" a changé des valeurs que d'autres documents reprennent. Chaque ligne dit ce qui a changé. À vous de dire si le document doit suivre.")}</div><a class="btn s" href="#liens">Tous les liens</a></div>
-  <div class="list">${[['SYN-VEN','débit salle 104 : 450 → 480 m³/h'],['PLN-VEN-R1','section de gaine R+1 agrandie'],['FT-CTA-01','débit total : 5 400 → 5 430 m³/h']].map(x=>`<div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>${x[0]} · à vérifier suite à ${l.c} ind. ${l.ind}</b><span>${x[1]}</span></div><button class="btn s" type="button" data-toast="Demande de mise à jour ajoutée pour le BE.">Demander au BE</button><button class="btn gh s" type="button" data-toast="Noté : pas d'effet sur ce document.">Sans effet</button></div>`).join('')}</div></section>`:''}
+  <div class="list">${[['SYN-VEN','débit salle 104 : 450 → 480 m³/h'],['PLN-VEN-R1','section de gaine R+1 agrandie'],['FT-CTA-01','débit total : 5 400 → 5 430 m³/h']].map(x=>`<div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>${DT[x[0]]}</b><span>À vérifier suite à l'indice ${l.ind} · ${x[1]}</span></div><button class="btn s" type="button" data-toast="Demande de mise à jour ajoutée pour le BE.">Demander au BE</button><button class="btn gh s" type="button" data-toast="Noté : pas d'effet sur ce document.">Sans effet</button></div>`).join('')}</div></section>`:''}
  ${l.prev?`<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:28px">Indice A</summary><p class="sm mut" style="margin:8px 0 0">${l.prev}</p></details>`:''}
  <div class="row" style="gap:12px;margin-top:14px;flex-wrap:wrap">${Object.entries(PT).map(([k,v])=>`<span class="sm mut">${pb(k)} ${k==='nous'?'notre équipe : vérificateur puis approbateur':k==='be'?"bureau d'études externe":"maître d'œuvre, via sa GED"}</span>`).join('')}</div></div>`;
 };
@@ -622,18 +648,18 @@ V.import=()=>{
 };
 
 V.liens=()=>{
- const keys=Object.keys(LNK), k=keys[S.lk]||keys[0], D=LNK[k], n=D.g.reduce((a,g)=>a+g[1].length,0);
+  const k=S.lkd||'NDC-VEN-01', D=LNK[k]||{t:DT[k],g:[]}, n=D.g.reduce((a,g)=>a+g[1].length,0);
  return `<div class="wrap"><div class="ph"><div><h1>Documents liés</h1><div class="meta row" style="gap:6px">Choisissez un document ${q("Un lien confirmé a été vérifié par une personne. Un lien suggéré est proposé par l'outil, avec sa raison (même repère, document cité) : confirmez-le ou écartez-le. Quand un document change, ses documents liés sont signalés à vérifier.")}</div></div></div>
- <div class="dpick" role="group" aria-label="Document">${keys.map((x,i)=>`<button type="button" data-lk="${i}" aria-pressed="${x===k}">${x}</button>`).join('')}</div>
- <div class="hub"><span class="sm mut">${D.t}</span><span class="ar">${ic('link')}</span><span class="sm"><b>${n}</b> documents liés</span></div>
- ${D.g.map(([g,L])=>`<div class="sec"><h2>${g}</h2></div><div class="list">${L.map(x=>{const id=k+'>'+x[0];return `<div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>${x[0]} · ${x[1]}</b><span>${x[2]}${x[3]==='s'?' · suggéré : '+x[4]:''}</span></div>${st2(x,id)}${x[3]==='s'&&!S.lkc[id]?`<button class="btn s" type="button" data-lkc="${id}|c">Confirmer</button><button class="btn gh s" type="button" data-lkc="${id}|x">Écarter</button>`:''}</div>`}).join('')}</div>`).join('')}
- <div class="row" style="margin-top:14px"><button class="btn" type="button" data-toast="Exemple : choisir un document et le type de lien.">${ic('plus')}Ajouter un lien</button></div></div>`;
+ <div class="pkl">${picker(k)}<div>
+ <div class="hub"><h2 style="font-size:1.25rem">${D.t}</h2>${cd(k)}<span class="ar">${ic('link')}</span><span class="sm"><b>${n}</b> documents liés</span></div>
+ ${D.g.length?'':'<p class="mut">Exemple : aucun lien saisi pour ce document dans la maquette.</p>'}${D.g.map(([g,L])=>`<div class="sec"><h2>${g}</h2></div><div class="list">${L.map(x=>{const id=k+'>'+x[0];return `<div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>${x[1]}</b><span>${cd(x[0])} · ${x[2]}${x[3]==='s'?' · suggéré : '+x[4]:''}</span></div>${st2(x,id)}${x[3]==='s'&&!S.lkc[id]?`<button class="btn s" type="button" data-lkc="${id}|c">Confirmer</button><button class="btn gh s" type="button" data-lkc="${id}|x">Écarter</button>`:''}</div>`}).join('')}</div>`).join('')}
+ <div class="row" style="margin-top:14px"><button class="btn" type="button" data-toast="Exemple : choisir un document et le type de lien.">${ic('plus')}Ajouter un lien</button></div></div></div></div>`;
 };
 
 V.approuver=()=>{
  const a=S.appr;
  return `<div class="wrap"><div class="ph"><div><h1>Approuver</h1><div class="meta row" style="gap:6px">2 livrables vérifiés ${q("Deuxième regard : l'approbateur relit ce que le vérificateur a vérifié. Il ne peut pas être la même personne.")}</div></div></div>
- <section class="card"><div class="row" style="justify-content:space-between"><div><h2>FT-VCF-02 · ind. A</h2><div class="sm mut">Fiche technique volets coupe-feu</div></div>${pb('nous','Nous · Approbation')}</div>
+ <section class="card"><div class="row" style="justify-content:space-between"><div><h2>Fiche technique volets coupe-feu</h2><div class="sm mut">Indice A · ${cd('FT-VCF-02')}</div></div>${pb('nous','Nous · Approbation')}</div>
   <div class="list" style="margin:14px 0">
    <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>Fiche comparée au CCTP</b><span>6 caractéristiques · 1 écart possible</span></div><a class="btn s" href="#calculs">Voir</a></div>
    <div class="li"><span class="ic pri">${ic('check')}</span><div class="tx"><b>Points récurrents du MOE</b><span>2 / 2 cochés par Nadia B.</span></div></div>
@@ -644,11 +670,11 @@ V.approuver=()=>{
    <div class="sendbar" style="margin-top:12px">${pb('moe')}<span style="flex:1">Déposer sur la GED du MOE</span><button class="btn s" type="button" data-toast="Paquet téléchargé : fiche ind. A et bordereau.">Télécharger</button><button class="btn pri s" type="button" data-toast="Noté : déposée sur la GED le 04/12. Le livrable passe chez le MOE.">Marquer déposée</button>${q("Le dépôt se fait dans la GED du MOE, hors d'AxiomRivet. L'outil prépare le paquet et note la date.")}</div>`
   :`<div class="acts"><button class="btn pri" type="button" data-appr="1">${ic('check')}Approuver</button><button class="btn" type="button" data-toast="Renvoyée à Nadia B. avec votre remarque.">Renvoyer au vérificateur</button></div>`}
  </section>
- <div class="list" style="margin-top:12px"><div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>PLN-VEN-R2 · ind. A</b><span>Plan réseaux R+2 · vérifié par Nadia B. le 02/12</span></div><button class="btn" type="button" data-toast="Exemple : même écran pour ce livrable.">Ouvrir</button></div></div></div>`;
+ <div class="list" style="margin-top:12px"><div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>Plan réseaux ventilation R+2 · ind. A</b><span>${cd('PLN-VEN-R2')} · vérifié par Nadia B. le 02/12</span></div><button class="btn" type="button" data-toast="Exemple : même écran pour ce livrable.">Ouvrir</button></div></div></div>`;
 };
 
 V.depot=()=>`<div class="wrap" style="max-width:600px"><div class="sendbar" style="margin-bottom:16px">${pb('be','Vue du BE')}<span class="sm">Ce que voit le bureau d'études</span><span class="spacer"></span><a class="btn s" href="#be">Revenir</a></div>
- <div class="ph"><div><h1>Déposer l'indice B</h1><div class="meta">PLN-VEN-R1 · Plan réseaux R+1 · commande CMD-002</div></div></div>
+ <div class="ph"><div><h1>Déposer l'indice B</h1><div class="meta">Plan réseaux ventilation R+1 · ${cd('PLN-VEN-R1')} · commande CMD-002</div></div></div>
  <div class="card"><div class="drop" style="padding:24px">${ic('up')}<button class="btn" type="button">Choisir le fichier</button><p class="sm mut" style="margin:0">PDF, Excel ou Word</p></div>
   <p class="sm mut" style="margin:12px 0">9 commentaires à reprendre, envoyés le 28/11</p>
   <label class="f" for="hrs"><span class="row" style="gap:6px">Temps passé sur cet indice (heures) ${q('Pour votre société, pas par personne. Demandé par la commande. Un indicateur, sans montant.')}</span><input class="t" id="hrs" type="number" min="0" step="0.5" inputmode="decimal" value="16" style="max-width:160px"></label>
@@ -656,9 +682,9 @@ V.depot=()=>`<div class="wrap" style="max-width:600px"><div class="sendbar" styl
 
 V.moe=()=>`<div class="wrap"><div class="ph"><div><h1>Chez le MOE</h1><div class="meta row" style="gap:6px">9 livrables déposés sur sa GED ${q("Le dépôt et le visa passent par la GED du MOE, hors d'AxiomRivet. Quand le visa arrive, importez-le ici : PDF annoté, Excel ou Word.")}</div></div><a class="btn pri" href="#import">${ic('up')}Importer un visa</a></div>
  <div class="list">
-  <div class="li"><span class="ic">${ic('stamp')}</span><div class="tx"><b>FT-CTA-01 · ind. A</b><span>Déposée le 25/11 · visa attendu le 09/12</span></div>${pb('moe','MOE · Visa')}</div>
-  <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>PLN-DSF-R1 · ind. B</b><span>Déposé le 14/11 · visa attendu le 28/11</span></div><span class="chip k-late">6 j de retard</span></div>
-  <div class="li"><span class="ic">${ic('stamp')}</span><div class="tx"><b>NDC-ACO-01 · ind. A</b><span>Déposée le 02/12 · visa attendu le 16/12</span></div>${pb('moe','MOE · Visa')}</div>
+  <div class="li"><span class="ic">${ic('stamp')}</span><div class="tx"><b>Fiche technique CTA · ind. A</b><span>${cd('FT-CTA-01')} · déposée le 25/11 · visa attendu le 09/12</span></div>${pb('moe','MOE · Visa')}</div>
+  <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>Plan désenfumage R+1 · ind. B</b><span>${cd('PLN-DSF-R1')} · déposé le 14/11 · visa attendu le 28/11</span></div><span class="chip k-late">6 j de retard</span></div>
+  <div class="li"><span class="ic">${ic('stamp')}</span><div class="tx"><b>Note acoustique · ind. A</b><span>${cd('NDC-ACO-01')} · déposée le 02/12 · visa attendu le 16/12</span></div>${pb('moe','MOE · Visa')}</div>
  </div><p class="sm mut" style="margin-top:8px">Exemple : 3 lignes affichées</p></div>`;
 
 V.remarques=()=>{
@@ -666,16 +692,16 @@ V.remarques=()=>{
  const moe={d:'moe',row:r.line,l:'Fiche MOE · ligne '+r.line};
  SRC=r.a==='sort'?[moe]:[...r.src,moe];
  const w=S.written[r.id];
- const head=`<div class="ctx">${pb('moe')}<span>NDC-VEN-01 · ind. B · visa VAO du 02/12</span>${q("Acceptés : le BE les reprend dans l'indice suivant. Réponse au MOE : non retenus ou déjà traités, avec une réponse écrite dans la fiche.")}</div>${S.tab==='rework'?`<div class="sendbar">${pb('be')}<span style="flex:1">6 acceptés · 3 docs liés</span>${S.sent?`<span class="ok">${ic('check')}Envoyés · 04/12</span>`:`<button class="btn pri s" type="button" data-send="1">Envoyer au BE</button>`}</div>`:''}<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['sort','À trier'],['rework','Acceptés'],['reply','Réponse au MOE']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
+ const head=`<div class="ctx">${pb('moe')}<span>Note de calcul ventilation · ind. B · visa VAO du 02/12</span>${q("Acceptés : le BE les reprend dans l'indice suivant. Réponse au MOE : non retenus ou déjà traités, avec une réponse écrite dans la fiche.")}</div>${S.tab==='rework'?`<div class="sendbar">${pb('be')}<span style="flex:1">6 acceptés · 3 docs liés</span>${S.sent?`<span class="ok">${ic('check')}Envoyés · 04/12</span>`:`<button class="btn pri s" type="button" data-send="1">Envoyer au BE</button>`}</div>`:''}<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['sort','À trier'],['rework','Acceptés'],['reply','Réponse au MOE']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
   <div class="nav2"><button class="ib" type="button" data-ri="-1" aria-label="Précédente">${ic('left')}</button><span class="sm num">${S.ri+1} / ${RC[S.tab]}</span><button class="ib" type="button" data-ri="1" aria-label="Suivante">${ic('right')}</button></div></div>`;
  let body;
  if(r.a==='sort') body=`<div class="quote"><div class="sm mut">Ligne ${r.line}${r.newc?' · <span class="chip k-ind">Nouvelle sur un point non modifié ? À confirmer</span>':''}</div>${r.text}</div><div class="f" style="margin-bottom:8px">Comment la traiter ?</div><div class="acts" style="margin-top:0"><button class="btn" type="button" data-sort="Accepté : le BE le reprendra">Accepter : le BE reprend</button><button class="btn" type="button" data-sort="Réponse au MOE">Répondre au MOE</button></div><div class="acts">${flag()}</div>`;
- else body=`<div class="quote"><div class="sm mut">Ligne ${r.line} · NDC-VEN-01 ind. B${r.again?' · <span class="chip k-late">Relevée à nouveau après reprise en B</span>':''}</div>${r.text}</div>
+ else body=`<div class="quote"><div class="sm mut">Ligne ${r.line}${r.again?' · <span class="chip k-late">Relevée à nouveau après reprise en B</span>':''}</div>${r.text}</div>
   <div class="axes"><label class="f">Bien-fondé<select class="t"><option>${r.m}</option><option>Fondée</option><option>Non fondée</option></select></label><label class="f">Contrat<select class="t"><option>${r.c==='Dans le marché'?'Marché':'Hors marché ?'}</option><option>Marché</option><option>Hors marché ?</option></select></label><label class="f">Action<select class="t"><option>${r.a==='rework'?'Accepté':'Réponse'}</option><option>${r.a==='rework'?'Réponse':'Reprise'}</option></select></label></div>
   ${r.c!=='Dans le marché'?`<p class="row" style="gap:6px;margin:-2px 0 12px"><span class="chip k-late">Hors marché possible</span>${q('Le CCTP ne prévoit pas cette demande. À traiter en fiche modificative si le MOE la confirme.')}</p>`:''}
   <label class="f" for="rep">Réponse proposée<textarea class="t" id="rep">${r.reply}</textarea></label>
   ${cites(SRC.slice(0,-1))}
-  ${r.imp?`<div class="f" style="margin:12px 0 6px"><span class="row" style="gap:6px">Impacts potentiels ${q('Documents liés que cette remarque peut faire bouger. Ceux cochés partent avec la remarque dans le paquet envoyé au BE.')}</span></div><div class="lks2">${r.imp.map(([c,t,k])=>`<label class="lkc${k==='s'?' sg':''}"><input type="checkbox" ${S.imp[r.id+c]===false?'':'checked'} data-imp="${r.id+c}" style="width:16px;height:16px;accent-color:var(--pri)"><b>${c}</b>${t}${k==='s'?' · suggéré':''}</label>`).join('')}</div>`:''}
+  ${r.imp?`<div class="f" style="margin:12px 0 6px"><span class="row" style="gap:6px">Impacts potentiels ${q('Documents liés que cette remarque peut faire bouger. Ceux cochés partent avec la remarque dans le paquet envoyé au BE.')}</span></div><div class="lks2">${r.imp.map(([c,t,k])=>`<label class="lkc${k==='s'?' sg':''}"><input type="checkbox" ${S.imp[r.id+c]===false?'':'checked'} data-imp="${r.id+c}" style="width:16px;height:16px;accent-color:var(--pri)">${DT[c]}${k==='s'?' · suggéré':''}</label>`).join('')}</div>`:''}
   ${w?`<div class="done">${ic('check')}Écrite dans la fiche, ligne ${r.line}</div><div class="acts"><button class="btn pri" type="button" data-ri="1">Suivante</button>${flag()}</div>`:`<div class="acts"><button class="btn pri" type="button" data-write="${r.id}">${ic('check')}Valider et écrire</button><button class="btn gh" type="button" data-ri="1">Passer</button><span class="spacer"></span>${flag()}</div>`}`;
  return `<div class="split"><section class="pane">${head}${body}</section>${viewer()}</div>`;
 };
@@ -690,7 +716,7 @@ V.calculs=()=>{
  const fire=S.calc==='dsf'?`<div class="firebar">${ic('flame')}<span>Écarts possibles seulement, jamais un avis de sécurité.</span>${q('AxiomRivet compare les valeurs de la note aux exigences validées. Il ne dit jamais qu\'une installation de désenfumage est sûre, suffisante ou approuvée. Aucun écart affiché ne veut pas dire aucun problème : seules les exigences saisies sont vérifiées. Ne remplace ni le concepteur, ni le contrôleur technique, ni le coordonnateur SSI, ni la commission de sécurité, ni les essais de réception.')}</div>`:'';
  const counts=S.calc==='cvc'?`<span><b class="num" style="color:var(--ink)">15</b> vérifiés</span><span><b class="num" style="color:var(--ink)">9</b> à relire</span><span style="color:var(--late)"><b class="num">2</b> non satisfaites</span>`:`<span><b class="num" style="color:var(--ink)">3</b> écarts possibles</span><span><b class="num" style="color:var(--ink)">11</b> non affichés</span>${q('Règle de sécurité incendie non validée : un résultat sans écart n\'est jamais montré.')}`;
  return `<div class="split"><section class="pane">
-  <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Métier"><button type="button" data-calc="cvc" aria-pressed="${S.calc==='cvc'}">Ventilation</button><button type="button" data-calc="dsf" aria-pressed="${S.calc==='dsf'}">Désenfumage</button></div><button class="pill" type="button">${S.calc==='cvc'?'NDC-VEN-03 · ind. A':'NDC-DSF-01 · ind. A'}${ic('down')}</button></div>
+  <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Métier"><button type="button" data-calc="cvc" aria-pressed="${S.calc==='cvc'}">Ventilation</button><button type="button" data-calc="dsf" aria-pressed="${S.calc==='dsf'}">Désenfumage</button></div><button class="pill" type="button">${S.calc==='cvc'?'Note ventilation R+2 · ind. A':'Note désenfumage · ind. A'}${ic('down')}</button></div>
   <div class="row sm mut" style="margin:12px 0">${counts}</div>
   ${fire}
   <div>${L.map((y,i)=>`<button class="res" type="button" data-ci="${i}" aria-current="${i===S.ci}"><span class="r1"><span>${y.t}</span>${st(y)}</span><span class="r2 num">${y.v} · exigé ${y.o}</span></button>${i===S.ci?det(y):''}`).join('')}</div>
@@ -724,8 +750,8 @@ V.be=()=>{
  const body={todo:`<div class="list">
    <div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>CMD-003 · pièce modifiée</b><span>Plans archi R+1 · ind. D → E</span></div><button class="btn pri" type="button" data-toast="Mise à jour envoyée au BE.">Prévenir le BE</button></div>
    <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>Q-07 · hauteur sous plafond R+2</b><span>Attend notre réponse · 3 j</span></div><button class="btn" type="button">Répondre</button></div>
-   <div class="li"><span class="ic pri">${ic('up')}</span><div class="tx"><b>NDC-DSF-01 ind. A remise par le BE</b><span>03/12 · passe en vérification chez nous</span></div><a class="btn" href="#calculs">Vérifier</a></div>
-   <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>PLN-VEN-R1 · indice B attendu le 10/12</b><span>9 commentaires acceptés envoyés le 28/11</span></div><a class="btn s" href="#depot">Vue du BE</a></div></div>`,
+   <div class="li"><span class="ic pri">${ic('up')}</span><div class="tx"><b>Note de calcul désenfumage · ind. A remise</b><span>03/12 · passe en vérification chez nous</span></div><a class="btn" href="#calculs">Vérifier</a></div>
+   <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>Plan réseaux ventilation R+1 · ind. B attendu le 10/12</b><span>9 commentaires acceptés envoyés le 28/11</span></div><a class="btn s" href="#depot">Vue du BE</a></div></div>`,
   cmd:`<div class="list">
    <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>CMD-003 · Note désenfumage</b><span>Attendue le 15/12 · paquet d'entrée gelé le 18/11</span></div><span class="chip k-late">1 pièce modifiée</span></div>
    <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>CMD-002 · Note ventilation</b><span>Livrée ind. C le 03/12</span></div><span class="chip k-done">${ic('check')}Livrée</span></div></div>`,
@@ -751,7 +777,7 @@ V.pilotage=()=>{
     <div class="sec"><h2>Groupes proposés</h2></div>
     <div class="list"><div class="li"><span class="ic">${ic('msg')}</span><div class="tx"><b>Repérage des clapets sur les plans · 4 remarques</b><span>2 projets · « Repérer les clapets… », « Indiquer les clapets coupe-feu… »</span></div>${S.grp?`<span class="chip k-done">${ic('check')}Validé</span>`:`<button class="btn pri s" type="button" data-grp="1">Valider le groupe</button><button class="btn s" type="button" data-toast="Exemple : choisir les remarques à séparer.">Séparer</button>`}</div></div>`;
    if(k==='new') b=`<div class="row" style="gap:6px;margin-bottom:8px"><h2>Nouvelles sur un point non modifié</h2>${q("Remarque absente de l'indice précédent, sur un paragraphe qui n'a pas changé entre les deux indices. C'est une piste : une personne confirme ou écarte. Fiable quand le MOE annote le PDF, partiel quand la fiche cite seulement une page. Les plans ne sont pas comparés.")}</div>
-    <div class="list">${[['c1','R-15 · Les longueurs du R+2 semblent sous-estimées','NDC-VEN-01 ind. B · § 5.2 inchangé depuis l\'ind. A','Annotation PDF'],['c2','R-17 · Justifier le choix du caisson CE-02','NDC-VEN-01 ind. B · p. 20 inchangée depuis l\'ind. A','Ligne de fiche : localisation partielle']].map(([id,t,w,rel])=>`<div class="li"><span class="ic">${ic('msg')}</span><div class="tx"><b>${t}</b><span>${w} · ${rel}</span></div>${S.nc[id]?`<span class="chip ${S.nc[id]==='c'?'k-done':'k-out'}">${S.nc[id]==='c'?'Confirmée':'Écartée'}</span>`:`<button class="btn s" type="button" data-nc="${id}:c">Confirmer</button><button class="btn gh s" type="button" data-nc="${id}:x">Écarter</button>`}</div>`).join('')}</div>
+    <div class="list">${[['c1','R-15 · Les longueurs du R+2 semblent sous-estimées','Note de calcul ventilation ind. B · § 5.2 inchangé depuis l\'ind. A','Annotation PDF'],['c2','R-17 · Justifier le choix du caisson CE-02','Note de calcul ventilation ind. B · p. 20 inchangée depuis l\'ind. A','Ligne de fiche : localisation partielle']].map(([id,t,w,rel])=>`<div class="li"><span class="ic">${ic('msg')}</span><div class="tx"><b>${t}</b><span>${w} · ${rel}</span></div>${S.nc[id]?`<span class="chip ${S.nc[id]==='c'?'k-done':'k-out'}">${S.nc[id]==='c'?'Confirmée':'Écartée'}</span>`:`<button class="btn s" type="button" data-nc="${id}:c">Confirmer</button><button class="btn gh s" type="button" data-nc="${id}:x">Écarter</button>`}</div>`).join('')}</div>
     <p class="sm mut" style="margin-top:8px">3 confirmées sur ce projet · plans non comparés : 4</p>`;
    if(k==='re') b=`<div class="row" style="gap:6px;margin-bottom:8px"><h2>Relevées à nouveau après reprise</h2>${q("Remarque acceptée, envoyée au BE et reprise, que le MOE relève de nouveau sur l'indice suivant. Compté par remarque, par BE et par thème.")}</div>
     <div class="tw"><table class="stk"><thead><tr><th>Remarque</th><th>Reprise par le BE</th><th>Relevée de nouveau</th><th class="r">Fois</th></tr></thead><tbody>
@@ -763,7 +789,7 @@ V.pilotage=()=>{
    <div class="charts">${[['Notes de calcul',[34,12,6],[12,18,'–']],['Plans',[40,16,0],[11,9,'–']]].map(([t,h,r])=>`<section class="card"><h2>${t} · moyenne par indice</h2><div class="vb" role="img" aria-label="${t} : ${h.filter(x=>x).map((x,i)=>'indice '+'ABC'[i]+' '+x+' h').join(', ')}">${h.map((x,i)=>`<div>${x?`<b>${x} h</b><span style="height:${x/40*90}px" data-hint="Indice ${'ABC'[i]} : ${x} h déclarées"></span>`:'<span style="height:0"></span><b class="mut">en cours</b>'}</div>`).join('')}</div><div class="vbl">${'ABC'.split('').map((x,i)=>`<div>Ind. ${x}<br>${r[i]==='–'?'–':r[i]+' rem.'}</div>`).join('')}</div></section>`).join('')}</div>
    <div class="sec"><h2>Par livrable</h2></div>
    <div class="tw"><table class="stk"><thead><tr><th>Livrable</th><th class="r">Indices</th><th class="r">Remarques MOE</th><th class="r">Heures déclarées</th></tr></thead><tbody>
-   ${[['NDC-VEN-01','Note de calcul ventilation',2,30,'34 · 12'],['PLN-VEN-R1','Plan réseaux R+1',2,11,'40 · en cours'],['NDC-DSF-01','Note de calcul désenfumage',1,0,'28'],['FT-CTA-01','Fiche technique CTA',1,0,'non prévu par la commande']].map(l=>`<tr><td data-l="Livrable"><b style="font-weight:600">${l[0]}</b><br><span class="sm mut">${l[1]}</span></td><td class="r num" data-l="Indices">${l[2]}</td><td class="r num" data-l="Remarques">${l[3]}</td><td class="r num" data-l="Heures">${l[4]}</td></tr>`).join('')}</tbody></table></div>`,
+   ${[['NDC-VEN-01','Note de calcul ventilation',2,30,'34 · 12'],['PLN-VEN-R1','Plan réseaux R+1',2,11,'40 · en cours'],['NDC-DSF-01','Note de calcul désenfumage',1,0,'28'],['FT-CTA-01','Fiche technique CTA',1,0,'non prévu par la commande']].map(l=>`<tr><td data-l="Livrable"><b style="font-weight:600">${l[1]}</b><br>${cd(l[0])}</td><td class="r num" data-l="Indices">${l[2]}</td><td class="r num" data-l="Remarques">${l[3]}</td><td class="r num" data-l="Heures">${l[4]}</td></tr>`).join('')}</tbody></table></div>`,
   fm:`<div class="row" style="margin-bottom:10px"><label class="sm mut" for="dt">Marché à la date du</label><input class="t" id="dt" type="date" value="2026-12-04" style="width:auto;min-height:36px"></div><div class="list">
    <div class="li"><div class="tx"><b>FM-004 · Débit salle 104</b><span>Effet le 20/10/2026</span></div><span class="chip k-done">Acceptée</span></div>
    <div class="li"><div class="tx"><b>FM-006 · Caisson supplémentaire</b><span>Au MOE depuis le 28/11</span></div><span class="chip k-doing">Proposée</span></div>
@@ -841,6 +867,7 @@ const step=d=>{const l=REM.filter(r=>r.a===S.tab).length;S.ri=Math.max(0,Math.mi
 document.addEventListener('mouseover',e=>{const b=e.target.closest('.q,[data-hint]');if(b&&matchMedia('(hover:hover)').matches)showTip(b)});
 document.addEventListener('mouseout',e=>{if(e.target.closest('.q,[data-hint]'))hideTip()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();if(S.open){S.open=false;draw()}}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset.pks)return;const v=t.value.trim().toLowerCase(),pk=t.closest('.pk');let any=0;pk.querySelectorAll('details').forEach(dt=>{let hit=0;dt.querySelectorAll('button').forEach(b=>{const on=!v||b.textContent.toLowerCase().includes(v);b.style.display=on?'':'none';hit+=on});dt.style.display=hit||!v?'':'none';if(v&&hit)dt.open=true;any+=hit});pk.querySelector('.none').style.display=any?'none':'block';pk.querySelectorAll('.more').forEach(m=>m.style.display=v?'none':'')});
 document.addEventListener('submit',e=>{if(e.target.matches('[data-ask]')){e.preventDefault();location.hash='assistant'}});
 document.addEventListener('click',e=>{
  const el=e.target.closest('button,a,tr.go');if(!el){hideTip();return}
@@ -868,7 +895,7 @@ document.addEventListener('click',e=>{
  if(d.imp){S.imp=+d.imp;draw();return}
  if(d.map){S.map=d.map==='1';draw();return}
  if(d.be){S.be=d.be;draw();return}
- if(d.lk!==undefined&&el.closest('.dpick')){S.lk=+d.lk;draw();return}
+ if(d.pk){S.lkd=d.pk;draw();return}
  if(d.lkc){const [i,v]=d.lkc.split('|');S.lkc[i]=v;draw();return}
  if(d.pil){S.pil=d.pil;draw();return}
  if(d.pr){S.pr=d.pr;draw();return}

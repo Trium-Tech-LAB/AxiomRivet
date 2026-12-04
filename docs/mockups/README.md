@@ -15,6 +15,10 @@ passage in it is fabricated.
   validated reply then shows in the sheet's reply column. On a phone the viewer is a full-screen
   sheet.
 - Light theme by default; dark only from Settings.
+- Documents are named by their title; the code follows in small monospace type, never alone
+  (maintainer, 2026-12-04). A project can hold hundreds of documents, so choosing one goes through a
+  search field (title or code) and groups by type that fold open, each showing how many it holds;
+  long lists (Livrables) are searchable and grouped by type.
 
 ## Document lifecycle (maintainer, 2026-12-04)
 
