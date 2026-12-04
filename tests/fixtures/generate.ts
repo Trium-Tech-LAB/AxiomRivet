@@ -22,6 +22,7 @@ import { genBaseline } from "./baseline.ts";
 import { genCalcNotes } from "./calc-notes.ts";
 import { genChains } from "./chains.ts";
 import { genDrawing } from "./drawing.ts";
+import { genEnglish } from "./english.ts";
 import { CCTP_QUANTIFIED_DOCX } from "./requirements.ts";
 import {
   ANNOTATED_PDF,
@@ -578,4 +579,5 @@ await genChains(write, { newPdf, normalizeZip });
 await genDrawing(write, { newPdf });
 await genBaseline(write, { normalizeZip, fixedDate: FIXED_DATE });
 await genCalcNotes(write, { newPdf, normalizeZip, fixedDate: FIXED_DATE });
+await genEnglish(write, { newPdf, normalizeZip });
 console.log(`fixtures written to ${OUT_DIR}`);

@@ -59,3 +59,10 @@ Ground truth: `NOTE_PDF`, `NOTE_XLSX`, `NOTE_DOCX` and `NOTE_DWG` in `calc-notes
 - `note-calcul-be.xlsx`: an external note. Sheet "Hypothèses": label, value and unit in three cells, a percentage given by the number format (`0%`), a count without unit. Sheet "Bilan débits": a header with units, a merged header (`D3:E3`) over a second header line, formulas with stored results (one with a float tail, rounded to 12 decimals), a formula without stored result (`D7`) and a `#DIV/0!` (`E7`), both listed. Sheet "Calcul" is hidden; sheet "Classement" holds a fan class.
 - `note-calcul-be.docx`: numbered headings, a table whose header gives the units, a sentence with two values, a table whose units are in a row under its header, and a table where a cell merged down (`ZD 1`) shifts the next row's cells.
 - `plan-cvc.dwg`: 256 bytes, the signature `AC1032` then zeros; refused as a drawing.
+
+## Pieces in English (R16)
+
+Ground truth: `DATASHEET_PDF` and `TECHNICAL_NOTE_DOCX` in `english.ts`. An invented manufacturer and building.
+
+- `datasheet-ahu-en.pdf`: one page, a datasheet of an air handling unit in English, numbered sections 1 to 3 (description, performance, filtration).
+- `technical-note-smoke-en.docx`: a technical note in English, numbered paragraphs 1 to 3 on car park smoke extraction.

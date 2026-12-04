@@ -61,6 +61,8 @@ services:
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
+      # An invitation link copied by a project administrator opens the account within an hour.
+      GOTRUE_MAILER_OTP_EXP: "3600"
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
