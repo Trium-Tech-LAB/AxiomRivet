@@ -26,6 +26,8 @@ export const pieceSchema = z
     dpgf: z
       .object({
         sheet: z.string().min(1).max(31),
+        // The row of the column titles; the first non-empty row when not given.
+        headerRow: z.number().int().min(1).max(1_048_576).nullish(),
         mapping: z.object({
           designation: z.string().regex(/^[A-Z]{1,3}$/),
           unit: z
@@ -39,6 +41,8 @@ export const pieceSchema = z
         }),
       })
       .nullish(),
+    // Bulk intake: an earlier index, kept out of the baseline and superseded by this document.
+    supersededBy: z.uuid().nullish(),
   })
   .refine((p) => (p.kind === "other") === Boolean(p.kindLabel))
   .refine((p) => !p.dpgf || p.kind === "dpgf");
@@ -74,7 +78,12 @@ async function readPiece(bytes: Uint8Array, piece: z.output<typeof pieceSchema>)
     return { fragments: [] as FragmentDraft[], reconciliation: null };
   }
   if (piece.dpgf) {
-    const reading = await parseDpgf(bytes, piece.dpgf.sheet, piece.dpgf.mapping as DpgfMapping);
+    const reading = await parseDpgf(
+      bytes,
+      piece.dpgf.sheet,
+      piece.dpgf.mapping as DpgfMapping,
+      piece.dpgf.headerRow,
+    );
     return { fragments: reading.fragments, reconciliation: reading };
   }
   return { fragments: await splitSpecification(bytes), reconciliation: null };
@@ -140,6 +149,7 @@ export async function importSpecificationFile(
     p_work_package_ids: piece.workPackageIds,
     p_source_entry_count: read.reconciliation?.sourceEntries,
     p_skipped_entries: read.reconciliation?.skipped,
+    p_superseded_by: piece.supersededBy ?? undefined,
   });
   // Linking a work package needs the administrator or change manager role.
   if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };

@@ -113,7 +113,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   );
   const ids = (kind: Enums["result_kind"]) =>
     items.filter((i) => i.result_kind === kind).map((i) => i.result_id);
-  const [verdicts, statuses, checks, assessments, requirements, rows] = await Promise.all([
+  const [verdicts, statuses, checks, assessments, requirements, rows, intakes] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
       .select("item_id, verdict")
@@ -135,6 +135,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .select("id, text, passage, comparator, threshold, unit")
       .in("id", ids("requirement_version")),
     auditReport(db, audit.id),
+    db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
   ]);
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
@@ -153,6 +154,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   const check = byId(must(checks));
   const assessment = byId(must(assessments));
   const requirement = byId(must(requirements));
+  const intake = byId(must(intakes));
   const object = byId(must(objects));
   const comment = byId(must(comments));
 
@@ -166,6 +168,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
         const c = check.get(i.result_id);
         const a = assessment.get(i.result_id);
         const r = requirement.get(i.result_id);
+        const f = intake.get(i.result_id);
         return {
           id: i.id,
           order: i.drawn_order,
@@ -201,6 +204,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
                 unit: r.unit,
               }
             : null,
+          classification: f ? { file: f.path, kind: f.kind, kindLabel: f.kind_label } : null,
         };
       }),
     },

@@ -10,6 +10,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
+import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, QUANTITY_KINDS } from "./requirements/values";
 
@@ -43,6 +44,18 @@ export type CandidateFragment = {
   sheet?: string | null;
   rowNumber?: number | null;
 };
+
+/**
+ * R8 bulk intake: the kind of one contract file the rules left open, with what else the model reads
+ * in it. "unknown" when it cannot tell; "other" is never proposed, it needs a person's label.
+ */
+export const pieceClassificationSchema = z.object({
+  kind: z.enum([...PIECE_KINDS.filter((k) => k !== "other"), "unknown"]),
+  work_package: z.string().max(50),
+  index: z.string().max(10),
+  date: z.string().max(10),
+});
+export type PieceClassification = z.infer<typeof pieceClassificationSchema>;
 
 /** Tokens one call consumed, as the provider reports them. */
 export type TokenUsage = { inputTokens: number; outputTokens: number };
@@ -96,9 +109,16 @@ const MAX_TOKENS = 16000;
 const PING_MAX_TOKENS = 16;
 const PING_PROMPT = "Reply with OK.";
 
-/** A model client of the adapter: both tasks, and the minimal call of the settings screen (R1a). */
+/** What the bulk intake needs from a model (R8). */
+export interface ClassificationModel {
+  readonly model: string;
+  classifyPiece(prompt: Prompt): Promise<PieceClassification & { usage?: TokenUsage }>;
+}
+
+/** A model client of the adapter: every task, and the minimal call of the settings screen (R1a). */
 export type ModelClient = AssessmentModel &
-  RequirementModel & {
+  RequirementModel &
+  ClassificationModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -135,6 +155,10 @@ export class AnthropicModel implements ModelClient {
 
   async proposeRequirement(prompt: Prompt): Promise<RequirementAnswer> {
     return this.call(prompt, requirementProposalSchema);
+  }
+
+  async classifyPiece(prompt: Prompt) {
+    return this.call(prompt, pieceClassificationSchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -185,7 +209,7 @@ export class AnthropicModel implements ModelClient {
  * evaluation run without a provider; its answers measure the pipeline, not a model.
  */
 export class SimulatedModel implements ModelClient {
-  readonly model = "simulated";
+  readonly model: string = "simulated";
 
   async ping(): Promise<void> {}
 
@@ -194,6 +218,11 @@ export class SimulatedModel implements ModelClient {
     fragment: CandidateFragment,
   ): Promise<RequirementAnswer> {
     return simulatedRequirement(fragment.text);
+  }
+
+  /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
+  async classifyPiece(): Promise<PieceClassification> {
+    return { kind: "unknown", work_package: "", index: "", date: "" };
   }
 
   async assess(_prompt: Prompt, candidates: CandidateFragment[]): Promise<LlmAssessment> {
@@ -253,6 +282,11 @@ export class MeteredModel implements ModelClient {
   ): Promise<RequirementAnswer> {
     await this.before();
     return this.inner.proposeRequirement(...args);
+  }
+
+  async classifyPiece(...args: Parameters<ModelClient["classifyPiece"]>) {
+    await this.before();
+    return this.inner.classifyPiece(...args);
   }
 
   async ping(): Promise<void> {
@@ -362,6 +396,14 @@ export class OpenAiCompatibleModel implements ModelClient {
       prompt,
       requirementProposalSchema,
       schemaInstruction(requirementProposalSchema),
+    );
+  }
+
+  async classifyPiece(prompt: Prompt) {
+    return this.call(
+      prompt,
+      pieceClassificationSchema,
+      schemaInstruction(pieceClassificationSchema),
     );
   }
 

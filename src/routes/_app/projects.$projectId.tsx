@@ -10,6 +10,7 @@ import { useT } from "@/i18n";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
 import { listWorkPackages } from "@/lib/contract/contract";
+import { getIntake } from "@/lib/intake/intake";
 import { getProject } from "@/lib/projects";
 import { getReplyTemplate } from "@/lib/reply-sheet/functions";
 import { listSpecifications } from "@/lib/specification/import";
@@ -18,7 +19,7 @@ import { getWorkflow } from "@/lib/workflow/workflow";
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, specifications, commentSources, chains, workPackages, replyTemplate] =
+    const [project, specifications, commentSources, chains, workPackages, replyTemplate, intake] =
       await Promise.all([
         getProject({ data }),
         listSpecifications({ data }),
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
         listChains({ data }),
         listWorkPackages({ data }),
         getReplyTemplate({ data }),
+        getIntake({ data }),
       ]);
     const workflow = await getWorkflow({ data });
     return {
@@ -35,6 +37,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       chains,
       workPackages,
       replyTemplate,
+      intake,
       workflow,
     };
   },
@@ -43,8 +46,16 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
 
 function ProjectPage() {
   const t = useT();
-  const { project, specifications, commentSources, chains, workPackages, replyTemplate, workflow } =
-    Route.useLoaderData();
+  const {
+    project,
+    specifications,
+    commentSources,
+    chains,
+    workPackages,
+    replyTemplate,
+    intake,
+    workflow,
+  } = Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -112,6 +123,7 @@ function ProjectPage() {
         projectId={project.id}
         specifications={specifications}
         workPackages={workPackages}
+        intake={intake}
       />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ReplySheetPanel
