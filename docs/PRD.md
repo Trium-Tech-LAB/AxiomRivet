@@ -19,11 +19,16 @@ The domain is French construction practice. Use the English term in code and doc
 
 | English term (identifier) | French term | Meaning |
 |---|---|---|
-| specification (`specification`) | CCTP | Technical specification of a work package, part of the contract |
+| specification (`specification`) | CCTP | Technical specification of a work package: one piece of the contract baseline, not the whole of it |
 | review sheet (`review_sheet`) | tableau de visa | Spreadsheet of the client's comments on submitted documents |
 | review cycle | cycle de visa | One round of submission, comments and replies |
 | BCF topic (`bcf`) | sujet BCF | An issue raised on a BIM model, exchanged as a BCF archive |
 | work package | lot | Contractual subdivision of the works |
+| contract baseline (`contract_baseline`) | base marché | The signed set of pieces the works were contracted on; its composition differs on every project (v3, proposed) |
+| contract piece (`contract_piece`) | pièce du marché | One document of the contract baseline: CCTP, CCAP, DPGF, drawings, schedule, or any other piece the contract lists (v3, proposed) |
+| change order (`change_order`) | fiche modificative (FM) | A later document that amends the contract baseline once accepted (v3, proposed) |
+| interface (`interface_item`) | interface entre lots | Something one work package needs from, or delivers to, another (v3, proposed) |
+| steering | pilotage | Following remarks, deadlines, change orders and interfaces per work package (v3, proposed) |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
 | assessment (`assessment`) | qualification | The two axes, citations and proposed reply for one comment |
@@ -173,3 +178,98 @@ If the thresholds are not met after step 9 of the plan: stop or change angle, do
 - **Languages**: only French source documents are handled in v0. Supporting documents in another
   language means a per-project full-text configuration and a second evaluation; not before the
   stop criterion.
+
+## v3 — contract baseline and project steering (proposed, not approved)
+
+On 2026-12-04 the maintainer corrected two assumptions of this document. This section records the
+correction and the requirements it leads to; [PLAN-v3.md](PLAN-v3.md) outlines the steps. Nothing
+here is built until the maintainer approves v3 and `CLAUDE.md` names it.
+
+### The two corrections
+
+1. **The contract reference is the contract baseline, not the CCTP.** The baseline is the set of
+   pieces the works were signed on. Its composition differs on every project: a CCTP, a CCAP, a
+   DPGF, drawings, a schedule, technical notes, any mix of them, sometimes no CCTP at all. Change
+   orders arrive afterwards and amend it once accepted.
+2. **The tool is also a steering aid.** Beyond proposing replies, it helps follow the work:
+   the status of each remark and its deadline, indicators per work package, alerts, and the
+   interfaces between work packages.
+
+### What this changes in the sections above
+
+| Section | v0 statement | v3 reading |
+|---|---|---|
+| Problem, Journey step 1 | "find the applicable requirement in the technical specification", "import the specification" | Find it in the contract baseline as amended by accepted change orders; import every piece of it |
+| Inputs | One specification per work package, PDF or `.docx` | Any text-bearing piece of the baseline, each with its kind; a DPGF as a spreadsheet |
+| Assessment, `contract_status` | Judged against the specification | Judged against the baseline in force, each citation naming its piece and, if any, its change order |
+| Out of scope, "no impact analysis" | Nothing tracked after the reply | Out-of-scope flags are followed up to a change order or a decision; still no cost estimate |
+| Minimal data model | `document` typed `specification` | Pieces carry a kind and work packages; change orders are their own entity |
+| Model prompts, home screen | "the CCTP of the work package" | "the contract documents", the piece kind shown in each citation |
+
+The code matches the v0 reading: a project may already hold several documents typed
+`specification` and search spans all of them (the v0 measurement already runs on a set of
+several contract documents, [MEASUREMENT-v0.md](MEASUREMENT-v0.md)), but nothing records
+which piece a document is, which work package it belongs to, when it was signed, or what amended
+it.
+
+### Requirements
+
+**Contract baseline**
+
+- A project has work packages (code, name). Pieces, remarks, deliverables, change orders and
+  interfaces belong to one or several of them; a piece common to all (a CCAP) belongs to none.
+- A piece has a kind from a short list (`cctp`, `ccap`, `dpgf`, `drawing`, `schedule`,
+  `technical_note`, `meeting_minutes`, `other` with a label), a signature or reference date, and
+  belongs to the baseline or not. No kind is required: a project without a CCTP works.
+- Text-bearing pieces are split into fragments and citable as the CCTP is today. A DPGF is
+  imported row by row (designation, unit, quantity, mapped by the user); its prices are not read.
+  Drawings of the baseline are listed, not read (`CLAUDE.md`).
+- When the contract states an order of precedence between pieces, a human records it, with its
+  citation. The tool shows it beside citations of two pieces that differ; it never decides which
+  piece prevails.
+
+**Change orders**
+
+- A change order is imported as a piece of kind `change_order`, with its number, work packages
+  and a status recorded by humans as inserted rows: `draft`, `submitted`, `accepted`, `refused`,
+  `withdrawn`. Only an accepted change order, with its effective date, amends the baseline.
+- The baseline "in force at a date" is the baseline plus the change orders accepted with an
+  effective date on or before it. Citations name the piece and the change order they rely on.
+- A requirement amended by a change order gets a new version whose cause is the change order and
+  whose citation is in the change order; the checks that used the earlier version turn
+  `to_revalidate` (step 25 of v2). A reading correction and a contractual amendment stay
+  distinguishable.
+- A remark flagged `potentially_out_of_scope` can be linked by a human to the change order it led
+  to. Steering lists the flags with no change order, with one pending, accepted or refused.
+
+**Steering**
+
+- Per remark: work package, assignee (a project member), due date (from a mapped column of the
+  review sheet, or a reply delay per review return entered by a human), and a follow-up status
+  recorded by a human as inserted rows (`open`, `answered`, `closed`, `reopened`), shown beside
+  the tool's signals of v1 (`raised_again`, `replied`...). The tool never sets a status.
+- Per work package: deterministic counts, each opening the list it counts (rule of step 26 of
+  v2): open remarks, overdue, due soon, raised again, out-of-scope flags without change order,
+  change orders by status, checks to revalidate, interfaces open and overdue.
+- Alerts: a list in the application, computed when read, each alert opening its item. No e-mail
+  or push in v3.
+- No score, no percentage of anything called compliance, no aggregate verdict (invariant 1).
+
+**Interfaces between work packages**
+
+- An interface register: subject, the work packages on each side, who provides what, location
+  or object, due date, human-recorded status (`to_agree`, `agreed`, `done`, `disputed`), linked
+  remarks and change orders, and citations into the pieces of each side.
+- The model may propose interface items from fragments that mention another work package, one
+  bounded call per fragment, citation checked, a human validates each one (pattern of step 20 of
+  v2).
+- From validated items only, the tool flags an item no piece assigns to a work package, or one
+  that pieces of two work packages both assign, citing both sides.
+
+### Users and open questions
+
+v3 adds the person who follows the works (project manager, works supervisor) and management
+reading indicators, on the roles of step 24 of v2. Open questions for the maintainer, in
+[PLAN-v3.md](PLAN-v3.md): whose side the steering serves (one contractor's work packages, or the
+project manager coordinating all of them), whether change orders carry amounts, where deadlines
+come from, which indicators come first.
