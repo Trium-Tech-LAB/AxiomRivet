@@ -33,7 +33,7 @@ root_ca="$AXR_DATA/caddy/caddy/pki/authorities/local/root.crt"
 curl_site() {
 	local tls=()
 	[ "$AXR_TLS" = internal ] && tls=(--cacert "$root_ca")
-	[ "$AXR_HTTPS_BIND" = 127.0.0.1 ] && tls+=(--resolve "$AXR_SITE_NAME:$AXR_HTTPS_PORT:127.0.0.1")
+	[ "$AXR_HTTPS_BIND" != 0.0.0.0 ] && tls+=(--resolve "$AXR_SITE_NAME:$AXR_HTTPS_PORT:$AXR_HTTPS_BIND")
 	curl -sS --max-time 10 "${tls[@]}" "$@"
 }
 loopback_only() {

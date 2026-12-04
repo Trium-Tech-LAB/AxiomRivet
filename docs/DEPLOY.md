@@ -286,6 +286,22 @@ Then set `AXR_PUBLIC_URL=https://axiomrivet.example.org` in `axiomrivet.conf` an
 This is a change to the existing proxy, so it is the operator's to make; the deployment never
 edits it. The firewall needs no change if 443 is already open.
 
+**Operator choice, if that proxy runs in a container** (not on the host network): it cannot
+reach `127.0.0.1:8443`, which is the host's loopback, not its own. The default stays unchanged;
+an operator who wants this binds the deployment's proxy to the address of that container's
+Docker bridge as well, and lets only that bridge in:
+
+```bash
+docker network inspect <network of the proxy> -f '{{(index .IPAM.Config 0).Gateway}}'   # e.g. 172.18.0.1
+# axiomrivet.conf: AXR_HTTPS_BIND=172.18.0.1, then sudo axr up
+sudo ufw allow in on <bridge interface, e.g. br-1a2b3c4d5e6f> to 172.18.0.1 port 8443 proto tcp
+```
+
+The existing proxy then forwards to `https://172.18.0.1:8443` with the same Host and TLS settings
+as above. Every container on that bridge can then reach the port too, and `sudo axr selftest`
+reports the port as bound to `AXR_HTTPS_BIND` rather than loopback only; the SSH tunnel then
+needs `ssh -L 8443:172.18.0.1:8443`.
+
 **Nothing owns 443.** Let the deployment's proxy serve the domain itself: in `axiomrivet.conf`,
 set `AXR_HTTPS_BIND=0.0.0.0`, `AXR_HTTPS_PORT=443`, `AXR_SITE_NAME=axiomrivet.example.org`,
 `AXR_TLS=` an e-mail address for Let's Encrypt, `AXR_PUBLIC_URL=https://axiomrivet.example.org`,
