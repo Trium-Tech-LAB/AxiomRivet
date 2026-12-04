@@ -63,7 +63,9 @@ with the maintainer's OK.
 
 ## Model spend
 
-Hard cap set by the maintainer: 20 EUR for real model calls during the build. Tests and benches
+Hard cap set by the maintainer: 5 EUR prepaid on OpenRouter for real model calls during the build
+(2026-12-04; the first provider refused applications other than coding agents). Development uses
+free models on fabricated data only. Tests and benches
 use the simulated model unless a step needs real calls; every real run is logged here with its
 call count.
 
