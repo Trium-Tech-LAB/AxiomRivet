@@ -28,6 +28,7 @@ passage in it is fabricated.
 | Assistant + viewer, its own screen: one citation per statement, differing sources shown, "non trouvé" | R43 |
 | Bureau d'études: to do, orders, questions; scoped access behind "?" | R11 to R14 |
 | Pilotage: work packages, change orders, interfaces | R35 to R41 |
+| Palette et logo: palettes A and B side by side, logo variants (mockup only) | n/a |
 | Paramètres: theme, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
 | Nouveau projet: four short steps | R32 |
 
@@ -38,6 +39,16 @@ the statement on every such screen and must be amended before the build follows 
 
 Chart colours (to do, in progress, validated) pass the colour-vision and contrast checks of the
 palette validator in both themes.
+
+Brand colours (maintainer, 2026-12-04): night blue `#111827`, sky blue `#38BDF8`, slate white
+`#F1F5F9`, with the maintainer's logo. Sky blue is never used for text: it fills buttons with
+night-blue text (8.3:1), and links use the darker `#0369A1` (5.9:1 on white). The mockup offers two
+light palettes, chosen on its "Palette et logo" screen (`#palettes`, mockup only, not an app
+setting): A, brand (slate background, sky buttons), and B, pastel (pastel surfaces and tiles,
+night-blue text, one saturated `#0369A1` accent with white text). Every text pair is at least
+4.5:1 in both; chart colours are the same in both. The dark theme is night blue in both. On light
+backgrounds the logo's slate-white "A" disappears, so the light variant draws it in night blue; a
+night-blue tile behind the original logo is the alternative. Choices pending with the maintainer.
 
 Every result carries the feedback button (faux, manqué, pas clair) and every screen the
 "Un problème ?" button. No banned verdict word appears; the smoke control tab never shows a result
