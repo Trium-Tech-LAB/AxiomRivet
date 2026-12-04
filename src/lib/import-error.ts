@@ -9,7 +9,9 @@ export type ImportErrorCode =
   | "bcfVersion"
   | "invalidBcf"
   | "unsafeArchive"
-  | "archiveTooLarge";
+  | "archiveTooLarge"
+  | "archiveTooDeep"
+  | "dropTooLarge";
 
 /** Caps on what a zip (BCF, .xlsx, .docx) may declare it expands to; the archive is untrusted. */
 export const ZIP_LIMITS = {

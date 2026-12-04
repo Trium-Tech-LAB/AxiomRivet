@@ -9,6 +9,7 @@ import { useT } from "@/i18n";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
 import { listWorkPackages } from "@/lib/contract/contract";
+import { getIntake } from "@/lib/intake/intake";
 import { getProject } from "@/lib/projects";
 import { listSpecifications } from "@/lib/specification/import";
 import { getWorkflow } from "@/lib/workflow/workflow";
@@ -16,22 +17,24 @@ import { getWorkflow } from "@/lib/workflow/workflow";
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, specifications, commentSources, chains, workPackages] = await Promise.all([
-      getProject({ data }),
-      listSpecifications({ data }),
-      listCommentSources({ data }),
-      listChains({ data }),
-      listWorkPackages({ data }),
-    ]);
+    const [project, specifications, commentSources, chains, workPackages, intake] =
+      await Promise.all([
+        getProject({ data }),
+        listSpecifications({ data }),
+        listCommentSources({ data }),
+        listChains({ data }),
+        listWorkPackages({ data }),
+        getIntake({ data }),
+      ]);
     const workflow = await getWorkflow({ data });
-    return { project, specifications, commentSources, chains, workPackages, workflow };
+    return { project, specifications, commentSources, chains, workPackages, intake, workflow };
   },
   component: ProjectPage,
 });
 
 function ProjectPage() {
   const t = useT();
-  const { project, specifications, commentSources, chains, workPackages, workflow } =
+  const { project, specifications, commentSources, chains, workPackages, intake, workflow } =
     Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
@@ -100,6 +103,7 @@ function ProjectPage() {
         projectId={project.id}
         specifications={specifications}
         workPackages={workPackages}
+        intake={intake}
       />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ChainsPanel projectId={project.id} chains={chains} />

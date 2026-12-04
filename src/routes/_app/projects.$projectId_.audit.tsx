@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { PieceKind } from "@/components/project/piece";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -316,6 +317,12 @@ function ItemCard({ item }: { item: Item }) {
             <q>{item.requirement.passage}</q>
           </dd>
         </dl>
+      )}
+      {item.classification && (
+        <p>
+          <span className="font-medium">{item.classification.file} · </span>
+          <PieceKind kind={item.classification.kind} label={item.classification.kindLabel} />
+        </p>
       )}
       {indicative && (
         <p className="text-xs text-muted-foreground" data-testid="audit-indicative">

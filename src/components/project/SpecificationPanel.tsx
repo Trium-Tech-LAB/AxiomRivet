@@ -9,15 +9,17 @@ import { previewReviewSheet } from "@/lib/comments/import";
 import type { SkippedEntry } from "@/lib/comments/types";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 import { type PieceKind as Kind, PIECE_KINDS } from "@/lib/contract/kinds";
+import type { getIntake } from "@/lib/intake/intake";
 import { importSpecification, type listSpecifications } from "@/lib/specification/import";
 import { AnchorLabel } from "./CommentsPanel";
+import { IntakePanel } from "./IntakePanel";
 import { FragmentLocation, PieceKind } from "./piece";
 
 type Specifications = Awaited<ReturnType<typeof listSpecifications>>;
 type Outcome = Awaited<ReturnType<typeof importSpecification>>;
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-const COLUMNS = {
+export const COLUMNS = {
   designation: /d[ée]signation|libell[ée]/i,
   unit: /^unit[ée]?$|^u$/i,
   quantity: /quantit[ée]|qt[ée]/i,
@@ -28,10 +30,12 @@ export function SpecificationPanel({
   projectId,
   specifications,
   workPackages,
+  intake,
 }: {
   projectId: string;
   specifications: Specifications;
   workPackages: { id: string; code: string }[];
+  intake: Awaited<ReturnType<typeof getIntake>>;
 }) {
   const t = useT();
   const router = useRouter();
@@ -84,6 +88,7 @@ export function SpecificationPanel({
       <h2 id="specification-title" className="text-lg font-semibold">
         {t("specification.title")}
       </h2>
+      <IntakePanel projectId={projectId} intake={intake} workPackages={workPackages} />
       <form
         className="flex flex-col gap-4"
         onSubmit={async (event) => {

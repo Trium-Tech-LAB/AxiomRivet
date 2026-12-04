@@ -1,0 +1,115 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { PIECE_KINDS } from "../contract/kinds";
+import type { Database } from "../database.types";
+import {
+  importSpecificationFile,
+  pieceSchema,
+  type UploadErrorCode,
+} from "../specification/import.server";
+import { INTAKE_TTL_HOURS } from "./stage.server";
+
+type Client = SupabaseClient<Database>;
+
+/** What a person confirmed for one staged file, as corrected on the screen. */
+export const confirmSchema = z.object({
+  projectId: z.uuid(),
+  effectiveOn: z.iso.date().nullish(),
+  items: z
+    .array(
+      z
+        .object({
+          id: z.uuid(),
+          kind: z.enum(PIECE_KINDS),
+          kindLabel: z.string().trim().min(1).max(200).nullish(),
+          workPackageIds: z.array(z.uuid()).max(50).default([]),
+          supersededBy: z.uuid().nullish(),
+          dpgf: pieceSchema.shape.dpgf,
+        })
+        .refine((i) => (i.kind === "other") === Boolean(i.kindLabel)),
+    )
+    .min(1)
+    .max(300),
+});
+export type ConfirmInput = z.input<typeof confirmSchema>;
+
+export type ConfirmOutcome = {
+  id: string;
+  ok: boolean;
+  duplicate?: boolean;
+  error?: UploadErrorCode | "expired";
+};
+
+/**
+ * Imports the confirmed files through the per-piece import, the in-force indices first, then the
+ * earlier indices out of the baseline. Each file is its own transaction: a refused file is
+ * reported and stays staged, the others are imported.
+ */
+export async function confirmIntake(
+  supabase: Client,
+  input: ConfirmInput,
+): Promise<ConfirmOutcome[]> {
+  const { projectId, effectiveOn, items } = confirmSchema.parse(input);
+  const rows = await supabase
+    .from("intake_file")
+    .select("id, project_id, file_name, sha256, created_at")
+    .eq("project_id", projectId)
+    .in(
+      "id",
+      items.flatMap((i) => [i.id, ...(i.supersededBy ? [i.supersededBy] : [])]),
+    );
+  if (rows.error) throw new Error(rows.error.message);
+  const rowOf = new Map((rows.data ?? []).map((r) => [r.id, r]));
+  const fresh = Date.now() - INTAKE_TTL_HOURS * 3600_000;
+  const documentOf = new Map<string, string>();
+
+  const ordered = [...items].sort(
+    (a, b) => Number(Boolean(a.supersededBy)) - Number(Boolean(b.supersededBy)),
+  );
+  const outcomes: ConfirmOutcome[] = [];
+  for (const item of ordered) {
+    const row = rowOf.get(item.id);
+    if (!row || Date.parse(row.created_at) < fresh) {
+      outcomes.push({ id: item.id, ok: false, error: "expired" });
+      continue;
+    }
+    const stored = await supabase.storage.from("documents").download(`${projectId}/${row.sha256}`);
+    if (stored.error) {
+      outcomes.push({ id: item.id, ok: false, error: "expired" });
+      continue;
+    }
+    // The later index, imported now or earlier; without it this file enters the baseline.
+    let supersededBy: string | undefined;
+    const later = item.supersededBy ? rowOf.get(item.supersededBy) : undefined;
+    if (later) {
+      supersededBy = documentOf.get(later.id);
+      if (!supersededBy) {
+        const existing = await supabase
+          .from("document")
+          .select("id")
+          .eq("project_id", projectId)
+          .eq("sha256", later.sha256)
+          .maybeSingle();
+        supersededBy = existing.data?.id;
+      }
+    }
+    const result = await importSpecificationFile(
+      supabase,
+      projectId,
+      { name: row.file_name, type: "", bytes: new Uint8Array(await stored.data.arrayBuffer()) },
+      {
+        kind: item.kind,
+        kindLabel: item.kind === "other" ? item.kindLabel : null,
+        effectiveOn,
+        workPackageIds: item.workPackageIds,
+        dpgf: item.kind === "dpgf" ? item.dpgf : null,
+        supersededBy,
+      },
+    );
+    if (result.ok) {
+      documentOf.set(item.id, result.documentId);
+      outcomes.push({ id: item.id, ok: true, duplicate: result.duplicate });
+    } else outcomes.push({ id: item.id, ok: false, error: result.error });
+  }
+  return outcomes;
+}
