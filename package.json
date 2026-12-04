@@ -74,6 +74,9 @@
     "ignoredBuiltDependencies": [
       "onnxruntime-node",
       "protobufjs"
-    ]
+    ],
+    "overrides": {
+      "unzipper": "0.12.3"
+    }
   }
 }

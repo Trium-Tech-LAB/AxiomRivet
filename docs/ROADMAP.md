@@ -278,8 +278,8 @@ rule, with the limits of the check stated on every fire safety screen.
 maintainer's own server; the repository stays private until "Publication".
 **Features**: invitation and password reset by e-mail through the operator's server; a guided
 first project and plain site wording on every screen; installation in one command with a
-fabricated HVAC demonstration project and a status page; the end-to-end demonstration and
-MEASUREMENT-v3.
+fabricated HVAC demonstration project and a status page; the "research preview" label on every
+screen (R33); the end-to-end demonstration and MEASUREMENT-v3.
 **Human gates**: the operator's SMTP server. The user test of R32 may run on 1.0 as soon as
 two or three site users are available; it gates publication, not 1.0.
 **User gain**: the maintainer's team uses a complete HVAC and smoke control tool every day;
@@ -328,7 +328,10 @@ checks, with his explicit OK.
 preview" appears in the README, in the application on every screen (a banner or footer, from
 the catalogs, in every locale) and in the release notes. It adds to the "not validated,
 indicative result" labels and the fire safety statements, never replaces them, and changes no
-gate: the user test and every invariant still apply.
+gate: the user test and every invariant still apply. The label in the application is built
+by R33, in 1.0, and shown from then on: publication changes nothing in the application.
+**Done when** (R33): every screen, the sign-in screen included, shows "research preview" from
+the catalogs in both languages, and no layout hides it (E2E).
 **User gain**: any organisation can install the tool, read its measured limits, and
 contribute.
 

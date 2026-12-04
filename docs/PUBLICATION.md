@@ -18,9 +18,9 @@ recorded, never from what is expected.
 | Steps R1 to R48 built and their "Done when" shown | ROADMAP.md, releases up to 1.2 | In progress: [BUILD-STATUS.md](BUILD-STATUS.md) |
 | M0, measurement on a real closed project | ROADMAP.md, R5 | **Waived** by the maintainer on 2026-12-04, for the build and for publication: not a condition any more. The README and the release notes state that the time saved has not been measured on a real project, and give no figure for it |
 | User test of R32 on real cycles | ROADMAP.md, R32 | Not done |
-| Licence report current, every flagged licence resolved | ROADMAP.md, R4 | One package open (section 4) |
+| Licence report current, every flagged licence resolved | ROADMAP.md, R4 | Resolved on `main`: 0 unresolved (section 4); to regenerate on the day |
 | Publishable check passing on every commit of the cleaned history, deny-list included | ROADMAP.md, R4 gate | Not run. The deny-list `corpus/.denylist` had not been created on the maintainer's machine as of 2026-12-04; without it, the real-term check is skipped, so it is written first |
-| "Research preview" in the README, in the application on every screen (from the catalogs, every locale) and in the release notes | ROADMAP.md, "Publication" | README: done. Application: not built (no step names it; a footer string in `src/i18n/` and one layout change). Release notes: template in section 5 |
+| "Research preview" in the README, in the application on every screen (from the catalogs, every locale) and in the release notes | ROADMAP.md, "Publication" | README: done. Application: built by R33, in 1.0 (ROADMAP.md, "Publication"). Release notes: template in section 5 |
 | Cleaned history in a new public repository | ROADMAP.md, "Publication" | Procedure in section 3 |
 
 ## 2. What is never published
@@ -79,17 +79,15 @@ and never against this repository's remote.
 - Regenerate the report on the day: `node scripts/licence-report.ts`, then commit
   `docs/LICENCES.md`. It exits with an error while a flagged licence has no recorded
   resolution.
-- **Open: `buffers` 0.1.1.** Its package states no licence, and its tarball holds no licence
-  file (checked 2026-12-04), so no licence is granted. It comes through
-  `exceljs` 4.4.0 → `unzipper` 0.10 → `binary` 0.3 → `buffers`. `unzipper` 0.11 and later no
-  longer depend on `binary`, and the latest prerelease of `exceljs` already requires
-  `unzipper` 0.11. Proposed remedy, to build and test as a code change: a `pnpm` override that
-  resolves `exceljs`'s `unzipper` to 0.11, then the whole test suite, the spreadsheet import and
-  export tests first.
+- **Resolved: `buffers` 0.1.1.** Its package states no licence and its tarball holds no licence
+  file (checked 2026-12-04), so no licence was granted. It came through
+  `exceljs` 4.4.0 → `unzipper` 0.10 → `binary` 0.3 → `buffers`. `package.json` now pins
+  `unzipper` to 0.12.3, which no longer depends on `binary`; keep that pin until `exceljs`
+  requires such a version itself, and check on the day that `buffers` is absent from
+  `pnpm-lock.yaml`.
 - **Redistribution.** The repository redistributes no dependency today: they are installed by the
   package manager, which several resolutions of `docs/LICENCES.md` rely on. Ready images or a
-  bundled build (R33) would redistribute them. Before such a release ships: `buffers` resolved;
-  the notices of the bundled MIT, BSD, ISC and Apache-2.0 packages, the OFL text of the font
+  bundled build (R33) would redistribute them. Before such a release ships: the notices of the bundled MIT, BSD, ISC and Apache-2.0 packages, the OFL text of the font
   and the LGPL-3.0 terms of the prebuilt `libvips` shipped with the image.
 - Code copied or generated from another project is listed in
   [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).

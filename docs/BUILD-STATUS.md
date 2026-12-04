@@ -13,7 +13,7 @@ with the maintainer's OK.
 | R1a | Model provider settings | built | Added by the maintainer, 2026-12-04. Any OpenAI-compatible API; key encrypted server-side, never sent to the browser |
 | R2 | Second factor (TOTP) | built | TOTP mandatory, aal2 enforced in the database. Not yet demonstrated on the server |
 | R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
-| R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (one package states no licence, open). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
+| R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (the package without a licence removed by pinning unzipper 0.12.3). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | not built | Waived by the maintainer, 2026-12-04, for the build and for publication; the time saved stays unmeasured and is stated so |
 | R5a | Validation status and feedback | built | Expert review handled |
 | R5b | Sampled audit | built | Expert review handled; sizes and guideline in evals/AUDIT.md |
