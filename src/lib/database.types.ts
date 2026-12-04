@@ -683,6 +683,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reply_sheet_template": {
+                  Row: {
+                    "author_name": string | null,"columns": NonNullable<Json>,"created_at": string,"created_by": string,"id": string,"project_id": string,"seq": number,"unvalidated": Database["public"]['Enums']["unvalidated_reply"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_name"?: string | null,"columns": NonNullable<Json>,"created_at"?: string,"created_by"?: string,"id"?: string,"project_id": string,"seq"?: never,"unvalidated": Database["public"]['Enums']["unvalidated_reply"]
+                  }
+                  Update: {
+                    "author_name"?: string | null,"columns"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string,"id"?: string,"project_id"?: string,"seq"?: never,"unvalidated"?: Database["public"]['Enums']["unvalidated_reply"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reply_sheet_template_project_id_fkey"
+      columns: ["project_id"]
+      isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"project_member": {
                   Row: {
                     "granted_at": string,"granted_by": string | null,"project_id": string,"role": Database["public"]['Enums']["project_role"],"user_id": string
@@ -1782,6 +1802,12 @@ isOneToOne: false
               "agreed": number,"drawn": number,"missed": number,"population": number,"reviewed": number,"revised": number,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number,"wrong": number
             }[]
                            },
+"reply_columns_valid":
+{ Args: { "p_columns": NonNullable<Json> }; Returns: boolean
+                           },
+"save_reply_sheet_template":
+{ Args: { "p_author_name": string,"p_columns": NonNullable<Json>,"p_project_id": string,"p_unvalidated": Database["public"]['Enums']["unvalidated_reply"] }; Returns: string
+                           },
 "save_model_settings":
 { Args: { "p_base_url": string,"p_default_model": string,"p_key_action"?: string,"p_key_ciphertext"?: string,"p_key_fingerprint"?: string,"p_monthly_call_cap"?: number,"p_task_models"?: Json }; Returns: string
                            },
@@ -1819,7 +1845,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","audit_stratum": "finding"|"no_gap"|"not_found"|"other","audit_verdict": "agreed"|"wrong"|"missed","baseline_origin": "human"|"migration","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","feedback_category": "wrong"|"missed"|"unclear","fragment_phase": "contract"|"change_order"|"execution"|"review"|"site_meeting","grant_action": "grant"|"revoke","link_decision": "confirmed"|"rejected","model_task": "default"|"assistant"|"datasheet_comparison","ocr_zone_origin": "callout"|"rectangle","piece_kind": "cctp"|"ccap"|"dpgf"|"drawing"|"schedule"|"technical_note"|"meeting_minutes"|"change_order"|"document_list"|"other","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power"|"sound_level","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","result_kind": "check_result"|"assessment"|"requirement_version","subject_kind": "rule"|"feature","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","trade": "hvac"|"smoke_control"|"electrical_power"|"low_current"|"sprinkler"|"piping"|"other","triage_decision": "confirmed"|"rejected"|"duplicate","validation_status": "not_validated"|"validated"|"withdrawn","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned"
+            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","audit_stratum": "finding"|"no_gap"|"not_found"|"other","audit_verdict": "agreed"|"wrong"|"missed","baseline_origin": "human"|"migration","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","feedback_category": "wrong"|"missed"|"unclear","fragment_phase": "contract"|"change_order"|"execution"|"review"|"site_meeting","grant_action": "grant"|"revoke","link_decision": "confirmed"|"rejected","model_task": "default"|"assistant"|"datasheet_comparison","ocr_zone_origin": "callout"|"rectangle","piece_kind": "cctp"|"ccap"|"dpgf"|"drawing"|"schedule"|"technical_note"|"meeting_minutes"|"change_order"|"document_list"|"other","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power"|"sound_level","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","result_kind": "check_result"|"assessment"|"requirement_version","subject_kind": "rule"|"feature","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","trade": "hvac"|"smoke_control"|"electrical_power"|"low_current"|"sprinkler"|"piping"|"other","triage_decision": "confirmed"|"rejected"|"duplicate","validation_status": "not_validated"|"validated"|"withdrawn","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned","unvalidated_reply": "empty"|"marked"
           }
           CompositeTypes: {
             "dashboard_item": {
@@ -1937,7 +1963,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"assurance_level": ["calculation", "formal_proof"],"audit_stratum": ["finding", "no_gap", "not_found", "other"],"audit_verdict": ["agreed", "wrong", "missed"],"baseline_origin": ["human", "migration"],"check_rule": ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold"],"check_state": ["satisfied", "violated", "not_verifiable", "not_checked", "not_applicable"],"comparator": ["le", "lt", "ge", "gt"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"feedback_category": ["wrong", "missed", "unclear"],"fragment_phase": ["contract", "change_order", "execution", "review", "site_meeting"],"grant_action": ["grant", "revoke"],"link_decision": ["confirmed", "rejected"],"model_task": ["default", "assistant", "datasheet_comparison"],"ocr_zone_origin": ["callout", "rectangle"],"piece_kind": ["cctp", "ccap", "dpgf", "drawing", "schedule", "technical_note", "meeting_minutes", "change_order", "document_list", "other"],"project_role": ["change_manager", "producer", "checker", "approver", "compliance_officer", "management", "administrator"],"quantity_kind": ["length", "area", "volume_flow", "velocity", "pressure", "power", "sound_level"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"requirement_status": ["proposed", "validated", "rejected"],"result_kind": ["check_result", "assessment", "requirement_version"],"subject_kind": ["rule", "feature"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"],"trade": ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler", "piping", "other"],"triage_decision": ["confirmed", "rejected", "duplicate"],"validation_status": ["not_validated", "validated", "withdrawn"],"value_source": ["passage", "drawing_zone", "manual"],"workflow_stage": ["checking", "approval", "approved", "returned"]
+            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"assurance_level": ["calculation", "formal_proof"],"audit_stratum": ["finding", "no_gap", "not_found", "other"],"audit_verdict": ["agreed", "wrong", "missed"],"baseline_origin": ["human", "migration"],"check_rule": ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold"],"check_state": ["satisfied", "violated", "not_verifiable", "not_checked", "not_applicable"],"comparator": ["le", "lt", "ge", "gt"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"feedback_category": ["wrong", "missed", "unclear"],"fragment_phase": ["contract", "change_order", "execution", "review", "site_meeting"],"grant_action": ["grant", "revoke"],"link_decision": ["confirmed", "rejected"],"model_task": ["default", "assistant", "datasheet_comparison"],"ocr_zone_origin": ["callout", "rectangle"],"piece_kind": ["cctp", "ccap", "dpgf", "drawing", "schedule", "technical_note", "meeting_minutes", "change_order", "document_list", "other"],"project_role": ["change_manager", "producer", "checker", "approver", "compliance_officer", "management", "administrator"],"quantity_kind": ["length", "area", "volume_flow", "velocity", "pressure", "power", "sound_level"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"requirement_status": ["proposed", "validated", "rejected"],"result_kind": ["check_result", "assessment", "requirement_version"],"subject_kind": ["rule", "feature"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"],"trade": ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler", "piping", "other"],"triage_decision": ["confirmed", "rejected", "duplicate"],"validation_status": ["not_validated", "validated", "withdrawn"],"value_source": ["passage", "drawing_zone", "manual"],"workflow_stage": ["checking", "approval", "approved", "returned"],"unvalidated_reply": ["empty", "marked"]
           }
         }
 } as const
