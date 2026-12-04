@@ -2103,6 +2103,11 @@ isOneToOne: false
               "article": string,"id": string,"page": number,"piece_kind": Database["public"]['Enums']["piece_kind"],"quoted": boolean,"rank": number,"row_number": number,"section_path": (string)[],"sheet": string,"text": string
             }[]
                            },
+"search_project_fragments":
+{ Args: { "p_effective_on"?: string,"p_limit"?: number,"p_phase"?: Database["public"]['Enums']["fragment_phase"],"p_piece_kind"?: Database["public"]['Enums']["piece_kind"],"p_project_id": string,"p_query": string,"p_work_package_id"?: string }; Returns: {
+              "article": string,"document_id": string,"effective_on": string,"file_name": string,"id": string,"page": number,"phase": Database["public"]['Enums']["fragment_phase"],"piece_index": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"piece_kind_label": string,"rank": number,"row_number": number,"sheet": string,"text": string,"work_package_ids": (string)[]
+            }[]
+                           },
 "send_feedback":
 { Args: { "p_category": Database["public"]['Enums']["feedback_category"],"p_comment"?: string,"p_subject_id": string,"p_subject_kind": Database["public"]['Enums']["result_kind"] }; Returns: string
                            },

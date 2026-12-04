@@ -24,6 +24,7 @@ import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/
 import { Route as AppProjectsProjectIdRegisterRouteImport } from './routes/_app/projects.$projectId_.register'
 import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_app/projects.$projectId_.requirements'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
+import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -108,6 +109,12 @@ const AppProjectsProjectIdReviewRoute =
     path: '/projects/$projectId/review',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSearchRoute =
+  AppProjectsProjectIdSearchRouteImport.update({
+    id: '/projects/$projectId_/search',
+    path: '/projects/$projectId/search',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
+  '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -140,6 +148,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
+  '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -158,6 +167,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/register': typeof AppProjectsProjectIdRegisterRoute
   '/_app/projects/$projectId_/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
+  '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
+    | '/projects/$projectId/search'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
+    | '/projects/$projectId/search'
   id:
     | '__root__'
     | '/'
@@ -209,6 +221,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/register'
     | '/_app/projects/$projectId_/requirements'
     | '/_app/projects/$projectId_/review'
+    | '/_app/projects/$projectId_/search'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -324,6 +337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdReviewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/search': {
+      id: '/_app/projects/$projectId_/search'
+      path: '/projects/$projectId/search'
+      fullPath: '/projects/$projectId/search'
+      preLoaderRoute: typeof AppProjectsProjectIdSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -340,6 +360,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdRegisterRoute: typeof AppProjectsProjectIdRegisterRoute
   AppProjectsProjectIdRequirementsRoute: typeof AppProjectsProjectIdRequirementsRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
+  AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -355,6 +376,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRegisterRoute: AppProjectsProjectIdRegisterRoute,
   AppProjectsProjectIdRequirementsRoute: AppProjectsProjectIdRequirementsRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
+  AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
