@@ -9,15 +9,15 @@ with the maintainer's OK.
 | R | Step | State | Notes |
 |---|---|---|---|
 | — | Missing "Done when" criteria | done | Added to ROADMAP.md for R13, R20, R23, R24, R27, R28, R30, R32, R41 |
-| R1 | Deployment on a shared server | to do | |
-| R1a | Model provider settings | to do | Added by the maintainer, 2026-12-04 |
-| R2 | Second factor (TOTP) | to do | |
+| R1 | Deployment on a shared server | in progress | deploy/ built and reviewed; first deployment on the shared server under way (loopback ports, SSH tunnel until a domain is given; public TLS needs a domain) |
+| R1a | Model provider settings | built | Added by the maintainer, 2026-12-04. Any OpenAI-compatible API; key encrypted server-side, never sent to the browser |
+| R2 | Second factor (TOTP) | in progress | Waiting for the maintainer's OK to restart the local Supabase stack (Auth reads TOTP settings at startup) |
 | R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
 | R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (one package states no licence, open). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | to do | Gate, human: before publication |
-| R5a | Validation status and feedback | to do | |
-| R5b | Sampled audit | to do | |
-| R6 | Schema with trades | to do | |
+| R5a | Validation status and feedback | built | Expert review handled |
+| R5b | Sampled audit | built | Expert review handled; sizes and guideline in evals/AUDIT.md |
+| R6 | Schema with trades | in progress | Expert design done |
 | R7 | Replies in the project manager's sheet | to do | |
 | R8 | Contract baseline import | to do | |
 | R8a | Source viewer | to do | Added by the maintainer, 2026-12-04 |
@@ -55,7 +55,7 @@ with the maintainer's OK.
 | R40 | Calibration of durations | to do | |
 | R41 | Steering view and alerts | to do | |
 | R42 | Daily digest | to do | |
-| R43 | Assistant | to do | Input: model budget (20 EUR cap) |
+| R43 | Assistant | to do | Input: model budget (5 EUR cap) |
 | R44 | Coordination view | to do | |
 | R45 | DOE index | to do | |
 | R46 | My deadlines | to do | |
