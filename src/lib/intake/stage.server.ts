@@ -165,6 +165,11 @@ export async function stageIntakeFiles(
   projectId: string,
   dropped: { path: string; bytes: Uint8Array }[],
 ): Promise<StageResult> {
+  // Only the project's owner may import a piece (document and storage policies): anyone else is
+  // refused before a byte is unpacked or a model is called.
+  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+  if (owner.error) throw new Error(owner.error.message);
+  if (!owner.data) return { ok: false, error: "forbidden" };
   const files: { path: string; bytes: Uint8Array; error: string | null }[] = [];
   let total = 0;
   try {

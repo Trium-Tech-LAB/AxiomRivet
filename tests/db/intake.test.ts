@@ -9,7 +9,7 @@ import { INTAKE_LIMITS } from "@/lib/intake/archive";
 import { planIntake } from "@/lib/intake/classify";
 import { confirmIntake } from "@/lib/intake/confirm.server";
 import { purgeExpiredIntake, stageIntakeFiles } from "@/lib/intake/stage.server";
-import { type PieceClassification, SimulatedModel } from "@/lib/llm";
+import { MeteredModel, type PieceClassification, SimulatedModel } from "@/lib/llm";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
 import { declareSizes } from "../fixtures/zip";
@@ -316,7 +316,7 @@ describe("bulk intake", () => {
     expect(await stagedRows(db, projectId)).toEqual([]);
   });
 
-  it("reads staged files for members only, stages for the baseline roles only", async () => {
+  it("reads staged files for members only, stages for the owner only", async () => {
     const owner = await newUser();
     const stranger = await newUser();
     const { projectId } = await newProject(owner.db);
@@ -336,6 +336,40 @@ describe("bulk intake", () => {
       .update({ kind: "cctp" })
       .eq("id", row?.id as string);
     expect(update.error).not.toBeNull();
+  });
+
+  it("refuses a change manager who does not own the project before reading or asking the model", async () => {
+    const owner = await newUser();
+    const manager = await newUser();
+    const { projectId } = await newProject(owner.db);
+    const email = (await manager.db.auth.getUser()).data.user?.email as string;
+    const granted = await owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: email,
+      p_role: "change_manager",
+    });
+    expect(granted.error).toBeNull();
+    let calls = 0;
+    const model = new MeteredModel(new SimulatedModel(), async () => {
+      calls++;
+    });
+    expect(
+      await stageIntakeFiles(manager.db, model, projectId, [
+        { path: "divers.docx", bytes: await docx(["Remise des clefs (fictive)."]) },
+      ]),
+    ).toEqual({ ok: false, error: "forbidden" });
+    expect(calls).toBe(0);
+    expect(await stagedRows(owner.db, projectId)).toEqual([]);
+    // The database agrees: staging needs the ownership the import needs.
+    const direct = await manager.db.rpc("stage_intake", {
+      p_project_id: projectId,
+      p_batch_id: crypto.randomUUID(),
+      p_files: [
+        { ordinal: 0, path: "a.pdf", file_name: "a.pdf", sha256: "0".repeat(64), byte_size: 1 },
+      ],
+    });
+    expect(direct.error?.code).toBe("42501");
+    expect(await stagedRows(owner.db, projectId)).toEqual([]);
   });
 
   it("records a model proposal as a not validated result open to feedback and audit", async () => {
