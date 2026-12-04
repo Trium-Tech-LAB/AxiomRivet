@@ -132,7 +132,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .in("id", ids("assessment")),
     db
       .from("requirement_version")
-      .select("id, text, passage, comparator, threshold, unit")
+      .select("id, fragment_id, text, passage, comparator, threshold, unit")
       .in("id", ids("requirement_version")),
     auditReport(db, audit.id),
     db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
@@ -199,12 +199,15 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
             ? {
                 text: r.text,
                 passage: r.passage,
+                fragmentId: r.fragment_id,
                 comparator: r.comparator,
                 threshold: r.threshold,
                 unit: r.unit,
               }
             : null,
-          classification: f ? { file: f.path, kind: f.kind, kindLabel: f.kind_label } : null,
+          classification: f
+            ? { id: f.id, file: f.path, kind: f.kind, kindLabel: f.kind_label }
+            : null,
         };
       }),
     },

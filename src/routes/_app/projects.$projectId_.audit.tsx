@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { PieceKind } from "@/components/project/piece";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -313,15 +314,24 @@ function ItemCard({ item }: { item: Item }) {
             </>
           )}
           <dt className="text-muted-foreground">{t("sampledAudit.passage")}</dt>
-          <dd>
+          <dd className="flex items-start gap-2">
             <q>{item.requirement.passage}</q>
+            {item.requirement.fragmentId && (
+              <SourceButton
+                source={{
+                  fragmentId: item.requirement.fragmentId,
+                  passage: item.requirement.passage,
+                }}
+              />
+            )}
           </dd>
         </dl>
       )}
       {item.classification && (
         <p>
           <span className="font-medium">{item.classification.file} · </span>
-          <PieceKind kind={item.classification.kind} label={item.classification.kindLabel} />
+          <PieceKind kind={item.classification.kind} label={item.classification.kindLabel} />{" "}
+          <SourceButton source={{ intakeFileId: item.classification.id }} />
         </p>
       )}
       {indicative && (

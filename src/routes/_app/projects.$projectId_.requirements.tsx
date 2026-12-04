@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -298,7 +299,12 @@ function RequirementsPage() {
                 value={draft.text}
                 onChange={(e) => setDraft({ ...draft, text: e.target.value })}
               />
-              <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
+                <SourceButton
+                  source={{ fragmentId: selected.fragmentId, passage: selected.passage }}
+                />
+              </div>
               <Textarea
                 id="req-passage"
                 value={draft.passage}

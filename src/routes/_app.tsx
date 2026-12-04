@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { BugButton } from "@/components/feedback/BugButton";
+import { SourceProvider } from "@/components/source/SourceViewer";
 import { getCurrentUser } from "@/lib/auth";
 
 export const Route = createFileRoute("/_app")({
@@ -11,11 +12,13 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-/** Every signed-in screen, with its bug button. */
+/** Every signed-in screen, with its bug button and the source viewer beside it. */
 function AppLayout() {
   return (
     <>
-      <Outlet />
+      <SourceProvider>
+        <Outlet />
+      </SourceProvider>
       <BugButton />
     </>
   );

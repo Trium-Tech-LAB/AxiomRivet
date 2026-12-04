@@ -262,6 +262,21 @@ export const fr: Messages = {
       undetermined: "Indéterminé",
     },
   },
+  source: {
+    title: "Source",
+    open: "Ouvrir la source",
+    close: "Fermer",
+    resize: "Largeur de la source",
+    previousPage: "Page précédente",
+    nextPage: "Page suivante",
+    page: "Page",
+    zoomIn: "Agrandir",
+    zoomOut: "Réduire",
+    find: "Rechercher",
+    previousMatch: "Occurrence précédente",
+    nextMatch: "Occurrence suivante",
+    unavailable: "Source indisponible.",
+  },
   review: {
     drawing: {
       caption:
