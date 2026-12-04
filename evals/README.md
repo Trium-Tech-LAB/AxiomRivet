@@ -238,6 +238,7 @@ refuses any Supabase URL that is not `127.0.0.1`, `localhost` or `::1`.
 ```bash
 pnpm measure <project id> [--rows current|legacy|<run id>]               # report, 0 LLM call
 pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]   # run, then report
+pnpm measure <project id> --search-compare                                # step 28, 0 LLM call
 ```
 
 - **Row sets.** `current`: the LLM rows of `current_assessment`. `legacy`: the untagged LLM rows
@@ -289,6 +290,34 @@ Figures (n is the number of comments with a row in the set; "run 1" is the first
 | `stable_and_determined` | comments whose rows all give the same value other than `undetermined`: per axis, on at least one axis, on both / comments with all their rows |
 | `legacy_on_sample` | the first untagged LLM row of the comments of the set, when there is one: the four count figures (determined on one axis, on both, citing, citation on a pinned page) and `same axes as run 1: k/K` |
 
+### Full text against hybrid (`--search-compare`, step 28)
+
+A report of its own (no `--rows`, no `--repeat`), designed by the `expert` review of step 28 and
+frozen before any run on real documents: RRF k 60, 8 full-text and 8 vector hits, cap 8, exact
+vector search, the pinned model and its prefixes. For every comment of the project, as its owner,
+both searches run with the query of the assessment (comment, pinned text, and the stored drawing
+words; no drawing is read, `drawing_context_stored` counts the stored readings). It exits 2,
+printing no figure, when the model or Qdrant is unavailable, when the index does not hold exactly
+the project's fragments, or when any hybrid search falls back: full text is never measured twice.
+
+| Line | Content |
+|---|---|
+| `candidates_containing_pinned_page` | per arm, in-scope comments with a candidate on a pinned page / in-scope comments, Wilson 95 %; `undefined (...)` with nothing in scope |
+| `paired` | both, full_text_only (b), hybrid_only (c), neither; exact one-sided McNemar p = P(X >= c), X ~ Bin(b + c, 1/2) |
+| `without_top_document` | b and c once the annotated document with the most hybrid-only hits is set aside |
+| `quote_at_least_20_chars`, `quote_shorter` | the four cells per stratum of pinned-text length |
+| `first_pinned_rank_among_both` | among comments both arms find, hybrid ranks the first pinned candidate better, equal, worse |
+| `decision` | `hybrid passes` when p <= 0.025 and c > b without the top document; else `does not pass`; `undefined` with nothing in scope |
+| `overlap (not evidence of quality)` | over all comments: identical candidate lists, mean shared candidates, comments with at least one candidate per arm (a vector arm always has neighbours, so it removes the no-candidate short cut and adds model calls) |
+| `vector_repeat_identical` | the hybrid search run twice gives the same list |
+| `truncated_by_model` | queries and fragments longer than the model's 512 tokens |
+
+The decision is per project, never pooled: hybrid becomes the default only if at least one project
+passes and no project has b > c. A project with nothing in scope contributes no evidence. The
+query holds the pinned text, which comes from the target page: lexical search plays at home, so a
+null result means no gain on this proxy, not that vectors are useless. Tuning on the real corpus
+is excluded: the first frozen run decides.
+
 A "model call" is a row without `noCandidate`: assessing a comment with no candidate fragment makes
 no call and records no duration.
 
@@ -298,6 +327,7 @@ no call and records no duration.
 scoring), `lib/run.ts` (database pipeline), `lib/scripted.ts` (scripted model and its pinned
 expectation), `lib/agreement.ts` (run-to-run stability), `lib/report.ts`, `lib/norm.ts`,
 `lib/wilson.ts`; `measure.ts` (real-project measurement), `lib/measure.ts` (collection and figures),
+`lib/search-compare.ts` (step 28 comparison),
 `lib/owner-session.ts`.
 Tests: `tests/unit/eval-score.test.ts`, `tests/unit/agreement.test.ts`, `tests/db/eval.test.ts`,
 `tests/db/pipeline-eval.test.ts`, `tests/db/measure.test.ts`, `tests/unit/measure.test.ts`; hand-computed expected values in `tests/fixtures/expected.ts`.

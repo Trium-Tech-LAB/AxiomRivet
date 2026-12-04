@@ -15,6 +15,7 @@ import {
   findCandidates,
 } from "../src/lib/assessment/assess.server.ts";
 import { type AssessmentModel, getAssessmentModel, NoProviderError } from "../src/lib/llm.ts";
+import type { IndexDeps } from "../src/lib/search/index.server.ts";
 import type { Db } from "../tests/db/helpers.ts";
 import type { AxisAgreement } from "./lib/agreement.ts";
 import {
@@ -31,6 +32,7 @@ import {
 import { formatGate, ocrGate } from "./lib/ocr-gate.ts";
 import { assertLocalStack, MeasureInputError, ownerSession } from "./lib/owner-session.ts";
 import type { Rate } from "./lib/score.ts";
+import { type Cells, type CompareFigures, searchCompare } from "./lib/search-compare.ts";
 import { wilson } from "./lib/wilson.ts";
 
 const IN_FLIGHT = 4;
@@ -50,6 +52,8 @@ export interface Deps {
   /** The model of a run; by default the configured one. */
   model?: () => AssessmentModel;
   env?: NodeJS.ProcessEnv;
+  /** Qdrant and the embedding model of --search-compare; by default the local ones. */
+  index?: IndexDeps;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -185,6 +189,7 @@ function parse(argv: string[]) {
         seed: { type: "string" },
         "max-calls": { type: "string" },
         "ocr-gate": { type: "boolean" },
+        "search-compare": { type: "boolean" },
       },
     });
   } catch (error) {
@@ -204,8 +209,15 @@ function parse(argv: string[]) {
   const seed = integer("seed", text("seed"), Number.MIN_SAFE_INTEGER);
   const maxCalls = integer("max-calls", text("max-calls"), 0);
   const ocrGate = values["ocr-gate"] === true;
-  if (ocrGate && (repeat !== undefined || values.rows !== undefined))
-    throw new MeasureInputError("--ocr-gate is a report of its own: no --rows, no --repeat");
+  const searchCompare = values["search-compare"] === true;
+  if (ocrGate && searchCompare)
+    throw new MeasureInputError("--ocr-gate and --search-compare are separate reports");
+  for (const [flag, on] of [
+    ["--ocr-gate", ocrGate],
+    ["--search-compare", searchCompare],
+  ] as const)
+    if (on && (repeat !== undefined || values.rows !== undefined))
+      throw new MeasureInputError(`${flag} is a report of its own: no --rows, no --repeat`);
   if (repeat === undefined) {
     if (sample !== undefined || seed !== undefined || maxCalls !== undefined)
       throw new MeasureInputError("--sample, --seed and --max-calls need --repeat");
@@ -213,7 +225,45 @@ function parse(argv: string[]) {
     throw new MeasureInputError("--rows cannot be used with --repeat");
   if (sample !== undefined && seed === undefined)
     throw new MeasureInputError("--sample needs --seed");
-  return { projectId, rows: text("rows") ?? "current", repeat, sample, seed, maxCalls, ocrGate };
+  return {
+    projectId,
+    rows: text("rows") ?? "current",
+    repeat,
+    sample,
+    seed,
+    maxCalls,
+    ocrGate,
+    searchCompare,
+  };
+}
+
+const cellsLine = (c: Cells) =>
+  `both ${c.a}, full_text_only ${c.b}, hybrid_only ${c.c}, neither ${c.d}`;
+
+/** The report of --search-compare: counts and ratios only. */
+export function formatCompare(f: CompareFigures): string[] {
+  const hits = (k: number) => ratio({ k, n: f.inScope });
+  const undefinedReason = `undefined (${f.paired.k} of ${f.paired.n} annotated documents paired, ${f.excludedNoPage + f.excludedUnpairedDocument} comments excluded)`;
+  const o = f.overlap;
+  return [
+    `search_compare: in scope ${f.inScope}, excluded_no_page ${f.excludedNoPage}, excluded_unpaired_document ${f.excludedUnpairedDocument}`,
+    `config: ${f.config}`,
+    `index: points ${f.points}, fragments ${f.fragments}`,
+    f.inScope === 0
+      ? `candidates_containing_pinned_page: ${undefinedReason}`
+      : `candidates_containing_pinned_page: full_text ${hits(f.cells.a + f.cells.b)} | hybrid ${hits(f.cells.a + f.cells.c)}`,
+    `paired: ${cellsLine(f.cells)} | exact one-sided p ${f.p === null ? "undefined" : f.p.toFixed(4)}`,
+    `without_top_document: full_text_only ${f.withoutTop.b}, hybrid_only ${f.withoutTop.c}`,
+    `quote_at_least_20_chars: ${cellsLine(f.long)}`,
+    `quote_shorter: ${cellsLine(f.short)}`,
+    `first_pinned_rank_among_both: hybrid better ${f.firstRank.better}, equal ${f.firstRank.equal}, worse ${f.firstRank.worse}`,
+    `decision: ${f.decision === "undefined" ? `undefined (no in-scope comment)` : f.decision === "passes" ? "hybrid passes" : "hybrid does not pass"}`,
+    `overlap (not evidence of quality): identical ${o.identical}/${o.comments}, mean shared ${o.meanShared.toFixed(2)} of 8, with candidate full_text ${o.withCandidateFullText}/${o.comments}, hybrid ${o.withCandidateHybrid}/${o.comments}`,
+    `drawing_context_stored: ${f.drawingContext.stored}/${f.drawingContext.eligible}`,
+    `vector_repeat_identical: ${f.repeatIdentical}/${o.comments}`,
+    `truncated_by_model: ${f.truncated ? `queries ${f.truncated.queries}/${o.comments}, passages ${f.truncated.passages}/${f.fragments}` : "not counted"}`,
+    "calls: none made (search only)",
+  ];
 }
 
 /** A message that can only hold what the tool wrote itself: never a database or model message. */
@@ -346,6 +396,12 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     if (args.ocrGate) {
       // No model call: the drawings are rendered and read on this machine.
       for (const line of formatGate(await ocrGate(db, args.projectId))) io.out(line);
+      return 0;
+    }
+    if (args.searchCompare) {
+      // No model call: both searches run on this machine, the vector one on the local index.
+      for (const line of formatCompare(await searchCompare(db, args.projectId, deps.index)))
+        io.out(line);
       return 0;
     }
     if (args.repeat !== undefined) return await runMode(db, args, deps, io, env);

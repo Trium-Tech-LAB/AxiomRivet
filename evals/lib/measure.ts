@@ -84,6 +84,22 @@ export interface CommentFacts {
   pdf: boolean;
   quote: string;
 }
+/** What the measure knows of a comment's anchor: page and pinned text of a PDF remark. */
+export function commentFacts(
+  comments: readonly { id: string; document_id: string; anchor: unknown }[],
+): CommentFacts[] {
+  return comments.map((c) => {
+    const anchor = (c.anchor ?? {}) as { kind?: unknown; page?: unknown; quote?: unknown };
+    return {
+      id: c.id,
+      documentId: c.document_id,
+      pdf: anchor.kind === "pdf",
+      page: anchor.kind === "pdf" && Number.isInteger(anchor.page) ? (anchor.page as number) : null,
+      quote: typeof anchor.quote === "string" ? anchor.quote : "",
+    };
+  });
+}
+
 export interface FragmentFacts {
   id: string;
   documentId: string;
@@ -218,16 +234,7 @@ export async function collect(db: Db, projectId: string, rows: string): Promise<
   if (set.length === 0) throw new MeasureInputError("no row in this set for this project");
   const legacy = rows === "legacy" ? [] : (await fetchRows(db, projectId, "legacy")).map(toRow);
 
-  const facts: CommentFacts[] = comments.map((c) => {
-    const anchor = (c.anchor ?? {}) as { kind?: unknown; page?: unknown; quote?: unknown };
-    return {
-      id: c.id,
-      documentId: c.document_id,
-      pdf: anchor.kind === "pdf",
-      page: anchor.kind === "pdf" && Number.isInteger(anchor.page) ? (anchor.page as number) : null,
-      quote: typeof anchor.quote === "string" ? anchor.quote : "",
-    };
-  });
+  const facts = commentFacts(comments);
   const data: MeasureData = {
     projectId,
     rows,
