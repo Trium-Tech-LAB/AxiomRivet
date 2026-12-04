@@ -381,7 +381,7 @@ releases ship in this order, each after its own measurement.
 | **Phase 1** | **Core A: verification and the external design office** | | | |
 | R6 | Schema: work packages with their trade, piece kinds, effective dates | 40, trade added | — | a real project's practice described (pieces, codes) |
 | R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
-| R8 | Contract baseline import (every piece kind, DPGF) and wording | 42, first half | R6 | — |
+| R8 | Contract baseline import (every piece kind, DPGF, bulk intake with classification) and wording | 42, first half, extended | R6 | — |
 | R9 | Search screen | 42, second half | R8 | — |
 | R8a | Source viewer | new | R8 | — |
 | R10 | Document register: statuses, code mapping, remarks sorted into reply or rework, ranking criteria 1, 4 and 5 | 41, first half, extended | R6 | a real document list and review codes |
@@ -555,6 +555,28 @@ trade selects the dictionary (R23, R49, R57, R64, R71) that the register templat
 inventory hints and the rules offer. Bitemporal reading (D1) is stored as decided; screens
 offer the effective date X, and the recording date T is read only in the audit trail, to keep
 the screens usable by anyone (D9).
+
+### R8 — Contract baseline import, with bulk intake (42, first half, extended)
+
+Step 42's import, plus a bulk intake (maintainer, 2026-12-04): the user drops all the contract
+pieces at once (several files, a folder or a `.zip`), never one CCTP at a time. Each file is
+classified by piece kind (CCAP, CCTP, DPGF or BPU, drawing, schedule, technical note, annex,
+other), work package, index and date, from its file name, its title block and its first pages;
+rules first, the model only proposes what they leave open, within the budget. One screen lists
+every file with its proposal; a person confirms, corrects one by one or for a selection, and
+nothing enters the baseline before that. Two files with the same content are shown as duplicates
+and one is kept; two indices of the same piece are shown together, the latest proposed as the one
+in force and the other kept as superseded. A file that cannot be read or classified is listed as
+such and counted, never dropped. A `.zip` is unpacked on the server with limits on size, file
+count and path (no path outside its folder), and nothing in it is executed.
+
+**Done when** (added to step 42's): on a fabricated set of about fifteen pieces dropped as one
+`.zip`, every file appears on the confirmation screen with a proposed kind, the rules alone
+classify the files whose name or title block states their kind (test), a duplicate and two
+indices of one drawing are shown as such (test), an unreadable file and a file of unknown kind
+are listed and counted (test), nothing is in the baseline before confirmation (database test), and
+a `.zip` with a path escaping its folder or above the limits is refused (test); from the drop to
+the confirmed baseline takes at most three user actions for a set the rules fully classify (E2E).
 
 ### R8a — Source viewer (new, maintainer, 2026-12-04)
 
