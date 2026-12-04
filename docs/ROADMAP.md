@@ -612,6 +612,24 @@ at most two to three minutes of the user's time, and the mapping is set once per
 reused for every later return of that project. The model's proposals run after the import, in
 the background, and are not counted in those minutes; the screen says how many are pending.
 
+Lifecycle of a deliverable (maintainer, 2026-12-04, see `docs/mockups/README.md`): each index
+(A, B, C...) of a register entry goes through drafting (design office), verification of
+calculation and principle (our checker), approval (our approver, not the checker; step 24 of
+v2), deposit on the project manager's GED, visa (project manager), and the sort of its remarks
+(us). The GED stays outside the tool: a person marks the index deposited, with its date, and the
+visa is imported (step 41). The holder of an index and its step are derived from these inserted
+rows, never typed, and every list of deliverables shows them. The sort at intake above is that
+last step: `rework` remarks are the accepted ones, sent to the design office for the next index
+(through R12 once the design office has its own access; until then a person records the next
+index), and `reply_only` remarks get a written reply in the project manager's sheet (R7). A visa
+without remarks ends the cycle of the entry.
+
+**Done when** (lifecycle): on a fabricated entry taken through indices A and B, each step's holder
+and the deposit date are read from the recorded rows and match the expected sequence design
+office, us, us, project manager, us, design office, us (test); an index cannot be marked deposited
+before its approval, nor approved by its checker (database test); every deliverable list shows
+the index, its holder and its step, and filters by holder (E2E, both languages).
+
 **Done when** (added to step 41's): on fixtures, every remark of an imported return is
 `reply_only`, `rework` or `to_sort`, a proposal never sets an action without a person's
 confirmation (database test), and the ranking places the document with the most open `rework`
@@ -634,7 +652,10 @@ step 24 of v2, within its scope), and nothing else. The contractor reviews those
 the client reviews the contractor's: remarks with threads, replies and review codes, reusing
 the remark chains of v1 in the other direction. **Done when** the journey deposit → remarks →
 reply → new revision passes, and the design office cannot deposit outside its entries (database
-test).
+test). The remarks of the project manager accepted at the sort of R10 (`rework`) are sent to the
+design office as one package on the entry, which opens its next index; the design office sees
+those remarks and their citations, never the `reply_only` ones nor our internal comments
+(database test).
 
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
