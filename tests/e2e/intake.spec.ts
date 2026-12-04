@@ -6,6 +6,7 @@ import { zipSync } from "fflate";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
+import { passSecondFactor } from "./second-factor";
 
 // R8 bulk intake (Done when): from the drop to the confirmed baseline in at most three user
 // actions for a set the rules fully classify. Here: one drop of a .zip, one confirmation.
@@ -24,6 +25,7 @@ async function signUp(page: Page, locale: Locale) {
   await page.getByLabel(t("auth.email")).fill(`e2e-${randomUUID()}@example.test`);
   await page.getByLabel(t("auth.password")).fill(`pw-${randomUUID()}`);
   await page.getByRole("button", { name: t("auth.signUp") }).click();
+  await passSecondFactor(page, locale);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 }
 

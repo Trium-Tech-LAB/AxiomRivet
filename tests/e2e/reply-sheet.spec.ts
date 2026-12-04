@@ -5,6 +5,7 @@ import { translatePlural } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { buildTemplate, TEMPLATE } from "../fixtures/reply-sheet";
+import { passSecondFactor } from "./second-factor";
 
 const REPLY = "Le débit d'air neuf est porté à 1 200 m3/h.";
 const FILE = "visa-indA.xlsx";
@@ -20,6 +21,7 @@ async function start(page: Page, locale: "en" | "fr", c: Messages) {
   await page.getByLabel(c.auth.email).fill(`e2e-${randomUUID()}@example.test`);
   await page.getByLabel(c.auth.password).fill(`pw-${randomUUID()}`);
   await page.getByRole("button", { name: c.auth.signUp }).click();
+  await passSecondFactor(page, locale);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
   await page.getByLabel(c.projects.name).fill(`E2E ${randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: c.projects.create }).click();

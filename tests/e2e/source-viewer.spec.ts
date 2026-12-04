@@ -2,24 +2,21 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { type Locale, translate } from "../../src/i18n";
-import type { Database } from "../../src/lib/database.types";
 import { stageIntakeFiles } from "../../src/lib/intake/stage.server";
 import {
   importSpecificationFile,
   type PieceOptions,
 } from "../../src/lib/specification/import.server";
-import { supabasePublishableKey, supabaseUrl } from "../../src/lib/supabase-config";
+import { newUser } from "../db/helpers";
 import { CCAP_DOCX } from "../fixtures/baseline";
+import { passSecondFactor } from "./second-factor";
 
 // R8a (Done when): every citation and every check result of the existing screens opens the source
 // viewer at its place, in both languages. The project is seeded through the account's own client
 // (no model call), then every screen is driven in the browser.
-
-type Db = ReturnType<typeof createClient<Database>>;
 const VALUE = "4,6 m/s";
 const FLOW = "2000 m3/h";
 
@@ -52,11 +49,8 @@ async function fabricatedWorkbook() {
 }
 
 async function seed() {
-  const db: Db = createClient<Database>(supabaseUrl, supabasePublishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const credentials = { email: `e2e-${randomUUID()}@example.test`, password: `pw-${randomUUID()}` };
-  must(await db.auth.signUp(credentials));
+  const { db, email, password, secret } = await newUser();
+  const credentials = { email, password, secret };
   const projectId = must(
     await db
       .from("project")
@@ -194,7 +188,7 @@ async function seed() {
 async function signIn(
   page: Page,
   locale: Locale,
-  credentials: { email: string; password: string },
+  credentials: { email: string; password: string; secret: string },
 ) {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   await page.context().clearCookies();
@@ -206,6 +200,7 @@ async function signIn(
   await page.getByLabel(t("auth.email")).fill(credentials.email);
   await page.getByLabel(t("auth.password")).fill(credentials.password);
   await page.getByRole("button", { name: t("auth.signIn"), exact: true }).click();
+  await passSecondFactor(page, locale, credentials.secret);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 }
 

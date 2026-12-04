@@ -7,7 +7,7 @@ import { reportBug, sendFeedback } from "@/lib/feedback/feedback.server";
 import { requireUser } from "@/lib/supabase.server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
 import { ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, ownerSql, serviceClient } from "./helpers";
+import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 // The request's cookies, as TanStack Start would hand them to the server functions' requireUser.
 const { cookieJar } = vi.hoisted(() => ({ cookieJar: new Map<string, string>() }));
@@ -24,13 +24,7 @@ const CHECK_VIOLATION = "23514";
 
 type Account = { db: Db; userId: string; email: string };
 
-async function account(): Promise<Account> {
-  const email = `test-${randomUUID()}@example.test`;
-  const db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
+const account = newUser;
 
 const feedback = (
   db: Db,

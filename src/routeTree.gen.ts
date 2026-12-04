@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as SecondFactorRouteImport } from './routes/second-factor'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
+import { Route as AppSettingsAccountsRouteImport } from './routes/_app/settings.accounts'
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
@@ -40,6 +42,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SecondFactorRoute = SecondFactorRouteImport.update({
+  id: '/second-factor',
+  path: '/second-factor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -48,6 +55,11 @@ const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
 const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
   id: '/projects/$projectId',
   path: '/projects/$projectId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsAccountsRoute = AppSettingsAccountsRouteImport.update({
+  id: '/settings/accounts',
+  path: '/settings/accounts',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsModelRoute = AppSettingsModelRouteImport.update({
@@ -119,7 +131,9 @@ const AppProjectsProjectIdSearchRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/second-factor': typeof SecondFactorRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/settings/accounts': typeof AppSettingsAccountsRoute
   '/settings/model': typeof AppSettingsModelRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
@@ -136,7 +150,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/second-factor': typeof SecondFactorRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/settings/accounts': typeof AppSettingsAccountsRoute
   '/settings/model': typeof AppSettingsModelRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
@@ -155,7 +171,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/second-factor': typeof SecondFactorRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/_app/settings/accounts': typeof AppSettingsAccountsRoute
   '/_app/settings/model': typeof AppSettingsModelRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
@@ -174,7 +192,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/second-factor'
     | '/projects/$projectId'
+    | '/settings/accounts'
     | '/settings/model'
     | '/projects/'
     | '/projects/$projectId/audit'
@@ -191,7 +211,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/second-factor'
     | '/projects/$projectId'
+    | '/settings/accounts'
     | '/settings/model'
     | '/projects'
     | '/projects/$projectId/audit'
@@ -209,7 +231,9 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/login'
+    | '/second-factor'
     | '/_app/projects/$projectId'
+    | '/_app/settings/accounts'
     | '/_app/settings/model'
     | '/_app/projects/'
     | '/_app/projects/$projectId_/audit'
@@ -228,6 +252,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
+  SecondFactorRoute: typeof SecondFactorRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -253,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/second-factor': {
+      id: '/second-factor'
+      path: '/second-factor'
+      fullPath: '/second-factor'
+      preLoaderRoute: typeof SecondFactorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/projects/': {
       id: '/_app/projects/'
       path: '/projects'
@@ -265,6 +297,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AppProjectsProjectIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/accounts': {
+      id: '/_app/settings/accounts'
+      path: '/settings/accounts'
+      fullPath: '/settings/accounts'
+      preLoaderRoute: typeof AppSettingsAccountsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/model': {
@@ -349,6 +388,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
+  AppSettingsAccountsRoute: typeof AppSettingsAccountsRoute
   AppSettingsModelRoute: typeof AppSettingsModelRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
@@ -365,6 +405,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
+  AppSettingsAccountsRoute: AppSettingsAccountsRoute,
   AppSettingsModelRoute: AppSettingsModelRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
@@ -385,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
+  SecondFactorRoute: SecondFactorRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -10,17 +10,11 @@ import {
 } from "@/lib/sampled-audit/sampled-audit.server";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
 import { ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 type Account = { db: Db; userId: string; email: string };
 
-async function account(): Promise<Account> {
-  const email = `test-${randomUUID()}@example.test`;
-  const db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
+const account = newUser;
 
 // Fabricated labels and texts that must never reach the report.
 const PLANTED = "Planted miss ZX-9042";

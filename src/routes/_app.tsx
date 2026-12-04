@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Search,
   Settings,
+  UserCog,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo, Wordmark } from "@/components/brand/Logo";
@@ -31,6 +32,8 @@ export const Route = createFileRoute("/_app")({
   beforeLoad: async () => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
+    // The database refuses a session without its second factor; this only routes to it.
+    if (!user.aal2) throw redirect({ to: "/second-factor" });
     return { user };
   },
   loader: () => listProjects(),
@@ -174,6 +177,12 @@ function AppLayout() {
             <Link to="/settings/model" className={item}>
               <Settings aria-hidden />
               {t("nav.modelSettings")}
+            </Link>
+          )}
+          {deploymentAdmin && (
+            <Link to="/settings/accounts" className={item}>
+              <UserCog aria-hidden />
+              {t("nav.accounts")}
             </Link>
           )}
           <button type="button" className={item} onClick={() => void doSignOut()}>

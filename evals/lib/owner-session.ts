@@ -1,7 +1,11 @@
 // A session of the project's owner, minted without touching the owner's password, so that the
-// measurement reads and writes under row-level security like the application does.
+// measurement reads and writes under row-level security like the application does. The database
+// requires the second factor (R2): the session is raised to `aal2` with a code computed from the
+// owner's enrolled factor, read from the local database.
+import { z } from "zod";
 import { supabaseUrl } from "../../src/lib/supabase-config.ts";
-import { anonClient, type Db, serviceClient } from "../../tests/db/helpers.ts";
+import { anonClient, type Db, ownerSql, serviceClient } from "../../tests/db/helpers.ts";
+import { totp } from "../../tests/totp.ts";
 
 /** An input the measurement cannot work with: its message is printed as is. */
 export class MeasureInputError extends Error {}
@@ -34,5 +38,17 @@ export async function ownerSession(projectId: string): Promise<Db> {
   const session = await db.auth.verifyOtp({ token_hash: hash, type: "magiclink" });
   if (!session.data.session)
     throw new MeasureInputError("could not mint an owner session (not verified)");
+  const ownerId = z.uuid().parse(project.data.owner_id);
+  const [factorId, secret] = ownerSql(
+    `select id || ' ' || secret from auth.mfa_factors where user_id = '${ownerId}'
+     and factor_type = 'totp' and status = 'verified' order by created_at limit 1`,
+  ).split(" ");
+  if (!factorId || !secret)
+    throw new MeasureInputError(
+      "the project owner has no second factor: sign in once to enrol one",
+    );
+  const verified = await db.auth.mfa.challengeAndVerify({ factorId, code: totp(secret) });
+  if (verified.error)
+    throw new MeasureInputError("could not mint an owner session (second factor refused)");
   return db;
 }

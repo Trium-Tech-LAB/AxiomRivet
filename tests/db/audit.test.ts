@@ -1,17 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { readAuditRows, verifyAuditChain, verifyRows } from "@/lib/audit/verify.server";
 import { runCheck } from "@/lib/checks/run.server";
 import { ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, serviceClient } from "./helpers";
+import { newUser, serviceClient } from "./helpers";
 
-async function account() {
-  const email = `test-${randomUUID()}@example.test`;
-  const db: Db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
+const account = newUser;
 
 describe("audit trail", () => {
   it("is written by the database for every decision and verifies as a chain", async () => {

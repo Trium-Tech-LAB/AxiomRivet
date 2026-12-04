@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { translate } from "../../src/i18n";
+import { passSecondFactor } from "./second-factor";
 
 const DB_URL =
   process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -32,6 +33,7 @@ test("model settings: administrators only, save, test connection, back to the en
   await page.getByLabel(t("auth.email")).fill(email);
   await page.getByLabel(t("auth.password")).fill(`pw-${randomUUID()}`);
   await page.getByRole("button", { name: t("auth.signUp") }).click();
+  await passSecondFactor(page, "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 
   // Not an administrator: no link, and the screen refuses.

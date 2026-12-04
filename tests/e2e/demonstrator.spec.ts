@@ -5,6 +5,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { VISA_XLSX } from "../fixtures/expected";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { passSecondFactor } from "./second-factor";
 
 // Step 27 of docs/PLAN-v2.md: one scenario through the whole v2 chain, with three accounts.
 
@@ -28,10 +29,12 @@ const DASH = String.fromCharCode(0x2014);
 
 type Key = Parameters<typeof translate>[1];
 type Vars = Record<string, string | number>;
-type Credentials = { email: string; password: string };
+type Credentials = { email: string; password: string; totpSecret?: string };
 
 // Against a deployed server (E2E_BASE_URL, see playwright.config.ts), which refuses sign-up: three
-// accounts created by `axr user-add`, as a JSON array of { email, password } in E2E_ACCOUNTS.
+// accounts created by `axr user-add`, as a JSON array of { email, password, totpSecret } in
+// E2E_ACCOUNTS. totpSecret is the key the second-factor screen showed at enrolment; an account
+// not yet enrolled is enrolled by the run.
 const remote = process.env.E2E_BASE_URL !== undefined;
 const existing: Credentials[] | undefined = process.env.E2E_ACCOUNTS
   ? JSON.parse(process.env.E2E_ACCOUNTS)
@@ -56,6 +59,7 @@ async function signIn(page: Page, locale: Locale, credentials?: Credentials) {
   await page
     .getByRole("button", { name: t(credentials ? "auth.signIn" : "auth.signUp"), exact: true })
     .click();
+  await passSecondFactor(page, locale, credentials?.totpSecret);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
   return email;
 }

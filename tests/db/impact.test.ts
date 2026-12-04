@@ -1,16 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
 import { done, ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, serviceClient } from "./helpers";
+import { type Db, newUser, serviceClient } from "./helpers";
 
-async function account() {
-  const email = `test-${randomUUID()}@example.test`;
-  const db: Db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
+const account = newUser;
 
 const stateOf = async (db: Db, projectId: string, checkId: string, asOf?: string) => {
   const rows = ok(

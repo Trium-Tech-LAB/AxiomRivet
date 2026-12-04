@@ -1,20 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { anonClient, type Db, digest } from "./helpers";
+import { type Db, digest, newUser } from "./helpers";
 
 /** Today in Paris: the latest date a deposit may state, and never before its approval. */
 export const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(
   new Date(),
 );
-
-export type Account = { db: Db; userId: string; email: string };
-
-export async function account(): Promise<Account> {
-  const email = `test-${randomUUID()}@example.test`;
-  const db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
 
 export async function must<T>(
   query: PromiseLike<{ data: T; error: { message: string } | null }>,
@@ -27,10 +16,10 @@ export async function must<T>(
 /** A project of `owner` (administrator, change manager, producer), with a checker and an approver. */
 export async function registerTeam() {
   const [owner, checker, approver, outsider] = await Promise.all([
-    account(),
-    account(),
-    account(),
-    account(),
+    newUser(),
+    newUser(),
+    newUser(),
+    newUser(),
   ]);
   const project = await must(
     owner.db.from("project").insert({ name: "Register" }).select("id").single(),

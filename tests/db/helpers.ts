@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { serviceClient as serverServiceClient } from "@/lib/service.server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
+import { totp } from "../totp";
 
 export type Db = SupabaseClient<Database>;
 
@@ -13,15 +14,25 @@ export function anonClient(): Db {
   });
 }
 
-/** Signs up a fresh user on local Supabase (e-mail confirmation is off locally). */
-export async function newUser(): Promise<{ db: Db; userId: string }> {
+/**
+ * Signs up a fresh user on local Supabase (e-mail confirmation is off locally), enrols a TOTP
+ * factor and verifies it, so the session is at `aal2` like a signed-in user's.
+ */
+export async function newUser() {
   const db = anonClient();
-  const { data, error } = await db.auth.signUp({
-    email: `test-${randomUUID()}@example.test`,
-    password: `pw-${randomUUID()}`,
-  });
+  const email = `test-${randomUUID()}@example.test`;
+  const password = `pw-${randomUUID()}`;
+  const { data, error } = await db.auth.signUp({ email, password });
   if (error || !data.user || !data.session) throw error ?? new Error("sign-up returned no session");
-  return { db, userId: data.user.id };
+  const factor = await db.auth.mfa.enroll({ factorType: "totp" });
+  if (factor.error) throw factor.error;
+  const secret = factor.data.totp.secret;
+  const verified = await db.auth.mfa.challengeAndVerify({
+    factorId: factor.data.id,
+    code: totp(secret),
+  });
+  if (verified.error) throw verified.error;
+  return { db, userId: data.user.id, email, password, factorId: factor.data.id, secret };
 }
 
 export const digest = () => randomUUID().replaceAll("-", "").padEnd(64, "0");

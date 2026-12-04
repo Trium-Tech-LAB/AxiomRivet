@@ -12,6 +12,7 @@ import {
   VISA_LONG_XLSX,
   VISA_XLSX,
 } from "../fixtures/expected";
+import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url));
@@ -42,6 +43,7 @@ async function signUp(page: Page) {
   await page.getByLabel(en.auth.email).fill(`e2e-${randomUUID()}@example.test`);
   await page.getByLabel(en.auth.password).fill(`pw-${randomUUID()}`);
   await page.getByRole("button", { name: en.auth.signUp }).click();
+  await passSecondFactor(page, "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.projects.title);
 }
 

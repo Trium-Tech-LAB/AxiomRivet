@@ -5,6 +5,7 @@ import { translatePlural } from "../../src/i18n";
 import { en } from "../../src/i18n/en";
 import { DRAWING_FIXTURE } from "../fixtures/drawing";
 import { CCTP_NUMBERED } from "../fixtures/expected";
+import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url));
@@ -17,6 +18,7 @@ async function project(page: Page) {
   await page.getByLabel(en.auth.email).fill(`e2e-${randomUUID()}@example.test`);
   await page.getByLabel(en.auth.password).fill(`pw-${randomUUID()}`);
   await page.getByRole("button", { name: en.auth.signUp }).click();
+  await passSecondFactor(page, "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.projects.title);
   await page.getByLabel(en.projects.name).fill(`E2E ${randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: en.projects.create }).click();

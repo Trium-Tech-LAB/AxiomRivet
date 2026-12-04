@@ -160,6 +160,42 @@ reachable from the browser, which the proxy does not forward today, and a sign-i
 application does not have, and, like SMTP, a route out for Auth to reach the provider. No identity
 provider ships with the deployment.
 
+### Second factor
+
+**Not an operator choice.** Every account signs in with its password and a TOTP code from an
+authenticator app (Supabase Auth's own MFA, `GOTRUE_MFA_TOTP_*` in `deploy/compose.yml`): the
+first sign-in shows a QR code and the key as text to enrol, every later sign-in asks for a code.
+The database refuses every read and write of project data, and every function, to a session
+without its verified factor (`aal2`); the screens only follow. The application refuses a code
+already used on the factor, which Auth alone would accept again within its window, and more than
+ten attempts on a factor in five minutes or thirty in a day; Auth's own limits count per IP
+address, and behind the application every request comes from the application's address. Someone
+who holds the password can therefore lock the account's factor for a day.
+
+A deployment administrator (see [Accounts with deployment rights](#accounts-with-deployment-rights))
+manages accounts on the **Accounts** screen:
+
+- **Disable** bans the account in Auth: its next sign-in and its next session refresh are
+  refused. Its sessions end at once in the application; a token already issued stays valid for
+  direct database calls until it expires (`GOTRUE_JWT_EXP`, one hour), and so does a signed
+  download link the account already received. There is no re-enable button; the operator lifts a ban as the
+  database owner with `update auth.users set banned_until = null where email = '...';`.
+- **Reset second factor** deletes the account's factors; the person enrols a new one at their
+  next sign-in. Whoever holds the password then enrols first: reset a factor only after checking
+  who asks, by another channel than e-mail, and have the person sign in at once; if the password
+  may be known to someone else, disable the account and create a new one instead.
+
+Both actions are written in the audit chain (table `account_action`, with the administrator as
+actor) before Auth is changed, and both end the account's sessions at once: a session opened
+before the reset cannot enrol the new factor, but anyone who signs in with the password after it
+can. An administrator cannot act on their
+own account. If the only deployment administrator loses their factor, the operator deletes it as
+the database owner (`delete from auth.mfa_factors where user_id = (select id from auth.users
+where email = '...');`); that path writes no audit entry.
+
+Auth stores the factors' keys in the database, unencrypted: a backup holds them, which is one more
+reason to encrypt backups at rest.
+
 ### Resource limits
 
 **Operator choice; default: sized for a shared server of 4 CPUs and 8 GB.** The application's unit
@@ -546,4 +582,7 @@ Not demonstrated:
 - The demonstrator's last step against a server (`pnpm audit:verify` reads the local database);
   `pnpm audit:pull` checks the server's chain instead.
 - The domain option with a public certificate, directory federation, SMTP.
+- The second factor (R2) on a server: built after these checks. The demonstrator then signs in
+  with each account's TOTP key, `totpSecret` in `E2E_ACCOUNTS` (the key the enrolment screen
+  shows); an account not yet enrolled is enrolled by the run.
 - The `expert` adversarial review that step 29 asks for.

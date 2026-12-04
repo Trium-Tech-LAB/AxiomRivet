@@ -1,51 +1,32 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { translatePlural } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
-import type { Database } from "../../src/lib/database.types";
-import { supabasePublishableKey, supabaseUrl } from "../../src/lib/supabase-config";
+import { newUser } from "../db/helpers";
 import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
+import { passSecondFactor } from "./second-factor";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const client = () =>
-  createClient<Database>(supabaseUrl, supabasePublishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
-/** An account of the database, signed in outside the browser. */
-async function account(
-  email = `e2e-${randomUUID()}@example.test`,
-  password = `pw-${randomUUID()}`,
-) {
-  const db = client();
-  const signed = await db.auth.signUp({ email, password });
-  if (signed.error) {
-    const again = await db.auth.signInWithPassword({ email, password });
-    if (again.error) throw again.error;
-  }
-  return { db, email, password };
-}
-
+/** The owner, signed up outside the browser, then signed in in it. */
 async function start(page: Page, locale: "en" | "fr", c: Messages) {
-  const email = `e2e-${randomUUID()}@example.test`;
-  const password = `pw-${randomUUID()}`;
+  const owner = await newUser();
   await page.context().clearCookies();
   await page.goto("/login");
   await expect(page.getByLabel(en.language.label)).toBeEnabled();
   await page.getByLabel(en.language.label).selectOption(locale);
   await expect(page.getByLabel(c.language.label)).toBeEnabled();
-  await page.getByLabel(c.auth.email).fill(email);
-  await page.getByLabel(c.auth.password).fill(password);
-  await page.getByRole("button", { name: c.auth.signUp }).click();
+  await page.getByLabel(c.auth.email).fill(owner.email);
+  await page.getByLabel(c.auth.password).fill(owner.password);
+  await page.getByRole("button", { name: c.auth.signIn, exact: true }).click();
+  await passSecondFactor(page, locale, owner.secret);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
   await page.getByLabel(c.projects.name).fill(`E2E ${randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: c.projects.create }).click();
   await expect(page.getByRole("link", { name: c.register.open })).toBeVisible();
   const projectId = /projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
-  const owner = await account(email, password);
   return { projectId, owner };
 }
 
@@ -59,7 +40,7 @@ for (const [locale, c] of [
     test.setTimeout(240_000);
     const { projectId, owner } = await start(page, locale, c);
     // A checker and an approver of ours, acting from their own accounts.
-    const [checker, approver] = await Promise.all([account(), account()]);
+    const [checker, approver] = await Promise.all([newUser(), newUser()]);
     for (const [who, role] of [
       [checker, "checker"],
       [approver, "approver"],

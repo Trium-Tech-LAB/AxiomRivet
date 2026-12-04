@@ -44,7 +44,7 @@ const sha = (n: number) => String(n).repeat(64).slice(0, 64);
 // Fabricated v2 rows: two specifications, a review sheet, an assessment with its citation, a
 // validated requirement, a deliverable, a check and its result, a submission.
 const SEED = `
-select set_config('request.jwt.claims', '{"sub":"${U}","role":"authenticated"}', false);
+select set_config('request.jwt.claims', '{"sub":"${U}","role":"authenticated","aal":"aal2"}', false);
 insert into auth.users values ('${U}', 'seed@example.test');
 insert into public.project (id, name, owner_id) values ('${P}', 'Fabricated', '${U}');
 select public.import_specification('${P}', 'cctp-a.docx', '${sha(1)}', '${P}/a.docx',
@@ -95,7 +95,7 @@ const rows = (relation: string, minus = "") =>
 
 // New nullable columns are left out of the row they extend; their values are checked apart.
 const HASHES = `
-select set_config('request.jwt.claims', '{"sub":"${U}","role":"authenticated"}', false);
+select set_config('request.jwt.claims', '{"sub":"${U}","role":"authenticated","aal":"aal2"}', false);
 select jsonb_build_object(
   'assessment', ${rows("public.assessment")},
   'current_assessment', ${rows("public.current_assessment")},

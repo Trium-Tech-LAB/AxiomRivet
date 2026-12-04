@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { resultView } from "@/lib/checks/rules";
 import { buildResponseSheet } from "@/lib/export.server";
 import { REQUIREMENT_PROMPT_VERSION } from "@/lib/requirements/prompt";
 import { done, ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, ownerSql, serviceClient } from "./helpers";
+import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 const PERMISSION_DENIED = "42501";
 const CHECK_VIOLATION = "23514";
@@ -16,13 +16,7 @@ const BLOCKING = "AR004";
 
 type Account = { db: Db; userId: string; email: string };
 
-async function account(): Promise<Account> {
-  const email = `test-${randomUUID()}@example.test`;
-  const db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
+const account = newUser;
 
 /** The operator grants (or revokes) a validator: a row written by the database owner, in SQL. */
 function grantValidator(userId: string, fireSafety = false, action: "grant" | "revoke" = "grant") {

@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
 import { done, ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, serviceClient } from "./helpers";
+import { type Db, newUser, serviceClient } from "./helpers";
 
 const PERMISSION_DENIED = "42501";
 const SEPARATION = "AR002";
@@ -12,13 +11,7 @@ const WRONG_STAGE = "AR005";
 
 type Account = { db: Db; userId: string; email: string };
 
-async function account(): Promise<Account> {
-  const email = `test-${randomUUID()}@example.test`;
-  const db = anonClient();
-  const { data, error } = await db.auth.signUp({ email, password: `pw-${randomUUID()}` });
-  if (error || !data.user) throw error ?? new Error("no user");
-  return { db, userId: data.user.id, email };
-}
+const account = newUser;
 
 /** A project of `owner` (administrator, change manager, producer) with roles granted to others. */
 async function team(grants: [Account, string][]) {
