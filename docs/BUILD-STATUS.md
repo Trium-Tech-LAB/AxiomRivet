@@ -25,6 +25,7 @@ with the maintainer's OK.
 | R10 | Document register | to do | |
 | R11 | Access model | to do | |
 | R12 | Design office deposits and remarks | to do | |
+| R12a | Linked documents and impacts | to do | Added by the maintainer, 2026-12-04 |
 | R13 | Orders and input packages | to do | |
 | R14 | Traced questions | to do | |
 | R15 | Execution documents by phase | to do | |
@@ -35,6 +36,7 @@ with the maintainer's OK.
 | R20 | Generic rule kinds | to do | |
 | R21 | Equipment tags on drawings | to do | |
 | R22 | Datasheet compared with the contract | to do | |
+| R22a | Suggested links between documents | to do | Added by the maintainer, 2026-12-04 |
 | R23 | CVCD dictionary | to do | |
 | R24 | Ventilation rules | to do | |
 | R25 | Pressure drops and fan duty | to do | |

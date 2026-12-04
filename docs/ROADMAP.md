@@ -158,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 84 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 86 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R22a, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -225,7 +225,8 @@ tool, each side seeing only what it should.
 work packages and their own documents; the design office deposits its revisions, the
 contractor sends remarks back and follows the replies; orders with a frozen package of input
 pieces, acknowledged by the design office, with an alert when an input changes; questions and
-answers traced between parties; execution documents, review returns and site meeting minutes
+answers traced between parties; the documents linked to each deliverable, flagged when a new
+index or a remark may affect them; execution documents, review returns and site meeting minutes
 indexed and searchable by phase; pieces in English.
 **Human gates**: the `expert` review of the access model before it ships.
 **User gain**: what was asked of the design office, with which inputs, when, and what it
@@ -242,7 +243,8 @@ a regulation, a standard and the contract, shown with its sources; the inventory
 (PDF, Word, Excel), each calculation checked by the engine and proved by Lean where possible,
 or marked "not checked by the engine" and reviewed by a person; generic rules for ratios,
 balances, recomputed results and class comparisons; equipment tags read on drawings and
-reconciled with schedules; a datasheet compared with the contract before it is sent.
+reconciled with schedules; a datasheet compared with the contract before it is sent; links
+between documents suggested from shared tags, values and references.
 **Human gates**: the deployer's own texts. Rule kinds and datasheet comparisons ship
 `not_validated` once their automatic benches pass; a practitioner reviews them later on
 feedback and audit. The drawing-tag reading is measured on real drawings.
@@ -390,6 +392,7 @@ releases ship in this order, each after its own measurement.
 | R10 | Document register: statuses, code mapping, remarks sorted into reply or rework, ranking criteria 1, 4 and 5 | 41, first half, extended | R6 | a real document list and review codes |
 | R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
 | R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
+| R12a | Linked documents and their impacts | new | R10, R12 | — |
 | R13 | Orders and input packages | 58 | R10, R11 | — |
 | R14 | Traced questions between parties | 59 | R13 | — |
 | R15 | Execution documents, review returns and site minutes, indexed by phase | 44 | R9, R10 | — |
@@ -400,6 +403,7 @@ releases ship in this order, each after its own measurement.
 | R20 | Generic rule kinds: ratios, balances, recomputed results, classification match | 61 items 2 to 4, and new | R19 | practitioner per rule |
 | R21 | Equipment tags on drawings | 73 | R10, R15, R19 | `CLAUDE.md` scope change; feasibility (see R21) |
 | R22 | Datasheet compared with the contract | 63 | R15, R16, R20 | bench first; practitioner sample |
+| R22a | Suggested links between documents | new | R12a, R19, R21 | bench first |
 | **Phase 2** | **Trade package 1: HVAC and smoke control (CVCD)** | | | |
 | R23 | CVCD dictionary | new | R10, R20 | HVAC practitioner |
 | R24 | Ventilation rules | 61 applied, and new | R23 | HVAC practitioner |
@@ -466,7 +470,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 84 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 86 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R22a, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -670,6 +674,35 @@ then the field is not offered). No amount, ever (D3). **Done when**: a deposit r
 hours only when its order carries the clause (database test), and no screen or export shows an
 amount or an hourly rate (test).
 
+### R12a — Linked documents and their impacts (new, maintainer, 2026-12-04)
+
+A calculation note drives other deliverables: a ventilation note sizes the airflow schematic,
+the drawings of the same zones and the datasheets of the equipment it selects. The register
+records typed links between entries, as inserted rows with author and date: `sizes`,
+`represents`, `specifies_equipment_of`, `refers_to`. Links come from a person, or from a
+template per deliverable type that proposes the usual ones (a calculation note proposes its
+schematic, drawings, datasheets and the as-built index of R45) for a person to confirm; R22a
+adds suggestions later.
+- **A new index.** When an index of an entry is deposited (R10, R12), every entry linked to it
+  is flagged "to check after A index B", with the link and the reason; the flag is cleared by a
+  person (checked, or a new index started), never by the tool, and nothing is changed
+  automatically.
+- **A remark.** At the sort of a remark (R10), the entries linked to the remarked one are listed
+  as possible impacts; a person keeps or drops each, and the kept ones go with the remark in the
+  package sent to the design office (R12).
+- **Screens.** A "Linked documents" entry in the menu shows the links of a chosen entry, and each
+  deliverable page has a links panel with the open flags. The interface register (R38) reuses
+  these links when an entry concerns two work packages, rather than a second mechanism.
+Templates and manual links are as reliable as the people who confirm them; the flags are
+"possible", never "required".
+
+**Done when**: on a fabricated project, a calculation note linked to a schematic and two
+drawings flags all three when its index B is deposited, and none of them is modified (test); a
+remark on the note lists the three as possible impacts, and the ones kept travel with the
+package to the design office, which sees only entries in its scope (database test); a link or a
+flag exists only with a person's action (database test); the menu entry and the panel work in
+both languages (E2E).
+
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
 Built before e-mails, calibration and steering: the invitation is a link to copy (the e-mail of
@@ -819,6 +852,24 @@ requirement is listed with its change order (test).
 Limits (step 46's, updated): drawings are read only around annotations, scanned PDFs are
 refused, no calculation, at most 8 passages per question, and pieces in a language other than
 French or English are not covered (English comes with R16).
+
+### R22a — Suggested links between documents (new, maintainer, 2026-12-04)
+
+Suggestions for R12a, each a proposal a person confirms or rejects, with the evidence shown:
+- **References**: an entry whose text cites another entry's number or title. Reliable when the
+  project numbers its documents in a fixed pattern; weak otherwise.
+- **Shared values**: a value of the inventory of a note (R19), such as a flow or a power, found
+  with its unit on a datasheet or a schedule. Fair on notes and datasheets with native text; a
+  rounded or converted value is missed.
+- **Shared equipment tags**: a tag of a note or a schedule found on a drawing (R21). Only as
+  reliable as R21, which may not read tags on real drawings (feasibility warning of R21); when it
+  cannot, this source is off and said so.
+The model may rank the suggestions, within the budget; it never creates a link.
+
+**Done when**: on fabricated documents with planted references, values and tags, the bench of
+`evals/` (thresholds written first) finds the planted links with their evidence, proposes no
+link without evidence (test), and no suggestion becomes a link without a person (database
+test).
 
 ## Trade package 1 — HVAC and smoke control (CVCD)
 
