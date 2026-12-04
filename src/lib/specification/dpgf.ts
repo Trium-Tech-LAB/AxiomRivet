@@ -22,6 +22,7 @@ export async function parseDpgf(
   bytes: Uint8Array,
   sheetName: string,
   mapping: DpgfMapping,
+  headerRow?: number | null,
 ): Promise<DpgfReading> {
   const workbook = await loadWorkbook(bytes);
   const sheet = workbook.getWorksheet(sheetName);
@@ -29,9 +30,9 @@ export async function parseDpgf(
   const optional = (column: string | null | undefined, row: number) =>
     column ? cellText(sheet.getCell(`${column}${row}`)) || null : null;
 
-  // shortcut: the header is the first non-empty row, as for review sheets; upgrade if real DPGFs
-  // put title rows above it.
-  const first = headerRowOf(sheet) + 1;
+  // The person picks the header row when title rows sit above it (bulk intake); otherwise the
+  // first non-empty row, as for review sheets. Rows above the header are not entries.
+  const first = (headerRow ?? headerRowOf(sheet)) + 1;
   // Counted on the sheet itself, apart from the classification below.
   let sourceEntries = 0;
   for (let row = first; row <= sheet.rowCount; row++)
