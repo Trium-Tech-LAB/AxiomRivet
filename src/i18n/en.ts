@@ -327,7 +327,7 @@ export const en = {
     contractStatus: "Contract status",
     reply: "Reply",
     citations: "Cited passages",
-    precedence: "Order of precedence",
+    precedence: "Order of precedence: {order}",
     precedenceNone: "No order of precedence recorded.",
     missing: "Missing information:",
     validate: "Validate",

@@ -330,7 +330,7 @@ export const fr: Messages = {
     contractStatus: "Statut contractuel",
     reply: "Réponse",
     citations: "Passages cités",
-    precedence: "Ordre de priorité des pièces",
+    precedence: "Ordre de priorité des pièces : {order}",
     precedenceNone: "Aucun ordre de priorité enregistré.",
     missing: "Informations manquantes :",
     validate: "Valider",
