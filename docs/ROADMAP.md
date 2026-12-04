@@ -1,13 +1,15 @@
-# Roadmap by trade — proposal
+# Roadmap by trade
 
-**Status: proposed, not approved.** This document reorders and extends
-[PLAN-v3.md](PLAN-v3.md); it changes no decision D1 to D12 and builds nothing. Until the
-maintainer approves it, [PLAN-v3.md](PLAN-v3.md) and the scope of `CLAUDE.md` stand as they are.
+**Status: approved up to version 1.2 (steps R1 to R48)** by the maintainer on 2026-12-04; steps
+R49 to R78 (versions 1.3 to 1.6) are not approved and nothing is built from them. This document
+reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
+is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
+table at the end), amended by what this document says; a new step is specified here.
 
 The maintainer asked (2026-12-04) for the most functions possible, delivered trade by trade in
 this order: HVAC with smoke control first (ventilation and smoke extraction), then electrical
 power (French *courants forts*, CFO), then low-current systems (*courants faibles*, CFA), then
-sprinkler systems, then piping. This proposal reconciles that order with a review of the plan
+sprinkler systems, then piping. This roadmap reconciles that order with a review of the plan
 made the same day, whose findings it fixes:
 
 - the stop criterion of [PRD.md](PRD.md) was never met nor replaced, and no step of v3 measures
@@ -638,7 +640,7 @@ diameters: gate. The stated thickness against a required minimum is a threshold:
 Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
 only, and records counts, ratios and durations, never a passage, a name or a file name.
 
-## Human inputs this proposal needs
+## Human inputs this roadmap needs
 
 - The maintainer's approval of the order, and of the trades entering the scope of `CLAUDE.md`
   (today written for HVAC contractors).

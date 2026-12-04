@@ -1,23 +1,24 @@
 # AxiomRivet — response assistant for client review comments
 
-Open-source tool for HVAC contractors and design offices. From the technical specification of a
+Open-source tool for HVAC and smoke control contractors and their design offices (other trades
+are planned in `docs/ROADMAP.md` from version 1.3). From the technical specification of a
 work package (French *CCTP*) and the comments sent back by the client (Excel review sheet,
 annotated PDFs, BCF topics), it produces a pre-filled response sheet, with sourced references to the
 specification and a flag on requests that fall outside the contract. A human validates every line.
 
 - Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
-- Steps, model to use and launch prompts: [docs/PLAN-v2.md](docs/PLAN-v2.md), the current plan.
-  [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
+- **Current plan: [docs/ROADMAP.md](docs/ROADMAP.md), approved up to version 1.2 (steps R1 to
+  R48, maintainer, 2026-12-04).** Build in its order; each step's specification is the step of
+  [docs/PLAN-v2.md](docs/PLAN-v2.md) or [docs/PLAN-v3.md](docs/PLAN-v3.md) it maps to, amended
+  by ROADMAP.md. **Stop before version 1.3**: build nothing from R49 to R78 until the maintainer
+  approves them and this file names them.
+- Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
   data and described, with their limits, in [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)
 - [docs/PLAN-v3.md](docs/PLAN-v3.md): contract baseline, change orders, steering and interfaces
-  between work packages, external design office, regulations and standards, first public
-  release. Its decisions D1 to D12 are settled, but the plan is **not approved**: build nothing
-  from it until the maintainer approves it and this file names v3 in its scope.
-- [docs/ROADMAP-proposal.md](docs/ROADMAP-proposal.md): a proposed build order for v3 and the
-  trades after HVAC (smoke control, electrical power, low-current, sprinkler, piping), with
-  measurement gates. **Not approved**: build nothing from it.
+  between work packages, external design office, regulations and standards; decisions D1 to D12
+  settled. Its steps are built through ROADMAP.md, in ROADMAP.md's order and numbering.
 - Long-term vision, in French, ignored by git until the maintainer decides to publish it:
   `docs/reference/rapport-architecture-v0.3.md`. Build from it only what a plan step names.
 
@@ -51,8 +52,8 @@ specification and a flag on requests that fall outside the contract. A human val
 - Never change the repository's visibility and never create a remote: the maintainer does it.
 - The licence is Apache-2.0 for the whole repository (maintainer decision, 2026-12-04), with no
   component under a source-available licence. The `LICENSE` file is added by step 55 of
-  `docs/PLAN-v3.md`, after the dependency licence check; do not add it or licence headers
-  otherwise.
+  `docs/PLAN-v3.md` (R4 of `docs/ROADMAP.md`), after the dependency licence check; do not add it or
+  licence headers otherwise.
 
 ## Scope — what is excluded
 
@@ -69,11 +70,31 @@ workflow, change impact, an audit trail and a dashboard, then Qdrant as a derive
 a reference deployment on a server an organisation shares among its people, and a second
 factor in Supabase Auth. Its table of deviations from the reference report is binding.
 
+Versions 0.5 to 1.2 add exactly steps R1 to R48 of `docs/ROADMAP.md`. In particular they name:
+the rules of R3 (tolerance, minimum velocity, dB(A), digit grouping), the generic rule kinds of
+R20 (`ratio_min`, `ratio_max`, `sum_balance`, `stated_result_consistency`,
+`classification_match`), and the HVAC and smoke control rules of R24 to R27 and R29; bitemporal
+reading for the contract baseline and the requirements amended through it (R6, R35), nothing
+else; the text layer of a whole PDF drawing, for equipment tags only (R21); regulations and
+standards imported per deployment (R17). Electrical power, low-current, sprinkler and piping
+(R49 to R78) are excluded until approved.
+
+Rules for building them:
+
+- **Never fake a gate.** A practitioner's validation, a user test, a real-data measurement or a
+  maintainer's decision is recorded only from that person's own answer. A rule waiting for its
+  validation is built, tested and left disabled; a measurement waiting for its data is left
+  pending and said so. Continue with the next step that does not depend on it.
+- **No merge into `main` without the maintainer's explicit OK**, given for that merge. Work goes
+  on branches and draft pull requests, pushed without asking.
+- **No history rewrite** (filter-repo, force-push on a shared branch) without the maintainer's
+  explicit OK.
+
 A Rust back end, Temporal, Docling-Graph, autonomous agents, reading
 DWG/Revit/IFC drawings and models (BCF topics are imported, the IFC model they point to is not
 read), OCR of scanned specifications, any OCR or vision service outside the machine that runs
 the tool, rules other than those a plan step names, rules or Lean text loaded from a document or
-a model, bitemporal history, ABAC, multi-tenancy (one server serves one organisation),
+a model, bitemporal history beyond the contract baseline, ABAC, multi-tenancy (one server serves one organisation),
 document-management connectors, Cloudflare deployment, shipping Keycloak or any other identity
 provider beside Supabase Auth (deferred, see `docs/PLAN-v2.md`; an operator may federate a
 directory through Supabase Auth's OpenID Connect or SAML support), a desktop shell (Tauri,
@@ -148,6 +169,10 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   several accounts share that machine.
 - The maintainer's corpus never goes on a shared or test server, the step 29 server included. Whether an organisation's own documents may go on its server is that organisation's
   decision; `docs/DEPLOY.md` explains it to the operator.
+- `standards/` holds the texts of regulations and standards a deployment imports (R17). Like
+  `corpus/` it is ignored by git: no text of a standard, no excerpt and no paraphrase ever
+  enters the repository, its fixtures, its documentation, a commit message or an issue. Fixtures
+  are invented texts under invented references (`FAB-STD-...`).
 - No telemetry or analytics in v0.
 
 ## Model split
