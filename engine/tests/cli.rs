@@ -81,7 +81,7 @@ fn duct_velocity_below_the_limit_is_satisfied_with_its_certificate() {
     assert_eq!(result["state"], "satisfied");
     assert_eq!(result["reason"], Value::Null);
     assert_eq!(result["rule"], "duct_air_velocity_max");
-    assert_eq!(result["rule_version"], 1);
+    assert_eq!(result["rule_version"], 2);
     assert_eq!(result["value"]["num"], "25");
     assert_eq!(result["value"]["den"], "9");
     assert_eq!(result["value"]["decimal"], "2.778");
@@ -199,14 +199,10 @@ fn inputs_object_may_be_omitted() {
 // (e) comparator, (f) unexpected input, (g) non-positive area.
 
 #[test]
-fn comparator_ge_on_a_max_rule_is_not_supported() {
-    let result = run(&duct(
-        q("2000", "m3/h"),
-        q("0.20", "m2"),
-        "ge",
-        q("3", "m/s"),
-    ));
-    assert_not_verifiable(&result, "comparator_not_supported");
+fn comparator_ge_on_the_pipe_rule_is_not_supported() {
+    let mut request = pipe(q("10", "l/s"), q("10", "cm"), q("2", "m/s"));
+    request["requirement"]["comparator"] = json!("ge");
+    assert_not_verifiable(&run(&request), "comparator_not_supported");
 }
 
 #[test]
@@ -402,5 +398,191 @@ fn same_request_gives_byte_identical_output() {
         let second = run_raw(text.as_bytes());
         assert_eq!(first, second);
         assert!(!first.1.is_empty());
+    }
+}
+
+// Step 31: tolerance, minimum air velocity, sound level, digit grouping.
+
+fn with_tolerance(mut request: Value, tolerance: Value) -> Value {
+    request["requirement"]["tolerance"] = tolerance;
+    request
+}
+
+#[test]
+fn tolerance_admits_a_velocity_just_above_the_maximum() {
+    // 2 160.2 m3/h in 0.20 m2 is 3.0003 m/s: above 3 m/s, within 3 + 0.01 m/s.
+    let request = duct(q("2 160,2", "m3/h"), q("0,20", "m2"), "le", q("3", "m/s"));
+    let result = run(&with_tolerance(request.clone(), q("0,01", "m/s")));
+    assert_eq!(result["state"], "satisfied", "{result}");
+    assert_eq!(result["bound"]["num"], "3");
+    assert_eq!(result["tolerance"]["num"], "1");
+    assert_eq!(result["tolerance"]["den"], "100");
+    assert_eq!(result["effective_bound"]["num"], "301");
+    assert_eq!(result["effective_bound"]["den"], "100");
+    // 21602/7200 = 10801/3600 against 301/100: lhs = 10801 * 100, rhs = 301 * 3600.
+    assert_eq!(result["value"]["num"], "10801");
+    assert_eq!(result["value"]["den"], "3600");
+    assert_eq!(result["certificate"]["lhs"], "1080100");
+    assert_eq!(result["certificate"]["rhs"], "1083600");
+    for zero in [Value::Null, q("0", "m/s")] {
+        let result = run(&with_tolerance(request.clone(), zero));
+        assert_eq!(result["state"], "violated", "{result}");
+        assert_eq!(result["tolerance"]["num"], "0");
+        assert_eq!(result["effective_bound"]["num"], "3");
+    }
+}
+
+#[test]
+fn zero_tolerance_gives_the_result_of_version_1() {
+    // The worked example under version 1: satisfied, 25/9 against 3, certificate 25 <= 27.
+    let result = run(&with_tolerance(
+        duct_with_area(q("0,20", "m2")),
+        q("0", "m/s"),
+    ));
+    assert_eq!(result["state"], "satisfied");
+    assert_eq!(result["certificate"]["lhs"], "25");
+    assert_eq!(result["certificate"]["rhs"], "27");
+}
+
+#[test]
+fn tolerance_lowers_a_minimum_and_stops_at_zero() {
+    // 2 000 m3/h in 0.20 m2 is 25/9 = 2.778 m/s.
+    let request = duct(q("2000", "m3/h"), q("0,20", "m2"), "ge", q("2,8", "m/s"));
+    let without = run(&request);
+    assert_eq!(without["state"], "violated", "{without}");
+    let within = run(&with_tolerance(request.clone(), q("0,05", "m/s")));
+    assert_eq!(within["state"], "satisfied", "{within}");
+    assert_eq!(within["effective_bound"]["num"], "11");
+    assert_eq!(within["effective_bound"]["den"], "4");
+    let floored = run(&with_tolerance(request, q("5", "m/s")));
+    assert_eq!(floored["state"], "satisfied");
+    assert_eq!(floored["effective_bound"]["num"], "0");
+    assert_eq!(floored["effective_bound"]["den"], "1");
+}
+
+#[test]
+fn tolerance_in_another_unit_of_the_dimension_is_converted() {
+    let request = json!({
+        "rule": "threshold",
+        "inputs": { "value": q("1,05", "bar") },
+        "requirement": { "comparator": "le", "threshold": q("100", "kPa"), "tolerance": q("5", "kPa") }
+    });
+    let result = run(&request);
+    assert_eq!(result["state"], "satisfied", "{result}");
+    assert_eq!(result["effective_bound"]["num"], "105000");
+}
+
+#[test]
+fn tolerance_of_another_dimension_is_not_verifiable() {
+    let request = duct(q("2000", "m3/h"), q("0,20", "m2"), "le", q("3", "m/s"));
+    assert_not_verifiable(
+        &run(&with_tolerance(request.clone(), q("1", "Pa"))),
+        "dimension_mismatch:tolerance",
+    );
+    assert_not_verifiable(
+        &run(&with_tolerance(request, q("-1", "m/s"))),
+        "invalid_value:tolerance",
+    );
+}
+
+#[test]
+fn minimum_air_velocity_is_satisfied() {
+    // 2 000 m3/h in 0.20 m2 against at least 1 m/s.
+    let result = run(&duct(
+        q("2000", "m3/h"),
+        q("0.20", "m2"),
+        "ge",
+        q("1", "m/s"),
+    ));
+    assert_eq!(result["state"], "satisfied", "{result}");
+    assert_eq!(result["certificate"]["comparator"], "ge");
+    assert_eq!(result["certificate"]["lhs"], "25");
+    assert_eq!(result["certificate"]["rhs"], "9");
+    let gt = run(&duct(
+        q("2000", "m3/h"),
+        q("0.20", "m2"),
+        "gt",
+        q("3", "m/s"),
+    ));
+    assert_eq!(gt["state"], "violated", "{gt}");
+}
+
+fn sound(value: Value, threshold: Value) -> Value {
+    json!({
+        "rule": "threshold",
+        "inputs": { "value": value },
+        "requirement": { "comparator": "le", "threshold": threshold }
+    })
+}
+
+#[test]
+fn sound_level_against_a_maximum_is_satisfied() {
+    let result = run(&sound(q("30", "dB(A)"), q("35", "dB(A)")));
+    assert_eq!(result["state"], "satisfied", "{result}");
+    assert_eq!(result["value"]["unit"], "dB(A)");
+    let louder = run(&sound(q("36", "dB(A)"), q("35", "dB(A)")));
+    assert_eq!(louder["state"], "violated");
+}
+
+#[test]
+fn sound_level_is_never_converted() {
+    assert_not_verifiable(
+        &run(&sound(q("30", "dB(A)"), q("35", "dB"))),
+        "unknown_unit:threshold",
+    );
+    assert_not_verifiable(
+        &run(&sound(q("30", "dB(A)"), q("35", "Pa"))),
+        "dimension_mismatch:value",
+    );
+    assert_not_verifiable(
+        &run(&sound(q("30", "Pa"), q("35", "dB(A)"))),
+        "dimension_mismatch:value",
+    );
+    // Usable by the threshold rule only: the duct rule wants a velocity.
+    assert_not_verifiable(
+        &run(&duct(
+            q("2000", "m3/h"),
+            q("0.20", "m2"),
+            "le",
+            q("35", "dB(A)"),
+        )),
+        "dimension_mismatch:threshold",
+    );
+}
+
+#[test]
+fn digits_grouped_by_three_are_read() {
+    for grouped in ["2 000", "2\u{00a0}000", "2\u{202f}000"] {
+        let request = json!({
+            "rule": "threshold",
+            "inputs": { "value": q(grouped, "m3/h") },
+            "requirement": { "comparator": "le", "threshold": q("3 000", "m3/h") }
+        });
+        let result = run(&request);
+        assert_eq!(result["state"], "satisfied", "{grouped}: {result}");
+        // 2000 m3/h = 5/9 m3/s.
+        assert_eq!(result["value"]["num"], "5");
+        assert_eq!(result["value"]["den"], "9");
+    }
+}
+
+#[test]
+fn any_other_grouping_is_an_invalid_value() {
+    for bad in [
+        "2 00",
+        "20 00",
+        "2000 000",
+        " 2 000 0",
+        "2  000",
+        "2_000",
+        "2 000 0,5",
+        "1 234,567 8",
+    ] {
+        let request = json!({
+            "rule": "threshold",
+            "inputs": { "value": q(bad, "m3/h") },
+            "requirement": { "comparator": "le", "threshold": q("3000", "m3/h") }
+        });
+        assert_not_verifiable(&run(&request), "invalid_value:value");
     }
 }

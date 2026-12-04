@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+# axr: operator commands of an AxiomRivet server (docs/DEPLOY.md). Installed as /usr/local/sbin/axr
+# by deploy/install.sh; run as root (sudo axr <command>).
+set -euo pipefail
+
+APP=/opt/axiomrivet/app
+ETC=/etc/axiomrivet
+NODE_BIN=/opt/axiomrivet/node/bin
+LEAN_BIN=/opt/axiomrivet/lean/bin
+
+usage() {
+	cat <<'EOF'
+usage: axr <command>
+  up                 start (or restart) every part of the deployment, then apply migrations
+  down               stop every part (data is kept)
+  status             state of each part
+  migrate            apply the migrations of supabase/migrations not yet applied
+  user-add EMAIL     create an account; prints a generated password once
+  backup             dump Postgres and Storage into AXR_BACKUP_DIR, keep AXR_BACKUP_KEEP days
+  restore DIR        restore a backup into this server's (fresh) database and Storage
+  audit-export       print the audit chain as JSON lines (read by `pnpm audit:pull` elsewhere)
+  audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
+  pnpm ARGS...       run a pnpm script of the application as its account, with its environment
+                     (without its secrets for install, build, engine:build and search:setup)
+  selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
+EOF
+}
+
+[ "$(id -u)" = 0 ] || {
+	echo "axr: run as root (sudo axr ...)" >&2
+	exit 1
+}
+
+# Non-secret settings, exported for the commands below.
+set -a
+# shellcheck source=/dev/null
+. "$ETC/axiomrivet.conf"
+set +a
+
+compose() {
+	docker compose --project-directory "$APP/deploy" -f "$APP/deploy/compose.yml" \
+		--env-file "$ETC/axiomrivet.conf" --env-file "$ETC/stack.env" "$@"
+}
+
+# A command as the application's account, with only the application's environment. Its
+# secrets (app.env) are given to scripts that run the application, never to an install or a build,
+# whose dependency scripts only get the settings and the two download directories.
+as_app() {
+	(
+		cd "$APP"
+		env -i PATH="$NODE_BIN:$LEAN_BIN:/usr/bin:/bin" NODE_ENV=production AXR_SECRETS="$AXR_SECRETS" bash -c '
+			set -a; . /etc/axiomrivet/axiomrivet.conf
+			if [ "$AXR_SECRETS" = yes ]; then . /etc/axiomrivet/app.env
+			else . <(grep -E "^(QDRANT_DIR|SEARCH_MODEL_DIR)=" /etc/axiomrivet/app.env); fi
+			set +a; unset AXR_SECRETS
+			# An explicit store: else pnpm probes for hard links by writing into the root-owned checkout.
+			export npm_config_store_dir=/var/lib/axiomrivet/.local/share/pnpm/store
+			export SUPABASE_URL=http://127.0.0.1:$AXR_SUPABASE_PORT QDRANT_URL=http://127.0.0.1:$AXR_QDRANT_PORT
+			exec /usr/sbin/runuser -u axiomrivet -- "$@"' axr "$@"
+	)
+}
+AXR_SECRETS=yes
+
+# psql in the database container, as the database superuser of the Supabase image.
+psql_admin() {
+	compose exec -T db psql -v ON_ERROR_STOP=1 -X -q -U supabase_admin -d postgres "$@"
+}
+
+# The commit of the checkout; a copy unpacked from `git archive` (no .git) has it in REVISION.
+app_version() {
+	git -c safe.directory="$APP" -C "$APP" rev-parse HEAD 2>/dev/null || cat "$APP/REVISION"
+}
+
+wait_healthy() {
+	local tries=0
+	until [ "$(compose ps --format '{{.Health}}' db auth storage | grep -cx healthy)" = 3 ]; do
+		tries=$((tries + 1))
+		[ "$tries" -lt 90 ] || {
+			echo "axr: the database, Auth or Storage is not healthy after 3 minutes" >&2
+			compose ps >&2
+			exit 1
+		}
+		sleep 2
+	done
+}
+
+cmd_migrate() {
+	wait_healthy
+	psql_admin -c "create schema if not exists supabase_migrations;
+		create table if not exists supabase_migrations.schema_migrations
+			(version text primary key, statements text[], name text);"
+	local file base version applied count=0
+	for file in "$APP"/supabase/migrations/*.sql; do
+		base=$(basename "$file" .sql)
+		version=${base%%_*}
+		applied=$(psql_admin -tA -c "select 1 from supabase_migrations.schema_migrations where version = '$version'")
+		[ "$applied" = 1 ] && continue
+		# As `postgres`, the owner the Supabase CLI uses, in one transaction with its record.
+		{
+			echo "begin;"
+			echo "set role postgres;"
+			cat "$file"
+			echo ";"
+			echo "reset role;"
+			echo "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '${base#*_}');"
+			echo "commit;"
+		} | psql_admin
+		count=$((count + 1))
+	done
+	# PostgREST reads the new schema.
+	psql_admin -c "notify pgrst, 'reload schema';"
+	echo "migrations: $count applied"
+}
+
+cmd_up() {
+	install -d -m 700 "$AXR_DATA/storage" "$AXR_DATA/caddy"
+	compose up -d --remove-orphans
+	# Compose recreates a container only when its own settings change, not when a mounted
+	# Caddyfile does: restart both Caddys so that an upgrade's routes and headers apply.
+	compose restart gateway proxy
+	cmd_migrate
+	systemctl restart axiomrivet-qdrant.service axiomrivet-app.service
+	echo "up: open $AXR_PUBLIC_URL"
+}
+
+cmd_status() {
+	compose ps
+	systemctl --no-pager --lines=0 status axiomrivet-app.service axiomrivet-qdrant.service \
+		axiomrivet-backup.timer || true
+}
+
+cmd_user_add() {
+	local email=${1:?axr user-add EMAIL}
+	local password
+	password=$(openssl rand -base64 18)
+	# The key travels in the environment of node, never on a command line.
+	set -a
+	# shellcheck source=/dev/null
+	. "$ETC/stack.env"
+	set +a
+	EMAIL="$email" PASSWORD="$password" URL="http://127.0.0.1:$AXR_SUPABASE_PORT" \
+		"$NODE_BIN/node" --input-type=module -e '
+		const r = await fetch(`${process.env.URL}/auth/v1/admin/users`, {
+			method: "POST",
+			headers: { "content-type": "application/json", apikey: process.env.SERVICE_ROLE_KEY,
+				authorization: `Bearer ${process.env.SERVICE_ROLE_KEY}` },
+			body: JSON.stringify({ email: process.env.EMAIL, password: process.env.PASSWORD, email_confirm: true }),
+		});
+		if (!r.ok) { console.error(`account not created: ${r.status} ${await r.text()}`); process.exit(1); }'
+	echo "account $email created; give this password to its owner over a separate channel:"
+	echo "$password"
+}
+
+cmd_backup() {
+	local stamp dir
+	stamp=$(date -u +%Y%m%dT%H%M%SZ)
+	dir="$AXR_BACKUP_DIR/$stamp"
+	install -d -m 700 "$AXR_BACKUP_DIR"
+	install -d -m 700 "$dir.partial"
+	# Data only, of the schemas that hold the deployment's data: the schema itself comes back
+	# from the pinned images and the migrations of the same version (recorded below).
+	compose exec -T db pg_dump -U supabase_admin -d postgres -Fc --data-only \
+		--schema=public --schema=auth --schema=storage \
+		--exclude-table-data=auth.schema_migrations --exclude-table-data=storage.migrations \
+		>"$dir.partial/db.dump"
+	tar -C "$AXR_DATA" -czf "$dir.partial/storage.tar.gz" storage
+	app_version >"$dir.partial/version"
+	(cd "$dir.partial" && sha256sum db.dump storage.tar.gz version >SHA256SUMS)
+	mv "$dir.partial" "$dir"
+	# Retention: only directories this command named (a UTC timestamp), older than the limit.
+	find "$AXR_BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*Z' -mtime "+$AXR_BACKUP_KEEP" \
+		-exec rm -r -- {} +
+	echo "backup: $dir"
+}
+
+cmd_restore() {
+	local dir=${1:?axr restore DIR}
+	(cd "$dir" && sha256sum --quiet -c SHA256SUMS) || {
+		echo "axr: $dir does not match its SHA256SUMS" >&2
+		exit 1
+	}
+	if [ "$(app_version)" != "$(cat "$dir/version")" ]; then
+		echo "axr: the backup was taken at $(cat "$dir/version"); check out that version, restore, then upgrade" >&2
+		exit 1
+	fi
+	local rows
+	rows=$(psql_admin -tA -c "select (select count(*) from auth.users) + (select count(*) from public.audit_event)")
+	if [ "$rows" != 0 ]; then
+		echo "axr: this database already holds accounts or audit events; restore only into a fresh install" >&2
+		exit 1
+	fi
+	systemctl stop axiomrivet-app.service
+	# What the migrations inserted (the documents bucket, reference rows) comes back from the dump.
+	psql_admin <<'SQL'
+set session_replication_role = replica;
+do $$
+declare t text;
+begin
+  for t in
+    select format('%I.%I', schemaname, tablename) from pg_tables
+    where schemaname in ('public', 'auth', 'storage')
+      and (schemaname, tablename) not in (('auth', 'schema_migrations'), ('storage', 'migrations'))
+  loop
+    execute 'truncate ' || t || ' cascade';
+  end loop;
+end $$;
+SQL
+	# Triggers and foreign keys are off while the rows come back as they were, hashes included.
+	compose exec -T -e PGOPTIONS='-c session_replication_role=replica' db \
+		pg_restore -U supabase_admin -d postgres --data-only --single-transaction <"$dir/db.dump"
+	rm -rf -- "${AXR_DATA:?}/storage"
+	tar -C "$AXR_DATA" -xzf "$dir/storage.tar.gz"
+	compose restart storage
+	systemctl start axiomrivet-app.service
+	echo "restored $dir; now check the audit chain against the off-server anchors (axr audit-verify)"
+}
+
+cmd_audit_verify() {
+	if [ -t 0 ]; then
+		as_app "$NODE_BIN/pnpm" -s audit:verify
+	else
+		local anchors
+		anchors=$(mktemp -d)
+		chown axiomrivet "$anchors"
+		cat >"$anchors/anchors.jsonl"
+		chown axiomrivet "$anchors/anchors.jsonl"
+		as_app env AUDIT_ANCHOR_FILE="$anchors/anchors.jsonl" "$NODE_BIN/pnpm" -s audit:verify ||
+			{
+				rm -rf -- "$anchors"
+				exit 1
+			}
+		rm -rf -- "$anchors"
+	fi
+}
+
+cmd_selftest() {
+	"$APP/deploy/selftest.sh"
+}
+
+command=${1:-}
+[ $# -gt 0 ] && shift
+case "$command" in
+up) cmd_up ;;
+down)
+	systemctl stop axiomrivet-app.service axiomrivet-qdrant.service
+	compose down
+	;;
+status) cmd_status ;;
+migrate) cmd_migrate ;;
+user-add) cmd_user_add "$@" ;;
+backup) cmd_backup ;;
+restore) cmd_restore "$@" ;;
+audit-export) as_app "$NODE_BIN/pnpm" -s audit:export ;;
+audit-verify) cmd_audit_verify ;;
+pnpm)
+	case "${1:-}" in install | build | engine:build | search:setup) AXR_SECRETS=no ;; esac
+	as_app "$NODE_BIN/pnpm" "$@"
+	;;
+selftest) cmd_selftest ;;
+compose) compose "$@" ;;
+*)
+	usage
+	exit 2
+	;;
+esac

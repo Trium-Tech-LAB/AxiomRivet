@@ -123,6 +123,55 @@ describe("change impact and reading as of a date (the report's example)", () => 
     expect(requirements.find((r) => r.requirement_id === s.requirementId)?.threshold).toBe("3");
   });
 
+  it("turns the check to_revalidate on a change of tolerance alone; the new run uses it (step 31)", async () => {
+    const owner = await account();
+    const s = await projectWithAirVelocity(owner.db);
+    const { checkId } = await ductCheck(owner.db, s.projectId, s.requirementId);
+    // 2 160,2 m3/h in 0,20 m2 is 3,0003 m/s: above 3 m/s with no tolerance.
+    await enterValidated(owner.db, checkId, "flow", "2 160,2", "m3/h");
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const before = await stateOf(owner.db, s.projectId, checkId);
+    expect([before?.state, before?.assurance]).toEqual(["violated", "formal_proof"]);
+
+    ok(
+      await owner.db.rpc("decide_requirement", {
+        p_revises_id: s.validatedVersionId,
+        p_status: "validated",
+        p_text: s.air.text as string,
+        p_passage: s.air.passage as string,
+        p_quantity_kind: "velocity",
+        p_comparator: "le",
+        p_threshold: "3",
+        p_unit: "m/s",
+        p_tolerance: "0,01",
+      }),
+    );
+    const flagged = await stateOf(owner.db, s.projectId, checkId);
+    expect([flagged?.state, flagged?.revalidation_reason]).toEqual([
+      "to_revalidate",
+      "requirement version 2 validated",
+    ]);
+
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const results = ok(
+      await owner.db
+        .from("check_result")
+        .select("state, rule_version, snapshot, engine_output")
+        .eq("check_id", checkId)
+        .order("seq"),
+    );
+    // The earlier result stays as it was; the new one carries the tolerance and the bound it gives.
+    expect(results.map((r) => [r.state, r.rule_version])).toEqual([
+      ["violated", 2],
+      ["satisfied", 2],
+    ]);
+    expect(results[1]?.snapshot).toMatchObject({ requirement: { tolerance: "0,01" } });
+    expect(results[1]?.engine_output).toMatchObject({
+      tolerance: { num: "1", den: "100" },
+      effective_bound: { num: "301", den: "100" },
+    });
+  });
+
   it("flags a check when a validated input value is replaced", async () => {
     const owner = await account();
     const s = await projectWithAirVelocity(owner.db);

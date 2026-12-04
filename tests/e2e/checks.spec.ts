@@ -144,6 +144,10 @@ for (const locale of ["en", "fr"] as const) {
       await expect(check.getByTestId("check-assurance")).toContainText(
         t("checks.assurance.formal_proof"),
       );
+      // Next to the assurance, the rule's status: not validated, so the result is indicative.
+      await expect(check.getByTestId("check-validation")).toHaveText(
+        t("validation.ruleIndicative"),
+      );
       await expect(check.getByTestId("check-value")).toContainText("25/9");
       await expect(check.getByTestId("check-proof")).toContainText("proved");
     });

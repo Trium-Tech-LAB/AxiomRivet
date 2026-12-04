@@ -139,7 +139,8 @@ describe("runSandboxed", () => {
     };
     const curlArgs = (url: string) => ["-s", "--max-time", "3", url];
 
-    it("denies the network where the system can, and documents the fallback elsewhere", async () => {
+    it("denies the network to the sandboxed command (sandbox-exec on macOS, bwrap on Linux)", async () => {
+      expect(networkDenied).toBe(true);
       const url = await listen();
       // Outside the sandbox the same call works: the server is reachable.
       const outside = await run("/usr/bin/curl", curlArgs(url));
@@ -147,16 +148,8 @@ describe("runSandboxed", () => {
 
       const inside = await runSandboxed("/usr/bin/curl", curlArgs(url), options);
       expect(inside.timedOut).toBe(false);
-      if (networkDenied) {
-        expect(process.platform).toBe("darwin");
-        expect(inside.code).not.toBe(0);
-        expect(inside.stdout).toBe("");
-      } else {
-        // Documented shortcut (sandbox.server.ts): off macOS the command runs with the network
-        // of the user, so the call goes through.
-        expect(inside.code).toBe(0);
-        expect(inside.stdout).toBe("ok");
-      }
+      expect(inside.code).not.toBe(0);
+      expect(inside.stdout).toBe("");
     });
   });
 });

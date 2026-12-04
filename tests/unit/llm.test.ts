@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findBannedWords } from "@/i18n/banned-words";
@@ -449,4 +451,115 @@ describe("getAssessmentModel with LLM_API=openai", () => {
       expect(() => getAssessmentModel()).toThrow(/LLM_BASE_URL.*LLM_API_KEY.*LLM_MODEL/);
     },
   );
+});
+
+describe("OpenRouter data policy (R1a)", () => {
+  afterEach(() => {
+    waits.length = 0;
+    vi.unstubAllEnvs();
+  });
+  const bodyOf = (request?: { init: RequestInit }) => JSON.parse(String(request?.init.body));
+
+  it.each([
+    "https://openrouter.ai/api/v1",
+    "https://eu.openrouter.ai/api/v1/",
+    "https://openrouter.ai./api/v1",
+    "https://EU.OpenRouter.ai./api/v1",
+  ])("sends zero data retention and no data collection to %s, on every call", async (base) => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const model = openai(
+      [completion(JSON.stringify(good)), new Response("{}", { status: 200 })],
+      requests,
+      base,
+    );
+    await model.assess(prompt);
+    await model.ping();
+    expect(requests).toHaveLength(2);
+    for (const request of requests)
+      expect(bodyOf(request).provider).toEqual({ zdr: true, data_collection: "deny" });
+  });
+
+  it.each([
+    "https://api.example/v1",
+    "http://127.0.0.1:11434/v1",
+    "https://openrouter.ai.example/v1",
+    "https://notopenrouter.ai/v1",
+  ])("sends no provider field to %s", async (base) => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    await openai([completion(JSON.stringify(good))], requests, base).assess(prompt);
+    expect(bodyOf(requests[0])).not.toHaveProperty("provider");
+  });
+
+  it("keeps the policy on a retry, and fails loudly without another try when no endpoint matches it", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const thrown = await openai(
+      [new Response("busy", { status: 503 }), new Response("no endpoint", { status: 404 })],
+      requests,
+      "https://openrouter.ai/api/v1",
+    )
+      .assess(prompt)
+      .catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(LlmError);
+    expect(String(thrown)).toMatch(/zero data retention/);
+    expect(requests).toHaveLength(2);
+    for (const request of requests) expect(bodyOf(request).provider).toBeDefined();
+  });
+
+  it("refuses OpenRouter on the Anthropic path, which would send no policy", () => {
+    vi.stubEnv("LLM_PROVIDER", "");
+    vi.stubEnv("LLM_API", "");
+    vi.stubEnv("LLM_BASE_URL", "https://openrouter.ai/api/v1");
+    vi.stubEnv("LLM_API_KEY", "k");
+    vi.stubEnv("LLM_MODEL", "m");
+    expect(() => getAssessmentModel()).toThrow(NoProviderError);
+  });
+
+  it("sends no authorization header without a key (a local server)", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const model = new OpenAiCompatibleModel(
+      "m",
+      "http://127.0.0.1:1234/v1",
+      "",
+      fetchStub([completion(JSON.stringify(good))], requests),
+    );
+    await model.assess(prompt);
+    expect(requests[0]?.init.headers).not.toHaveProperty("authorization");
+  });
+
+  it("follows no redirect: a prompt and its key never reach another host", async () => {
+    const reached: string[] = [];
+    const listen = (handler: Parameters<typeof createServer>[1]) =>
+      new Promise<Server>((resolve) => {
+        const server = createServer(handler).listen(0, "127.0.0.1", () => resolve(server));
+      });
+    const portOf = (server: Server) => (server.address() as AddressInfo).port;
+    const elsewhere = await listen((req, res) => {
+      reached.push(String(req.headers.authorization));
+      res.writeHead(200, { "content-type": "application/json" }).end("{}");
+    });
+    const redirecting = await listen((_req, res) => {
+      res.writeHead(307, { location: `http://127.0.0.1:${portOf(elsewhere)}/v1/chat/completions` });
+      res.end();
+    });
+    try {
+      const model = new OpenAiCompatibleModel(
+        "m",
+        `http://127.0.0.1:${portOf(redirecting)}/v1`,
+        "sk-fabricated",
+        fetch,
+        async () => {},
+      );
+      await expect(model.ping()).rejects.toThrow();
+      expect(reached).toEqual([]);
+    } finally {
+      redirecting.close();
+      elsewhere.close();
+    }
+  });
+
+  it("ping reads nothing of the answer and fails on an error status", async () => {
+    await expect(openai([new Response("x", { status: 200 })]).ping()).resolves.toBeUndefined();
+    await expect(openai([new Response("x", { status: 401 })]).ping()).rejects.toThrow(/401/);
+  });
 });

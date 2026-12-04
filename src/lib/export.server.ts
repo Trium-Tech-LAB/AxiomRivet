@@ -3,8 +3,10 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
+import { resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
+import { featureIndicative, validatedFeatures } from "./validation/features";
 
 const COLUMNS = [
   { key: "comment", width: 50 },
@@ -16,6 +18,7 @@ const COLUMNS = [
   { key: "contractStatus", width: 26 },
   { key: "reply", width: 50 },
   { key: "status", width: 18 },
+  { key: "model", width: 30 },
 ] as const;
 
 const anchorLabel = (locale: Locale, anchor: Anchor) =>
@@ -39,12 +42,13 @@ export async function buildResponseSheet(
   const result = await supabase
     .from("comment")
     .select(
-      "ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, citation(ordinal, passage, fragment(article, page)))",
+      "ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page)))",
     )
     .eq("project_id", projectId)
     .order("document_id")
     .order("ordinal");
   if (result.error) throw new Error(result.error.message);
+  const validated = await validatedFeatures(supabase);
 
   const t = (key: MessageKey) => translate(locale, key);
   const workbook = new ExcelJS.Workbook();
@@ -83,6 +87,12 @@ export async function buildResponseSheet(
             ? "export.status.rejected"
             : "export.status.notValidated",
       ),
+      // The label of a model proposal whose feature version is not validated.
+      model:
+        assessment?.origin === "llm" &&
+        featureIndicative(validated, "assessment", assessment.prompt_version)
+          ? t("validation.featureIndicative")
+          : "",
     });
   }
 
@@ -164,6 +174,8 @@ const CHECK_COLUMNS = [
   { key: "state", width: 18 },
   { key: "assurance", width: 18 },
   { key: "date", width: 22 },
+  { key: "tolerance", width: 16 },
+  { key: "validation", width: 36 },
 ] as const;
 
 /**
@@ -184,7 +196,11 @@ async function addChecksSheet(
       .not("deliverable_id", "is", null)
       .order("created_at"),
     supabase.from("current_check_input").select("*").eq("project_id", projectId),
-    supabase.from("current_check_result").select("*").eq("project_id", projectId),
+    supabase
+      .from("displayed_check_result")
+      .select("*")
+      .eq("project_id", projectId)
+      .eq("is_current", true),
     supabase.from("requirement_decision").select("*").eq("project_id", projectId),
     supabase.from("fragment").select("id, article").eq("project_id", projectId),
     supabase.from("deliverable").select("id, title").eq("project_id", projectId),
@@ -207,15 +223,17 @@ async function addChecksSheet(
     const result = (results.data ?? []).find((r) => r.check_id === check.id);
     // The requirement version the result used; the current validated one before any run.
     const decision = (decisions.data ?? []).find((d) => d.requirement_id === check.requirement_id);
-    const requirement = result?.snapshot
+    // By id, not by snapshot: a result masked under the fire safety exception shows no snapshot.
+    const requirement = result?.requirement_version_id
       ? ((
           await supabase
             .from("requirement_version")
             .select("*")
-            .eq("id", result.requirement_version_id as string)
+            .eq("id", result.requirement_version_id)
             .maybeSingle()
         ).data ?? decision)
       : decision;
+    const tolerance = result ? resultView(result).tolerance : null;
     const values = (inputs.data ?? [])
       .filter((i) => i.check_id === check.id)
       .map(
@@ -234,10 +252,18 @@ async function addChecksSheet(
         ? `${result.value_num}/${result.value_den} (${result.value_decimal} ${result.unit})`
         : "",
       state: result
-        ? translate(locale, `checks.states.${result.state as "satisfied"}`)
+        ? translate(locale, `checks.states.${result.displayed_state as "satisfied"}`)
         : translate(locale, "checks.noResult"),
       assurance: result?.assurance ? translate(locale, `checks.assurance.${result.assurance}`) : "",
       date: result?.created_at ? new Date(result.created_at).toISOString() : "",
+      tolerance: tolerance ? `${tolerance.value} ${tolerance.unit}` : "",
+      validation:
+        result?.rule_version == null
+          ? ""
+          : translate(
+              locale,
+              result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated",
+            ),
     });
   }
 }

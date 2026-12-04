@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getAssessmentModel, NoProviderError } from "../llm";
+import { CallCapError, type ModelClient, NoProviderError } from "../llm";
+import { resolveModel } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
+import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
 import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "./values";
 
@@ -16,8 +18,12 @@ export type RequirementRow = {
   quantityKind: (typeof QUANTITY_KINDS)[number] | null;
   comparator: (typeof COMPARATORS)[number] | null;
   threshold: string | null;
+  /** In the threshold's unit; null on a quantified version validated before step 31 (zero). */
+  tolerance: string | null;
   unit: string | null;
   origin: "llm" | "human";
+  /** A model proposal of a feature version not validated. */
+  indicative: boolean;
   createdAt: string;
 };
 
@@ -25,7 +31,7 @@ export const listRequirements = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [fragments, current, refusedScans] = await Promise.all([
+    const [fragments, current, refusedScans, validated] = await Promise.all([
       supabase
         .from("fragment")
         .select("id, text, article, page, section_path, document_id, ordinal")
@@ -41,6 +47,7 @@ export const listRequirements = createServerFn({ method: "GET" })
         .select("fragment_id")
         .eq("project_id", data.projectId)
         .eq("outcome", "citation"),
+      validatedFeatures(supabase),
     ]);
     if (refusedScans.error) throw new Error(refusedScans.error.message);
     if (fragments.error) throw new Error(fragments.error.message);
@@ -67,8 +74,12 @@ export const listRequirements = createServerFn({ method: "GET" })
       quantityKind: v.quantity_kind,
       comparator: v.comparator,
       threshold: v.threshold,
+      tolerance: v.tolerance,
       unit: v.unit,
       origin: v.origin as RequirementRow["origin"],
+      indicative:
+        v.origin === "llm" &&
+        featureIndicative(validated, "requirement_proposal", v.prompt_version as string | null),
       createdAt: v.created_at as string,
     }));
     const order = new Map(fragments.data.map((f, i) => [f.id, i]));
@@ -101,21 +112,28 @@ export const runRequirementProposal = createServerFn({ method: "POST" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    let model: ReturnType<typeof getAssessmentModel>;
+    let model: ModelClient;
     try {
-      model = getAssessmentModel();
+      model = await resolveModel("default");
     } catch (error) {
       if (error instanceof NoProviderError)
         return { ok: false as const, error: "noProvider" as const };
       throw error;
     }
-    return { ok: true as const, ...(await proposeRequirements(supabase, model, data.projectId)) };
+    try {
+      return { ok: true as const, ...(await proposeRequirements(supabase, model, data.projectId)) };
+    } catch (error) {
+      if (error instanceof CallCapError) return { ok: false as const, error: "callCap" as const };
+      throw error;
+    }
   });
 
 const quantitySchema = z.object({
   kind: z.enum(QUANTITY_KINDS),
   comparator: z.enum(COMPARATORS),
   threshold: z.string().regex(THRESHOLD_PATTERN),
+  /** Entered by the person who validates, in the threshold's unit; never from the model. */
+  tolerance: z.string().trim().regex(THRESHOLD_PATTERN),
   unit: z.string().trim().min(1).max(20),
 });
 
@@ -141,6 +159,7 @@ export const decideRequirement = createServerFn({ method: "POST" })
         p_comparator: data.quantity.comparator,
         p_threshold: data.quantity.threshold,
         p_unit: data.quantity.unit,
+        p_tolerance: data.quantity.tolerance,
       }),
     });
     if (error?.code === "23514")

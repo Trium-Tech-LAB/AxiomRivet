@@ -29,6 +29,7 @@ export const en = {
   },
   nav: {
     projects: "Projects",
+    modelSettings: "Model settings",
   },
   projects: {
     title: "Projects",
@@ -296,7 +297,9 @@ export const en = {
     },
     errors: {
       noProvider:
-        "No language model is configured. Set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated for a demonstration), then restart.",
+        "No language model is configured. A deployment administrator can set one in the model settings, or set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated for a demonstration), then restart.",
+      callCap:
+        "The monthly cap on model calls is reached: no further call is made this month. A deployment administrator can raise it in the model settings.",
       actionFailed: "The action failed. Nothing was recorded; try again.",
     },
     progress: "{done} of {total} assessed",
@@ -328,6 +331,8 @@ export const en = {
       state: "Result",
       assurance: "Assurance",
       date: "Run on",
+      tolerance: "Tolerance",
+      validation: "Rule validation status",
     },
     button: "Export the response sheet",
     sheetName: "Response sheet",
@@ -342,6 +347,7 @@ export const en = {
       contractStatus: "Contract status",
       reply: "Proposed reply",
       status: "Validation status",
+      model: "Model proposal",
     },
     status: {
       validated: "Validated",
@@ -458,6 +464,8 @@ export const en = {
       not_checked: "Not checked",
       not_applicable: "Not applicable",
       to_revalidate: "To revalidate",
+      not_shown_fire_safety: "Not shown: fire safety rule not validated",
+      possible_gap: "Possible gap, rule not validated",
     },
     assurance: { label: "Assurance", calculation: "Calculation", formal_proof: "Formal proof" },
     computation: "Computation",
@@ -465,6 +473,8 @@ export const en = {
     bound: "Required bound",
     certificate: "Certificate",
     ruleVersion: "Rule version {version}",
+    tolerance: "Tolerance",
+    effectiveBound: "Bound with tolerance",
     proof: "Lean check",
     reason: "Reason",
     scope: "This result concerns this requirement on this object only.",
@@ -489,6 +499,8 @@ export const en = {
     proposalResult:
       "{proposed} proposed, {examined} fragments examined, {refused} refused, {remaining} fragments left.",
     noProvider: "No language model is configured: requirements cannot be proposed.",
+    callCap:
+      "The monthly cap on model calls is reached: requirements cannot be proposed this month.",
     counts: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
     status: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
     version: "Version {version}",
@@ -500,6 +512,9 @@ export const en = {
       comparator: "Comparator",
       threshold: "Threshold",
       unit: "Unit",
+      tolerance: "Tolerance",
+      toleranceHint:
+        "Tolerance in the threshold's unit, entered by you, zero by default: a maximum is compared with threshold + tolerance, a minimum with threshold \u2212 tolerance (never below zero). Changing it makes a new version.",
       none: "Not quantified",
     },
     kinds: {
@@ -509,6 +524,7 @@ export const en = {
       velocity: "Velocity",
       pressure: "Pressure",
       power: "Power",
+      sound_level: "Sound level",
     },
     comparators: { le: "at most", lt: "below", ge: "at least", gt: "above" },
     validate: "Validate",
@@ -521,6 +537,197 @@ export const en = {
       forbidden: "You are not allowed to decide on requirements in this project.",
       superseded:
         "This requirement changed in the meantime. Reload the page and decide on its current version.",
+    },
+  },
+  validation: {
+    ruleIndicative: "Rule not validated: indicative result",
+    featureIndicative: "Not validated: indicative result",
+    ruleValidated: "Rule validated",
+    fireSafety:
+      "The tool compares the values a note states with requirements a person validated, and lists possible gaps with their sources. It does not say that a smoke control, fire detection or sprinkler installation is safe or sufficient; a missing flag does not mean there is no problem. It replaces neither the designer, the technical inspector, the fire safety system coordinator, the safety commission, an insurer's or certifier's approval, nor the acceptance tests on site. It verifies no fire-resistance test report and models no fire or smoke behaviour.",
+  },
+  feedback: {
+    button: "Report a problem",
+    title: "Report a problem with this result",
+    category: "What is the problem?",
+    categories: { wrong: "Wrong", missed: "Missed", unclear: "Unclear" },
+    comment: "Comment (optional)",
+    commentHint:
+      "Stays in this deployment. A comment leaves it only after an administrator has reviewed it.",
+    send: "Send",
+    cancel: "Cancel",
+    sent: "Thank you: your report is recorded.",
+    failed: "The report could not be recorded.",
+  },
+  bug: {
+    button: "Report a bug",
+    title: "Report a bug on this screen",
+    action: "What were you doing?",
+    comment: "What happened?",
+    send: "Send",
+    cancel: "Cancel",
+    sent: "Thank you: the bug report is recorded.",
+    failed: "The bug report could not be recorded.",
+  },
+  feedbackAdmin: {
+    open: "Feedback",
+    title: "Feedback and bug reports",
+    intro:
+      "Reports stay in this deployment's database. They leave it only as counts and categories, and a comment only once you have marked it reviewed.",
+    forbidden: "Only the project's administrators read its feedback.",
+    counts: "Counts",
+    countLine: "{kind} \u00b7 {subject} \u00b7 {category} \u00b7 {triage}: {count}",
+    reports: "Reports on results",
+    bugs: "Bug reports",
+    empty: "No report yet.",
+    kinds: {
+      check_result: "Check result",
+      assessment: "Assessment proposal",
+      requirement_version: "Requirement proposal",
+    },
+    untriaged: "Not triaged",
+    decision: "Triage",
+    decisions: { confirmed: "Confirmed", rejected: "Rejected", duplicate: "Duplicate" },
+    regressionTest: "Regression test",
+    regressionHint:
+      "Path of the fabricated test the confirmed report became, such as tests/unit/x.test.ts",
+    commentReviewed: "Comment reviewed: it may leave the deployment",
+    reviewed: "Comment reviewed",
+    record: "Record the triage",
+    exportCounts: "Export counts",
+    exportComments: "Export counts and reviewed comments",
+    exportFileStem: "feedback",
+    screen: "Screen",
+    version: "Version {version}",
+    errors: {
+      invalid:
+        "This triage was refused. A regression test is a path under tests/ ending in .test.ts or .spec.ts, for a confirmed report only.",
+      forbidden: "You are not allowed to do this in this project.",
+    },
+    limits: {
+      title: "What feedback cannot catch",
+      silentMisses:
+        "Silent misses: a gap nobody saw is reported by nobody. Feedback measures false alarms far better than misses.",
+      automationBias:
+        "Automation bias: an indicative result still steers people, and a result nobody reported is not a correct result.",
+      unevenReporting: "Uneven reporting: few people report, and those who do are not a sample.",
+      noSilence: "No validation by silence: no complaint never makes a rule validated.",
+      fireSafety:
+        "Fire safety: no amount of feedback lets the tool promise anything about a life-safety system.",
+    },
+  },
+  sampledAudit: {
+    open: "Sampled audit",
+    title: "Sampled audit of results",
+    intro:
+      "A random sample of the results of each enabled rule and feature over a period, results that found no gap included, so that a competent person can count what the tool missed. Only counts leave this deployment.",
+    forbidden: "Only the project's administrators and regulatory officers run its audits.",
+    draw: "Draw a sample",
+    from: "From",
+    to: "To",
+    fromHint:
+      "Leave “From” empty to start where the previous campaign ended. The seed is drawn by the database and recorded with the campaign.",
+    campaigns: "Campaigns",
+    campaign: "{from} to {to}, seed {seed}",
+    none: "No campaign yet.",
+    empty: "No result of an enabled rule or feature in this period.",
+    items: "Drawn results",
+    item: "Result {order}",
+    progress: "{reviewed} of {drawn} reviewed: {agreed} agreed, {wrong} wrong, {missed} missed",
+    verdict: "Your verdict",
+    verdicts: { agreed: "Agreed", wrong: "Wrong", missed: "Missed" },
+    verdictHints: {
+      agreed: "The result is right and complete.",
+      wrong:
+        "On a flagged gap: there is none (a false alarm). Otherwise: the conclusion holds, but a value or the object is wrong.",
+      missed:
+        "A gap is there that the result should have reported (on a flagged gap: another gap on the same object).",
+    },
+    notReviewed: "Not reviewed",
+    comment: "Remark",
+    reply: "Proposed reply",
+    passage: "Cited passage",
+    threshold: "Threshold",
+    estimate: "Estimate",
+    subject: "Rule or feature",
+    stratum: "Stratum",
+    strata: {
+      finding: "Gap or proposal",
+      no_gap: "No gap",
+      not_found: "Not found",
+      other: "Other",
+      all: "All",
+    },
+    population: "Results",
+    drawn: "Drawn",
+    reviewed: "Reviewed",
+    rate: "Rate",
+    measures: { miss: "misses", false_alarm: "false alarms" },
+    incomplete: "incomplete {reviewed}/{drawn}",
+    interval: "95 % interval",
+    requirement: "Requirement",
+    range: "{low} to {high}",
+    notAvailable: "n/a",
+    errors: {
+      invalid: "This sample was refused: check the period.",
+      forbidden: "You are not allowed to do this in this project.",
+    },
+  },
+  modelSettings: {
+    title: "Model provider",
+    intro:
+      "Documents leave this deployment only towards the provider set here. Any API that speaks the OpenAI-compatible chat protocol works: a hosted provider, or a server on your own network such as Ollama, vLLM or LM Studio.",
+    differences:
+      "“OpenAI-compatible” differs between providers, in structured output and JSON mode in particular. After changing the provider or a model, run pnpm eval before using it.",
+    openRouter:
+      "With OpenRouter, every request asks for providers that retain no data and do not collect it. A model that no such provider serves fails; it is never called without this policy.",
+    sourceSaved: "In use: the settings saved here.",
+    sourceEnvironment:
+      "In use: the server's environment variables (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    forbidden: "Only a deployment administrator reads and changes these settings.",
+    baseUrl: "Base URL of the API",
+    baseUrlHint:
+      "For example https://openrouter.ai/api/v1, or http://127.0.0.1:11434/v1 for Ollama.",
+    models: "Model per task",
+    modelsHint: "An empty override uses the default model.",
+    tasks: {
+      default: "Default",
+      assistant: "Assistant",
+      datasheet_comparison: "Datasheet comparison",
+    },
+    apiKey: "API key",
+    apiKeyHint: "Leave empty to keep the current key. A local server often needs none.",
+    keySet: "A key is set.",
+    keyNotSet: "No key is set.",
+    removeKey: "Remove the saved key",
+    noSettingsKey:
+      "LLM_SETTINGS_KEY is not set on the server, so a key cannot be stored: the key is encrypted with it. Set it to 32 random bytes in base64, then restart the server.",
+    cap: "Monthly call cap (optional)",
+    capHint: "Once the cap is reached in the calendar month (UTC), further calls are refused.",
+    save: "Save",
+    saved: "Settings saved. The next model call uses them.",
+    useEnvironment: "Use the environment variables",
+    calls: "Calls this month",
+    callLine: "{task}: {count}",
+    capLine: "Cap: {cap} calls in all",
+    noCap: "No cap",
+    test: "Test connection",
+    testing: "Testing…",
+    testTask: "Task to test",
+    testOk: "The provider answered: model {model}, {latency} ms.",
+    testErrors: {
+      failed: "The provider did not answer successfully.",
+      noProvider: "No provider is configured.",
+      callCap: "The monthly call cap is reached: no call was made.",
+      forbidden: "Only a deployment administrator may test the connection.",
+    },
+    errors: {
+      forbidden: "Only a deployment administrator may change these settings.",
+      invalid: "These settings were refused. Check the address and the model names.",
+      noSettingsKey:
+        "The key was not saved: LLM_SETTINGS_KEY is not set on the server. Nothing was changed.",
+      reenterKey:
+        "The address points to another host: enter the API key again, it is never sent to a host it was not entered for. Nothing was changed.",
     },
   },
 };

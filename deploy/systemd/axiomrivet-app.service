@@ -1,0 +1,41 @@
+[Unit]
+Description=AxiomRivet application (production build, loopback only)
+After=network-online.target docker.service axiomrivet-qdrant.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=axiomrivet
+Group=axiomrivet
+WorkingDirectory=/opt/axiomrivet/app
+EnvironmentFile=/etc/axiomrivet/axiomrivet.conf
+EnvironmentFile=/etc/axiomrivet/app.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=HOME=/var/lib/axiomrivet
+Environment=PATH=/opt/axiomrivet/node/bin:/opt/axiomrivet/lean/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env SUPABASE_URL=http://127.0.0.1:${AXR_SUPABASE_PORT} \
+  QDRANT_URL=http://127.0.0.1:${AXR_QDRANT_PORT} /opt/axiomrivet/node/bin/pnpm start --port ${AXR_APP_PORT}
+Restart=on-failure
+RestartSec=5
+# The code is read-only at run time; the rule engine and Lean run in bubblewrap inside this.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/axiomrivet
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Not ProtectKernelTunables: its read-only overmounts of /proc forbid the fresh /proc that
+# bubblewrap mounts for each check, and the checks would then refuse to run.
+UMask=0077
+# Bounds for a shared server of 4 CPUs and 8 GB, Lean's checks (up to 2 GB each) included. The
+# operator tunes them to the server: sudo systemctl edit axiomrivet-app (docs/DEPLOY.md).
+MemoryMax=4G
+TasksMax=512
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

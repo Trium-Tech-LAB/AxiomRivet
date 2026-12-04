@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -326,13 +327,22 @@ function CheckCard({
             <dd>
               <Badge
                 data-testid="check-state"
-                variant={result.state === "violated" ? "destructive" : "default"}
+                variant={
+                  result.state === "violated" || result.state === "possible_gap"
+                    ? "destructive"
+                    : "default"
+                }
               >
                 {t(`checks.states.${result.state}`)}
               </Badge>{" "}
               {result.assurance && (
                 <span data-testid="check-assurance">
                   {t("checks.assurance.label")}: {t(`checks.assurance.${result.assurance}`)}
+                </span>
+              )}{" "}
+              {result.ruleVersion !== null && (
+                <span data-testid="check-validation" className="text-muted-foreground">
+                  {t(result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated")}
                 </span>
               )}
               {result.reason && <span className="ml-2 text-muted-foreground">{result.reason}</span>}
@@ -342,6 +352,21 @@ function CheckCard({
                 <dt className="text-muted-foreground">{t("checks.computed")}</dt>
                 <dd data-testid="check-value">
                   {result.valueNum}/{result.valueDen} ≈ {result.valueDecimal} {result.unit}
+                </dd>
+              </>
+            )}
+            {result.tolerance && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.tolerance")}</dt>
+                <dd data-testid="check-tolerance">
+                  {result.tolerance.value} {result.tolerance.unit}
+                  {result.effectiveBound && (
+                    <span className="ml-2 text-muted-foreground">
+                      {t("checks.effectiveBound")}: {result.effectiveBound.num}/
+                      {result.effectiveBound.den} ≈ {result.effectiveBound.decimal}{" "}
+                      {result.effectiveBound.unit}
+                    </span>
+                  )}
                 </dd>
               </>
             )}
@@ -373,6 +398,7 @@ function CheckCard({
         )}
         <p className="mt-2 text-xs text-muted-foreground">{t("checks.scope")}</p>
       </section>
+      {result && <FeedbackButton kind="check_result" subjectId={result.id} />}
     </article>
   );
 }
@@ -519,6 +545,7 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
                 {c.object_label}:{" "}
                 {c.state ? t(`checks.states.${c.state as "satisfied"}`) : t("checks.noResult")}
                 {c.assurance && ` (${t(`checks.assurance.${c.assurance}`)})`}
+                {c.indicative && ` \u00b7 ${t("validation.ruleIndicative")}`}
                 {c.value_num && ` \u2014 ${c.value_num}/${c.value_den} ${c.unit}`}
               </li>
             ))}

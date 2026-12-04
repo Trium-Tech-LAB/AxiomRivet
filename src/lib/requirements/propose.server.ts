@@ -24,13 +24,16 @@ export type ProposalRun = {
 
 type Fragment = { id: string; text: string; article: string | null; section_path: string[] };
 
-/** The threshold and its unit as written, on number boundaries, in the passage. */
+/**
+ * The threshold and its unit as written, on number boundaries, in the passage. Both sides are
+ * NFKC-folded for the match only, so a threshold grouped with a no-break space matches.
+ */
 export function thresholdWritten(passage: string, threshold: string, unit: string): boolean {
   const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const folded = passage.normalize("NFKC").toLowerCase();
   return new RegExp(
     // Not the tail of a grouped number ("1 500"), nor a unit that goes on ("m" of "m/s").
-    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold)}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
+    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold.normalize("NFKC"))}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
     "u",
   ).test(folded);
 }

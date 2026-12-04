@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { CircleCheck, CircleHelp, CircleSlash, CircleX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
 import { PdfPage } from "@/components/review/PdfPage";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -71,7 +72,7 @@ function ReviewScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [citationIndex, setCitationIndex] = useState(0);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"noProvider" | "actionFailed" | null>(null);
+  const [error, setError] = useState<"noProvider" | "callCap" | "actionFailed" | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   // Comments of the last run whose hybrid search answered with full text alone.
   const [searchFallback, setSearchFallback] = useState(0);
@@ -434,6 +435,11 @@ function ReviewScreen() {
                   {t(`review.origin.${assessment.origin}`, { model: assessment.model ?? "" })}
                 </span>
               </div>
+              {assessment.indicative && (
+                <p className="text-xs text-muted-foreground" data-testid="assessment-indicative">
+                  {t("validation.featureIndicative")}
+                </p>
+              )}
               {assessment.undetermined_reason && (
                 <p className="text-sm" data-testid="undetermined-reason">
                   {assessment.undetermined_reason
@@ -519,6 +525,11 @@ function ReviewScreen() {
                 </Button>
               </div>
             </form>
+          )}
+          {current && assessment && (
+            <div className="mt-4">
+              <FeedbackButton key={assessment.id} kind="assessment" subjectId={assessment.id} />
+            </div>
           )}
         </aside>
       </div>

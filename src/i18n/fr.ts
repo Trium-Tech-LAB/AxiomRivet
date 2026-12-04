@@ -30,6 +30,7 @@ export const fr: Messages = {
   },
   nav: {
     projects: "Projets",
+    modelSettings: "Réglages du modèle",
   },
   projects: {
     title: "Projets",
@@ -298,7 +299,9 @@ export const fr: Messages = {
     },
     errors: {
       noProvider:
-        "Aucun modèle de langage n'est configuré. Renseignez ANTHROPIC_API_KEY et LLM_MODEL (ou LLM_PROVIDER=simulated pour une démonstration), puis redémarrez.",
+        "Aucun modèle de langage n'est configuré. Un administrateur du déploiement peut en définir un dans les réglages du modèle, ou renseignez ANTHROPIC_API_KEY et LLM_MODEL (ou LLM_PROVIDER=simulated pour une démonstration), puis redémarrez.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
     },
     progress: "{done} sur {total} remarques qualifiées",
@@ -330,6 +333,8 @@ export const fr: Messages = {
       state: "Résultat",
       assurance: "Assurance",
       date: "Lancée le",
+      tolerance: "Tolérance",
+      validation: "Statut de validation de la règle",
     },
     button: "Exporter la feuille de réponses",
     sheetName: "Feuille de réponses",
@@ -344,6 +349,7 @@ export const fr: Messages = {
       contractStatus: "Statut contractuel",
       reply: "Réponse proposée",
       status: "Statut de validation",
+      model: "Proposition du modèle",
     },
     status: {
       validated: "Validée",
@@ -463,6 +469,8 @@ export const fr: Messages = {
       not_checked: "Non vérifiée",
       not_applicable: "Sans objet",
       to_revalidate: "À revalider",
+      not_shown_fire_safety: "Non affiché : règle de sécurité incendie non validée",
+      possible_gap: "Écart possible, règle non validée",
     },
     assurance: { label: "Assurance", calculation: "Calcul", formal_proof: "Preuve formelle" },
     computation: "Calcul",
@@ -470,6 +478,8 @@ export const fr: Messages = {
     bound: "Borne exigée",
     certificate: "Certificat",
     ruleVersion: "Version de la règle {version}",
+    tolerance: "Tolérance",
+    effectiveBound: "Borne avec tolérance",
     proof: "Vérification Lean",
     reason: "Motif",
     scope: "Ce résultat porte sur cette exigence et cet objet seulement.",
@@ -495,6 +505,8 @@ export const fr: Messages = {
     proposalResult:
       "{proposed} proposées, {examined} fragments examinés, {refused} refusées, {remaining} fragments restants.",
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
+    callCap:
+      "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
     counts: { proposed: "Proposées", validated: "Validées", rejected: "Rejetées" },
     status: { proposed: "Proposée", validated: "Validée", rejected: "Rejetée" },
     version: "Version {version}",
@@ -506,6 +518,9 @@ export const fr: Messages = {
       comparator: "Comparateur",
       threshold: "Seuil",
       unit: "Unité",
+      tolerance: "Tolérance",
+      toleranceHint:
+        "Tolérance dans l'unité du seuil, saisie par vous, nulle par défaut : un maximum est comparé au seuil + la tolérance, un minimum au seuil \u2212 la tolérance (jamais sous zéro). La modifier crée une nouvelle version.",
       none: "Non chiffrée",
     },
     kinds: {
@@ -515,6 +530,7 @@ export const fr: Messages = {
       velocity: "Vitesse",
       pressure: "Pression",
       power: "Puissance",
+      sound_level: "Niveau sonore",
     },
     comparators: { le: "au plus", lt: "inférieur à", ge: "au moins", gt: "supérieur à" },
     validate: "Valider",
@@ -527,6 +543,203 @@ export const fr: Messages = {
       forbidden: "Vous n'avez pas le droit de décider des exigences de ce projet.",
       superseded:
         "Cette exigence a changé entre-temps. Rechargez la page et décidez sur sa version actuelle.",
+    },
+  },
+  validation: {
+    ruleIndicative: "Règle non validée : résultat indicatif",
+    featureIndicative: "Non validé : résultat indicatif",
+    ruleValidated: "Règle validée",
+    fireSafety:
+      "L'outil compare les valeurs qu'une note indique avec des exigences validées par une personne, et liste les écarts possibles avec leurs sources. Il ne dit pas qu'une installation de désenfumage, de détection incendie ou de sprinklage est sûre ou suffisante ; l'absence de signalement ne signifie pas l'absence de problème. Il ne remplace ni le concepteur, ni le contrôleur technique, ni le coordonnateur SSI, ni la commission de sécurité, ni l'avis d'un assureur ou d'un certificateur, ni les essais de réception sur site. Il ne vérifie aucun procès-verbal de résistance au feu et ne modélise ni le feu ni les fumées.",
+  },
+  feedback: {
+    button: "Signaler un problème",
+    title: "Signaler un problème sur ce résultat",
+    category: "Quel est le problème ?",
+    categories: { wrong: "Faux", missed: "Manqué", unclear: "Pas clair" },
+    comment: "Commentaire (facultatif)",
+    commentHint:
+      "Reste dans ce déploiement. Un commentaire n'en sort qu'après la relecture d'un administrateur.",
+    send: "Envoyer",
+    cancel: "Annuler",
+    sent: "Merci : votre signalement est enregistré.",
+    failed: "Le signalement n'a pas pu être enregistré.",
+  },
+  bug: {
+    button: "Signaler un bogue",
+    title: "Signaler un bogue sur cet écran",
+    action: "Que faisiez-vous ?",
+    comment: "Que s'est-il passé ?",
+    send: "Envoyer",
+    cancel: "Annuler",
+    sent: "Merci : le signalement de bogue est enregistré.",
+    failed: "Le signalement de bogue n'a pas pu être enregistré.",
+  },
+  feedbackAdmin: {
+    open: "Retours",
+    title: "Retours et signalements de bogues",
+    intro:
+      "Les signalements restent dans la base de ce déploiement. Ils n'en sortent que sous forme de comptages et de catégories, et un commentaire seulement une fois marqué relu.",
+    forbidden: "Seuls les administrateurs du projet lisent ses retours.",
+    counts: "Comptages",
+    countLine: "{kind} \u00b7 {subject} \u00b7 {category} \u00b7 {triage} : {count}",
+    reports: "Signalements sur des résultats",
+    bugs: "Signalements de bogues",
+    empty: "Aucun signalement pour l'instant.",
+    kinds: {
+      check_result: "Résultat de vérification",
+      assessment: "Proposition d'analyse",
+      requirement_version: "Proposition d'exigence",
+    },
+    untriaged: "Non trié",
+    decision: "Tri",
+    decisions: { confirmed: "Confirmé", rejected: "Rejeté", duplicate: "Doublon" },
+    regressionTest: "Test de non-régression",
+    regressionHint:
+      "Chemin du test fabriqué issu du signalement confirmé, par exemple tests/unit/x.test.ts",
+    commentReviewed: "Commentaire relu : il peut sortir du déploiement",
+    reviewed: "Commentaire relu",
+    record: "Enregistrer le tri",
+    exportCounts: "Exporter les comptages",
+    exportComments: "Exporter les comptages et les commentaires relus",
+    exportFileStem: "retours",
+    screen: "Écran",
+    version: "Version {version}",
+    errors: {
+      invalid:
+        "Ce tri a été refusé. Un test de non-régression est un chemin sous tests/ finissant par .test.ts ou .spec.ts, pour un signalement confirmé seulement.",
+      forbidden: "Vous n'êtes pas autorisé à faire cela dans ce projet.",
+    },
+    limits: {
+      title: "Ce que les retours ne détectent pas",
+      silentMisses:
+        "Les oublis silencieux : un écart que personne n'a vu n'est signalé par personne. Les retours mesurent bien mieux les fausses alertes que les oublis.",
+      automationBias:
+        "Le biais d'automatisation : un résultat indicatif oriente quand même, et un résultat que personne n'a signalé n'est pas un résultat juste.",
+      unevenReporting:
+        "Des signalements inégaux : peu de personnes signalent, et elles ne forment pas un échantillon.",
+      noSilence:
+        "Pas de validation par le silence : l'absence de plainte ne valide jamais une règle.",
+      fireSafety:
+        "Sécurité incendie : aucun volume de retours ne permet à l'outil de promettre quoi que ce soit sur un système de sécurité des personnes.",
+    },
+  },
+  sampledAudit: {
+    open: "Audit par échantillon",
+    title: "Audit des résultats par échantillon",
+    intro:
+      "Un échantillon aléatoire des résultats de chaque règle et fonction activée sur une période, y compris ceux qui n'ont trouvé aucun écart, pour qu'une personne compétente compte ce que l'outil a manqué. Seuls des comptes sortent de ce déploiement.",
+    forbidden:
+      "Seuls les administrateurs et les responsables réglementaires du projet mènent ses audits.",
+    draw: "Tirer un échantillon",
+    from: "Du",
+    to: "Au",
+    fromHint:
+      "Laissez « Du » vide pour reprendre où la campagne précédente s'est arrêtée. La graine est tirée par la base de données et enregistrée avec la campagne.",
+    campaigns: "Campagnes",
+    campaign: "Du {from} au {to}, graine {seed}",
+    none: "Aucune campagne pour l'instant.",
+    empty: "Aucun résultat d'une règle ou d'une fonction activée sur cette période.",
+    items: "Résultats tirés",
+    item: "Résultat {order}",
+    progress:
+      "{reviewed} sur {drawn} examinés : {agreed} d'accord, {wrong} erronés, {missed} oublis",
+    verdict: "Votre avis",
+    verdicts: { agreed: "D'accord", wrong: "Erroné", missed: "Oubli" },
+    verdictHints: {
+      agreed: "Le résultat est juste et complet.",
+      wrong:
+        "Sur un écart signalé : il n'y en a pas (fausse alerte). Sinon : la conclusion tient, mais une valeur ou l'objet est faux.",
+      missed:
+        "Un écart existe que le résultat aurait dû signaler (sur un écart signalé : un autre écart sur le même objet).",
+    },
+    notReviewed: "Non examiné",
+    comment: "Remarque",
+    reply: "Réponse proposée",
+    passage: "Passage cité",
+    threshold: "Seuil",
+    estimate: "Estimation",
+    subject: "Règle ou fonction",
+    stratum: "Strate",
+    strata: {
+      finding: "Écart ou proposition",
+      no_gap: "Aucun écart",
+      not_found: "Rien trouvé",
+      other: "Autre",
+      all: "Toutes",
+    },
+    population: "Résultats",
+    drawn: "Tirés",
+    reviewed: "Examinés",
+    rate: "Taux",
+    measures: { miss: "oublis", false_alarm: "fausses alertes" },
+    incomplete: "incomplet {reviewed}/{drawn}",
+    interval: "Intervalle à 95 %",
+    requirement: "Exigence",
+    range: "{low} à {high}",
+    notAvailable: "n.d.",
+    errors: {
+      invalid: "Cet échantillon a été refusé : vérifiez la période.",
+      forbidden: "Vous n'êtes pas autorisé à faire cela dans ce projet.",
+    },
+  },
+  modelSettings: {
+    title: "Fournisseur du modèle",
+    intro:
+      "Les documents ne quittent ce déploiement que vers le fournisseur défini ici. Toute API qui parle le protocole de chat compatible OpenAI convient : un fournisseur hébergé, ou un serveur de votre propre réseau comme Ollama, vLLM ou LM Studio.",
+    differences:
+      "« Compatible OpenAI » varie d'un fournisseur à l'autre, en particulier pour la sortie structurée et le mode JSON. Après un changement de fournisseur ou de modèle, lancez pnpm eval avant de l'utiliser.",
+    openRouter:
+      "Avec OpenRouter, chaque requête exige des fournisseurs qui ne conservent pas les données et ne les collectent pas. Un modèle qu'aucun de ces fournisseurs ne sert échoue ; il n'est jamais appelé sans cette règle.",
+    sourceSaved: "En usage : les réglages enregistrés ici.",
+    sourceEnvironment:
+      "En usage : les variables d'environnement du serveur (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    forbidden: "Seul un administrateur du déploiement lit et modifie ces réglages.",
+    baseUrl: "URL de base de l'API",
+    baseUrlHint:
+      "Par exemple https://openrouter.ai/api/v1, ou http://127.0.0.1:11434/v1 pour Ollama.",
+    models: "Modèle par tâche",
+    modelsHint: "Un remplacement vide utilise le modèle par défaut.",
+    tasks: {
+      default: "Par défaut",
+      assistant: "Assistant",
+      datasheet_comparison: "Comparaison de fiches techniques",
+    },
+    apiKey: "Clé d'API",
+    apiKeyHint:
+      "Laissez vide pour garder la clé actuelle. Un serveur local n'en demande souvent aucune.",
+    keySet: "Une clé est enregistrée.",
+    keyNotSet: "Aucune clé n'est enregistrée.",
+    removeKey: "Supprimer la clé enregistrée",
+    noSettingsKey:
+      "LLM_SETTINGS_KEY n'est pas défini sur le serveur : aucune clé ne peut être enregistrée, car elle est chiffrée avec. Donnez-lui 32 octets aléatoires en base64, puis redémarrez le serveur.",
+    cap: "Plafond mensuel d'appels (facultatif)",
+    capHint:
+      "Une fois le plafond atteint dans le mois civil (UTC), les appels suivants sont refusés.",
+    save: "Enregistrer",
+    saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
+    useEnvironment: "Utiliser les variables d'environnement",
+    calls: "Appels ce mois-ci",
+    callLine: "{task} : {count}",
+    capLine: "Plafond : {cap} appels au total",
+    noCap: "Aucun plafond",
+    test: "Tester la connexion",
+    testing: "Test en cours…",
+    testTask: "Tâche à tester",
+    testOk: "Le fournisseur a répondu : modèle {model}, {latency} ms.",
+    testErrors: {
+      failed: "Le fournisseur n'a pas répondu avec succès.",
+      noProvider: "Aucun fournisseur n'est configuré.",
+      callCap: "Le plafond mensuel d'appels est atteint : aucun appel n'a été fait.",
+      forbidden: "Seul un administrateur du déploiement peut tester la connexion.",
+    },
+    errors: {
+      forbidden: "Seul un administrateur du déploiement peut modifier ces réglages.",
+      invalid: "Ces réglages ont été refusés. Vérifiez l'adresse et les noms de modèles.",
+      noSettingsKey:
+        "La clé n'a pas été enregistrée : LLM_SETTINGS_KEY n'est pas défini sur le serveur. Rien n'a été modifié.",
+      reenterKey:
+        "L'adresse désigne un autre hôte : saisissez à nouveau la clé d'API, elle n'est jamais envoyée à un hôte pour lequel elle n'a pas été saisie. Rien n'a été modifié.",
     },
   },
 };

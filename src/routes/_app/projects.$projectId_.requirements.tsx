@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ type Draft = {
   kind: QuantityKind | "";
   comparator: Comparator;
   threshold: string;
+  tolerance: string;
   unit: string;
 };
 
@@ -54,6 +56,7 @@ const draftOf = (r: RequirementRow): Draft => ({
   kind: r.quantityKind ?? "",
   comparator: r.comparator ?? "le",
   threshold: r.threshold ?? "",
+  tolerance: r.tolerance ?? "0",
   unit: r.unit ?? "",
 });
 
@@ -96,6 +99,7 @@ function RequirementsPage() {
                   kind: draft.kind,
                   comparator: draft.comparator,
                   threshold: draft.threshold,
+                  tolerance: draft.tolerance,
                   unit: draft.unit,
                 }
               : null,
@@ -156,7 +160,7 @@ function RequirementsPage() {
                       refused: run.refused.length,
                       remaining: run.remaining,
                     })
-                  : t("requirements.noProvider"),
+                  : t(run.error === "callCap" ? "requirements.callCap" : "requirements.noProvider"),
               );
               await router.invalidate();
             } finally {
@@ -270,6 +274,12 @@ function RequirementsPage() {
             >
               <p className="text-xs text-muted-foreground">
                 {t(`requirements.origin.${selected.origin}`)}
+                {selected.indicative && (
+                  <span data-testid="requirement-indicative">
+                    {" \u00b7 "}
+                    {t("validation.featureIndicative")}
+                  </span>
+                )}
               </p>
               <Label htmlFor="req-text">{t("requirements.fields.text")}</Label>
               <Textarea
@@ -283,7 +293,7 @@ function RequirementsPage() {
                 value={draft.passage}
                 onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
               />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="req-kind">{t("requirements.fields.kind")}</Label>
                   <select
@@ -338,7 +348,22 @@ function RequirementsPage() {
                     onChange={(e) => setDraft({ ...draft, unit: e.target.value })}
                   />
                 </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="req-tolerance">{t("requirements.fields.tolerance")}</Label>
+                  <Input
+                    id="req-tolerance"
+                    disabled={!draft.kind}
+                    value={draft.tolerance}
+                    aria-describedby="req-tolerance-hint"
+                    onChange={(e) => setDraft({ ...draft, tolerance: e.target.value })}
+                  />
+                </div>
               </div>
+              {draft.kind && (
+                <p id="req-tolerance-hint" className="text-xs text-muted-foreground">
+                  {t("requirements.fields.toleranceHint")}
+                </p>
+              )}
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -358,6 +383,13 @@ function RequirementsPage() {
                 </Button>
               </div>
             </form>
+          )}
+          {selected && (
+            <FeedbackButton
+              key={selected.versionId}
+              kind="requirement_version"
+              subjectId={selected.versionId}
+            />
           )}
         </section>
       </div>

@@ -14,9 +14,12 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
+import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
+import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
 import { Route as AppProjectsProjectIdChecksRouteImport } from './routes/_app/projects.$projectId_.checks'
 import { Route as AppProjectsProjectIdDashboardRouteImport } from './routes/_app/projects.$projectId_.dashboard'
+import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/projects.$projectId_.feedback'
 import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_app/projects.$projectId_.requirements'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 
@@ -44,6 +47,17 @@ const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
   path: '/projects/$projectId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsModelRoute = AppSettingsModelRouteImport.update({
+  id: '/settings/model',
+  path: '/settings/model',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjectsProjectIdAuditRoute =
+  AppProjectsProjectIdAuditRouteImport.update({
+    id: '/projects/$projectId_/audit',
+    path: '/projects/$projectId/audit',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdChainRoute =
   AppProjectsProjectIdChainRouteImport.update({
     id: '/projects/$projectId_/chain',
@@ -60,6 +74,12 @@ const AppProjectsProjectIdDashboardRoute =
   AppProjectsProjectIdDashboardRouteImport.update({
     id: '/projects/$projectId_/dashboard',
     path: '/projects/$projectId/dashboard',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdFeedbackRoute =
+  AppProjectsProjectIdFeedbackRouteImport.update({
+    id: '/projects/$projectId_/feedback',
+    path: '/projects/$projectId/feedback',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdRequirementsRoute =
@@ -79,10 +99,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/settings/model': typeof AppSettingsModelRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
+  '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
 }
@@ -90,10 +113,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/settings/model': typeof AppSettingsModelRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
+  '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
 }
@@ -103,10 +129,13 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/_app/settings/model': typeof AppSettingsModelRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
   '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
   '/_app/projects/$projectId_/checks': typeof AppProjectsProjectIdChecksRoute
   '/_app/projects/$projectId_/dashboard': typeof AppProjectsProjectIdDashboardRoute
+  '/_app/projects/$projectId_/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/_app/projects/$projectId_/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
 }
@@ -116,10 +145,13 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/projects/$projectId'
+    | '/settings/model'
     | '/projects/'
+    | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
     | '/projects/$projectId/checks'
     | '/projects/$projectId/dashboard'
+    | '/projects/$projectId/feedback'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
   fileRoutesByTo: FileRoutesByTo
@@ -127,10 +159,13 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/projects/$projectId'
+    | '/settings/model'
     | '/projects'
+    | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
     | '/projects/$projectId/checks'
     | '/projects/$projectId/dashboard'
+    | '/projects/$projectId/feedback'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
   id:
@@ -139,10 +174,13 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/_app/projects/$projectId'
+    | '/_app/settings/model'
     | '/_app/projects/'
+    | '/_app/projects/$projectId_/audit'
     | '/_app/projects/$projectId_/chain'
     | '/_app/projects/$projectId_/checks'
     | '/_app/projects/$projectId_/dashboard'
+    | '/_app/projects/$projectId_/feedback'
     | '/_app/projects/$projectId_/requirements'
     | '/_app/projects/$projectId_/review'
   fileRoutesById: FileRoutesById
@@ -190,6 +228,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/model': {
+      id: '/_app/settings/model'
+      path: '/settings/model'
+      fullPath: '/settings/model'
+      preLoaderRoute: typeof AppSettingsModelRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/audit': {
+      id: '/_app/projects/$projectId_/audit'
+      path: '/projects/$projectId/audit'
+      fullPath: '/projects/$projectId/audit'
+      preLoaderRoute: typeof AppProjectsProjectIdAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/chain': {
       id: '/_app/projects/$projectId_/chain'
       path: '/projects/$projectId/chain'
@@ -211,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/feedback': {
+      id: '/_app/projects/$projectId_/feedback'
+      path: '/projects/$projectId/feedback'
+      fullPath: '/projects/$projectId/feedback'
+      preLoaderRoute: typeof AppProjectsProjectIdFeedbackRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/requirements': {
       id: '/_app/projects/$projectId_/requirements'
       path: '/projects/$projectId/requirements'
@@ -230,20 +289,26 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
+  AppSettingsModelRoute: typeof AppSettingsModelRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
   AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
   AppProjectsProjectIdChecksRoute: typeof AppProjectsProjectIdChecksRoute
   AppProjectsProjectIdDashboardRoute: typeof AppProjectsProjectIdDashboardRoute
+  AppProjectsProjectIdFeedbackRoute: typeof AppProjectsProjectIdFeedbackRoute
   AppProjectsProjectIdRequirementsRoute: typeof AppProjectsProjectIdRequirementsRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
+  AppSettingsModelRoute: AppSettingsModelRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
   AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,
   AppProjectsProjectIdChecksRoute: AppProjectsProjectIdChecksRoute,
   AppProjectsProjectIdDashboardRoute: AppProjectsProjectIdDashboardRoute,
+  AppProjectsProjectIdFeedbackRoute: AppProjectsProjectIdFeedbackRoute,
   AppProjectsProjectIdRequirementsRoute: AppProjectsProjectIdRequirementsRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
 }

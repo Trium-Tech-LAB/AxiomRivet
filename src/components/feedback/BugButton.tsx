@@ -1,0 +1,84 @@
+import { useMatches, useParams } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n";
+import { reportBugFn } from "@/lib/feedback/feedback";
+
+/**
+ * A bug report on the current screen: the screen is the route's identifier (no id of a row), the
+ * server adds the application's version.
+ */
+export function BugButton() {
+  const t = useT();
+  const report = useServerFn(reportBugFn);
+  const id = useId();
+  const screen = useMatches().at(-1)?.routeId ?? "/";
+  const { projectId } = useParams({ strict: false }) as { projectId?: string };
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<"sent" | "failed" | null>(null);
+  return (
+    <aside aria-label={t("bug.title")} className="mx-auto flex max-w-5xl flex-col gap-2 px-6 pb-6">
+      {outcome && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t(outcome === "sent" ? "bug.sent" : "bug.failed")}
+        </p>
+      )}
+      {!open ? (
+        <div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setOutcome(null);
+              setOpen(true);
+            }}
+          >
+            {t("bug.button")}
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex max-w-xl flex-col gap-2 rounded-md border p-3 text-sm"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setPending(true);
+            try {
+              const result = await report({
+                data: {
+                  ...(projectId && { projectId }),
+                  screen,
+                  action: String(form.get("action") ?? ""),
+                  comment: String(form.get("comment") ?? ""),
+                },
+              });
+              setOutcome(result.ok ? "sent" : "failed");
+              if (result.ok) setOpen(false);
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          <Label htmlFor={`${id}-action`}>{t("bug.action")}</Label>
+          <Input id={`${id}-action`} name="action" maxLength={500} />
+          <Label htmlFor={`${id}-comment`}>{t("bug.comment")}</Label>
+          <Textarea id={`${id}-comment`} name="comment" required maxLength={4000} />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={pending}>
+              {t("bug.send")}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              {t("bug.cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </aside>
+  );
+}

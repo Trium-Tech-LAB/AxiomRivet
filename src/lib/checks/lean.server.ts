@@ -11,8 +11,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { GROUP_SEPARATORS, THRESHOLD_PATTERN } from "../requirements/values";
 import type { EngineOutcome, EngineRequest } from "./engine.server";
-import { runSandboxed } from "./sandbox.server";
+import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
 
 // Step 22: an independent second computation by Lean 4 of what the engine certifies. No Lean
 // text comes from a model or a document: the templates and the rules are files of this
@@ -31,10 +32,13 @@ export type LeanInput = {
   a: { value: string; unit: string };
   /** Area or diameter as written; absent for the threshold rule. */
   b: { value: string; unit: string } | null;
+  /** The threshold as written. */
   bound: { value: string; unit: string };
+  /** The tolerance as written; absent means zero. Lean derives the effective bound from it. */
+  tolerance?: { value: string; unit: string };
   comparator: "le" | "lt" | "ge" | "gt";
   certificate: { lhs: string; rhs: string };
-  /** The value and bound the engine displays, which must give the certificate. */
+  /** The value and effective bound the engine displays, which must give the certificate. */
   shown?: { value: { num: string; den: string }; bound: { num: string; den: string } };
 };
 
@@ -62,7 +66,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "32e88c2d01be462a058116be549065c9dfb8211c3f54da0e83040fa384a306b8",
+  "Check/Rules.lean": "0543dfcb6916df5c3b60ed64ea0137ad28c864e3382b7a081a7461fcc0512d86",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -95,6 +99,7 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   bar: "bar",
   w: "w",
   kw: "kw",
+  "db(a)": "dBA",
 };
 
 const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
@@ -118,12 +123,13 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
 
 /** A value as written to `{ num, scale }`, or null when it is not a plain decimal. */
 function qty(q: { value: string; unit: string }): string | null {
-  const match = /^([0-9]{1,12})(?:[.,]([0-9]{1,12}))?$/.exec(q.value.trim());
+  const value = q.value.trim();
   const folded = fold(q.unit);
   const unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
-  if (!match || !unit) return null;
-  const digits = `${match[1]}${match[2] ?? ""}`.replace(/^0+(?=\d)/, "");
-  return `{ num := ${digits}, scale := ${(match[2] ?? "").length}, unit := .${unit} }`;
+  if (!THRESHOLD_PATTERN.test(value) || !unit) return null;
+  const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  const digits = `${int}${frac}`.replace(/^0+(?=\d)/, "");
+  return `{ num := ${digits}, scale := ${frac.length}, unit := .${unit} }`;
 }
 
 /** The generated module: digits and constructor names only, or null if the input is unsupported. */
@@ -131,8 +137,9 @@ export function generateData(input: LeanInput): string | null {
   const a = qty(input.a);
   const b = input.b ? qty(input.b) : "{ num := 0, scale := 0, unit := .m }";
   const bound = qty(input.bound);
+  const tol = qty(input.tolerance ?? { value: "0", unit: input.bound.unit });
   const integer = new RegExp(`^[0-9]{1,${MAX_CERTIFICATE_DIGITS}}$`);
-  if (!a || !b || !bound) return null;
+  if (!a || !b || !bound || !tol) return null;
   if (!integer.test(input.certificate.lhs) || !integer.test(input.certificate.rhs)) return null;
   if (!["duct", "pipeUpper", "pipeLower", "threshold"].includes(input.method)) return null;
   if (!["le", "lt", "ge", "gt"].includes(input.comparator)) return null;
@@ -140,7 +147,7 @@ export function generateData(input: LeanInput): string | null {
 namespace CheckData
 open Check
 def problem : Problem :=
-  { method := .${input.method}, a := ${a}, b := ${b}, bound := ${bound},
+  { method := .${input.method}, a := ${a}, b := ${b}, bound := ${bound}, tol := ${tol},
     cmp := .${input.comparator}, lhs := ${input.certificate.lhs}, rhs := ${input.certificate.rhs} }
 end CheckData
 `;
@@ -176,7 +183,10 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
     list.every((axiom) => (ALLOWED_AXIOMS as readonly string[]).includes(axiom)),
   );
 
-/** The display the engine gives must be the certificate Lean checks: lhs = a*d, rhs = c*b. */
+/**
+ * The display the engine gives (value a/b, effective bound c/d) must be the certificate Lean
+ * checks: lhs = a*d, rhs = c*b.
+ */
 export function shownMatchesCertificate(input: LeanInput): boolean {
   if (!input.shown) return true;
   const { value, bound } = input.shown;
@@ -194,16 +204,22 @@ export function shownMatchesCertificate(input: LeanInput): boolean {
 export async function leanPrefix(
   path = process.env.PATH ?? "",
   cwd?: string,
+  sandbox: Sandbox | null = SANDBOX,
 ): Promise<string | null> {
   const shim = which("lean", path);
   if (!shim) return null;
-  const run = await runSandboxed(shim, ["--print-prefix"], {
-    timeoutMs: 20_000,
-    maxOutputBytes: 4096,
-    // The elan shim needs HOME to find its toolchains; nothing else is passed.
-    env: { HOME: process.env.HOME ?? "", PATH: path },
-    cwd,
-  });
+  const run = await runSandboxed(
+    shim,
+    ["--print-prefix"],
+    {
+      timeoutMs: 20_000,
+      maxOutputBytes: 4096,
+      // The elan shim needs HOME to find its toolchains; nothing else is passed.
+      env: { HOME: process.env.HOME ?? "", PATH: path },
+      cwd,
+    },
+    sandbox,
+  );
   const prefix = run.stdout.trim();
   return run.code === 0 && prefix ? prefix : null;
 }
@@ -229,6 +245,7 @@ export async function runTemplate(
   sources: { rules: string; template: string },
   data: string,
   timeoutMs = LEAN_TIMEOUT_MS,
+  sandbox: Sandbox | null = SANDBOX,
 ) {
   const work = realpathSync(mkdtempSync(join(tmpdir(), "axiomrivet-lean-")));
   try {
@@ -251,6 +268,7 @@ export async function runTemplate(
         lean,
         [...options, "-o", join(work, `${module}.olean`), join(work, `${module}.lean`)],
         limits,
+        sandbox,
       );
     for (const module of ["Check/Rules", "CheckData"]) {
       const compiled = await compile(module);
@@ -258,7 +276,7 @@ export async function runTemplate(
     }
     return {
       compiled: null,
-      run: await runSandboxed(lean, [...options, join(work, "Template.lean")], limits),
+      run: await runSandboxed(lean, [...options, join(work, "Template.lean")], limits, sandbox),
     };
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -282,7 +300,7 @@ const TEMPLATES = {
  * Runs Lean on the controlled template of what the engine claims. `proved`: the requirement holds;
  * `refuted`: it fails; `rejected`: Lean ran and did not prove the claim (for instance a certificate
  * that does not match the inputs), or a file differs from its pinned digest; `proof_unavailable`:
- * no toolchain, a timeout or a crash. Neither of the last two is ever a result on the requirement.
+ * no sandbox to confine Lean, no toolchain, a timeout or a crash. Neither of the last two is ever a result on the requirement.
  */
 export async function checkWithLean(
   input: LeanInput,
@@ -291,6 +309,8 @@ export async function checkWithLean(
     path?: string;
     pins?: Record<string, string>;
     timeoutMs?: number;
+    /** The sandbox Lean runs in; null means none, so Lean is not run. */
+    sandbox?: Sandbox | null;
   } = {},
 ): Promise<LeanResult> {
   const started = Date.now();
@@ -312,15 +332,17 @@ export async function checkWithLean(
     ...extra,
   });
 
-  const prefix = await leanPrefix(options.path ?? process.env.PATH ?? "", dir);
+  const sandbox = options.sandbox === undefined ? SANDBOX : options.sandbox;
+  if (await sandboxProblem(sandbox)) return result("proof_unavailable", "sandbox_unavailable");
+  const prefix = await leanPrefix(options.path ?? process.env.PATH ?? "", dir, sandbox);
   if (!prefix) return result("proof_unavailable", "toolchain_missing");
   const lean = join(prefix, "bin", "lean");
-  const version = await runSandboxed(lean, ["--version"], {
-    timeoutMs: 20_000,
-    maxOutputBytes: 4096,
-    env: {},
-    writable: [],
-  });
+  const version = await runSandboxed(
+    lean,
+    ["--version"],
+    { timeoutMs: 20_000, maxOutputBytes: 4096, env: {}, writable: [] },
+    sandbox,
+  );
   const toolchain = version.stdout.trim();
   if (
     version.code !== 0 ||
@@ -356,6 +378,7 @@ export async function checkWithLean(
     { rules, template: text },
     data,
     options.timeoutMs,
+    sandbox,
   );
   const output =
     (compiled ? compiled.stdout + compiled.stderr : "") + (run ? run.stdout + run.stderr : "");
@@ -398,13 +421,14 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         ? null
         : input(request.rule === "duct_air_velocity_max" ? "area" : "diameter"),
     bound: request.requirement.threshold,
+    ...(request.requirement.tolerance && { tolerance: request.requirement.tolerance }),
     comparator: request.requirement.comparator,
     certificate: { lhs: outcome.certificate.lhs, rhs: outcome.certificate.rhs },
     ...(outcome.value &&
-      outcome.bound && {
+      outcome.effective_bound && {
         shown: {
           value: { num: outcome.value.num, den: outcome.value.den },
-          bound: { num: outcome.bound.num, den: outcome.bound.den },
+          bound: { num: outcome.effective_bound.num, den: outcome.effective_bound.den },
         },
       }),
   };
