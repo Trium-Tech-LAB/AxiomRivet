@@ -107,8 +107,8 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
   (maintainer, 2026-12-04): requirements from regulations and standards (NF DTU, NF), the
   precedence between them and the contract, a rule for gravity networks, recomputed pressure
   drops, heat losses and loads and acoustics, and equipment tags on drawings (steps 67 to 73).
-  The maintainer will provide a database of standards for the maintainer's own deployment. Conditions: no
-  text of a standard ever enters the repository, its fixtures or its documentation; each
+  The maintainer will provide the standards for the maintainer's own deployment, as `.md` or
+  PDF files. Conditions: no text of a standard ever enters the repository, its fixtures or its documentation; each
   deployment imports its own under its operator's licence, and the confidentiality guard blocks
   such content as it blocks `corpus/` (step 67); every rule taken from a standard needs a
   practitioner's validation and, where it can be written, a Lean proof (steps 61, 69 to 72); the
@@ -819,35 +819,44 @@ individual use and forbid sharing it on a network, extracting a substantial part
 mining, and any use in an artificial intelligence engine. Whether a deployment may hold
 standards, for how many people, and whether any excerpt may reach the model, is the operator's
 licence and the operator's decision (docs/DEPLOY.md).
-Data: `reference_text` (kind `regulation`, `mandatory_standard` or `voluntary_standard`;
-reference; title; edition date; date in force; date withdrawn) and `reference_clause` (text,
-clause number, title, and its passage only where the mode below allows it). Insert-only, like
-every row of v2.
+Form (maintainer, 2026-12-04): the texts come as documents, Markdown (`.md`) or PDF with native
+text, not as a structured database. A scanned PDF is refused, as for any specification
+(`CLAUDE.md`). Each file is imported as a piece of kind `regulation`, `mandatory_standard` or
+`voluntary_standard`, with its reference, title, edition date, date in force and date withdrawn
+entered or confirmed by a human; it is split into fragments by its headings and clause numbers,
+each fragment carrying its clause number. Requirements are then extracted from it as from a
+contract piece (step 20 of v2): proposed, cited by exact substring, validated by a human.
+Insert-only, like every row of v2.
 Two modes per deployment, set by the operator and recorded with name and date in the audit
 trail (step 25 of v2):
-- `reference_only`, the default: a clause is a reference (text, edition, clause number) and the
-  values a human types from it (quantity, threshold, unit, conditions). No passage of a standard
-  is stored; the database refuses one (constraint).
-- `licensed_text`: the operator records the licence that covers storing the passages on the
-  shared server and showing them to its people. A second switch, off by default and recorded
-  the same way, lets passages go to the configured model provider and into the Qdrant index;
-  while it is off, no passage of a standard reaches a prompt, the vector index or an export.
-A regulation's passage is stored in both modes. An external party (step 57) reads reference
+- `reference_only`, the default: a standard's file is not stored. Its references and clause
+  numbers are kept, and a human types each requirement from their own licensed copy (clause,
+  quantity, threshold, unit, conditions), citing the clause instead of a passage. The database
+  refuses a fragment of a standard (constraint).
+- `licensed_text`: the operator records the licence that covers storing the texts on the
+  shared server and showing them to its people. Standards are then imported as pieces with
+  fragments, searched and cited like any piece. A second switch, off by default and recorded the
+  same way, lets their passages go to the configured model provider (requirement proposals, the
+  assistant of step 46) and into the Qdrant index; while it is off, requirements are typed by a
+  human with the passage on screen, and no passage of a standard reaches a prompt, the vector
+  index or an export.
+A regulation published by the State is imported as a piece with fragments in both modes, and
+its requirements may be proposed by the model like a contract piece's. An external party (step 57) reads reference
 texts only if the operator allows it.
 Applicable edition: a voluntary standard applies through the contract that cites it, at the
 edition that contract makes applicable (by its date and its type: private works under
 NF P 03-001, public works under the CCAG, other private works); a mandatory one from the date
 its text sets. The tool proposes the edition from the contract baseline's dates (step 45) and
 shows its basis; a human validates it.
-Import: a documented CSV of references, clauses and typed values, plus one adapter for the
-format of the maintainer's database once its structure is described (structure and fabricated
-rows only; its content never leaves the maintainer's machine).
+Import: `.md` and PDF with native text, one file per text; and a documented CSV of references,
+clauses and typed values for `reference_only` mode. The maintainer's own files never leave the
+maintainer's machine; fixtures are fabricated `.md` and PDF texts.
 Confidentiality guard (scripts/check-publishable.ts): `standards/` is a local-only folder,
 ignored by git like `corpus/`, where an operator or the maintainer keeps the files to import;
 database files (`.sqlite`, `.db`, `.sql`, `.mdb`, `.accdb`) join the list of files that must be
-listed fabricated fixtures; and, on a machine where the import has written `standards/.fingerprints` (hashes of every run
-of 12 consecutive words of the imported passages, normalised as for the deny-list, never the
-words), no tracked text file or commit message may contain such a run, reported by count only. Fixtures are invented texts under
+listed fabricated fixtures; and, on a machine where `pnpm standards:fingerprint` has written `standards/.fingerprints`
+from the `.md` and PDF files of that folder (hashes of every run of 12 consecutive words,
+normalised as for the deny-list, never the words), no tracked text file or commit message may contain such a run, reported by count only. Fixtures are invented texts under
 invented references (`FAB-STD-...`), never a paraphrase of a real standard; a real reference
 (such as a NF DTU number) may be named in the documentation, never its content.
 Ask the `expert` subagent for an adversarial review: a passage of a standard reaching a prompt
@@ -855,8 +864,9 @@ in `reference_only` mode or with the model switch off, a passage copied into a r
 derived from a real text.
 ```
 
-**Done when**: fabricated reference texts import in both modes; in `reference_only` mode a
-passage of a standard is refused (database test); with the model switch off, the prompts of the
+**Done when**: fabricated `.md` and PDF reference texts import in both modes, split by clause;
+a scanned PDF is refused; in `reference_only` mode a fragment of a standard is refused
+(database test), and a requirement typed with its clause is checked like any other; with the model switch off, the prompts of the
 assessment, the assistant (step 46) and the datasheet comparison (step 63) contain no passage of
 a standard (test on the prompt builders); the guard rejects, in a temporary repository, a tracked
 file sharing 12 words with an imported passage and an unlisted `.sqlite` file; an external
@@ -992,10 +1002,10 @@ unreadable; the counts reconcile.
 - Two or three people who work on sites, for the test of step 52.
 - A practitioner to validate each rule of steps 61 and 69 to 72 before it is enabled, and to
   judge a sample of step 63 before it is shown.
-- The structure of the maintainer's database of standards (format, tables, columns, a few
-  fabricated rows; never its content), and whether the licence it came with covers storage on a
-  shared server, several users, the external design office, and excerpts sent to a model
-  provider (step 67).
+- Whether the licence of the maintainer's standards (`.md` or PDF files, maintainer,
+  2026-12-04) covers storage on a shared server, several users, the external design office, and
+  excerpts sent to a model provider, and where the `.md` files come from (a conversion of a
+  purchased PDF is still a copy under that licence) (step 67).
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, the
   exclusion of bitemporal history narrowed to everything but the contract baseline, the rules
   of steps 61 and 69 to 72 named, the text layer of a whole PDF drawing allowed (step 73), and
