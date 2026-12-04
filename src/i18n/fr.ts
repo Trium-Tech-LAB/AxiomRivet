@@ -28,9 +28,45 @@ export const fr: Messages = {
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
     },
   },
+  secondFactor: {
+    title: "Second facteur",
+    enrolIntro:
+      "Chaque compte se connecte avec un second facteur. Ajoutez ce compte à une application d'authentification (par exemple sur votre téléphone) en scannant le code, ou en saisissant la clé ci-dessous, puis entrez le code à six chiffres qu'elle affiche.",
+    qrAlt: "QR code pour ajouter ce compte à une application d'authentification",
+    secret: "Clé à saisir dans l'application",
+    verifyIntro:
+      "Entrez le code à six chiffres que votre application d'authentification affiche pour ce compte.",
+    code: "Code à six chiffres",
+    verify: "Vérifier",
+    lost: "Plus d'accès à votre application ? Un administrateur du déploiement peut réinitialiser votre second facteur.",
+    errors: {
+      invalidCode: "Ce code n'est pas valable. Entrez le code actuel de l'application.",
+      codeUsed: "Ce code a déjà servi. Attendez le suivant.",
+      tooManyAttempts: "Trop de tentatives. Attendez cinq minutes, puis réessayez.",
+      enrolFailed: "Le second facteur n'a pas pu être configuré. Rechargez la page pour réessayer.",
+    },
+  },
+  accounts: {
+    title: "Comptes",
+    intro:
+      "Désactiver un compte refuse sa prochaine connexion et le prochain renouvellement de sa session. Réinitialiser un second facteur oblige la personne à en configurer un nouveau à sa prochaine connexion : ne le faites qu'après avoir vérifié qui le demande, par un autre canal que l'e-mail. Les deux actions sont inscrites dans la piste d'audit.",
+    forbidden: "Seul un administrateur du déploiement gère les comptes.",
+    email: "E-mail",
+    status: "État",
+    active: "Actif",
+    disabled: "Désactivé",
+    you: "Vous",
+    disable: "Désactiver",
+    resetFactor: "Réinitialiser le second facteur",
+    confirmDisable: "Désactiver le compte {email} ? Il ne peut pas être réactivé depuis cet écran.",
+    confirmReset: "Réinitialiser le second facteur de {email} ?",
+    done: "Fait.",
+    failed: "L'action a échoué. Rien n'a peut-être changé : vérifiez la liste.",
+  },
   nav: {
     projects: "Projets",
     modelSettings: "Réglages du modèle",
+    accounts: "Comptes",
   },
   projects: {
     title: "Projets",

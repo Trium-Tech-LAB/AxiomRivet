@@ -15,7 +15,10 @@ const modelName = z.string().trim().min(1).max(200);
 export const getDeploymentAdmin = createServerFn({ method: "GET" }).handler(async () => {
   const supabase = getSupabase();
   const { data } = await supabase.auth.getUser();
-  return data.user ? isDeploymentAdmin(supabase) : false;
+  if (!data.user) return false;
+  // Below aal2 the database refuses the question itself.
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return aal?.currentLevel === "aal2" ? isDeploymentAdmin(supabase) : false;
 });
 
 export const getModelSettings = createServerFn({ method: "GET" }).handler(async () => {

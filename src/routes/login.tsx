@@ -25,7 +25,7 @@ function Login() {
     });
     setPending(false);
     setError(result.error);
-    if (!result.error) await router.navigate({ to: "/projects" });
+    if (!result.error) await router.navigate({ to: "/second-factor" });
   }
 
   return (

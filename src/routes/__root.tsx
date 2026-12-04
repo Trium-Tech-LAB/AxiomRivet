@@ -67,9 +67,14 @@ function RootLayout() {
               {t("nav.projects")}
             </Link>
             {deploymentAdmin && (
-              <Link to="/settings/model" className="ml-4 text-sm hover:underline">
-                {t("nav.modelSettings")}
-              </Link>
+              <>
+                <Link to="/settings/model" className="ml-4 text-sm hover:underline">
+                  {t("nav.modelSettings")}
+                </Link>
+                <Link to="/settings/accounts" className="ml-4 text-sm hover:underline">
+                  {t("nav.accounts")}
+                </Link>
+              </>
             )}
           </nav>
         )}
