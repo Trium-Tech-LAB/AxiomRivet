@@ -267,8 +267,8 @@ it.
 - Per work package: deterministic counts, each opening the list it counts (rule of step 26 of
   v2): documents to do, in progress, validated and late first, then open remarks, overdue, due soon, raised again, out-of-scope flags without change order,
   change orders by status, checks to revalidate, interfaces open and overdue.
-- Alerts: a list in the application, computed when read, each alert opening its item. No e-mail
-  or push in v3.
+- Alerts: a list in the application, computed when read, each alert opening its item; a daily
+  e-mail digest of counts and links (see below). No push.
 - No score, no percentage of anything called compliance, no aggregate verdict (invariant 1).
 
 **Interfaces between work packages**
@@ -310,6 +310,21 @@ it.
 - Its limits are stated to the user: no calculation, drawings read only around annotations, at
   most 8 passages per question, and the passages sent leave the machine for the configured model
   provider.
+
+**First public release** (accepted by the maintainer on 2026-12-04)
+
+- Replies written into the project manager's own review sheet when one is imposed: its template
+  is imported and its reply columns mapped once per project; the tool fills a copy and leaves
+  every other cell as it was. Without a template, the current export.
+- Anyone must be able to use it: the words of a site on every screen, a guided first project,
+  and a test with two or three people who work on sites and do not write software.
+- Installation in one command, Rust, Lean, Qdrant, Supabase and the embedding model included at
+  pinned versions, with a fabricated demonstration project to evaluate the tool without any
+  client document.
+- Minimal e-mails through the operator's SMTP server: invitation, password reset, a daily digest
+  of counts and links that carries no document content.
+- A licence, CONTRIBUTING and SECURITY files. The licence is the maintainer's decision, still
+  open ([PLAN-v3.md](PLAN-v3.md), D10).
 
 ### Users and decisions
 
