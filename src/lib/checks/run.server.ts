@@ -85,7 +85,7 @@ export async function evaluateSnapshot(snapshot: Snapshot): Promise<CheckOutcome
     if (!(error instanceof EngineUnavailable)) throw error;
     return {
       state: "not_checked",
-      reason: "engine_unavailable",
+      reason: error.reason,
       assurance: null,
       engine: null,
       proof: null,

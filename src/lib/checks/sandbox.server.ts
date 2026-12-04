@@ -17,39 +17,136 @@ export type SandboxOptions = {
   cwd?: string;
   /** The whole environment of the child: nothing is inherited, so no secret leaks into it. */
   env: Record<string, string>;
-  /** When given, the child may write only under these directories (and /dev), on macOS. */
+  /**
+   * When given, the child may write only under these directories (and /dev on macOS, a private
+   * /tmp on Linux). On Linux the root is always read-only, so an absent list means no write
+   * outside the private /tmp; on macOS it means no restriction on writes.
+   */
   writable?: string[];
 };
 
+/** How a command is confined on this system: the program that wraps it and its arguments. */
+export type Sandbox = {
+  kind: "sandbox-exec" | "bwrap";
+  wrap: (command: string, args: string[], options: SandboxOptions) => [string, string[]];
+};
+
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
+/** A fixed path, never looked up on PATH, so that the account cannot swap the sandbox. */
+const BWRAP = "/usr/bin/bwrap";
 /** macOS profile: everything the process needs, no network. */
 const NO_NETWORK_PROFILE = "(version 1)(allow default)(deny network*)";
 
-/** Whether the network is denied by the operating system for the commands run here. */
-export const networkDenied = process.platform === "darwin" && existsSync(SANDBOX_EXEC);
+const sandboxExec: Sandbox = {
+  kind: "sandbox-exec",
+  wrap: (command, args, options) => {
+    const quote = (path: string) => JSON.stringify(path);
+    const profile =
+      options.writable === undefined
+        ? NO_NETWORK_PROFILE
+        : `${NO_NETWORK_PROFILE}(deny file-write*)(allow file-write* (subpath "/dev")${options.writable
+            .map((dir) => ` (subpath ${quote(dir)})`)
+            .join("")})`;
+    return [SANDBOX_EXEC, ["-p", profile, command, ...args]];
+  },
+};
 
 /**
- * Runs a local command with a time limit, a cap on its output, an explicit environment and, on
- * macOS, no network. The child is killed when the limit is reached.
+ * Linux: bubblewrap. New user, network, PID, IPC, UTS and cgroup namespaces (the network one has
+ * only a loopback that is down), the root file system read-only, a private /tmp, the writable
+ * directories bound back read-write, and the child killed with its parent.
  */
-export function runSandboxed(
+const bubblewrap: Sandbox = {
+  kind: "bwrap",
+  wrap: (command, args, options) => [
+    BWRAP,
+    [
+      "--ro-bind",
+      "/",
+      "/",
+      "--dev",
+      "/dev",
+      "--proc",
+      "/proc",
+      "--tmpfs",
+      "/tmp",
+      ...(options.writable ?? []).flatMap((dir) => ["--bind", dir, dir]),
+      // The working directory stays visible (read-only) even under the private /tmp.
+      ...(options.cwd && !options.writable?.includes(options.cwd)
+        ? ["--ro-bind", options.cwd, options.cwd]
+        : []),
+      "--unshare-all",
+      "--die-with-parent",
+      "--new-session",
+      ...(options.cwd ? ["--chdir", options.cwd] : []),
+      "--",
+      command,
+      ...args,
+    ],
+  ],
+};
+
+/** The sandbox of a platform, or null when none is installed: commands then refuse to run. */
+export function findSandbox(
+  platform: NodeJS.Platform = process.platform,
+  exists: (path: string) => boolean = existsSync,
+): Sandbox | null {
+  if (platform === "darwin" && exists(SANDBOX_EXEC)) return sandboxExec;
+  if (platform === "linux" && exists(BWRAP)) return bubblewrap;
+  return null;
+}
+
+/** The sandbox of this system, or null. */
+export const SANDBOX = findSandbox();
+
+/** Whether the network is denied by the operating system for the commands run here. */
+export const networkDenied = SANDBOX !== null;
+
+/** No sandbox can confine the command: it is not run. */
+export class SandboxUnavailable extends Error {}
+
+const probes = new Map<Sandbox, Promise<string | null>>();
+
+/**
+ * Null when the sandbox can confine a command here, else why not. A bubblewrap that is installed
+ * but cannot create its namespaces (a kernel or AppArmor policy) fails this probe, once per
+ * process, instead of failing every command later with an unclear error.
+ */
+export function sandboxProblem(sandbox: Sandbox | null = SANDBOX): Promise<string | null> {
+  if (!sandbox) return Promise.resolve(`no sandbox on ${process.platform}`);
+  let probe = probes.get(sandbox);
+  if (!probe) {
+    probe = spawnLimited(...sandbox.wrap("/bin/sh", ["-c", "exit 0"], PROBE), PROBE).then(
+      (run) =>
+        run.code === 0 ? null : `${sandbox.kind} cannot confine a command: ${run.stderr.trim()}`,
+      (error: Error) => `${sandbox.kind} cannot start: ${error.message}`,
+    );
+    probes.set(sandbox, probe);
+  }
+  return probe;
+}
+const PROBE: SandboxOptions = { timeoutMs: 10_000, maxOutputBytes: 4096, env: {}, writable: [] };
+
+/**
+ * Runs a local command with a time limit, a cap on its output, an explicit environment, no
+ * network and, when `writable` is given, writes only there. Without a working sandbox the command
+ * is not run: it throws SandboxUnavailable rather than run unconfined. The child is killed when
+ * the time limit is reached.
+ */
+export async function runSandboxed(
   command: string,
   args: string[],
   options: SandboxOptions,
+  sandbox: Sandbox | null = SANDBOX,
 ): Promise<SandboxResult> {
-  // shortcut: the network is denied by sandbox-exec on macOS only; on another system the commands
-  // run with the network of the user, until a platform sandbox is added there.
-  const quote = (path: string) => JSON.stringify(path);
-  const profile =
-    options.writable === undefined
-      ? NO_NETWORK_PROFILE
-      : `${NO_NETWORK_PROFILE}(deny file-write*)(allow file-write* (subpath "/dev")${options.writable
-          .map((dir) => ` (subpath ${quote(dir)})`)
-          .join("")})`;
-  const [file, argv] = networkDenied
-    ? [SANDBOX_EXEC, ["-p", profile, command, ...args]]
-    : [command, args];
-  return new Promise((resolve, reject) => {
+  const problem = await sandboxProblem(sandbox);
+  if (problem || !sandbox) throw new SandboxUnavailable(problem ?? "no sandbox");
+  const [file, argv] = sandbox.wrap(command, args, options);
+  return spawnLimited(file, argv, options);
+}
+
+function spawnLimited(file: string, argv: string[], options: SandboxOptions) {
+  return new Promise<SandboxResult>((resolve, reject) => {
     const child = spawn(file, argv, {
       cwd: options.cwd,
       env: options.env,

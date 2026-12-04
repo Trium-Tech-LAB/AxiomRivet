@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { browserUrl } from "../supabase-config";
 import {
   importReplySheet,
   type ReplyImportResult,
@@ -32,9 +33,10 @@ export const getChainView = createServerFn({ method: "GET" })
     if (documents.error) throw new Error(documents.error.message);
     const urls: Record<string, string | null> = {};
     for (const d of documents.data)
-      urls[d.id] =
+      urls[d.id] = browserUrl(
         (await supabase.storage.from("documents").createSignedUrl(d.storage_path, 60 * 60)).data
-          ?.signedUrl ?? null;
+          ?.signedUrl,
+      );
     return { ...view, urls };
   });
 

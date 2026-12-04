@@ -1,0 +1,26 @@
+# AxiomRivet deployment settings, no secret (docs/DEPLOY.md). Installed as
+# /etc/axiomrivet/axiomrivet.conf; edit it there, then run `sudo axr up`.
+# Values are plain words: no spaces, no quotes.
+
+# Where the HTTPS proxy listens. The default reaches nothing outside the server: open the site
+# through an SSH tunnel (ssh -L 8443:127.0.0.1:8443 you@server), then https://localhost:8443.
+AXR_HTTPS_BIND=127.0.0.1
+AXR_HTTPS_PORT=8443
+# Name of the site and its certificate. `localhost` with `internal` gives a certificate from the
+# proxy's own private authority. With a domain whose DNS record points straight at this server,
+# set AXR_SITE_NAME to it and AXR_TLS to an e-mail address for Let's Encrypt (docs/DEPLOY.md).
+AXR_SITE_NAME=localhost
+AXR_TLS=internal
+# The address users type, without a trailing slash.
+AXR_PUBLIC_URL=https://localhost:8443
+
+# Loopback ports of the parts behind the proxy. Change them if another service uses one.
+AXR_APP_PORT=8310
+AXR_SUPABASE_PORT=8311
+# Qdrant listens on this port and the next one (gRPC).
+AXR_QDRANT_PORT=8333
+
+# Data, backups and how many daily backups are kept.
+AXR_DATA=/var/lib/axiomrivet
+AXR_BACKUP_DIR=/var/backups/axiomrivet
+AXR_BACKUP_KEEP=14
