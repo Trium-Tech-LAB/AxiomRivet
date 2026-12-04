@@ -173,8 +173,13 @@ deployment administrator) is refused to an external account.
 A project administrator adds an account to a party from that screen. A new e-mail gets an account
 and an **invitation link** to copy and hand over through a channel the administrator trusts (no
 e-mail is sent, see above); the link opens the account once, the person chooses a password and
-then enrols the second factor. Sign-up stays disabled in this deployment; the local development
-configuration (`supabase/config.jsonc`) keeps it on because the test helpers sign accounts up.
+then enrols the second factor. The link lasts an hour (`GOTRUE_MAILER_OTP_EXP` in `deploy/compose.yml`); the same
+screen issues a new one for an account of the project that has not finished opening, unless
+another project also holds it. An account that has not opened its invitation joins no second
+project. Sign-up stays disabled in this deployment; the local development configuration
+(`supabase/config.jsonc`) keeps it on because the test helpers sign accounts up. **Adding an account
+to a design office cannot be undone in the application**: the account stays external on the whole
+deployment (no project, no role, no deployment right), so check the e-mail before confirming.
 
 Before an external account gets access, and before a piece is linked to a work package an external
 account holds, the screen lists what the party will read, by kind, and waits for a confirmation. A
@@ -186,6 +191,13 @@ that quotes amounts, a schedule with prices) are read with that piece: the tool 
 apart, so keep prices in the DPGF or do not link such a piece to an external work package. An
 internal account limited to some work packages is not an external one: it still reads every piece
 common to the contractor, the CCAP and the DPGF included, and the pieces of its own packages.
+
+A client's remark reaches a design office only when it concerns the deliverable the office
+produces and lies in one of its work packages. A review sheet, annotated PDF or BCF file whose
+remarks all pass that test is read whole, file and text; one that also names other documents, or
+holds a remark moved to another work package, is not: the office then reads its own remarks and
+their snapshots only. A client's second-round sheet often repeats our earlier replies in a column:
+an office that reads the whole sheet reads them too.
 
 Revoking an account or removing a work package from its list takes effect at its next request.
 A **download link already issued stays valid for up to one hour** after that (signed Storage
