@@ -17,7 +17,7 @@ export type SheetPreview = {
   columns: { letter: string; header: string }[];
 };
 
-async function load(bytes: Uint8Array) {
+export async function loadWorkbook(bytes: Uint8Array) {
   requireZip(bytes);
   requireZipWithinLimits(bytes);
   const workbook = new ExcelJS.Workbook();
@@ -32,7 +32,7 @@ async function load(bytes: Uint8Array) {
 type Cell = ExcelJS.Cell;
 
 /** Text of a cell, or null when its value is an error (#REF!, #N/A...). */
-function cellText(cell: Cell): string | null {
+export function cellText(cell: Cell): string | null {
   const text = rawCellText(cell);
   return text === null ? null : cleanText(text).trim();
 }
@@ -59,7 +59,7 @@ function rawCellText(cell: Cell): string | null {
 }
 
 /** The first non-empty row is the header row. */
-function headerRowOf(sheet: ExcelJS.Worksheet): number {
+export function headerRowOf(sheet: ExcelJS.Worksheet): number {
   for (let row = 1; row <= sheet.rowCount; row++) {
     if (sheet.getRow(row).hasValues) return row;
   }
@@ -67,7 +67,7 @@ function headerRowOf(sheet: ExcelJS.Worksheet): number {
 }
 
 export async function previewSheets(bytes: Uint8Array): Promise<SheetPreview[]> {
-  const workbook = await load(bytes);
+  const workbook = await loadWorkbook(bytes);
   return workbook.worksheets.map((sheet) => {
     const headerRow = headerRowOf(sheet);
     const columns: SheetPreview["columns"] = [];
@@ -87,7 +87,7 @@ export async function parseReviewSheet(
   sheetName: string,
   mapping: ColumnMapping,
 ): Promise<Reconciliation> {
-  const workbook = await load(bytes);
+  const workbook = await loadWorkbook(bytes);
   const sheet = workbook.getWorksheet(sheetName);
   if (!sheet) throw new ImportError("unknownSheet");
   const comments: CommentDraft[] = [];
