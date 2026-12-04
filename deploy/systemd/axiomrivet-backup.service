@@ -1,0 +1,7 @@
+[Unit]
+Description=AxiomRivet backup of Postgres and Storage
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/axr backup

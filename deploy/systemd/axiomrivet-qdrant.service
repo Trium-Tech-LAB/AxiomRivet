@@ -1,0 +1,31 @@
+[Unit]
+Description=Qdrant for AxiomRivet (pinned release, loopback only, API key required)
+After=network-online.target
+
+[Service]
+Type=simple
+User=axiomrivet
+Group=axiomrivet
+WorkingDirectory=/var/lib/axiomrivet/qdrant
+EnvironmentFile=/etc/axiomrivet/axiomrivet.conf
+EnvironmentFile=/etc/axiomrivet/app.env
+Environment=QDRANT__SERVICE__HOST=127.0.0.1
+Environment=QDRANT__TELEMETRY_DISABLED=true
+Environment=QDRANT__STORAGE__STORAGE_PATH=/var/lib/axiomrivet/qdrant/storage
+Environment=QDRANT__STORAGE__SNAPSHOTS_PATH=/var/lib/axiomrivet/qdrant/snapshots
+# Refuses to start without a key: every account of the server can reach the loopback.
+ExecStart=/bin/sh -c 'test -n "$$QDRANT_API_KEY" || { echo "QDRANT_API_KEY is empty" >&2; exit 78; }; \
+  export QDRANT__SERVICE__API_KEY="$$QDRANT_API_KEY" QDRANT__SERVICE__HTTP_PORT="$$AXR_QDRANT_PORT" \
+  QDRANT__SERVICE__GRPC_PORT="$$((AXR_QDRANT_PORT + 1))"; exec ./qdrant'
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/axiomrivet/qdrant
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

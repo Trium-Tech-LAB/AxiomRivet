@@ -1,0 +1,28 @@
+# The HTTPS entry of AxiomRivet: the application, and the signed Storage downloads it hands to
+# the browser. Nothing else of Supabase (Auth, its admin endpoints, PostgREST, Storage uploads)
+# is reachable through it. No admin endpoint, no plain-HTTP listener.
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://{$AXR_SITE_NAME}:{$AXR_HTTPS_PORT} {
+	bind {$AXR_HTTPS_BIND}
+	tls {$AXR_TLS}
+	request_body {
+		max_size 64MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+	handle /storage/v1/object/sign/* {
+		reverse_proxy 127.0.0.1:{$AXR_SUPABASE_PORT}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:{$AXR_APP_PORT}
+	}
+}
