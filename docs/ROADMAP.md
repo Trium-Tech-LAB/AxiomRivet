@@ -158,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 87 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 88 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R12b, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -226,7 +226,8 @@ work packages and their own documents; the design office deposits its revisions,
 contractor sends remarks back and follows the replies; orders with a frozen package of input
 pieces, acknowledged by the design office, with an alert when an input changes; questions and
 answers traced between parties; the documents linked to each deliverable, flagged when a new
-index or a remark may affect them; execution documents, review returns and site meeting minutes
+index or a remark may affect them; every refusal (an index of the design office returned, a remark of the
+project manager not accepted) kept with its cause, listed and exported to Excel; execution documents, review returns and site meeting minutes
 indexed and searchable by phase; pieces in English.
 **Human gates**: the `expert` review of the access model before it ships.
 **User gain**: what was asked of the design office, with which inputs, when, and what it
@@ -257,15 +258,18 @@ transcription and arithmetic errors caught before the client sees them.
 **Goal**: the first complete trade: ventilation and smoke control checked end to end.
 **Features**: the HVAC dictionary (units, typical requirements, typical deliverables,
 calculations a note usually states); air flows against requirements, network balances,
-velocities, recomputed results, balancing reports against design flows; pressure drops and fan
-duty; acoustics; smoke control per zone (extraction and make-up flows, velocities at openings,
+velocities, recomputed results, balancing reports against design flows; supply and extract
+balance per zone with its required over- or under-pressure; coil and heat exchanger power and
+heat recovery efficiency; pressure drops and fan duty; smoke control per zone (extraction and make-up flows, velocities at openings,
 pressure differentials, classes of fans and dampers, reconciliation of zones, fans and devices
 between note, schedules and drawings); datasheets of air handling units, fans and dampers; heat
-losses and loads; the measurement on real HVAC notes.
+losses and gains against installed power per room, water flows and pipe velocities; the
+measurement on real HVAC notes. No acoustics (maintainer, 2026-12-04).
 **Human gates**: none blocks the release: HVAC rules ship `not_validated`, smoke control shows
 possible gaps only until a competent fire safety person validates it. Real HVAC notes and a
-practitioner for the first sampled audit (R30); the maintainer confirms where heat losses and
-loads belong.
+practitioner for the first sampled audit (R30). Every threshold comes from the contract
+baseline or from the deployer's imported standards (R17), validated by a human, never from the
+code.
 **User gain**: an HVAC calculation note, from the design office or in-house, checked rule by
 rule, with the limits of the check stated on every fire safety screen.
 
@@ -275,8 +279,8 @@ rule, with the limits of the check stated on every fire safety screen.
 maintainer's own server; the repository stays private until "Publication".
 **Features**: invitation and password reset by e-mail through the operator's server; a guided
 first project and plain site wording on every screen; installation in one command with a
-fabricated HVAC demonstration project and a status page; the end-to-end demonstration and
-MEASUREMENT-v3.
+fabricated HVAC demonstration project and a status page; the "research preview" label on every
+screen (R33); the end-to-end demonstration and MEASUREMENT-v3.
 **Human gates**: the operator's SMTP server. The user test of R32 may run on 1.0 as soon as
 two or three site users are available; it gates publication, not 1.0.
 **User gain**: the maintainer's team uses a complete HVAC and smoke control tool every day;
@@ -324,7 +328,10 @@ checks, with his explicit OK.
 preview" appears in the README, in the application on every screen (a banner or footer, from
 the catalogs, in every locale) and in the release notes. It adds to the "not validated,
 indicative result" labels and the fire safety statements, never replaces them, and changes no
-gate: M0, the user test and every invariant still apply.
+gate: M0, the user test and every invariant still apply. The label in the application is built
+by R33, in 1.0, and shown from then on: publication changes nothing in the application.
+**Done when** (R33): every screen, the sign-in screen included, shows "research preview" from
+the catalogs in both languages, and no layout hides it (E2E).
 **User gain**: any organisation can install the tool, read its measured limits, and
 contribute.
 
@@ -394,6 +401,7 @@ releases ship in this order, each after its own measurement.
 | R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
 | R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
 | R12a | Linked documents and their impacts | new | R10, R12 | — |
+| R12b | Register of refusals: design office indices and project manager remarks | new | R10, R12 | — |
 | R13 | Orders and input packages | 58 | R10, R11 | — |
 | R14 | Traced questions between parties | 59 | R13 | — |
 | R15 | Execution documents, review returns and site minutes, indexed by phase | 44 | R9, R10 | — |
@@ -410,10 +418,10 @@ releases ship in this order, each after its own measurement.
 | R23 | CVCD dictionary | new | R10, R20 | HVAC practitioner |
 | R24 | Ventilation rules | 61 applied, and new | R23 | HVAC practitioner |
 | R25 | Pressure drops and fan duty | 70 | R24 | Colebrook gate |
-| R26 | Acoustics | 72 | R24 | logarithm gate |
+| R26 | Acoustics: not built (maintainer, 2026-12-04) | 72 | R24 | — |
 | R27 | Smoke control | new | R18, R21, R23 | fire safety practitioner |
 | R28 | CVCD datasheets | 63 applied | R22, R23 | — |
-| R29 | Heat losses and loads | 71 | R24 | outside "ventilation and smoke control": maintainer to confirm its place |
+| R29 | Heat losses and loads, water flows and pipe velocities | 71 | R24 | — |
 | R30 | Measurement M-CVCD on real notes | new | R24 to R29 | real CVCD notes, practitioner |
 | **Phase 3** | **Ready for use, internal (1.0)** | | | |
 | R31 | E-mails: invitation and password reset | 51 items 1 and 2 | R1 | the operator's SMTP |
@@ -472,7 +480,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 87 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 88 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R12b, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -705,6 +713,37 @@ package to the design office, which sees only entries in its scope (database tes
 flag exists only with a person's action (database test); the menu entry and the panel work in
 both languages (E2E).
 
+### R12b — Register of refusals (new, maintainer, 2026-12-04)
+
+Two kinds of refusal are made in the tool and must not be lost: an index of the design office
+that we return at check or approval (R10, R12), and a remark of the project manager that we do
+not accept (sorted `reply_only` with a reply that contests it, R10). Today the first keeps a
+free-text reason on its act and the second only its sort and reply; neither has a cause nor a
+place to read them together.
+- **Cause.** Each refusal records a cause from a fixed list per kind, plus a free text. Returned
+  index: incomplete, calculation to redo, contract requirement not taken up, remark not taken
+  up, inconsistent with another document, presentation, other. Remark not accepted: outside the
+  contract, already answered, contradicted by a contract piece, technical basis missing, request
+  unclear, other. Codes are English identifiers, labels in the catalogs; the list is the same on
+  every project until a practitioner asks otherwise.
+- **Record.** Inserted rows only, with the document, its index, the work package, the party, the
+  author and the date; a refusal is never edited, a mistaken one is withdrawn by a new row. The
+  existing returns of R10 are carried over with the cause "other" and their reason.
+- **Screen.** A "Refusals" entry in the menu lists both kinds, filtered by kind, cause, party,
+  work package, document and period; each line opens the document at its index or the remark at
+  its place (R8a). An external party reads only the returns of its own entries, with their cause
+  (R11, D6), never our remarks not accepted.
+- **Export.** One click exports the filtered list to Excel (.xlsx), one row per refusal, with
+  the cause, the free text, the document, the index and the date.
+- **Indicators.** Counts per cause, per party and per document type are given by R41, each
+  opening its list.
+
+**Done when**: a returned index and a remark not accepted each record a cause and appear in the
+list, filtered by cause and by document (database test and E2E, both languages); a refusal
+cannot be edited or deleted (database test); the export holds exactly the filtered rows (test);
+a design office reads only the refusals of its own entries, never our remarks not accepted
+(database test); the returns recorded before R12b appear with the cause "other" (test).
+
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
 Built before e-mails, calibration and steering: the invitation is a link to copy (the e-mail of
@@ -824,6 +863,9 @@ items checked by the engine, items reviewed by a human, items pending. Counts on
 its list; never a percentage presented as a quality of the design office. Where the design office
 declares hours (R12), their trend per index and per deliverable type is shown beside the number
 of indices and of remarks, labelled as declared, never as an amount.
+Refusals (R12b, maintainer, 2026-12-04): counts of returned indices and of remarks not
+accepted, per cause, per party, per document type and per month, each opening its list in the
+register of refusals; never a ratio presented as a quality of the design office.
 
 **Done when** (added to step 50's): per party and per work package, each of the five coverage
 counts equals the list it opens (test), and no coverage figure is shown as a ratio or a
@@ -854,6 +896,28 @@ requirement is listed with its change order (test).
 Limits (step 46's, updated): drawings are read only around annotations, scanned PDFs are
 refused, no calculation, at most 8 passages per question, and pieces in a language other than
 French or English are not covered (English comes with R16).
+
+Design decisions (2026-12-04, the most prudent option each, taken under the maintainer's
+standing instruction):
+- **A citation is valid only if its source applies.** An exact substring is not enough: the
+  cited fragment must belong to a piece in the baseline in force at the date of the question
+  (`baseline_in_force`, R6), or to a change order accepted and in force at that date (R35). A
+  passage of a refused, withdrawn or superseded change order, or of a superseded index, is never
+  a valid citation; the server drops the sentence that rests on it, and the bench counts it as a
+  wrong citation shown if it ever reaches the screen.
+- **A site meeting's minutes count from the meeting date.** The date that places minutes in time
+  is the meeting date written in them, confirmed by a person at import; the import date is kept
+  as the recording date (the two time axes of R6). Minutes without a confirmed meeting date are
+  not used to answer a question asked at a date, and the answer says so; the import date is never
+  used in its place.
+- **The server, not the model, finds a verdict request and a contradiction.** A question asking
+  for a verdict ("is it compliant", "is it allowed", in both languages, from the banned-word
+  lists) is recognised by the server before any call, and answered with the sources only, no
+  call made. A contradiction is shown only where the server finds it: two valid citations from
+  different pieces stating different values for the same quantity, compared by the engine on
+  their extracted values and units; the model may point at differing passages, which are shown
+  side by side as "differing sources", never called a contradiction unless the server found one.
+  The output filter of banned words still applies to every answer.
 
 ### R22a — Suggested links between documents (new, maintainer, 2026-12-04)
 
@@ -908,7 +972,9 @@ devices of the NF S 61-937 series).
 **R23 — Dictionary.** Quantity kinds: air flow, velocity, pressure (static, total, available),
 power, temperature, sound level in dB(A), area, number of occupants, air change rate.
 Requirement templates: a flow per occupant, per area or per room type; a maximum velocity in a
-duct or at a grille; an available pressure; a maximum sound level per room; an extraction and
+duct or at a grille; an available pressure; a required over- or under-pressure of a zone; a
+heat recovery efficiency; a heating or cooling power per room; a water temperature difference;
+a maximum velocity in a pipe; an extraction and
 a make-up air flow per smoke zone; a class required for a smoke fan or damper. Deliverables:
 air flow and air balance notes, pressure-drop notes, acoustic notes, smoke control note and zone
 drawings, execution drawings and diagrams, air handling unit and fan datasheets, balancing
@@ -930,9 +996,16 @@ value (test); every label is in both catalogs.
   (recomputed result, R20).
 - Balancing: each measured flow of a balancing report against its design flow within the
   tolerance the contract sets (threshold with tolerance, R3).
+- Supply and extract per zone (maintainer, 2026-12-04): the sum of supply flows against the sum
+  of extract flows of a zone, with the sign and margin of the required over- or under-pressure
+  (balance, R20).
+- Coil and heat exchanger power: the power a note states, recomputed as air density times heat
+  capacity times flow times temperature difference, with the constants the note or the
+  validated requirement gives (recomputed result, R20); heat recovery efficiency as the ratio of
+  temperature differences against the required minimum (ratio, R20).
 All rational: Lean as for v2.
 
-**Done when**: on a fabricated HVAC note, each of the five checks above has a worked example
+**Done when**: on a fabricated HVAC note, each of the eight checks above has a worked example
 `satisfied` and one `violated`, proved by Lean, run through the inventory of R19; the minimum
 velocity and the balancing tolerance use the amendments of R3 (test); every result carries
 `not_validated` and its label, on screen and in the export, in both languages (test).
@@ -941,8 +1014,9 @@ velocity and the balancing tolerance use the amendments of R3 (test); every resu
 fittings as coefficient times dynamic pressure, the sum on the index circuit against the fan's
 available pressure: rational, Lean. The friction factor (Colebrook) is a logarithm: gate.
 
-**R26 — Acoustics (72).** Attenuation chains are sums in dB: rational, Lean. Adding levels and
-room corrections are logarithmic: gate.
+**R26 — Acoustics (72): not built.** The maintainer left acoustics out (2026-12-04). Sound
+levels stay a quantity of the dictionary and the plain comparison of R3 (dB(A) against a
+maximum), with no acoustic chain.
 
 **R27 — Smoke control.** Per smoke zone, from the smoke control note and its zone drawings:
 - the stated extraction flow against the validated requirement for that zone (threshold or
@@ -975,9 +1049,19 @@ planted gaps, the bench of R22 finds every planted gap with two valid citations,
 without them, and shows its results `not_validated`; a smoke damper pair follows the fire safety
 exception (test).
 
-**R29 — Heat losses and loads (71).** Placed last in the package because the maintainer named
-ventilation and smoke control; heating and cooling may move to the piping package if the
-maintainer prefers.
+**R29 — Heat losses and loads, water flows and pipe velocities (71).** Kept in this package
+(maintainer, 2026-12-04):
+- per room, the heat losses and the gains a note states against the installed heating or
+  cooling power (threshold);
+- the water flow of an emitter or a network, recomputed from its power and its temperature
+  difference (recomputed result, R20);
+- the velocity in a pipe, flow over cross-section, against a minimum and a maximum (the
+  velocity rule of R24 applied to water).
+All rational: Lean.
+
+**Done when**: on a fabricated heating and cooling note, each of the three checks has a worked
+example `satisfied` and one `violated`, proved by Lean, results `not_validated` in both
+languages (test).
 
 **R30 — Measurement.** On real CVCD notes, counts only: items the inventory proposes against
 the items a practitioner lists (recall and precision), items covered by a rule, gaps flagged

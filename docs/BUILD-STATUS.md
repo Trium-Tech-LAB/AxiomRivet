@@ -13,7 +13,7 @@ with the maintainer's OK.
 | R1a | Model provider settings | built | Added by the maintainer, 2026-12-04. Any OpenAI-compatible API; key encrypted server-side, never sent to the browser |
 | R2 | Second factor (TOTP) | built | TOTP mandatory, aal2 enforced in the database. Not yet demonstrated on the server |
 | R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
-| R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (one package states no licence, open). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
+| R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (the package without a licence removed by pinning unzipper 0.12.3). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | to do | Gate, human: before publication |
 | R5a | Validation status and feedback | built | Expert review handled |
 | R5b | Sampled audit | built | Expert review handled; sizes and guideline in evals/AUDIT.md |
@@ -26,6 +26,7 @@ with the maintainer's OK.
 | R11 | Access model | built, gate pending | Gate: expert review of the access model. Parties (contractor, external design office), per-account work packages, set-form policies (shared development database, run alone: search on 50,000 fragments 0.4 to 0.8 s per account, 25,000 citations counted in 0.3 s by a full account and 2.7 s by a limited one), activation list before access, invitation links; D3: no project role for external accounts, which departs from ROADMAP R12 "producer role" with the same effect; maintainer correction 2026-12-04: a design office reads the client's returns and remarks on the deliverables it produces; D8 dropped, download links keep one hour; expert review handled (migration 20261207200400): revoking the last role ends access again, a design office reads only the remarks about its entry in its packages and a mixed return file not at all, locks on the writes that change what an external party reads |
 | R12 | Design office deposits and remarks | to do | |
 | R12a | Linked documents and impacts | to do | Added by the maintainer, 2026-12-04 |
+| R12b | Register of refusals | to do | Added by the maintainer, 2026-12-04 |
 | R13 | Orders and input packages | to do | |
 | R14 | Traced questions | to do | |
 | R15 | Execution documents by phase | to do | |
@@ -41,10 +42,10 @@ with the maintainer's OK.
 | R23 | CVCD dictionary | to do | |
 | R24 | Ventilation rules | to do | |
 | R25 | Pressure drops and fan duty | to do | |
-| R26 | Acoustics | to do | |
+| R26 | Acoustics | not built | Left out by the maintainer, 2026-12-04 |
 | R27 | Smoke control | to do | |
 | R28 | CVCD datasheets | to do | |
-| R29 | Heat losses and loads | to do | |
+| R29 | Heat losses and loads, water flows and pipe velocities | to do | Kept in 0.9 by the maintainer, 2026-12-04 |
 | R30 | Measurement M-CVCD | to do | Gate, human: real notes and a reviewer |
 | R31 | Invitation and reset e-mails | to do | No SMTP given: copy-link invitations |
 | R32 | Guided first project, user test | to do | Gate, human: user test before publication |
