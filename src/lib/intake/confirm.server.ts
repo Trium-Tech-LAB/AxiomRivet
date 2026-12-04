@@ -37,7 +37,7 @@ export type ConfirmOutcome = {
   id: string;
   ok: boolean;
   duplicate?: boolean;
-  error?: UploadErrorCode | "expired";
+  error?: UploadErrorCode | "expired" | "laterIndexMissing";
 };
 
 /**
@@ -73,15 +73,11 @@ export async function confirmIntake(
       outcomes.push({ id: item.id, ok: false, error: "expired" });
       continue;
     }
-    const stored = await supabase.storage.from("documents").download(`${projectId}/${row.sha256}`);
-    if (stored.error) {
-      outcomes.push({ id: item.id, ok: false, error: "expired" });
-      continue;
-    }
-    // The later index, imported now or earlier; without it this file enters the baseline.
+    // The later index, imported now or earlier. Without it an earlier index would enter the
+    // baseline as in force: it is refused and nothing is imported for it.
     let supersededBy: string | undefined;
     const later = item.supersededBy ? rowOf.get(item.supersededBy) : undefined;
-    if (later) {
+    if (later && later.id !== item.id) {
       supersededBy = documentOf.get(later.id);
       if (!supersededBy) {
         const existing = await supabase
@@ -90,8 +86,18 @@ export async function confirmIntake(
           .eq("project_id", projectId)
           .eq("sha256", later.sha256)
           .maybeSingle();
+        if (existing.error) throw new Error(existing.error.message);
         supersededBy = existing.data?.id;
       }
+    }
+    if (item.supersededBy && !supersededBy) {
+      outcomes.push({ id: item.id, ok: false, error: "laterIndexMissing" });
+      continue;
+    }
+    const stored = await supabase.storage.from("documents").download(`${projectId}/${row.sha256}`);
+    if (stored.error) {
+      outcomes.push({ id: item.id, ok: false, error: "expired" });
+      continue;
     }
     const result = await importSpecificationFile(
       supabase,

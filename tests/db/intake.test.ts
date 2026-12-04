@@ -316,6 +316,48 @@ describe("bulk intake", () => {
     expect(await stagedRows(db, projectId)).toEqual([]);
   });
 
+  it("imports nothing for an earlier index whose later index is not imported", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const plan = (index: string) => pdf(["PLN CVC R+1", `Indice ${index}`, "Echelle 1/100"]);
+    const staged = await stageIntakeFiles(db, null, projectId, [
+      { path: "PLN-CVC-R+1-ind A.pdf", bytes: await plan("A") },
+      { path: "PLN-CVC-R+1-ind B.pdf", bytes: await plan("B") },
+      { path: "PLN-CVC-R+1-ind C.pdf", bytes: await plan("C") },
+      { path: "PLN-CVC-R+1-ind D.pdf", bytes: await plan("D") },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [a, b, c, d] = await stagedRows(db, projectId);
+    // The later index fails: its bytes are gone.
+    await serviceClient()
+      .storage.from("documents")
+      .remove([`${projectId}/${b?.sha256}`]);
+    const item = (id: string, supersededBy: string | null) => ({
+      id,
+      kind: "drawing" as const,
+      supersededBy,
+    });
+    const outcomes = await confirmIntake(db, {
+      projectId,
+      items: [
+        item(b?.id as string, null),
+        item(a?.id as string, b?.id as string),
+        item(c?.id as string, c?.id as string),
+        item(d?.id as string, crypto.randomUUID()),
+      ],
+    });
+    expect(outcomes).toEqual([
+      { id: b?.id, ok: false, error: "expired" },
+      { id: a?.id, ok: false, error: "laterIndexMissing" },
+      { id: c?.id, ok: false, error: "laterIndexMissing" },
+      { id: d?.id, ok: false, error: "laterIndexMissing" },
+    ]);
+    const documents = await db.from("document").select("id").eq("project_id", projectId);
+    expect(documents.data).toEqual([]);
+    const entries = await db.from("baseline_entry").select("id").eq("project_id", projectId);
+    expect(entries.data).toEqual([]);
+  });
+
   it("reads staged files for members only, stages for the owner only", async () => {
     const owner = await newUser();
     const stranger = await newUser();
