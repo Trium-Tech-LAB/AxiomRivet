@@ -121,7 +121,21 @@ LLM_API_KEY=...
 LLM_MODEL=deepseek-v4.1-flash
 ```
 
-Without them the assessment does not run: the review screen shows an alert, and `pnpm eval`
+A deployment administrator can instead choose the provider in the tool, under "Model settings"
+(`/settings/model`): an OpenAI-compatible base URL (a hosted provider, or Ollama, vLLM or LM Studio
+on your own network), a key, a model per task, an optional monthly cap on calls, a connection test
+and the calls of the month. Saved settings take precedence over the variables above, which apply
+again when none is saved or after "Use the environment variables"; `LLM_PROVIDER=simulated` takes
+precedence over both. With OpenRouter, every request asks for providers with zero data retention
+that do not collect data, and fails if none serves the model. After a change of provider or model,
+run `pnpm eval` before use: providers differ on structured output and JSON mode.
+
+The key is encrypted (AES-256-GCM) with `LLM_SETTINGS_KEY`, 32 random bytes in base64 in the
+server's environment (`openssl rand -base64 32`); without it the screen refuses to store a key.
+Administrators are named by the database owner only, in SQL (the server's service-role key cannot
+do it); the statement is at the top of `supabase/migrations/20261204130000_model_settings.sql`.
+
+Without a provider the assessment does not run: the review screen shows an alert, and `pnpm eval`
 without a proposals file exits with code 2. For a demonstration or a test, `LLM_PROVIDER=simulated`
 selects a deterministic stand-in; its proposals measure the pipeline, they are not assessments.
 `pnpm e2e` sets it for the server it starts. Only the comment and the candidate specification
