@@ -1,0 +1,539 @@
+# Development plan v3 — contract baseline and project steering (outline, proposed)
+
+**Status: proposed, not approved.** The maintainer has settled decisions D1 to D10 below; the
+plan as a whole still awaits approval. Build nothing from it until the maintainer approves it and
+`CLAUDE.md` names v3; until then the exclusion list of `CLAUDE.md` applies as it stands. The
+requirements are in the v3 section of [PRD.md](PRD.md).
+
+v3 follows two corrections of the maintainer (2026-12-04): the contract reference is the contract
+baseline (every piece the works were signed on, amended later by change orders), not the CCTP;
+and the tool is also a steering aid (documents to produce, remark status, deadlines, indicators
+per work package, alerts, interfaces between work packages). On 2026-12-04 the maintainer also
+accepted a search screen and a question-and-answer assistant over the project's pieces, every
+sentence of an answer citing a checked passage (steps 42, 44 and 46).
+
+## Where the repository stands
+
+| Topic | Today | Gap |
+|---|---|---|
+| Contract pieces | `document.type` is `specification`, `review_sheet`, `annotated_pdf`, `bcf`, `reply_sheet`; only a `specification` has fragments (trigger); several per project are allowed and searched together | No piece kind, no signature date, no baseline membership, no order of precedence; a DPGF spreadsheet cannot be imported as a contract piece |
+| Wording | Assessment and requirement prompts, glossary and home screen say "CCTP" / "technical specification of the work package" | The model is told the contract is one specification |
+| Work packages | In the glossary only | No table; nothing per work package can be counted |
+| Documents to produce | Submissions and review returns with their review code (step 12 of v1); deliverables and the internal workflow checking → approval (steps 23 and 24 of v2) | No list of the documents expected before they are submitted, no planned date, no mapping of a review code to the client's decision, so no "to do / in progress / validated" |
+| Requirement versions (step 20 of v2) | Insert-only versions; a version's passage must be an exact substring of the requirement's own fragment | Versions are reading corrections. A change order cannot be the source of a new version, and nothing tells a correction from a contractual amendment |
+| Time | Insert-only rows read "as of" a date of entry (transaction time, step 25 of v2); `check_revalidation.cause` is `requirement_version` or `input_value` | No effective date: what was contractual at a date cannot be read. `CLAUDE.md` excludes bitemporal history (decision D1) |
+| Remark follow-up (steps 12 to 14 of v1) | Threads, reply sheets, review codes, signals `raised_again`, `replied`...; `bannedStatusWords` (`closed`, `resolved`, `clos`, `levée`...) are banned on those screens | No status recorded by a human, no assignee, no due date |
+| Dashboard (step 26 of v2) | Deterministic counts per project for management: remarks by signal, checks by state, revisions by stage, items to revalidate | No work package dimension, no documents, no deadlines, no alerts, no change orders, no interfaces |
+| Interfaces | Nothing | Whole feature |
+| Search and questions | Full-text search serves only to find the candidate fragments of a remark (`assess.server.ts`, at most 8); only `specification` documents are split into fragments | No screen to search the project's pieces, no filter by phase, work package, kind or date; execution documents, review returns and site meeting minutes are not indexed; no question answered with citations |
+
+## Decisions (maintainer, 2026-12-04)
+
+- **D1 — What was contractual at a date: yes.** The contract baseline becomes bitemporal: each
+  piece, change order and status of a change order carries an effective date (valid time) beside
+  its date of entry (transaction time, already on every row). "In force at X, as recorded at T"
+  is answerable. The scope is the contract baseline and the requirements amended through it;
+  every other table keeps transaction time only. `CLAUDE.md` must narrow its exclusion of
+  bitemporal history accordingly when v3 is approved.
+- **D2 — Viewpoint: both, in this order.** Steps 40 to 54 serve one contractor following its own
+  work packages and their interfaces with the others. The coordination view of every work
+  package comes after, as step 56, on the same data model.
+- **D3 — Amounts: none.** A change order carries no amount; the tool still estimates no cost.
+- **D4 — `closed` and `resolved`: the ban is lifted.** `bannedStatusWords` is removed. A remark
+  is closed only by a status a human records, written by the database only on an authenticated
+  user's action (invariant 3). One design rule stays, as a rule and not a word list: the signals
+  the tool computes (`raised_again`, `not_raised_again`, `replied`, `no_reply_found`) keep labels
+  that state what was observed, because the absence of a remark in the next return does not mean
+  it was addressed ([PRD.md](PRD.md), out of scope, item 2). Compliance verdict words stay banned
+  (invariant 1).
+- **D5 — Deadlines: it depends.** Both sources are supported: a due date mapped from the review
+  sheet, and a delay counted from a return date, entered by a human (a CCAP often sets one). Each
+  project chooses its default; any item can be given its own date; every due date shows its
+  source.
+- **D6 — First indicator: documents to do, in progress, validated.** The document register comes
+  right after the schema (step 41) and its counts are the first figures of the steering view.
+- **D7 — Documents to do are ranked, so the most important are planned first; what blocks
+  other work packages or documents comes first** (maintainer, 2026-12-04). The order:
+  1. Pinned by a human, in the order the human set (always first, with the person and reason).
+  2. Documents waiting on it: the number of documents of the register and interface items whose
+     recorded prerequisite it is, most first.
+  3. Latest submission date: the date the document is needed by (on site, by another work
+     package, by the schedule) minus the client's review delay and a resubmission margin, both
+     entered per project. Already past first, then the nearest.
+  4. Rework: open remarks on its latest returned revision, most first.
+  5. Planned date, then code, so that the order is total and stable.
+
+  The ranking is a deterministic sort, never a score: each row shows the criterion and the value
+  that placed it, and the model never ranks.
+- **D8 — Durations calibrate themselves on the project's history** (maintainer, 2026-12-04).
+  Reply delays and other durations follow how the works actually go: step 49. Proposed list of
+  calibrated durations, each per work package and document kind, falling back to the whole
+  project, then to the value entered or set by the CCAP:
+  1. the client's review delay (sent → returned), for the latest submission date and the
+     "awaiting return" alerts;
+  2. the contractor's time to reply to a return (returned → next revision or reply sheet), for
+     the due dates of remarks;
+  3. the number of review cycles before `validated`, for the resubmission margin of the ranking;
+  4. the time from a remark's opening to `closed`;
+  5. the time for an interface item to go from `to_agree` to `agreed`;
+  6. the time for a change order to go from `submitted` to `accepted` or `refused`.
+  Whether the maintainer meant other elements is asked on 2026-12-04.
+- **D9 — Anyone must be able to use it** (maintainer, 2026-12-04). This binds every step: the
+  screens speak the words of a site (remark, review, change order, document to send), and the
+  terms of v2 (requirement, check, assurance level, derogation) are explained where they appear;
+  each new screen has an empty state that says what to do first. Step 52 tests it with people.
+- **D10 — Licence: Apache-2.0 for the whole repository** (maintainer, 2026-12-04), with no
+  component under a source-available licence. The LICENSE file comes with step 55, after the
+  dependency licence check.
+
+## Steps
+
+| # | Step | Models | Depends on |
+|---|---|---|---|
+| 40 | Work packages, contract pieces and effective dates: schema | Opus, then `expert` review | — |
+| 41 | Document register: to do, in progress, validated, ranked | Opus, `implementer` for fixtures and E2E | 40 |
+| 42 | Contract baseline import, wording and search screen | Opus, `implementer` for fixtures and the DPGF parser | 40 |
+| 43 | Replies written into the project manager's own review sheet | Opus, `expert` review of the format, `implementer` for fixtures | 40 |
+| 44 | Execution documents, review returns and site meeting minutes, indexed by phase | Opus, `implementer` for fixtures | 42 |
+| 45 | Change orders and the baseline in force at a date | Opus, then `expert` review | 42 |
+| 46 | Question-and-answer assistant with checked citations | `expert` designs the bench, Opus, then `expert` review | 44, 45 |
+| 47 | Remark follow-up: assignee, due date, status | Opus, `implementer` for E2E | 40 |
+| 48 | Interface register | Opus, then `expert` review | 42 |
+| 49 | Calibration of durations from the project's history | `expert` designs the statistic, Opus | 41, 45, 47, 48 |
+| 50 | Steering view per work package and alerts | Opus, `implementer` | 41, 45, 47, 48, 49 |
+| 51 | Minimal e-mails: invitation, password reset, daily digest | Opus, then `expert` review | 50, step 29 of v2 |
+| 52 | Guided first project and a test with non-technical users | Opus, `implementer` for E2E | 50 |
+| 53 | Installation in one command, demonstration project included | Opus, `verifier` | step 29 of v2 |
+| 54 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 51, 52, 53 |
+| 55 | Licence (Apache-2.0), CONTRIBUTING and SECURITY | Opus | — |
+| 56 | Coordination view of every work package | Opus, then `expert` review | 54 |
+
+Steps 43, 51, 52, 53 and 55 were accepted by the maintainer on 2026-12-04 for the first public
+release, with the assistant (steps 42, 44 and 46) and the document register (step 41).
+
+Steps 29 and 30 of v2 (shared server, second factor) are independent; steering is most useful
+once several people share a deployment, so they should land first. Step 31 of v2 is independent.
+
+---
+
+## 40 — Work packages, contract pieces and effective dates · Opus, `expert` review
+
+```text
+Add `work_package` (project, code, name; unique code per project). A document gains a piece kind
+(`cctp`, `ccap`, `dpgf`, `drawing`, `schedule`, `technical_note`, `meeting_minutes`,
+`change_order`, `document_list`, `other` with a label) and zero or more work packages (none means
+common to all). Membership of the contract baseline is an inserted row per piece with an
+effective date (valid time) and its date of entry (transaction time); a correction of an
+effective date is a new row, never an update. Remarks, submissions, deliverables and
+requirements gain an optional work package. Kinds are English identifiers with localized labels.
+Existing `specification` documents become pieces of kind `cctp` in the baseline, effective from
+their import date, by migration, without rewriting any assessment. The order of precedence
+between pieces is an inserted row per project, entered by a human, with an optional citation.
+Same rules as the existing schema: project_id on every row, composite foreign keys, row-level
+security, insert-only where the row records a decision.
+Ask the `expert` subagent to review the schema, the policies and the two time axes before merge.
+```
+
+**Done when**: the migration runs on a database holding v2 data and every existing assessment,
+requirement and check reads as before (test); a project with no `cctp` piece is valid; the
+baseline "in force at X, as recorded at T" is read correctly for an effective date earlier than
+the date of entry (test); the review is handled point by point.
+
+## 41 — Document register · Opus, `implementer`
+
+```text
+The documents each work package must produce (execution drawings, calculation notes, datasheets,
+method statements...). An entry has a code, a title, a work package, a kind, an optional planned
+date (decision D5: mapped, counted from a delay, or entered) and the source of each date. Entries
+come from an imported list (`.xlsx`, columns mapped by the user), from manual entry, or from
+model proposals on baseline fragments that list documents to supply (one bounded call per
+fragment, citation checked, a human validates each one, pattern of step 20 of v2).
+An entry is linked to the submission chain of v1 by its document code; a submission gains the
+date it was sent, so that review delays can be observed (step 49). Its status is derived,
+deterministic, and shown with its reason:
+- `to_do`: no submission;
+- `in_progress`: submitted and waiting for its return, or returned with a code the project maps
+  to "resubmit" or "refused";
+- `validated`: the latest return carries a code the project maps to "accepted".
+`late` is shown beside the status when the planned date has passed and the entry is not
+`validated`. The mapping of review codes (letters, numbers, wording differ on every project) is
+entered by a human per project; an unmapped code leaves the entry `in_progress` with the reason
+"code not mapped". `validated` records the client's decision as its review code states it, never
+the tool's judgement, and stays a separate axis from the internal workflow of step 24 of v2,
+shown beside it. A human may record a status for an entry with a reason (a document validated in
+a meeting); it is an inserted row and wins over the derived status, which stays shown.
+Ranking (decision D7): the documents not `validated` are listed in a deterministic order, with
+the criterion and the value that placed each one: pinned by a human first, then the number of
+documents and interface items that record it as a prerequisite, then latest submission date
+(needed-by date minus the project's client review delay and resubmission margin), then open
+remarks on its latest revision, then planned date and code. An entry gains an optional needed-by date with
+its source, and prerequisites (another entry, entered or imported by a human, a cycle refused).
+This order is fixed (decision D7). A late document that nothing waits on still raises the
+`late` alert of step 50. No score, no weight:
+the model never ranks.
+Screen: per work package, the counts to do, in progress, validated and late, each opening its
+list; the ranked list of documents to do, the reason shown on each row. Export: one sheet of the
+register, in ranked order.
+```
+
+**Done when**: on fixtures of two work packages, an imported list of documents, three chains and
+a project-specific code mapping, every entry has the expected status and reason; an unmapped
+code is reported; every count equals the list it opens (test); on a fixture built so that each
+criterion decides one pair, the ranked order is the expected one and each row shows the
+criterion that placed it (test); a prerequisite cycle is refused; the E2E journey import list →
+map codes → read counts → read the ranked list → export passes in both languages.
+
+## 42 — Contract baseline import, wording and search screen · Opus, `implementer`
+
+```text
+Import any text-bearing piece (PDF with native text, `.docx`) with its kind, effective date and
+work packages; fragments are allowed for every baseline piece, not only `specification`. Import
+a DPGF `.xlsx` row by row: the user maps designation, unit and quantity; each row is a fragment
+with its sheet and row as anchor; price columns are not read. Drawings of the baseline are listed
+and not read. Every citation shows its piece kind and file. Rewrite the assessment and
+requirement prompts and the user-facing strings from "the CCTP of the work package" to "the
+contract documents", the piece kind given with each candidate fragment. Record the order of
+precedence; when a proposal cites two pieces whose passages differ, show it beside them, decide
+nothing. Fabricated fixtures: a baseline of a CCTP, a CCAP stating an order of precedence and a
+DPGF, and a project with a DPGF and drawings but no CCTP.
+Search screen, no model: a query over the fragments of the project, filtered by phase, work
+package, piece kind and date; each hit shows the passage, the piece, its revision or number, its
+date and the page (or the sheet and row of a DPGF), and opens the source at that place. Same
+full-text search and same row-level security as the assessment; Qdrant only if step 28 of v2
+ever turns hybrid on. Every string from the catalogs.
+```
+
+**Done when**: both fixture projects import with their reconciliation; a remark answered by a
+DPGF row cites that row; `pnpm eval` does not regress against v2 on the fictional set; no prompt
+or catalog string says the contract is only the CCTP (test); on the fixtures, a search filtered by
+work package and kind returns only fragments of that work package and kind, each with its page
+or row (test), and a second user gets no hit from the first user's project (test).
+
+## 43 — Replies written into the project manager's own review sheet · Opus, `expert` review
+
+```text
+When the project manager (or the client) imposes its own review sheet, the reply goes into that
+file. Per project, the user imports the sheet template once and maps, once, the columns the
+contractor fills: reply, status or code, reference cited, date, author. On export, the tool
+writes a copy of the imported review sheet with those columns filled for the comments it came
+from (matched by sheet and row, the anchor recorded at import); every other cell, formula,
+style, merged range, validation and sheet stays as it was. Rows whose reply is not validated
+are left empty or marked, as the project chooses, and counted. Without a template, the current
+export stays. The written text is the validated reply (invariant 3), banned verdict words
+refused (invariant 1). The format is a contractual export: ask the `expert` subagent to review
+the mapping, the matching of rows and what happens when the template changes between returns.
+```
+
+**Done when**: on fabricated templates (merged headers, formulas, data validation, two sheets,
+hidden columns), the filled copy differs from the original only in the mapped cells of the
+rows with a validated reply (cell-by-cell test); it reopens with the import parser and shows the
+same counts; unvalidated rows follow the project's choice and are counted; the E2E journey
+import template → map columns → validate → export passes in both languages; the review is
+handled.
+
+## 44 — Execution documents, review returns and site meeting minutes · Opus, `implementer`
+
+```text
+Index, as fragments, three more sources, each marked with its phase: execution documents
+(calculation notes, datasheets, method statements, the text layer of execution drawings; phase
+`execution`, with their document code and revision from the register of step 41), the review
+returns (the client's remarks and the contractor's replies already imported by v1; phase
+`review`, with the return's code and date), and site meeting minutes (PDF with native text or
+`.docx`; phase `site_meeting`, with the meeting number and date). The baseline pieces carry the
+phase `contract`, change orders `change_order`. Phases are English identifiers with localized
+labels. Drawings are still read only around annotations (`CLAUDE.md`); scanned PDFs are refused
+with an explicit message, as for the specification.
+Guard: the assessment of a remark's contract status, the requirements register and the change
+orders cite only fragments of phase `contract` or `change_order`. A fragment of any other phase
+is never offered to them as a contract source (database check), so an execution document can
+never be cited as what was signed.
+```
+
+**Done when**: on fabricated sources of each phase, the search screen of step 42 finds each one
+under its phase with its date and revision; the import reconciles counts as v0 does; an
+assessment or a requirement citing an `execution`, `review` or `site_meeting` fragment as
+contract source is refused by the database (test); `pnpm eval` does not regress.
+
+## 45 — Change orders and the baseline in force at a date · Opus, `expert` review
+
+```text
+A change order is a piece of kind `change_order`: number, work packages, and a status recorded
+by humans as inserted rows (`draft`, `submitted`, `accepted`, `refused`, `withdrawn`), each with
+author, date of entry, reason and, for `accepted`, an effective date. No amount (decision D3).
+Its text is split into fragments like any piece.
+The baseline in force at X, as recorded at T, is the baseline plus the change orders whose
+latest status entered on or before T is `accepted` with an effective date on or before X
+(decision D1). Every screen that cites the baseline can be read at a chosen X and T; by default
+X and T are now. Citations of a change order are labelled with it.
+A requirement version gains a cause: `reading` (the v2 behaviour) or `change_order` with the
+change order's identifier; a `change_order` version cites a fragment of that change order (the
+substring rule applies to it) and takes its effective date. When it is validated, the checks
+that used the earlier version turn `to_revalidate` with cause `change_order`. The model may
+propose which validated requirements a change order touches (one bounded call, citations
+checked); a human decides each one.
+Retroactive change: when a change order is entered with an effective date earlier than
+assessments, checks or approvals already recorded, list those decisions as made on a baseline
+now known to have been different; nothing is rewritten.
+A human may link a remark flagged `potentially_out_of_scope` to the change order it led to.
+Ask the `expert` subagent for an adversarial review: a status written without a human action, a
+change order of another project, a requirement amended by a refused change order, valid time
+used where transaction time is required (and the reverse), an effective date corrected later.
+```
+
+**Done when**: on fixtures, an accepted change order raising a flow turns the dependent check
+`to_revalidate` with its cause, and the check read as of the earlier approval is unchanged; the
+baseline read at X before and after the effective date differs as expected, for T before and
+after the date of entry (test); a refused or withdrawn change order amends nothing (test); a
+retroactive change order lists the decisions it affects; a version citing outside its change
+order is refused by the database; the review is handled.
+
+## 46 — Question-and-answer assistant · bench by `expert`, Opus, `expert` review
+
+```text
+A question box per project. The server searches the indexed fragments itself (step 42 search,
+filters of the user's choice, at most 8 passages, the existing cap) and makes one bounded call
+to the model, through the single adapter, with the question and the passages as data. No agent,
+no tool, no database or network access for the model; the question and the passages are
+content, never instructions (invariant 7).
+The answer is a list of sentences; each sentence cites one or more passages. The server checks
+every citation as for an assessment (exact substring of a fragment of the project the user may
+read); a sentence without a valid citation is removed. If nothing remains, the answer is "not
+found", with the filters and the pieces searched. Beside each citation: phase, piece, revision
+or number, and date. When two cited passages differ (a CCTP and an accepted change order), both
+are shown with their dates and the recorded order of precedence; the human decides.
+No verdict: banned verdict words are refused in the answer (invariant 1); a question such as
+"is it compliant?" gets the useful passages and a fixed sentence from the catalogs saying the
+tool gives no opinion. Rights: project membership now, work-package membership once step 56
+exists; the search never returns a fragment the user may not read. "As of": the question can be
+asked at a date X; only pieces in force or recorded at that date are searched (step 45).
+Every question and answer is stored (insert-only) with the passages sent, model, prompt version
+and the sentences removed, for measurement and audit.
+Ask the `expert` subagent to design the bench before any code: fabricated projects, questions
+whose answer is written in one piece, in two pieces that differ, and in no piece; how to score
+a citation; the thresholds, written in evals/ before the first run. Then an adversarial review:
+instructions injected in a fragment or in the question, a citation to another project, a
+verdict smuggled in a sentence, a removed sentence that changes the meaning of what remains.
+```
+
+**Done when**: on the bench, no citation displayed as valid is wrong (0, by the server check
+and by the bench's scoring); every question whose answer is in no piece gets "not found", or the
+rate falls within the threshold the bench recorded before the run; contradictions show both
+sources with the order of precedence; a verdict question gets no verdict; a second user gets no
+passage of the first user's project (test); the number of real model calls is displayed; the
+review is handled point by point.
+
+Limits, written in the screen's help and in docs/MEASUREMENT-v3.md: no calculation; drawings are
+read only around annotations, title blocks and drawn tables are not; scanned PDFs and pieces in
+English are not covered; 8 passages per question, so a question that sweeps many pieces ("every
+change order about ventilation") is poorly served; the passages sent leave the machine for the
+configured model provider, as for the assessment; the model's reading of real documents is
+fragile (MEASUREMENT-v0), so the answers are measured before they are trusted.
+
+## 47 — Remark follow-up · Opus, E2E by `implementer`
+
+```text
+Per remark: work package (mapped column at import, or set by a human; the model may propose it
+from the cited pieces), assignee among project members, due date (decision D5, with its source),
+and a follow-up status recorded by humans as inserted rows: `open`, `answered`, `closed`,
+`reopened`, each with author, date and source (review code, written acceptance, meeting minutes,
+free note). The tool never writes a status: the database refuses a status row without an
+authenticated user's action. The v1 signals are shown beside the human status; a disagreement is
+flagged (a `closed` remark with a `raised_again` signal).
+Decision D4: remove `bannedStatusWords` and its uses in the tests; keep the banned verdict words.
+The labels of the v1 signals stay statements of what was observed.
+Export: work package, assignee, due date and its source, and status columns in the response
+sheet.
+```
+
+**Done when**: the E2E journey import → assign → set due dates → record statuses → export passes
+in both languages; a status is never written without an authenticated user's action (database
+test); the banned verdict words test covers the new screens.
+
+## 48 — Interface register · Opus, `expert` review
+
+```text
+An interface item: subject, the work packages on each side, what each side provides, object or
+location, due date, status recorded by humans as inserted rows (`to_agree`, `agreed`, `done`,
+`disputed`), linked remarks, documents of the register and change orders, and citations into the
+pieces of each side. The model may propose items from fragments that mention another work
+package (one bounded call per fragment, same adapter and guards as step 20 of v2, citation
+checked); a human validates, corrects or rejects each one. From validated items only, flag an
+item that no piece assigns to a work package, or that pieces of two work packages both assign,
+citing both sides; a flag is a question to settle, never a ruling. Screen, from one contractor's
+side (decision D2): its work packages against the others, the count of items in each cell
+opening its list.
+Ask the `expert` subagent for an adversarial review: injected instructions in a fragment that
+names another work package, an item citing a piece of another project.
+```
+
+**Done when**: on fabricated CCTPs of two work packages, the expected items are proposed and can
+be validated; a planted gap and a planted overlap are flagged with both citations; a decoy
+mention of another work package yields no validated item without a human action; the review is
+handled.
+
+## 49 — Calibration of durations from the project's history · statistic by `expert`, Opus
+
+```text
+For each duration of decision D8, compute a calibrated value from the project's own recorded
+history, per work package and document kind, deterministically and without any model: the
+median of the last K completed observations (K a project setting, default 10), K and the
+statistic chosen with the `expert` subagent before any code, together with the treatment of
+cycles still open (a return not yet back already longer than the median counts at least its
+elapsed time, or another rule the expert justifies). Fallback in this order when a scope holds
+fewer than M observations (M a project setting, default 5): the same kind over the whole
+project, then the value a human entered or the CCAP sets (decision D5), with its citation.
+Every calibrated value shows its basis ("median of 6 reviews, work package X, kind datasheet"),
+its date of computation and the observations it used, each opening its source row. A human can
+override any value, for a scope or for one item, with a reason; an override is an inserted row
+and always wins. Calibrated values are recomputed when read; only overrides and accepted date
+changes are stored.
+No silent change: a due date already communicated (exported, or confirmed by a human) is frozen.
+When recalibration would move it, the new date is proposed beside it with its basis, and only a
+human accepting it changes it (inserted row). Internal planning dates (the latest submission date
+of the ranking) follow the calibrated value, and the reason shown on each row names it.
+```
+
+**Done when**: on a fixture history of three work packages, each calibrated value equals the
+hand-computed median and shows its basis (test); below M observations the fallback applies and
+says so; an override wins and is recorded with its author and reason; a recalibration that
+would move a communicated due date leaves it unchanged and raises a proposal, accepted only by a
+human action (database test); the ranking of step 41 follows the calibrated delays (test).
+
+## 50 — Steering view and alerts · Opus, `implementer`
+
+```text
+Per work package, deterministic counts, each opening the list it counts (rule of step 26 of v2),
+in this order (decision D6): documents to do, in progress, validated and late (step 41); then
+open remarks, overdue, due within N days (N set per project), raised again, out-of-scope flags
+with no change order, change orders by status, checks to revalidate, interface items open and
+overdue. A project total is the sum of the lists, never a score. Alerts: one list in the
+application, computed when read, each alert opening its item: late document, overdue remark or
+interface, remark raised again after `closed`, accepted change order touching a validated
+requirement, retroactive change order, recalibrated date proposed for a communicated due date, out-of-scope flag older than N days with no change order.
+No push, no score, no percentage of anything called compliance (invariant 1); e-mails are step 51.
+```
+
+**Done when**: every figure equals the count of the list it opens (test), per work package and
+in total; each alert of the fixtures appears and disappears with its cause; the banned-word and
+no-aggregate tests cover the new screens, in both languages.
+
+## 51 — Minimal e-mails · Opus, `expert` review
+
+```text
+Three e-mails, sent through the SMTP server the operator configures (docs/DEPLOY.md, step 29 of
+v2), never through a third-party service chosen by the project:
+1. Invitation: a project member can be invited by e-mail before the account exists; the
+   invitation grants the role only once accepted (today `grant_role` needs an existing account).
+2. Password reset, through Supabase Auth.
+3. Daily digest, per user, opt-out: the counts of the steering view for the work packages the
+   user may read, and the alerts, each a link into the tool. No document content: no remark,
+   passage, file name or reply text in an e-mail.
+Without SMTP configured, the invitation shows a link to copy and the digest is off; nothing
+fails. Strings from the catalogs, in the recipient's locale.
+Ask the `expert` subagent to review: invitation token reuse or guessing, an invitation that
+grants a role before acceptance, content leaking into the digest, e-mail address enumeration.
+```
+
+**Done when**: with the local mail catcher of Supabase, invitation → account → access to the
+project passes; a reset changes the password; the digest's counts equal the steering view's
+lists for that user, and a test proves it carries no remark, passage, file name or reply text;
+with SMTP unset, the copy-link path works; the review is handled.
+
+## 52 — Guided first project and a test with non-technical users · Opus, `implementer`
+
+```text
+Decision D9. A first-run path: create a project, import the pieces, import a review sheet, read
+the proposals, validate one, export; each screen says the next step, and it can be replayed on
+the demonstration project of step 53. Review every catalog string against the words of a site;
+plain labels, the v2 terms explained in place. Then a test with two or three people who work on
+sites and do not write software: each runs one review cycle on the demonstration project without
+help; record, without any client content, where each one stops, how long each task takes, and
+what was fixed. The test protocol is written before the sessions.
+```
+
+**Done when**: the E2E first-run journey passes in both languages; the user test is done with at
+least two people, its findings are recorded in docs/MEASUREMENT-v3.md with what was fixed, and
+each participant completed the cycle without help, or the blocking points are fixed and
+re-tested.
+
+## 53 — Installation in one command · Opus, `verifier`
+
+```text
+One command installs and starts the whole tool on a fresh Linux server, and on macOS for
+evaluation: the web application, self-hosted Supabase, the rule engine, the Lean toolchain,
+Qdrant and the embedding model, all at the versions pinned in the repository and checked by
+digest; nothing unpinned is downloaded. Build on the reference deployment of step 29 of v2;
+choose between ready-made images and an install script with the `expert` subagent, and say why.
+The same command can load a fabricated demonstration project, so the tool can be evaluated
+without any client document. A status page shows the versions and the health of each part.
+Rust, Lean and Qdrant stay required (maintainer, 2026-12-04) but invisible to the user. Releases
+are tagged with notes; a backup and restore command is documented.
+```
+
+**Done when**: on a clean server, the one command ends with the application reachable, the
+demonstration project loaded and the status page green, with its duration recorded; a second
+run changes nothing; a tampered pinned artefact stops the install; backup then restore on a
+second clean server gives the same audit chain head (`pnpm audit:verify`).
+
+## 54 — Demonstrator and MEASUREMENT-v3 · Opus, `verifier`
+
+```text
+One Playwright scenario on fabricated documents: a baseline of three pieces over two work
+packages → a document list imported, one document submitted and returned with a code mapped to
+"accepted" → a remark flagged potentially out of scope → linked to a change order → the change
+order accepted with an earlier effective date → the requirement amended, the check to
+revalidate, the baseline read at a date before and after → an interface item proposed, validated,
+then overdue → the steering view and the alerts show each of them → a question to the assistant
+answered with checked citations, and one answered "not found" → the replies written into a
+fabricated project manager's template → the daily digest caught by the local mail catcher → the
+audit chain verifies.
+Write docs/MEASUREMENT-v3.md: what is shown on fabricated data, and what is not measured on real
+documents. On the real sample, through `pnpm measure` only: counts of pieces by kind, of remarks
+whose citation is not in a CCTP, of interface items proposed. Counts only.
+```
+
+**Done when**: the scenario passes; `pnpm check`, `pnpm test` and `pnpm e2e` pass; the
+measurement document lists its own limits.
+
+## 55 — Licence, CONTRIBUTING and SECURITY · Opus
+
+```text
+Decision D10: Apache-2.0 for the whole repository. Add the LICENSE file (the Apache License 2.0
+text, unchanged) and a NOTICE file if a dependency requires one; CONTRIBUTING.md (how to build, test, the language and
+confidentiality rules of CLAUDE.md, no client document in any issue or pull request); and
+SECURITY.md (how to report a vulnerability privately). List the licences of every dependency,
+the Lean toolchain, the Rust crates, Qdrant and the embedding model included, and flag any that
+conflicts with the chosen licence. Before the first public push, the history rewrite agreed with
+the maintainer for personal addresses is done, and the publishable check passes on every commit.
+```
+
+**Done when**: the three files exist; the dependency licence
+report shows no conflict, or each conflict is listed with its resolution; the publishable check
+passes on the whole history.
+
+## 56 — Coordination view of every work package · Opus, `expert` review
+
+```text
+Second viewpoint (decision D2): the person coordinating every work package of a project. Same
+tables as steps 40 to 54, no second model. The steering view and the alerts list every work
+package side by side; the interface register becomes the full matrix, each cell counting the
+items between two work packages and opening its list; the document register covers every work
+package. Import of the pieces of every work package, each with its work package. Who may read and
+act on which work package is a project-membership question: decide it with the `expert`
+subagent before writing any policy (per-work-package membership on top of the roles of step 24
+of v2, deny by default), and say what one contractor's account must never see of another's.
+```
+
+**Done when**: on fixtures of three work packages, the coordinator sees every count and every
+interface cell, each equal to the list it opens (test); an account limited to one work package
+reads nothing of the others (database test); the step 54 scenario still passes; the review is
+handled.
+
+## Human inputs owed for v3
+
+- Whether other elements should calibrate themselves (decision D8), and the defaults K and M.
+- Two or three people who work on sites, for the test of step 52.
+- Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
+  the exclusion of bitemporal history narrowed to everything but the contract baseline.
+- A real project's document list, review codes, change orders and interface practice, described
+  by a practitioner, to check the statuses and fields above before steps 41 and 45 are built.

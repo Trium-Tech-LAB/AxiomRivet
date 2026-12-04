@@ -11,6 +11,10 @@ specification and a flag on requests that fall outside the contract. A human val
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
   data and described, with their limits, in [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)
+- [docs/PLAN-v3.md](docs/PLAN-v3.md): contract baseline, change orders, steering and interfaces
+  between work packages, first public release. Its decisions D1 to D10 are settled, but
+  the plan is **not approved**: build nothing from it until the
+  maintainer approves it and this file names v3 in its scope.
 - Long-term vision, in French, ignored by git until the maintainer decides to publish it:
   `docs/reference/rapport-architecture-v0.3.md`. Build from it only what a plan step names.
 
@@ -42,8 +46,10 @@ specification and a flag on requests that fall outside the contract. A human val
   everything committed must be publishable from the first commit: no client content, no secret,
   no personal data, no internal hostname.
 - Never change the repository's visibility and never create a remote: the maintainer does it.
-- The licence is not chosen yet (maintainer decision, step 0 of the plan). Do not add a `LICENSE`
-  file or licence headers on your own.
+- The licence is Apache-2.0 for the whole repository (maintainer decision, 2026-12-04), with no
+  component under a source-available licence. The `LICENSE` file is added by step 55 of
+  `docs/PLAN-v3.md`, after the dependency licence check; do not add it or licence headers
+  otherwise.
 
 ## Scope — what is excluded
 
