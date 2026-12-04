@@ -12,6 +12,9 @@ export const engineBinary = () =>
 
 export const ENGINE_TIMEOUT_MS = 5000;
 const MAX_OUTPUT_BYTES = 64 * 1024;
+/** Per-run bounds of the engine on Linux, far above what one rule needs. */
+const ENGINE_MEMORY_MB = 512;
+const ENGINE_PROCESSES = 16;
 
 const quantity = z.object({ value: z.string(), unit: z.string() });
 export type EngineRequest = {
@@ -81,6 +84,8 @@ export async function runEngine(
       maxOutputBytes: MAX_OUTPUT_BYTES,
       env: {},
       writable: [],
+      memoryMb: ENGINE_MEMORY_MB,
+      processes: ENGINE_PROCESSES,
     },
     sandbox,
   );

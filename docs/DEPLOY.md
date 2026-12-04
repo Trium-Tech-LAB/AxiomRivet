@@ -395,8 +395,9 @@ procedure and are not automated here.
 - [ ] Anchors pulled by another machine on a schedule, and its failures read.
 - [ ] `sudo axr selftest` passes after each install or upgrade.
 - [ ] The application runs as `axiomrivet`, with its code read-only (`ProtectSystem=strict`), and
-      its checks in bubblewrap; do not run it as root or outside its unit. The checkout stays
-      root's (`install.sh` restores it): never `chown` it to the service account.
+      its checks in bubblewrap (no network, an empty `/run`, per-run limits); do not run it as root
+      or outside its unit. The checkout stays root's (`install.sh` restores it): never `chown` it
+      to the service account.
 
 ## Verification
 

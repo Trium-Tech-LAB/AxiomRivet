@@ -23,6 +23,10 @@ export type SandboxOptions = {
    * outside the private /tmp; on macOS it means no restriction on writes.
    */
   writable?: string[];
+  /** Linux only: the child's address space, in MiB (RLIMIT_AS). */
+  memoryMb?: number;
+  /** Linux only: processes and threads the child may have at once inside the sandbox (RLIMIT_NPROC). */
+  processes?: number;
 };
 
 /** How a command is confined on this system: the program that wraps it and its arguments. */
@@ -34,6 +38,8 @@ export type Sandbox = {
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 /** A fixed path, never looked up on PATH, so that the account cannot swap the sandbox. */
 const BWRAP = "/usr/bin/bwrap";
+/** util-linux, essential on Ubuntu; a fixed path for the same reason. */
+const PRLIMIT = "/usr/bin/prlimit";
 /** macOS profile: everything the process needs, no network. */
 const NO_NETWORK_PROFILE = "(version 1)(allow default)(deny network*)";
 
@@ -53,8 +59,9 @@ const sandboxExec: Sandbox = {
 
 /**
  * Linux: bubblewrap. New user, network, PID, IPC, UTS and cgroup namespaces (the network one has
- * only a loopback that is down), the root file system read-only, a private /tmp, the writable
- * directories bound back read-write, and the child killed with its parent.
+ * only a loopback that is down), the root file system read-only, a private /tmp, an empty /run (no
+ * D-Bus or other socket of the host), the writable directories bound back read-write, the child
+ * killed with its parent, and prlimit's limits when given.
  */
 const bubblewrap: Sandbox = {
   kind: "bwrap",
@@ -69,6 +76,8 @@ const bubblewrap: Sandbox = {
       "--proc",
       "/proc",
       "--tmpfs",
+      "/run",
+      "--tmpfs",
       "/tmp",
       ...(options.writable ?? []).flatMap((dir) => ["--bind", dir, dir]),
       // The working directory stays visible (read-only) even under the private /tmp.
@@ -80,6 +89,14 @@ const bubblewrap: Sandbox = {
       "--new-session",
       ...(options.cwd ? ["--chdir", options.cwd] : []),
       "--",
+      ...(options.memoryMb || options.processes
+        ? [
+            PRLIMIT,
+            ...(options.memoryMb ? [`--as=${options.memoryMb * 1024 * 1024}`] : []),
+            ...(options.processes ? [`--nproc=${options.processes}`] : []),
+            "--",
+          ]
+        : []),
       command,
       ...args,
     ],

@@ -59,6 +59,24 @@ describe("choice of the sandbox", () => {
     expect(argv).toContain("--die-with-parent");
     expect(argv.filter((a) => a === "--bind")).toHaveLength(1);
     expect(argv.slice(-5)).toEqual(["--chdir", "/work", "--", "/bin/x", "a"]);
+    expect(argv.join(" ")).toContain("--tmpfs /run");
+  });
+
+  it("puts the command under prlimit when bubblewrap is given limits", () => {
+    const [, argv] = findSandbox("linux", always)?.wrap("/bin/x", ["a"], {
+      ...options,
+      memoryMb: 64,
+      processes: 4,
+    }) ?? ["", []];
+    expect(argv.slice(-7)).toEqual([
+      "--",
+      "/usr/bin/prlimit",
+      "--as=67108864",
+      "--nproc=4",
+      "--",
+      "/bin/x",
+      "a",
+    ]);
   });
 });
 
@@ -133,5 +151,27 @@ describe.runIf(SANDBOX !== null)(`confinement by ${SANDBOX?.kind}`, () => {
     expect(denied.code).not.toBe(0);
     const home = await runSandboxed("/usr/bin/touch", [join(process.cwd(), "escaped")], limits);
     expect(home.code).not.toBe(0);
+  });
+});
+
+describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
+  it("hides every socket of the host under /run", async () => {
+    const run = await runSandboxed("/bin/ls", ["-A", "/run"], options);
+    expect(run.code).toBe(0);
+    expect(run.stdout).toBe("");
+  });
+
+  it("applies the memory and process limits, and refuses a fork past them", async () => {
+    const limited = { ...options, memoryMb: 64, processes: 4 };
+    const limits = await runSandboxed("/bin/cat", ["/proc/self/limits"], limited);
+    expect(limits.stdout).toMatch(/Max processes\s+4\s+4/);
+    expect(limits.stdout).toMatch(/Max address space\s+67108864\s+67108864/);
+    const forks = await runSandboxed(
+      "/bin/sh",
+      ["-c", "for i in 1 2 3 4 5 6 7 8; do sleep 2 & done; wait"],
+      limited,
+    );
+    expect(forks.code).not.toBe(0);
+    expect(forks.stderr).toMatch(/fork/i);
   });
 });
