@@ -56,4 +56,30 @@ describe("review of the register (R10)", () => {
     await importReturn(t.owner.db, t.projectId, "REV-001", "A", null, []);
     expect((await stateOf(t.owner.db, entryId)).step).toBe("done");
   });
+
+  it("records a deposit and a visa in the audit trail", async () => {
+    const t = await registerTeam();
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-002");
+    await deposit(t, entryId, "A");
+    const submission = await must(
+      t.owner.db.from("submission").select("id").eq("document_code", "REV-002").single(),
+    );
+    await importReturn(t.owner.db, t.projectId, "REV-002", "A", null, []);
+    const visa = await must(
+      t.owner.db.from("review_return").select("id").eq("submission_id", submission.id).single(),
+    );
+    const audited = await must(
+      serviceClient()
+        .from("audit_event")
+        .select("table_name, row_id, actor_id")
+        .eq("project_id", t.projectId)
+        .in("table_name", ["submission", "review_return"]),
+    );
+    expect(audited).toEqual(
+      expect.arrayContaining([
+        { table_name: "submission", row_id: submission.id, actor_id: t.owner.userId },
+        { table_name: "review_return", row_id: visa.id, actor_id: t.owner.userId },
+      ]),
+    );
+  });
 });
