@@ -49,7 +49,7 @@ dot per step and index, then the current index as a timeline with the one action
 | Livrables: list with index, who holds it, step track, due date; filters by party | R10, R39 |
 | Livrable: lanes per party across indices, current index timeline, previous index | R39, R11 to R14 |
 | Vérifier + viewer: note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items, principle checked, then to the approver; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
-| Approuver: verification summary, approve or send back, then deposit on the GED | v2 roles and three-stage workflow |
+| Approuver: verification summary, approve or send back, then deposit on the GED | PLAN-v2 step 24 (roles, checker then approver) |
 | Commentaires + viewer: MOE comments "à trier / acceptés / réponse au MOE", two separate axes, cited reply written into the MOE sheet; accepted ones sent to the BE | R8, R10 |
 | Importer le visa du MOE: saved column mapping, counted reconciliation | R10 |
 | Chez le BE: indices in progress and delivered, orders, questions; scoped access behind "?" | R11 to R14 |
@@ -61,9 +61,10 @@ dot per step and index, then the current index as a timeline with the one action
 | Paramètres: theme, accent colour, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
 | Nouveau projet: four short steps | R32 |
 
-Not yet checked against the roadmap: whether its steps model a deliverable's index as this
-five-step cycle with a holder per step, require two different people for checking and approval,
-and record the GED deposit date. To be confirmed before the build follows this mockup.
+Checking and approval by different persons is step 24 of `docs/PLAN-v2.md` (producer, automatic
+controls, checker, approver), already delivered. Still to confirm against `docs/ROADMAP.md` before
+the build follows this mockup: whether a deliverable's index is tracked through this whole cycle
+with a holder per step (BE, us, MOE, us, BE), and whether the GED deposit date is recorded.
 
 On the smoke control tab the fire safety statement is one explicit line ("Écarts possibles
 seulement, jamais un avis de sécurité") with its full text behind "?". The maintainer chose this
