@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a change to what AxiomRivet does.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What is built, and in which order, is decided in docs/ROADMAP.md; the "Scope" section of
+        CLAUDE.md lists what is excluded. Please say whether your request fits a roadmap step.
+
+        **Never attach or quote a real document**: describe the need with a fabricated example.
+  - type: checkboxes
+    id: confidentiality
+    attributes:
+      label: Confidentiality
+      options:
+        - label: This request contains no real document, excerpt, name or code from a real job.
+          required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: The need, from the site or the design office
+      description: Who does what today, how long it takes, what goes wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+    validations:
+      required: true
+  - type: input
+    id: step
+    attributes:
+      label: Roadmap step it relates to, if any
+      placeholder: R24

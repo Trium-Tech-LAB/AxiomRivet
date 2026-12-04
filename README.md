@@ -1,5 +1,10 @@
 # AxiomRivet
 
+> **Research preview.** Not validated for production use. Every rule ships "not validated,
+> indicative result" until a practitioner reviews it, a fire safety rule that is not validated
+> shows possible gaps only, and the time the tool saves on a real project has not been measured
+> (see [Status](#status)).
+
 Response assistant for client review comments, for HVAC contractors and design offices.
 
 From the technical specification of a work package (French *CCTP*) and the comments sent back by
@@ -10,8 +15,13 @@ requests that may fall outside the contract. A human validates every line.
 ## What it is not
 
 - It issues no compliance verdict and certifies nothing: it proposes, you decide.
-- It does not read drawings or BIM models, run calculations, or send anything to the client.
-- It runs on your machine. Client documents only leave it towards the configured LLM provider.
+- Its checks compare values a person validated with requirements a person validated; they do
+  not replace the design office's calculations, and their results are never aggregated into a
+  statement on a document or a project.
+- It does not read BIM models, nor drawings beyond the text around a remark, and it sends
+  nothing to the client.
+- It runs on your machine, or on a server your organisation controls. Client documents only
+  leave it towards the LLM provider that organisation configures.
 
 ## Run it locally
 
@@ -99,26 +109,27 @@ LLM_MODEL=<model id>
 LLM_EFFORT=medium      # low | medium | high
 ```
 
-An Anthropic-compatible gateway can stand in for the direct API, for example OpenCode Go, which
-serves Claude models: set its base URL and key instead of `ANTHROPIC_API_KEY` (the key is sent as
-a bearer token). The gateway then receives the same excerpts; check its retention terms first.
+An Anthropic-compatible gateway can stand in for the direct API: set its base URL and key
+instead of `ANTHROPIC_API_KEY` (the key is sent as a bearer token). The gateway then receives the
+same excerpts; check its retention terms, and that its terms of use allow this kind of
+application, first.
 
 ```bash
-LLM_BASE_URL=https://opencode.ai/inference/go/anthropic
+LLM_BASE_URL=https://llm-gateway.example.org/anthropic
 LLM_API_KEY=...
-LLM_MODEL=claude-haiku-5-5
+LLM_MODEL=<model id>
 ```
 
-An OpenAI-compatible chat-completions endpoint is also supported, for example DeepSeek V4.1 Flash
-on OpenCode Go. `LLM_API=openai` selects it and the three other variables are then required. The
-provider receives the same excerpts, so its region and retention terms must be acceptable for
-the documents.
+An OpenAI-compatible chat-completions endpoint is also supported, for example OpenRouter or a
+model served on your own network. `LLM_API=openai` selects it and the three other variables are
+then required. The provider receives the same excerpts, so its region and retention terms must
+be acceptable for the documents.
 
 ```bash
 LLM_API=openai
-LLM_BASE_URL=https://opencode.ai/inference/go/openai/v1
+LLM_BASE_URL=https://llm-gateway.example.org/v1
 LLM_API_KEY=...
-LLM_MODEL=deepseek-v4.1-flash
+LLM_MODEL=<model id>
 ```
 
 A deployment administrator can instead choose the provider in the tool, under "Model settings"
@@ -156,9 +167,29 @@ organisation deploying it.
 
 ## Status
 
-Early development: v0 and v1 delivered, v2 steps 20 to 27 delivered on fabricated data. Scope
-and acceptance criteria: [docs/PRD.md](docs/PRD.md).
+Research preview, built in the order of [docs/ROADMAP.md](docs/ROADMAP.md); the state of each
+step is in [docs/BUILD-STATUS.md](docs/BUILD-STATUS.md). Scope and acceptance criteria:
+[docs/PRD.md](docs/PRD.md).
+
+What is not established yet, stated plainly:
+
+- **Time saved.** The measurement on a real closed project (M0, R5 of the roadmap) has not been
+  done. No figure in this repository shows that the tool saves time on a real review cycle.
+- **Rules.** No rule has been validated by a practitioner. Every rule result is labelled "not
+  validated, indicative result", with a feedback button; only a person's recorded review moves a
+  rule to `validated`. A fire safety rule (smoke control first) that is not validated shows
+  possible gaps only, never a result that finds none.
+- **Measurements on real documents** so far are the counts and ratios of
+  [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md), [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md)
+  and [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md), with their limits.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Never attach a real document to an issue or a pull
+request. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Licence
 
-Not chosen yet.
+Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party code copied into
+the repository is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the licences of the
+dependencies are in [docs/LICENCES.md](docs/LICENCES.md).

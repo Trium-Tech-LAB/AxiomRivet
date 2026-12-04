@@ -2,4 +2,6 @@ AxiomRivet
 Copyright 2026 Barbonymous
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
-Third-party components keep their own licences, listed in docs/LICENCES.md.
+Third-party code copied into this repository is listed, with its notice, in THIRD-PARTY-NOTICES.md.
+Third-party components installed by the package manager keep their own licences, listed in
+docs/LICENCES.md.
