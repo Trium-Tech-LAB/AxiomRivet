@@ -8,6 +8,7 @@ import { MembersPanel } from "@/components/workflow/WorkflowPanel";
 import { useT } from "@/i18n";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
+import { listWorkPackages } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
 import { listSpecifications } from "@/lib/specification/import";
 import { getWorkflow } from "@/lib/workflow/workflow";
@@ -15,21 +16,23 @@ import { getWorkflow } from "@/lib/workflow/workflow";
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, specifications, commentSources, chains] = await Promise.all([
+    const [project, specifications, commentSources, chains, workPackages] = await Promise.all([
       getProject({ data }),
       listSpecifications({ data }),
       listCommentSources({ data }),
       listChains({ data }),
+      listWorkPackages({ data }),
     ]);
     const workflow = await getWorkflow({ data });
-    return { project, specifications, commentSources, chains, workflow };
+    return { project, specifications, commentSources, chains, workPackages, workflow };
   },
   component: ProjectPage,
 });
 
 function ProjectPage() {
   const t = useT();
-  const { project, specifications, commentSources, chains, workflow } = Route.useLoaderData();
+  const { project, specifications, commentSources, chains, workPackages, workflow } =
+    Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -93,7 +96,11 @@ function ProjectPage() {
       >
         {t("sampledAudit.open")}
       </Link>
-      <SpecificationPanel projectId={project.id} specifications={specifications} />
+      <SpecificationPanel
+        projectId={project.id}
+        specifications={specifications}
+        workPackages={workPackages}
+      />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ChainsPanel projectId={project.id} chains={chains} />
       <MembersPanel projectId={project.id} workflow={workflow} />

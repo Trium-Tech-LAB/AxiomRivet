@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { PIECE_KINDS } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { startsWith } from "../import-error";
 import { searchMode } from "../search/config";
@@ -13,18 +14,6 @@ import { type FragmentDraft, ImportError, type ImportErrorCode, splitSpecificati
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export type UploadErrorCode = ImportErrorCode | "fileTooLarge" | "missingFile" | "forbidden";
-
-export const PIECE_KINDS = [
-  "cctp",
-  "ccap",
-  "dpgf",
-  "drawing",
-  "schedule",
-  "technical_note",
-  "meeting_minutes",
-  "document_list",
-  "other",
-] as const;
 
 /** How a piece enters the baseline. Change orders come with R35 and are refused here. */
 export const pieceSchema = z

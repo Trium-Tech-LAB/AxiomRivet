@@ -12,6 +12,7 @@ export const TRADES = [
   "other",
 ] as const;
 export type Trade = (typeof TRADES)[number];
+export { PIECE_KINDS, type PieceKind } from "./kinds";
 
 const day = z.iso.date();
 // Every effective date, as recorded now: the latest row of each piece.
@@ -120,4 +121,18 @@ export const setEffectiveDateFn = createServerFn({ method: "POST" })
       p_effective_on: data.effectiveOn,
     });
     return outcome(error);
+  });
+
+/** The work packages a piece may be linked to at import. */
+export const listWorkPackages = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const result = await supabase
+      .from("work_package")
+      .select("id, code")
+      .eq("project_id", data.projectId)
+      .order("code");
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
   });
