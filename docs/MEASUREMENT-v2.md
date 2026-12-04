@@ -120,7 +120,24 @@ trigger, and the chain detects it.
 - The model's reading of real specifications into requirements (precision, recall, quantities,
   units) is not measured; 4 of 4 on one fabricated document is not a measure of it.
 - The three rules, their units, tolerances and limits of use are not validated by a practitioner;
-  the 3 m/s threshold is fictional.
+  the 3 m/s threshold is fictional. On 2026-12-04 the maintainer reviewed them against a
+  validation pack of 21 questions and 13 worked cases, every case recomputed with the engine:
+  9 cases agreed, 4 disagreed (a tolerance, a minimum air velocity, the dB(A) unit, thousands
+  separators), handled by step 31 of [PLAN-v2.md](PLAN-v2.md). The maintainer accepted the three
+  rules of version 1 with conditions, the 4 cases excepted:
+  - air velocity in a duct: straight sections only; terminal units (vents, grilles, plenums) are
+    checked on their final flow, velocity and pressure drop taken from each unit's documentation,
+    through `threshold`; net internal section; maximum design flow of the section; one
+    requirement per threshold and per kind of section;
+  - water velocity in a pipe: internal diameter from the manufacturer's tables, never the nominal
+    or the outside diameter; without them, a generic internal diameter entered by hand and marked
+    as such in its source; pressurised pipes only, gravity networks excluded; maximum only;
+  - value against a threshold: the condition of the value (flow for a pressure, operating point
+    for a power) recorded in its source; thresholds of the specification only, regulatory
+    thresholds out of scope.
+
+  This is a review by the maintainer, not a practitioner's validation: the reliance on one
+  reviewer remains, and no tolerance value is set for any trade or phase.
 - No practitioner used the screens; the time of a check, review and approval cycle is not
   measured.
 - Input values were typed by hand in the tests; values read from real technical notes or real
