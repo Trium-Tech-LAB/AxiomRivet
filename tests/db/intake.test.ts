@@ -5,12 +5,14 @@ import ExcelJS from "exceljs";
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
+import { INTAKE_LIMITS } from "@/lib/intake/archive";
 import { planIntake } from "@/lib/intake/classify";
 import { confirmIntake } from "@/lib/intake/confirm.server";
 import { purgeExpiredIntake, stageIntakeFiles } from "@/lib/intake/stage.server";
-import { type PieceClassification, SimulatedModel } from "@/lib/llm";
+import { MeteredModel, type PieceClassification, SimulatedModel } from "@/lib/llm";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
+import { declareSizes } from "../fixtures/zip";
 import { type Db, newUser, serviceClient } from "./helpers";
 
 // R8 bulk intake (Done when): a fabricated set of pieces dropped as one .zip is staged with a
@@ -288,7 +290,171 @@ describe("bulk intake", () => {
     expect(await stagedRows(db, projectId)).toEqual([]);
   });
 
-  it("reads staged files for members only, stages for the baseline roles only", async () => {
+  it("refuses a drop whose archives together exceed its budget, before inflating the next one", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    // 220 MB stored as is, then an archive declaring 4 × 50 MB whose data is not deflate: inflating
+    // any entry of the second archive would fail as unsupportedFormat.
+    const chunk = new Uint8Array(44 * 1024 * 1024);
+    const first = zipSync(
+      Object.fromEntries(
+        Array.from({ length: 5 }, (_, i) => [`p${i}.pdf`, [chunk, { level: 0 }] as const]),
+      ),
+    );
+    const second = declareSizes(
+      zipSync(Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`q${i}.pdf`, strToU8("x")]))),
+      INTAKE_LIMITS.maxFileBytes,
+    );
+    const view = new DataView(second.buffer);
+    second[30 + view.getUint16(26, true) + view.getUint16(28, true)] = 0xff;
+    expect(
+      await stageIntakeFiles(db, null, projectId, [
+        { path: "a.zip", bytes: first },
+        { path: "b.zip", bytes: second },
+      ]),
+    ).toEqual({ ok: false, error: "dropTooLarge" });
+    expect(await stagedRows(db, projectId)).toEqual([]);
+  });
+
+  it("imports nothing for an earlier index whose later index is not imported", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const plan = (index: string) => pdf(["PLN CVC R+1", `Indice ${index}`, "Echelle 1/100"]);
+    const staged = await stageIntakeFiles(db, null, projectId, [
+      { path: "PLN-CVC-R+1-ind A.pdf", bytes: await plan("A") },
+      { path: "PLN-CVC-R+1-ind B.pdf", bytes: await plan("B") },
+      { path: "PLN-CVC-R+1-ind C.pdf", bytes: await plan("C") },
+      { path: "PLN-CVC-R+1-ind D.pdf", bytes: await plan("D") },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [a, b, c, d] = await stagedRows(db, projectId);
+    // The later index fails: its bytes are gone.
+    await serviceClient()
+      .storage.from("documents")
+      .remove([`${projectId}/${b?.sha256}`]);
+    const item = (id: string, supersededBy: string | null) => ({
+      id,
+      kind: "drawing" as const,
+      supersededBy,
+    });
+    const outcomes = await confirmIntake(db, {
+      projectId,
+      items: [
+        item(b?.id as string, null),
+        item(a?.id as string, b?.id as string),
+        item(c?.id as string, c?.id as string),
+        item(d?.id as string, crypto.randomUUID()),
+      ],
+    });
+    expect(outcomes).toEqual([
+      { id: b?.id, ok: false, error: "expired" },
+      { id: a?.id, ok: false, error: "laterIndexMissing" },
+      { id: c?.id, ok: false, error: "laterIndexMissing" },
+      { id: d?.id, ok: false, error: "laterIndexMissing" },
+    ]);
+    const documents = await db.from("document").select("id").eq("project_id", projectId);
+    expect(documents.data).toEqual([]);
+    const entries = await db.from("baseline_entry").select("id").eq("project_id", projectId);
+    expect(entries.data).toEqual([]);
+  });
+
+  it("imports only the bytes that were staged", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    await stageIntakeFiles(db, null, projectId, [
+      { path: "CCAP.docx", bytes: fixture(CCAP_DOCX.file) },
+    ]);
+    const [row] = await stagedRows(db, projectId);
+    const swapped = await serviceClient()
+      .storage.from("documents")
+      .upload(`${projectId}/${row?.sha256}`, await docx(["Autre contenu (fictif)."]), {
+        upsert: true,
+      });
+    expect(swapped.error).toBeNull();
+    expect(
+      await confirmIntake(db, { projectId, items: [{ id: row?.id as string, kind: "ccap" }] }),
+    ).toEqual([{ id: row?.id, ok: false, error: "expired" }]);
+    const documents = await db.from("document").select("id").eq("project_id", projectId);
+    expect(documents.data).toEqual([]);
+  });
+
+  it("drops an impossible date the model proposes instead of failing the drop", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const model = new (class extends SimulatedModel {
+      override async classifyPiece(): Promise<PieceClassification> {
+        return { kind: "technical_note", work_package: "", index: "", date: "2026-02-30" };
+      }
+    })();
+    const staged = await stageIntakeFiles(db, model, projectId, [
+      { path: "etude.docx", bytes: await docx(["Etude acoustique des locaux (fictive)."]) },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [row] = await stagedRows(db, projectId);
+    expect([row?.kind, row?.dated_on]).toEqual(["technical_note", null]);
+  });
+
+  it("truncates a long path inside an archive instead of failing the drop", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const long = `${"n".repeat(1100)}.pdf`;
+    const staged = await stageIntakeFiles(db, null, projectId, [
+      { path: "a.zip", bytes: zipSync({ [long]: strToU8("x") }) },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [row] = await stagedRows(db, projectId);
+    expect(row?.path).toBe(`a.zip/${long}`.slice(0, 1000));
+  });
+
+  it("bounds the preview of a workbook instead of failing the drop", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    // Every cell is 100 quotes, which JSON doubles: the full preview would be about 500 kB.
+    const wb = new ExcelJS.Workbook();
+    for (let s = 0; s < 10; s++) {
+      const sheet = wb.addWorksheet(`S${s}`);
+      for (let r = 1; r <= 20; r++)
+        sheet.getRow(r).values = Array.from({ length: 12 }, () => '"'.repeat(100));
+    }
+    const staged = await stageIntakeFiles(db, null, projectId, [
+      { path: "DPGF.xlsx", bytes: new Uint8Array(await wb.xlsx.writeBuffer()) },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [row] = await stagedRows(db, projectId);
+    const sheets = row?.sheets as { name: string; rows: string[][] }[];
+    expect(sheets[0]?.name).toBe("S0");
+    expect(sheets[0]?.rows).toHaveLength(20);
+    expect(JSON.stringify(sheets).length).toBeLessThanOrEqual(200_000);
+  });
+
+  it("keeps the bytes of a piece the purge removed while it was being imported", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    await stageIntakeFiles(db, null, projectId, [
+      { path: "CCAP.docx", bytes: fixture(CCAP_DOCX.file) },
+    ]);
+    const [row] = await stagedRows(db, projectId);
+    const object = `${projectId}/${row?.sha256}`;
+    // A purge that listed the object before the document existed removes it right after.
+    const racing = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "rpc") return Reflect.get(target, prop, receiver);
+        return async (fn: string, args: unknown) => {
+          const result = await target.rpc(fn as never, args as never);
+          if (fn === "import_specification")
+            await serviceClient().storage.from("documents").remove([object]);
+          return result;
+        };
+      },
+    });
+    expect(
+      await confirmIntake(racing, { projectId, items: [{ id: row?.id as string, kind: "ccap" }] }),
+    ).toMatchObject([{ ok: true }]);
+    const kept = await db.storage.from("documents").download(object);
+    expect(kept.error).toBeNull();
+  });
+
+  it("reads staged files for members only, stages for the owner only", async () => {
     const owner = await newUser();
     const stranger = await newUser();
     const { projectId } = await newProject(owner.db);
@@ -308,6 +474,40 @@ describe("bulk intake", () => {
       .update({ kind: "cctp" })
       .eq("id", row?.id as string);
     expect(update.error).not.toBeNull();
+  });
+
+  it("refuses a change manager who does not own the project before reading or asking the model", async () => {
+    const owner = await newUser();
+    const manager = await newUser();
+    const { projectId } = await newProject(owner.db);
+    const email = (await manager.db.auth.getUser()).data.user?.email as string;
+    const granted = await owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: email,
+      p_role: "change_manager",
+    });
+    expect(granted.error).toBeNull();
+    let calls = 0;
+    const model = new MeteredModel(new SimulatedModel(), async () => {
+      calls++;
+    });
+    expect(
+      await stageIntakeFiles(manager.db, model, projectId, [
+        { path: "divers.docx", bytes: await docx(["Remise des clefs (fictive)."]) },
+      ]),
+    ).toEqual({ ok: false, error: "forbidden" });
+    expect(calls).toBe(0);
+    expect(await stagedRows(owner.db, projectId)).toEqual([]);
+    // The database agrees: staging needs the ownership the import needs.
+    const direct = await manager.db.rpc("stage_intake", {
+      p_project_id: projectId,
+      p_batch_id: crypto.randomUUID(),
+      p_files: [
+        { ordinal: 0, path: "a.pdf", file_name: "a.pdf", sha256: "0".repeat(64), byte_size: 1 },
+      ],
+    });
+    expect(direct.error?.code).toBe("42501");
+    expect(await stagedRows(owner.db, projectId)).toEqual([]);
   });
 
   it("records a model proposal as a not validated result open to feedback and audit", async () => {

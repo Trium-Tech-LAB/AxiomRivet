@@ -815,6 +815,7 @@ export const fr: Messages = {
     confirm: { one: "Confirmer {count} fichier", other: "Confirmer {count} fichiers" },
     result: "{imported} importés · {failed} non importés",
     expired: "Expiré : déposez le fichier à nouveau.",
+    laterIndexMissing: "Non importé : l’indice ultérieur qui le remplace n’a pas été importé.",
   },
   pieceKinds: {
     cctp: "CCTP",

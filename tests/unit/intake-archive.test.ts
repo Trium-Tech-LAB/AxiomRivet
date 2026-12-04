@@ -77,6 +77,12 @@ describe("zip intake", () => {
     );
   });
 
+  it("refuses a stored entry whose content is not its declared size", () => {
+    const stored = zipSync({ "a.pdf": [new Uint8Array(1000), { level: 0 }] });
+    expect(unpackZip("p.zip", stored).map((f) => f.bytes.length)).toEqual([1000]);
+    expect(code(() => unpackZip("p.zip", declareSizes(stored, 10)))).toBe("unsafeArchive");
+  });
+
   it("refuses what is not a zip", () => {
     expect(code(() => unpackZip("p.zip", strToU8("not a zip")))).toBe("unsupportedFormat");
   });

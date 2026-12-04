@@ -14,7 +14,13 @@ import { type ClassificationModel, LlmError } from "../llm";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { cleanText } from "../text";
 import { INTAKE_LIMITS, isJunk, unpackZip } from "./archive";
-import { classifyByRules, type Proposal, TEXT_SAMPLE_CHARS, type WorkPackageRef } from "./classify";
+import {
+  classifyByRules,
+  type Proposal,
+  TEXT_SAMPLE_CHARS,
+  validDate,
+  type WorkPackageRef,
+} from "./classify";
 import { buildClassifyPrompt, CLASSIFY_PROMPT_VERSION } from "./prompt";
 
 type Client = SupabaseClient<Database>;
@@ -24,8 +30,11 @@ export const INTAKE_TTL_HOURS = 24;
 /** Files sent to the model per drop, so that one drop never runs unbounded calls. */
 export const MAX_MODEL_FILES = 20;
 const MODEL_CONCURRENCY = 4;
-/** First rows and columns kept of each sheet, for the DPGF header row and columns. */
-export const SHEET_PREVIEW = { sheets: 10, rows: 20, columns: 12, chars: 100 };
+/**
+ * First rows and columns kept of each sheet, for the DPGF header row and columns, within `bytes` of
+ * JSON: the column takes 200000 octets of jsonb text, which adds a space after each separator.
+ */
+export const SHEET_PREVIEW = { sheets: 10, rows: 20, columns: 12, chars: 100, bytes: 150_000 };
 
 export type SheetRows = { name: string; rows: string[][] };
 
@@ -74,6 +83,12 @@ async function readSample(path: string, bytes: Uint8Array): Promise<Reading> {
         .flatMap((s) => [s.name, ...s.rows.map((row) => row.filter(Boolean).join(" "))])
         .join("\n")
         .slice(0, TEXT_SAMPLE_CHARS);
+      // Escaped or multi-byte cells can outgrow the column: the last rows go, then the last sheets.
+      while (Buffer.byteLength(JSON.stringify(sheets)) > SHEET_PREVIEW.bytes) {
+        const last = sheets[sheets.length - 1] as SheetRows;
+        if (last.rows.length > 1) last.rows.pop();
+        else sheets.pop();
+      }
       return { error: null, text, sheets };
     }
     return failed("unsupportedFormat");
@@ -137,12 +152,8 @@ async function proposeWithModel(
     if (p.workPackageIds.length === 0 && wp) p.workPackageIds = [wp.id];
     const index = answer.index.trim().toUpperCase();
     if (!p.index && /^[A-Z0-9]{1,3}$/.test(index)) p.index = index;
-    if (
-      !p.datedOn &&
-      /^\d{4}-\d{2}-\d{2}$/.test(answer.date) &&
-      !Number.isNaN(Date.parse(answer.date))
-    )
-      p.datedOn = answer.date;
+    if (!p.datedOn && /^[12]\d{3}-\d{2}-\d{2}$/.test(answer.date))
+      p.datedOn = validDate(...answer.date.split("-"));
     file.origin = "model";
     file.model = model.model;
   };
@@ -165,28 +176,40 @@ export async function stageIntakeFiles(
   projectId: string,
   dropped: { path: string; bytes: Uint8Array }[],
 ): Promise<StageResult> {
+  // Only the project's owner may import a piece (document and storage policies): anyone else is
+  // refused before a byte is unpacked or a model is called.
+  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+  if (owner.error) throw new Error(owner.error.message);
+  if (!owner.data) return { ok: false, error: "forbidden" };
   const files: { path: string; bytes: Uint8Array; error: string | null }[] = [];
+  let total = 0;
   try {
     for (const item of dropped) {
       const path =
         cleanText(item.path).replace(/\\/g, "/").replace(/^\/+/, "").slice(0, 1000) || "file";
       if (isJunk(path)) continue;
-      if (extension(path) === "zip")
-        for (const entry of unpackZip(path, item.bytes)) files.push({ ...entry, error: null });
-      else
+      // An archive is unpacked within what is left of the drop's budget, never past it.
+      const entries =
+        extension(path) === "zip"
+          ? unpackZip(path, item.bytes, {
+              files: INTAKE_LIMITS.maxFiles - files.length,
+              bytes: INTAKE_LIMITS.maxTotalBytes - total,
+            })
+          : [{ path, bytes: item.bytes }];
+      for (const entry of entries) {
+        total += entry.bytes.length;
         files.push({
-          path,
-          bytes: item.bytes,
-          error: item.bytes.length > INTAKE_LIMITS.maxFileBytes ? "fileTooLarge" : null,
+          ...entry,
+          error: entry.bytes.length > INTAKE_LIMITS.maxFileBytes ? "fileTooLarge" : null,
         });
+      }
+      if (files.length > INTAKE_LIMITS.maxFiles || total > INTAKE_LIMITS.maxTotalBytes)
+        return { ok: false, error: "dropTooLarge" };
     }
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: error.code };
     throw error;
   }
-  const total = files.reduce((n, f) => n + f.bytes.length, 0);
-  if (files.length > INTAKE_LIMITS.maxFiles || total > INTAKE_LIMITS.maxTotalBytes)
-    return { ok: false, error: "dropTooLarge" };
   if (files.length === 0) return { ok: false, error: "missingFile" };
 
   const packages = await supabase
@@ -221,7 +244,8 @@ export async function stageIntakeFiles(
     p_batch_id: batchId,
     p_files: staged.map((s, ordinal) => ({
       ordinal,
-      path: s.path,
+      // An archive's entry path comes after the archive's own (each up to 1000 characters).
+      path: s.path.slice(0, 1000),
       file_name: (s.path.replace(/^.*\//, "").trim() || "file").slice(0, 255),
       sha256: s.sha256,
       byte_size: s.bytes.length,

@@ -122,11 +122,15 @@ export async function importSpecificationFile(
   }
 
   const storagePath = `${projectId}/${digest}`;
-  const stored = await supabase.storage
-    .from("documents")
-    .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
-  // An object left by an earlier failed attempt has the same digest, hence the same content.
-  if (stored.error && !/exists/i.test(stored.error.message)) throw new Error(stored.error.message);
+  const store = async () => {
+    const stored = await supabase.storage
+      .from("documents")
+      .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
+    // An object left by an earlier attempt or a staged drop has the same digest, hence content.
+    if (stored.error && !/exists/i.test(stored.error.message))
+      throw new Error(stored.error.message);
+  };
+  await store();
 
   const imported = await supabase.rpc("import_specification", {
     p_project_id: projectId,
@@ -154,6 +158,9 @@ export async function importSpecificationFile(
   // Linking a work package needs the administrator or change manager role.
   if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
   if (imported.error) throw new Error(imported.error.message);
+  // The intake purge may have listed these bytes as unconfirmed before the document existed and
+  // removed them since: stored again, they stay, as no later purge lists a document's bytes.
+  await store();
   if (searchMode() === "hybrid") {
     // The vector index is derived: when it cannot be fed now, the hybrid search reports the
     // project's index as stale and falls back to full text until `pnpm search:reindex`.

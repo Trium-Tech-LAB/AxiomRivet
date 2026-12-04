@@ -803,6 +803,7 @@ export const en = {
     confirm: { one: "Confirm {count} file", other: "Confirm {count} files" },
     result: "{imported} imported \u00b7 {failed} not imported",
     expired: "Expired: drop the file again.",
+    laterIndexMissing: "Not imported: the later index that supersedes it was not imported.",
   },
   pieceKinds: {
     cctp: "CCTP",

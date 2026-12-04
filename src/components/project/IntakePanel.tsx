@@ -458,8 +458,8 @@ function Confirmation({
                       )}
                       {outcome && !outcome.ok && (
                         <span role="alert" className="text-xs text-destructive">
-                          {outcome.error === "expired"
-                            ? t("intake.expired")
+                          {outcome.error === "expired" || outcome.error === "laterIndexMissing"
+                            ? t(`intake.${outcome.error}`)
                             : t(`import.errors.${outcome.error ?? "unsupportedFormat"}`)}
                         </span>
                       )}

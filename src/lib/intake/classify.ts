@@ -72,7 +72,8 @@ function indexIn(text: string): string | null {
   return INDEX.exec(text)?.[1] ?? null;
 }
 
-const validDate = (y = "", m = "", d = "") => {
+/** The ISO date of these parts, or null when no such day exists ("2026-02-30"). */
+export const validDate = (y = "", m = "", d = "") => {
   const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   const date = new Date(`${iso}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
