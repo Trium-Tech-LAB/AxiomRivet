@@ -4,6 +4,9 @@ All documents are fabricated and fictional ("Résidence des Tilleuls", lot CVC);
 Regenerate with `node tests/fixtures/generate.ts` (deterministic, output in `files/`). Ground truth
 for each fixture is exported by `expected.ts`.
 
+Every binary or office file is listed with its SHA-256 in `fabricated.sha256`; after regenerating,
+update that list (`sha256sum`) so `pnpm check` accepts the new bytes. Nothing else may be listed.
+
 ## Specifications (step 3)
 
 - `cctp-numbered.pdf`: 3 pages, 10 numbered headings (1 to 4.2), section 3.2.1 spans pages 2 and 3, three non-heading traps ("12 mois de garantie…", "NF EN 12237" mid-line, backwards "2 Raccordements…").

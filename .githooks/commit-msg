@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuses a commit message that contains a deny-list term (corpus/.denylist).
+exec node scripts/check-publishable.ts --message "$1"
