@@ -130,9 +130,17 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 | 59 | Traced questions between parties | Opus, `implementer` for E2E | 58 |
 | 60 | Systematic checks of calculation notes, internal and external alike | Opus, then `expert` review | 44, 57 |
 | 61 | Coverage of calculation kinds, rule by rule | `expert` designs the order, Opus, practitioner | 60, step 31 of v2 |
+| 62 | Pieces in English | Opus | 42 |
+| 63 | Datasheet compared with the contract before sending | `expert` designs the bench, Opus, practitioner | 44, 46, 62 |
+| 64 | Index of the as-built file (DOE) | Opus, `implementer` | 41 |
+| 65 | My deadlines across all my projects | Opus, `implementer` | 50 |
+| 66 | Library of validated replies | Opus | 42 |
 
 Steps 57 to 61 (external design office, decision D11) come right after step 41 in the build
 order: 57 and 58 need only steps 40 and 41, 59 needs 58, 60 needs 44, and 61 needs 60.
+
+Steps 62 to 66 were deferred items with no real dependency, moved into the plan by the
+maintainer on 2026-12-04: 64 can follow step 41, 62 and 66 step 42, 63 step 46, 65 step 50.
 
 Steps 43, 51, 52, 53 and 55 were accepted by the maintainer on 2026-12-04 for the first public
 release, with the assistant (steps 42, 44 and 46) and the document register (step 41).
@@ -693,11 +701,87 @@ boundary included; each is disabled until a practitioner's validation is recorde
 note with an item of kind 5 shows it as "not checked by the engine" with a human review
 required.
 
+## 62 — Pieces in English · Opus
+
+```text
+Per-document full-text configuration (`french`, `english`), detected at import, shown to the
+user and correctable by a human; search, assessment and the assistant query each document in its
+own configuration; the banned verdict words of both languages apply to everything the tool
+produces. Fixtures: a fabricated datasheet and a technical note in English. Planned in v1 (step
+17 of PLAN-v1) and never built; needed by step 63, datasheets often being in English.
+```
+
+**Done when**: an English fixture is detected as such and found by the search of step 42 with
+English terms; a French remark still finds its French passage; `pnpm eval` does not regress.
+
+## 63 — Datasheet compared with the contract before sending · bench by `expert`, Opus
+
+```text
+Datasheets are often refused at review (maintainer, 2026-12-04). Before a datasheet is sent, the
+tool lists, for the equipment it describes, each characteristic it states (value, unit, cited)
+next to the requirement of the contract baseline that concerns it (cited), and flags where they
+differ or where no requirement or no characteristic is found. Same pattern as the assistant of
+step 46: the server searches, one bounded model call proposes the pairs, every citation is checked
+(exact substring), a pair without two valid citations is dropped, "nothing found" is a normal
+answer. No verdict on the datasheet (invariant 1): a list of gaps and questions, decided by a
+human. Where a pair is quantified and a rule applies, it can become a check (steps 20 and 23 of
+v2). The `expert` subagent designs the bench first (fabricated datasheets and requirements,
+planted gaps, decoys); nothing is shown to users before the bench passes and a practitioner has
+judged a sample (PRD, out of scope, item 3).
+```
+
+**Done when**: on the bench, no citation shown as valid is wrong; the planted gaps are flagged at
+the rate the bench recorded before the run; a datasheet in English (step 62) is handled; a
+practitioner's judgment of a sample is recorded in docs/MEASUREMENT-v3.md.
+
+## 64 — Index of the as-built file (DOE) · Opus, `implementer`
+
+```text
+From the document register (step 41): for each work package, the latest revision of each entry
+whose status is `validated`, with its code, title, revision, date and the review code that
+validated it; entries not validated are listed apart, with their status. Export the index as an
+`.xlsx` from the catalogs, and, on request, an archive of those files as stored, each with its
+SHA-256. No document is generated or rewritten.
+```
+
+**Done when**: on fixtures, the index lists exactly the latest validated revision of each entry,
+the others apart with their status (test); the archive's digests match the stored files; the
+export passes in both languages.
+
+## 65 — My deadlines across all my projects · Opus, `implementer`
+
+```text
+A view per user across every project they are a member of: late and due-soon documents of the
+register, remarks and questions due, interface items overdue, alerts; each line names its
+project and opens the item. The same counts as step 50, under the same row-level security: an
+external party's account sees only its own scope (step 57). No figure aggregated into a score.
+```
+
+**Done when**: for a user in three fixture projects, every line equals the union of the lists of
+step 50 for that user (test); an account of another project, or of an external party, sees none
+of the lines it may not read (database test).
+
+## 66 — Library of validated replies · Opus
+
+```text
+When a remark is reviewed, the tool shows validated replies to similar remarks, from the same
+project and from the other projects the user may read, found by full-text similarity without a
+model, each with its source remark, project and date. The user may copy one as the starting point
+of the new reply; the reply is then edited and validated as usual (invariant 3) and keeps its own
+citations (invariant 2): a copied citation that does not exist in the current project is dropped
+and said so. Nothing crosses the scope of an external party (step 57).
+```
+
+**Done when**: on fixtures, a remark similar to an earlier validated one shows that reply first;
+copying it keeps no citation from another project (test); a user sees no reply from a project
+they may not read (database test).
+
 ## Human inputs owed for v3
 
 - Whether other elements should calibrate themselves (decision D8), and the defaults K and M.
 - Two or three people who work on sites, for the test of step 52.
-- A practitioner to validate each rule of step 61 before it is enabled.
+- A practitioner to validate each rule of step 61 before it is enabled, and to judge a sample
+  of step 63 before it is shown.
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
   the exclusion of bitemporal history narrowed to everything but the contract baseline.
 - A real project's document list, review codes, change orders and interface practice, described

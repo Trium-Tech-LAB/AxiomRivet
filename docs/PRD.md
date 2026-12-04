@@ -35,6 +35,7 @@ The domain is French construction practice. Use the English term in code and doc
 | change order (`change_order`) | fiche modificative (FM) | A later document that amends the contract baseline once accepted (v3, proposed) |
 | interface (`interface_item`) | interface entre lots | Something one work package needs from, or delivers to, another (v3, proposed) |
 | steering | pilotage | Following documents to produce, remarks, deadlines, change orders and interfaces per work package (v3, proposed) |
+| as-built file | DOE (dossier des ouvrages exécutés) | The documents handed over at the end of the works, in their latest validated revision (v3, proposed) |
 | document register (`document_register`) | liste des documents | The documents a work package must produce, each with its planned date and status (v3, proposed) |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
@@ -351,6 +352,11 @@ it.
   engine" and reviewed by a human. This proves that the stated values meet the validated
   requirements, not that the design office's method is right. Coverage grows kind by kind, each
   rule validated by a practitioner ([PLAN-v3.md](PLAN-v3.md), step 61).
+
+**Moved into the plan** (maintainer, 2026-12-04): pieces in English; a datasheet compared with
+the contract before it is sent, as cited gaps and never a verdict, measured before it is shown;
+the index of the as-built file (DOE) from the document register; a view of one person's
+deadlines across all their projects; a library of validated replies to reuse.
 
 ### Users and decisions
 
