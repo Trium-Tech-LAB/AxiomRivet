@@ -61,7 +61,7 @@ with the maintainer's OK.
 | R40 | Calibration of durations | to do | |
 | R41 | Steering view and alerts | to do | |
 | R42 | Daily digest | to do | |
-| R43 | Assistant | to do | Input: model budget (5 EUR cap) |
+| R43 | Assistant | to do | Bench designed by `expert` and frozen before any code: evals/ASSISTANT.md, 126 questions on a fabricated project; oracle and mutants pass, no model run. Input: model budget (5 EUR cap) |
 | R44 | Coordination view | to do | |
 | R45 | DOE index | to do | |
 | R46 | My deadlines | to do | |
