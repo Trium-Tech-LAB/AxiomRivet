@@ -95,13 +95,11 @@ for (const [locale, c] of [
 
     // Import the list, columns mapped.
     await page.getByRole("link", { name: c.register.list.open }).click();
-    await page
-      .getByLabel(c.register.list.file)
-      .setInputFiles({
-        name: "liste.xlsx",
-        mimeType: XLSX,
-        buffer: Buffer.from(await buildList()),
-      });
+    await page.getByLabel(c.register.list.file).setInputFiles({
+      name: "liste.xlsx",
+      mimeType: XLSX,
+      buffer: Buffer.from(await buildList()),
+    });
     await page
       .getByLabel(c.register.list.workPackage)
       .selectOption(REGISTER_LIST.columns.workPackage);
