@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { GROUP_SEPARATORS, THRESHOLD_PATTERN } from "../requirements/values";
 import type { EngineOutcome, EngineRequest } from "./engine.server";
+import { FIXED_INPUTS } from "./rules";
 import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
 
 // Step 22: an independent second computation by Lean 4 of what the engine certifies. No Lean
@@ -22,18 +23,51 @@ import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.s
 
 export type LeanStatus = "proved" | "refuted" | "rejected" | "proof_unavailable";
 
-export type LeanMethod = "duct" | "pipeUpper" | "pipeLower" | "threshold";
+export const LEAN_METHODS = [
+  "duct",
+  "pipeUpper",
+  "pipeLower",
+  "threshold",
+  "ratio",
+  "sumBalance",
+  "covers",
+  "statedDuct",
+  "coilPower",
+  "waterFlow",
+  "heatRecovery",
+  "classMatch",
+] as const;
+export type LeanMethod = (typeof LEAN_METHODS)[number];
+
+type Written = { value: string; unit: string };
+
+/** A term of a sum, as `Check.Term`: a quantity, a loss per metre times a length, or a fitting. */
+export type LeanTerm =
+  | { kind: "q"; x: Written }
+  | { kind: "linear"; r: Written; l: Written }
+  | { kind: "fitting"; zeta: Written; v: Written };
 
 export type LeanInput = {
   method: LeanMethod;
   /** What the engine claims, and the only template run: `holds` (satisfied) or `fails`. */
   expected: "holds" | "fails";
-  /** Flow, or the value of the threshold rule, as written. */
-  a: { value: string; unit: string };
-  /** Area or diameter as written; absent for the threshold rule. */
-  b: { value: string; unit: string } | null;
-  /** The threshold as written. */
-  bound: { value: string; unit: string };
+  /**
+   * Flow, or the value of the threshold rule, as written; the numerator of `ratio`, the total of
+   * `sumBalance`, the density of `covers` when it has fittings. Absent: a zero placeholder.
+   */
+  a: Written | null;
+  /** Area or diameter as written; the denominator of `ratio`. Absent: a zero placeholder. */
+  b: Written | null;
+  /** The threshold as written; absent for `classMatch`. */
+  bound: Written | null;
+  /** Fixed inputs of the methods after `threshold`, in the order of `Check.Problem.sides`. */
+  ins?: Written[];
+  /** `classMatch`: stated and required rank of each component, computed here from the scales. */
+  ranks?: [number, number][];
+  /** `covers`: side A; `sumBalance`: the parts. */
+  xs?: LeanTerm[];
+  /** `covers`: side B. */
+  ys?: LeanTerm[];
   /** The tolerance as written; absent means zero. Lean derives the effective bound from it. */
   tolerance?: { value: string; unit: string };
   comparator: "le" | "lt" | "ge" | "gt";
@@ -100,7 +134,43 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   w: "w",
   kw: "kw",
   "db(a)": "dBA",
+  pers: "pers",
+  m3: "m3",
+  l: "l",
+  "%": "pct",
+  "1": "one",
+  "-": "one",
+  "m3/s/pers": "m3_s_pers",
+  "m3/(s.pers)": "m3_s_pers",
+  "m3/h/pers": "m3_h_pers",
+  "m3/(h.pers)": "m3_h_pers",
+  "l/s/pers": "l_s_pers",
+  "l/(s.pers)": "l_s_pers",
+  "m3/s/m2": "m3_s_m2",
+  "m3/(s.m2)": "m3_s_m2",
+  "m3/h/m2": "m3_h_m2",
+  "m3/(h.m2)": "m3_h_m2",
+  "l/s/m2": "l_s_m2",
+  "l/(s.m2)": "l_s_m2",
+  "1/s": "per_s",
+  "1/h": "per_h",
+  "vol/h": "per_h",
+  "w/m2": "w_m2",
+  "kg/m3": "kg_m3",
+  "j/(kg.k)": "j_kgK",
+  "j/(kg\u00b7k)": "j_kgK",
+  "j/kg/k": "j_kgK",
+  "kj/(kg.k)": "kj_kgK",
+  "kj/(kg\u00b7k)": "kj_kgK",
+  "kj/kg/k": "kj_kgK",
+  k: "kelvin",
+  "°c": "degC",
+  degc: "degC",
+  "pa/m": "pa_m",
 };
+
+/** A minus sign before a temperature in degrees Celsius: hyphen-minus or U+2212. */
+const MINUS = /^[-\u2212]/;
 
 const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
@@ -121,34 +191,79 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
   return null;
 }
 
-/** A value as written to `{ num, scale }`, or null when it is not a plain decimal. */
-function qty(q: { value: string; unit: string }): string | null {
-  const value = q.value.trim();
+/**
+ * A value as written to `{ num, scale }`, or null when it is not a plain decimal. Only a
+ * temperature in degrees Celsius may be negative: it becomes the constructor `degCNeg`.
+ */
+function qty(q: Written): string | null {
+  let value = q.value.trim();
   const folded = fold(q.unit);
-  const unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
+  let unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
+  if (unit === "degC" && MINUS.test(value)) {
+    value = value.replace(MINUS, "");
+    unit = "degCNeg";
+  }
   if (!THRESHOLD_PATTERN.test(value) || !unit) return null;
   const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
   const digits = `${int}${frac}`.replace(/^0+(?=\d)/, "");
   return `{ num := ${digits}, scale := ${frac.length}, unit := .${unit} }`;
 }
 
+const ZERO = "{ num := 0, scale := 0, unit := .m }";
+const RANK_LIMIT = 1000;
+
+function term(t: LeanTerm): string | null {
+  const parts = t.kind === "q" ? [t.x] : t.kind === "linear" ? [t.r, t.l] : [t.zeta, t.v];
+  const written = parts.map(qty);
+  if (written.some((w) => w === null)) return null;
+  return `.${t.kind} ${written.map((w) => `(${w})`).join(" ")}`;
+}
+
 /** The generated module: digits and constructor names only, or null if the input is unsupported. */
 export function generateData(input: LeanInput): string | null {
-  const a = qty(input.a);
-  const b = input.b ? qty(input.b) : "{ num := 0, scale := 0, unit := .m }";
-  const bound = qty(input.bound);
-  const tol = qty(input.tolerance ?? { value: "0", unit: input.bound.unit });
-  const integer = new RegExp(`^[0-9]{1,${MAX_CERTIFICATE_DIGITS}}$`);
-  if (!a || !b || !bound || !tol) return null;
-  if (!integer.test(input.certificate.lhs) || !integer.test(input.certificate.rhs)) return null;
-  if (!["duct", "pipeUpper", "pipeLower", "threshold"].includes(input.method)) return null;
+  if (!(LEAN_METHODS as readonly string[]).includes(input.method)) return null;
   if (!["le", "lt", "ge", "gt"].includes(input.comparator)) return null;
+  const integer = new RegExp(`^[0-9]{1,${MAX_CERTIFICATE_DIGITS}}$`);
+  if (!integer.test(input.certificate.lhs) || !integer.test(input.certificate.rhs)) return null;
+  const a = input.a ? qty(input.a) : ZERO;
+  const b = input.b ? qty(input.b) : ZERO;
+  const boundWritten = input.bound ?? { value: "0", unit: "" };
+  const bound = input.bound ? qty(input.bound) : "{ num := 0, scale := 0, unit := .rank }";
+  const tol = input.bound
+    ? qty(input.tolerance ?? { value: "0", unit: boundWritten.unit })
+    : "{ num := 0, scale := 0, unit := .rank }";
+  if (!a || !b || !bound || !tol) return null;
+  const fields = [
+    `method := .${input.method}, a := ${a}, b := ${b}, bound := ${bound}, tol := ${tol}`,
+    `cmp := .${input.comparator}, lhs := ${input.certificate.lhs}, rhs := ${input.certificate.rhs}`,
+  ];
+  const ins: string[] = [];
+  for (const q of input.ins ?? []) {
+    const w = qty(q);
+    if (!w) return null;
+    ins.push(w);
+  }
+  for (const pair of input.ranks ?? []) {
+    for (const rank of pair) {
+      if (!Number.isInteger(rank) || rank < 0 || rank >= RANK_LIMIT) return null;
+      ins.push(`{ num := ${rank}, scale := 0, unit := .rank }`);
+    }
+  }
+  if (ins.length > 0) fields.push(`ins := [${ins.join(", ")}]`);
+  for (const [name, list] of [
+    ["xs", input.xs],
+    ["ys", input.ys],
+  ] as const) {
+    if (!list) continue;
+    const terms = list.map(term);
+    if (terms.some((t) => t === null)) return null;
+    fields.push(`${name} := [${terms.join(", ")}]`);
+  }
   return `import Check.Rules
 namespace CheckData
 open Check
 def problem : Problem :=
-  { method := .${input.method}, a := ${a}, b := ${b}, bound := ${bound}, tol := ${tol},
-    cmp := .${input.comparator}, lhs := ${input.certificate.lhs}, rhs := ${input.certificate.rhs} }
+  { ${fields.join(",\n    ")} }
 end CheckData
 `;
 }
@@ -395,33 +510,55 @@ export async function checkWithLean(
   return result(template.status, null, { ...extra, axioms });
 }
 
+/** The items `prefix.1` ... `prefix.n` of a list input, in order, stopping at the first gap. */
+function listItems<T>(count: (i: number) => T | null): T[] {
+  const items: T[] = [];
+  for (let i = 1; i <= 1000; i++) {
+    const item = count(i);
+    if (item === null) break;
+    items.push(item);
+  }
+  return items;
+}
+
+/** A class label folded for comparison: no white space, lower case (as the engine folds it). */
+export const foldLabel = (label: string) => label.replace(/\s+/g, "").toLowerCase();
+
+/**
+ * Stated and required rank of each component on its scale, computed here independently of the
+ * engine; null when a label is absent from its scale or a scale repeats a label.
+ */
+export function classRanks(
+  stated: string[],
+  required: string[],
+  scales: string[][],
+): [number, number][] | null {
+  if (stated.length !== scales.length || required.length !== scales.length) return null;
+  const ranks: [number, number][] = [];
+  for (const [i, scale] of scales.entries()) {
+    const folded = scale.map(foldLabel);
+    if (new Set(folded).size !== folded.length) return null;
+    const s = folded.indexOf(foldLabel(stated[i] ?? ""));
+    const r = folded.indexOf(foldLabel(required[i] ?? ""));
+    if (s < 0 || r < 0) return null;
+    ranks.push([s, r]);
+  }
+  return ranks;
+}
+
 /**
  * What Lean must check for an engine result: the inputs as written, the engine's certificate and
- * the claim to prove. Null when the engine decided nothing (not_verifiable).
+ * the claim to prove. Null when the engine decided nothing (not_verifiable). The inputs are taken
+ * from the request by name here, independently of how the engine reads them.
  */
 export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): LeanInput | null {
   if (!outcome.certificate || outcome.state === "not_verifiable") return null;
   const input = (name: string) => request.inputs[name] ?? null;
-  const method: LeanMethod =
-    request.rule === "duct_air_velocity_max"
-      ? "duct"
-      : request.rule === "threshold"
-        ? "threshold"
-        : outcome.state === "satisfied"
-          ? "pipeUpper"
-          : "pipeLower";
-  const a = input(request.rule === "threshold" ? "value" : "flow");
-  if (!a) return null;
-  return {
-    method,
-    expected: outcome.state === "satisfied" ? "holds" : "fails",
-    a,
-    b:
-      request.rule === "threshold"
-        ? null
-        : input(request.rule === "duct_air_velocity_max" ? "area" : "diameter"),
-    bound: request.requirement.threshold,
-    ...(request.requirement.tolerance && { tolerance: request.requirement.tolerance }),
+  const satisfied = outcome.state === "satisfied";
+  const isMax = request.requirement.comparator === "le" || request.requirement.comparator === "lt";
+  const base = {
+    expected: satisfied ? ("holds" as const) : ("fails" as const),
+    bound: request.requirement.threshold ?? null,
     comparator: request.requirement.comparator,
     certificate: { lhs: outcome.certificate.lhs, rhs: outcome.certificate.rhs },
     ...(outcome.value &&
@@ -432,4 +569,105 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         },
       }),
   };
+  const plain = (prefix: string): LeanTerm[] =>
+    listItems((i) => {
+      const x = input(`${prefix}.${i}`);
+      return x ? { kind: "q" as const, x } : null;
+    });
+  const fixed = (): Written[] | null => {
+    const names = FIXED_INPUTS[request.rule] ?? [];
+    const values = names.map(input);
+    return values.every((v) => v !== null) ? (values as Written[]) : null;
+  };
+  switch (request.rule) {
+    case "duct_air_velocity_max":
+    case "pipe_water_velocity_max":
+    case "threshold": {
+      const method: LeanMethod =
+        request.rule === "duct_air_velocity_max"
+          ? "duct"
+          : request.rule === "threshold"
+            ? "threshold"
+            : // A maximum holds on the upper velocity and fails on the lower; a minimum the reverse.
+              satisfied === isMax
+              ? "pipeUpper"
+              : "pipeLower";
+      const a = input(request.rule === "threshold" ? "value" : "flow");
+      if (!a || !base.bound) return null;
+      return {
+        ...base,
+        method,
+        a,
+        b:
+          request.rule === "threshold"
+            ? null
+            : input(request.rule === "duct_air_velocity_max" ? "area" : "diameter"),
+        ...(request.requirement.tolerance && { tolerance: request.requirement.tolerance }),
+      };
+    }
+    case "ratio_min":
+    case "ratio_max": {
+      const [a, b] = [input("numerator"), input("denominator")];
+      if (!a || !b) return null;
+      return { ...base, method: "ratio", a, b };
+    }
+    case "sum_balance": {
+      const total = input("total");
+      if (!total) return null;
+      return { ...base, method: "sumBalance", a: total, b: null, xs: plain("part") };
+    }
+    case "supply_extract_overpressure":
+    case "supply_extract_underpressure":
+    case "installed_power_vs_load": {
+      const [first, second] =
+        request.rule === "supply_extract_overpressure"
+          ? ["supply", "extract"]
+          : request.rule === "supply_extract_underpressure"
+            ? ["extract", "supply"]
+            : ["installed", "load"];
+      return { ...base, method: "covers", a: null, b: null, xs: plain(first), ys: plain(second) };
+    }
+    case "fan_pressure_vs_network": {
+      const fan = input("fan_available");
+      if (!fan) return null;
+      const sections = listItems<LeanTerm>((i) => {
+        const [r, l] = [input(`section.${i}.loss_per_m`), input(`section.${i}.length`)];
+        return r && l ? { kind: "linear", r, l } : null;
+      });
+      const fittings = listItems<LeanTerm>((i) => {
+        const [zeta, v] = [input(`fitting.${i}.zeta`), input(`fitting.${i}.velocity`)];
+        return zeta && v ? { kind: "fitting", zeta, v } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: input("density"),
+        b: null,
+        xs: [{ kind: "q", x: fan }],
+        ys: [...sections, ...fittings, ...plain("component")],
+      };
+    }
+    case "stated_duct_velocity":
+    case "coil_power_consistency":
+    case "water_flow_consistency":
+    case "heat_recovery_efficiency": {
+      const ins = fixed();
+      if (!ins) return null;
+      const methods = {
+        stated_duct_velocity: "statedDuct",
+        coil_power_consistency: "coilPower",
+        water_flow_consistency: "waterFlow",
+        heat_recovery_efficiency: "heatRecovery",
+      } as const satisfies Record<string, LeanMethod>;
+      const method = methods[request.rule];
+      return { ...base, method, a: null, b: null, ins };
+    }
+    case "classification_match": {
+      const { required_class, scales } = request.requirement;
+      if (!request.stated_class || !required_class || !scales) return null;
+      const ranks = classRanks(request.stated_class, required_class, scales);
+      if (!ranks) return null;
+      return { ...base, method: "classMatch", a: null, b: null, bound: null, ranks };
+    }
+  }
 }
