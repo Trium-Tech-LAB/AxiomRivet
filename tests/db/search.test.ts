@@ -223,6 +223,25 @@ describe("hybrid search", () => {
     expect(result.search.fallback).toBeNull();
   });
 
+  it("keeps the same hits whatever the insertion order, even across a tie larger than the fetch", async () => {
+    const collection = `${collectionFor(embedder)}_tie`;
+    const project = randomUUID();
+    const ids = Array.from({ length: 100 }, () => randomUUID());
+    const hits: string[][] = [];
+    for (const order of [ids, [...ids].reverse()]) {
+      if (await qdrant.exists(collection)) await qdrant.drop(collection);
+      await qdrant.create(collection, 3);
+      await qdrant.upsert(
+        collection,
+        order.map((id) => ({ id, vector: [1, 0, 0], payload: { project_id: project } })),
+      );
+      hits.push((await qdrant.search(collection, project, [1, 0.1, 0], 8)).map((h) => h.id));
+    }
+    await qdrant.drop(collection);
+    expect(hits[1]).toEqual(hits[0]);
+    expect(hits[0]).toEqual([...ids].sort().slice(0, 8));
+  });
+
   it("falls back when the project's fragments are not all indexed", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);

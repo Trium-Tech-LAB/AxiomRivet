@@ -112,8 +112,9 @@ export class Qdrant {
   /**
    * The nearest points of one project, by exact search: the per-project collections are small, and
    * an exact search gives the same hits after a rebuild, which an approximate graph does not
-   * promise. Qdrant orders equal scores by storage order, which a rebuild changes: the search
-   * fetches more than it keeps and orders equal scores by id.
+   * promise. Qdrant orders equal scores by storage order, which a rebuild changes, and its limit
+   * can cut a tie anywhere: the search widens until every point scoring like the last one kept is
+   * fetched, then orders equal scores by id.
    */
   async search(
     collection: string,
@@ -121,23 +122,30 @@ export class Qdrant {
     vector: number[],
     limit: number,
   ): Promise<Hit[]> {
-    const result = await this.call(
-      "POST",
-      `/collections/${collection}/points/query`,
-      {
-        query: vector,
-        filter: projectFilter(projectId),
-        limit: limit * OVER_FETCH,
-        params: { exact: true },
-        with_payload: false,
-      },
-      z.object({
-        points: z.array(z.object({ id: z.uuid(), score: z.number() })).max(limit * OVER_FETCH),
-      }),
-    );
-    return result.points
-      .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .slice(0, limit);
+    for (let fetch = limit * OVER_FETCH; ; fetch *= OVER_FETCH) {
+      const result = await this.call(
+        "POST",
+        `/collections/${collection}/points/query`,
+        {
+          query: vector,
+          filter: projectFilter(projectId),
+          limit: fetch,
+          params: { exact: true },
+          with_payload: false,
+        },
+        z.object({
+          points: z.array(z.object({ id: z.uuid(), score: z.number() })).max(fetch),
+        }),
+      );
+      const points = result.points.sort(
+        (a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+      const boundary = points[limit - 1]?.score;
+      const last = points.at(-1)?.score;
+      // Complete when the project has no more points, or when the fetch ends below the boundary.
+      if (points.length < fetch || boundary === undefined || last === undefined || last < boundary)
+        return points.slice(0, limit);
+    }
   }
 }
 
