@@ -145,7 +145,7 @@ describe("account actions", () => {
 });
 
 describe("TOTP code claims", () => {
-  it("accept a code once, refuse another account's factor and stop after ten attempts", () => {
+  it("accept a code once, refuse another account's factor and cap the attempts", () => {
     const claim = (factor: string, code: string) =>
       as(ADMIN, "aal1", `select public.claim_totp_code('${factor}', '${code}')`);
     expect(claim(FACTOR, "123456")).toEqual({ out: "t" });
@@ -153,6 +153,18 @@ describe("TOTP code claims", () => {
     expect(claim(OTHER_FACTOR, "654321").code).toMatch(/^42501 not a factor/);
     for (let i = 0; i < 9; i++) claim(FACTOR, String(200000 + i));
     expect(claim(FACTOR, "300000").code).toMatch(/^AR020 /);
+    // Thirty in a day, however spread out over it.
+    for (const [offset, from] of [
+      ["1 hour", 400000],
+      ["2 hours", 500000],
+    ] as const) {
+      sql(`update public.totp_code_use set used_at = now() - interval '${offset}'`);
+      for (let i = 0; i < 10; i++) expect(claim(FACTOR, String(from + i))).toEqual({ out: "t" });
+    }
+    sql(`update public.totp_code_use set used_at = now() - interval '3 hours'`);
+    expect(claim(FACTOR, "600000").code).toMatch(/^AR020 /);
+    sql(`update public.totp_code_use set used_at = now() - interval '25 hours'`);
+    expect(claim(FACTOR, "600000")).toEqual({ out: "t" });
   });
 });
 
@@ -168,6 +180,17 @@ describe("deny by default", () => {
     ).toBe("");
   });
 
+  it("reads tables through views only as the caller, so their policies apply", () => {
+    expect(
+      sql(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'v'
+             and not coalesce('security_invoker=true' = any (c.reloptions), false)`),
+    ).toBe("");
+  });
+
+  // A name match: it catches a function that forgot the check, not one that calls it late. Such a
+  // function can still tell an aal1 caller whether an id exists (its "not found" comes first);
+  // it returns no row content.
   it("checks the second factor in every security-definer function a user may call", () => {
     // Functions that read no project data, and the claim that is how a session reaches aal2.
     const exempt = ["displayed_check_state", "no_gap_hidden", "subject_status", "claim_totp_code"];

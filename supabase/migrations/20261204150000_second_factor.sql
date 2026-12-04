@@ -19,7 +19,8 @@
 --
 -- Auth accepts a TOTP code again within its validity window, and counts attempts per IP address,
 -- which behind the application is the server's own: the application claims each code here first,
--- refusing a code already used on the factor and more than ten attempts in five minutes.
+-- refusing a code already used on the factor and more than ten attempts in five minutes or thirty
+-- in a day.
 
 create function public.require_aal2() returns boolean
 language plpgsql stable set search_path = '' as $$
@@ -187,24 +188,25 @@ begin
 end;
 $$;
 
--- TOTP codes the application has passed on to Auth, kept five minutes (Auth accepts a code for
--- 30 seconds on either side of its own).
+-- TOTP codes the application has passed on to Auth, kept a day: a code counts as used for five
+-- minutes (Auth accepts a code for 30 seconds on either side of its own), and every claim counts
+-- towards the attempt limits.
 create table public.totp_code_use (
+  seq bigint generated always as identity primary key,
   factor_id uuid not null,
   code text not null check (code ~ '^[0-9]{6}$'),
-  used_at timestamptz not null default now(),
-  primary key (factor_id, code)
+  used_at timestamptz not null default now()
 );
+create index totp_code_use_factor_idx on public.totp_code_use (factor_id, used_at);
 
 /**
  * Claims a code for one of the caller's own factors before it is verified. False: the code was
- * already used. Raises AR020 after ten attempts on the factor within five minutes. Callable at
- * `aal1`: it is how a session reaches `aal2`.
+ * used in the last five minutes. Raises AR020 beyond ten claims on the factor in five minutes or
+ * thirty in a day: guessing a code then takes years, and a password holder can at worst lock the
+ * factor for a day. Callable at `aal1`: it is how a session reaches `aal2`.
  */
 create function public.claim_totp_code(p_factor_id uuid, p_code text) returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare
-  v_claimed integer;
 begin
   if not exists (
     select 1 from auth.mfa_factors f where f.id = p_factor_id and f.user_id = auth.uid()
@@ -213,21 +215,25 @@ begin
   end if;
   perform pg_advisory_xact_lock(726176, hashtext(p_factor_id::text));
   delete from public.totp_code_use u
-  where u.factor_id = p_factor_id and u.used_at < now() - interval '5 minutes';
-  if (select count(*) from public.totp_code_use u where u.factor_id = p_factor_id) >= 10 then
+  where u.factor_id = p_factor_id and u.used_at < now() - interval '1 day';
+  if (select count(*) from public.totp_code_use u where u.factor_id = p_factor_id
+      and u.used_at >= now() - interval '5 minutes') >= 10
+    or (select count(*) from public.totp_code_use u where u.factor_id = p_factor_id) >= 30 then
     raise exception 'too many attempts on this factor' using errcode = 'AR020';
   end if;
-  insert into public.totp_code_use (factor_id, code) values (p_factor_id, p_code)
-  on conflict do nothing;
-  get diagnostics v_claimed = row_count;
-  return v_claimed = 1;
+  if exists (select 1 from public.totp_code_use u where u.factor_id = p_factor_id
+      and u.code = p_code and u.used_at >= now() - interval '5 minutes') then
+    return false;
+  end if;
+  insert into public.totp_code_use (factor_id, code) values (p_factor_id, p_code);
+  return true;
 end;
 $$;
 
 -- Privileges: no direct access to the new tables; everything goes through the functions.
 revoke all on public.account_action, public.totp_code_use
   from public, anon, authenticated, service_role;
-revoke all on sequence public.account_action_seq_seq
+revoke all on sequence public.account_action_seq_seq, public.totp_code_use_seq_seq
   from public, anon, authenticated, service_role;
 alter table public.account_action enable row level security;
 alter table public.totp_code_use enable row level security;

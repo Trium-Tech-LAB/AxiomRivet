@@ -1011,14 +1011,14 @@ isOneToOne: false
                   ]
                 },"totp_code_use": {
                   Row: {
-                    "code": string,"factor_id": string,"used_at": string
+                    "code": string,"factor_id": string,"seq": number,"used_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"factor_id": string,"used_at"?: string
+                    "code": string,"factor_id": string,"seq"?: never,"used_at"?: string
                   }
                   Update: {
-                    "code"?: string,"factor_id"?: string,"used_at"?: string
+                    "code"?: string,"factor_id"?: string,"seq"?: never,"used_at"?: string
                   }
                   Relationships: [
                     
