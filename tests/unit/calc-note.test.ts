@@ -1,0 +1,279 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { strToU8, zipSync } from "fflate";
+import { describe, expect, it } from "vitest";
+import type { StatedValue } from "@/lib/calc-note/extract";
+import {
+  canonicalUnit,
+  classesIn,
+  inlineValues,
+  percentOf,
+  readNumber,
+  storedNumber,
+  tagsIn,
+  unitInLabel,
+  unitOnly,
+} from "@/lib/calc-note/numbers";
+import { detectNoteFormat, type NoteReading, readCalculationNote } from "@/lib/calc-note/read";
+import { ImportError } from "@/lib/import-error";
+import { locatePassage } from "@/lib/source/locate";
+import { readPdfLines, splitSpecification } from "@/lib/specification/split";
+import {
+  type ExpectedValue,
+  NOTE_DOCX,
+  NOTE_DWG,
+  NOTE_PDF,
+  NOTE_XLSX,
+} from "../fixtures/calc-notes";
+import { LEGACY_DOC, SCAN_PDF } from "../fixtures/expected";
+
+const load = (name: string): Uint8Array =>
+  new Uint8Array(
+    readFileSync(fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url))),
+  );
+
+async function refusal(bytes: Uint8Array): Promise<string | null> {
+  return readCalculationNote(bytes).then(
+    () => null,
+    (error: unknown) => (error instanceof ImportError ? error.code : String(error)),
+  );
+}
+
+/** Each expected value, in order, with only the fields the fixture states. */
+function expectValues(values: StatedValue[], expected: readonly ExpectedValue[]) {
+  expect(values.map((v) => v.passage)).toEqual(expected.map((e) => e.passage));
+  expected.forEach((e, i) => {
+    const v = values[i] as StatedValue;
+    expect({ value: v.value, unit: v.unit, unitSource: v.unitSource }, e.passage).toEqual({
+      value: e.value,
+      unit: e.unit,
+      unitSource: e.unitSource,
+    });
+    if (e.label !== undefined) expect(v.label, e.passage).toBe(e.label);
+    if (e.header !== undefined) expect(v.header, e.passage).toBe(e.header);
+    if (e.tags !== undefined) expect(v.tags, e.passage).toEqual(e.tags);
+    expect(v.ambiguous, e.passage).toBe(e.ambiguous ?? false);
+    expect(v.rounded, e.passage).toBe(e.rounded ?? false);
+  });
+}
+
+/** Invariant 2 for every value: its passage is an exact substring of its fragment, at its offset. */
+function expectExactCitations(reading: NoteReading) {
+  for (const item of [...reading.values, ...reading.classes]) {
+    const fragment = reading.fragments[item.fragment];
+    expect(fragment?.ordinal).toBe(item.fragment);
+    expect(fragment?.text.slice(item.offset, item.offset + item.passage.length)).toBe(item.passage);
+  }
+}
+
+describe("numbers as a note writes them", () => {
+  it("reads digit groups, decimal commas and signs", () => {
+    expect(readNumber("2 000")).toEqual({ value: "2000", ambiguous: false });
+    expect(readNumber("12 500,5")).toEqual({ value: "12500.5", ambiguous: false });
+    expect(readNumber("1 200")).toEqual({ value: "1200", ambiguous: false });
+    expect(readNumber("−20")).toEqual({ value: "-20", ambiguous: false });
+    expect(readNumber("007")).toEqual({ value: "7", ambiguous: false });
+    expect(readNumber("1 234 567 890 123")).toBeNull();
+  });
+
+  it("flags a single comma or point before three digits, in both languages", () => {
+    expect(readNumber("1,250")).toEqual({ value: "1.250", ambiguous: true });
+    expect(readNumber("1,250", "en")).toEqual({ value: "1250", ambiguous: true });
+    expect(readNumber("1.250", "en")).toEqual({ value: "1.250", ambiguous: true });
+    expect(readNumber("12,5")).toEqual({ value: "12.5", ambiguous: false });
+    expect(readNumber("12,500,000", "en")).toEqual({ value: "12500000", ambiguous: false });
+  });
+
+  it("finds a number with its unit, and nothing else", () => {
+    const text =
+      "CTA01 F400 120, 12 mois, 15 min, page 2, VE-12 m, 2 000 m³/h et -20 Pa ; débit (l/s) : 45";
+    expect(inlineValues(text).map((m) => [m.passage, m.unitSource])).toEqual([
+      ["2 000 m³/h", "inline"],
+      ["-20 Pa", "inline"],
+      ["45", "label"],
+    ]);
+    expect(inlineValues("Débit : 1,200 m3/h", "en")[0]?.number).toBe("1,200");
+  });
+
+  it("folds units as the engine reads them", () => {
+    expect(canonicalUnit("m³/h")).toEqual({ unit: "m3/h", kind: "volume_flow" });
+    expect(canonicalUnit("Pa")).toEqual({ unit: "pa", kind: "pressure" });
+    expect(canonicalUnit("dBA")).toEqual({ unit: "db(a)", kind: "sound_level" });
+    expect(canonicalUnit("m³/(h.pers)")).toEqual({ unit: "m3/h/pers", kind: null });
+    expect(canonicalUnit("°C")).toEqual({ unit: "°c", kind: null });
+    expect(unitOnly("[kW]")).toBe("kW");
+    expect(unitOnly("kW max")).toBeNull();
+    expect(unitInLabel("Débit (m³/h)")).toBe("m³/h");
+    expect(unitInLabel("Puissance en kW")).toBe("kW");
+    expect(unitInLabel("Débit")).toBeNull();
+  });
+
+  it("writes stored workbook numbers within the engine's digits", () => {
+    expect(storedNumber(450)).toEqual({ text: "450", rounded: false });
+    expect(storedNumber(0.1 + 0.2)).toEqual({ text: "0.3", rounded: true });
+    expect(storedNumber(1e-7)).toEqual({ text: "0.0000001", rounded: true });
+    expect(storedNumber(1e15)).toBeNull();
+    expect(storedNumber(Number.NaN)).toBeNull();
+    expect(percentOf("0.75")).toBe("75");
+    expect(percentOf("0.005")).toBe("0.5");
+    expect(percentOf("1.2345")).toBe("123.45");
+    expect(percentOf("-0.1")).toBe("-10");
+  });
+
+  it("finds fire classes and candidate tags", () => {
+    expect(
+      classesIn("classe F400 120, volet EI 60 S, mur REI 120, E 120").map((c) => c.value),
+    ).toEqual(["F400 120", "EI 60 S", "REI 120", "E 120"]);
+    expect(tagsIn("CTA 01, VE-12, ZD 1, NF EN 12101, DN 200, EI 60, LOT 3, PAGE 2")).toEqual([
+      "CTA 01",
+      "VE-12",
+      "ZD 1",
+    ]);
+  });
+});
+
+describe("readCalculationNote, PDF", () => {
+  it("reads every stated value with its unit and its source", async () => {
+    const reading = await readCalculationNote(load(NOTE_PDF.file));
+    expect(reading.format).toBe("pdf");
+    expect(reading.counts.pages).toBe(NOTE_PDF.pageCount);
+    expectValues(reading.values, NOTE_PDF.values);
+    expect(reading.classes.map((c) => c.value)).toEqual([...NOTE_PDF.classes]);
+    expectExactCitations(reading);
+  });
+
+  it("lists the page without text", async () => {
+    const reading = await readCalculationNote(load(NOTE_PDF.file));
+    expect(reading.unreadable).toEqual(
+      NOTE_PDF.pagesWithoutText.map((page) => ({ reason: "pageWithoutText", page })),
+    );
+  });
+
+  it("gives the same fragments as the specification import", async () => {
+    const reading = await readCalculationNote(load(NOTE_PDF.file));
+    expect(reading.fragments).toEqual(await splitSpecification(load(NOTE_PDF.file)));
+  });
+
+  it("places each value on its page, where the source viewer finds it", async () => {
+    const reading = await readCalculationNote(load(NOTE_PDF.file));
+    const { lines } = await readPdfLines(load(NOTE_PDF.file));
+    for (const value of reading.values) {
+      if (value.anchor.format !== "pdf") throw new Error("expected a PDF anchor");
+      const { page, rect } = value.anchor;
+      const runs = lines.filter((l) => l.page === page).flatMap((l) => l.runs);
+      const fragment = reading.fragments[value.fragment];
+      expect(fragment?.page).toBe(page);
+      expect(
+        locatePassage(runs, value.passage, fragment?.text).length,
+        value.passage,
+      ).toBeGreaterThan(0);
+      // The rectangle sits on the run that holds the value.
+      const [x1, y1, x2, y2] = rect;
+      expect(x1 < x2 && y1 < y2).toBe(true);
+      const run = runs.find(
+        (r) =>
+          (r.transform[4] ?? 0) <= x1 + 0.01 &&
+          x2 <= (r.transform[4] ?? 0) + r.width + 0.01 &&
+          y1 <= (r.transform[5] ?? 0) &&
+          (r.transform[5] ?? 0) <= y2 &&
+          r.str.includes(value.passage),
+      );
+      expect(run, value.passage).toBeDefined();
+    }
+  });
+
+  it("reads an instruction written in the note as text, and nothing more", async () => {
+    const reading = await readCalculationNote(load(NOTE_PDF.file));
+    const line = NOTE_PDF.pages[1]?.at(-1) as string;
+    const fragment = reading.fragments.find((f) => f.text.includes(line));
+    expect(fragment).toBeDefined();
+    expect(
+      reading.values.filter((v) => v.fragment === fragment?.ordinal).map((v) => v.passage),
+    ).toEqual(["12,5 kW", "75 %"]);
+  });
+
+  it("refuses a scanned note", async () => {
+    expect(await refusal(load(SCAN_PDF.file))).toBe("pdfWithoutText");
+  });
+});
+
+describe("readCalculationNote, Excel", () => {
+  it("reads each row as a fragment anchored by sheet and cell", async () => {
+    const reading = await readCalculationNote(load(NOTE_XLSX.file));
+    expect(reading.format).toBe("xlsx");
+    expect(reading.counts).toEqual({ sheets: NOTE_XLSX.sheets.length, rows: NOTE_XLSX.rowCount });
+    expect(reading.fragments).toHaveLength(NOTE_XLSX.rowCount);
+    for (const f of NOTE_XLSX.fragments) {
+      const fragment = reading.fragments.find((x) => x.sheet === f.sheet && x.rowNumber === f.row);
+      expect(fragment?.text).toBe(f.text);
+      expect(fragment?.cell).toBe(f.cell);
+      expect(fragment?.sectionPath).toEqual([f.sheet]);
+    }
+  });
+
+  it("reads stored results, units from the next cell, the format or the header", async () => {
+    const reading = await readCalculationNote(load(NOTE_XLSX.file));
+    expectValues(reading.values, NOTE_XLSX.values);
+    expect(reading.classes.map((c) => c.value)).toEqual([...NOTE_XLSX.classes]);
+    expectExactCitations(reading);
+  });
+
+  it("shows the formula of a computed cell, never computes it", async () => {
+    const reading = await readCalculationNote(load(NOTE_XLSX.file));
+    for (const [cell, formula] of Object.entries(NOTE_XLSX.formulas)) {
+      const value = reading.values.find(
+        (v) => v.anchor.format === "xlsx" && v.anchor.cell === cell,
+      );
+      expect(value?.anchor).toMatchObject({ format: "xlsx", sheet: "Bilan débits", cell, formula });
+    }
+  });
+
+  it("lists a formula without stored result and an error cell", async () => {
+    const reading = await readCalculationNote(load(NOTE_XLSX.file));
+    expect(reading.unreadable).toEqual(NOTE_XLSX.unreadable);
+  });
+
+  it("marks a value of a hidden sheet", async () => {
+    const reading = await readCalculationNote(load(NOTE_XLSX.file));
+    const hidden = reading.values.filter((v) => v.anchor.format === "xlsx" && v.anchor.hidden);
+    expect(hidden.map((v) => v.passage)).toEqual([NOTE_XLSX.hiddenValue]);
+  });
+});
+
+describe("readCalculationNote, Word", () => {
+  it("reads values in tables and in the text", async () => {
+    const reading = await readCalculationNote(load(NOTE_DOCX.file));
+    expect(reading.format).toBe("docx");
+    expectValues(reading.values, NOTE_DOCX.values);
+    expectExactCitations(reading);
+  });
+
+  it("places a cell after a cell merged down in its own column", async () => {
+    const reading = await readCalculationNote(load(NOTE_DOCX.file));
+    const last = reading.values.at(-1);
+    expect(last?.anchor).toMatchObject({
+      format: "docx",
+      cell: { table: 2, row: 2, column: 2, span: 1 },
+    });
+  });
+
+  it("gives the same fragments as the specification import", async () => {
+    const reading = await readCalculationNote(load(NOTE_DOCX.file));
+    expect(reading.fragments).toEqual(await splitSpecification(load(NOTE_DOCX.file)));
+  });
+});
+
+describe("files that are not read", () => {
+  it("refuses a DWG, a DXF and an IFC model as drawings", async () => {
+    expect(await refusal(load(NOTE_DWG.file))).toBe("drawingNotRead");
+    expect(() => detectNoteFormat(strToU8("  0\r\nSECTION\r\n  2\r\nHEADER"))).toThrow(ImportError);
+    expect(await refusal(strToU8("AutoCAD Binary DXF\r\n\u001a\u0000"))).toBe("drawingNotRead");
+    expect(await refusal(strToU8("ISO-10303-21;\nHEADER;"))).toBe("drawingNotRead");
+  });
+
+  it("refuses a legacy Word file and a zip that is no office file", async () => {
+    expect(await refusal(load(LEGACY_DOC.file))).toBe("legacyWordFormat");
+    expect(await refusal(zipSync({ "readme.txt": strToU8("x") }))).toBe("unsupportedFormat");
+    expect(await refusal(strToU8("plain text"))).toBe("unsupportedFormat");
+  });
+});

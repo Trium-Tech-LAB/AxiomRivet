@@ -157,6 +157,8 @@ export const fr: Messages = {
     errors: {
       pdfWithoutText:
         "Ce PDF n'a pas de couche texte (document scanné ?). La reconnaissance de caractères n'est pas prise en charge : exportez le document en PDF texte ou en .docx.",
+      drawingNotRead:
+        "Les fichiers de plan et de maquette (DWG, DXF, IFC) ne sont pas lus. Demandez le document en PDF texte, ou en .xlsx ou .docx.",
       legacyWordFormat:
         "L'ancien format Word ou Excel (.doc, .xls) n'est pas accepté. Enregistrez le fichier en .docx ou .xlsx puis importez-le à nouveau.",
       unsupportedFormat: "Ce format de fichier n'est pas accepté ici.",
