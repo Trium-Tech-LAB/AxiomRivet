@@ -216,6 +216,7 @@ pnpm dev          # local Supabase (supabase start) + application on http://loca
 pnpm check        # biome check + tsc --noEmit
 pnpm test         # vitest (unit tests, and database tests against local Supabase)
 pnpm e2e          # playwright, starts `pnpm dev` if no server is running
+pnpm start        # serves the production build (dist/) on 127.0.0.1, as the server deployment does
 pnpm eval         # evaluation bench; fictional set by default, see evals/README.md
 pnpm format       # biome check --write
 node scripts/check-publishable.ts  # confidentiality guard alone (also first step of pnpm check)
@@ -224,6 +225,9 @@ pnpm engine:test  # cargo test of the rule engine; `pnpm test` runs it first
 pnpm lean:build   # lake build of lean/ (for development; the checker compiles its own copy)
 pnpm audit:verify # recomputes the audit chain and checks it against the anchors; exits 1 if broken
 pnpm audit:anchor # appends the verified head of the chain to the anchor file outside the database
+pnpm audit:export # prints the audit chain as JSON lines (what `axr audit-export` runs on a server)
+pnpm audit:pull   # pulls a server's chain over SSH, recomputes it here, checks and appends anchors
+pnpm audit:sample # draws a sampled audit campaign of results, or prints its report (R5b, evals/AUDIT.md)
 pnpm search:setup   # pinned Qdrant binary and embedding model, checked against src/lib/search/pins.json
 pnpm search:qdrant  # runs Qdrant on 127.0.0.1:6333 in the foreground (step 28)
 pnpm search:reindex # rebuilds the derived vector index from Postgres
