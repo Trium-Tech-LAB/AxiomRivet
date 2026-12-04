@@ -16,6 +16,8 @@ specification and a flag on requests that fall outside the contract. A human val
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
   data and described, with their limits, in [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)
+- [docs/AUTONOMY-READINESS.md](docs/AUTONOMY-READINESS.md): which steps up to 1.2 can be built unattended,
+  the inputs to give up front, the human gates, and how the build runs around them (proposed).
 - [docs/PLAN-v3.md](docs/PLAN-v3.md): contract baseline, change orders, steering and interfaces
   between work packages, external design office, regulations and standards; decisions D1 to D12
   settled. Its steps are built through ROADMAP.md, in ROADMAP.md's order and numbering.
