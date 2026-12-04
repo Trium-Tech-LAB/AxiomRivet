@@ -9,7 +9,8 @@
       "!tests/fixtures",
       "!supabase/.temp",
       "!supabase/config.jsonc",
-      "!**/*.md"
+      "!**/*.md",
+      "!docs/mockups"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
