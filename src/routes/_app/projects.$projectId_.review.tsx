@@ -73,6 +73,8 @@ function ReviewScreen() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"noProvider" | "actionFailed" | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  // Comments of the last run whose hybrid search answered with full text alone.
+  const [searchFallback, setSearchFallback] = useState(0);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -219,8 +221,10 @@ function ReviewScreen() {
     setPending(true);
     setError(null);
     setProgress(null);
+    setSearchFallback(0);
     try {
       let done = 0;
+      let fallback = 0;
       let total = 0;
       let runs = 0;
       let maxRuns = 1;
@@ -231,6 +235,8 @@ function ReviewScreen() {
           break;
         }
         done += result.assessed + result.undetermined + result.skippedHuman;
+        fallback += result.searchFallback;
+        setSearchFallback(fallback);
         if (runs === 0) {
           total = done + result.remaining;
           // A comment that fails again is retried by the next run: bound the number of runs.
@@ -295,6 +301,12 @@ function ReviewScreen() {
       {error && (
         <Alert variant="destructive" className="mx-6 my-2 w-auto">
           <AlertDescription>{t(`review.errors.${error}`)}</AlertDescription>
+        </Alert>
+      )}
+
+      {searchFallback > 0 && (
+        <Alert className="mx-6 my-2 w-auto" role="status">
+          <AlertDescription>{t.plural("review.searchFallback", searchFallback)}</AlertDescription>
         </Alert>
       )}
 

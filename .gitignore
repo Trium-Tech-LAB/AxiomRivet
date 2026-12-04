@@ -19,3 +19,6 @@ playwright-report/
 supabase/.temp/
 supabase/.branches/
 .claude/worktrees/
+
+# Pinned Qdrant binary, its storage and the embedding model (pnpm search:setup)
+.local/

@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
+import { searchMode } from "../search/config";
+import { indexDocument } from "../search/index.server";
 import { cleanText } from "../text";
 import { type FragmentDraft, ImportError, type ImportErrorCode, splitSpecification } from "./split";
 
@@ -79,5 +81,12 @@ export async function importSpecificationFile(
     })),
   });
   if (imported.error) throw new Error(imported.error.message);
+  if (searchMode() === "hybrid") {
+    // The vector index is derived: when it cannot be fed now, the hybrid search reports the
+    // project's index as stale and falls back to full text until `pnpm search:reindex`.
+    await indexDocument(supabase, imported.data).catch((error: Error) =>
+      console.warn(`specification not indexed for the vector search: ${error.message}`),
+    );
+  }
   return { ok: true, documentId: imported.data, duplicate: false, fragmentCount: fragments.length };
 }

@@ -302,6 +302,11 @@ export const fr: Messages = {
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
     },
     progress: "{done} sur {total} remarques qualifiées",
+    searchFallback: {
+      one: "La recherche vectorielle était indisponible pour {count} remarque : ses passages candidats viennent de la seule recherche plein texte.",
+      other:
+        "La recherche vectorielle était indisponible pour {count} remarques : leurs passages candidats viennent de la seule recherche plein texte.",
+    },
     technicalMerit: "Bien-fondé technique",
     contractStatus: "Statut contractuel",
     reply: "Réponse",

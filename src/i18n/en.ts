@@ -300,6 +300,11 @@ export const en = {
       actionFailed: "The action failed. Nothing was recorded; try again.",
     },
     progress: "{done} of {total} assessed",
+    searchFallback: {
+      one: "The vector search was unavailable for {count} comment: its candidates come from full-text search alone.",
+      other:
+        "The vector search was unavailable for {count} comments: their candidates come from full-text search alone.",
+    },
     technicalMerit: "Technical merit",
     contractStatus: "Contract status",
     reply: "Reply",

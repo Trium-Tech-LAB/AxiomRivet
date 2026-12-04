@@ -10,6 +10,15 @@ import {
   type TokenUsage,
 } from "../llm";
 import { drawingContext } from "../ocr/context.server";
+import { type SearchMode, searchMode } from "../search/config";
+import {
+  type FallbackReason,
+  fuse,
+  type VectorRow,
+  VectorSearchUnavailable,
+  vectorCandidates,
+} from "../search/hybrid.server";
+import type { IndexDeps } from "../search/index.server";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import {
   type AssessmentDecision,
@@ -115,22 +124,47 @@ export function quotedArticles(text: string): string[] {
 }
 
 /**
- * The candidates of a comment: at most half of the cap goes to the fragments of the quoted
- * articles (the quoted article itself first, then its sub-articles in order), then the full-text
- * hits by rank, then the rest of the quoted ones. A short article number such as "4" quotes a
- * dozen sub-articles and must not evict every full-text hit.
+ * The text a comment is searched with: the comment, then the text it is pinned on and the first
+ * drawing words around it. The text a remark is pinned on names its subject better than a few
+ * words of remark; drawing words weigh no more in the search than in the prompt, so a dense zone
+ * cannot choose the citable fragments over the remark itself. Shared by the assessment and the
+ * measure, so that both search with the same query.
  */
-export async function findCandidates(
+export function searchQuery(
+  comment: string,
+  pinnedText?: string | null,
+  drawingText?: string | null,
+): { query: string; extra: string | null } {
+  const extra =
+    [pinnedText, drawingText?.slice(0, MAX_DRAWING_SEARCH_CHARS)].filter(Boolean).join("\n") ||
+    null;
+  return { query: extra ? `${comment}\n${extra}` : comment, extra };
+}
+
+/** How the candidates of one comment were searched, and why a hybrid search fell back. */
+export type SearchInfo = { mode: SearchMode; fallback: FallbackReason | null };
+
+/**
+ * The candidates of a comment: at most half of the cap goes to the fragments of the quoted
+ * articles (the quoted article itself first, then its sub-articles in order), then the search hits
+ * by rank, then the rest of the quoted ones. A short article number such as "4" quotes a dozen
+ * sub-articles and must not evict every search hit. In hybrid mode the search hits are the
+ * full-text and vector hits merged by reciprocal rank fusion, under the same cap; when the vector
+ * search cannot answer, they are the full-text hits alone and `fallback` says why.
+ */
+export async function searchCandidates(
   supabase: Client,
   projectId: string,
   comment: string,
   pinnedText?: string | null,
-): Promise<CandidateFragment[]> {
+  options: { mode?: SearchMode; deps?: IndexDeps } = {},
+): Promise<{ candidates: CandidateFragment[]; search: SearchInfo }> {
+  const mode = options.mode ?? searchMode();
   const articles = quotedArticles(comment);
+  const query = pinnedText ? `${comment}\n${pinnedText}` : comment;
   const { data, error } = await supabase.rpc("search_fragments", {
     p_project_id: projectId,
-    // The text a remark is pinned on names its subject better than a few words of remark.
-    p_query: pinnedText ? `${comment}\n${pinnedText}` : comment,
+    p_query: query,
     p_articles: articles,
     p_limit: MAX_CANDIDATES,
   });
@@ -143,9 +177,26 @@ export async function findCandidates(
         exact(b.article) - exact(a.article) ||
         (a.article ?? "").localeCompare(b.article ?? "", "en", { numeric: true }),
     );
-  const found = data.filter((row) => !row.quoted).sort((a, b) => b.rank - a.rank);
+  let found: VectorRow[] = data.filter((row) => !row.quoted).sort((a, b) => b.rank - a.rank);
+  let fallback: FallbackReason | null = null;
+  if (mode === "hybrid") {
+    try {
+      const vector = await vectorCandidates(supabase, projectId, query, options.deps);
+      const rows = new Map<string, VectorRow>([...vector, ...found].map((r) => [r.id, r]));
+      found = fuse([found.map((r) => r.id), vector.map((r) => r.id)]).flatMap((id) => {
+        const row = rows.get(id);
+        return row ? [row] : [];
+      });
+    } catch (error) {
+      if (!(error instanceof VectorSearchUnavailable)) throw error;
+      fallback = error.reason;
+      console.warn(`hybrid search fell back to full text (${error.reason}): ${error.message}`);
+    }
+  }
   const half = Math.floor(MAX_CANDIDATES / 2);
-  return [...quoted.slice(0, half), ...found, ...quoted.slice(half)]
+  const seen = new Set<string>();
+  const candidates = [...quoted.slice(0, half), ...found, ...quoted.slice(half)]
+    .filter((row) => !seen.has(row.id) && seen.add(row.id))
     .slice(0, MAX_CANDIDATES)
     .map((row) => ({
       id: row.id,
@@ -154,6 +205,17 @@ export async function findCandidates(
       page: row.page,
       text: row.text,
     }));
+  return { candidates, search: { mode, fallback } };
+}
+
+/** The candidates of a comment, searched in the configured mode. See `searchCandidates`. */
+export async function findCandidates(
+  supabase: Client,
+  projectId: string,
+  comment: string,
+  pinnedText?: string | null,
+): Promise<CandidateFragment[]> {
+  return (await searchCandidates(supabase, projectId, comment, pinnedText)).candidates;
 }
 
 /** SQLSTATE of a check the database refused a row for. */
@@ -169,7 +231,7 @@ export async function assessComment(
   supabase: Client,
   model: AssessmentModel,
   commentId: string,
-  options: { runId?: string } = {},
+  options: { runId?: string; onSearch?: (search: SearchInfo) => void } = {},
 ): Promise<AssessOutcome> {
   const comment = await supabase
     .from("comment")
@@ -201,16 +263,13 @@ export async function assessComment(
   };
   // File name, page and marks locate the remark; the text it is pinned on, or the drawing words
   // around it, say its subject.
-  const candidates = await findCandidates(
+  const { candidates, search } = await searchCandidates(
     supabase,
     projectId,
     text,
-    // Drawing words weigh no more in the search than in the prompt: a dense zone must not choose
-    // the citable fragments over the remark itself.
-    [context.pinnedText, context.drawingText?.slice(0, MAX_DRAWING_SEARCH_CHARS)]
-      .filter(Boolean)
-      .join("\n") || null,
+    searchQuery(text, context.pinnedText, context.drawingText).extra,
   );
+  options.onSearch?.(search);
 
   const nothing: LlmAssessment = {
     technical_merit: "undetermined",
@@ -381,7 +440,11 @@ export async function assessComment(
     : "assessed";
 }
 
-export type ProjectAssessment = Record<AssessOutcome, number> & { remaining: number };
+export type ProjectAssessment = Record<AssessOutcome, number> & {
+  remaining: number;
+  /** Comments whose hybrid search fell back to full text in this run. */
+  searchFallback: number;
+};
 
 /**
  * Assesses the project's comments that have no assessment yet, then those whose last attempt
@@ -410,9 +473,18 @@ export async function assessProject(
     ...comments.data.filter((c) => !last(c)),
     ...comments.data.filter((c) => !!last(c) && (options.reassess || isRetry(c))),
   ].map((c) => c.id);
-  const result: ProjectAssessment = { assessed: 0, undetermined: 0, skippedHuman: 0, remaining: 0 };
+  const result: ProjectAssessment = {
+    assessed: 0,
+    undetermined: 0,
+    skippedHuman: 0,
+    remaining: 0,
+    searchFallback: 0,
+  };
+  const onSearch = (search: SearchInfo) => {
+    if (search.fallback) result.searchFallback++;
+  };
   for (const id of todo.slice(0, MAX_COMMENTS_PER_RUN))
-    result[await assessComment(supabase, model, id)]++;
+    result[await assessComment(supabase, model, id, { onSearch })]++;
   result.remaining = Math.max(0, todo.length - MAX_COMMENTS_PER_RUN);
   return result;
 }

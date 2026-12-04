@@ -1,0 +1,109 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import { RRF_K, VECTOR_DEPTH } from "./config";
+import { ModelUnavailableError } from "./embedder.server";
+import { collectionFor, type IndexDeps, resolveDeps } from "./index.server";
+import { QdrantUnavailableError } from "./qdrant.server";
+
+type Client = SupabaseClient<Database>;
+
+/** Why a hybrid search answered with full text alone. */
+export type FallbackReason = "qdrant_unavailable" | "model_unavailable" | "index_stale";
+
+export class VectorSearchUnavailable extends Error {
+  constructor(
+    readonly reason: FallbackReason,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type VectorRow = {
+  id: string;
+  section_path: string[];
+  article: string | null;
+  page: number | null;
+  text: string;
+};
+
+/**
+ * The nearest fragments of a project for a query, best first. Qdrant only proposes fragment ids;
+ * each one is read back from Postgres as the caller, under row-level security and filtered on the
+ * project again, so a point of another project, or of a fragment the caller cannot read, is
+ * dropped. Qdrant is never a security boundary.
+ */
+export async function vectorCandidates(
+  supabase: Client,
+  projectId: string,
+  query: string,
+  deps: IndexDeps = {},
+): Promise<VectorRow[]> {
+  const { qdrant, embedder: load } = resolveDeps(deps);
+  try {
+    const embedder = await load();
+    const collection = collectionFor(embedder);
+    // An index that misses fragments of the project (imported while Qdrant was down, or never
+    // rebuilt) would silently weaken the search: it is reported as a fallback instead.
+    const fragments = await supabase
+      .from("fragment")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", projectId);
+    if (fragments.error) throw new Error(fragments.error.message);
+    const points = (await qdrant.exists(collection))
+      ? await qdrant.count(collection, projectId)
+      : -1;
+    if (points !== (fragments.count ?? 0))
+      throw new VectorSearchUnavailable(
+        "index_stale",
+        `index holds ${points} points for ${fragments.count} fragments: run pnpm search:reindex`,
+      );
+    if (points === 0) return [];
+    const [vector] = await embedder.embed([query], "query");
+    const hits = await qdrant.search(collection, projectId, vector ?? [], VECTOR_DEPTH);
+    if (hits.length === 0) return [];
+    const rows = await supabase
+      .from("fragment")
+      .select("id, section_path, article, page, text")
+      .eq("project_id", projectId)
+      .in(
+        "id",
+        hits.map((h) => h.id),
+      );
+    if (rows.error) throw new Error(rows.error.message);
+    const byId = new Map(rows.data.map((r) => [r.id, r]));
+    return hits.flatMap((h) => {
+      const row = byId.get(h.id);
+      return row ? [row] : [];
+    });
+  } catch (error) {
+    if (error instanceof QdrantUnavailableError)
+      throw new VectorSearchUnavailable("qdrant_unavailable", error.message);
+    if (error instanceof ModelUnavailableError)
+      throw new VectorSearchUnavailable("model_unavailable", error.message);
+    throw error;
+  }
+}
+
+/**
+ * Reciprocal rank fusion of ranked id lists: each id scores the sum of 1 / (k + rank), rank from
+ * 1. Ties go to the better single rank, then to the earlier list, then to the id, so the order is
+ * a function of the lists alone.
+ */
+export function fuse(lists: readonly (readonly string[])[], k = RRF_K): string[] {
+  const seen = new Map<string, { score: number; best: number; list: number }>();
+  lists.forEach((list, l) => {
+    list.forEach((id, i) => {
+      const entry = seen.get(id) ?? { score: 0, best: Number.POSITIVE_INFINITY, list: l };
+      entry.score += 1 / (k + i + 1);
+      entry.best = Math.min(entry.best, i + 1);
+      seen.set(id, entry);
+    });
+  });
+  return [...seen]
+    .sort(
+      ([a, x], [b, y]) =>
+        y.score - x.score || x.best - y.best || x.list - y.list || (a < b ? -1 : a > b ? 1 : 0),
+    )
+    .map(([id]) => id);
+}

@@ -17,11 +17,16 @@
     "engine:test": "cargo test --quiet --manifest-path engine/Cargo.toml",
     "lean:build": "cd lean && lake build --quiet",
     "audit:verify": "tsx scripts/audit-verify.ts",
-    "audit:anchor": "tsx scripts/audit-anchor.ts"
+    "audit:anchor": "tsx scripts/audit-anchor.ts",
+    "search:setup": "tsx scripts/search-setup.ts",
+    "search:qdrant": "tsx scripts/qdrant.ts",
+    "search:reindex": "tsx scripts/search-reindex.ts",
+    "search:status": "tsx scripts/search-status.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
     "@fontsource-variable/geist": "^5.3.0",
+    "@huggingface/transformers": "4.3.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-router": "1.170.46",
