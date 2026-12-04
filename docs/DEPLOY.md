@@ -38,6 +38,10 @@ application hands out for one hour. Auth, its admin endpoints, PostgREST and Sto
 reachable only from the server itself, through the gateway on the loopback; Postgres, Qdrant and
 the engine have no network entry at all from outside.
 
+Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
+route out of it, neither to the Internet nor to the host's other services. Only the gateway
+joins it, and the default network too for its loopback port.
+
 Qdrant answers its version at `/` without the key, as it does on any installation; every
 collection and point endpoint refuses a request without it (`401`).
 
@@ -143,14 +147,17 @@ Sign-up is disabled (`GOTRUE_DISABLE_SIGNUP=true`): an administrator creates eac
 `sudo axr user-add EMAIL`, which prints a generated password once, to hand over through another
 channel. No e-mail server is configured, so no e-mail is sent; an operator who wants invitation
 and password-reset e-mails sets the `GOTRUE_SMTP_*` variables of Supabase Auth in
-`deploy/compose.yml`.
+`deploy/compose.yml`, and must then give Auth a route out: Auth sits on the internal network,
+which reaches no mail server. Add `default` to the `networks` of the `auth` service (it then
+reaches anything the server reaches), or run a relay inside the internal network.
 
 Directory federation is an option of Supabase Auth, **untested in this deployment**: OpenID
 Connect providers (for example Azure AD / Entra ID, through `GOTRUE_EXTERNAL_AZURE_*`, or Keycloak)
 and SAML 2.0 (`GOTRUE_SAML_ENABLED` and `GOTRUE_SAML_PRIVATE_KEY`, which the self-hosted Auth
 supports). Federation needs Auth's callback routes (`/auth/v1/callback`, `/auth/v1/sso/saml/*`)
 reachable from the browser, which the proxy does not forward today, and a sign-in button the
-application does not have. No identity provider ships with the deployment.
+application does not have, and, like SMTP, a route out for Auth to reach the provider. No identity
+provider ships with the deployment.
 
 ## Prerequisites
 
