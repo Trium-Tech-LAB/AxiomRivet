@@ -34,7 +34,9 @@ export const listRequirements = createServerFn({ method: "GET" })
     const [fragments, current, refusedScans, validated] = await Promise.all([
       supabase
         .from("fragment")
-        .select("id, text, article, page, section_path, document_id, ordinal")
+        .select(
+          "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
+        )
         .eq("project_id", data.projectId)
         .order("document_id")
         .order("ordinal"),
@@ -96,7 +98,10 @@ export const listRequirements = createServerFn({ method: "GET" })
         text: f.text,
         article: f.article,
         page: f.page,
+        sheet: f.sheet,
+        row_number: f.row_number,
         sectionPath: f.section_path,
+        piece: f.document,
       })),
       requirements,
       refusedFragmentIds: refusedScans.data.map((r) => r.fragment_id),

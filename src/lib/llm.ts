@@ -37,6 +37,11 @@ export type CandidateFragment = {
   article: string | null;
   page: number | null;
   text: string;
+  /** Kind of the contract piece the fragment belongs to (cctp, ccap, dpgf...). */
+  pieceKind?: string | null;
+  /** A DPGF row: its sheet and row number. */
+  sheet?: string | null;
+  rowNumber?: number | null;
 };
 
 /** Tokens one call consumed, as the provider reports them. */
@@ -199,17 +204,17 @@ export class SimulatedModel implements ModelClient {
         contract_status: "undetermined",
         citations: [],
         proposed_reply: "",
-        missing_information: "No specification passage matches this comment.",
+        missing_information: "No passage of the contract documents matches this comment.",
       };
     }
     const lines = best.text.split("\n");
     const passage = (lines.length > 1 ? lines[1] : lines[0]) ?? best.text;
-    const where = best.article ?? best.sectionPath.at(-1) ?? "";
+    const where = best.article ?? best.sectionPath.at(-1);
     return {
       technical_merit: "justified",
       contract_status: "in_scope",
       citations: [{ fragment_id: best.id, passage }],
-      proposed_reply: `Voir CCTP ${where} : "${passage}"`,
+      proposed_reply: where ? `Voir ${where} : "${passage}"` : `Voir "${passage}"`,
       missing_information: "",
     };
   }

@@ -1,16 +1,48 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { PIECE_KINDS } from "../contract/kinds";
 import type { Database } from "../database.types";
+import { startsWith } from "../import-error";
 import { searchMode } from "../search/config";
 import { indexDocument } from "../search/index.server";
 import { cleanText } from "../text";
+import { type DpgfMapping, parseDpgf } from "./dpgf";
 import { type FragmentDraft, ImportError, type ImportErrorCode, splitSpecification } from "./split";
 
 /** Upload cap for any imported file. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-export type UploadErrorCode = ImportErrorCode | "fileTooLarge" | "missingFile";
+export type UploadErrorCode = ImportErrorCode | "fileTooLarge" | "missingFile" | "forbidden";
+
+/** How a piece enters the baseline. Change orders come with R35 and are refused here. */
+export const pieceSchema = z
+  .object({
+    kind: z.enum(PIECE_KINDS).default("cctp"),
+    kindLabel: z.string().trim().min(1).max(200).nullish(),
+    effectiveOn: z.iso.date().nullish(),
+    workPackageIds: z.array(z.uuid()).max(50).default([]),
+    // A DPGF workbook, read row by row from the mapped columns.
+    dpgf: z
+      .object({
+        sheet: z.string().min(1).max(31),
+        mapping: z.object({
+          designation: z.string().regex(/^[A-Z]{1,3}$/),
+          unit: z
+            .string()
+            .regex(/^[A-Z]{1,3}$/)
+            .nullish(),
+          quantity: z
+            .string()
+            .regex(/^[A-Z]{1,3}$/)
+            .nullish(),
+        }),
+      })
+      .nullish(),
+  })
+  .refine((p) => (p.kind === "other") === Boolean(p.kindLabel))
+  .refine((p) => !p.dpgf || p.kind === "dpgf");
+export type PieceOptions = z.input<typeof pieceSchema>;
 
 export type SpecificationImportResult =
   | { ok: true; documentId: string; duplicate: boolean; fragmentCount: number }
@@ -33,12 +65,32 @@ export async function readUpload(form: FormData) {
 
 type Client = SupabaseClient<Database>;
 
-/** Imports one specification file into a project as the given user. Testable without HTTP. */
+const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
+
+/** The fragments of a piece and, for a DPGF workbook, its reconciliation. A drawing is not read. */
+async function readPiece(bytes: Uint8Array, piece: z.output<typeof pieceSchema>) {
+  if (piece.kind === "drawing") {
+    if (!startsWith(bytes, PDF)) throw new ImportError("unsupportedFormat");
+    return { fragments: [] as FragmentDraft[], reconciliation: null };
+  }
+  if (piece.dpgf) {
+    const reading = await parseDpgf(bytes, piece.dpgf.sheet, piece.dpgf.mapping as DpgfMapping);
+    return { fragments: reading.fragments, reconciliation: reading };
+  }
+  return { fragments: await splitSpecification(bytes), reconciliation: null };
+}
+
+/**
+ * Imports one contract piece into a project as the given user, with its kind, effective date and
+ * work packages (a CCTP effective from today by default). Testable without HTTP.
+ */
 export async function importSpecificationFile(
   supabase: Client,
   projectId: string,
   file: { name: string; type: string; bytes: Uint8Array },
+  options: PieceOptions = {},
 ): Promise<SpecificationImportResult> {
+  const piece = pieceSchema.parse(options);
   const digest = sha256(file.bytes);
   const existing = await supabase
     .from("document")
@@ -52,9 +104,9 @@ export async function importSpecificationFile(
     return { ok: true, documentId: existing.data.id, duplicate: true, fragmentCount };
   }
 
-  let fragments: FragmentDraft[];
+  let read: Awaited<ReturnType<typeof readPiece>>;
   try {
-    fragments = await splitSpecification(file.bytes);
+    read = await readPiece(file.bytes, piece);
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: error.code };
     throw error;
@@ -72,14 +124,25 @@ export async function importSpecificationFile(
     p_file_name: cleanText(file.name).slice(0, 255),
     p_sha256: digest,
     p_storage_path: storagePath,
-    p_fragments: fragments.map((f) => ({
+    p_fragments: read.fragments.map((f) => ({
       ordinal: f.ordinal,
       section_path: f.sectionPath,
       article: f.article,
       page: f.page,
       text: f.text,
+      sheet: f.sheet ?? null,
+      row_number: f.rowNumber ?? null,
+      cell: f.cell ?? null,
     })),
+    p_piece_kind: piece.kind,
+    p_piece_kind_label: piece.kind === "other" ? (piece.kindLabel ?? undefined) : undefined,
+    p_effective_on: piece.effectiveOn ?? undefined,
+    p_work_package_ids: piece.workPackageIds,
+    p_source_entry_count: read.reconciliation?.sourceEntries,
+    p_skipped_entries: read.reconciliation?.skipped,
   });
+  // Linking a work package needs the administrator or change manager role.
+  if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
   if (imported.error) throw new Error(imported.error.message);
   if (searchMode() === "hybrid") {
     // The vector index is derived: when it cannot be fed now, the hybrid search reports the
@@ -88,5 +151,10 @@ export async function importSpecificationFile(
       console.warn(`specification not indexed for the vector search: ${error.message}`),
     );
   }
-  return { ok: true, documentId: imported.data, duplicate: false, fragmentCount: fragments.length };
+  return {
+    ok: true,
+    documentId: imported.data,
+    duplicate: false,
+    fragmentCount: read.fragments.length,
+  };
 }

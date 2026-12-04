@@ -9,6 +9,7 @@ import { MembersPanel } from "@/components/workflow/WorkflowPanel";
 import { useT } from "@/i18n";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
+import { listWorkPackages } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
 import { getReplyTemplate } from "@/lib/reply-sheet/functions";
 import { listSpecifications } from "@/lib/specification/import";
@@ -17,22 +18,32 @@ import { getWorkflow } from "@/lib/workflow/workflow";
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, specifications, commentSources, chains, replyTemplate] = await Promise.all([
-      getProject({ data }),
-      listSpecifications({ data }),
-      listCommentSources({ data }),
-      listChains({ data }),
-      getReplyTemplate({ data }),
-    ]);
+    const [project, specifications, commentSources, chains, workPackages, replyTemplate] =
+      await Promise.all([
+        getProject({ data }),
+        listSpecifications({ data }),
+        listCommentSources({ data }),
+        listChains({ data }),
+        listWorkPackages({ data }),
+        getReplyTemplate({ data }),
+      ]);
     const workflow = await getWorkflow({ data });
-    return { project, specifications, commentSources, chains, replyTemplate, workflow };
+    return {
+      project,
+      specifications,
+      commentSources,
+      chains,
+      workPackages,
+      replyTemplate,
+      workflow,
+    };
   },
   component: ProjectPage,
 });
 
 function ProjectPage() {
   const t = useT();
-  const { project, specifications, commentSources, chains, replyTemplate, workflow } =
+  const { project, specifications, commentSources, chains, workPackages, replyTemplate, workflow } =
     Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
@@ -97,7 +108,11 @@ function ProjectPage() {
       >
         {t("sampledAudit.open")}
       </Link>
-      <SpecificationPanel projectId={project.id} specifications={specifications} />
+      <SpecificationPanel
+        projectId={project.id}
+        specifications={specifications}
+        workPackages={workPackages}
+      />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ReplySheetPanel
         projectId={project.id}

@@ -158,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 80 steps below (R1 to R78, with R5a and R5b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 84 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -284,7 +284,10 @@ the guided first project and the one-command install are ready for other organis
 **Goal**: follow the works: what changed in the contract, what is late, what is waiting on whom.
 **Features**: change orders with their status and the contract read as it stood at any date;
 which value applies now also after change orders, with the applicable edition of each standard;
-remark follow-up with assignee, due date and status recorded by a person; the interface
+remark follow-up with assignee, due date and status recorded by a person; remarks followed
+across indices (new remarks on unchanged passages, remarks raised again after the design office
+reworked them) and recurring remarks turned into a checklist; the design office's declared hours
+as a trend; the interface
 register between work packages and trades; the document ranking completed with what blocks
 others and the latest date to send; review delays and reply times calibrated on the project's
 own history; the steering view per work package with alerts and the design office's check
@@ -381,7 +384,7 @@ releases ship in this order, each after its own measurement.
 | **Phase 1** | **Core A: verification and the external design office** | | | |
 | R6 | Schema: work packages with their trade, piece kinds, effective dates | 40, trade added | — | a real project's practice described (pieces, codes) |
 | R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
-| R8 | Contract baseline import (every piece kind, DPGF) and wording | 42, first half | R6 | — |
+| R8 | Contract baseline import (every piece kind, DPGF, bulk intake with classification) and wording | 42, first half, extended | R6 | — |
 | R9 | Search screen | 42, second half | R8 | — |
 | R8a | Source viewer | new | R8 | — |
 | R10 | Document register: statuses, code mapping, remarks sorted into reply or rework, ranking criteria 1, 4 and 5 | 41, first half, extended | R6 | a real document list and review codes |
@@ -415,6 +418,8 @@ releases ship in this order, each after its own measurement.
 | R35 | Change orders and the baseline in force at a date | 45 | R8 | — |
 | R36 | Precedence and applicable edition, change-order side | 68 second half, 67 edition | R18, R35 | — |
 | R37 | Remark follow-up | 47 | R6 | — |
+| R37a | Remarks across indices: new ones and re-raised ones | new | R10, R12, R37 | — |
+| R37b | Recurring remarks and the checklist before sending | new | R9, R37 | — |
 | R38 | Interface register, across trades | 48 | R8 | — |
 | R39 | Register ranking criteria 2 and 3 | 41, second half | R10, R38 | — |
 | R40 | Calibration of durations | 49 | R35, R37, R38, R39 | answers to D8 |
@@ -461,7 +466,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 80 steps (R5a and R5b were added for continuous improvement). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 84 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -556,6 +561,28 @@ inventory hints and the rules offer. Bitemporal reading (D1) is stored as decide
 offer the effective date X, and the recording date T is read only in the audit trail, to keep
 the screens usable by anyone (D9).
 
+### R8 — Contract baseline import, with bulk intake (42, first half, extended)
+
+Step 42's import, plus a bulk intake (maintainer, 2026-12-04): the user drops all the contract
+pieces at once (several files, a folder or a `.zip`), never one CCTP at a time. Each file is
+classified by piece kind (CCAP, CCTP, DPGF or BPU, drawing, schedule, technical note, annex,
+other), work package, index and date, from its file name, its title block and its first pages;
+rules first, the model only proposes what they leave open, within the budget. One screen lists
+every file with its proposal; a person confirms, corrects one by one or for a selection, and
+nothing enters the baseline before that. Two files with the same content are shown as duplicates
+and one is kept; two indices of the same piece are shown together, the latest proposed as the one
+in force and the other kept as superseded. A file that cannot be read or classified is listed as
+such and counted, never dropped. A `.zip` is unpacked on the server with limits on size, file
+count and path (no path outside its folder), and nothing in it is executed.
+
+**Done when** (added to step 42's): on a fabricated set of about fifteen pieces dropped as one
+`.zip`, every file appears on the confirmation screen with a proposed kind, the rules alone
+classify the files whose name or title block states their kind (test), a duplicate and two
+indices of one drawing are shown as such (test), an unreadable file and a file of unknown kind
+are listed and counted (test), nothing is in the baseline before confirmation (database test), and
+a `.zip` with a path escaping its folder or above the limits is refused (test); from the drop to
+the confirmed baseline takes at most three user actions for a set the rules fully classify (E2E).
+
 ### R8a — Source viewer (new, maintainer, 2026-12-04)
 
 Validating a value without seeing the document is hard (maintainer, 2026-12-04). One split view,
@@ -590,6 +617,24 @@ at most two to three minutes of the user's time, and the mapping is set once per
 reused for every later return of that project. The model's proposals run after the import, in
 the background, and are not counted in those minutes; the screen says how many are pending.
 
+Lifecycle of a deliverable (maintainer, 2026-12-04, see `docs/mockups/README.md`): each index
+(A, B, C...) of a register entry goes through drafting (design office), verification of
+calculation and principle (our checker), approval (our approver, not the checker; step 24 of
+v2), deposit on the project manager's GED, visa (project manager), and the sort of its remarks
+(us). The GED stays outside the tool: a person marks the index deposited, with its date, and the
+visa is imported (step 41). The holder of an index and its step are derived from these inserted
+rows, never typed, and every list of deliverables shows them. The sort at intake above is that
+last step: `rework` remarks are the accepted ones, sent to the design office for the next index
+(through R12 once the design office has its own access; until then a person records the next
+index), and `reply_only` remarks get a written reply in the project manager's sheet (R7). A visa
+without remarks ends the cycle of the entry.
+
+**Done when** (lifecycle): on a fabricated entry taken through indices A and B, each step's holder
+and the deposit date are read from the recorded rows and match the expected sequence design
+office, us, us, project manager, us, design office, us (test); an index cannot be marked deposited
+before its approval, nor approved by its checker (database test); every deliverable list shows
+the index, its holder and its step, and filters by holder (E2E, both languages).
+
 **Done when** (added to step 41's): on fixtures, every remark of an imported return is
 `reply_only`, `rework` or `to_sort`, a proposal never sets an action without a person's
 confirmation (database test), and the ranking places the document with the most open `rework`
@@ -612,7 +657,18 @@ step 24 of v2, within its scope), and nothing else. The contractor reviews those
 the client reviews the contractor's: remarks with threads, replies and review codes, reusing
 the remark chains of v1 in the other direction. **Done when** the journey deposit → remarks →
 reply → new revision passes, and the design office cannot deposit outside its entries (database
-test).
+test). The remarks of the project manager accepted at the sort of R10 (`rework`) are sent to the
+design office as one package on the entry, which opens its next index; the design office sees
+those remarks and their citations, never the `reply_only` ones nor our internal comments
+(database test).
+
+Declared hours (maintainer, 2026-12-04): when the design office deposits an index, it states the
+hours spent on it, for the design office as a company, never per employee. The figure is its own
+statement under a fixed price: an indicator, never proof, shown with its basis ("declared by the
+design office"), and only if the order of R13 makes it a clause (the design office may refuse it;
+then the field is not offered). No amount, ever (D3). **Done when**: a deposit records declared
+hours only when its order carries the clause (database test), and no screen or export shows an
+amount or an hourly rate (test).
 
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
@@ -682,11 +738,57 @@ accent and theme survive a new session of the same person and
 do not change another person's screens (E2E); no preset is within the palette validator's
 distance of the late-item orange or the smoke control red (test).
 
+### R37a — Remarks across indices (new, maintainer, 2026-12-04)
+
+Two questions the maintainer asks of each return, answered as candidates a person confirms,
+never as findings:
+- **A new remark on an unchanged passage.** Each remark of the project manager on index N is
+  matched with those of index N-1 (the chains of v1 already link a remark to its earlier
+  occurrence); a remark with no earlier occurrence is new. It is a candidate "new remark on a
+  passage not modified since the previous index" when the passage it points to did not change
+  between the two indices. The wording stays factual (no judgement of the project manager, banned
+  words respected); a person confirms or rejects each candidate, and only confirmed ones are
+  counted.
+- **A remark raised again after rework.** A remark accepted at the sort (`rework`, R10), sent to
+  the design office (R12) and raised again by the project manager on the next index is counted
+  as re-raised; re-raises are counted per remark, per design office and per theme (R37b).
+
+Reliability, stated on the screen: the location of a remark is reliable when the project manager
+annotates the PDF (page and area of the annotation) and only partial when the remark is a line of
+a sheet that names a page or a section in its text; a remark without a location is never a
+candidate. The comparison between indices is made on the text layer, page by page and paragraph
+by paragraph: reliable on notes and specifications with native text, unreliable after a
+re-layout (many false "modified"), and not done on drawings, which are listed as not compared.
+
+**Done when**: on fabricated indices A and B with planted remarks, a new remark on an unchanged
+paragraph is proposed, one on a modified paragraph is not, a remark without a location is never
+proposed (test); nothing is counted before a person confirms it (database test); a remark sent to
+the design office and raised again on index B is counted once as re-raised, per remark, design
+office and theme (test); no string of these screens holds a banned word (test).
+
+### R37b — Recurring remarks and the checklist before sending (new, maintainer, 2026-12-04)
+
+Remarks of the project manager that come back from one deliverable or project to the next are
+grouped by similarity (full text, and the vectors of R9 when hybrid search is on), within the
+projects the user may read; the tool proposes groups, a person confirms, names or splits each
+one, and only confirmed groups are counted. The screen shows the most frequent confirmed themes
+per work package and per project manager. A confirmed theme can become an item of an internal
+checklist that the checker of R10 ticks before an index is approved and deposited, so that the
+point is handled before the project manager raises it. The validated replies of R47 attach to
+the same themes when they land.
+
+**Done when**: on fabricated remarks of two projects, the planted similar remarks are proposed as
+one group and a dissimilar one is not (test); no group is counted before confirmation (database
+test); a theme turned into a checklist item appears at verification and its ticking is recorded
+with its author (test); a user sees no remark of a project they may not read (database test).
+
 ### R41 — Steering, with check coverage (50, extended)
 
 Step 50, plus per party and per work package: calculation notes received, items inventoried,
 items checked by the engine, items reviewed by a human, items pending. Counts only, each opening
-its list; never a percentage presented as a quality of the design office.
+its list; never a percentage presented as a quality of the design office. Where the design office
+declares hours (R12), their trend per index and per deliverable type is shown beside the number
+of indices and of remarks, labelled as declared, never as an amount.
 
 **Done when** (added to step 50's): per party and per work package, each of the five coverage
 counts equals the list it opens (test), and no coverage figure is shown as a ratio or a

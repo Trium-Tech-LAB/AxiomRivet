@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Anchor } from "./comments/types";
+import { latestPrecedence } from "./contract/precedence";
 import { requireUser } from "./supabase.server";
 import { browserUrl } from "./supabase-config";
 import { featureIndicative, validatedFeatures } from "./validation/features";
@@ -13,7 +14,7 @@ export const getReview = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [comments, fragments, specifications, validated] = await Promise.all([
+    const [comments, fragments, specifications, validated, precedence] = await Promise.all([
       supabase
         .from("comment")
         .select(
@@ -24,14 +25,15 @@ export const getReview = createServerFn({ method: "GET" })
         .order("ordinal"),
       supabase
         .from("fragment")
-        .select("id, document_id, section_path, article, page, text")
+        .select("id, document_id, section_path, article, page, sheet, row_number, text")
         .eq("project_id", data.projectId),
       supabase
         .from("document")
-        .select("id, file_name, storage_path")
+        .select("id, file_name, storage_path, piece_kind, piece_kind_label")
         .eq("project_id", data.projectId)
         .eq("type", "specification"),
       validatedFeatures(supabase),
+      latestPrecedence(supabase, data.projectId),
     ]);
     for (const result of [comments, fragments, specifications])
       if (result.error) throw new Error(result.error.message);
@@ -95,14 +97,19 @@ export const getReview = createServerFn({ method: "GET" })
         };
       }),
     );
-    const specificationNames = Object.fromEntries(
-      (specifications.data ?? []).map((d) => [d.id, d.file_name]),
-    ) as Record<string, string>;
+    // Every citation shows its piece: kind and file.
+    const pieces = Object.fromEntries(
+      (specifications.data ?? []).map((d) => [
+        d.id,
+        { fileName: d.file_name, kind: d.piece_kind, kindLabel: d.piece_kind_label },
+      ]),
+    );
     return {
       comments: rows,
       fragments: fragments.data ?? [],
       specificationUrls,
-      specificationNames,
+      pieces,
+      precedence,
     };
   });
 

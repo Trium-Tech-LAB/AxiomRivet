@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,8 @@ import {
   createWorkPackageFn,
   getContract,
   linkWorkPackageFn,
+  type PieceKind,
+  recordPrecedenceFn,
   setEffectiveDateFn,
   TRADES,
   type Trade,
@@ -101,6 +104,75 @@ function ContractPage() {
           </table>
         )}
       </section>
+      <Precedence projectId={project.id} contract={contract} onOutcome={setOutcome} />
+    </section>
+  );
+}
+
+/** The order of precedence between piece kinds, recorded by a person: a new row each time. */
+function Precedence({
+  projectId,
+  contract,
+  onOutcome,
+}: {
+  projectId: string;
+  contract: Contract;
+  onOutcome: (o: Outcome) => void;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const record = useServerFn(recordPrecedenceFn);
+  const current = contract.precedence ?? [];
+  const present = contract.pieces.flatMap((p) => (p.kind ? [p.kind as PieceKind] : []));
+  const initial = [...new Set([...current, ...present])] as PieceKind[];
+  const [order, setOrder] = useState(initial);
+  const changed = contract.precedence === null || order.join() !== current.join();
+  const up = (i: number) =>
+    setOrder(
+      order.map((k, j) => (j === i - 1 ? order[i] : j === i ? order[i - 1] : k) as PieceKind),
+    );
+  return (
+    <section aria-labelledby="precedence-title" className="flex flex-col gap-3">
+      <h2 id="precedence-title" className="text-lg font-semibold">
+        {t("contract.precedence")}
+      </h2>
+      {order.length === 0 || (!contract.canEdit && contract.precedence === null) ? (
+        <p className="text-sm text-muted-foreground">{t("contract.precedenceNone")}</p>
+      ) : (
+        <ol className="flex flex-col gap-1 text-sm">
+          {order.map((kind, i) => (
+            <li key={kind} className="flex items-center gap-2">
+              <span className="w-5 tabular-nums text-muted-foreground">{i + 1}</span>
+              {t(`pieceKinds.${kind}`)}
+              {contract.canEdit && i > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t("contract.moveUp", { kind: t(`pieceKinds.${kind}`) })}
+                  onClick={() => up(i)}
+                >
+                  <ArrowUp aria-hidden="true" />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {contract.canEdit && order.length > 0 && changed && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          onClick={async () => {
+            const done = await record({ data: { projectId, kinds: order } });
+            onOutcome(done);
+            if (done.ok) await router.invalidate();
+          }}
+        >
+          {t("contract.recordPrecedence")}
+        </Button>
+      )}
     </section>
   );
 }

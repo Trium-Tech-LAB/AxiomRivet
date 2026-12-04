@@ -50,6 +50,8 @@ with the maintainer's OK.
 | R35 | Change orders, baseline at a date | to do | |
 | R36 | Precedence, change-order side | to do | |
 | R37 | Remark follow-up | to do | |
+| R37a | Remarks across indices | to do | Added by the maintainer, 2026-12-04 |
+| R37b | Recurring remarks and checklist | to do | Added by the maintainer, 2026-12-04 |
 | R38 | Interface register | to do | |
 | R39 | Ranking criteria 2 and 3 | to do | |
 | R40 | Calibration of durations | to do | |

@@ -59,7 +59,7 @@ function rawCellText(cell: Cell): string | null {
 }
 
 /** The first non-empty row is the header row. */
-function headerRowOf(sheet: ExcelJS.Worksheet): number {
+export function headerRowOf(sheet: ExcelJS.Worksheet): number {
   for (let row = 1; row <= sheet.rowCount; row++) {
     if (sheet.getRow(row).hasValues) return row;
   }

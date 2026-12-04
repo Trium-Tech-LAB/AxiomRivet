@@ -204,6 +204,9 @@ export async function searchCandidates(
       article: row.article,
       page: row.page,
       text: row.text,
+      pieceKind: row.piece_kind,
+      sheet: row.sheet,
+      rowNumber: row.row_number,
     }));
   return { candidates, search: { mode, fallback } };
 }
