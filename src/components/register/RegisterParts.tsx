@@ -1001,7 +1001,7 @@ function ExchangeView({
   const reviewer = has(roles, "producer", "change_manager", "checker", "approver");
   return (
     <section aria-label={t("register.office.exchange")} className="flex flex-col gap-3 text-sm">
-      <h3 className="font-semibold">{t("register.office.exchange")}</h3>
+      {office && <h3 className="font-semibold">{t("register.office.exchange")}</h3>}
       {files.length > 0 && (
         <ul className="flex flex-col gap-1">
           {files.map((f) => (
