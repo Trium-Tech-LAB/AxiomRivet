@@ -948,6 +948,7 @@ export const fr: Messages = {
       deposit: "À déposer",
       visa: "Visa",
       sort: "Tri",
+      code: "Code à associer",
       done: "Cycle terminé",
     },
     statuses: { to_do: "À faire", in_progress: "En cours", validated: "Validé" },

@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { anonClient, type Db, digest } from "./helpers";
 
+/** Today in Paris: the latest date a deposit may state, and never before its approval. */
+export const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(
+  new Date(),
+);
+
 export type Account = { db: Db; userId: string; email: string };
 
 export async function account(): Promise<Account> {
@@ -123,7 +128,7 @@ export async function deposit(
   t: Awaited<ReturnType<typeof registerTeam>>,
   entryId: string,
   index: string,
-  on = "2025-11-02",
+  on = TODAY,
 ) {
   for (const [db, kind, extra] of [
     [t.owner.db, "drafted", { index }],

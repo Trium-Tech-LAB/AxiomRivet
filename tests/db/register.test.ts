@@ -8,6 +8,7 @@ import {
   newEntry,
   registerTeam,
   stateOf,
+  TODAY,
 } from "./register-setup";
 
 const PERMISSION_DENIED = "42501";
@@ -58,9 +59,9 @@ describe("lifecycle of a deliverable, index by index", () => {
     await look(); // approval: us
     await ok(event(t.approver.db, entryId, "approved"));
     await look(); // deposit: us
-    await ok(event(t.owner.db, entryId, "deposited", { on: "2025-11-02" }));
+    await ok(event(t.owner.db, entryId, "deposited", { on: TODAY }));
     const deposited = await look(); // visa: project manager
-    expect(deposited.deposited_on).toBe("2025-11-02");
+    expect(deposited.deposited_on).toBe(TODAY);
     const documentId = await importReturn(t.owner.db, t.projectId, code, "A", "VAO", [
       "Préciser le débit de la CTA 01.",
       "Reprendre la note de calcul des pertes de charge.",
@@ -106,24 +107,24 @@ describe("lifecycle of a deliverable, index by index", () => {
   it("ends the cycle on a visa without remarks", async () => {
     const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-010");
     await deposit(t, entryId, "A");
-    await importReturn(t.owner.db, t.projectId, "CVC-PLN-010", "A", "VSO", []);
+    await importReturn(t.owner.db, t.projectId, "CVC-PLN-010", "A", null, []);
     const s = await stateOf(t.owner.db, entryId);
     expect([s.step, s.holder]).toEqual(["done", null]);
   });
 
   it("refuses a deposit before approval, and an approval by the checker", async () => {
     const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-020");
-    expect((await event(t.owner.db, entryId, "deposited", { on: "2025-11-02" })).error?.code).toBe(
+    expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error?.code).toBe(
       WRONG_STEP,
     );
     expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
-    expect((await event(t.owner.db, entryId, "deposited", { on: "2025-11-02" })).error?.code).toBe(
+    expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error?.code).toBe(
       WRONG_STEP,
     );
     // Approval before verification is not the step.
     expect((await event(t.approver.db, entryId, "approved")).error?.code).toBe(WRONG_STEP);
     expect((await event(t.checker.db, entryId, "verified")).error).toBeNull();
-    expect((await event(t.owner.db, entryId, "deposited", { on: "2025-11-02" })).error?.code).toBe(
+    expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error?.code).toBe(
       WRONG_STEP,
     );
 
@@ -143,9 +144,9 @@ describe("lifecycle of a deliverable, index by index", () => {
     expect(
       (await event(t.owner.db, entryId, "deposited", { on: "2999-01-01" })).error,
     ).not.toBeNull();
-    expect((await event(t.owner.db, entryId, "deposited", { on: "2025-11-02" })).error).toBeNull();
+    expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error).toBeNull();
     // Deposited twice: no.
-    expect((await event(t.owner.db, entryId, "deposited", { on: "2025-11-03" })).error?.code).toBe(
+    expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error?.code).toBe(
       WRONG_STEP,
     );
     // The deposit joined the revision chain of the code.

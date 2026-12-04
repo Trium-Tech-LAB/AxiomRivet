@@ -67,6 +67,14 @@ export async function saveMapping(
     const column = used.mapping[field];
     if (column) columns[field] = { column, header: headers.get(column) ?? "" };
   }
+  // A column without header, or two fields on one column, is not a layout a later file can match:
+  // the import stands, the next return goes through the mapping screen again.
+  const mapped = Object.values(columns);
+  if (
+    mapped.some((c) => !c.header.trim()) ||
+    new Set(mapped.map((c) => c.column)).size < mapped.length
+  )
+    return;
   const latest = await supabase
     .from("review_sheet_mapping")
     .select("sheet, columns, code_cell")
