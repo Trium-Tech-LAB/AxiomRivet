@@ -59,7 +59,7 @@ describe("values as written", () => {
   });
 });
 
-type ResultRow = Database["public"]["Views"]["current_check_result"]["Row"];
+type ResultRow = Database["public"]["Views"]["displayed_check_result"]["Row"];
 
 /** A result as rule version 1 stored it: no tolerance in the snapshot, none in the output. */
 const VERSION_1: ResultRow = {
@@ -98,12 +98,21 @@ const VERSION_1: ResultRow = {
   value_decimal: "2.778",
   value_den: "9",
   value_num: "25",
+  displayed_state: "satisfied",
+  indicative: true,
+  validation_status: "not_validated",
+  displayed_computed_state: null,
+  computed_indicative: null,
+  is_current: true,
 };
 
 describe("a result of rule version 1", () => {
   it("shows the same result as before, with a tolerance of zero and no effective bound", () => {
     expect(resultView(VERSION_1)).toEqual({
+      id: VERSION_1.id,
       state: "satisfied",
+      indicative: true,
+      validationStatus: "not_validated",
       reason: null,
       assurance: "formal_proof",
       valueNum: "25",

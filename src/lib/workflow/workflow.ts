@@ -41,22 +41,29 @@ export const getWorkflow = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase, user } = await requireUser();
-    const [roles, members, revisions, stages, deliverables, derogations] = await Promise.all([
-      supabase.rpc("my_roles", { p_project_id: data.projectId }),
-      supabase.rpc("project_members", { p_project_id: data.projectId }),
-      supabase
-        .from("revision")
-        .select("id, deliverable_id, label, content, content_digest, submitted_by, created_at")
-        .eq("project_id", data.projectId)
-        .order("seq"),
-      supabase.from("revision_stage").select("*").eq("project_id", data.projectId),
-      supabase.from("deliverable").select("id").eq("project_id", data.projectId),
-      supabase
-        .from("derogation")
-        .select("revision_id, check_id, reason, author_id")
-        .eq("project_id", data.projectId),
-    ]);
-    for (const r of [roles, members, revisions, stages, deliverables, derogations])
+    const [roles, members, revisions, stages, deliverables, derogations, shown] = await Promise.all(
+      [
+        supabase.rpc("my_roles", { p_project_id: data.projectId }),
+        supabase.rpc("project_members", { p_project_id: data.projectId }),
+        supabase
+          .from("revision")
+          .select("id, deliverable_id, label, content, content_digest, submitted_by, created_at")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        supabase.from("revision_stage").select("*").eq("project_id", data.projectId),
+        supabase.from("deliverable").select("id").eq("project_id", data.projectId),
+        supabase
+          .from("derogation")
+          .select("revision_id, check_id, reason, author_id")
+          .eq("project_id", data.projectId),
+        // Results as displayed (fire safety masking, rule status): the frozen content keeps ids.
+        supabase
+          .from("displayed_check_result")
+          .select("id, displayed_state, displayed_computed_state, indicative, computed_indicative")
+          .eq("project_id", data.projectId),
+      ],
+    );
+    for (const r of [roles, members, revisions, stages, deliverables, derogations, shown])
       if (r.error) throw new Error(r.error.message);
     const digests = Object.fromEntries(
       await Promise.all(
@@ -66,6 +73,7 @@ export const getWorkflow = createServerFn({ method: "GET" })
         }),
       ),
     );
+    const shownOf = new Map((shown.data ?? []).map((d) => [d.id as string, d]));
     return {
       userId: user.id,
       roles: (roles.data ?? []) as ProjectRole[],
@@ -88,19 +96,25 @@ export const getWorkflow = createServerFn({ method: "GET" })
               assurance: "calculation" | "formal_proof" | null;
               computed_state?: string | null;
               computed_assurance?: "calculation" | "formal_proof" | null;
+              result_id: string | null;
             }[]
-          ).map((c) => ({
-            checkId: c.check_id,
-            object: c.object,
-            state: c.state,
-            assurance: c.assurance,
-            computedState: c.computed_state ?? null,
-            computedAssurance: c.computed_assurance ?? null,
-            derogation:
-              (derogations.data ?? []).find(
-                (d) => d.revision_id === r.id && d.check_id === c.check_id,
-              )?.reason ?? null,
-          })),
+          ).map((c) => {
+            const d = c.result_id ? shownOf.get(c.result_id) : undefined;
+            return {
+              checkId: c.check_id,
+              object: c.object,
+              state: d?.displayed_state ?? null,
+              assurance: c.assurance,
+              indicative: d?.indicative ?? false,
+              computedState: d?.displayed_computed_state ?? null,
+              computedAssurance: c.computed_assurance ?? null,
+              computedIndicative: d?.computed_indicative ?? false,
+              derogation:
+                (derogations.data ?? []).find(
+                  (d) => d.revision_id === r.id && d.check_id === c.check_id,
+                )?.reason ?? null,
+            };
+          }),
         };
       }),
     };

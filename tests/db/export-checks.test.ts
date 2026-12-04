@@ -9,7 +9,7 @@ import { newUser, serviceClient } from "./helpers";
 
 describe("the sheet of checks in the export", () => {
   it.each(["en", "fr"] as const)(
-    "has one row per check, no summary row and no banned verdict word (%s)",
+    "has one row per check, the rule's status by its assurance, no summary row and no banned verdict word (%s)",
     async (locale) => {
       const { db, userId } = await newUser();
       const s = await projectWithAirVelocity(db);
@@ -33,6 +33,10 @@ describe("the sheet of checks in the export", () => {
         translate(locale, "checks.states.satisfied"),
         translate(locale, "checks.states.violated"),
       ]);
+      // Next to the assurance, the rule's status: no rule version is validated here.
+      expect(rows[0]?.[12]).toBe(translate(locale, "export.checkHeaders.validation"));
+      for (const row of rows.slice(1))
+        expect(row[12]).toBe(translate(locale, "validation.ruleIndicative"));
       for (const row of rows)
         for (const cell of row) expect(findBannedWords(cell), cell).toEqual([]);
     },

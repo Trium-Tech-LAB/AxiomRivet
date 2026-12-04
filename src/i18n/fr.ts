@@ -331,6 +331,7 @@ export const fr: Messages = {
       assurance: "Assurance",
       date: "Lancée le",
       tolerance: "Tolérance",
+      validation: "Statut de validation de la règle",
     },
     button: "Exporter la feuille de réponses",
     sheetName: "Feuille de réponses",
@@ -345,6 +346,7 @@ export const fr: Messages = {
       contractStatus: "Statut contractuel",
       reply: "Réponse proposée",
       status: "Statut de validation",
+      model: "Proposition du modèle",
     },
     status: {
       validated: "Validée",
@@ -464,6 +466,8 @@ export const fr: Messages = {
       not_checked: "Non vérifiée",
       not_applicable: "Sans objet",
       to_revalidate: "À revalider",
+      not_shown_fire_safety: "Non affiché : règle de sécurité incendie non validée",
+      possible_gap: "Écart possible, règle non validée",
     },
     assurance: { label: "Assurance", calculation: "Calcul", formal_proof: "Preuve formelle" },
     computation: "Calcul",
@@ -534,6 +538,85 @@ export const fr: Messages = {
       forbidden: "Vous n'avez pas le droit de décider des exigences de ce projet.",
       superseded:
         "Cette exigence a changé entre-temps. Rechargez la page et décidez sur sa version actuelle.",
+    },
+  },
+  validation: {
+    ruleIndicative: "Règle non validée : résultat indicatif",
+    featureIndicative: "Non validé : résultat indicatif",
+    ruleValidated: "Règle validée",
+    fireSafety:
+      "L'outil compare les valeurs qu'une note indique avec des exigences validées par une personne, et liste les écarts possibles avec leurs sources. Il ne dit pas qu'une installation de désenfumage, de détection incendie ou de sprinklage est sûre ou suffisante ; l'absence de signalement ne signifie pas l'absence de problème. Il ne remplace ni le concepteur, ni le contrôleur technique, ni le coordonnateur SSI, ni la commission de sécurité, ni l'avis d'un assureur ou d'un certificateur, ni les essais de réception sur site. Il ne vérifie aucun procès-verbal de résistance au feu et ne modélise ni le feu ni les fumées.",
+  },
+  feedback: {
+    button: "Signaler un problème",
+    title: "Signaler un problème sur ce résultat",
+    category: "Quel est le problème ?",
+    categories: { wrong: "Faux", missed: "Manqué", unclear: "Pas clair" },
+    comment: "Commentaire (facultatif)",
+    commentHint:
+      "Reste dans ce déploiement. Un commentaire n'en sort qu'après la relecture d'un administrateur.",
+    send: "Envoyer",
+    cancel: "Annuler",
+    sent: "Merci : votre signalement est enregistré.",
+    failed: "Le signalement n'a pas pu être enregistré.",
+  },
+  bug: {
+    button: "Signaler un bogue",
+    title: "Signaler un bogue sur cet écran",
+    action: "Que faisiez-vous ?",
+    comment: "Que s'est-il passé ?",
+    send: "Envoyer",
+    cancel: "Annuler",
+    sent: "Merci : le signalement de bogue est enregistré.",
+    failed: "Le signalement de bogue n'a pas pu être enregistré.",
+  },
+  feedbackAdmin: {
+    open: "Retours",
+    title: "Retours et signalements de bogues",
+    intro:
+      "Les signalements restent dans la base de ce déploiement. Ils n'en sortent que sous forme de comptages et de catégories, et un commentaire seulement une fois marqué relu.",
+    forbidden: "Seuls les administrateurs du projet lisent ses retours.",
+    counts: "Comptages",
+    countLine: "{kind} \u00b7 {subject} \u00b7 {category} \u00b7 {triage} : {count}",
+    reports: "Signalements sur des résultats",
+    bugs: "Signalements de bogues",
+    empty: "Aucun signalement pour l'instant.",
+    kinds: {
+      check_result: "Résultat de vérification",
+      assessment: "Proposition d'analyse",
+      requirement_version: "Proposition d'exigence",
+    },
+    untriaged: "Non trié",
+    decision: "Tri",
+    decisions: { confirmed: "Confirmé", rejected: "Rejeté", duplicate: "Doublon" },
+    regressionTest: "Test de non-régression",
+    regressionHint:
+      "Chemin du test fabriqué issu du signalement confirmé, par exemple tests/unit/x.test.ts",
+    commentReviewed: "Commentaire relu : il peut sortir du déploiement",
+    reviewed: "Commentaire relu",
+    record: "Enregistrer le tri",
+    exportCounts: "Exporter les comptages",
+    exportComments: "Exporter les comptages et les commentaires relus",
+    exportFileStem: "retours",
+    screen: "Écran",
+    version: "Version {version}",
+    errors: {
+      invalid:
+        "Ce tri a été refusé. Un test de non-régression est un chemin sous tests/ finissant par .test.ts ou .spec.ts, pour un signalement confirmé seulement.",
+      forbidden: "Vous n'êtes pas autorisé à faire cela dans ce projet.",
+    },
+    limits: {
+      title: "Ce que les retours ne détectent pas",
+      silentMisses:
+        "Les oublis silencieux : un écart que personne n'a vu n'est signalé par personne. Les retours mesurent bien mieux les fausses alertes que les oublis.",
+      automationBias:
+        "Le biais d'automatisation : un résultat indicatif oriente quand même, et un résultat que personne n'a signalé n'est pas un résultat juste.",
+      unevenReporting:
+        "Des signalements inégaux : peu de personnes signalent, et elles ne forment pas un échantillon.",
+      noSilence:
+        "Pas de validation par le silence : l'absence de plainte ne valide jamais une règle.",
+      fireSafety:
+        "Sécurité incendie : aucun volume de retours ne permet à l'outil de promettre quoi que ce soit sur un système de sécurité des personnes.",
     },
   },
 };

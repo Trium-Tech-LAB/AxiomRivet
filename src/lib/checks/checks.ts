@@ -32,7 +32,11 @@ export const listChecks = createServerFn({ method: "GET" })
         .not("deliverable_id", "is", null)
         .order("created_at"),
       supabase.from("current_check_input").select("*").eq("project_id", data.projectId),
-      supabase.from("current_check_result").select("*").eq("project_id", data.projectId),
+      supabase
+        .from("displayed_check_result")
+        .select("*")
+        .eq("project_id", data.projectId)
+        .eq("is_current", true),
       supabase.from("requirement_decision").select("*").eq("project_id", data.projectId),
       supabase
         .from("fragment")

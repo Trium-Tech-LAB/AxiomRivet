@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Anchor } from "./comments/types";
 import { requireUser } from "./supabase.server";
+import { featureIndicative, validatedFeatures } from "./validation/features";
 
 const STATUS_FILTERS = ["all", "toReview", "validated", "rejected", "undetermined"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -11,11 +12,11 @@ export const getReview = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [comments, fragments, specifications] = await Promise.all([
+    const [comments, fragments, specifications, validated] = await Promise.all([
       supabase
         .from("comment")
         .select(
-          "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, status, created_at, citation(ordinal, fragment_id, passage))",
+          "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, prompt_version, status, created_at, citation(ordinal, fragment_id, passage))",
         )
         .eq("project_id", data.projectId)
         .order("document_id")
@@ -29,6 +30,7 @@ export const getReview = createServerFn({ method: "GET" })
         .select("id, file_name, storage_path")
         .eq("project_id", data.projectId)
         .eq("type", "specification"),
+      validatedFeatures(supabase),
     ]);
     for (const result of [comments, fragments, specifications])
       if (result.error) throw new Error(result.error.message);
@@ -82,6 +84,10 @@ export const getReview = createServerFn({ method: "GET" })
               : null,
           assessment: assessment && {
             ...assessment,
+            // A model proposal of a feature version not validated (the human rows are decisions).
+            indicative:
+              assessment.origin === "llm" &&
+              featureIndicative(validated, "assessment", assessment.prompt_version),
             citation: [...assessment.citation].sort((a, b) => a.ordinal - b.ordinal),
           },
         };

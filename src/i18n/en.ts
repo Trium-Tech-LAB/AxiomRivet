@@ -329,6 +329,7 @@ export const en = {
       assurance: "Assurance",
       date: "Run on",
       tolerance: "Tolerance",
+      validation: "Rule validation status",
     },
     button: "Export the response sheet",
     sheetName: "Response sheet",
@@ -343,6 +344,7 @@ export const en = {
       contractStatus: "Contract status",
       reply: "Proposed reply",
       status: "Validation status",
+      model: "Model proposal",
     },
     status: {
       validated: "Validated",
@@ -459,6 +461,8 @@ export const en = {
       not_checked: "Not checked",
       not_applicable: "Not applicable",
       to_revalidate: "To revalidate",
+      not_shown_fire_safety: "Not shown: fire safety rule not validated",
+      possible_gap: "Possible gap, rule not validated",
     },
     assurance: { label: "Assurance", calculation: "Calculation", formal_proof: "Formal proof" },
     computation: "Computation",
@@ -528,6 +532,83 @@ export const en = {
       forbidden: "You are not allowed to decide on requirements in this project.",
       superseded:
         "This requirement changed in the meantime. Reload the page and decide on its current version.",
+    },
+  },
+  validation: {
+    ruleIndicative: "Rule not validated: indicative result",
+    featureIndicative: "Not validated: indicative result",
+    ruleValidated: "Rule validated",
+    fireSafety:
+      "The tool compares the values a note states with requirements a person validated, and lists possible gaps with their sources. It does not say that a smoke control, fire detection or sprinkler installation is safe or sufficient; a missing flag does not mean there is no problem. It replaces neither the designer, the technical inspector, the fire safety system coordinator, the safety commission, an insurer's or certifier's approval, nor the acceptance tests on site. It verifies no fire-resistance test report and models no fire or smoke behaviour.",
+  },
+  feedback: {
+    button: "Report a problem",
+    title: "Report a problem with this result",
+    category: "What is the problem?",
+    categories: { wrong: "Wrong", missed: "Missed", unclear: "Unclear" },
+    comment: "Comment (optional)",
+    commentHint:
+      "Stays in this deployment. A comment leaves it only after an administrator has reviewed it.",
+    send: "Send",
+    cancel: "Cancel",
+    sent: "Thank you: your report is recorded.",
+    failed: "The report could not be recorded.",
+  },
+  bug: {
+    button: "Report a bug",
+    title: "Report a bug on this screen",
+    action: "What were you doing?",
+    comment: "What happened?",
+    send: "Send",
+    cancel: "Cancel",
+    sent: "Thank you: the bug report is recorded.",
+    failed: "The bug report could not be recorded.",
+  },
+  feedbackAdmin: {
+    open: "Feedback",
+    title: "Feedback and bug reports",
+    intro:
+      "Reports stay in this deployment's database. They leave it only as counts and categories, and a comment only once you have marked it reviewed.",
+    forbidden: "Only the project's administrators read its feedback.",
+    counts: "Counts",
+    countLine: "{kind} \u00b7 {subject} \u00b7 {category} \u00b7 {triage}: {count}",
+    reports: "Reports on results",
+    bugs: "Bug reports",
+    empty: "No report yet.",
+    kinds: {
+      check_result: "Check result",
+      assessment: "Assessment proposal",
+      requirement_version: "Requirement proposal",
+    },
+    untriaged: "Not triaged",
+    decision: "Triage",
+    decisions: { confirmed: "Confirmed", rejected: "Rejected", duplicate: "Duplicate" },
+    regressionTest: "Regression test",
+    regressionHint:
+      "Path of the fabricated test the confirmed report became, such as tests/unit/x.test.ts",
+    commentReviewed: "Comment reviewed: it may leave the deployment",
+    reviewed: "Comment reviewed",
+    record: "Record the triage",
+    exportCounts: "Export counts",
+    exportComments: "Export counts and reviewed comments",
+    exportFileStem: "feedback",
+    screen: "Screen",
+    version: "Version {version}",
+    errors: {
+      invalid:
+        "This triage was refused. A regression test is a path under tests/ ending in .test.ts or .spec.ts, for a confirmed report only.",
+      forbidden: "You are not allowed to do this in this project.",
+    },
+    limits: {
+      title: "What feedback cannot catch",
+      silentMisses:
+        "Silent misses: a gap nobody saw is reported by nobody. Feedback measures false alarms far better than misses.",
+      automationBias:
+        "Automation bias: an indicative result still steers people, and a result nobody reported is not a correct result.",
+      unevenReporting: "Uneven reporting: few people report, and those who do are not a sample.",
+      noSilence: "No validation by silence: no complaint never makes a rule validated.",
+      fireSafety:
+        "Fire safety: no amount of feedback lets the tool promise anything about a life-safety system.",
     },
   },
 };
