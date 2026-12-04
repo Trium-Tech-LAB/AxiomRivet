@@ -1,6 +1,6 @@
 # Development plan v3 — contract baseline and project steering (outline, proposed)
 
-**Status: proposed, not approved.** The maintainer has settled decisions D1 to D6 below (D7 is half settled); the
+**Status: proposed, not approved.** The maintainer has settled decisions D1 to D7 below; the
 plan as a whole still awaits approval. Build nothing from it until the maintainer approves it and
 `CLAUDE.md` names v3; until then the exclusion list of `CLAUDE.md` applies as it stands. The
 requirements are in the v3 section of [PRD.md](PRD.md).
@@ -49,15 +49,14 @@ per work package, alerts, interfaces between work packages).
   source.
 - **D6 — First indicator: documents to do, in progress, validated.** The document register comes
   right after the schema (step 41) and its counts are the first figures of the steering view.
-- **D7 — Documents to do are ranked, so the most important are planned first** (maintainer,
-  2026-12-04). The criteria below are a proposal; their order is the maintainer's choice, asked
-  on 2026-12-04 and pending. Until the maintainer answers, step 41 uses the default order.
+- **D7 — Documents to do are ranked, so the most important are planned first; what blocks
+  other work packages or documents comes first** (maintainer, 2026-12-04). The order:
   1. Pinned by a human, in the order the human set (always first, with the person and reason).
-  2. Latest submission date: the date the document is needed by (on site, by another work
+  2. Documents waiting on it: the number of documents of the register and interface items whose
+     recorded prerequisite it is, most first.
+  3. Latest submission date: the date the document is needed by (on site, by another work
      package, by the schedule) minus the client's review delay and a resubmission margin, both
      entered per project. Already past first, then the nearest.
-  3. Documents waiting on it: the number of documents of the register and interface items whose
-     recorded prerequisite it is, most first.
   4. Rework: open remarks on its latest returned revision, most first.
   5. Planned date, then code, so that the order is total and stable.
 
@@ -129,12 +128,13 @@ the tool's judgement, and stays a separate axis from the internal workflow of st
 shown beside it. A human may record a status for an entry with a reason (a document validated in
 a meeting); it is an inserted row and wins over the derived status, which stays shown.
 Ranking (decision D7): the documents not `validated` are listed in a deterministic order, with
-the criterion and the value that placed each one: pinned by a human first, then latest submission
-date (needed-by date minus the project's client review delay and resubmission margin), then the
-number of documents and interface items that record it as a prerequisite, then open remarks on
-its latest revision, then planned date and code. An entry gains an optional needed-by date with
+the criterion and the value that placed each one: pinned by a human first, then the number of
+documents and interface items that record it as a prerequisite, then latest submission date
+(needed-by date minus the project's client review delay and resubmission margin), then open
+remarks on its latest revision, then planned date and code. An entry gains an optional needed-by date with
 its source, and prerequisites (another entry, entered or imported by a human, a cycle refused).
-The order of criteria 2 to 4 is a project setting, the default as above. No score, no weight:
+This order is fixed (decision D7). A late document that nothing waits on still raises the
+`late` alert of step 46. No score, no weight:
 the model never ranks.
 Screen: per work package, the counts to do, in progress, validated and late, each opening its
 list; the ranked list of documents to do, the reason shown on each row. Export: one sheet of the
@@ -297,7 +297,6 @@ handled.
 
 ## Human inputs owed for v3
 
-- The order of the ranking criteria (decision D7).
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
   the exclusion of bitemporal history narrowed to everything but the contract baseline.
 - A real project's document list, review codes, change orders and interface practice, described
