@@ -11,6 +11,10 @@ body {
 }
 
 @theme inline {
+  --color-link: var(--link);
+  --color-selected: var(--selected);
+  --color-late: var(--late);
+  --color-late-soft: var(--late-soft);
   --font-heading: var(--font-sans);
   --font-sans: "Geist Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -134,20 +138,40 @@ body {
   }
 }
 
-/* AxiomRivet palette: slate ink on cool drawing paper, galvanized steel for actions. */
+/* AxiomRivet brand: night-blue ink on slate white, sky-blue fills with night-blue text. Sky blue is
+   never a text colour: links and focus use the darker #0369a1. */
 :root {
-  --background: #f7f8f6;
-  --foreground: #1d2329;
+  --background: #f1f5f9;
+  --foreground: #111827;
   --card: #ffffff;
-  --card-foreground: #1d2329;
-  --muted: #eceff0;
-  --muted-foreground: #56626c;
-  --border: #c9cfd4;
-  --input: #c9cfd4;
-  --primary: #4a6274;
-  --primary-foreground: #ffffff;
-  --ring: #4a6274;
-  --selected: #e2e8ec;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #f1f5f9;
+  --accent-foreground: #111827;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #111827;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --primary: #38bdf8;
+  --primary-foreground: #111827;
+  --ring: #0369a1;
+  --link: #0369a1;
+  --selected: #e0f2fe;
+  --late: #a8430a;
+  --late-soft: #fdf0e4;
+  /* Parties: fixed colours, always with an icon and a label; they never follow an accent. */
+  --party-us: #0284c7;
+  --party-us-soft: #e0f2fe;
+  --party-us-text: #075985;
+  --party-design-office: #7c3aed;
+  --party-design-office-soft: #ede9fe;
+  --party-design-office-text: #5b21b6;
+  --party-project-manager: #be185d;
+  --party-project-manager-soft: #fce7f3;
+  --party-project-manager-text: #9d174d;
   /* The cited passage, value or cell: a translucent fill with an outline, readable on any page. */
   --highlight: rgb(255 200 40 / 0.45);
   --highlight-line: #e0a400;
@@ -156,6 +180,19 @@ body {
   --status-undetermined: #8a5a12;
   --status-validated: #2f6b4f;
   --status-rejected: #8c2f39;
+}
+
+.dark {
+  --link: #38bdf8;
+  --party-us: #0ea5e9;
+  --party-us-soft: #0f2a3d;
+  --party-us-text: #7dd3fc;
+  --party-design-office: #8b5cf6;
+  --party-design-office-soft: #2e1f4d;
+  --party-design-office-text: #c4b5fd;
+  --party-project-manager: #ec4899;
+  --party-project-manager-soft: #3b1427;
+  --party-project-manager-text: #f9a8d4;
 }
 
 .status-undetermined {
