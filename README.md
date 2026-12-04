@@ -59,6 +59,29 @@ revision ([docs/PLAN-v2.md](docs/PLAN-v2.md), steps 20 to 27):
 
 What this demonstrates and what it does not: [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
 
+### Hybrid search with Qdrant (optional)
+
+Candidates are found by Postgres full-text search. Step 28 adds an optional second index: Qdrant,
+fed with vectors computed on this machine by a pinned multilingual model
+(`Xenova/multilingual-e5-small`, run by ONNX Runtime on the CPU; no fragment text leaves the
+machine). With `SEARCH_MODE=hybrid`, full-text and vector hits are merged by reciprocal rank
+fusion under the same cap of 8 candidates. Qdrant is never a security boundary: it returns
+fragment ids only, and each one is read back from Postgres under row-level security. The index is
+derived and can be dropped at any time; while it is down or misses fragments of a project, the
+search falls back to full text and the review screen says so.
+
+```bash
+pnpm search:setup     # Qdrant release and model files, checked against src/lib/search/pins.json
+pnpm search:qdrant    # runs Qdrant in the foreground on 127.0.0.1:6333, telemetry off
+pnpm search:reindex   # rebuilds the index from every fragment in Postgres
+pnpm search:status    # pinned and running versions, model digest, points against fragments
+```
+
+`pnpm search:setup` downloads from GitHub (Qdrant) and Hugging Face (model); afterwards nothing is
+downloaded at run time. `pnpm test` needs Qdrant running (`pnpm search:qdrant`). Whether hybrid
+is the default is decided by the measure recorded in
+[docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
+
 ### LLM provider
 
 The assessment makes one bounded call per comment to Claude, through `src/lib/llm.ts`. Put the

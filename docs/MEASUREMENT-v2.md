@@ -113,6 +113,43 @@ both hold for the service role, which cannot bypass triggers. The maintainer cho
 reading: no role updates an audit row; a rewrite needs the database owner to disable the
 trigger, and the chain detects it.
 
+## Step 28 — hybrid search with Qdrant
+
+Built: a derived Qdrant index (pinned 1.20.3, native binary, bound to 127.0.0.1, telemetry off),
+fed by `Xenova/multilingual-e5-small` run on this machine and pinned by revision and file digests
+(`src/lib/search/pins.json`); reciprocal rank fusion (k 60) of 8 full-text and 8 vector hits under
+the unchanged cap of 8; every vector hit read back from Postgres under row-level security; a
+fallback to full text, reported on the review screen, when Qdrant is down, the model is missing,
+or the index misses fragments of the project; `pnpm search:reindex` rebuilds the index from
+Postgres. `SEARCH_MODE` selects the search; the default is `full_text` until the measure below.
+
+### Method (expert review)
+
+The `expert` subagent designed the comparison before any run (`pnpm measure <project>
+--search-compare`, described in `evals/README.md`):
+
+- Metric: in-scope comments with a candidate on the pinned page, both arms on the same comments,
+  every in-scope comment (the census, 201 on the contract project at step 10; the 39 of the
+  sample could never show a significant gain: 4 misses at most to recover, p = 0.0625).
+- Paired cells b (full text only) and c (hybrid only), exact one-sided McNemar test; hybrid
+  passes a project at p <= 0.025 and only if c > b once the annotated document with the most
+  hybrid-only hits is set aside (a third of the remarks come from one document). "Beyond its
+  interval" is read as the paired difference excluding 0; the literal reading, hybrid above the
+  baseline's Wilson bound, ignores the pairing and is not a valid test.
+- Hybrid becomes the default only if at least one project passes and no project has b > c. The
+  drawings project has no pairable specification: its proxy is undefined and it contributes no
+  evidence; overlap figures are printed for it, labelled as not evidence of quality.
+- Frozen before the first real run: RRF k, depths, prefixes, model digest. No tuning on the real
+  corpus.
+- Bias stated in advance: the query holds the pinned text, which comes from the target page, so
+  lexical search plays at home; a null result means no gain on this proxy.
+- The query is now the assessment's own (stored drawing words included), so the full-text arm
+  can differ from the 171 / 201 of step 10; it is its own baseline within the run.
+
+### Result
+
+Not measured yet: the real corpus is on the maintainer's machine only.
+
 ## What is not measured on real documents
 
 - No real specification, review sheet or drawing went through steps 20 to 27: the requirement
