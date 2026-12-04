@@ -1,0 +1,327 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import ExcelJS from "exceljs";
+import { z } from "zod";
+import { type Locale, translate } from "../../i18n";
+import {
+  AlreadyInChainError,
+  type CommentImportResult,
+  type CommentSource,
+  importCommentFile,
+} from "../comments/import.server";
+import { readCodeCell } from "../comments/mapping.server";
+import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
+import type { Database } from "../database.types";
+import { ImportError } from "../import-error";
+import { cleanText } from "../text";
+import {
+  type Holder,
+  isLate,
+  list,
+  type RegisterRow,
+  type Status,
+  type StatusReason,
+  type Step,
+  statusOf,
+} from "./rank";
+
+type Client = SupabaseClient<Database>;
+type StateRow = Database["public"]["Views"]["register_entry_state"]["Row"];
+
+const toRow = (s: StateRow): RegisterRow => ({
+  entryId: s.entry_id ?? "",
+  code: s.code ?? "",
+  title: s.title ?? "",
+  kind: s.kind ?? "other",
+  workPackageId: s.work_package_id,
+  plannedOn: s.planned_on,
+  plannedSource: s.planned_source,
+  index: s.index_label,
+  step: (s.step ?? "drafting") as Step,
+  holder: s.holder as Holder | null,
+  nextIndex: s.next_index ?? false,
+  depositedOn: s.deposited_on,
+  toSort: s.to_sort ?? 0,
+  derivedStatus: (s.derived_status ?? "to_do") as Status,
+  derivedReason: (s.derived_reason ?? "no_submission") as StatusReason,
+  latestCode: s.latest_code,
+  recordedStatus: s.recorded_status,
+  recordedReason: s.recorded_reason,
+  pinnedPosition: s.pinned_position,
+  pinReason: s.pin_reason,
+  openRework: s.open_rework ?? 0,
+});
+
+export async function readRegister(supabase: Client, projectId: string) {
+  const result = await supabase
+    .from("register_entry_state")
+    .select("*")
+    .eq("project_id", projectId)
+    .order("code");
+  if (result.error) throw new Error(result.error.message);
+  return result.data.map(toRow);
+}
+
+/** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
+export async function readEntry(supabase: Client, entryId: string) {
+  const state = await supabase
+    .from("register_entry_state")
+    .select("*")
+    .eq("entry_id", entryId)
+    .maybeSingle();
+  if (state.error) throw new Error(state.error.message);
+  if (!state.data) return null;
+  const documentId = state.data.return_document_id;
+  const [events, remarks, sorts] = await Promise.all([
+    supabase
+      .from("register_index_event")
+      .select("id, index_label, kind, occurred_on, reason, created_at")
+      .eq("entry_id", entryId)
+      .order("seq"),
+    documentId
+      ? supabase
+          .from("comment")
+          .select("id, ordinal, original_text")
+          .eq("document_id", documentId)
+          .order("ordinal")
+      : null,
+    documentId
+      ? supabase
+          .from("remark_sort_state")
+          .select("comment_id, action, proposed_action")
+          .eq("document_id", documentId)
+      : null,
+  ]);
+  for (const r of [events, remarks, sorts]) if (r?.error) throw new Error(r.error.message);
+  const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
+  return {
+    row: toRow(state.data),
+    events: events.data ?? [],
+    remarks: (remarks?.data ?? []).map((r) => ({
+      id: r.id,
+      text: r.original_text,
+      action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
+      proposed: sortOf.get(r.id)?.proposed_action ?? null,
+    })),
+  };
+}
+
+export type IndexReturnResult = CommentImportResult | { ok: false; error: "notAwaitingReturn" };
+
+/**
+ * The project manager's return of the index awaiting its visa: imported as remarks and attached
+ * to that index's revision in one transaction. The review code is typed, or read from the cell
+ * the saved mapping names.
+ */
+export async function importIndexReturn(
+  supabase: Client,
+  projectId: string,
+  entryId: string,
+  file: { name: string; type: string; bytes: Uint8Array },
+  source: CommentSource,
+  typedCode: string | null,
+  returnedOn: string | null,
+): Promise<IndexReturnResult> {
+  const state = await supabase
+    .from("register_entry_state")
+    .select("code, index_label, step")
+    .eq("entry_id", entryId)
+    .eq("project_id", projectId)
+    .maybeSingle();
+  if (state.error) throw new Error(state.error.message);
+  if (state.data?.step !== "visa" || !state.data.index_label || !state.data.code)
+    return { ok: false, error: "notAwaitingReturn" };
+  if (source.type === "bcf") return { ok: false, error: "unsupportedFormat" };
+  let reviewCode = typedCode;
+  try {
+    reviewCode ??=
+      source.type === "review_sheet"
+        ? await readCodeCell(file.bytes, source.sheet, source.codeCell ?? null)
+        : null;
+  } catch (error) {
+    if (error instanceof ImportError) return { ok: false, error: error.code };
+    throw error;
+  }
+  const chain = {
+    documentCode: state.data.code,
+    revision: state.data.index_label,
+    reviewCode: reviewCode ? cleanText(reviewCode).trim().slice(0, 50) || null : null,
+    returnedOn,
+  };
+  let imported: CommentImportResult;
+  try {
+    imported = await importCommentFile(supabase, projectId, file, source, chain);
+  } catch (error) {
+    if (error instanceof AlreadyInChainError) return { ok: false, error: "notAwaitingReturn" };
+    throw error;
+  }
+  // A file imported earlier outside the register is attached as it is: nothing is duplicated.
+  if (imported.ok && imported.duplicate) {
+    const attached = await supabase.rpc("attach_review_return", {
+      p_document_id: imported.documentId,
+      p_document_code: chain.documentCode,
+      p_revision: chain.revision,
+      p_review_code: chain.reviewCode ?? undefined,
+      p_returned_on: chain.returnedOn ?? undefined,
+    });
+    if (attached.error) return { ok: false, error: "notAwaitingReturn" };
+  }
+  return imported;
+}
+
+// --- The imported list of documents (step 41): .xlsx, columns mapped by the user. ---
+
+export const listMappingSchema = z.object({
+  sheet: z.string().min(1).max(31),
+  code: z.string().regex(/^[A-Z]{1,3}$/),
+  title: z.string().regex(/^[A-Z]{1,3}$/),
+  workPackage: z
+    .string()
+    .regex(/^[A-Z]{1,3}$/)
+    .nullish(),
+  plannedOn: z
+    .string()
+    .regex(/^[A-Z]{1,3}$/)
+    .nullish(),
+  kind: z.enum(["drawing", "calculation_note", "datasheet", "method_statement", "other"]),
+});
+export type ListMapping = z.infer<typeof listMappingSchema>;
+
+export const LIST_SKIP_REASONS = [
+  "noCode",
+  "noTitle",
+  "duplicate",
+  "unknownWorkPackage",
+  "invalidDate",
+] as const;
+export type ListSkip = { row: number; reason: (typeof LIST_SKIP_REASONS)[number] };
+
+/** dd/mm/yyyy, yyyy-mm-dd or a date cell, as yyyy-mm-dd; null when it is not a date. */
+function isoDate(text: string) {
+  const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  const iso = fr ? `${fr[3]}-${fr[2]?.padStart(2, "0")}-${fr[1]?.padStart(2, "0")}` : text;
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(Date.parse(iso)) ? iso : null;
+}
+
+/**
+ * Every row after the header with a value is one source row: an entry, or a skipped row with its
+ * reason (counted reconciliation, as for remarks). Nothing is written before every row is read.
+ */
+export async function importRegisterList(
+  supabase: Client,
+  projectId: string,
+  bytes: Uint8Array,
+  mapping: ListMapping,
+) {
+  const sheet = (await loadWorkbook(bytes)).getWorksheet(mapping.sheet);
+  if (!sheet) throw new ImportError("unknownSheet");
+  const [existing, packages] = await Promise.all([
+    supabase.from("register_entry").select("code").eq("project_id", projectId),
+    supabase.from("work_package").select("id, code").eq("project_id", projectId),
+  ]);
+  if (existing.error) throw new Error(existing.error.message);
+  if (packages.error) throw new Error(packages.error.message);
+  const seen = new Set(existing.data.map((e) => e.code));
+  const packageOf = new Map(packages.data.map((p) => [p.code, p.id]));
+  const text = (column: string | null | undefined, row: number) =>
+    column ? cleanText(cellText(sheet.getCell(`${column}${row}`)) ?? "").trim() : "";
+
+  const entries = [];
+  const skipped: ListSkip[] = [];
+  let sourceRows = 0;
+  for (let row = headerRowOf(sheet) + 1; row <= sheet.rowCount; row++) {
+    if (!sheet.getRow(row).hasValues) continue;
+    sourceRows++;
+    const code = text(mapping.code, row).normalize("NFC").slice(0, 200);
+    const title = text(mapping.title, row).slice(0, 500);
+    const wp = text(mapping.workPackage, row);
+    const planned = text(mapping.plannedOn, row);
+    const plannedOn = planned ? isoDate(planned) : null;
+    const reason = !code
+      ? "noCode"
+      : !title
+        ? "noTitle"
+        : seen.has(code)
+          ? "duplicate"
+          : wp && !packageOf.has(wp)
+            ? "unknownWorkPackage"
+            : planned && !plannedOn
+              ? "invalidDate"
+              : null;
+    if (reason) {
+      skipped.push({ row, reason });
+      continue;
+    }
+    seen.add(code);
+    entries.push({
+      project_id: projectId,
+      code,
+      title,
+      kind: mapping.kind,
+      work_package_id: wp ? (packageOf.get(wp) ?? null) : null,
+      planned_on: plannedOn,
+      planned_source: plannedOn ? "imported" : null,
+    });
+  }
+  if (entries.length > 0) {
+    const inserted = await supabase.from("register_entry").insert(entries);
+    if (inserted.error) {
+      if (inserted.error.code === "42501")
+        return { ok: false as const, error: "forbidden" as const };
+      throw new Error(inserted.error.message);
+    }
+  }
+  return { ok: true as const, sourceRows, created: entries.length, skipped };
+}
+
+// --- Export: one sheet of the register, in ranked order. ---
+
+export async function exportRegister(
+  rows: RegisterRow[],
+  packages: Map<string, string>,
+  locale: Locale,
+  today: string,
+) {
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(t("register.export.sheet"));
+  sheet.addRow([
+    t("register.columns.rank"),
+    t("register.columns.code"),
+    t("register.columns.title"),
+    t("register.columns.workPackage"),
+    t("register.columns.index"),
+    t("register.columns.holder"),
+    t("register.columns.step"),
+    t("register.columns.due"),
+    t("register.columns.status"),
+    t("register.columns.reason"),
+    t("register.columns.late"),
+    t("register.columns.placedBy"),
+  ]).font = { bold: true };
+  for (const row of list(rows, {}, today)) {
+    const status = statusOf(row);
+    sheet.addRow([
+      row.rank ?? "",
+      row.code,
+      row.title,
+      row.workPackageId ? (packages.get(row.workPackageId) ?? "") : "",
+      row.index ?? "",
+      row.holder ? t(`register.holders.${row.holder}`) : "",
+      t(`register.steps.${row.step}`),
+      row.plannedOn ?? "",
+      t(`register.statuses.${status}`),
+      row.recordedStatus
+        ? t("register.recorded", { reason: row.recordedReason ?? "" })
+        : t(`register.reasons.${row.derivedReason}`, { code: row.latestCode ?? "" }),
+      isLate(row, today) ? t("register.late") : "",
+      row.placedBy
+        ? t(`register.criteria.c${row.placedBy.criterion}`, { value: row.placedBy.value })
+        : "",
+    ]);
+  }
+  sheet.columns.forEach((column, i) => {
+    column.width = [6, 18, 40, 10, 8, 14, 18, 12, 14, 30, 8, 30][i];
+  });
+  return new Uint8Array(await workbook.xlsx.writeBuffer());
+}

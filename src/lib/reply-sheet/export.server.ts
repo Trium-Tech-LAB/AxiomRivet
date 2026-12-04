@@ -101,7 +101,7 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
     supabase
       .from("comment")
       .select(
-        "anchor, current_assessment(status, proposed_reply, technical_merit, created_at, citation(ordinal, fragment(article, page)))",
+        "anchor, current_assessment(status, proposed_reply, technical_merit, contract_status, created_at, citation(ordinal, fragment(article, page)))",
       )
       .eq("document_id", documentId)
       .order("ordinal"),
@@ -171,6 +171,7 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
     const values: Record<(typeof fields)[number]["field"], string> = {
       reply,
       status: t(`assessment.technicalMerit.${assessment.technical_merit}`),
+      contractStatus: t(`assessment.contractStatus.${assessment.contract_status}`),
       reference: references.join("; "),
       date: date.format(new Date(assessment.created_at)),
       author: template.authorName ?? "",

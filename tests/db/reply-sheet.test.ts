@@ -143,6 +143,27 @@ describe("replies written into the project manager's sheet", () => {
     expect(await cellOf(french.bytes, "G3")).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
   });
 
+  it("writes the contract status in its own column, beside the technical merit", async () => {
+    const { db, projectId, documentId } = await setUp();
+    const { reply, status, reference } = TEMPLATE.columns;
+    const saved = await db.rpc("save_reply_sheet_template", {
+      p_project_id: projectId,
+      // Two columns, two axes: merit where the reference was, contract status in the status one.
+      p_columns: { reply, status: reference, contractStatus: status },
+      p_unvalidated: "empty",
+      p_author_name: "",
+    });
+    expect(saved.error).toBeNull();
+    const filled = await fillReviewSheet(db, documentId, "fr");
+    if (!filled.ok) throw new Error(filled.error);
+    expect(await cellOf(filled.bytes, `${reference.column}3`)).toBe(
+      translate("fr", "assessment.technicalMerit.justified"),
+    );
+    expect(await cellOf(filled.bytes, `${status.column}3`)).toBe(
+      translate("fr", "assessment.contractStatus.in_scope"),
+    );
+  });
+
   it("marks the rows not validated when the project chooses so, and counts them", async () => {
     const { db, projectId, documentId, original } = await setUp();
     expect((await saveTemplate(db, projectId, "empty")).error).toBeNull();

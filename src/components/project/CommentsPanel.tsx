@@ -11,6 +11,7 @@ import {
   importComments,
   type listCommentSources,
   previewReviewSheet,
+  type SavedMapping,
 } from "@/lib/comments/import";
 import type { Anchor, SkippedEntry } from "@/lib/comments/types";
 import type { SheetPreview } from "@/lib/comments/xlsx";
@@ -86,6 +87,119 @@ function ReconciliationView({
   );
 }
 
+/** Where the remarks are in a review sheet: the sheet, the columns and the review code cell. */
+export function SheetMapping({
+  sheets,
+  sheet,
+  onSheet,
+  mapping,
+  onMapping,
+}: {
+  sheets: SheetPreview[];
+  sheet: string;
+  onSheet: (sheet: string) => void;
+  mapping: Record<string, string>;
+  onMapping: (mapping: Record<string, string>) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const columns = sheets.find((s) => s.name === sheet)?.columns ?? [];
+  return (
+    <fieldset className="flex flex-wrap items-end gap-4 rounded-md border p-4">
+      <legend className="px-1 text-sm font-medium">{t("comments.mapping")}</legend>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-sheet`}>{t("comments.sheet")}</Label>
+        <select
+          id={`${id}-sheet`}
+          className={selectClass}
+          value={sheet}
+          onChange={(event) => onSheet(event.target.value)}
+        >
+          {sheets.map((s) => (
+            <option key={s.name} value={s.name}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {FIELDS.map(([field, label]) => (
+        <div key={field} className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-${field}`}>{t(label)}</Label>
+          <select
+            id={`${id}-${field}`}
+            className={selectClass}
+            value={mapping[field] ?? ""}
+            required={field === "comment"}
+            onChange={(event) => onMapping({ ...mapping, [field]: event.target.value })}
+          >
+            {field !== "comment" && <option value="">{t("comments.columns.none")}</option>}
+            {columns.map((c) => (
+              <option key={c.letter} value={c.letter}>
+                {c.letter} — {c.header}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-code-cell`}>{t("comments.codeCell")}</Label>
+        <Input
+          id={`${id}-code-cell`}
+          className="w-28"
+          pattern="[A-Z]{1,3}[1-9][0-9]{0,5}"
+          value={mapping.codeCell ?? ""}
+          onChange={(event) =>
+            onMapping({ ...mapping, codeCell: event.target.value.toUpperCase().trim() })
+          }
+        />
+      </div>
+    </fieldset>
+  );
+}
+
+const FIELDS = [
+  ["comment", "comments.columns.comment"],
+  ["reviewedDocument", "comments.columns.reviewedDocument"],
+  ["itemMark", "comments.columns.itemMark"],
+  ["author", "comments.columns.author"],
+] as const;
+
+/** The source a mapping describes, as the import functions take it. */
+export function sheetSource(sheet: string, mapping: Record<string, string>): CommentSource {
+  return {
+    type: "review_sheet",
+    sheet,
+    mapping: {
+      comment: mapping.comment ?? "",
+      reviewedDocument: mapping.reviewedDocument || null,
+      itemMark: mapping.itemMark || null,
+      author: mapping.author || null,
+    },
+    codeCell: mapping.codeCell || null,
+  };
+}
+
+/** The form state of a saved mapping, or of the first sheet whose header names the remarks. */
+export function initialMapping(sheets: SheetPreview[], saved: SavedMapping | null) {
+  if (saved)
+    return {
+      sheet: saved.sheet,
+      mapping: Object.fromEntries(
+        Object.entries({ ...saved.mapping, codeCell: saved.codeCell }).filter(
+          (e): e is [string, string] => typeof e[1] === "string",
+        ),
+      ),
+    };
+  const first =
+    sheets.find((s) => s.columns.some((c) => COMMENT_HEADER.test(c.header))) ?? sheets[0];
+  return { sheet: first?.name ?? "", mapping: defaultMapping(first) };
+}
+
+function defaultMapping(selected: SheetPreview | undefined): Record<string, string> {
+  const comment = selected?.columns.find((c) => COMMENT_HEADER.test(c.header));
+  return { comment: comment?.letter ?? selected?.columns[0]?.letter ?? "" };
+}
+
 export function CommentsPanel({ projectId, sources }: { projectId: string; sources: Sources }) {
   const t = useT();
   const router = useRouter();
@@ -97,8 +211,9 @@ export function CommentsPanel({ projectId, sources }: { projectId: string; sourc
   const [error, setError] = useState<UploadErrorCode | null>(null);
   const [result, setResult] = useState<Extract<CommentImportResult, { ok: true }> | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState<SavedMapping | null>(null);
+  const [editing, setEditing] = useState(false);
   const kind = file ? kindOf(file.name) : null;
-  const columns = sheets?.find((s) => s.name === sheet)?.columns ?? [];
 
   const form = (extra: Record<string, string> = {}) => {
     const data = new FormData();
@@ -119,34 +234,23 @@ export function CommentsPanel({ projectId, sources }: { projectId: string; sourc
     data.set("file", chosen);
     const preview = await previewReviewSheet({ data });
     if (!preview.ok) return setError(preview.error);
-    const first =
-      preview.sheets.find((s) => s.columns.some((c) => COMMENT_HEADER.test(c.header))) ??
-      preview.sheets[0];
+    const initial = initialMapping(preview.sheets, preview.saved);
     setSheets(preview.sheets);
-    selectSheet(first);
+    setSaved(preview.saved);
+    setEditing(false);
+    setSheet(initial.sheet);
+    setMapping(initial.mapping);
   };
 
   const selectSheet = (selected: SheetPreview | undefined) => {
     setSheet(selected?.name ?? "");
-    const comment = selected?.columns.find((c) => COMMENT_HEADER.test(c.header));
-    setMapping({ comment: comment?.letter ?? selected?.columns[0]?.letter ?? "" });
+    setMapping(defaultMapping(selected));
   };
 
   const submit = async () => {
     if (!file || !kind) return;
     const source: CommentSource =
-      kind === "review_sheet"
-        ? {
-            type: kind,
-            sheet,
-            mapping: {
-              comment: mapping.comment ?? "",
-              reviewedDocument: mapping.reviewedDocument || null,
-              itemMark: mapping.itemMark || null,
-              author: mapping.author || null,
-            },
-          }
-        : { type: kind };
+      kind === "review_sheet" ? sheetSource(sheet, mapping) : { type: kind };
     setPending(true);
     try {
       const outcome = await importComments({ data: form({ source: JSON.stringify(source) }) });
@@ -159,13 +263,6 @@ export function CommentsPanel({ projectId, sources }: { projectId: string; sourc
       setPending(false);
     }
   };
-
-  const fields = [
-    ["comment", "comments.columns.comment"],
-    ["reviewedDocument", "comments.columns.reviewedDocument"],
-    ["itemMark", "comments.columns.itemMark"],
-    ["author", "comments.columns.author"],
-  ] as const;
 
   return (
     <section aria-labelledby="comments-title" className="flex flex-col gap-4">
@@ -189,44 +286,22 @@ export function CommentsPanel({ projectId, sources }: { projectId: string; sourc
             onChange={(event) => void choose(event.target.files?.[0] ?? null)}
           />
         </div>
-        {sheets && (
-          <fieldset className="flex flex-wrap items-end gap-4 rounded-md border p-4">
-            <legend className="px-1 text-sm font-medium">{t("comments.mapping")}</legend>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-sheet`}>{t("comments.sheet")}</Label>
-              <select
-                id={`${id}-sheet`}
-                className={selectClass}
-                value={sheet}
-                onChange={(event) => selectSheet(sheets.find((s) => s.name === event.target.value))}
-              >
-                {sheets.map((s) => (
-                  <option key={s.name} value={s.name}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {fields.map(([field, label]) => (
-              <div key={field} className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-${field}`}>{t(label)}</Label>
-                <select
-                  id={`${id}-${field}`}
-                  className={selectClass}
-                  value={mapping[field] ?? ""}
-                  required={field === "comment"}
-                  onChange={(event) => setMapping({ ...mapping, [field]: event.target.value })}
-                >
-                  {field !== "comment" && <option value="">{t("comments.columns.none")}</option>}
-                  {columns.map((c) => (
-                    <option key={c.letter} value={c.letter}>
-                      {c.letter} — {c.header}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
-          </fieldset>
+        {sheets && saved && !editing && (
+          <p className="flex items-center gap-3 text-sm" role="status">
+            {t("comments.savedMapping")}
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+              {t("comments.changeMapping")}
+            </Button>
+          </p>
+        )}
+        {sheets && (!saved || editing) && (
+          <SheetMapping
+            sheets={sheets}
+            sheet={sheet}
+            onSheet={(name) => selectSheet(sheets.find((s) => s.name === name))}
+            mapping={mapping}
+            onMapping={setMapping}
+          />
         )}
         <div>
           <Button type="submit" disabled={pending || !kind || (kind === "review_sheet" && !sheets)}>
