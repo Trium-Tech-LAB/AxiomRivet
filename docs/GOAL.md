@@ -81,7 +81,7 @@ The condition is met when your last message contains a table "Step | Criterion |
 4. Deployment, on the Lima VM `axiomrivet-server`: pinned versions displayed; the demonstrator passes over HTTPS against it; a scan from the Mac finds only the documented ports; a network call from the engine or Lean is refused and a check refuses to run without the sandbox (tests); sign-up refused (test); Qdrant without its API key refused (test); a recomputed rewrite is caught by the off-server anchor; a restored backup passes `pnpm audit:verify`.
 5. Second factor: an `aal1` session is refused on read and write by the database, with error codes (test); the demonstrator passes with three TOTP accounts, English and French; a disabled account is refused after refresh (test); a factor reset is in the audit chain (test).
 6. The expert reviews of steps 28, 29 and 30 are listed point by point, each fixed or dismissed with its reason.
-7. docs/DEPLOY.md exists; docs/MEASUREMENT-v2.md and README.md are updated with what is unverified.
+7. docs/DEPLOY.md exists and explains every operator choice of step 29; docs/MEASUREMENT-v2.md and README.md are updated with what is unverified.
 8. `git status` is clean.
 
 Constraints:

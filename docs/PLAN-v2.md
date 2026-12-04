@@ -28,10 +28,12 @@ What v2 is, and is not:
 | Temporal, Docling-Graph, connectors | Not built | Still in the exclusion list of `CLAUDE.md` |
 
 Qdrant is in v2 on maintainer decision; each step below says how to tell whether it earned its
-place. The tool is meant to run on one server shared by the people of one organisation (maintainer
-decision, 2026-12-04), which nothing up to step 27 provides: `supabase start` is a development
+place. AxiomRivet is open source: each organisation that adopts it deploys it on its own server,
+for its own people, and makes its own choices of hosting, directory, LLM provider and what
+documents it puts there. The project ships a reference deployment that is safe by default and
+explains those choices to the operator. Nothing up to step 27 provides it: `supabase start` is a development
 stack, the sandbox of the engine and of Lean relies on macOS `sandbox-exec`, and the audit anchors
-sit on the same machine as the database. Step 29 deploys it; step 30 adds the second factor.
+sit on the same machine as the database. Step 29 is that reference deployment; step 30 adds the second factor.
 Keycloak and Tauri, once steps 29 and 30, are deferred and dropped: see the end of this plan.
 
 ## Steps
@@ -228,8 +230,8 @@ default follows the rule above.
 ## 29 — Deployment on a shared server · Opus, `expert` review
 
 ```text
-Make the application deployable on one Linux server that one organisation controls and its people
-share, and document it in docs/DEPLOY.md. Supabase runs from its self-hosting setup at pinned
+Ship a reference deployment on one Linux server that an organisation controls and its people share,
+safe by default, documented in docs/DEPLOY.md for the operator who installs it. Supabase runs from its self-hosting setup at pinned
 versions (say which, and whether it uses containers); the application runs from a production
 build (`pnpm build`, then a `start` script), behind a reverse proxy with TLS. Only HTTPS is
 reachable from the network: Postgres, the Auth admin endpoints, Studio, Storage internals, Qdrant
@@ -243,8 +245,14 @@ macOS; if the sandbox cannot be set up, a check refuses to run rather than run u
 `pnpm audit:anchor` runs on a schedule and writes to a place the database administrator of the
 server cannot rewrite (another machine, or write-once storage: say which, and what it protects
 against). Backups of Postgres and Storage, and a restore that `pnpm audit:verify` accepts.
-No real client document on the server before the confidentiality input below is recorded.
-A Linux virtual machine is enough to demonstrate it.
+docs/DEPLOY.md explains each choice that belongs to the operator, with its consequence and the
+safe default: what leaves the server (only calls to the configured LLM provider, and what they
+contain), choosing that provider and its retention, whether the organisation's confidentiality
+agreements allow client documents on the server, hosting and who administers it, the anchor
+location, backups. Directory federation is a documented option through Supabase Auth (OpenID
+Connect, or SAML 2.0 where the self-hosted Auth supports it), marked untested unless tested; no
+identity provider ships with the deployment.
+The demonstration runs on a Linux virtual machine with fabricated documents only.
 Ask the `expert` subagent for an adversarial review: exposed ports and endpoints, the service key
 reachable from the browser or the logs, the sandbox escaped or silently missing, anchors the
 server administrator can rewrite, a restore that hides a rewrite.
@@ -256,7 +264,8 @@ administration port, if one is documented); a network call from the engine or Le
 Linux (test), and a check refuses to run when the sandbox is missing (test); a sign-up is refused
 (test); a Qdrant request without the API key is refused on the server (test); a rewrite with
 recomputed hashes is caught by the off-server anchor; a backup restored on
-a fresh server passes `pnpm audit:verify`; the review is handled point by point.
+a fresh server passes `pnpm audit:verify`; docs/DEPLOY.md covers every operator choice listed
+above; the review is handled point by point.
 
 ## 30 — Second factor with Supabase Auth · Opus, `expert` review
 
@@ -319,12 +328,13 @@ run under version 1 shows the same result as before.
 ## Deferred and dropped
 
 - **Keycloak, deferred.** Supabase Auth already gives the second factor (step 30), disables
-  accounts, and speaks OpenID Connect to common directories such as Microsoft Entra ID. Keycloak
-  earns its place only when an organisation that uses the tool names a directory that Supabase
-  Auth cannot reach directly (an on-premises Active Directory or LDAP). Until then it would be a
-  JVM service to run and patch, and an integration built for an unknown directory. When it
-  reopens, the former step 29 (in the git history of this file) is the starting point: Keycloak
-  proves identity only, no role claim of its token is trusted.
+  accounts, and federates directories over OpenID Connect or SAML 2.0 (step 29 documents it).
+  An operator who wants Keycloak, for instance in front of an on-premises Active Directory or
+  LDAP, can plug it in as one of those providers by configuration, with no code in this
+  repository. Shipping it would make every deployment run and patch a JVM service most of them
+  do not need. It reopens only if a common directory cannot be reached that way; the former
+  step 29 (in the git history of this file) is then the starting point: Keycloak proves identity
+  only, no role claim of its token is trusted.
 - **Tauri, dropped.** Against a shared server, a shell that opens the server's address is a
   browser window. It would add a WebKit view the Playwright tests do not cover, macOS signing and
   notarization to distribute it, and a build to maintain. Reopen only if the client must do
@@ -339,6 +349,3 @@ run under version 1 shows the same result as before.
   and accepted the rules with conditions ([MEASUREMENT-v2.md](MEASUREMENT-v2.md)); a
   practitioner's validation and reference tolerances per trade and phase are still owed.
 - Licence, and the licences of the Lean and Rust dependencies, before the first public push.
-- Before step 29 holds real documents: whether the non-disclosure agreements allow client
-  documents on a shared server, where that server is hosted, and who administers it.
-- The directory the organisation uses, if any: it decides whether Keycloak reopens.
