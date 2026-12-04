@@ -5,12 +5,14 @@ import ExcelJS from "exceljs";
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
+import { INTAKE_LIMITS } from "@/lib/intake/archive";
 import { planIntake } from "@/lib/intake/classify";
 import { confirmIntake } from "@/lib/intake/confirm.server";
 import { purgeExpiredIntake, stageIntakeFiles } from "@/lib/intake/stage.server";
 import { type PieceClassification, SimulatedModel } from "@/lib/llm";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
+import { declareSizes } from "../fixtures/zip";
 import { type Db, newUser, serviceClient } from "./helpers";
 
 // R8 bulk intake (Done when): a fabricated set of pieces dropped as one .zip is staged with a
@@ -285,6 +287,32 @@ describe("bulk intake", () => {
       ok: false,
       error: "archiveTooLarge",
     });
+    expect(await stagedRows(db, projectId)).toEqual([]);
+  });
+
+  it("refuses a drop whose archives together exceed its budget, before inflating the next one", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    // 220 MB stored as is, then an archive declaring 4 × 50 MB whose data is not deflate: inflating
+    // any entry of the second archive would fail as unsupportedFormat.
+    const chunk = new Uint8Array(44 * 1024 * 1024);
+    const first = zipSync(
+      Object.fromEntries(
+        Array.from({ length: 5 }, (_, i) => [`p${i}.pdf`, [chunk, { level: 0 }] as const]),
+      ),
+    );
+    const second = declareSizes(
+      zipSync(Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`q${i}.pdf`, strToU8("x")]))),
+      INTAKE_LIMITS.maxFileBytes,
+    );
+    const view = new DataView(second.buffer);
+    second[30 + view.getUint16(26, true) + view.getUint16(28, true)] = 0xff;
+    expect(
+      await stageIntakeFiles(db, null, projectId, [
+        { path: "a.zip", bytes: first },
+        { path: "b.zip", bytes: second },
+      ]),
+    ).toEqual({ ok: false, error: "dropTooLarge" });
     expect(await stagedRows(db, projectId)).toEqual([]);
   });
 

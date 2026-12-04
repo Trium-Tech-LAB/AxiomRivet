@@ -59,11 +59,16 @@ function unixModes(bytes: Uint8Array): (number | null)[] {
 /**
  * The files of a .zip, under "<archive>/<path>". The whole archive is refused when an entry is
  * absolute, climbs out of it (..), is a symbolic link or repeats a name (unsafeArchive), or when
- * it declares more files, bytes or folders than INTAKE_LIMITS (archiveTooLarge, archiveTooDeep).
- * Only the declared sizes are read before inflating, and inflating never writes past them.
+ * it declares more files, bytes or folders than INTAKE_LIMITS (archiveTooLarge, archiveTooDeep),
+ * or more than what is left of the drop's budget (dropTooLarge). Only the declared sizes are read
+ * before inflating, and inflating never writes past them.
  * Nothing in the archive is executed: entries are bytes handed to the readers.
  */
-export function unpackZip(archivePath: string, bytes: Uint8Array): DroppedFile[] {
+export function unpackZip(
+  archivePath: string,
+  bytes: Uint8Array,
+  budget = { files: INTAKE_LIMITS.maxFiles, bytes: INTAKE_LIMITS.maxTotalBytes },
+): DroppedFile[] {
   if (!startsWith(bytes, ZIP)) throw new ImportError("unsupportedFormat");
   let modes: (number | null)[];
   try {
@@ -103,6 +108,7 @@ export function unpackZip(archivePath: string, bytes: Uint8Array): DroppedFile[]
           total > INTAKE_LIMITS.maxTotalBytes
         )
           throw new ImportError("archiveTooLarge");
+        if (files > budget.files || total > budget.bytes) throw new ImportError("dropTooLarge");
         return true;
       },
     });

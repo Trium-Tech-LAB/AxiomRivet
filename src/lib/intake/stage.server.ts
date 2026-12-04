@@ -166,27 +166,34 @@ export async function stageIntakeFiles(
   dropped: { path: string; bytes: Uint8Array }[],
 ): Promise<StageResult> {
   const files: { path: string; bytes: Uint8Array; error: string | null }[] = [];
+  let total = 0;
   try {
     for (const item of dropped) {
       const path =
         cleanText(item.path).replace(/\\/g, "/").replace(/^\/+/, "").slice(0, 1000) || "file";
       if (isJunk(path)) continue;
-      if (extension(path) === "zip")
-        for (const entry of unpackZip(path, item.bytes)) files.push({ ...entry, error: null });
-      else
+      // An archive is unpacked within what is left of the drop's budget, never past it.
+      const entries =
+        extension(path) === "zip"
+          ? unpackZip(path, item.bytes, {
+              files: INTAKE_LIMITS.maxFiles - files.length,
+              bytes: INTAKE_LIMITS.maxTotalBytes - total,
+            })
+          : [{ path, bytes: item.bytes }];
+      for (const entry of entries) {
+        total += entry.bytes.length;
         files.push({
-          path,
-          bytes: item.bytes,
-          error: item.bytes.length > INTAKE_LIMITS.maxFileBytes ? "fileTooLarge" : null,
+          ...entry,
+          error: entry.bytes.length > INTAKE_LIMITS.maxFileBytes ? "fileTooLarge" : null,
         });
+      }
+      if (files.length > INTAKE_LIMITS.maxFiles || total > INTAKE_LIMITS.maxTotalBytes)
+        return { ok: false, error: "dropTooLarge" };
     }
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: error.code };
     throw error;
   }
-  const total = files.reduce((n, f) => n + f.bytes.length, 0);
-  if (files.length > INTAKE_LIMITS.maxFiles || total > INTAKE_LIMITS.maxTotalBytes)
-    return { ok: false, error: "dropTooLarge" };
   if (files.length === 0) return { ok: false, error: "missingFile" };
 
   const packages = await supabase
