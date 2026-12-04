@@ -79,6 +79,13 @@ function ProjectPage() {
       >
         {t("feedbackAdmin.open")}
       </Link>
+      <Link
+        to="/projects/$projectId/audit"
+        params={{ projectId: project.id }}
+        className={buttonVariants({ variant: "outline", className: "self-start" })}
+      >
+        {t("sampledAudit.open")}
+      </Link>
       <SpecificationPanel projectId={project.id} specifications={specifications} />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ChainsPanel projectId={project.id} chains={chains} />
