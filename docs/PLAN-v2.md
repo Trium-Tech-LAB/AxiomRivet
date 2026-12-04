@@ -252,7 +252,8 @@ agreements allow client documents on the server, hosting and who administers it,
 location, backups. Directory federation is a documented option through Supabase Auth (OpenID
 Connect, or SAML 2.0 where the self-hosted Auth supports it), marked untested unless tested; no
 identity provider ships with the deployment.
-The demonstration runs on a Linux virtual machine with fabricated documents only.
+The demonstration runs on a Linux server (a VPS or a virtual machine) with fabricated documents
+only.
 Ask the `expert` subagent for an adversarial review: exposed ports and endpoints, the service key
 reachable from the browser or the logs, the sandbox escaped or silently missing, anchors the
 server administrator can rewrite, a restore that hides a rewrite.

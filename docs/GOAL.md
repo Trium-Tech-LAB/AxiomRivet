@@ -65,9 +65,12 @@ Stopping without success: if a step is blocked by something only I can provide (
 
 One `/goal` holds 4 000 characters, so steps 28 to 30 have their own. Launch it in a new session
 once the first one is met. A Qdrant binary or a container runtime is installed by the session if
-missing. Step 29 runs against the Lima virtual machine `axiomrivet-server` on the Mac (Ubuntu
-24.04, arm64, no folder of the Mac mounted in it, so nothing under `corpus/` is visible there);
-`limactl start axiomrivet-server` before launching. An x86_64 server stays unverified.
+missing. Step 29 needs a Linux server you provide, a VPS or a virtual machine, freshly installed
+with nothing on it but the operating system, reachable over SSH from the Mac with a key, and with
+no folder of the Mac mounted or synchronised on it (nothing under `corpus/` may reach it). Give
+its address, distribution and architecture in the session; the other architecture stays
+unverified. A domain name pointing to it is needed for a public TLS certificate; without one,
+say which certificate the session should use.
 
 ```text
 /goal Steps 28 to 30 of docs/PLAN-v2.md are delivered in this repository, in line with CLAUDE.md, and the proof is displayed in this conversation.
@@ -78,7 +81,7 @@ The condition is met when your last message contains a table "Step | Criterion |
 1. `pnpm check`, `pnpm test` and `pnpm e2e` exit 0, with no skipped test, and the demonstrator of step 27 still passes locally.
 2. Qdrant: its pinned version and the embedding model digest are displayed; a test proves a second user gets no hit from the first user's project through the vector search; rebuilding the index gives the same hits; with Qdrant stopped the search falls back to full text and says so.
 3. The comparison full text against hybrid is displayed for both real projects, with numerators, denominators and intervals, made with 0 real model call, and the default search follows the rule of step 28.
-4. Deployment, on the Lima VM `axiomrivet-server`: pinned versions displayed; the demonstrator passes over HTTPS against it; a scan from the Mac finds only the documented ports; a network call from the engine or Lean is refused and a check refuses to run without the sandbox (tests); sign-up refused (test); Qdrant without its API key refused (test); a recomputed rewrite is caught by the off-server anchor; a restored backup passes `pnpm audit:verify`.
+4. Deployment, on the Linux server provided: pinned versions displayed; the demonstrator passes over HTTPS against it; a scan from the Mac finds only the documented ports; a network call from the engine or Lean is refused and a check refuses to run without the sandbox (tests); sign-up refused (test); Qdrant without its API key refused (test); a recomputed rewrite is caught by the off-server anchor; a restored backup passes `pnpm audit:verify`.
 5. Second factor: an `aal1` session is refused on read and write by the database, with error codes (test); the demonstrator passes with three TOTP accounts, English and French; a disabled account is refused after refresh (test); a factor reset is in the audit chain (test).
 6. The expert reviews of steps 28, 29 and 30 are listed point by point, each fixed or dismissed with its reason.
 7. docs/DEPLOY.md exists and explains every operator choice of step 29; docs/MEASUREMENT-v2.md and README.md are updated with what is unverified.
@@ -89,12 +92,12 @@ Constraints:
 - Scope: steps 28 to 30 only, nothing from the exclusion list of CLAUDE.md (no Keycloak, no desktop shell). No LICENSE file.
 - Embeddings computed locally: no fragment text leaves the machine. Qdrant never exposed. No secret committed.
 - Authorization stays in the database: no role or permission is read from a token. No test-mode bypass of the second factor.
-- Fabricated data only on the VM. Real sample: only through `pnpm measure` on the Mac, counts and ratios only, 0 real model call. Never print a file name, a remark or a passage.
+- Fabricated data only on the server. Real sample: only through `pnpm measure` on the Mac, counts and ratios only, 0 real model call. Never print a file name, a remark or a passage.
 - Never reset the local database. No cloud action, no new remote, no visibility change.
 - Installing tools with Homebrew is allowed: say what you install. Run no remote script piped into a shell.
 - Never turn a test green by weakening, skipping or deleting it. Do not invent a measure.
 
-Stopping without success: if a step is blocked by something only I can provide (the VM unreachable, a product decision), do not work around it: display the blocker, what is done, what remains, and declare the goal impossible as it stands. Also stop after 60 turns.
+Stopping without success: if a step is blocked by something only I can provide (no server provided or reachable, a product decision), do not work around it: display the blocker, what is done, what remains, and declare the goal impossible as it stands. Also stop after 60 turns.
 ```
 
 ## During and after

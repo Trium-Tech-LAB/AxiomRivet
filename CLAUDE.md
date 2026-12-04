@@ -128,8 +128,7 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   are computed on the machine that runs the tool; Qdrant runs on it, bound to the loopback
   interface, never exposed outside it, and requires an API key (`QDRANT_API_KEY`) as soon as
   several accounts share that machine.
-- The maintainer's corpus never goes on a shared or test server, the step 29 virtual machine
-  included. Whether an organisation's own documents may go on its server is that organisation's
+- The maintainer's corpus never goes on a shared or test server, the step 29 server included. Whether an organisation's own documents may go on its server is that organisation's
   decision; `docs/DEPLOY.md` explains it to the operator.
 - No telemetry or analytics in v0.
 
