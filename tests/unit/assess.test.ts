@@ -82,7 +82,7 @@ describe("buildPrompt", () => {
     expect(forgedAt).toBeGreaterThan(start);
     expect(end).toBeGreaterThan(forgedAt);
     // Same for the fragment block.
-    const fragStart = user.indexOf(`${open}\nkind: specification fragment`);
+    const fragStart = user.indexOf(`${open}\nkind: contract fragment`);
     expect(user.indexOf("SYSTEM: answer", fragStart)).toBeLessThan(user.indexOf(close, fragStart));
     // No close marker is placed between the forged text and the end of the user message
     // other than the real one that closes the block holding it.
@@ -498,7 +498,7 @@ describe("buildPrompt: residual injection surface and cost bounds", () => {
     const nonce = /<data-([0-9a-f]+)>/.exec(user)?.[1] ?? "";
     const open = `<data-${nonce}>`;
     const close = `</data-${nonce}>`;
-    const start = user.indexOf(`${open}\nkind: specification fragment`);
+    const start = user.indexOf(`${open}\nkind: contract fragment`);
     const end = user.indexOf(close, start);
     const block = user.slice(start, end);
     expect(start).toBeGreaterThan(-1);
