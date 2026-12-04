@@ -224,3 +224,83 @@ describe("formal check in Lean 4", () => {
     }
   });
 });
+
+describe("rule amendments of step 31 in Lean", () => {
+  const tolerated = (tolerance: string): EngineRequest => ({
+    rule: "duct_air_velocity_max",
+    inputs: { flow: { value: "2 160,2", unit: "m3/h" }, area: { value: "0,20", unit: "m2" } },
+    requirement: {
+      comparator: "le",
+      threshold: { value: "3", unit: "m/s" },
+      tolerance: { value: tolerance, unit: "m/s" },
+    },
+  });
+
+  it("proves 2 160,2 m3/h in 0,20 m2 at most 3 m/s with a tolerance of 0,01 m/s", async () => {
+    const result = await checkWithLean(await leanInput(tolerated("0,01")));
+    expect([result.status, result.reason]).toEqual(["proved", null]);
+    expect(result.data).toContain("tol := { num := 1, scale := 2, unit := .m_s }");
+    expect(result.data).toContain("a := { num := 21602, scale := 1, unit := .m3_h }");
+  });
+
+  it("refutes the same flow with a tolerance of zero", async () => {
+    expect((await checkWithLean(await leanInput(tolerated("0")))).status).toBe("refuted");
+  });
+
+  it("rejects a certificate on an effective bound that does not match threshold and tolerance", async () => {
+    // The engine's certificate and display for a tolerance of 0,02 m/s, given to Lean with the
+    // tolerance of 0,01 m/s: the display is consistent, so only Lean's own recomputation of the
+    // effective bound can refuse it.
+    const wider = await leanInput(tolerated("0,02"));
+    const altered = { ...wider, tolerance: { value: "0,01", unit: "m/s" } };
+    const result = await checkWithLean(altered);
+    expect([result.status, result.reason]).toEqual(["rejected", "not_proved"]);
+    const shownless = await checkWithLean({ ...altered, shown: undefined });
+    expect([shownless.status, shownless.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("proves a minimum air velocity, a sound level and a grouped value", async () => {
+    const requests: EngineRequest[] = [
+      {
+        rule: "duct_air_velocity_max",
+        inputs: { flow: { value: "2 000", unit: "m3/h" }, area: { value: "0,20", unit: "m2" } },
+        requirement: { comparator: "ge", threshold: { value: "1", unit: "m/s" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "30", unit: "dB(A)" } },
+        requirement: { comparator: "le", threshold: { value: "35", unit: "dB(A)" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "2 000", unit: "m3/h" } },
+        requirement: { comparator: "le", threshold: { value: "3 000", unit: "m3/h" } },
+      },
+    ];
+    for (const request of requests)
+      expect((await checkWithLean(await leanInput(request))).status).toBe("proved");
+  });
+
+  it("refuses a minimum on the pipe rule and a tolerance of another dimension", async () => {
+    const input = await leanInput(tolerated("0,01"));
+    const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });
+    expect([pressure.status, pressure.reason]).toEqual(["rejected", "not_proved"]);
+    const pipe = await checkWithLean({
+      method: "pipeUpper",
+      expected: "holds",
+      a: { value: "10", unit: "l/s" },
+      b: { value: "10", unit: "cm" },
+      bound: { value: "1", unit: "m/s" },
+      comparator: "ge",
+      certificate: { lhs: "424", rhs: "333" },
+    });
+    expect([pipe.status, pipe.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("writes no grouping separator and no malformed grouping into the generated module", async () => {
+    const input = await leanInput(tolerated("0,01"));
+    expect(generateData({ ...input, a: { value: "2 00", unit: "m3/h" } })).toBeNull();
+    expect(generateData({ ...input, tolerance: { value: "0,0 1", unit: "m/s" } })).toBeNull();
+    expect(generateData(input)).not.toMatch(/\d[   ]\d/);
+  });
+});

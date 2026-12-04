@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { GROUP_SEPARATORS, THRESHOLD_PATTERN } from "../requirements/values";
 import type { EngineOutcome, EngineRequest } from "./engine.server";
 import { runSandboxed } from "./sandbox.server";
 
@@ -31,10 +32,13 @@ export type LeanInput = {
   a: { value: string; unit: string };
   /** Area or diameter as written; absent for the threshold rule. */
   b: { value: string; unit: string } | null;
+  /** The threshold as written. */
   bound: { value: string; unit: string };
+  /** The tolerance as written; absent means zero. Lean derives the effective bound from it. */
+  tolerance?: { value: string; unit: string };
   comparator: "le" | "lt" | "ge" | "gt";
   certificate: { lhs: string; rhs: string };
-  /** The value and bound the engine displays, which must give the certificate. */
+  /** The value and effective bound the engine displays, which must give the certificate. */
   shown?: { value: { num: string; den: string }; bound: { num: string; den: string } };
 };
 
@@ -62,7 +66,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "32e88c2d01be462a058116be549065c9dfb8211c3f54da0e83040fa384a306b8",
+  "Check/Rules.lean": "0543dfcb6916df5c3b60ed64ea0137ad28c864e3382b7a081a7461fcc0512d86",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -95,6 +99,7 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   bar: "bar",
   w: "w",
   kw: "kw",
+  "db(a)": "dBA",
 };
 
 const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
@@ -118,12 +123,13 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
 
 /** A value as written to `{ num, scale }`, or null when it is not a plain decimal. */
 function qty(q: { value: string; unit: string }): string | null {
-  const match = /^([0-9]{1,12})(?:[.,]([0-9]{1,12}))?$/.exec(q.value.trim());
+  const value = q.value.trim();
   const folded = fold(q.unit);
   const unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
-  if (!match || !unit) return null;
-  const digits = `${match[1]}${match[2] ?? ""}`.replace(/^0+(?=\d)/, "");
-  return `{ num := ${digits}, scale := ${(match[2] ?? "").length}, unit := .${unit} }`;
+  if (!THRESHOLD_PATTERN.test(value) || !unit) return null;
+  const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  const digits = `${int}${frac}`.replace(/^0+(?=\d)/, "");
+  return `{ num := ${digits}, scale := ${frac.length}, unit := .${unit} }`;
 }
 
 /** The generated module: digits and constructor names only, or null if the input is unsupported. */
@@ -131,8 +137,9 @@ export function generateData(input: LeanInput): string | null {
   const a = qty(input.a);
   const b = input.b ? qty(input.b) : "{ num := 0, scale := 0, unit := .m }";
   const bound = qty(input.bound);
+  const tol = qty(input.tolerance ?? { value: "0", unit: input.bound.unit });
   const integer = new RegExp(`^[0-9]{1,${MAX_CERTIFICATE_DIGITS}}$`);
-  if (!a || !b || !bound) return null;
+  if (!a || !b || !bound || !tol) return null;
   if (!integer.test(input.certificate.lhs) || !integer.test(input.certificate.rhs)) return null;
   if (!["duct", "pipeUpper", "pipeLower", "threshold"].includes(input.method)) return null;
   if (!["le", "lt", "ge", "gt"].includes(input.comparator)) return null;
@@ -140,7 +147,7 @@ export function generateData(input: LeanInput): string | null {
 namespace CheckData
 open Check
 def problem : Problem :=
-  { method := .${input.method}, a := ${a}, b := ${b}, bound := ${bound},
+  { method := .${input.method}, a := ${a}, b := ${b}, bound := ${bound}, tol := ${tol},
     cmp := .${input.comparator}, lhs := ${input.certificate.lhs}, rhs := ${input.certificate.rhs} }
 end CheckData
 `;
@@ -176,7 +183,10 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
     list.every((axiom) => (ALLOWED_AXIOMS as readonly string[]).includes(axiom)),
   );
 
-/** The display the engine gives must be the certificate Lean checks: lhs = a*d, rhs = c*b. */
+/**
+ * The display the engine gives (value a/b, effective bound c/d) must be the certificate Lean
+ * checks: lhs = a*d, rhs = c*b.
+ */
 export function shownMatchesCertificate(input: LeanInput): boolean {
   if (!input.shown) return true;
   const { value, bound } = input.shown;
@@ -398,13 +408,14 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         ? null
         : input(request.rule === "duct_air_velocity_max" ? "area" : "diameter"),
     bound: request.requirement.threshold,
+    ...(request.requirement.tolerance && { tolerance: request.requirement.tolerance }),
     comparator: request.requirement.comparator,
     certificate: { lhs: outcome.certificate.lhs, rhs: outcome.certificate.rhs },
     ...(outcome.value &&
-      outcome.bound && {
+      outcome.effective_bound && {
         shown: {
           value: { num: outcome.value.num, den: outcome.value.den },
-          bound: { num: outcome.bound.num, den: outcome.bound.den },
+          bound: { num: outcome.effective_bound.num, den: outcome.effective_bound.den },
         },
       }),
   };
