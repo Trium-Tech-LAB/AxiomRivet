@@ -55,19 +55,19 @@ describe("search configuration", () => {
     expect(searchMode({ SEARCH_MODE: "vector" })).toBe("full_text");
   });
 
-  it("refuses a Qdrant outside this machine unless an API key is set", () => {
+  it("refuses a Qdrant outside this machine", () => {
     expect(qdrantUrl({})).toBe("http://127.0.0.1:6333");
     expect(qdrantUrl({ QDRANT_URL: "http://localhost:7000" })).toBe("http://localhost:7000");
-    expect(() => qdrantUrl({ QDRANT_URL: "http://qdrant.example.test:6333" })).toThrow(/API_KEY/);
-    expect(qdrantUrl({ QDRANT_URL: "https://qdrant.example.test", QDRANT_API_KEY: "k" })).toBe(
-      "https://qdrant.example.test",
-    );
+    expect(() => qdrantUrl({ QDRANT_URL: "http://qdrant.example.test:6333" })).toThrow(/loopback/);
+    expect(() =>
+      qdrantUrl({ QDRANT_URL: "https://qdrant.example.test", QDRANT_API_KEY: "k" }),
+    ).toThrow(/loopback/);
     expect(() => qdrantUrl({ QDRANT_URL: "file:///tmp/x" })).toThrow();
   });
 
   it("names one collection per model and pinned files", () => {
     expect(collectionFor({ id: "Xenova/multilingual-e5-small@0123456789ab" })).toBe(
-      "fragment_xenova_multilingual_e5_small_0123456789ab",
+      "fragment_v1_xenova_multilingual_e5_small_0123456789ab",
     );
   });
 });
@@ -78,6 +78,10 @@ describe("search comparison statistics", () => {
     expect(mcnemarOneSided(0, 6)).toBeCloseTo(1 / 64, 12);
     expect(mcnemarOneSided(1, 8)).toBeCloseTo(10 / 512, 12);
     expect(mcnemarOneSided(3, 3)).toBeCloseTo(42 / 64, 12);
+    // Beyond 1023 discordant pairs 2 ** n is no longer a finite double.
+    expect(mcnemarOneSided(600, 600)).toBeGreaterThan(0.5);
+    expect(mcnemarOneSided(600, 600)).toBeLessThan(0.52);
+    expect(Number.isFinite(mcnemarOneSided(0, 1100))).toBe(true);
   });
 
   // Hand-computed by the expert review: the fewest hybrid-only wins that pass for b losses.

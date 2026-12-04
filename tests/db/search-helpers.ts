@@ -6,7 +6,7 @@ import type { Embedder } from "@/lib/search/embedder.server";
  * index, isolation and fallback tests independent of the model files; the model itself is checked
  * by `pnpm search:status`.
  */
-export function hashEmbedder(dimension = 64): Embedder {
+export function hashEmbedder(dimension = 64, run = ""): Embedder {
   const vector = (text: string) => {
     const v = new Array<number>(dimension).fill(0);
     for (const word of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
@@ -17,7 +17,8 @@ export function hashEmbedder(dimension = 64): Embedder {
     return v.map((x) => x / norm);
   };
   return {
-    id: `test-hash-${dimension}`,
+    // A run of its own collection: two test runs sharing one Qdrant never drop each other's.
+    id: `test-hash-${dimension}${run ? `-${run}` : ""}`,
     dimension,
     async embed(texts) {
       return texts.map(vector);
