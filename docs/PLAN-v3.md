@@ -1,6 +1,6 @@
 # Development plan v3 — contract baseline and project steering (outline, proposed)
 
-**Status: proposed, not approved.** The maintainer has settled decisions D1 to D10 below; the
+**Status: proposed, not approved.** The maintainer has settled decisions D1 to D12 below; the
 plan as a whole still awaits approval. Build nothing from it until the maintainer approves it and
 `CLAUDE.md` names v3; until then the exclusion list of `CLAUDE.md` applies as it stands. The
 requirements are in the v3 section of [PRD.md](PRD.md).
@@ -25,6 +25,7 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 | Remark follow-up (steps 12 to 14 of v1) | Threads, reply sheets, review codes, signals `raised_again`, `replied`...; `bannedStatusWords` (`closed`, `resolved`, `clos`, `levée`...) are banned on those screens | No status recorded by a human, no assignee, no due date |
 | Dashboard (step 26 of v2) | Deterministic counts per project for management: remarks by signal, checks by state, revisions by stage, items to revalidate | No work package dimension, no documents, no deadlines, no alerts, no change orders, no interfaces |
 | Interfaces | Nothing | Whole feature |
+| External design office | Roles of step 24 of v2 (producer, checker, approver as three distinct accounts) and insert-only revisions; every member of a project reads the whole project (`is_member`); a check input cites a fragment, a drawing zone or a manual entry, and only `specification` documents have fragments; three rules | No notion of a party: an external design office's account would read every work package, the contract status of every remark and every derogation; no order, no input package, no traced questions; values of a calculation note can only be typed by hand, and nothing makes the checks systematic |
 | Search and questions | Full-text search serves only to find the candidate fragments of a remark (`assess.server.ts`, at most 8); only `specification` documents are split into fragments | No screen to search the project's pieces, no filter by phase, work package, kind or date; execution documents, review returns and site meeting minutes are not indexed; no question answered with citations |
 
 ## Decisions (maintainer, 2026-12-04)
@@ -85,6 +86,38 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 - **D10 — Licence: Apache-2.0 for the whole repository** (maintainer, 2026-12-04), with no
   component under a source-available licence. The LICENSE file comes with step 55, after the
   dependency licence check.
+- **D11 — The tool also commissions, follows and checks an external design office**
+  (maintainer, 2026-12-04). Its work and the contractor's own are checked the same way, by the
+  rule engine and Lean where a rule applies; that hybrid check is one of the reasons for the
+  project. Steps 57 to 61. What the check proves, and what it does not, is written in step 60.
+  The maintainer's answers (2026-12-04):
+  - the design office delivers its notes as PDF, Excel, Word and DWG. PDF with native text,
+    `.xlsx` and `.docx` are read (step 60). DWG is not read (`CLAUDE.md`): the order asks for a
+    PDF export with its text layer for any note or schedule drawn in DWG, and a DWG received
+    alone is listed as a document, marked "not readable, ask for a PDF export";
+  - every calculation is to be checked. That cannot come at once: each kind of calculation
+    needs a rule validated by a practitioner. Step 61 sets the order of coverage, and a
+    calculation no rule covers is marked "not checked by the engine" and goes to human review;
+  - the design office reads only the technical pieces of its work packages (step 57);
+  - it never sends anything to the client or the project manager: everything goes through the
+    contractor after checking (step 57);
+  - it is commissioned for a negotiated price. The price stays out of the tool, as for change
+    orders (decision D3); the order records scope, documents, dates and inputs only.
+- **D12 — Regulations, standards and recomputed calculations come into the plan**
+  (maintainer, 2026-12-04): requirements from regulations and standards (NF DTU, NF), the
+  precedence between them and the contract, a rule for gravity networks, recomputed pressure
+  drops, heat losses and loads and acoustics, and equipment tags on drawings (steps 67 to 73).
+  The maintainer will provide the standards for the maintainer's own deployment, as `.md` or
+  PDF files, and declared (2026-12-04) that the licence covers storage on a shared server,
+  several users, the external design office and excerpts sent to the model provider; the
+  maintainer's deployment enables the `licensed_text` option on that declaration, under the
+  maintainer's responsibility, while the public default stays `reference_only`. Conditions:
+  no text of a standard ever enters the repository, its fixtures or its documentation; each
+  deployment imports its own under its operator's licence, and the confidentiality guard blocks
+  such content as it blocks `corpus/` (step 67); every rule taken from a standard needs a
+  practitioner's validation and, where it can be written, a Lean proof (steps 61, 69 to 72); the
+  precedence between a regulation or standard and the contract is shown with its sources
+  (step 68).
 
 ## Steps
 
@@ -106,7 +139,34 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 | 53 | Installation in one command, demonstration project included | Opus, `verifier` | step 29 of v2 |
 | 54 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 51, 52, 53 |
 | 55 | Licence (Apache-2.0), CONTRIBUTING and SECURITY | Opus | — |
-| 56 | Coordination view of every work package | Opus, then `expert` review | 54 |
+| 56 | Coordination view of every work package | Opus, then `expert` review | 54, 57 |
+| 57 | Parties: the external design office and its scoped accounts | Opus, then `expert` review | 40, 41 |
+| 58 | Orders and input packages sent to a party | Opus, `implementer` for E2E | 57 |
+| 59 | Traced questions between parties | Opus, `implementer` for E2E | 58 |
+| 60 | Systematic checks of calculation notes, internal and external alike | Opus, then `expert` review | 44, 57 |
+| 61 | Coverage of calculation kinds, rule by rule | `expert` designs the order, Opus, practitioner | 60, step 31 of v2 |
+| 62 | Pieces in English | Opus | 42 |
+| 63 | Datasheet compared with the contract before sending | `expert` designs the bench, Opus, practitioner | 44, 46, 62 |
+| 64 | Index of the as-built file (DOE) | Opus, `implementer` | 41 |
+| 65 | My deadlines across all my projects | Opus, `implementer` | 50 |
+| 66 | Library of validated replies | Opus | 42 |
+| 67 | Regulations and standards, imported per deployment | Opus, then `expert` review | 40, 42 |
+| 68 | Requirements from a regulation or a standard, and precedence over the contract | Opus, then `expert` review | 45, 67 |
+| 69 | Rule for gravity networks | `expert`, Opus, practitioner | 61, 68 |
+| 70 | Recomputed pressure drops | `expert`, Opus, practitioner | 61, 68 |
+| 71 | Recomputed heat losses and loads | `expert`, Opus, practitioner | 61, 68 |
+| 72 | Recomputed acoustics | `expert`, Opus, practitioner | 61, 68 |
+| 73 | Equipment tags on drawings | Opus, `implementer` for fixtures | 41, 44, 60 |
+
+Steps 57 to 61 (external design office, decision D11) come right after step 41 in the build
+order: 57 and 58 need only steps 40 and 41, 59 needs 58, 60 needs 44, and 61 needs 60.
+
+Steps 62 to 66 were deferred items with no real dependency, moved into the plan by the
+maintainer on 2026-12-04: 64 can follow step 41, 62 and 66 step 42, 63 step 46, 65 step 50.
+
+Steps 67 to 73 were deferred for stated reasons and moved into the plan by the maintainer on
+2026-12-04 (decision D12): 67 and 68 can follow step 45; 69 to 72 need 61 and 68 and each a
+practitioner's validation; 73 can follow step 60.
 
 Steps 43, 51, 52, 53 and 55 were accepted by the maintainer on 2026-12-04 for the first public
 release, with the assistant (steps 42, 44 and 46) and the document register (step 41).
@@ -529,11 +589,433 @@ interface cell, each equal to the list it opens (test); an account limited to on
 reads nothing of the others (database test); the step 54 scenario still passes; the review is
 handled.
 
+## 57 — Parties: the external design office and its scoped accounts · Opus, `expert` review
+
+```text
+A `party` of a project: the contractor itself (`internal`) or an external design office
+(`external_design_office`), with a name entered by a human. Each account of a project belongs
+to one party. An external party has a scope: work packages, and the entries of the document
+register (step 41) assigned to it; each register entry records the party that produces it.
+Row-level security, deny by default, enforced in the database: an account of an external party
+reads only the technical pieces of its work packages (kinds `cctp`, `drawing`, `technical_note`
+and `schedule` by default, plus any piece a human of the internal party shares with it, each
+share an inserted row), the register entries assigned to it with their own revisions, its
+orders (step 58), its questions (step 59) and the checks on its own documents (step 60).
+It never reads: the `ccap`, the `dpgf`, the client's returns as such (the contractor relays the
+remarks it wants answered, as questions of step 59), the contract status and out-of-scope flags of the assessments, the proposed
+replies to the client, change orders unless shared with it, derogations, the steering view and
+the dashboard, the audit trail, another party's work, other work packages, the list of
+accounts beyond its own party. Separation: on a document produced by an external party, the
+checker and the approver belong to the internal party, and only an account of the internal
+party can submit a document to the client: the design office never sends to the client or the
+project manager (maintainer, 2026-12-04). Step 56 reuses the same scope mechanism
+for work packages.
+Ask the `expert` subagent to design the policies before any code and to review them before
+merge: an external account reading through a view, a function, a storage path, the search of
+step 42 or the assistant of step 46; a role granted across parties; an account moved between
+parties.
+```
+
+**Done when**: database tests prove, for each table and each function, that an external
+account reads exactly its scope and nothing of the list above, with the error code of each
+refusal; an external account cannot check or approve its own party's document, nor record a
+submission to the client; the search and
+the assistant return nothing outside the scope (test); the review is handled point by point.
+
+## 58 — Orders and input packages · Opus, `implementer`
+
+```text
+An order to a party: the register entries it covers with their due dates (decision D5, step
+49), instructions written by a human, the formats expected (a PDF export with its text layer
+for anything drawn in DWG), and an input package: a frozen list of pieces at their
+revision, each with its SHA-256, sent with the order. The party acknowledges the order (an
+inserted row, by an account of that party). When a piece of a package later gets a new revision
+or is amended by an accepted change order (step 45), both sides get an alert "inputs changed
+since the order", naming the piece; nothing is resent silently. Orders, packages and
+acknowledgements are insert-only and in the audit trail. No price: the negotiated amount stays
+outside the tool (decision D3). The invitation e-mail of step 51 brings a new account of the
+party to its order.
+```
+
+**Done when**: the E2E journey create the party → invite its account → send an order with a
+package → acknowledgement → a piece of the package revised → both sides see the alert passes in
+both languages; the package's digests match the stored pieces (test); an account of another
+party sees neither the order nor the package (database test).
+
+## 59 — Traced questions between parties · Opus, `implementer`
+
+```text
+A question register, not a chat: a question from one party to another, linked to an order, a
+register entry or a cited passage (exact substring, invariant 2), with a due date; the answer,
+and a status recorded by humans (`open`, `answered`, `closed`), all inserted rows with author
+and date. A question can be raised from a passage of the search screen or of the assistant.
+Counts of open and overdue questions per party in the steering view (step 50); the daily digest
+of step 51 lists them by count and link only. Questions are within the scope rules of step 57.
+```
+
+**Done when**: the E2E journey ask → answer → close, in both languages; a question's citation
+that is not an exact substring is refused; an account outside the two parties reads nothing of
+it (database test); the counts equal their lists (test).
+
+## 60 — Systematic checks of calculation notes · Opus, `expert` review
+
+```text
+Every register entry of kind calculation note, internal or external alike, gets its checks:
+an inventory of the calculations it states, then a check or a human review for each.
+Reading: PDF with native text and `.docx` as in step 44; `.xlsx` sheet by sheet, each used cell
+range a fragment anchored by sheet and cell, with the values as last computed by the file
+(formulas are shown, never executed); DWG is not read (decision D11). A scanned note is refused
+with an explicit message.
+Inventory: the model proposes, from the note, the list of calculations it states (quantity,
+value, unit, the inputs it names), each with its citation (exact substring); a human of the
+internal party validates, corrects or rejects each item (invariant 3). Each validated item is
+then either a check (a validated requirement of the work package, a rule of v2 or of step 61,
+values cited from the note) or, when no rule covers it, marked "not checked by the engine",
+which requires a human review recorded with its reviewer and reason (state `not_checked`, then
+a review row). The note shows its counts: items checked by the engine, items reviewed by a
+human, items pending; never a single verdict on the note (invariant 1). Running the
+checks is the same as in v2: engine, then Lean where the rule supports it, the assurance level
+shown. A note cannot leave internal checking (step 24 of v2) while an item of its inventory is
+pending: each one has a result, a human review, or a reasoned `not_applicable`. The results on its own documents are visible
+to the producing party (step 57); derogations are not.
+What this proves, written in the screen's help and in docs/MEASUREMENT-v3.md: that the values
+written in the note, as validated by a human, meet the validated requirements, with the
+arithmetic computed exactly and, where Lean applies, proved. It does not prove that the design
+office's method, assumptions or software are right, and it covers only the rules a plan step
+names (the three of v2, amended by step 31): pressure drops, heat loads, sizing or acoustics need
+new rules, each with its own plan step and a practitioner's validation (steps 69 to 72).
+Ask the `expert` subagent for an adversarial review: a value cited from another note or another
+party's note, a note revised after its checks (the checks turn `to_revalidate`, step 25 of v2),
+a value proposed by the model and validated without a human of the internal party.
+```
+
+**Done when**: on a fabricated internal note (PDF) and a fabricated external one (`.xlsx`), the
+inventory is proposed with valid citations, validated, and each item becomes a check, run and
+proved where the rule supports it, or a human review; a note with a pending item cannot pass
+internal checking (database test); a DWG is listed as not readable; a revised note turns its checks
+`to_revalidate`; the external party sees its results and not the derogations (test); the review
+is handled.
+
+## 61 — Coverage of calculation kinds · `expert` designs the order, Opus, practitioner
+
+```text
+"Every calculation" (maintainer, 2026-12-04) is reached kind by kind, each kind a new rule that
+is named here, built like the rules of v2 and used only once a practitioner has validated it.
+Each rule gets, as the three rules of v2 do, its exact computation in the engine, a hand-written
+Lean template of the inequality it certifies, the checker of step 22 of v2 (no `sorry`, axioms
+within the allow-list, pinned toolchain), and a differential test engine against Lean, boundary
+included; its results carry the assurance `formal_proof` when Lean proves them. Rules 2 to 4
+below are inequalities between rationals (cross-multiplied, sums, tolerances), which the
+existing templates already handle without mathlib. A rule for which no Lean statement can be
+written is not enabled until the `expert` subagent explains why and the maintainer accepts it
+with the assurance `calculation` only. Lean checking the cross-checks of the design office is
+one of the reasons for the project (decision D11); until then its items stay
+"not checked by the engine" and go to human review. Proposed order, by how often the kind
+appears in HVAC notes and how well a deterministic rule can check it:
+1. Stated values against requirements (flows, velocities, powers, pressures, sound levels):
+   already covered by `threshold` and the velocity rules, amended by step 31 of v2.
+2. Ratios: a flow per person, per area or per air change against a required minimum or maximum
+   (`ratio_min`, `ratio_max`).
+3. Balances: the sum of the terminal flows of a network against the flow of the unit that feeds
+   it, the sum of the loads of a zone against the capacity selected, within a tolerance
+   (`sum_balance`).
+4. Recomputed results: a velocity or a ratio the note states, recomputed from the inputs it
+   states, within a tolerance (`stated_result_consistency`), which catches transcription and
+   arithmetic errors without judging the method.
+5. Pressure drops by a friction formula, heat loads and losses, acoustic propagation: their
+   methods are chosen by the designer and its software; this step does not recompute them.
+   Their results are checked by kinds 1 to 4 where a requirement applies, the method goes to
+   human review, and steps 69 to 72 add the recomputations, each validated by a practitioner.
+The `expert` subagent confirms or changes this order before any rule is written, and each rule
+gets the practitioner validation pack of v2 before it is enabled.
+```
+
+**Done when**: rules 2 to 4 pass their cargo tests; each has its Lean template, its worked
+examples `proved` and `refuted` by Lean, a certificate altered by one unit rejected, and its
+differential test against Lean on seeded random inputs, boundary included; each is disabled until a practitioner's validation is recorded; a fabricated
+note with an item of kind 5 shows it as "not checked by the engine" with a human review
+required.
+
+## 62 — Pieces in English · Opus
+
+```text
+Per-document full-text configuration (`french`, `english`), detected at import, shown to the
+user and correctable by a human; search, assessment and the assistant query each document in its
+own configuration; the banned verdict words of both languages apply to everything the tool
+produces. Fixtures: a fabricated datasheet and a technical note in English. Planned in v1 (step
+17 of PLAN-v1) and never built; needed by step 63, datasheets often being in English.
+```
+
+**Done when**: an English fixture is detected as such and found by the search of step 42 with
+English terms; a French remark still finds its French passage; `pnpm eval` does not regress.
+
+## 63 — Datasheet compared with the contract before sending · bench by `expert`, Opus
+
+```text
+Datasheets are often refused at review (maintainer, 2026-12-04). Before a datasheet is sent, the
+tool lists, for the equipment it describes, each characteristic it states (value, unit, cited)
+next to the requirement of the contract baseline that concerns it (cited), and flags where they
+differ or where no requirement or no characteristic is found. Same pattern as the assistant of
+step 46: the server searches, one bounded model call proposes the pairs, every citation is checked
+(exact substring), a pair without two valid citations is dropped, "nothing found" is a normal
+answer. No verdict on the datasheet (invariant 1): a list of gaps and questions, decided by a
+human. Where a pair is quantified and a rule applies, it can become a check (steps 20 and 23 of
+v2), computed by the engine and proved by Lean like any other check. The `expert` subagent designs the bench first (fabricated datasheets and requirements,
+planted gaps, decoys); nothing is shown to users before the bench passes and a practitioner has
+judged a sample (PRD, out of scope, item 3).
+```
+
+**Done when**: on the bench, no citation shown as valid is wrong; the planted gaps are flagged at
+the rate the bench recorded before the run; a datasheet in English (step 62) is handled; a
+practitioner's judgment of a sample is recorded in docs/MEASUREMENT-v3.md.
+
+## 64 — Index of the as-built file (DOE) · Opus, `implementer`
+
+```text
+From the document register (step 41): for each work package, the latest revision of each entry
+whose status is `validated`, with its code, title, revision, date and the review code that
+validated it; entries not validated are listed apart, with their status. Export the index as an
+`.xlsx` from the catalogs, and, on request, an archive of those files as stored, each with its
+SHA-256. No document is generated or rewritten.
+```
+
+**Done when**: on fixtures, the index lists exactly the latest validated revision of each entry,
+the others apart with their status (test); the archive's digests match the stored files; the
+export passes in both languages.
+
+## 65 — My deadlines across all my projects · Opus, `implementer`
+
+```text
+A view per user across every project they are a member of: late and due-soon documents of the
+register, remarks and questions due, interface items overdue, alerts; each line names its
+project and opens the item. The same counts as step 50, under the same row-level security: an
+external party's account sees only its own scope (step 57). No figure aggregated into a score.
+```
+
+**Done when**: for a user in three fixture projects, every line equals the union of the lists of
+step 50 for that user (test); an account of another project, or of an external party, sees none
+of the lines it may not read (database test).
+
+## 66 — Library of validated replies · Opus
+
+```text
+When a remark is reviewed, the tool shows validated replies to similar remarks, from the same
+project and from the other projects the user may read, found by full-text similarity without a
+model, each with its source remark, project and date. The user may copy one as the starting point
+of the new reply; the reply is then edited and validated as usual (invariant 3) and keeps its own
+citations (invariant 2): a copied citation that does not exist in the current project is dropped
+and said so. Nothing crosses the scope of an external party (step 57).
+```
+
+**Done when**: on fixtures, a remark similar to an earlier validated one shows that reply first;
+copying it keeps no citation from another project (test); a user sees no reply from a project
+they may not read (database test).
+
+## 67 — Regulations and standards, imported per deployment · Opus, `expert` review
+
+```text
+A requirement may come from a regulation (law, decree, order, or a standard a regulation makes
+mandatory) or from a voluntary standard (NF DTU, NF EN...) that a contract piece refers to. No
+such text is shipped with the tool, and none ever enters the repository. A regulation published
+by the State is imported like any piece. A standard is protected by copyright and by its
+publisher's licence: AFNOR's general terms of sale, read on 2026-12-04, limit a purchase to
+individual use and forbid sharing it on a network, extracting a substantial part, text and data
+mining, and any use in an artificial intelligence engine. Whether a deployment may hold
+standards, for how many people, and whether any excerpt may reach the model, is the operator's
+licence and the operator's decision (docs/DEPLOY.md).
+Form (maintainer, 2026-12-04): the texts come as documents, Markdown (`.md`) or PDF with native
+text, not as a structured database. A scanned PDF is refused, as for any specification
+(`CLAUDE.md`). Each file is imported as a piece of kind `regulation`, `mandatory_standard` or
+`voluntary_standard`, with its reference, title, edition date, date in force and date withdrawn
+entered or confirmed by a human; it is split into fragments by its headings and clause numbers,
+each fragment carrying its clause number. Requirements are then extracted from it as from a
+contract piece (step 20 of v2): proposed, cited by exact substring, validated by a human.
+Insert-only, like every row of v2.
+Two modes per deployment, set by the operator and recorded with name and date in the audit
+trail (step 25 of v2):
+- `reference_only`, the default: a standard's file is not stored. Its references and clause
+  numbers are kept, and a human types each requirement from their own licensed copy (clause,
+  quantity, threshold, unit, conditions), citing the clause instead of a passage. The database
+  refuses a fragment of a standard (constraint).
+- `licensed_text`, an operator option enabled under the operator's own responsibility for its
+  licence: the operator records the licence it relies on (holder, reference, what it covers),
+  its own name and the date, in the audit trail; the tool does not check the licence, and
+  docs/DEPLOY.md says so. The option covers storing the texts on the shared server and showing
+  them to its people. Standards are then imported as pieces with
+  fragments, searched and cited like any piece. A second switch, off by default and recorded the
+  same way, lets their passages go to the configured model provider (requirement proposals, the
+  assistant of step 46) and into the Qdrant index; while it is off, requirements are typed by a
+  human with the passage on screen, and no passage of a standard reaches a prompt, the vector
+  index or an export.
+A regulation published by the State is imported as a piece with fragments in both modes, and
+its requirements may be proposed by the model like a contract piece's. An external party
+(step 57) reads reference texts only if the operator allows it. The public default stays
+`reference_only` with both switches off; the maintainer's own deployment enables
+`licensed_text`, the model switch and the external party's access (decision D12).
+Applicable edition: a voluntary standard applies through the contract that cites it, at the
+edition that contract makes applicable (by its date and its type: private works under
+NF P 03-001, public works under the CCAG, other private works); a mandatory one from the date
+its text sets. The tool proposes the edition from the contract baseline's dates (step 45) and
+shows its basis; a human validates it.
+Import: `.md` and PDF with native text, one file per text; and a documented CSV of references,
+clauses and typed values for `reference_only` mode. The maintainer's own files never leave the
+maintainer's machine; fixtures are fabricated `.md` and PDF texts.
+Confidentiality guard (scripts/check-publishable.ts): `standards/` is a local-only folder,
+ignored by git like `corpus/`, where an operator or the maintainer keeps the files to import;
+database files (`.sqlite`, `.db`, `.sql`, `.mdb`, `.accdb`) join the list of files that must be
+listed fabricated fixtures; and, on a machine where `pnpm standards:fingerprint` has written `standards/.fingerprints`
+from the `.md` and PDF files of that folder (hashes of every run of 12 consecutive words,
+normalised as for the deny-list, never the words), no tracked text file or commit message may contain such a run, reported by count only. Fixtures are invented texts under
+invented references (`FAB-STD-...`), never a paraphrase of a real standard; a real reference
+(such as a NF DTU number) may be named in the documentation, never its content.
+Ask the `expert` subagent for an adversarial review: a passage of a standard reaching a prompt
+in `reference_only` mode or with the model switch off, a passage copied into a reply, a fixture
+derived from a real text.
+```
+
+**Done when**: fabricated `.md` and PDF reference texts import in both modes, split by clause;
+a scanned PDF is refused; in `reference_only` mode a fragment of a standard is refused
+(database test), and a requirement typed with its clause is checked like any other; enabling
+`licensed_text` or the model switch without a recorded licence declaration is refused, and the
+declaration appears in the audit chain (test); with the model switch off, the prompts of the
+assessment, the assistant (step 46) and the datasheet comparison (step 63) contain no passage of
+a standard (test on the prompt builders); the guard rejects, in a temporary repository, a tracked
+file sharing 12 words with an imported passage and an unlisted `.sqlite` file; an external
+party reads no reference text unless allowed (database test); docs/DEPLOY.md states the
+operator's licence questions; the review is handled.
+
+## 68 — Requirements from a regulation or a standard, and precedence over the contract · Opus, `expert` review
+
+```text
+A requirement version (step 20 of v2) may cite a reference clause instead of a fragment of a
+contract piece; a voluntary standard also needs the contract piece that makes it applicable
+(cited, exact substring). A human validates it, as every requirement.
+Precedence (maintainer, 2026-12-04: regulation first, the CCTP wins where its value is
+stricter), applied according to what each text is:
+- a regulation, or a standard made mandatory, applies whatever the contract says: a contract
+  value less demanding never lowers it;
+- a voluntary standard applies only through the contract piece that cites it, in the order of
+  precedence of the contract pieces (step 40), and not at all if no piece of the baseline in
+  force cites it;
+- where a contract piece and a regulation or standard set a value for the same quantity on the
+  same object, the more demanding applies (the lower maximum, the higher minimum).
+The tool computes the precedence only for two quantified requirements of the same quantity,
+dimension and direction; otherwise it shows both and a human records which applies and why.
+Each requirement in force shows the values side by side, each with its source (clause and
+edition; passage only where step 67 allows it), the one that applies, and why (the rule above,
+or the human who decided, with the date). Insert-only. A change order (step 45) changes the
+contract side, never the regulation side. A change of what applies turns the checks that used
+the other value `to_revalidate` (step 25 of v2). The precedence is a proposal decided by a
+human, never a statement that the works meet a regulation (invariant 1).
+```
+
+**Done when**: on fixtures, a maximum velocity of 4 in the CCTP against 5 in a standard cited
+by the CCTP applies 4, with its reason; 6 in the CCTP against 5 in a regulation applies 5; a
+voluntary standard cited by no piece is shown as not applicable; a pair of different quantities
+asks a human (test); changing what applies turns the dependent checks `to_revalidate`
+(database test); the review is handled.
+
+## 69 — Rule for gravity networks · `expert`, Opus, practitioner
+
+```text
+The practitioner's answer B5 (2026-12-04): a gravity network follows the method of the text that
+governs it. The method, its coefficients and its tables are chosen with the practitioner before
+any code; the coefficients and tables come from the deployment's import (step 67) as values a
+human validated, never from the repository. The rule checks that a stated pipe (diameter, slope,
+filling) carries the flow the note derives from its connected fixtures, recomputed from the
+note's own inputs within the tolerance of step 31 of v2.
+Built like the rules of step 61: exact rational computation in the engine, a Lean template, the
+checker of step 22 of v2, a differential test. A method with fractional powers (a flow
+proportional to R^(2/3) and S^(1/2), a simultaneity coefficient in 1/sqrt(n - 1)) is still
+proved without mathlib by raising both sides to a common power, all values being positive
+(q <= k * a * r^(2/3) * s^(1/2) if and only if q^6 <= k^6 * a^6 * r^4 * s^3). If no such form
+exists for the chosen method, step 61's gate applies.
+```
+
+**Done when**: cargo tests pass; Lean proves and refutes the worked examples, rejects a
+certificate altered by one unit; the differential test passes, boundary included; the rule stays
+disabled until a practitioner's validation is recorded.
+
+## 70 — Recomputed pressure drops · `expert`, Opus, practitioner
+
+```text
+On the index circuit a note states: per section the linear loss and length, per fitting its
+coefficient and velocity, and the total against the available pressure of the fan or pump.
+Rules: the section's loss is its stated linear loss times its length; a fitting's loss is
+zeta * rho * v^2 / 2; the circuit total is the sum of its sections and fittings; the available
+pressure is at least that total. All rational: engine and Lean as in step 61. The linear loss
+itself depends on a friction factor given implicitly by a logarithmic formula (Colebrook or
+its approximations): the engine may recompute it with rational interval bounds, but Lean without
+mathlib cannot prove a logarithm, so that rule follows step 61's gate (assurance `calculation`
+only if the `expert` subagent shows no Lean form and the maintainer accepts). Coefficient tables
+come from the import or the note, validated by a human.
+```
+
+**Done when**: cargo tests pass; the rational rules have their Lean templates, worked examples
+proved and refuted, altered certificates rejected and differential tests; the friction rule is
+either proved or recorded as `calculation` with the maintainer's acceptance; each rule stays
+disabled until a practitioner's validation is recorded.
+
+## 71 — Recomputed heat losses and loads · `expert`, Opus, practitioner
+
+```text
+Steady-state losses are recomputed from what the note states: the sum over walls of U * A * dT,
+over thermal bridges of psi * L * dT, and the air term (air flow times the volumetric heat
+capacity of air times dT), against the stated loss of each room and the emitter or capacity
+selected. The base temperatures and conventional values come from the import (step 67) or the
+project's data, validated by a human. All rational: engine and Lean as in step 61. A dynamic
+cooling load (solar gains, inertia) is the software's own method and is not recomputed: its
+stated components are checked against its stated total (`sum_balance`) and the selected
+capacity against the total, and the method goes to human review.
+```
+
+**Done when**: cargo tests pass; Lean proves and refutes the worked examples, rejects an
+altered certificate; differential tests pass; a dynamic load shows its method as
+"not checked by the engine"; each rule stays disabled until a practitioner's validation is
+recorded.
+
+## 72 — Recomputed acoustics · `expert`, Opus, practitioner
+
+```text
+Along a duct path the level after each element is the level before it minus the element's
+attenuation in dB (from the manufacturer's data or the import): a sum, rational, engine and
+Lean as in step 61. Adding levels in dB (10 log10 of the sum of 10^(L/10)) and the room
+correction are logarithmic: the engine may compute them with rational interval bounds, but Lean
+without mathlib cannot prove them, so those rules follow step 61's gate. The A-weighted unit of
+step 31 of v2 is used.
+```
+
+**Done when**: cargo tests pass; the attenuation chain has its Lean template, worked examples
+proved and refuted, altered certificate rejected, differential test; the logarithmic rules are
+either proved or recorded as `calculation` with the maintainer's acceptance; each rule stays
+disabled until a practitioner's validation is recorded.
+
+## 73 — Equipment tags on drawings · Opus, `implementer` for fixtures
+
+```text
+From the text layer of a PDF drawing with native text (or, for a scanned drawing, the local OCR
+of v1, run on the machine), the tool finds the equipment tags it carries, by a pattern a human
+sets per project (for example a prefix and a number), each occurrence with its page and
+position. It compares them with the equipment of the schedules and notes (inventory of step
+60): equipment found on no drawing, a tag on a drawing found in no schedule, a tag on a drawing
+of another work package. Counted reconciliation (invariant 5): occurrences found, pages read,
+pages unreadable. No geometry, no symbol recognition, nothing read from DWG, Revit or IFC; this
+reads the whole text layer of a drawing, which needs the `CLAUDE.md` scope change listed below.
+```
+
+**Done when**: on fabricated PDF drawings with planted missing, extra and misplaced tags, each
+is listed with its page (test); a scanned page goes through the local OCR only, or is listed as
+unreadable; the counts reconcile.
+
 ## Human inputs owed for v3
 
 - Whether other elements should calibrate themselves (decision D8), and the defaults K and M.
 - Two or three people who work on sites, for the test of step 52.
-- Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
-  the exclusion of bitemporal history narrowed to everything but the contract baseline.
+- A practitioner to validate each rule of steps 61 and 69 to 72 before it is enabled, and to
+  judge a sample of step 63 before it is shown.
+- Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, the
+  exclusion of bitemporal history narrowed to everything but the contract baseline, the rules
+  of steps 61 and 69 to 72 named, the text layer of a whole PDF drawing allowed (step 73), and
+  `standards/` named beside `corpus/` in the confidentiality section.
 - A real project's document list, review codes, change orders and interface practice, described
   by a practitioner, to check the statuses and fields above before steps 41 and 45 are built.

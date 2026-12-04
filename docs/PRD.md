@@ -35,6 +35,7 @@ The domain is French construction practice. Use the English term in code and doc
 | change order (`change_order`) | fiche modificative (FM) | A later document that amends the contract baseline once accepted (v3, proposed) |
 | interface (`interface_item`) | interface entre lots | Something one work package needs from, or delivers to, another (v3, proposed) |
 | steering | pilotage | Following documents to produce, remarks, deadlines, change orders and interfaces per work package (v3, proposed) |
+| as-built file | DOE (dossier des ouvrages exécutés) | The documents handed over at the end of the works, in their latest validated revision (v3, proposed) |
 | document register (`document_register`) | liste des documents | The documents a work package must produce, each with its planned date and status (v3, proposed) |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
@@ -332,10 +333,49 @@ it.
 - Licence Apache-2.0 for the whole repository (maintainer, 2026-12-04), with CONTRIBUTING and
   SECURITY files.
 
+**External design office** (maintainer, 2026-12-04)
+
+- The tool commissions an external design office, follows its work and exchanges with it: an
+  order with a frozen package of input pieces, its documents tracked in the document register,
+  questions and answers recorded.
+- Its accounts belong to its own party and read only their scope: the pieces of their work
+  packages, their documents and the client's returns on them, their orders, questions and
+  checks. Never the contract status of remarks, the replies to the client, derogations, the
+  steering view, the audit trail, another party or another work package.
+- It reads only the technical pieces of its work packages, and never sends anything to the
+  client: everything goes through the contractor after checking. Its price stays outside the
+  tool.
+- Its calculation notes (PDF, `.xlsx`, `.docx`; DWG only through a PDF export) and the
+  contractor's own are checked the same way: an inventory of the calculations each note states,
+  values cited from the note and validated by a human of the contractor, then the rule engine
+  and Lean where a rule applies; a calculation no rule covers is marked "not checked by the
+  engine" and reviewed by a human. This proves that the stated values meet the validated
+  requirements, not that the design office's method is right. Coverage grows kind by kind, each
+  rule validated by a practitioner ([PLAN-v3.md](PLAN-v3.md), step 61).
+
+**Moved into the plan** (maintainer, 2026-12-04): pieces in English; a datasheet compared with
+the contract before it is sent, as cited gaps and never a verdict, measured before it is shown;
+the index of the as-built file (DOE) from the document register; a view of one person's
+deadlines across all their projects; a library of validated replies to reuse.
+
+**Regulations and standards** (maintainer, 2026-12-04, [PLAN-v3.md](PLAN-v3.md) steps 67 to 73):
+
+- A requirement may come from a regulation or from a standard (NF DTU, NF) as well as from the
+  contract. No text of a standard is shipped or committed: each deployment imports its own under
+  its operator's licence, by default as references and typed values only; passages are stored,
+  and sent to the model provider, only where the operator records a licence that allows it.
+- Precedence is shown with its sources: a regulation applies whatever the contract says; a
+  voluntary standard applies through the contract piece that cites it; where both set a value
+  for the same quantity, the more demanding applies; otherwise a human decides.
+- New rules recompute gravity networks, pressure drops, heat losses and loads, and acoustics,
+  each validated by a practitioner and proved by Lean where its inequality can be written in
+  rationals; equipment tags read on the text layer of PDF drawings are compared with the
+  schedules.
+
 ### Users and decisions
 
 v3 adds the person who follows the works (project manager, works supervisor) and management
 reading indicators, on the roles of step 24 of v2. Steering serves one contractor's work packages
 first, then a coordination view of every work package on the same data model. The words `closed`
 and `resolved` are no longer banned: a remark is closed by a status a human records, never by the
-tool. The maintainer's decisions of 2026-12-04 are listed in [PLAN-v3.md](PLAN-v3.md) (D1 to D6).
+tool. The maintainer's decisions of 2026-12-04 are listed in [PLAN-v3.md](PLAN-v3.md) (D1 to D12).

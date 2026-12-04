@@ -12,9 +12,9 @@ specification and a flag on requests that fall outside the contract. A human val
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
   data and described, with their limits, in [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)
 - [docs/PLAN-v3.md](docs/PLAN-v3.md): contract baseline, change orders, steering and interfaces
-  between work packages, first public release. Its decisions D1 to D10 are settled, but
-  the plan is **not approved**: build nothing from it until the
-  maintainer approves it and this file names v3 in its scope.
+  between work packages, external design office, regulations and standards, first public
+  release. Its decisions D1 to D12 are settled, but the plan is **not approved**: build nothing
+  from it until the maintainer approves it and this file names v3 in its scope.
 - Long-term vision, in French, ignored by git until the maintainer decides to publish it:
   `docs/reference/rapport-architecture-v0.3.md`. Build from it only what a plan step names.
 
