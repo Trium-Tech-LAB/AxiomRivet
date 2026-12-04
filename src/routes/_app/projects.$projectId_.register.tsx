@@ -228,6 +228,7 @@ function RegisterScreen() {
                         roles={roles}
                         today={today}
                         projectId={project.id}
+                        office={register.offices[row.entryId]}
                       />
                     </td>
                   </tr>
@@ -274,7 +275,14 @@ function RegisterScreen() {
       )}
 
       {register.entry && (
-        <EntryDetail projectId={project.id} entry={register.entry} roles={roles} today={today} />
+        <EntryDetail
+          projectId={project.id}
+          entry={register.entry}
+          roles={roles}
+          today={today}
+          office={register.offices[register.entry.row.entryId]}
+          parties={register.parties}
+        />
       )}
     </section>
   );
