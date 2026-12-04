@@ -361,6 +361,18 @@ button.kpi{font:inherit;text-align:left;cursor:pointer}
 .chk label{display:flex;gap:10px;align-items:center;min-height:36px;font-size:.9375rem}
 .chk input{width:20px;height:20px;accent-color:var(--pri);flex:none}
 @media (max-width:600px){.kpis.k3{grid-template-columns:minmax(0,1fr)}}
+
+/* linked documents */
+.lkc{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:.8125rem;background:var(--surf);white-space:nowrap}
+.lkc.sg{border-style:dashed}
+.lkc b{font-weight:600}
+.lks2{display:flex;flex-wrap:wrap;gap:6px}
+.dpick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.dpick button{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surf);padding:0 12px;cursor:pointer;font-weight:550}
+.dpick button[aria-pressed=true]{border-color:var(--pri);background:var(--soft);color:var(--pri)}
+.hub{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.hub .c0{font-weight:700;border:2px solid var(--pri);border-radius:10px;padding:6px 12px}
+.hub .ar{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -431,15 +443,16 @@ doc:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
 ask:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 9.5a3 3 0 1 1 3 3v1M12 15.5h.01"/>',
 user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 stamp:'<path d="M9 3h6l-1 7h4l2 5H4l2-5h4z"/><path d="M4 20h16"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
 };
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const esc=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const q=t=>`<button type="button" class="q" data-tip="${esc(t)}" aria-label="Aide">?</button>`;
-const NAV=[['aujourdhui',"Aujourd'hui",'today'],['documents','Livrables','docs'],['h','À faire chez nous'],['calculs','Vérifier','calc',3],['approuver','Approuver','check',2],['remarques','Commentaires','msg',3],['h','En attente'],['be','Chez le BE','be',11],['moe','Chez le MOE','stamp',9],['h','Outils'],['assistant','Assistant','ask'],['pilotage','Pilotage','steer']];
+const NAV=[['aujourdhui',"Aujourd'hui",'today'],['documents','Livrables','docs'],['liens','Documents liés','link'],['h','À faire chez nous'],['calculs','Vérifier','calc',3],['approuver','Approuver','check',2],['remarques','Commentaires','msg',3],['h','En attente'],['be','Chez le BE','be',11],['moe','Chez le MOE','stamp',9],['h','Outils'],['assistant','Assistant','ask'],['pilotage','Pilotage','steer']];
 const LOW=[['nouveau','Nouveau projet','plus'],['parametres','Paramètres','gear']];
-const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Livrables · R10, R39',livrable:'Circuit d\'un livrable · R39, R11 à R14',import:'Import du visa MOE · R10',remarques:'Tri des commentaires MOE et lecteur · R8, R10',calculs:'Vérification calcul et principe · R5a, R19 à R27',approuver:'Approbation puis dépôt GED · étape 24 du plan v2',be:"Chez le BE · R11 à R14",depot:'Dépôt d\'un indice, vu par le BE · R12',moe:'Chez le MOE · R10',pilotage:'Pilotage · R35 à R41, R37a, R37b',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
-const S={pr:'rec',grp:false,nc:{},liv:0,appr:false,sent:false,tab:'sort',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
+const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Livrables · R10, R39',livrable:'Circuit d\'un livrable · R39, R11 à R14',import:'Import du visa MOE · R10',remarques:'Tri des commentaires MOE et lecteur · R8, R10',calculs:'Vérification calcul et principe · R5a, R19 à R27',approuver:'Approbation puis dépôt GED · étape 24 du plan v2',be:"Chez le BE · R11 à R14",liens:'Documents liés · nouvelle étape, en cours d\'ajout à la feuille de route',depot:'Dépôt d\'un indice, vu par le BE · R12',moe:'Chez le MOE · R10',pilotage:'Pilotage · R35 à R41, R37a, R37b',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
+const S={lk:0,lkc:{},imp:{},pr:'rec',grp:false,nc:{},liv:0,appr:false,sent:false,tab:'sort',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
 
 /* ---------- source documents (fabricated) ---------- */
 const m=(k,h,t)=>k===h?`<mark class="hl" id="hl">${t}</mark>`:t;
@@ -465,8 +478,8 @@ const MOE=[[5,'Préciser l\'hypothèse d\'occupation.'],[6,'Joindre le schéma d
 
 /* ---------- items ---------- */
 const REM=[
-{id:'R-07',a:'rework',line:7,text:'Le débit d\'air neuf de la salle 104 ne correspond pas au tableau du CCTP.',m:'Fondée',c:'Dans le marché',reply:'Le débit de la salle 104 est porté à 480 m³/h dans l\'indice C, comme le fixe la FM-004 [2], qui modifie le tableau 4.3 du CCTP [1].',src:[{d:'cctp',p:18,h:'t104',l:'CCTP · p. 18'},{d:'fm004',p:1,h:'fm',l:'FM-004 · p. 1'}]},
-{id:'R-08',again:1,a:'rework',line:8,text:'Justifier le niveau sonore des bouches en salle de classe.',m:'Fondée',c:'Dans le marché',reply:'Le calcul acoustique des bouches est ajouté en annexe 3 de l\'indice C, comme le demande le CCTP [1].',src:[{d:'cctp',p:24,h:'ac',l:'CCTP · p. 24'}]},
+{id:'R-07',imp:[['SYN-VEN','synoptique','k'],['PLN-VEN-R1','plan R+1','k'],['FT-BOU-03','bouches','s']],a:'rework',line:7,text:'Le débit d\'air neuf de la salle 104 ne correspond pas au tableau du CCTP.',m:'Fondée',c:'Dans le marché',reply:'Le débit de la salle 104 est porté à 480 m³/h dans l\'indice C, comme le fixe la FM-004 [2], qui modifie le tableau 4.3 du CCTP [1].',src:[{d:'cctp',p:18,h:'t104',l:'CCTP · p. 18'},{d:'fm004',p:1,h:'fm',l:'FM-004 · p. 1'}]},
+{id:'R-08',again:1,imp:[['FT-BOU-03','bouches','s']],a:'rework',line:8,text:'Justifier le niveau sonore des bouches en salle de classe.',m:'Fondée',c:'Dans le marché',reply:'Le calcul acoustique des bouches est ajouté en annexe 3 de l\'indice C, comme le demande le CCTP [1].',src:[{d:'cctp',p:24,h:'ac',l:'CCTP · p. 24'}]},
 {id:'R-11',a:'reply',line:11,text:'Préciser la vitesse dans la gaine principale du R+1.',m:'Fondée',c:'Dans le marché',reply:'La vitesse dans la gaine principale du R+1 est de 4,6 m/s, page 12 de la note [1].',src:[{d:'ndc',p:12,h:'v46',l:'Note · p. 12'}]},
 {id:'R-12',a:'reply',line:12,text:'Prévoir un caisson d\'extraction supplémentaire en toiture.',m:'Partiellement fondée',c:'Possiblement hors marché',reply:'Le CCTP prévoit l\'extraction des sanitaires par le seul caisson CE-02 [1]. Un caisson supplémentaire sera traité par fiche modificative.',src:[{d:'cctp',p:20,h:'ce02',l:'CCTP · p. 20'}]},
 {id:'R-14',a:'sort',line:14,text:'Indiquer la référence des registres de réglage.',src:[]},
@@ -497,6 +510,17 @@ const LIV=[
 const who=l=>l.done?`<span class="chip k-done">${ic('check')}Validé · VSO</span>`:pb(STEPS[l.st][0],(STEPS[l.st][0]==='nous'?'Nous':PT[STEPS[l.st][0]][0])+' · '+STEPS[l.st][2]);
 const trk=l=>`<span class="trk" aria-hidden="true">${STEPS.map((x,i)=>`<i class="${l.done||i<l.st?'d':i===l.st?'now':''}" style="--pc:var(--p-${x[0]})"></i>`).join('')}</span>`;
 const ACT={0:['Voir chez le BE','be'],1:['Vérifier','calculs'],2:['Approuver','approuver'],3:['Importer le visa','import'],4:['Trier','remarques']};
+
+/* linked documents: k = confirmed by a person, s = suggested by the tool (basis given) */
+const LNK={
+'NDC-VEN-01':{t:'Note de calcul ventilation',g:[
+ ['Synoptique (PID)',[['SYN-VEN','Synoptique ventilation','reprend les débits','k']]],
+ ['Plans',[['PLN-VEN-R1','Plan réseaux R+1','sections de gaine','k'],['PLN-VEN-R2','Plan réseaux R+2','sections de gaine','s','cite NDC-VEN-01 dans son cartouche']]],
+ ['Matériel',[['FT-CTA-01','Fiche technique CTA','débit total et pression','k'],['FT-BOU-03','Fiche technique bouches','débits par bouche','s','même repère B-104 que la note']]],
+ ['DOE',[['DOE-VEN-02','Fiche DOE réseaux ventilation','à mettre à jour en fin de chantier','k']]]]},
+'FT-CTA-01':{t:'Fiche technique CTA',g:[['Notes de calcul',[['NDC-VEN-01','Note de calcul ventilation','débit total et pression','k']]],['Synoptique (PID)',[['SYN-VEN','Synoptique ventilation','repère CTA-01','s','même repère CTA-01']]],['Autres lots',[['LOT05-ALIM','Alimentation CTA toiture · lot 05','puissance électrique','k']]]]},
+'PLN-VEN-R1':{t:'Plan réseaux R+1',g:[['Notes de calcul',[['NDC-VEN-01','Note de calcul ventilation','sections de gaine','k']]],['Matériel',[['FT-BOU-03','Fiche technique bouches','repères des bouches','s','mêmes repères B-101 à B-105']]]]}};
+const st2=(x,id)=>{const v=S.lkc[id];return x[3]==='k'||v==='c'?'<span class="chip k-done">Confirmé</span>':v==='x'?'<span class="chip k-out">Écarté</span>':`<span class="chip k-ind">Suggéré</span>`};
 
 /* ---------- viewer ---------- */
 let SRC=[];
@@ -577,6 +601,8 @@ V.livrable=()=>{
  return `<div class="wrap"><div class="ph"><div><a class="sm" href="#documents">${ic('left')}Livrables</a><h1 style="margin-top:6px">${l.c} · ind. ${l.ind}</h1><div class="meta">${l.t}</div></div>${who(l)}</div>
  ${lanes}
  <section class="card"><h2 style="margin-bottom:6px">Indice ${l.ind}</h2><ol class="tl2">${steps}${nxt}</ol></section>
+ ${l.c==='NDC-VEN-01'?`<section class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2>Documents liés à vérifier</h2>${q("L'indice "+l.ind+" a changé des valeurs que d'autres documents reprennent. Chaque ligne dit ce qui a changé. À vous de dire si le document doit suivre.")}</div><a class="btn s" href="#liens">Tous les liens</a></div>
+  <div class="list">${[['SYN-VEN','débit salle 104 : 450 → 480 m³/h'],['PLN-VEN-R1','section de gaine R+1 agrandie'],['FT-CTA-01','débit total : 5 400 → 5 430 m³/h']].map(x=>`<div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>${x[0]} · à vérifier suite à ${l.c} ind. ${l.ind}</b><span>${x[1]}</span></div><button class="btn s" type="button" data-toast="Demande de mise à jour ajoutée pour le BE.">Demander au BE</button><button class="btn gh s" type="button" data-toast="Noté : pas d'effet sur ce document.">Sans effet</button></div>`).join('')}</div></section>`:''}
  ${l.prev?`<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:28px">Indice A</summary><p class="sm mut" style="margin:8px 0 0">${l.prev}</p></details>`:''}
  <div class="row" style="gap:12px;margin-top:14px;flex-wrap:wrap">${Object.entries(PT).map(([k,v])=>`<span class="sm mut">${pb(k)} ${k==='nous'?'notre équipe : vérificateur puis approbateur':k==='be'?"bureau d'études externe":"maître d'œuvre, via sa GED"}</span>`).join('')}</div></div>`;
 };
@@ -593,6 +619,15 @@ V.import=()=>{
   <div class="map">${[['Remarque','D · Observation'],['N°','A · N°'],['Document','B · Document'],['Avis','F · Avis'],['Réponse','G · Réponse entreprise']].map((r,i)=>`<label for="mp${i}" style="font-weight:550">${r[0]}</label><select class="t" id="mp${i}"><option>${r[1]}</option><option>C · Émis par</option><option>Aucune</option></select>`).join('')}</div>
   <div class="acts"><button class="btn pri" type="button" data-map="0">Enregistrer</button></div>`;
  return `<div class="wrap" style="max-width:560px"><div class="ph"><h1>Importer le visa du MOE</h1></div><div class="card">${b}</div></div>`;
+};
+
+V.liens=()=>{
+ const keys=Object.keys(LNK), k=keys[S.lk]||keys[0], D=LNK[k], n=D.g.reduce((a,g)=>a+g[1].length,0);
+ return `<div class="wrap"><div class="ph"><div><h1>Documents liés</h1><div class="meta row" style="gap:6px">Choisissez un document ${q("Un lien confirmé a été vérifié par une personne. Un lien suggéré est proposé par l'outil, avec sa raison (même repère, document cité) : confirmez-le ou écartez-le. Quand un document change, ses documents liés sont signalés à vérifier.")}</div></div></div>
+ <div class="dpick" role="group" aria-label="Document">${keys.map((x,i)=>`<button type="button" data-lk="${i}" aria-pressed="${x===k}">${x}</button>`).join('')}</div>
+ <div class="hub"><span class="sm mut">${D.t}</span><span class="ar">${ic('link')}</span><span class="sm"><b>${n}</b> documents liés</span></div>
+ ${D.g.map(([g,L])=>`<div class="sec"><h2>${g}</h2></div><div class="list">${L.map(x=>{const id=k+'>'+x[0];return `<div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>${x[0]} · ${x[1]}</b><span>${x[2]}${x[3]==='s'?' · suggéré : '+x[4]:''}</span></div>${st2(x,id)}${x[3]==='s'&&!S.lkc[id]?`<button class="btn s" type="button" data-lkc="${id}|c">Confirmer</button><button class="btn gh s" type="button" data-lkc="${id}|x">Écarter</button>`:''}</div>`}).join('')}</div>`).join('')}
+ <div class="row" style="margin-top:14px"><button class="btn" type="button" data-toast="Exemple : choisir un document et le type de lien.">${ic('plus')}Ajouter un lien</button></div></div>`;
 };
 
 V.approuver=()=>{
@@ -631,7 +666,7 @@ V.remarques=()=>{
  const moe={d:'moe',row:r.line,l:'Fiche MOE · ligne '+r.line};
  SRC=r.a==='sort'?[moe]:[...r.src,moe];
  const w=S.written[r.id];
- const head=`<div class="ctx">${pb('moe')}<span>NDC-VEN-01 · ind. B · visa VAO du 02/12</span>${q("Acceptés : le BE les reprend dans l'indice suivant. Réponse au MOE : non retenus ou déjà traités, avec une réponse écrite dans la fiche.")}</div>${S.tab==='rework'?`<div class="sendbar">${pb('be')}<span style="flex:1">6 acceptés</span>${S.sent?`<span class="ok">${ic('check')}Envoyés · 04/12</span>`:`<button class="btn pri s" type="button" data-send="1">Envoyer au BE</button>`}</div>`:''}<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['sort','À trier'],['rework','Acceptés'],['reply','Réponse au MOE']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
+ const head=`<div class="ctx">${pb('moe')}<span>NDC-VEN-01 · ind. B · visa VAO du 02/12</span>${q("Acceptés : le BE les reprend dans l'indice suivant. Réponse au MOE : non retenus ou déjà traités, avec une réponse écrite dans la fiche.")}</div>${S.tab==='rework'?`<div class="sendbar">${pb('be')}<span style="flex:1">6 acceptés · 3 docs liés</span>${S.sent?`<span class="ok">${ic('check')}Envoyés · 04/12</span>`:`<button class="btn pri s" type="button" data-send="1">Envoyer au BE</button>`}</div>`:''}<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['sort','À trier'],['rework','Acceptés'],['reply','Réponse au MOE']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
   <div class="nav2"><button class="ib" type="button" data-ri="-1" aria-label="Précédente">${ic('left')}</button><span class="sm num">${S.ri+1} / ${RC[S.tab]}</span><button class="ib" type="button" data-ri="1" aria-label="Suivante">${ic('right')}</button></div></div>`;
  let body;
  if(r.a==='sort') body=`<div class="quote"><div class="sm mut">Ligne ${r.line}${r.newc?' · <span class="chip k-ind">Nouvelle sur un point non modifié ? À confirmer</span>':''}</div>${r.text}</div><div class="f" style="margin-bottom:8px">Comment la traiter ?</div><div class="acts" style="margin-top:0"><button class="btn" type="button" data-sort="Accepté : le BE le reprendra">Accepter : le BE reprend</button><button class="btn" type="button" data-sort="Réponse au MOE">Répondre au MOE</button></div><div class="acts">${flag()}</div>`;
@@ -640,6 +675,7 @@ V.remarques=()=>{
   ${r.c!=='Dans le marché'?`<p class="row" style="gap:6px;margin:-2px 0 12px"><span class="chip k-late">Hors marché possible</span>${q('Le CCTP ne prévoit pas cette demande. À traiter en fiche modificative si le MOE la confirme.')}</p>`:''}
   <label class="f" for="rep">Réponse proposée<textarea class="t" id="rep">${r.reply}</textarea></label>
   ${cites(SRC.slice(0,-1))}
+  ${r.imp?`<div class="f" style="margin:12px 0 6px"><span class="row" style="gap:6px">Impacts potentiels ${q('Documents liés que cette remarque peut faire bouger. Ceux cochés partent avec la remarque dans le paquet envoyé au BE.')}</span></div><div class="lks2">${r.imp.map(([c,t,k])=>`<label class="lkc${k==='s'?' sg':''}"><input type="checkbox" ${S.imp[r.id+c]===false?'':'checked'} data-imp="${r.id+c}" style="width:16px;height:16px;accent-color:var(--pri)"><b>${c}</b>${t}${k==='s'?' · suggéré':''}</label>`).join('')}</div>`:''}
   ${w?`<div class="done">${ic('check')}Écrite dans la fiche, ligne ${r.line}</div><div class="acts"><button class="btn pri" type="button" data-ri="1">Suivante</button>${flag()}</div>`:`<div class="acts"><button class="btn pri" type="button" data-write="${r.id}">${ic('check')}Valider et écrire</button><button class="btn gh" type="button" data-ri="1">Passer</button><span class="spacer"></span>${flag()}</div>`}`;
  return `<div class="split"><section class="pane">${head}${body}</section>${viewer()}</div>`;
 };
@@ -827,11 +863,13 @@ document.addEventListener('click',e=>{
  if(d.ci){S.ci=+d.ci;S.src=0;S.page=null;draw();return}
  if(d.home){S.home=d.home;draw();return}
  if(d.appr){S.appr=true;draw();toast('Approuvée. Reste le dépôt sur la GED.');return}
- if(d.send){S.sent=true;draw();toast('6 commentaires envoyés au BE. Indice C attendu.');return}
+ if(d.send){S.sent=true;draw();toast('6 commentaires et 3 documents liés à vérifier envoyés au BE.');return}
  if(el.tagName==='TR'){if(d.liv)S.liv=+d.liv;if(d.go)location.hash=d.go;return}
  if(d.imp){S.imp=+d.imp;draw();return}
  if(d.map){S.map=d.map==='1';draw();return}
  if(d.be){S.be=d.be;draw();return}
+ if(d.lk!==undefined&&el.closest('.dpick')){S.lk=+d.lk;draw();return}
+ if(d.lkc){const [i,v]=d.lkc.split('|');S.lkc[i]=v;draw();return}
  if(d.pil){S.pil=d.pil;draw();return}
  if(d.pr){S.pr=d.pr;draw();return}
  if(d.grp){S.grp=true;draw();toast('Groupe validé : compté dans les thèmes récurrents.');return}
@@ -843,7 +881,7 @@ document.addEventListener('click',e=>{
  if(d.wiz){S.wiz=+d.wiz;draw();return}
  if(d.toast){toast(d.toast);return}
 });
-document.addEventListener('change',e=>{if(e.target.name==='acc'){const v=e.target.value;if(v==='bleu')delete root.dataset.accent;else root.dataset.accent=v;save('accent',v);draw();return}if(e.target.name==='th'){root.dataset.appTheme=e.target.value;save('theme',e.target.value)}});
+document.addEventListener('change',e=>{if(e.target.dataset.imp){S.imp[e.target.dataset.imp]=e.target.checked;return}if(e.target.name==='acc'){const v=e.target.value;if(v==='bleu')delete root.dataset.accent;else root.dataset.accent=v;save('accent',v);draw();return}if(e.target.name==='th'){root.dataset.appTheme=e.target.value;save('theme',e.target.value)}});
 document.getElementById('fbOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci, signalement enregistré.');document.getElementById('fbC').value=''},0));
 document.getElementById('bugOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci, problème signalé.');document.getElementById('bugC').value=''},0));
 const mq=matchMedia('(max-width:820px)');const sm=()=>{mb.style.display=mq.matches?'inline-flex':'none'};mq.addEventListener('change',sm);sm();

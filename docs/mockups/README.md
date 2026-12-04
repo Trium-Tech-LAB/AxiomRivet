@@ -47,10 +47,11 @@ dot per step and index, then the current index as a timeline with the one action
 |---|---|
 | Aujourd'hui: to do on our side, with the BE, with the MOE, late; deliverables in progress by party; our work by step; what needs you today | R10, R41 |
 | Livrables: list with index, who holds it, step track, due date; filters by party | R10, R39 |
-| Livrable: lanes per party across indices, current index timeline, previous index | R39, R11 to R14 |
+| Livrable: lanes per party across indices, current index timeline, linked documents to check after a new index (what changed, "Demander au BE" or "Sans effet"), previous index | R39, R11 to R14, linked documents step |
+| Documents liés: pick a document, see its typed links (synoptic/PID, drawings, equipment datasheets, DOE, other work packages), each "confirmé" by a person or "suggéré" by the tool with its basis (same equipment tag, document cited), to confirm or dismiss | linked documents step (being added to the roadmap) |
 | Vérifier + viewer: recurring MOE points to tick (R37b), note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items, principle checked, then to the approver; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
 | Approuver: verification summary, approve or send back, then deposit on the GED | PLAN-v2 step 24 (roles, checker then approver) |
-| Commentaires + viewer: MOE comments "à trier / acceptés / réponse au MOE", two separate axes, cited reply written into the MOE sheet; accepted ones sent to the BE | R8, R10 |
+| Commentaires + viewer: MOE comments "à trier / acceptés / réponse au MOE", two separate axes, cited reply written into the MOE sheet, potential impacts on linked documents (ticked ones go with the remark); accepted ones sent to the BE | R8, R10 |
 | Importer le visa du MOE: saved column mapping, counted reconciliation | R10 |
 | Chez le BE: indices in progress and delivered, orders, questions; scoped access behind "?" | R11 to R14 |
 | Chez le MOE: deposited indices and expected visas | R10 |
