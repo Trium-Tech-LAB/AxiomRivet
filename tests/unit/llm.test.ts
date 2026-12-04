@@ -201,7 +201,7 @@ describe("anthropicClientOptions", () => {
     expect(options?.authToken).toBe("gateway-key");
     expect(options?.apiKey).toBeNull();
     const headers = options?.defaultHeaders as Record<string, string>;
-    expect(headers["x-opencode-session"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(headers["x-opencode-session"]).toBeUndefined();
     expect(headers["user-agent"]).toBe("axiomrivet/0.1");
   });
 
@@ -278,7 +278,7 @@ describe("OpenAiCompatibleModel", () => {
     const headers = request?.init.headers as Record<string, string>;
     expect(headers.authorization).toBe("Bearer secret");
     expect(headers["user-agent"]).toBe("axiomrivet/0.1");
-    expect(headers["x-opencode-session"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(headers["x-opencode-session"]).toBeUndefined();
     const body = JSON.parse(String(request?.init.body));
     expect(body).toMatchObject({
       model: "m",
