@@ -16,7 +16,7 @@ recorded, never from what is expected.
 | Condition | Source | State |
 |---|---|---|
 | Steps R1 to R48 built and their "Done when" shown | ROADMAP.md, releases up to 1.2 | In progress: [BUILD-STATUS.md](BUILD-STATUS.md) |
-| M0, measurement on a real closed project, done and its result stated in the release notes | ROADMAP.md, R5 | **Not done.** The maintainer waived M0 for the build to 1.2 (2026-12-04). ROADMAP.md still lists it as a condition of publication: whether the waiver also covers publication is the maintainer's decision, to be written into ROADMAP.md. In either case the release notes say it was not done and give no figure |
+| M0, measurement on a real closed project | ROADMAP.md, R5 | **Waived** by the maintainer on 2026-12-04, for the build and for publication: not a condition any more. The README and the release notes state that the time saved has not been measured on a real project, and give no figure for it |
 | User test of R32 on real cycles | ROADMAP.md, R32 | Not done |
 | Licence report current, every flagged licence resolved | ROADMAP.md, R4 | One package open (section 4) |
 | Publishable check passing on every commit of the cleaned history, deny-list included | ROADMAP.md, R4 gate | Not run. The deny-list `corpus/.denylist` had not been created on the maintainer's machine as of 2026-12-04; without it, the real-term check is skipped, so it is written first |
@@ -105,8 +105,8 @@ A template; every bracket is filled from a recorded result, or the line says "no
 person decides every line.
 
 ## What has been measured, and what has not
-- Time saved on a real review cycle: <result of M0 and its date, or "not measured: the
-  measurement on a real closed project (M0) was not done">.
+- Time saved on a real review cycle: not measured. The measurement on a real closed project
+  (M0) was not done; no figure in this release says the tool saves time.
 - User test with site users: <result and date, or "not done">.
 - Rules: <number> rules, of which <number> validated by a practitioner. Every other rule result
   is labelled "not validated, indicative result". A fire safety rule that is not validated
