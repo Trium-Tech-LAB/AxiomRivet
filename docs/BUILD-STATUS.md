@@ -30,7 +30,7 @@ with the maintainer's OK.
 | R13 | Orders and input packages | to do | |
 | R14 | Traced questions | to do | |
 | R15 | Execution documents by phase | to do | |
-| R16 | Pieces in English | to do | |
+| R16 | Pieces in English | built | Per-document `french`/`english` full-text configuration, detected at import by stop words, corrected by an administrator or change manager (audited); the assistant (R43) is not built yet |
 | R17 | Standards imported per deployment | to do | |
 | R18 | Precedence, contract side | to do | |
 | R19 | Calculation-note inventory | to do | |

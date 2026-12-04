@@ -833,6 +833,8 @@ export const en = {
     common: "All",
     link: "Link",
     linkConfirm: "Confirm link",
+    language: "Text language",
+    languageOf: "Text language of {file}",
     precedence: "Order of precedence",
     precedenceNone: "No order recorded.",
     moveUp: "Move {kind} up",
@@ -842,6 +844,10 @@ export const en = {
       duplicate: "This code is already used.",
       invalid: "Refused.",
     },
+  },
+  documentLanguages: {
+    french: "French",
+    english: "English",
   },
   trades: {
     hvac: "HVAC",

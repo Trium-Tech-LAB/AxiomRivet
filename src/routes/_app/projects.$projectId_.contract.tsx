@@ -15,11 +15,13 @@ import {
   linkWorkPackageFn,
   type PieceKind,
   recordPrecedenceFn,
+  setDocumentLanguageFn,
   setEffectiveDateFn,
   TRADES,
   type Trade,
 } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
+import { DOCUMENT_LANGUAGES, type DocumentLanguage } from "@/lib/specification/language";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -91,6 +93,7 @@ function ContractPage() {
               <tr>
                 <th className="py-2 pr-4 font-medium">{t("contract.file")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.kind")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.language")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.effectiveOn")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.inForce")}</th>
                 <th className="py-2 font-medium">{t("contract.workPackages")}</th>
@@ -285,7 +288,9 @@ function PieceRow({
   const router = useRouter();
   const link = useServerFn(linkWorkPackageFn);
   const setDate = useServerFn(setEffectiveDateFn);
+  const setLanguage = useServerFn(setDocumentLanguageFn);
   const [date, setDraft] = useState(piece.effectiveOn ?? "");
+  const [language, setLanguageDraft] = useState(piece.language);
   // A link is never removed (R11 scope), so choosing a package asks for a second click.
   const [chosen, setChosen] = useState("");
   const run = async (result: Promise<Outcome>) => {
@@ -305,6 +310,39 @@ function PieceRow({
       </td>
       <td className="py-2 pr-4">
         {piece.kind === "other" ? piece.kindLabel : piece.kind && t(`pieceKinds.${piece.kind}`)}
+      </td>
+      <td className="py-2 pr-4">
+        {piece.kind === "drawing" ? (
+          "–"
+        ) : contract.canEdit ? (
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(setLanguage({ data: { documentId: piece.id, language } }));
+            }}
+          >
+            <select
+              aria-label={t("contract.languageOf", { file: piece.fileName })}
+              className={select}
+              value={language}
+              onChange={(event) => setLanguageDraft(event.target.value as DocumentLanguage)}
+            >
+              {DOCUMENT_LANGUAGES.map((l) => (
+                <option key={l} value={l}>
+                  {t(`documentLanguages.${l}`)}
+                </option>
+              ))}
+            </select>
+            {language !== piece.language && (
+              <Button type="submit" size="sm" variant="outline">
+                {t("contract.save")}
+              </Button>
+            )}
+          </form>
+        ) : (
+          t(`documentLanguages.${piece.language}`)
+        )}
       </td>
       <td className="py-2 pr-4">
         {contract.canEdit && piece.effectiveOn ? (
