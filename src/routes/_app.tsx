@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   UserCog,
+  Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo, Wordmark } from "@/components/brand/Logo";
@@ -111,6 +112,7 @@ function ProjectNav({ projectId }: { projectId: string }) {
         {link("/projects/$projectId/dashboard", "dashboard.open", Gauge)}
         {link("/projects/$projectId/feedback", "feedbackAdmin.open", Flag)}
         {link("/projects/$projectId/audit", "sampledAudit.open", BookCheck)}
+        {link("/projects/$projectId/parties", "parties.open", Users)}
       </Group>
     </>
   );

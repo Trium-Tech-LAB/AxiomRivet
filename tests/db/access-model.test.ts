@@ -1,0 +1,1046 @@
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
+import { beforeAll, describe, expect, it } from "vitest";
+import { vectorCandidates } from "@/lib/search/hybrid.server";
+import {
+  type AccessProject,
+  accessProject,
+  addExternal,
+  ok,
+  piece,
+  readList,
+  TERM,
+} from "./access-setup";
+import { anonClient, DB_URL, type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
+import { event, importReturn, must, newEntry } from "./register-setup";
+import { hashEmbedder } from "./search-helpers";
+
+// R11: what each kind of account reads and writes (design, section 4). One fabricated project
+// with packages A, B and C; DO1 is a design office scoped to A, DO2 one scoped to B.
+
+const PERMISSION_DENIED = "42501";
+const PARTY_RULE = "AR030";
+const SHARE_RULE = "AR031";
+const CONFIRM = "AR032";
+
+let t: AccessProject & { a2Comments: string[] };
+
+beforeAll(async () => {
+  const project = await accessProject();
+  const a2 = await must(
+    project.owner.db.from("comment").select("id").eq("document_id", project.returns.a2),
+  );
+  t = { ...project, a2Comments: a2.map((c) => c.id) };
+}, 300_000);
+
+const sorted = (xs: (string | null | undefined)[]) => [...xs].map(String).sort();
+
+/** The rows of a table or view `db` reads: none when the table is not granted at all. */
+async function rows(db: Db, relation: string): Promise<Record<string, unknown>[]> {
+  // biome-ignore lint/suspicious/noExplicitAny: every relation of the catalog, by name.
+  const { data, error } = await (db as any).from(relation).select("*");
+  if (error?.code === PERMISSION_DENIED) return [];
+  if (error) throw new Error(`${relation}: ${error.message}`);
+  return data;
+}
+
+// How each relation's rows are named in the expectations.
+const KEY: Record<string, (r: Record<string, unknown>) => unknown> = {
+  party_member: (r) => r.user_id,
+  member_work_package: (r) => r.work_package_id,
+  document_work_package: (r) => r.document_id,
+  fragment: (r) => r.document_id,
+  register_index_event: (r) => r.entry_id,
+  register_entry_state: (r) => r.entry_id,
+  review_return: (r) => r.document_id,
+  remark_sort_state: (r) => r.comment_id,
+};
+
+/**
+ * What DO1 reads, relation by relation: every table under row-level security and every view of
+ * the schema has a line, so a new one fails here until its line says what an external account
+ * reads of it. Ids, not counts.
+ */
+function do1Expected(): Record<string, string[]> {
+  const { projectId, parties, do1, wp, docs, entries } = t;
+  const none = [
+    "account_action",
+    "assessment",
+    "audit_event",
+    "baseline_entry",
+    "bug_report",
+    "check_input",
+    "check_result",
+    "check_revalidation",
+    "citation",
+    "comment_ocr",
+    "deliverable",
+    "deployment_admin_grant",
+    "derogation",
+    "document_share",
+    "feedback",
+    "feedback_triage",
+    "intake_file",
+    "model_call",
+    "model_settings",
+    "model_settings_secret",
+    "precedence_order",
+    "precedence_rank",
+    "project_member",
+    "register_entry_party",
+    "register_pin",
+    "register_status_record",
+    "remark_sort",
+    "reply",
+    "reply_link",
+    "reply_sheet_template",
+    "requirement",
+    "requirement_scan",
+    "requirement_version",
+    "review_code_meaning",
+    "review_sheet_mapping",
+    "revision",
+    "revision_transition",
+    "rule_check",
+    "sampled_audit",
+    "sampled_audit_item",
+    "sampled_audit_stratum",
+    "sampled_audit_verdict",
+    "submission",
+    "thread_link",
+    "totp_code_use",
+    "validation_decision",
+    "validation_subject",
+    "validator_grant",
+    // Views.
+    "current_assessment",
+    "current_check_input",
+    "current_check_result",
+    "current_feedback_triage",
+    "current_requirement",
+    "current_sampled_audit_verdict",
+    "current_validation",
+    "displayed_check_result",
+    "requirement_decision",
+    "revision_stage",
+  ];
+  return {
+    ...Object.fromEntries(none.map((r) => [r, []])),
+    project: [projectId],
+    party: sorted([parties.internal, parties.X]),
+    party_member: [do1.userId],
+    member_work_package: [wp.A],
+    work_package: [wp.A],
+    document: sorted([docs.cctpA, docs.drawingA, t.returns.a2]),
+    document_work_package: sorted([docs.cctpA, docs.drawingA]),
+    fragment: [docs.cctpA],
+    register_entry: sorted([entries.entryA, entries.entryA2]),
+    register_index_event: [entries.entryA],
+    register_entry_state: sorted([entries.entryA, entries.entryA2]),
+    // The client's return of its own entry A2, and its remarks; never our sort of them.
+    review_return: [t.returns.a2],
+    comment: sorted(t.a2Comments),
+    remark_sort_state: sorted(t.a2Comments),
+  };
+}
+
+describe("an external account (DO1, scoped to A)", () => {
+  it("reads exactly its scope in every table and view", async () => {
+    const relations = ownerSql(`
+      select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and (c.relkind = 'v' or (c.relkind = 'r' and c.relrowsecurity))
+      order by 1`).split("\n");
+    const expected = do1Expected();
+    expect(Object.keys(expected).sort()).toEqual(relations);
+    for (const relation of relations) {
+      const key = KEY[relation] ?? ((r: Record<string, unknown>) => r.id);
+      const got = sorted((await rows(t.do1.db, relation)).map((r) => key(r) as string));
+      expect({ relation, got }).toEqual({ relation, got: expected[relation] });
+    }
+  });
+
+  it("reads through the functions only its own party, and is refused the dashboard", async () => {
+    const members = await must(t.do1.db.rpc("project_members", { p_project_id: t.projectId }));
+    expect(members.map((m) => m.email)).toEqual([t.do1.email]);
+    const parties = await must(t.do1.db.rpc("party_members", { p_project_id: t.projectId }));
+    expect(parties.map((m) => m.user_id)).toEqual([t.do1.userId]);
+    const access = await must(t.do1.db.rpc("my_access", { p_project_id: t.projectId }));
+    expect(access).toEqual([
+      {
+        party_id: t.parties.X,
+        party_kind: "external_design_office",
+        scope_all: false,
+        work_package_ids: [t.wp.A],
+      },
+    ]);
+    for (const fn of ["dashboard_counts", "dashboard_items"] as const)
+      expect((await t.do1.db.rpc(fn, { p_project_id: t.projectId })).error?.code).toBe(
+        PERMISSION_DENIED,
+      );
+    expect(await must(t.do1.db.rpc("baseline_in_force", { p_project_id: t.projectId }))).toEqual(
+      [],
+    );
+    expect(await must(t.do1.db.rpc("checks_as_of", { p_project_id: t.projectId }))).toEqual([]);
+    expect(await must(t.do1.db.rpc("requirements_as_of", { p_project_id: t.projectId }))).toEqual(
+      [],
+    );
+    // D7: a validation status, never the decision rows.
+    const status = await t.do1.db.rpc("subject_status", {
+      p_kind: "feature",
+      p_key: "piece_classification",
+      p_version: 1,
+    });
+    expect(status.error).toBeNull();
+    expect((await t.do1.db.rpc("party_read_list", { p_party_id: t.parties.X })).error?.code).toBe(
+      PERMISSION_DENIED,
+    );
+  });
+
+  it("cannot check, approve or record any index event, nor take a role", async () => {
+    for (const kind of ["drafted", "verified", "approved", "deposited"] as const)
+      expect((await event(t.do1.db, t.entries.entryA, kind, { index: "B" })).error?.code).toBe(
+        PERMISSION_DENIED,
+      );
+    for (const fn of ["check_revision", "approve_revision"] as const)
+      expect(
+        (
+          await t.do1.db.rpc(fn, {
+            p_revision_id: randomUUID(),
+            p_action: "validate",
+            p_reason: "",
+            p_content_digest: digest(),
+          })
+        ).error?.code,
+      ).toBe(PERMISSION_DENIED);
+    expect(
+      (await t.do1.db.rpc("create_deliverable", { p_project_id: t.projectId, p_title: "x" })).error
+        ?.code,
+    ).toBe(PERMISSION_DENIED);
+    const grant = await t.owner.db.rpc("grant_role", {
+      p_project_id: t.projectId,
+      p_email: t.do1.email,
+      p_role: "producer",
+    });
+    expect(grant.error?.code).toBe(PARTY_RULE);
+  });
+
+  it("cannot create a project nor receive a deployment right", async () => {
+    const insert = await t.do1.db.from("project").insert({ name: "Mine" }).select().single();
+    // Refused by the trigger that settles the owner's kind, before the policy is asked.
+    expect(insert.error?.code).toBe(PARTY_RULE);
+    expect(() =>
+      ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+        granted_by_name) values ('${t.do1.userId}', 'grant', 'X', 'Operator')`),
+    ).toThrow(/an account of an external party holds no deployment right/);
+    expect(() =>
+      ownerSql(`insert into public.validator_grant (user_id, action, fire_safety, display_name,
+        granted_by_name) values ('${t.do1.userId}', 'grant', false, 'X', 'Operator')`),
+    ).toThrow(/an account of an external party holds no deployment right/);
+  });
+
+  it("is refused below aal2 on the new helpers and tables", async () => {
+    const db = anonClient();
+    const signIn = await db.auth.signInWithPassword({
+      email: t.do1.email,
+      password: t.do1.password,
+    });
+    expect(signIn.error).toBeNull();
+    expect((await db.from("party").select("id")).error?.code).toBe(PERMISSION_DENIED);
+    expect((await db.rpc("access_level", { p_project_id: t.projectId })).error?.code).toBe(
+      PERMISSION_DENIED,
+    );
+    expect((await db.rpc("my_access", { p_project_id: t.projectId })).error?.code).toBe(
+      PERMISSION_DENIED,
+    );
+  });
+});
+
+describe("the client's returns (maintainer, 2026-12-04)", () => {
+  it("reach a design office for the entries it produces only, without our sort or replies", async () => {
+    const returns = async (db: Db) =>
+      sorted(
+        (await must(db.from("review_return").select("document_id"))).map((r) => r.document_id),
+      );
+    expect(await returns(t.do1.db)).toEqual([t.returns.a2]);
+    expect(await returns(t.do2.db)).toEqual([t.returns.b]);
+    const remarks = await must(t.do1.db.from("comment").select("id, document_id, original_text"));
+    expect(remarks.every((c) => c.document_id === t.returns.a2)).toBe(true);
+    expect(remarks.length).toBe(2);
+    await must(t.owner.db.rpc("sort_remarks", { p_comment_ids: t.a2Comments, p_action: "rework" }));
+    expect(await must(t.do1.db.from("remark_sort").select("id"))).toEqual([]);
+    const state = await must(t.do1.db.from("remark_sort_state").select("action"));
+    expect(state.every((r) => r.action === "to_sort")).toBe(true);
+    // Not shared by hand.
+    const share = await t.owner.db.rpc("share_document", {
+      p_document_id: t.returns.b,
+      p_party_id: t.parties.X,
+      p_action: "share",
+    });
+    expect(share.error?.code).toBe(SHARE_RULE);
+  });
+});
+
+describe("storage objects and signed URLs", () => {
+  let intakePath: string;
+  let snapshotPath: string;
+  let snapshotA2: string;
+
+  beforeAll(async () => {
+    const service = serviceClient();
+    const sha = digest();
+    intakePath = `${t.projectId}/${sha}`;
+    await must(
+      service.storage.from("documents").upload(intakePath, new Blob(["staged"]), {
+        contentType: "application/pdf",
+      }),
+    );
+    await must(
+      service
+        .from("intake_file")
+        .insert({
+          project_id: t.projectId,
+          batch_id: randomUUID(),
+          ordinal: 0,
+          path: "lot-a/piece.pdf",
+          file_name: "piece.pdf",
+          sha256: sha,
+          byte_size: 6,
+          work_package_ids: [t.wp.A],
+          created_by: t.owner.userId,
+          // Out of reach of intake.test.ts, which purges every staged file older than 0 seconds.
+          created_at: new Date(Date.now() + 86_400_000).toISOString(),
+        })
+        .select("id")
+        .single(),
+    );
+    snapshotPath = `${t.projectId}/${digest()}-snapshot-0.png`;
+    await must(
+      service.storage.from("documents").upload(snapshotPath, new Blob(["png"]), {
+        contentType: "image/png",
+      }),
+    );
+    await must(
+      service
+        .from("comment")
+        .insert({
+          project_id: t.projectId,
+          document_id: t.comment.document_id,
+          ordinal: 99,
+          anchor: { kind: "bcf", guid: randomUUID() },
+          original_text: "Topic on package A.",
+          snapshot_path: snapshotPath,
+          work_package_id: t.wp.A,
+        })
+        .select("id")
+        .single(),
+    );
+    // A topic of the client's return on DO1's own entry A2, with its snapshot.
+    snapshotA2 = `${t.projectId}/${digest()}-snapshot-1.png`;
+    await must(
+      service.storage.from("documents").upload(snapshotA2, new Blob(["png"]), {
+        contentType: "image/png",
+      }),
+    );
+    await must(
+      service
+        .from("comment")
+        .insert({
+          project_id: t.projectId,
+          document_id: t.returns.a2,
+          ordinal: 99,
+          anchor: { kind: "bcf", guid: randomUUID() },
+          original_text: "Topic on entry A2.",
+          snapshot_path: snapshotA2,
+        })
+        .select("id")
+        .single(),
+    );
+  });
+
+  const path = (id: string) =>
+    ownerSql(`select storage_path from public.document where id = '${id}'`);
+
+  it("lets DO1 read its pieces and nothing else, and refuses its upload", async () => {
+    const store = t.do1.db.storage.from("documents");
+    expect((await store.download(path(t.docs.cctpA))).error).toBeNull();
+    expect((await store.createSignedUrl(path(t.docs.cctpA), 300)).error).toBeNull();
+    expect((await store.download(snapshotA2)).error).toBeNull();
+    for (const other of [
+      path(t.docs.ccapA),
+      path(t.docs.dpgfA),
+      path(t.docs.cctpB),
+      path(t.docs.cctpCommon),
+      intakePath,
+      snapshotPath,
+      `${t.projectId}/${digest()}`,
+    ]) {
+      expect((await store.download(other)).error).not.toBeNull();
+      expect((await store.createSignedUrl(other, 300)).error).not.toBeNull();
+    }
+    const listed = await must(store.list(t.projectId, { limit: 1000 }));
+    expect(sorted(listed.map((o) => `${t.projectId}/${o.name}`))).toEqual(
+      sorted([path(t.docs.cctpA), path(t.docs.drawingA), snapshotA2]),
+    );
+    const upload = await store.upload(`${t.projectId}/${digest()}`, new Blob(["x"]));
+    expect(upload.error).not.toBeNull();
+  });
+
+  it("lets the limited account read package A and common objects, not B's", async () => {
+    const store = t.limited.db.storage.from("documents");
+    for (const ok of [path(t.docs.ccapA), path(t.docs.cctpCommon), intakePath, snapshotPath])
+      expect({ ok, error: (await store.download(ok)).error }).toEqual({ ok, error: null });
+    for (const no of [path(t.docs.cctpB), path(t.docs.cctpC), `${t.projectId}/${digest()}`])
+      expect((await store.download(no)).error).not.toBeNull();
+  });
+
+  it("lets a full account read every object of the project, as before", async () => {
+    const store = t.checker.db.storage.from("documents");
+    for (const ok of [path(t.docs.cctpB), intakePath, snapshotPath])
+      expect((await store.download(ok)).error).toBeNull();
+  });
+});
+
+describe("search (R9)", () => {
+  const search = async (db: Db, extra: Record<string, unknown> = {}) =>
+    sorted(
+      (
+        await must(
+          db.rpc("search_project_fragments", {
+            p_project_id: t.projectId,
+            p_query: TERM,
+            ...extra,
+          }),
+        )
+      ).map((r) => r.document_id),
+    );
+
+  it("returns only what each account reads, with every filter", async () => {
+    const { docs, wp } = t;
+    // A drawing has no text to search.
+    const all = sorted(Object.values(docs).filter((d) => d !== docs.drawingA));
+    const limited = sorted([docs.cctpA, docs.ccapA, docs.dpgfA, docs.cctpCommon]);
+    const external = [docs.cctpA];
+    expect(await search(t.owner.db)).toEqual(all);
+    expect(await search(t.checker.db)).toEqual(all);
+    expect(await search(t.limited.db)).toEqual(limited);
+    expect(await search(t.do1.db)).toEqual(external);
+    expect(await search(t.revoked.db)).toEqual([]);
+    for (const extra of [
+      { p_phase: "contract" },
+      { p_work_package_id: wp.A },
+      { p_work_package_id: wp.B },
+      { p_piece_kind: "ccap" },
+      { p_piece_kind: "cctp" },
+      { p_effective_on: "2099-01-01" },
+    ]) {
+      const owner = await search(t.owner.db, extra);
+      const lim = await search(t.limited.db, extra);
+      const ext = await search(t.do1.db, extra);
+      expect(lim.every((d) => limited.includes(d) && owner.includes(d))).toBe(true);
+      expect(ext.every((d) => external.includes(d) && owner.includes(d))).toBe(true);
+    }
+    // D5: no effective date and no contract piece at a date for an external account.
+    expect(await search(t.do1.db, { p_effective_on: "2099-01-01" })).toEqual([]);
+    const rowsDo1 = await must(
+      t.do1.db.rpc("search_project_fragments", { p_project_id: t.projectId, p_query: TERM }),
+    );
+    expect(rowsDo1.every((r) => r.effective_on === null && r.piece_index === null)).toBe(true);
+    expect(rowsDo1.every((r) => r.work_package_ids.every((w) => w === wp.A))).toBe(true);
+    const fragments = await must(
+      t.do1.db.rpc("search_fragments", { p_project_id: t.projectId, p_query: TERM }),
+    );
+    expect(fragments.length).toBe(1);
+  });
+
+  it("hybrid search gives no count in its fallback message", async () => {
+    const deps = { embedder: async () => hashEmbedder(8, `r11-${randomUUID().slice(0, 8)}`) };
+    const error = await vectorCandidates(t.do1.db, t.projectId, TERM, deps).catch((e) => e);
+    expect(error.reason).toBe("index_stale");
+    expect(error.message).not.toMatch(/\d/);
+  });
+});
+
+describe("common and shared pieces (D1, D2)", () => {
+  it("shows a common CCTP inside only, and outside once shared until withdrawn", async () => {
+    const reads = async (db: Db) =>
+      (await db.from("document").select("id").eq("id", t.docs.cctpCommon)).data?.length;
+    expect(await reads(t.limited.db)).toBe(1);
+    expect(await reads(t.do1.db)).toBe(0);
+    const share = (action: "share" | "withdraw") =>
+      t.owner.db.rpc("share_document", {
+        p_document_id: t.docs.cctpCommon,
+        p_party_id: t.parties.X,
+        p_action: action,
+        p_reason: "Needed for the network layout",
+      });
+    await must(share("share"));
+    expect(await reads(t.do1.db)).toBe(1);
+    expect(await reads(t.do2.db)).toBe(0);
+    await must(share("withdraw"));
+    expect(await reads(t.do1.db)).toBe(0);
+  });
+
+  it("never shares a CCAP, a DPGF or a client's return, and only with an external party", async () => {
+    const share = (document: string, party = t.parties.X) =>
+      t.owner.db.rpc("share_document", {
+        p_document_id: document,
+        p_party_id: party,
+        p_action: "share",
+      });
+    for (const document of [t.docs.ccapA, t.docs.dpgfA, t.comment.document_id])
+      expect((await share(document)).error?.code).toBe(SHARE_RULE);
+    expect((await share(t.docs.cctpA, t.parties.internal)).error?.code).toBe(SHARE_RULE);
+    // A limited change manager shares nothing outside its packages.
+    const limitedShare = await t.limited.db.rpc("share_document", {
+      p_document_id: t.docs.cctpB,
+      p_party_id: t.parties.X,
+      p_action: "share",
+    });
+    expect(limitedShare.error?.code).toBe(PERMISSION_DENIED);
+  });
+
+  it("links a piece to an external package only once its reader is confirmed", async () => {
+    const note = await piece(t.owner.db, t.projectId, "technical_note", [], `Note ${TERM}.`);
+    const link = (confirm: boolean) =>
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: note,
+        p_work_package_id: t.wp.A,
+        p_confirm_external: confirm,
+      });
+    expect((await link(false)).error?.code).toBe(CONFIRM);
+    const exposure = await must(
+      t.owner.db.rpc("link_exposure", { p_document_id: note, p_work_package_id: t.wp.A }),
+    );
+    expect(exposure.map((p) => p.party_id)).toEqual([t.parties.X]);
+    await ok(link(true));
+    expect((await t.do1.db.from("document").select("id").eq("id", note)).data).toHaveLength(1);
+    // A kind it never reads by default links without a confirmation and stays unread.
+    const ccap = await piece(t.owner.db, t.projectId, "ccap", [], `Clause ${TERM}.`);
+    await ok(
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: ccap,
+        p_work_package_id: t.wp.A,
+      }),
+    );
+    expect((await t.do1.db.from("document").select("id").eq("id", ccap)).data).toHaveLength(0);
+    // An import that would link a default kind to a held package fails closed.
+    await expect(
+      piece(t.owner.db, t.projectId, "drawing", [t.wp.A], `Plan ${TERM}.`),
+    ).rejects.toThrow(/confirm what it will read/);
+  });
+
+  it("matches the activation list with what DO1 reads", async () => {
+    const list = await must(
+      t.owner.db.rpc("party_read_list", { p_party_id: t.parties.X, p_work_package_ids: [t.wp.A] }),
+    );
+    const readable = await must(t.do1.db.from("document").select("id"));
+    const entries = await must(t.do1.db.from("register_entry").select("id"));
+    expect(sorted(list.filter((r) => r.item === "document").map((r) => r.id))).toEqual(
+      sorted(readable.map((d) => d.id)),
+    );
+    expect(sorted(list.filter((r) => r.item === "register_entry").map((r) => r.id))).toEqual(
+      sorted(entries.map((e) => e.id)),
+    );
+  });
+});
+
+describe("parties and scopes", () => {
+  it("refuses moves between parties and mixing kinds across projects", async () => {
+    const add = (party: string, email: string, packages: string[] | null = null) =>
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: party,
+        p_email: email,
+        p_work_package_ids: packages ?? undefined,
+      });
+    expect((await add(t.parties.internal, t.do1.email)).error?.code).toBe(PARTY_RULE);
+    expect((await add(t.parties.Y, t.do1.email, [t.wp.B])).error?.code).toBe(PARTY_RULE);
+    // Another project: DO1 stays external, the checker internal.
+    const other = await newUser();
+    const project = await must(
+      other.db.from("project").insert({ name: "Other" }).select("id").single(),
+    );
+    const otherInternal = (
+      await must(other.db.from("party").select("id").eq("project_id", project.id).single())
+    ).id;
+    const office = await must(
+      other.db.rpc("create_party", { p_project_id: project.id, p_name: "BE Autre" }),
+    );
+    expect(
+      (
+        await other.db.rpc("add_party_member", {
+          p_party_id: otherInternal,
+          p_email: t.do1.email,
+        })
+      ).error?.code,
+    ).toBe(PARTY_RULE);
+    const join = await other.db.rpc("add_party_member", {
+      p_party_id: office,
+      p_email: t.checker.email,
+      p_work_package_ids: [],
+      p_confirmed_ids: [],
+    });
+    expect(join.error?.code).toBe(PARTY_RULE);
+    // The owner of a project cannot be made external either.
+    const join2 = await t.owner.db.rpc("add_party_member", {
+      p_party_id: t.parties.Y,
+      p_email: other.email,
+      p_work_package_ids: [],
+      p_confirmed_ids: [],
+    });
+    expect(join2.error?.code).toBe(PARTY_RULE);
+  });
+
+  it("refuses scope_all to an external account and a stale confirmation", async () => {
+    const scope = (packages: string[] | null, confirmed?: string[]) =>
+      t.owner.db.rpc("set_member_scope", {
+        p_project_id: t.projectId,
+        p_user_id: t.do2.userId,
+        // A null list asks for every work package: refused to an external account.
+        p_work_package_ids: packages as string[],
+        p_confirmed_ids: confirmed,
+      });
+    expect((await scope(null)).error?.code).toBe(PARTY_RULE);
+    expect((await scope([t.wp.B, t.wp.C])).error?.code).toBe(CONFIRM);
+    expect((await scope([t.wp.B, t.wp.C], [])).error?.code).toBe(CONFIRM);
+  });
+
+  it("hides a package at the next statement when it leaves the list, and all on revocation", async () => {
+    const extra = await newUser();
+    await addExternal(t.owner.db, t.parties.X, extra.email, [t.wp.A]);
+    expect(await must(extra.db.from("register_entry").select("id"))).toHaveLength(2);
+    await ok(
+      t.owner.db.rpc("set_member_scope", {
+        p_project_id: t.projectId,
+        p_user_id: extra.userId,
+        p_work_package_ids: [],
+        p_confirmed_ids: await readList(t.owner.db, t.parties.X, []),
+      }),
+    );
+    expect(await must(extra.db.from("document").select("id"))).toEqual([]);
+    expect(await must(extra.db.from("register_entry").select("id"))).toEqual([]);
+    expect(await must(extra.db.from("work_package").select("id"))).toEqual([]);
+    await ok(
+      t.owner.db.rpc("revoke_party_member", { p_project_id: t.projectId, p_user_id: extra.userId }),
+    );
+    expect(await must(extra.db.from("project").select("id"))).toEqual([]);
+    expect(await must(extra.db.from("party").select("id"))).toEqual([]);
+  });
+
+  it("leaves a revoked internal account with no read and no role, until a role brings it back", async () => {
+    for (const relation of ["project", "document", "fragment", "comment", "register_entry"])
+      expect({ relation, rows: await rows(t.revoked.db, relation) }).toEqual({
+        relation,
+        rows: [],
+      });
+    expect(await must(t.revoked.db.rpc("my_roles", { p_project_id: t.projectId }))).toEqual([]);
+    const regrant = await t.owner.db.rpc("grant_role", {
+      p_project_id: t.projectId,
+      p_email: t.revoked.email,
+      p_role: "producer",
+    });
+    // Expert review, M1: a role granted again restores the membership, as before R11.
+    expect(regrant.error).toBeNull();
+    expect((await rows(t.revoked.db, "project")).length).toBe(1);
+  });
+
+  it("refuses to limit an administrator, and to grant a limited account a project-wide role", async () => {
+    const admin = await newUser();
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: admin.email,
+        p_role: "administrator",
+      }),
+    );
+    const limit = await t.owner.db.rpc("set_member_scope", {
+      p_project_id: t.projectId,
+      p_user_id: admin.userId,
+      p_work_package_ids: [t.wp.A],
+    });
+    expect(limit.error?.code).toBe(PARTY_RULE);
+    const lim = await newUser();
+    await must(
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: t.parties.internal,
+        p_email: lim.email,
+        p_work_package_ids: [t.wp.B],
+      }),
+    );
+    for (const role of ["administrator", "compliance_officer", "management"] as const)
+      expect(
+        (
+          await t.owner.db.rpc("grant_role", {
+            p_project_id: t.projectId,
+            p_email: lim.email,
+            p_role: role,
+          })
+        ).error?.code,
+      ).toBe(PARTY_RULE);
+    const owner = await t.owner.db.rpc("set_member_scope", {
+      p_project_id: t.projectId,
+      p_user_id: t.owner.userId,
+      p_work_package_ids: [t.wp.A],
+    });
+    expect(owner.error?.code).toBe(PARTY_RULE);
+  });
+
+  it("writes membership and sharing changes into the audit chain", () => {
+    const tables = ownerSql(`select distinct table_name from public.audit_event
+      where project_id = '${t.projectId}' order by 1`).split("\n");
+    for (const table of ["party", "party_member", "member_work_package", "register_entry_party"])
+      expect(tables).toContain(table);
+  });
+});
+
+describe("an internal account limited to A (step 56)", () => {
+  it("reads nothing linked to B or C, and the common rows", async () => {
+    const { docs, entries, deliverables, wp } = t;
+    const ids = async (relation: string) =>
+      sorted((await rows(t.limited.db, relation)).map((r) => r.id as string));
+    // Every piece and return but those linked to B or C only.
+    expect(await ids("document")).toEqual(
+      sorted(
+        (await rows(t.owner.db, "document"))
+          .map((d) => d.id as string)
+          .filter((d) => d !== docs.cctpB && d !== docs.cctpC),
+      ),
+    );
+    expect(await ids("register_entry")).toEqual(
+      sorted([entries.entryA, entries.entryA2, entries.entryCommon]),
+    );
+    expect(await ids("deliverable")).toEqual([deliverables.deliverableA]);
+    expect(await ids("work_package")).toEqual(sorted([wp.A, wp.B, wp.C]));
+    expect((await ids("comment")).length).toBeGreaterThan(0);
+    expect(await ids("audit_event")).toEqual([]);
+    for (const fn of ["dashboard_counts", "dashboard_items"] as const)
+      expect((await t.limited.db.rpc(fn, { p_project_id: t.projectId })).error?.code).toBe(
+        PERMISSION_DENIED,
+      );
+  });
+
+  it("cannot write outside A through a scoped function", async () => {
+    const denied = async (call: PromiseLike<{ error: { code: string } | null }>) =>
+      expect((await call).error?.code).toBe(PERMISSION_DENIED);
+    await denied(event(t.limited.db, t.entries.entryB, "verified"));
+    await denied(
+      t.limited.db.rpc("submit_revision", {
+        p_deliverable_id: t.deliverables.deliverableB,
+        p_label: "A",
+      }),
+    );
+    await denied(
+      t.limited.db.rpc("deliverable_digest", { p_deliverable_id: t.deliverables.deliverableB }),
+    );
+    // R16's correction of a piece's language, as change manager.
+    await denied(
+      t.limited.db.rpc("set_document_language", {
+        p_document_id: t.docs.cctpB,
+        p_language: "english",
+      }),
+    );
+    await denied(
+      t.limited.db.from("register_entry").insert({
+        project_id: t.projectId,
+        code: "NDC-X",
+        title: "Note X",
+        kind: "calculation_note",
+        work_package_id: t.wp.B,
+        created_by: t.limited.userId,
+      }),
+    );
+  });
+});
+
+describe("the policies of the two large tables", () => {
+  it("agree with the scalar predicate on every fragment, for every account", async () => {
+    const fragments = await must(
+      t.owner.db.from("fragment").select("id, document_id").eq("project_id", t.projectId),
+    );
+    for (const who of [t.owner, t.checker, t.limited, t.do1, t.do2, t.revoked]) {
+      const visible = new Set(
+        (await must(who.db.from("fragment").select("id").eq("project_id", t.projectId))).map(
+          (f) => f.id,
+        ),
+      );
+      for (const f of fragments) {
+        const scalar = await must(
+          who.db.rpc("can_read_document", { p_document_id: f.document_id }),
+        );
+        expect({ id: f.id, set: visible.has(f.id) }).toEqual({ id: f.id, set: scalar });
+      }
+    }
+  });
+
+  it("agree with the scalar predicate on every register entry and document, for every account", async () => {
+    const entries = await must(
+      t.owner.db.from("register_entry").select("id").eq("project_id", t.projectId),
+    );
+    const documents = await must(
+      t.owner.db.from("document").select("id").eq("project_id", t.projectId),
+    );
+    for (const who of [t.owner, t.checker, t.limited, t.do1, t.do2, t.revoked]) {
+      const seen = async (relation: "register_entry" | "document") =>
+        new Set(
+          (await must(who.db.from(relation).select("id").eq("project_id", t.projectId))).map(
+            (r) => r.id,
+          ),
+        );
+      const visibleEntries = await seen("register_entry");
+      for (const e of entries) {
+        const scalar = await must(who.db.rpc("can_read_entry", { p_entry_id: e.id }));
+        expect({ id: e.id, set: visibleEntries.has(e.id) }).toEqual({ id: e.id, set: scalar });
+      }
+      const visibleDocuments = await seen("document");
+      for (const d of documents) {
+        const scalar = await must(who.db.rpc("can_read_document", { p_document_id: d.id }));
+        expect({ id: d.id, set: visibleDocuments.has(d.id) }).toEqual({ id: d.id, set: scalar });
+      }
+    }
+  });
+});
+
+describe("the catalog (design test 2)", () => {
+  // Every policy tests the row's columns against sets computed once per statement; a scalar
+  // predicate per row is left only where a row is inserted or a stored object is named.
+  it("calls a per-row access predicate only in reviewed policies", () => {
+    const found = ownerSql(`select policyname from pg_policies
+      where schemaname in ('public', 'storage')
+        and coalesce(qual, '') || coalesce(with_check, '')
+          ~ '(is_member|access_level|in_scope|can_read_[a-z]+)\\('
+      order by 1`).split("\n");
+    expect(found).toEqual([
+      "documents_select",
+      "register_pin_insert",
+      "register_status_record_insert",
+    ]);
+  });
+});
+
+describe("removing an account's last role (expert review, M1)", () => {
+  it("ends its access, and a role granted again restores it", async () => {
+    const account = await newUser();
+    const grant = () =>
+      must(
+        t.owner.db.rpc("grant_role", {
+          p_project_id: t.projectId,
+          p_email: account.email,
+          p_role: "checker",
+        }),
+      );
+    await grant();
+    expect((await rows(account.db, "document")).length).toBeGreaterThan(0);
+    await ok(
+      t.owner.db.rpc("revoke_role", {
+        p_project_id: t.projectId,
+        p_user_id: account.userId,
+        p_role: "checker",
+      }),
+    );
+    expect(await account.db.rpc("access_level", { p_project_id: t.projectId })).toMatchObject({
+      data: null,
+    });
+    for (const relation of ["project", "document", "comment", "register_entry"])
+      expect({ relation, rows: await rows(account.db, relation) }).toEqual({ relation, rows: [] });
+    await grant();
+    expect((await rows(account.db, "document")).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a client's return with remarks beyond the entry (expert review, M2)", () => {
+  let mixed: string;
+  let own: string[];
+  let returnPath: string;
+  let ownSnapshot: string;
+  let otherSnapshot: string;
+
+  beforeAll(async () => {
+    const service = serviceClient();
+    const entry = await newEntry(t.owner.db, t.projectId, "NDC-A3", { work_package_id: t.wp.A });
+    await must(
+      t.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: t.parties.X }),
+    );
+    mixed = await importReturn(t.owner.db, t.projectId, "NDC-A3", "A", "VAO", [
+      "Reprendre la note.",
+      "Remarque deplacee vers le lot B.",
+    ]);
+    const imported = await must(
+      service.from("comment").select("id, ordinal").eq("document_id", mixed).order("ordinal"),
+    );
+    // A change manager moves the second remark to package B.
+    await ok(
+      t.owner.db.rpc("set_work_package", {
+        p_table: "comment",
+        p_row_id: imported[1]?.id as string,
+        p_work_package_id: t.wp.B,
+      }),
+    );
+    ownSnapshot = `${t.projectId}/${digest()}-snapshot-3.png`;
+    otherSnapshot = `${t.projectId}/${digest()}-snapshot-4.png`;
+    returnPath = (
+      await must(service.from("document").select("storage_path").eq("id", mixed).single())
+    ).storage_path as string;
+    for (const path of [ownSnapshot, otherSnapshot, returnPath])
+      await must(service.storage.from("documents").upload(path, new Blob(["x"])));
+    const remark = (ordinal: number, reviewed: string, snapshot: string) =>
+      must(
+        service
+          .from("comment")
+          .insert({
+            project_id: t.projectId,
+            document_id: mixed,
+            ordinal,
+            anchor: { kind: "cell", sheet: "Visa", cell: `C${ordinal + 2}` },
+            original_text: `Remarque ${ordinal}.`,
+            reviewed_document: reviewed,
+            snapshot_path: snapshot,
+          })
+          .select("id")
+          .single(),
+      );
+    const ownWithSnapshot = await remark(3, "NDC-A3", ownSnapshot);
+    // The sheet also names another document: DO2's entry.
+    await remark(4, "NDC-B", otherSnapshot);
+    own = sorted([imported[0]?.id, ownWithSnapshot.id]);
+  });
+
+  it("gives the office its own remarks and their snapshots, never the whole sheet", async () => {
+    const remarks = await must(t.do1.db.from("comment").select("id").eq("document_id", mixed));
+    expect(sorted(remarks.map((c) => c.id))).toEqual(own);
+    expect(await must(t.do1.db.from("document").select("id").eq("id", mixed))).toEqual([]);
+    expect(await must(t.do1.db.from("fragment").select("id").eq("document_id", mixed))).toEqual([]);
+    expect(
+      await must(t.do1.db.from("review_return").select("document_id").eq("document_id", mixed)),
+    ).toEqual([{ document_id: mixed }]);
+    const store = t.do1.db.storage.from("documents");
+    expect((await store.download(ownSnapshot)).error).toBeNull();
+    expect((await store.download(otherSnapshot)).error).not.toBeNull();
+    expect((await store.download(returnPath)).error).not.toBeNull();
+    // DO2 produces NDC-B, not NDC-A3: nothing of this sheet.
+    expect(await must(t.do2.db.from("comment").select("id").eq("document_id", mixed))).toEqual([]);
+    // A return whose remarks are all the office's is still read whole.
+    expect(await must(t.do1.db.from("document").select("id").eq("id", t.returns.a2))).toHaveLength(
+      1,
+    );
+  });
+
+  it("lists those remarks one by one in the activation list", async () => {
+    const list = await must(
+      t.owner.db.rpc("party_read_list", { p_party_id: t.parties.X, p_work_package_ids: [t.wp.A] }),
+    );
+    expect(sorted(list.filter((i) => i.item === "comment").map((i) => i.id))).toEqual(own);
+    expect(list.some((i) => i.id === mixed)).toBe(false);
+    expect(list.some((i) => i.item === "document" && i.id === t.returns.a2)).toBe(true);
+  });
+});
+
+/**
+ * Holds the lock a write takes, in another session, for `seconds`. Resolves once it is held: a
+ * write that takes the same lock then waits for it (expert review, S2 and S4).
+ */
+async function holdLock(key: string, seconds: number) {
+  const child = spawn("psql", [DB_URL, "-At", "-v", "ON_ERROR_STOP=1"]);
+  child.stdin.end(`begin;
+    select pg_advisory_xact_lock(hashtextextended('${key}', 0));
+    select 'held';
+    select pg_sleep(${seconds});
+    commit;\n`);
+  await new Promise<void>((resolve, reject) => {
+    child.stdout.on("data", (chunk) => String(chunk).includes("held") && resolve());
+    child.on("exit", () => reject(new Error("the lock session ended early")));
+  });
+  return new Promise<void>((resolve) => child.on("exit", () => resolve()));
+}
+
+describe("the writes that change what an external party reads (expert review, S2 to S4)", () => {
+  it("wait for the project's access lock, and a restore confirms its list again", async () => {
+    const Z = await must(
+      t.owner.db.rpc("create_party", { p_project_id: t.projectId, p_name: "BE Verrou" }),
+    );
+    const office = await newUser();
+    const waits = async (call: () => PromiseLike<{ error: unknown }>) => {
+      const released = holdLock(`axr.access:${t.projectId}`, 1.5);
+      // Let the other session take the lock first.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const start = performance.now();
+      const { error } = await call();
+      const waited = performance.now() - start;
+      await released;
+      expect(error).toBeNull();
+      expect(waited).toBeGreaterThan(900);
+    };
+    await waits(() =>
+      t.owner.db.rpc("share_document", {
+        p_document_id: t.docs.cctpCommon,
+        p_party_id: Z,
+        p_action: "share",
+      }),
+    );
+    const entryC = await newEntry(t.owner.db, t.projectId, "NDC-C", { work_package_id: t.wp.C });
+    await waits(() =>
+      t.owner.db.rpc("assign_register_entry", { p_entry_id: entryC, p_party_id: Z }),
+    );
+    await waits(() =>
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: t.docs.cctpC,
+        p_work_package_id: t.wp.C,
+        p_confirm_external: true,
+      }),
+    );
+    const list = await readList(t.owner.db, Z, []);
+    expect(list).toContain(t.docs.cctpCommon);
+    await waits(() =>
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: Z,
+        p_email: office.email,
+        p_work_package_ids: [],
+        p_confirmed_ids: list,
+      }),
+    );
+    await waits(() =>
+      t.owner.db.rpc("set_member_scope", {
+        p_project_id: t.projectId,
+        p_user_id: office.userId,
+        p_work_package_ids: [],
+        p_confirmed_ids: list,
+      }),
+    );
+    await ok(
+      t.owner.db.rpc("revoke_party_member", {
+        p_project_id: t.projectId,
+        p_user_id: office.userId,
+      }),
+    );
+    // S3: the shared CCTP comes back with the account, so the restore confirms it.
+    const unconfirmed = await t.owner.db.rpc("restore_party_member", {
+      p_project_id: t.projectId,
+      p_user_id: office.userId,
+    });
+    expect(unconfirmed.error?.code).toBe(CONFIRM);
+    await waits(() =>
+      t.owner.db.rpc("restore_party_member", {
+        p_project_id: t.projectId,
+        p_user_id: office.userId,
+        p_confirmed_ids: list,
+      }),
+    );
+    expect(await must(office.db.from("document").select("id"))).toEqual([
+      { id: t.docs.cctpCommon },
+    ]);
+  });
+
+  it("creates a project only once the account's kind is settled, and never for an external one", async () => {
+    const colleague = await newUser();
+    const released = holdLock(`axr.account:${colleague.userId}`, 1.5);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const start = performance.now();
+    await must(colleague.db.from("project").insert({ name: "Verrou" }).select("id").single());
+    expect(performance.now() - start).toBeGreaterThan(900);
+    await released;
+    // The trigger refuses an external owner even where the policy is not asked (service role).
+    const created = await serviceClient()
+      .from("project")
+      .insert({ name: "Externe", owner_id: t.do1.userId });
+    expect(created.error?.code).toBe(PARTY_RULE);
+  });
+});

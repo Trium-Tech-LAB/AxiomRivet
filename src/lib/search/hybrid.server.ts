@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { serviceClient } from "../service.server";
 import { RRF_K, VECTOR_DEPTH } from "./config";
 import { ModelUnavailableError } from "./embedder.server";
 import { collectionFor, type IndexDeps, resolveDeps } from "./index.server";
@@ -47,8 +48,14 @@ export async function vectorCandidates(
     const embedder = await load();
     const collection = collectionFor(embedder);
     // An index that misses fragments of the project (imported while Qdrant was down, or never
-    // rebuilt) would silently weaken the search: it is reported as a fallback instead.
-    const fragments = await supabase
+    // rebuilt) would silently weaken the search: it is reported as a fallback instead. The count is
+    // the project's, read with the service role once the caller's own session has read the project
+    // row: a scoped account sees fewer fragments than the index holds, and the message gives no
+    // count, so it never learns how many fragments the project has.
+    const project = await supabase.from("project").select("id").eq("id", projectId).maybeSingle();
+    if (project.error) throw new Error(project.error.message);
+    if (!project.data) return [];
+    const fragments = await serviceClient()
       .from("fragment")
       .select("id", { count: "exact", head: true })
       .eq("project_id", projectId);
@@ -59,7 +66,7 @@ export async function vectorCandidates(
     if (points !== (fragments.count ?? 0))
       throw new VectorSearchUnavailable(
         "index_stale",
-        `index holds ${points} points for ${fragments.count} fragments: run pnpm search:reindex`,
+        "the index misses fragments of this project: run pnpm search:reindex",
       );
     if (points === 0) return [];
     const [vector] = await embedder.embed([query], "query");

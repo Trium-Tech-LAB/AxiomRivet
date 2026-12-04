@@ -1,7 +1,7 @@
 # Evaluation bench
 
 Measures the four stop-criterion thresholds of `docs/PRD.md` on a reference set annotated by a
-practitioner. French annotation guide for the practitioner: [ANNOTATION.fr.md](ANNOTATION.fr.md).
+practitioner. The bench of the project assistant (R43) is separate: [ASSISTANT.md](ASSISTANT.md). French annotation guide for the practitioner: [ANNOTATION.fr.md](ANNOTATION.fr.md).
 
 ```bash
 pnpm eval                     # the fictional set (tests/fixtures/files/eval-reference.xlsx)

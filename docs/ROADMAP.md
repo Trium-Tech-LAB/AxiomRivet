@@ -279,8 +279,8 @@ rule, with the limits of the check stated on every fire safety screen.
 maintainer's own server; the repository stays private until "Publication".
 **Features**: invitation and password reset by e-mail through the operator's server; a guided
 first project and plain site wording on every screen; installation in one command with a
-fabricated HVAC demonstration project and a status page; the end-to-end demonstration and
-MEASUREMENT-v3.
+fabricated HVAC demonstration project and a status page; the "research preview" label on every
+screen (R33); the end-to-end demonstration and MEASUREMENT-v3.
 **Human gates**: the operator's SMTP server. The user test of R32 may run on 1.0 as soon as
 two or three site users are available; it gates publication, not 1.0.
 **User gain**: the maintainer's team uses a complete HVAC and smoke control tool every day;
@@ -328,7 +328,10 @@ checks, with his explicit OK.
 preview" appears in the README, in the application on every screen (a banner or footer, from
 the catalogs, in every locale) and in the release notes. It adds to the "not validated,
 indicative result" labels and the fire safety statements, never replaces them, and changes no
-gate: M0, the user test and every invariant still apply.
+gate: M0, the user test and every invariant still apply. The label in the application is built
+by R33, in 1.0, and shown from then on: publication changes nothing in the application.
+**Done when** (R33): every screen, the sign-in screen included, shows "research preview" from
+the catalogs in both languages, and no layout hides it (E2E).
 **User gain**: any organisation can install the tool, read its measured limits, and
 contribute.
 
@@ -893,6 +896,28 @@ requirement is listed with its change order (test).
 Limits (step 46's, updated): drawings are read only around annotations, scanned PDFs are
 refused, no calculation, at most 8 passages per question, and pieces in a language other than
 French or English are not covered (English comes with R16).
+
+Design decisions (2026-12-04, the most prudent option each, taken under the maintainer's
+standing instruction):
+- **A citation is valid only if its source applies.** An exact substring is not enough: the
+  cited fragment must belong to a piece in the baseline in force at the date of the question
+  (`baseline_in_force`, R6), or to a change order accepted and in force at that date (R35). A
+  passage of a refused, withdrawn or superseded change order, or of a superseded index, is never
+  a valid citation; the server drops the sentence that rests on it, and the bench counts it as a
+  wrong citation shown if it ever reaches the screen.
+- **A site meeting's minutes count from the meeting date.** The date that places minutes in time
+  is the meeting date written in them, confirmed by a person at import; the import date is kept
+  as the recording date (the two time axes of R6). Minutes without a confirmed meeting date are
+  not used to answer a question asked at a date, and the answer says so; the import date is never
+  used in its place.
+- **The server, not the model, finds a verdict request and a contradiction.** A question asking
+  for a verdict ("is it compliant", "is it allowed", in both languages, from the banned-word
+  lists) is recognised by the server before any call, and answered with the sources only, no
+  call made. A contradiction is shown only where the server finds it: two valid citations from
+  different pieces stating different values for the same quantity, compared by the engine on
+  their extracted values and units; the model may point at differing passages, which are shown
+  side by side as "differing sources", never called a contradiction unless the server found one.
+  The output filter of banned words still applies to every answer.
 
 ### R22a — Suggested links between documents (new, maintainer, 2026-12-04)
 

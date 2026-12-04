@@ -466,6 +466,11 @@ export async function assessProject(
   projectId: string,
   options: { reassess?: boolean } = {},
 ): Promise<ProjectAssessment> {
+  // The deployment's model is called only for whoever may record the result (record_assessment:
+  // the owner); a design office reads remarks but never spends a call on them.
+  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+  if (owner.error) throw new Error(owner.error.message);
+  if (!owner.data) throw new Error("only the project's owner assesses its comments");
   const comments = await supabase
     .from("comment")
     .select("id, current_assessment(id, origin, undetermined_reason)")

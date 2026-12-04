@@ -25,7 +25,17 @@ export const fr: Messages = {
     signIn: "Se connecter",
     signUp: "Créer un compte",
     signOut: "Se déconnecter",
+    invitation: {
+      title: "Ouvrir votre compte",
+      intro:
+        "Choisissez un mot de passe. Vous ajouterez ensuite un second facteur, comme pour tout compte.",
+      password: "Mot de passe",
+      accept: "Ouvrir le compte",
+    },
     errors: {
+      invitationInvalid: "Ce lien d'invitation n'est plus valable. Demandez-en un nouveau.",
+      passwordRefused:
+        "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",
       invalidCredentials: "E-mail ou mot de passe incorrect.",
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
     },
@@ -72,6 +82,7 @@ export const fr: Messages = {
     withProjectManager: "Chez le MOE",
     groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     projects: "Projets",
+    parties: "Intervenants et accès",
     modelSettings: "Réglages du modèle",
     accounts: "Comptes",
   },
@@ -146,6 +157,8 @@ export const fr: Messages = {
     errors: {
       pdfWithoutText:
         "Ce PDF n'a pas de couche texte (document scanné ?). La reconnaissance de caractères n'est pas prise en charge : exportez le document en PDF texte ou en .docx.",
+      drawingNotRead:
+        "Les fichiers de plan et de maquette (DWG, DXF, IFC) ne sont pas lus. Demandez le document en PDF texte, ou en .xlsx ou .docx.",
       legacyWordFormat:
         "L'ancien format Word ou Excel (.doc, .xls) n'est pas accepté. Enregistrez le fichier en .docx ou .xlsx puis importez-le à nouveau.",
       unsupportedFormat: "Ce format de fichier n'est pas accepté ici.",
@@ -846,6 +859,11 @@ export const fr: Messages = {
     common: "Tous",
     link: "Rattacher",
     linkConfirm: "Confirmer le lien",
+    exposure: "{parties} lira cette pièce une fois rattachée à ce lot.",
+    exposureConfirm: "Rattacher et donner l'accès",
+    exposureCancel: "Annuler",
+    language: "Langue du texte",
+    languageOf: "Langue du texte de {file}",
     precedence: "Ordre de priorité des pièces",
     precedenceNone: "Aucun ordre enregistré.",
     moveUp: "Monter {kind}",
@@ -855,6 +873,10 @@ export const fr: Messages = {
       duplicate: "Ce code est déjà utilisé.",
       invalid: "Refusé.",
     },
+  },
+  documentLanguages: {
+    french: "Français",
+    english: "Anglais",
   },
   trades: {
     hvac: "CVC",
@@ -1054,6 +1076,7 @@ export const fr: Messages = {
       approve: "Approuver",
       returnIt: "Renvoyer",
       reason: "Motif",
+      reasonReader: "Le BE qui produit ce document lit ce motif.",
       depositDate: "Date de dépôt",
       deposit: "Déposé",
       returnFile: "Fichier du retour",
@@ -1125,6 +1148,64 @@ export const fr: Messages = {
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
       notAwaitingReturn: "Cet indice n'attend pas de retour.",
+    },
+  },
+  parties: {
+    open: "Intervenants et accès",
+    title: "Intervenants et accès",
+    intro:
+      "Nos comptes lisent tous les lots ou une liste de lots. Un BE externe lit les pièces techniques de ses lots, ce qu'on partage avec lui, et les livrables qu'il produit avec les retours du MOE sur eux.",
+    externalReads:
+      "Jamais lus par un BE : le CCAP, la DPGF, nos analyses et nos réponses, et les autres lots.",
+    kinds: { internal: "Notre entreprise", external_design_office: "BE externe" },
+    remarks: "Remarques du MOE sur ses livrables",
+    returnKinds: {
+      review_sheet: "Fiche de visa du MOE",
+      annotated_pdf: "PDF annoté du MOE",
+      bcf: "Sujets BCF du MOE",
+    },
+    newParty: "Nouveau BE",
+    create: "Créer",
+    noMembers: "Aucun compte.",
+    email: "E-mail",
+    packages: "Lots",
+    allPackages: "Tous les lots",
+    noPackage: "Aucun lot",
+    add: "Ajouter le compte",
+    save: "Enregistrer",
+    review: "Voir ce qu'il lira",
+    changePackages: "Lots",
+    newLink: "Nouveau lien d'invitation",
+    revoke: "Retirer l'accès",
+    restore: "Rétablir l'accès",
+    revoked: "Accès retiré",
+    activation: {
+      title: "Ce que ce compte lira",
+      intro: "Une fois confirmé, {party} lit tout ce qui suit.",
+      external:
+        "Un compte ajouté à un BE reste externe sur tout ce déploiement : il ne peut ni créer de projet ni recevoir de rôle, même plus tard.",
+      empty: "Rien pour l'instant : aucune pièce ni aucun livrable de ces lots.",
+      confirm: "Confirmer et donner l'accès",
+      cancel: "Annuler",
+    },
+    link: {
+      title: "Lien d'invitation",
+      intro:
+        "Transmettez ce lien à la personne par un canal sûr : il ouvre le compte une fois. Aucun e-mail n'est envoyé.",
+      copy: "Copier",
+      copied: "Copié",
+      existing: "Ce compte existe déjà : il se connecte comme d'habitude.",
+    },
+    errors: {
+      forbidden: "Seul un administrateur du projet qui accède à tous les lots peut le faire.",
+      partyRule:
+        "Refusé : un compte appartient à un seul intervenant du projet, et un compte externe à une liste de lots.",
+      staleList: "Ce que ce compte lirait a changé : revoyez la liste.",
+      notPending: "Ce compte est déjà ouvert : il se connecte comme d'habitude.",
+      operatorOnly:
+        "Seul l'exploitant du serveur peut donner un nouveau lien à ce compte : il a un rôle, possède un projet, a un droit sur le déploiement, appartient à un autre projet ou n'a pas été invité depuis cet écran.",
+      noAccount: "Aucun compte avec cet e-mail.",
+      invalid: "Refusé.",
     },
   },
 };
