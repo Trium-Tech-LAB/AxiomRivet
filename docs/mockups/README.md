@@ -53,7 +53,7 @@ dot per step and index, then the current index as a timeline with the one action
 | Livrables: list with index, who holds it, step track, due date; filters by party | R10, R39 |
 | Livrable: lanes per party across indices, current index timeline, linked documents to check after a new index (what changed, "Demander au BE" or "Sans effet"), previous index | R39, R11 to R14, linked documents step |
 | Documents liés: pick a document, see its typed links (synoptic/PID, drawings, equipment datasheets, DOE, other work packages), each "confirmé" by a person or "suggéré" by the tool with its basis (same equipment tag, document cited), to confirm or dismiss | linked documents step (being added to the roadmap) |
-| Matériel: equipment list (tag, designation title first, work package, datasheet with its index and visa, open remarks), lines marked "à mettre à jour" with the reason (a remark or a changed value), filters; clickable synoptic/P&ID whose tags open the equipment line and its datasheet in the viewer; a scanned drawing shows "repères non lus" with "Placer les repères" | equipment list step (being added to the roadmap), R21 for tags read from the PDF text layer |
+| Matériel: equipment list grouped by type (tag, designation title first, datasheet with its index and visa, synoptics it appears on, open remarks), lines marked "à mettre à jour" with the reason, filters; synoptics: a picker grouped by system with search (title first, code small), the drawing full width with pan and zoom, a click on a tag opens a popover beside it (equipment, datasheet preview with the value highlighted, the other synoptics it appears on, "Ouvrir la fiche" in a resizable side viewer), a bottom sheet on a phone; a scanned drawing shows "repères non lus" with "Placer les repères" | equipment list step (being added to the roadmap), R21 for tags read from the PDF text layer |
 | Vérifier + viewer: recurring MOE points to tick (R37b), note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items, principle checked, then to the approver; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
 | Approuver: verification summary, approve or send back, then deposit on the GED | PLAN-v2 step 24 (roles, checker then approver) |
 | Commentaires + viewer: MOE comments "à trier / acceptés / réponse au MOE", two separate axes, cited reply written into the MOE sheet, potential impacts on linked documents (ticked ones go with the remark); accepted ones sent to the BE | R8, R10 |
@@ -109,3 +109,10 @@ accent.
 Every result carries the feedback button (faux, manqué, pas clair) and every screen the
 "Un problème ?" button. No banned verdict word appears; the smoke control tab never shows a result
 that finds no gap and never uses green.
+## Resizable source viewer
+
+Wherever an item sits beside its source (Vérifier, Commentaires, Assistant, Livrable, Documents liés), a divider can be dragged
+to widen the text or the PDF (arrow keys when focused, double-click to reset). Three buttons in the viewer switch between text
+only, side by side and PDF only. The width and the layout are remembered per person (the mockup keeps them in the browser).
+On a narrow screen the source opens full screen, as before.
+
