@@ -68,7 +68,7 @@ psql_admin() {
 
 wait_healthy() {
 	local tries=0
-	until [ "$(compose ps --format '{{.Health}}' db auth storage | grep -c healthy)" = 3 ]; do
+	until [ "$(compose ps --format '{{.Health}}' db auth storage | grep -cx healthy)" = 3 ]; do
 		tries=$((tries + 1))
 		[ "$tries" -lt 90 ] || {
 			echo "axr: the database, Auth or Storage is not healthy after 3 minutes" >&2
