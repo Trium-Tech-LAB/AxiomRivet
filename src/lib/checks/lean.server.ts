@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import type { EngineOutcome, EngineRequest } from "./engine.server";
-import { runSandboxed } from "./sandbox.server";
+import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
 
 // Step 22: an independent second computation by Lean 4 of what the engine certifies. No Lean
 // text comes from a model or a document: the templates and the rules are files of this
@@ -194,16 +194,22 @@ export function shownMatchesCertificate(input: LeanInput): boolean {
 export async function leanPrefix(
   path = process.env.PATH ?? "",
   cwd?: string,
+  sandbox: Sandbox | null = SANDBOX,
 ): Promise<string | null> {
   const shim = which("lean", path);
   if (!shim) return null;
-  const run = await runSandboxed(shim, ["--print-prefix"], {
-    timeoutMs: 20_000,
-    maxOutputBytes: 4096,
-    // The elan shim needs HOME to find its toolchains; nothing else is passed.
-    env: { HOME: process.env.HOME ?? "", PATH: path },
-    cwd,
-  });
+  const run = await runSandboxed(
+    shim,
+    ["--print-prefix"],
+    {
+      timeoutMs: 20_000,
+      maxOutputBytes: 4096,
+      // The elan shim needs HOME to find its toolchains; nothing else is passed.
+      env: { HOME: process.env.HOME ?? "", PATH: path },
+      cwd,
+    },
+    sandbox,
+  );
   const prefix = run.stdout.trim();
   return run.code === 0 && prefix ? prefix : null;
 }
@@ -229,6 +235,7 @@ export async function runTemplate(
   sources: { rules: string; template: string },
   data: string,
   timeoutMs = LEAN_TIMEOUT_MS,
+  sandbox: Sandbox | null = SANDBOX,
 ) {
   const work = realpathSync(mkdtempSync(join(tmpdir(), "axiomrivet-lean-")));
   try {
@@ -251,6 +258,7 @@ export async function runTemplate(
         lean,
         [...options, "-o", join(work, `${module}.olean`), join(work, `${module}.lean`)],
         limits,
+        sandbox,
       );
     for (const module of ["Check/Rules", "CheckData"]) {
       const compiled = await compile(module);
@@ -258,7 +266,7 @@ export async function runTemplate(
     }
     return {
       compiled: null,
-      run: await runSandboxed(lean, [...options, join(work, "Template.lean")], limits),
+      run: await runSandboxed(lean, [...options, join(work, "Template.lean")], limits, sandbox),
     };
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -282,7 +290,7 @@ const TEMPLATES = {
  * Runs Lean on the controlled template of what the engine claims. `proved`: the requirement holds;
  * `refuted`: it fails; `rejected`: Lean ran and did not prove the claim (for instance a certificate
  * that does not match the inputs), or a file differs from its pinned digest; `proof_unavailable`:
- * no toolchain, a timeout or a crash. Neither of the last two is ever a result on the requirement.
+ * no sandbox to confine Lean, no toolchain, a timeout or a crash. Neither of the last two is ever a result on the requirement.
  */
 export async function checkWithLean(
   input: LeanInput,
@@ -291,6 +299,8 @@ export async function checkWithLean(
     path?: string;
     pins?: Record<string, string>;
     timeoutMs?: number;
+    /** The sandbox Lean runs in; null means none, so Lean is not run. */
+    sandbox?: Sandbox | null;
   } = {},
 ): Promise<LeanResult> {
   const started = Date.now();
@@ -312,15 +322,17 @@ export async function checkWithLean(
     ...extra,
   });
 
-  const prefix = await leanPrefix(options.path ?? process.env.PATH ?? "", dir);
+  const sandbox = options.sandbox === undefined ? SANDBOX : options.sandbox;
+  if (await sandboxProblem(sandbox)) return result("proof_unavailable", "sandbox_unavailable");
+  const prefix = await leanPrefix(options.path ?? process.env.PATH ?? "", dir, sandbox);
   if (!prefix) return result("proof_unavailable", "toolchain_missing");
   const lean = join(prefix, "bin", "lean");
-  const version = await runSandboxed(lean, ["--version"], {
-    timeoutMs: 20_000,
-    maxOutputBytes: 4096,
-    env: {},
-    writable: [],
-  });
+  const version = await runSandboxed(
+    lean,
+    ["--version"],
+    { timeoutMs: 20_000, maxOutputBytes: 4096, env: {}, writable: [] },
+    sandbox,
+  );
   const toolchain = version.stdout.trim();
   if (
     version.code !== 0 ||
@@ -356,6 +368,7 @@ export async function checkWithLean(
     { rules, template: text },
     data,
     options.timeoutMs,
+    sandbox,
   );
   const output =
     (compiled ? compiled.stdout + compiled.stderr : "") + (run ? run.stdout + run.stderr : "");

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { RULES, type RuleId } from "./rules";
-import { runSandboxed } from "./sandbox.server";
+import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
 
 export { RULE_INPUTS, RULES, type RuleId } from "./rules";
 
@@ -40,20 +40,43 @@ export const engineOutcomeSchema = z.object({
 });
 export type EngineOutcome = z.infer<typeof engineOutcomeSchema>;
 
-/** The engine could not give a result: missing binary, timeout, crash or unreadable output. */
-export class EngineUnavailable extends Error {}
+/**
+ * The engine could not give a result: no sandbox, missing binary, timeout, crash or unreadable
+ * output. `reason` is what the check records.
+ */
+export class EngineUnavailable extends Error {
+  constructor(
+    message: string,
+    readonly reason: "engine_unavailable" | "sandbox_unavailable" = "engine_unavailable",
+  ) {
+    super(message);
+  }
+}
 
-/** Calls the engine as a child process with a time limit, no network and an empty environment. */
-export async function runEngine(request: EngineRequest): Promise<EngineOutcome> {
+/**
+ * Calls the engine as a child process with a time limit, no network and an empty environment.
+ * Without a working sandbox the engine is not run.
+ */
+export async function runEngine(
+  request: EngineRequest,
+  sandbox: Sandbox | null = SANDBOX,
+): Promise<EngineOutcome> {
+  const problem = await sandboxProblem(sandbox);
+  if (problem) throw new EngineUnavailable(problem, "sandbox_unavailable");
   const binary = engineBinary();
   if (!existsSync(binary)) throw new EngineUnavailable("engine binary not built");
-  const run = await runSandboxed(binary, [], {
-    input: JSON.stringify(request),
-    timeoutMs: ENGINE_TIMEOUT_MS,
-    maxOutputBytes: MAX_OUTPUT_BYTES,
-    env: {},
-    writable: [],
-  });
+  const run = await runSandboxed(
+    binary,
+    [],
+    {
+      input: JSON.stringify(request),
+      timeoutMs: ENGINE_TIMEOUT_MS,
+      maxOutputBytes: MAX_OUTPUT_BYTES,
+      env: {},
+      writable: [],
+    },
+    sandbox,
+  );
   if (run.timedOut) throw new EngineUnavailable("engine timed out");
   if (run.code !== 0 || run.truncated) throw new EngineUnavailable(`engine failed (${run.code})`);
   let json: unknown;
