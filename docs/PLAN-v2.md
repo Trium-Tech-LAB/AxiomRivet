@@ -297,6 +297,7 @@ run under version 1 shows the same result as before.
 - Practitioner judgment of the samples and timing of one review cycle (pending since v0).
 - A practitioner validating the three rules, their units, tolerances and limits of use: until
   then they are illustrations, and the report's 3 m/s is a fictional threshold. On 2026-12-04
-  the worked cases were judged (9 agreements, 4 disagreements, handled by step 31); the verdict
-  per rule and the practitioner's standing are still owed.
+  the maintainer judged the worked cases (9 agreements, 4 disagreements, handled by step 31)
+  and accepted the rules with conditions ([MEASUREMENT-v2.md](MEASUREMENT-v2.md)); a
+  practitioner's validation and reference tolerances per trade and phase are still owed.
 - Licence, and the licences of the Lean and Rust dependencies, before the first public push.
