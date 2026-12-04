@@ -14,8 +14,14 @@ import {
   SimulatedModel,
 } from "../llm";
 import { serviceClient } from "../service.server";
-import { apiKeyFingerprint, decryptApiKey, encryptApiKey, settingsKey } from "./crypto.server";
-import { MODEL_TASKS, type ModelTask, OVERRIDE_TASKS } from "./tasks";
+import {
+  apiKeyFingerprint,
+  decryptApiKey,
+  encryptApiKey,
+  keyOrigin,
+  settingsKey,
+} from "./crypto.server";
+import { MODEL_TASKS, type ModelTask, OVERRIDE_TASKS, plainBaseUrl } from "./tasks";
 
 type Db = SupabaseClient<Database>;
 
@@ -33,10 +39,12 @@ export type ModelSettingsView = {
   canStoreKey: boolean;
 };
 
-export type SettingsError = "forbidden" | "invalid" | "noSettingsKey";
+export type SettingsError = "forbidden" | "invalid" | "noSettingsKey" | "reenterKey";
 
 const failure = (error: SettingsError) => ({ ok: false as const, error });
 const PERMISSION_DENIED = "42501";
+/** A kept key may not follow the base URL to another origin (save_model_settings). */
+const KEY_ORIGIN_CHANGED = "AR011";
 
 export async function isDeploymentAdmin(db: Db): Promise<boolean> {
   const { data, error } = await db.rpc("is_deployment_admin");
@@ -98,12 +106,18 @@ export async function saveModelSettings(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ ok: true } | { ok: false; error: SettingsError }> {
   loadLocalEnv();
+  if (input.provider && !plainBaseUrl(input.provider.baseUrl)) return failure("invalid");
   let ciphertext: string | undefined;
   let fingerprint: string | undefined;
   if (input.key.action === "replace") {
     const key = settingsKey(env);
     if (!key) return failure("noSettingsKey");
-    ciphertext = encryptApiKey(input.key.value, key);
+    // Without a provider the database discards the key: no origin to bind it to.
+    ciphertext = encryptApiKey(
+      input.key.value,
+      key,
+      input.provider ? keyOrigin(input.provider.baseUrl) : "",
+    );
     fingerprint = apiKeyFingerprint(input.key.value, key);
   }
   const taskModels = Object.fromEntries(
@@ -123,6 +137,7 @@ export async function saveModelSettings(
       fingerprint && { p_key_ciphertext: ciphertext, p_key_fingerprint: fingerprint }),
   });
   if (error?.code === PERMISSION_DENIED) return failure("forbidden");
+  if (error?.code === KEY_ORIGIN_CHANGED) return failure("reenterKey");
   // The message of a refused row may quote a parameter: it is never passed on.
   if (error) return failure("invalid");
   return { ok: true };
@@ -148,7 +163,7 @@ async function savedProvider(service: Db, env: NodeJS.ProcessEnv): Promise<Saved
         "No LLM provider: the saved API key cannot be read without LLM_SETTINGS_KEY",
       );
     try {
-      apiKey = decryptApiKey(row.key_ciphertext, key);
+      apiKey = decryptApiKey(row.key_ciphertext, key, keyOrigin(row.base_url));
     } catch {
       throw new NoProviderError(
         "No LLM provider: the saved API key does not decrypt with this LLM_SETTINGS_KEY",

@@ -738,6 +738,8 @@ export const fr: Messages = {
       invalid: "Ces réglages ont été refusés. Vérifiez l'adresse et les noms de modèles.",
       noSettingsKey:
         "La clé n'a pas été enregistrée : LLM_SETTINGS_KEY n'est pas défini sur le serveur. Rien n'a été modifié.",
+      reenterKey:
+        "L'adresse désigne un autre hôte : saisissez à nouveau la clé d'API, elle n'est jamais envoyée à un hôte pour lequel elle n'a pas été saisie. Rien n'a été modifié.",
     },
   },
 };

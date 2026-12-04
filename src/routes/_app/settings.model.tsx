@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/settings/model")({
   component: ModelSettingsPage,
 });
 
-type SaveError = "forbidden" | "invalid" | "noSettingsKey";
+type SaveError = "forbidden" | "invalid" | "noSettingsKey" | "reenterKey";
 type TestResult = Awaited<ReturnType<typeof testModelConnection>>;
 
 function ModelSettingsPage() {

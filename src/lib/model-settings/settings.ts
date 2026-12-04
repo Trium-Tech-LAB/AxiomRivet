@@ -7,7 +7,7 @@ import {
   saveModelSettings,
   testConnection,
 } from "./settings.server";
-import { MODEL_TASKS } from "./tasks";
+import { MODEL_TASKS, plainBaseUrl } from "./tasks";
 
 const modelName = z.string().trim().min(1).max(200);
 
@@ -28,7 +28,10 @@ export const updateModelSettings = createServerFn({ method: "POST" })
     z.object({
       provider: z
         .object({
-          baseUrl: z.url({ protocol: /^https?$/ }).max(500),
+          baseUrl: z
+            .url({ protocol: /^https?$/ })
+            .max(500)
+            .refine(plainBaseUrl),
           defaultModel: modelName,
           taskModels: z.object({
             assistant: modelName.optional(),

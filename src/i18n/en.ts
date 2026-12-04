@@ -726,6 +726,8 @@ export const en = {
       invalid: "These settings were refused. Check the address and the model names.",
       noSettingsKey:
         "The key was not saved: LLM_SETTINGS_KEY is not set on the server. Nothing was changed.",
+      reenterKey:
+        "The address points to another host: enter the API key again, it is never sent to a host it was not entered for. Nothing was changed.",
     },
   },
 };

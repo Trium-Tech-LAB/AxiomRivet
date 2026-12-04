@@ -1616,6 +1616,9 @@ isOneToOne: false
 "triage_feedback":
 { Args: { "p_comment_reviewed"?: boolean,"p_decision": Database["public"]['Enums']["triage_decision"],"p_feedback_id": string,"p_regression_test"?: string }; Returns: string
                            },
+"url_origin":
+{ Args: { "p_url": string }; Returns: string
+                           },
 "validated_requirement_version":
 { Args: { "p_requirement_id": string }; Returns: string
                            },

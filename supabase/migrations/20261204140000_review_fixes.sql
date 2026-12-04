@@ -293,3 +293,99 @@ revoke execute on function public.create_sampled_audit, public.sampled_audit_rep
   from public, anon;
 grant execute on function public.create_sampled_audit, public.sampled_audit_report
   to authenticated, service_role;
+
+-- R1a review. A saved API key belongs to the origin it was entered for: the server binds its
+-- ciphertext to that origin (AES-GCM associated data), and a save that keeps the key while the
+-- base URL moves to another origin is refused (AR011), so that a key is never sent to a host the
+-- administrator did not enter it for. A base URL carries no credentials and no query string.
+
+/** scheme://host[:port] of a URL, lower-cased, without a default port; null when not http(s). */
+create function public.url_origin(p_url text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(lower(substring(p_url from '^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*')),
+    '^(https://[^/]*):443$|^(http://[^/]*):80$', '\1\2');
+$$;
+revoke execute on function public.url_origin from public, anon;
+
+alter table public.model_settings
+  add constraint model_settings_base_url_plain
+    check (base_url !~ '^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*@' and strpos(base_url, '?') = 0)
+    not valid;
+
+create or replace function public.save_model_settings(
+  p_base_url text,
+  p_default_model text,
+  p_task_models jsonb default '{}',
+  p_monthly_call_cap integer default null,
+  -- keep: the key of the latest row, on the same origin; replace: p_key_ciphertext; remove: none.
+  p_key_action text default 'keep',
+  p_key_ciphertext text default null,
+  p_key_fingerprint text default null
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_previous public.model_settings;
+  v_ciphertext text;
+  v_fingerprint text;
+  v_task text;
+  v_model jsonb;
+  v_id uuid;
+begin
+  if v_uid is null or not public.is_deployment_admin() then
+    raise exception 'model settings are changed by a deployment administrator'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if p_key_action not in ('keep', 'replace', 'remove') then
+    raise exception 'unknown key action %', p_key_action using errcode = 'invalid_parameter_value';
+  end if;
+  if (p_key_action = 'replace') <> (p_key_ciphertext is not null and p_key_fingerprint is not null)
+  then
+    raise exception 'a replaced key comes with its ciphertext and fingerprint'
+      using errcode = 'invalid_parameter_value';
+  end if;
+  if jsonb_typeof(coalesce(p_task_models, '{}')) <> 'object' then
+    raise exception 'task models must be an object' using errcode = 'invalid_parameter_value';
+  end if;
+  for v_task, v_model in select * from jsonb_each(coalesce(p_task_models, '{}')) loop
+    if v_task = 'default' or not v_task = any(enum_range(null::public.model_task)::text[]) then
+      raise exception 'unknown task %', v_task using errcode = 'invalid_parameter_value';
+    end if;
+    if jsonb_typeof(v_model) <> 'string'
+       or char_length(btrim(v_model #>> '{}')) not between 1 and 200 then
+      raise exception 'the model of task % is a name of 1 to 200 characters', v_task
+        using errcode = 'invalid_parameter_value';
+    end if;
+  end loop;
+
+  -- One writer at a time, so that "keep" copies the key of the row it follows.
+  perform pg_advisory_xact_lock(726174);
+  select * into v_previous from public.model_settings s order by s.seq desc limit 1;
+  if p_base_url is not null then
+    if p_key_action = 'replace' then
+      v_ciphertext := p_key_ciphertext;
+      v_fingerprint := p_key_fingerprint;
+    elsif p_key_action = 'keep' and v_previous.seq is not null then
+      select k.ciphertext into v_ciphertext from public.model_settings_secret k
+      where k.settings_id = v_previous.id;
+      if v_ciphertext is not null and public.url_origin(btrim(p_base_url))
+          is distinct from public.url_origin(v_previous.base_url) then
+        raise exception 'the API key is entered again when the provider''s origin changes'
+          using errcode = 'AR011';
+      end if;
+      v_fingerprint := case when v_ciphertext is null then null else v_previous.key_fingerprint end;
+    end if;
+  end if;
+
+  insert into public.model_settings (base_url, default_model, task_models, monthly_call_cap,
+    key_fingerprint, created_by)
+  values (nullif(btrim(p_base_url), ''), nullif(btrim(p_default_model), ''),
+    case when p_base_url is null then '{}' else coalesce(p_task_models, '{}') end,
+    p_monthly_call_cap, v_fingerprint, v_uid)
+  returning id into v_id;
+  if v_ciphertext is not null then
+    insert into public.model_settings_secret (settings_id, ciphertext) values (v_id, v_ciphertext);
+  end if;
+  return v_id;
+end;
+$$;
