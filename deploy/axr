@@ -110,6 +110,9 @@ cmd_migrate() {
 cmd_up() {
 	install -d -m 700 "$AXR_DATA/storage" "$AXR_DATA/caddy"
 	compose up -d --remove-orphans
+	# Compose recreates a container only when its own settings change, not when a mounted
+	# Caddyfile does: restart both Caddys so that an upgrade's routes and headers apply.
+	compose restart gateway proxy
 	cmd_migrate
 	systemctl restart axiomrivet-qdrant.service axiomrivet-app.service
 	echo "up: open $AXR_PUBLIC_URL"
