@@ -671,11 +671,14 @@ Appearance, in the settings of each person (maintainer, 2026-12-04), as specifie
 Brand blue is the default accent. A per-person accent picker offers six presets: Bleu (fill
 `#38BDF8` with `#111827` text, accent text `#0369A1`), Bruyère, Ciel, Sauge, Pétrole, and Graphite et
 citron vert. Each preset overrides four tokens (button fill, hover, accent text, soft tint) in both
-themes, and the choice is stored per person like the theme. No preset may resemble the orange
-reserved for late items or the red of smoke control gaps.
+themes, and the choice is stored per person like the theme. The coloured part of the logo
+follows the chosen accent; its "A" stays night blue on light themes. Tagline: "Chaque exigence,
+sa source." No preset may resemble the orange reserved for late items or the red of smoke
+control gaps.
 
 **Done when** (appearance): each preset gives every accent text at least 4.5:1 on its backgrounds
-in both themes (test); the chosen accent and theme survive a new session of the same person and
+in both themes (test); the logo's coloured part takes the chosen accent (test); the chosen
+accent and theme survive a new session of the same person and
 do not change another person's screens (E2E); no preset is within the palette validator's
 distance of the late-item orange or the smoke control red (test).
 
