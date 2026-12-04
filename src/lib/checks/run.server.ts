@@ -14,7 +14,13 @@ type Client = SupabaseClient<Database>;
 type Snapshot = {
   check_id: string;
   rule: RuleId;
-  requirement: { comparator: "le" | "lt" | "ge" | "gt"; threshold: string; unit: string };
+  requirement: {
+    comparator: "le" | "lt" | "ge" | "gt";
+    threshold: string;
+    unit: string;
+    /** In the threshold's unit; absent from versions validated before step 31 (zero). */
+    tolerance?: string;
+  };
   inputs: { id: string; name: string; value: string; unit: string }[];
 };
 
@@ -36,6 +42,9 @@ export function engineRequest(snapshot: Snapshot): EngineRequest {
     requirement: {
       comparator: snapshot.requirement.comparator,
       threshold: { value: snapshot.requirement.threshold, unit: snapshot.requirement.unit },
+      ...(snapshot.requirement.tolerance && {
+        tolerance: { value: snapshot.requirement.tolerance, unit: snapshot.requirement.unit },
+      }),
     },
   };
 }

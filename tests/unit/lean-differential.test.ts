@@ -15,7 +15,7 @@ function generator(seed: number) {
 }
 
 const SEED = 20261203;
-const RANDOM_CASES = 48;
+const RANDOM_CASES = 60;
 const COMPARATORS = ["le", "lt", "ge", "gt"] as const;
 const MAX_COMPARATORS = ["le", "lt"] as const;
 
@@ -32,7 +32,7 @@ function cases(): { name: string; request: EngineRequest }[] {
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)] as T;
   const out: { name: string; request: EngineRequest }[] = [];
   for (let i = 0; i < RANDOM_CASES; i++) {
-    const kind = i % 3;
+    const kind = i % 5;
     if (kind === 0)
       out.push({
         name: `duct #${i}`,
@@ -66,6 +66,39 @@ function cases(): { name: string; request: EngineRequest }[] {
           },
         },
       });
+    else if (kind === 3)
+      // Step 31: a minimum air velocity, with a tolerance that lowers it (to zero at most).
+      out.push({
+        name: `duct minimum with tolerance #${i}`,
+        request: {
+          rule: "duct_air_velocity_max",
+          inputs: {
+            flow: { value: decimal(next, 20000, 0), unit: pick(["m3/h", "l/s"]) },
+            area: {
+              value: `0,${String(1 + Math.floor(next() * 98)).padStart(2, "0")}`,
+              unit: "m2",
+            },
+          },
+          requirement: {
+            comparator: pick(["ge", "gt"] as const),
+            threshold: { value: decimal(next, 8, 1), unit: "m/s" },
+            tolerance: { value: decimal(next, 3, 2), unit: "m/s" },
+          },
+        },
+      });
+    else if (kind === 4)
+      out.push({
+        name: `threshold with tolerance #${i}`,
+        request: {
+          rule: "threshold",
+          inputs: { value: { value: decimal(next, 500, 2), unit: pick(["Pa", "kPa"]) } },
+          requirement: {
+            comparator: pick(COMPARATORS),
+            threshold: { value: decimal(next, 500, 1), unit: "Pa" },
+            tolerance: { value: decimal(next, 100, 1), unit: pick(["Pa", "kPa"]) },
+          },
+        },
+      });
     else
       out.push({
         name: `threshold #${i}`,
@@ -96,6 +129,62 @@ function cases(): { name: string; request: EngineRequest }[] {
         rule: "duct_air_velocity_max",
         inputs: { flow: { value: "2160", unit: "m3/h" }, area: { value: "0,20", unit: "m2" } },
         requirement: { comparator, threshold: { value: "3", unit: "m/s" } },
+      },
+    });
+  // The boundary with a tolerance: the value equals the effective bound exactly.
+  for (const comparator of MAX_COMPARATORS)
+    out.push({
+      name: `duct tolerance boundary ${comparator}`,
+      request: {
+        rule: "duct_air_velocity_max",
+        // 2 167,2 m3/h in 0,20 m2 is 3,01 m/s: at most 3 m/s with a tolerance of 0,01 m/s.
+        inputs: { flow: { value: "2 167,2", unit: "m3/h" }, area: { value: "0,20", unit: "m2" } },
+        requirement: {
+          comparator,
+          threshold: { value: "3", unit: "m/s" },
+          tolerance: { value: "0,01", unit: "m/s" },
+        },
+      },
+    });
+  for (const comparator of ["ge", "gt"] as const) {
+    out.push({
+      name: `duct minimum boundary ${comparator}`,
+      request: {
+        rule: "duct_air_velocity_max",
+        // 1 800 m3/h in 0,25 m2 is 2 m/s: at least 2,5 m/s with a tolerance of 0,5 m/s.
+        inputs: { flow: { value: "1 800", unit: "m3/h" }, area: { value: "0,25", unit: "m2" } },
+        requirement: {
+          comparator,
+          threshold: { value: "2,5", unit: "m/s" },
+          tolerance: { value: "0,5", unit: "m/s" },
+        },
+      },
+    });
+    out.push({
+      name: `threshold floored boundary ${comparator}`,
+      request: {
+        rule: "threshold",
+        // A tolerance larger than the minimum stops the effective bound at zero.
+        inputs: { value: { value: "0", unit: "Pa" } },
+        requirement: {
+          comparator,
+          threshold: { value: "50", unit: "Pa" },
+          tolerance: { value: "0,06", unit: "kPa" },
+        },
+      },
+    });
+  }
+  for (const comparator of MAX_COMPARATORS)
+    out.push({
+      name: `sound level boundary ${comparator}`,
+      request: {
+        rule: "threshold",
+        inputs: { value: { value: "36", unit: "dB(A)" } },
+        requirement: {
+          comparator,
+          threshold: { value: "35", unit: "dB(A)" },
+          tolerance: { value: "1", unit: "dB(A)" },
+        },
       },
     });
   return out;
@@ -151,6 +240,20 @@ describe("differential test: engine against Lean", () => {
       "threshold boundary gt": "refuted",
       "duct boundary le": "proved",
       "duct boundary lt": "refuted",
+      "duct tolerance boundary le": "proved",
+      "duct tolerance boundary lt": "refuted",
+      "duct minimum boundary ge": "proved",
+      "duct minimum boundary gt": "refuted",
+      "threshold floored boundary ge": "proved",
+      "threshold floored boundary gt": "refuted",
+      "sound level boundary le": "proved",
+      "sound level boundary lt": "refuted",
     });
+    // Tolerances and minimums are decided both ways, not only at the boundary.
+    for (const family of ["duct minimum with tolerance", "threshold with tolerance"]) {
+      const states = rows.filter((r) => r.name.startsWith(family)).map((r) => r.lean);
+      expect(states, family).toContain("proved");
+      expect(states, family).toContain("refuted");
+    }
   });
 });

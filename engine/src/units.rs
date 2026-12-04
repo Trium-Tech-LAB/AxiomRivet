@@ -14,6 +14,8 @@ pub enum Dimension {
     Velocity,
     Pressure,
     Power,
+    /// A-weighted sound level: one unit, no conversion to or from any other unit.
+    SoundLevel,
 }
 
 impl Dimension {
@@ -26,6 +28,7 @@ impl Dimension {
             Dimension::Velocity => "m/s",
             Dimension::Pressure => "Pa",
             Dimension::Power => "W",
+            Dimension::SoundLevel => "dB(A)",
         }
     }
 }
@@ -63,6 +66,7 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "bar" => (Pressure, 100_000, 1),
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
+        "db(a)" => (SoundLevel, 1, 1),
         _ => return None,
     })
 }

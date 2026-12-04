@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
+import { resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
 
@@ -164,6 +165,7 @@ const CHECK_COLUMNS = [
   { key: "state", width: 18 },
   { key: "assurance", width: 18 },
   { key: "date", width: 22 },
+  { key: "tolerance", width: 16 },
 ] as const;
 
 /**
@@ -216,6 +218,7 @@ async function addChecksSheet(
             .maybeSingle()
         ).data ?? decision)
       : decision;
+    const tolerance = result ? resultView(result).tolerance : null;
     const values = (inputs.data ?? [])
       .filter((i) => i.check_id === check.id)
       .map(
@@ -238,6 +241,7 @@ async function addChecksSheet(
         : translate(locale, "checks.noResult"),
       assurance: result?.assurance ? translate(locale, `checks.assurance.${result.assurance}`) : "",
       date: result?.created_at ? new Date(result.created_at).toISOString() : "",
+      tolerance: tolerance ? `${tolerance.value} ${tolerance.unit}` : "",
     });
   }
 }

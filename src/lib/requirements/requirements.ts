@@ -16,6 +16,8 @@ export type RequirementRow = {
   quantityKind: (typeof QUANTITY_KINDS)[number] | null;
   comparator: (typeof COMPARATORS)[number] | null;
   threshold: string | null;
+  /** In the threshold's unit; null on a quantified version validated before step 31 (zero). */
+  tolerance: string | null;
   unit: string | null;
   origin: "llm" | "human";
   createdAt: string;
@@ -67,6 +69,7 @@ export const listRequirements = createServerFn({ method: "GET" })
       quantityKind: v.quantity_kind,
       comparator: v.comparator,
       threshold: v.threshold,
+      tolerance: v.tolerance,
       unit: v.unit,
       origin: v.origin as RequirementRow["origin"],
       createdAt: v.created_at as string,
@@ -116,6 +119,8 @@ const quantitySchema = z.object({
   kind: z.enum(QUANTITY_KINDS),
   comparator: z.enum(COMPARATORS),
   threshold: z.string().regex(THRESHOLD_PATTERN),
+  /** Entered by the person who validates, in the threshold's unit; never from the model. */
+  tolerance: z.string().trim().regex(THRESHOLD_PATTERN),
   unit: z.string().trim().min(1).max(20),
 });
 
@@ -141,6 +146,7 @@ export const decideRequirement = createServerFn({ method: "POST" })
         p_comparator: data.quantity.comparator,
         p_threshold: data.quantity.threshold,
         p_unit: data.quantity.unit,
+        p_tolerance: data.quantity.tolerance,
       }),
     });
     if (error?.code === "23514")

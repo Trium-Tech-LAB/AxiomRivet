@@ -53,6 +53,10 @@ impl Comparator {
 pub struct Requirement {
     pub comparator: Comparator,
     pub threshold: Quantity,
+    /// Non-negative, of the threshold's dimension, entered by the person who validated the
+    /// requirement. Absent means zero.
+    #[serde(default)]
+    pub tolerance: Option<Quantity>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -104,7 +108,12 @@ pub struct Outcome {
     pub state: State,
     pub reason: Option<String>,
     pub value: Option<Value>,
+    /// The threshold, in SI.
     pub bound: Option<Value>,
+    /// The tolerance, in SI, and the bound it gives: threshold + tolerance for a maximum,
+    /// threshold - tolerance floored at zero for a minimum. The certificate is on this bound.
+    pub tolerance: Option<Value>,
+    pub effective_bound: Option<Value>,
     /// For a rule that brackets its value (pi), the lower and upper values.
     pub interval: Option<[Value; 2]>,
     pub pi_bound: Option<PiBound>,
@@ -130,7 +139,7 @@ struct RuleDef {
 const RULES: &[RuleDef] = &[
     RuleDef {
         id: "duct_air_velocity_max",
-        version: 1,
+        version: 2,
         inputs: &[
             InputDef {
                 name: "flow",
@@ -144,11 +153,12 @@ const RULES: &[RuleDef] = &[
             },
         ],
         bound: Some(Dimension::Velocity),
-        max_only: true,
+        // Despite its name, also a minimum velocity (step 31): v = Q / S is exact either way.
+        max_only: false,
     },
     RuleDef {
         id: "pipe_water_velocity_max",
-        version: 1,
+        version: 2,
         inputs: &[
             InputDef {
                 name: "flow",
@@ -162,11 +172,12 @@ const RULES: &[RuleDef] = &[
             },
         ],
         bound: Some(Dimension::Velocity),
+        // Its bracketing of pi decides `holds` on the upper velocity, which a minimum would invert.
         max_only: true,
     },
     RuleDef {
         id: "threshold",
-        version: 1,
+        version: 2,
         inputs: &[InputDef {
             name: "value",
             dimension: None,
@@ -182,13 +193,32 @@ pub fn rules() -> Vec<(&'static str, u32)> {
     RULES.iter().map(|r| (r.id, r.version)).collect()
 }
 
-/// Parses a non-negative decimal as written ("2000", "0,20", "1.5") into an exact rational.
+/// Separators that may group the integer digits by three: space, no-break space, narrow no-break
+/// space.
+pub const GROUP_SEPARATORS: [char; 3] = [' ', '\u{00a0}', '\u{202f}'];
+
+/// The integer digits without their grouping, if they are ungrouped or grouped by three.
+fn ungroup(int: &str) -> Option<String> {
+    let groups: Vec<&str> = int.split(GROUP_SEPARATORS).collect();
+    let (first, rest) = groups.split_first()?;
+    if rest.is_empty() {
+        return Some(int.to_string());
+    }
+    if first.is_empty() || first.len() > 3 || rest.iter().any(|g| g.len() != 3) {
+        return None;
+    }
+    Some(groups.concat())
+}
+
+/// Parses a non-negative decimal as written ("2000", "2 000", "0,20", "1.5") into an exact
+/// rational. The digit limits count digits, not separators.
 pub fn parse_decimal(text: &str) -> Option<BigRational> {
     let text = text.trim();
     let (int, frac) = match text.find([',', '.']) {
         Some(i) => (&text[..i], &text[i + 1..]),
         None => (text, ""),
     };
+    let int = &ungroup(int)?;
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     if int.is_empty()
         || int.len() > MAX_DIGITS
@@ -246,6 +276,22 @@ pub fn certificate(
     )
 }
 
+/// The bound a value is compared with: threshold + tolerance for a maximum, threshold - tolerance
+/// floored at zero for a minimum.
+pub fn effective_bound(
+    threshold: &BigRational,
+    tolerance: &BigRational,
+    comparator: Comparator,
+) -> BigRational {
+    if comparator.is_max() {
+        threshold + tolerance
+    } else if tolerance >= threshold {
+        BigRational::from_integer(BigInt::from(0))
+    } else {
+        threshold - tolerance
+    }
+}
+
 /// A quantity read against its expected dimension, in SI.
 fn read(q: &Quantity, expected: Dimension, what: &str) -> Result<BigRational, String> {
     let (dimension, n, d) = units::lookup(&q.unit).ok_or_else(|| format!("unknown_unit:{what}"))?;
@@ -264,6 +310,8 @@ fn not_verifiable(rule: &RuleDef, reason: String) -> Outcome {
         reason: Some(reason),
         value: None,
         bound: None,
+        tolerance: None,
+        effective_bound: None,
         interval: None,
         pi_bound: None,
         certificate: None,
@@ -311,9 +359,14 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
         values.insert(input.name, value);
     }
     let bound = read(threshold, bound_dimension, "threshold")?;
+    let tolerance = match &request.requirement.tolerance {
+        Some(q) => read(q, bound_dimension, "tolerance")?,
+        None => BigRational::from_integer(BigInt::from(0)),
+    };
+    let effective = effective_bound(&bound, &tolerance, comparator);
     let unit = bound_dimension.si_unit();
     let outcome = |value: &BigRational, interval: Option<[Value; 2]>, pi_bound: Option<PiBound>| {
-        let (certificate, holds) = certificate(value, &bound, comparator);
+        let (certificate, holds) = certificate(value, &effective, comparator);
         Outcome {
             rule: rule.id.to_string(),
             rule_version: rule.version,
@@ -325,6 +378,8 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
             reason: None,
             value: Some(value_out(value, unit)),
             bound: Some(value_out(&bound, unit)),
+            tolerance: Some(value_out(&tolerance, unit)),
+            effective_bound: Some(value_out(&effective, unit)),
             interval,
             pi_bound,
             certificate: Some(certificate),
@@ -344,15 +399,17 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
             });
             // The value is certain to hold if its upper bound holds, certain to fail if its lower
             // bound fails; in between, pi is not known well enough to decide.
-            if certificate(&high, &bound, comparator).1 {
+            if certificate(&high, &effective, comparator).1 {
                 Ok(outcome(&high, interval, pi))
-            } else if !certificate(&low, &bound, comparator).1 {
+            } else if !certificate(&low, &effective, comparator).1 {
                 Ok(outcome(&low, interval, pi))
             } else {
                 let mut o = not_verifiable(rule, "pi_bound_inconclusive".into());
                 o.interval = interval;
                 o.pi_bound = pi;
                 o.bound = Some(value_out(&bound, unit));
+                o.tolerance = Some(value_out(&tolerance, unit));
+                o.effective_bound = Some(value_out(&effective, unit));
                 Ok(o)
             }
         }
@@ -403,6 +460,19 @@ mod tests {
                 rhs: "27".into()
             }
         );
+    }
+
+    #[test]
+    fn grouped_digits_count_digits_not_separators() {
+        let twelve = parse_decimal("123 456 789 012").unwrap();
+        assert_eq!(twelve, parse_decimal("123456789012").unwrap());
+        assert_eq!(
+            parse_decimal("12 500,5").unwrap(),
+            BigRational::new(125005.into(), 10.into())
+        );
+        assert!(parse_decimal("1 234 567 890 123").is_none());
+        assert!(parse_decimal("1234 567").is_none());
+        assert!(parse_decimal("1 234,567 8").is_none());
     }
 
     #[test]

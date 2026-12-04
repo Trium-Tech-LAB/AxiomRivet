@@ -7,6 +7,7 @@ export const QUANTITY_KINDS = [
   "velocity",
   "pressure",
   "power",
+  "sound_level",
 ] as const;
 export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 
@@ -41,7 +42,17 @@ export const UNIT_KINDS: Record<string, QuantityKind> = {
   bar: "pressure",
   w: "power",
   kw: "power",
+  "db(a)": "sound_level",
 };
 
-/** A threshold as written: digits, one optional decimal comma or point. */
-export const THRESHOLD_PATTERN = /^[0-9]{1,12}([.,][0-9]{1,12})?$/;
+/**
+ * A value as written (threshold, tolerance, input value), as engine/src/lib.rs reads it: at most
+ * 12 integer digits, ungrouped or grouped by three with a space, a no-break space or a narrow
+ * no-break space ("2 000", "12 500,5"), then one optional decimal comma or point and at most 12
+ * digits. The limits count digits, not separators. Mirrored in the database checks.
+ */
+export const THRESHOLD_PATTERN =
+  /^(?:[0-9]{1,12}|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3}){1,3})(?:[.,][0-9]{1,12})?$/;
+
+/** The separators of a grouped value, to remove them. */
+export const GROUP_SEPARATORS = /[ \u00a0\u202f]/g;

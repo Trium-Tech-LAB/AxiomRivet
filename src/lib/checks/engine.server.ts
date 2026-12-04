@@ -17,7 +17,12 @@ const quantity = z.object({ value: z.string(), unit: z.string() });
 export type EngineRequest = {
   rule: RuleId;
   inputs: Record<string, z.infer<typeof quantity> | null>;
-  requirement: { comparator: "le" | "lt" | "ge" | "gt"; threshold: z.infer<typeof quantity> };
+  requirement: {
+    comparator: "le" | "lt" | "ge" | "gt";
+    threshold: z.infer<typeof quantity>;
+    /** Absent means zero. */
+    tolerance?: z.infer<typeof quantity>;
+  };
 };
 
 const value = z.object({ num: z.string(), den: z.string(), decimal: z.string(), unit: z.string() });
@@ -28,6 +33,8 @@ export const engineOutcomeSchema = z.object({
   reason: z.string().nullable(),
   value: value.nullable(),
   bound: value.nullable(),
+  tolerance: value.nullable(),
+  effective_bound: value.nullable(),
   interval: z.tuple([value, value]).nullable(),
   pi_bound: z.object({ low: z.string(), high: z.string() }).nullable(),
   certificate: z
