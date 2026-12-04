@@ -305,6 +305,8 @@ describe("storage objects and signed URLs", () => {
           byte_size: 6,
           work_package_ids: [t.wp.A],
           created_by: t.owner.userId,
+          // Out of reach of intake.test.ts, which purges every staged file older than 0 seconds.
+          created_at: new Date(Date.now() + 86_400_000).toISOString(),
         })
         .select("id")
         .single(),
