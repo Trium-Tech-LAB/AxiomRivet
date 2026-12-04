@@ -26,6 +26,7 @@ with the maintainer's OK.
 | R11 | Access model | to do | |
 | R12 | Design office deposits and remarks | to do | |
 | R12a | Linked documents and impacts | to do | Added by the maintainer, 2026-12-04 |
+| R12b | Register of refusals | to do | Added by the maintainer, 2026-12-04 |
 | R13 | Orders and input packages | to do | |
 | R14 | Traced questions | to do | |
 | R15 | Execution documents by phase | to do | |
