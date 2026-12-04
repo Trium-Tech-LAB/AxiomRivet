@@ -170,4 +170,20 @@ describe("review of the register (R10)", () => {
     );
     expect((await event(t.owner.db, entryId, "drafted", { index: "C" })).error).toBeNull();
   });
+
+  it("dates a deposit between its approval and today in Paris", async () => {
+    const t = await registerTeam();
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-007");
+    for (const [db, kind] of [
+      [t.owner.db, "drafted"],
+      [t.checker.db, "verified"],
+      [t.approver.db, "approved"],
+    ] as const)
+      expect((await event(db, entryId, kind, { index: "A" })).error).toBeNull();
+    const day = (offset: number) =>
+      new Date(Date.parse(TODAY) + offset * 86_400_000).toISOString().slice(0, 10);
+    expect((await event(t.owner.db, entryId, "deposited", { on: day(-2) })).error).not.toBeNull();
+    expect((await event(t.owner.db, entryId, "deposited", { on: day(1) })).error).not.toBeNull();
+    expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error).toBeNull();
+  });
 });
