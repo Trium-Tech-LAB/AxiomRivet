@@ -23,7 +23,7 @@ with the maintainer's OK.
 | R8a | Source viewer | built | Added by the maintainer, 2026-12-04. Stored files readable by project members, as the rows are; to recheck with R11 |
 | R9 | Search screen | built | |
 | R10 | Document register | built | Lifecycle per index as described by the maintainer; expert review handled. Proposals by the model to sort the register not built |
-| R11 | Access model | to do | |
+| R11 | Access model | built, gate pending | Gate: expert review of the access model. Parties (contractor, external design office), per-account work packages, set-form policies (shared development database, run alone: search on 50,000 fragments 0.4 to 0.8 s per account, 25,000 citations counted in 0.3 s by a full account and 2.7 s by a limited one), activation list before access, invitation links; D3: no project role for external accounts, which departs from ROADMAP R12 "producer role" with the same effect; maintainer correction 2026-12-04: a design office reads the client's returns and remarks on the deliverables it produces; D8 dropped, download links keep one hour |
 | R12 | Design office deposits and remarks | to do | |
 | R12a | Linked documents and impacts | to do | Added by the maintainer, 2026-12-04 |
 | R13 | Orders and input packages | to do | |
