@@ -203,8 +203,10 @@ date (CCTP, CCAP, DPGF row by row, drawings listed, technical notes, schedules);
 straight into the project manager's own review sheet, every other cell untouched; a search
 screen over the project's pieces, filtered by work package, kind and date, each hit opening the
 source at its page or row; the register of documents to produce, with to do, in progress,
-validated and late, the client's review codes mapped once per project, and the list of
-documents to do ranked with the reason shown.
+validated and late, the client's review codes mapped once per project, each return's remarks
+sorted at intake into "reply only" or "rework", and the list of documents to do ranked with
+the reason shown (most rework first among equals); a return imported in two to three minutes
+once its mapping is saved.
 **Human gates**: a real project's document list and review codes, described by a practitioner.
 **User gain**: no more copying replies into the client's sheet by hand; any clause found in
 seconds; one list of what remains to be sent.
@@ -355,7 +357,7 @@ releases ship in this order, each after its own measurement.
 | R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
 | R8 | Contract baseline import (every piece kind, DPGF) and wording | 42, first half | R6 | — |
 | R9 | Search screen | 42, second half | R8 | — |
-| R10 | Document register: statuses, code mapping, ranking criteria 1, 4 and 5 | 41, first half | R6 | a real document list and review codes |
+| R10 | Document register: statuses, code mapping, remarks sorted into reply or rework, ranking criteria 1, 4 and 5 | 41, first half, extended | R6 | a real document list and review codes |
 | R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
 | R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
 | R13 | Orders and input packages | 58 | R10, R11 | — |
@@ -380,7 +382,7 @@ releases ship in this order, each after its own measurement.
 | **Phase 3** | **First public release (1.0)** | | | |
 | R31 | E-mails: invitation and password reset | 51 items 1 and 2 | R1 | the operator's SMTP |
 | R32 | Guided first project; test with site users on a real cycle | 52, changed | R7, R19, R24 | two or three site users |
-| R33 | Installation in one command, with a CVCD demonstration project | 53 | R1 | — |
+| R33 | Installation in one command (or ready images), with a CVCD demonstration project: Supabase, the engine, Lean without mathlib, Qdrant and its model, all required; hybrid search off by default | 53 | R1 | — |
 | R34 | Demonstrator and MEASUREMENT-v3, verification scenario | 54, first half | R31, R32, R33 | — |
 | **Phase 4** | **Core B: steering and the assistant (1.1, 1.2)** | | | |
 | R35 | Change orders and the baseline in force at a date | 45 | R8 | — |
@@ -391,7 +393,7 @@ releases ship in this order, each after its own measurement.
 | R40 | Calibration of durations | 49 | R35, R37, R38, R39 | answers to D8 |
 | R41 | Steering view and alerts, with the design office's check coverage | 50, extended | R14, R19, R40 | — |
 | R42 | Daily digest | 51 item 3 | R31, R41 | — |
-| R43 | Question-and-answer assistant | 46 | R15, R35 | bench first |
+| R43 | Question-and-answer assistant, with "which requirements apply to this document?" | 46, extended | R10, R15, R35 | bench first |
 | R44 | Coordination view of every work package | 56, screens | R11, R41 | — |
 | R45 | Index of the as-built file (DOE) | 64 | R10 | — |
 | R46 | My deadlines across my projects | 65 | R41 | — |
@@ -447,10 +449,18 @@ real closed project, through `pnpm measure`, counts and durations only:
 
 - the right reference of the proposals against a reference set a practitioner annotates (the
   size and the thresholds written in `evals/` before the run, with the `expert` subagent);
-- the human time of one review cycle without the tool and with it, timed by the person who does
-  it (the PRD's "halved");
+- the human time of the written replies of one review cycle without the tool and with it,
+  timed by the person who does it (the PRD's "halved", narrowed below);
 - a replay of real calculation notes through the engine with values typed by hand: items
   stated, items a v2 rule covers, gaps found and confirmed by the practitioner.
+
+What is timed (maintainer, 2026-12-04): only the written replies, that is the remarks sorted
+`reply_only` at intake (R10) and the written answer of the others, never the rework of the
+document. The maintainer's field data: answering a return takes from 15 minutes to 8 hours,
+producing a document from scratch 3 to 4 days, and most of the cost lies in reworking or
+producing the document. The tool makes no promise of saving time on that work, and no screen,
+release note or measurement says otherwise. This narrows the PRD's "processing time of one review
+cycle, halved" to the written replies.
 
 **Done when** the three figures are in `docs/MEASUREMENT-v3.md` with their limits, and the
 maintainer records the decision: continue, change angle, or stop. Since the move to continuous
@@ -497,6 +507,29 @@ inventory hints and the rules offer. Bitemporal reading (D1) is stored as decide
 offer the effective date X, and the recording date T is read only in the audit trail, to keep
 the screens usable by anyone (D9).
 
+### R10 — Document register, with remarks sorted at intake (41, first half, extended)
+
+Step 41 without ranking criteria 2 and 3 (they come with R39), plus a sort at intake
+(maintainer, 2026-12-04): when a review return is imported, each remark gets an action,
+`reply_only` (a written answer is enough) or `rework` (the document must be changed), recorded
+as an inserted row. The model may propose it in the same bounded call as the assessment, as a
+proposal; a person confirms, one by one or for a selection, and an unsorted remark stays
+`to_sort` and is counted. The action is a third field beside technical merit and contract
+status, never merged with them (invariant 4). Ranking criterion 4 becomes the number of
+`rework` remarks open on the document's latest returned revision.
+
+Import time (maintainer, 2026-12-04): importing a review return and mapping its columns takes
+at most two to three minutes of the user's time, and the mapping is set once per project and
+reused for every later return of that project. The model's proposals run after the import, in
+the background, and are not counted in those minutes; the screen says how many are pending.
+
+**Done when** (added to step 41's): on fixtures, every remark of an imported return is
+`reply_only`, `rework` or `to_sort`, a proposal never sets an action without a person's
+confirmation (database test), and the ranking places the document with the most open `rework`
+remarks first when criteria 1 to 3 tie (test); with a saved mapping, a second return of the same
+project imports with no mapping screen, from file choice to remarks listed in at most two user
+actions (E2E), and the time is checked again in the user test of R32.
+
 ### R11 — One access model (57, with the policy design of 56)
 
 Step 57 as written, and the per-work-package membership that step 56 deferred, designed once by
@@ -541,14 +574,41 @@ steps fall back to the schedules and notes only, and say so.
 
 Step 52 tested people on the fabricated demonstration project, which cannot show whether a
 review cycle takes less time. The test keeps the demonstration project for learning, then runs
-one real review cycle per participant on that organisation's own deployment, timing it; only
-durations and stopping points are recorded.
+one real review cycle per participant on that organisation's own deployment, timing the
+import with its mapping (target: two to three minutes) and the written replies, never the
+rework of the document (see R5); only durations and stopping points are recorded.
 
 ### R41 — Steering, with check coverage (50, extended)
 
 Step 50, plus per party and per work package: calculation notes received, items inventoried,
 items checked by the engine, items reviewed by a human, items pending. Counts only, each opening
 its list; never a percentage presented as a quality of the design office.
+
+### R43 — Assistant, with "which requirements apply to this document?" (46, extended)
+
+Step 46 in full: the server searches the indexed fragments of every phase (R9, R15), one bounded
+call with no tool and no agent, every sentence citing an exact passage with its phase, piece,
+revision and date or the answer is "not found", differing sources shown side by side with the
+recorded order of precedence and never decided, no verdict, rights per project and per work
+package (R11), and the question asked at a date (R35). Plus one preset question on an entry of
+the document register (maintainer, 2026-12-04): "which requirements of the contract and of its
+change orders apply to this document?", asked before the document is produced. The server
+gathers the validated requirements of the entry's work package and the passages of the
+baseline in force and of the accepted change orders that concern its kind; the answer is a
+list grouped by source, each line cited, a change order's line labelled with it and its
+effective date, "not found" when nothing applies. A design office reaches it only within its
+scope (R11), from its order (R13).
+
+The bench (designed by the `expert` subagent before any code, thresholds written in `evals/`
+first) includes this question on fabricated entries: requirements in one piece, a requirement
+amended by an accepted change order, one by a refused change order (which must not appear), and
+an entry with none. **Done when** (added to step 46's): on the bench, no citation shown as valid
+is wrong (0), the requirement of a refused change order never appears, and the amended
+requirement is listed with its change order (test).
+
+Limits (step 46's, updated): drawings are read only around annotations, scanned PDFs are
+refused, no calculation, at most 8 passages per question, and pieces in a language other than
+French or English are not covered (English comes with R16).
 
 ## Trade package 1 — HVAC and smoke control (CVCD)
 
