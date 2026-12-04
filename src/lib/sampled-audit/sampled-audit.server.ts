@@ -1,0 +1,174 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import { estimateBySubject, type ReportRow } from "./estimate";
+
+type Db = SupabaseClient<Database>;
+type Enums = Database["public"]["Enums"];
+
+const refusal = (error: { code?: string }) => ({
+  ok: false as const,
+  error: error.code === "42501" ? ("forbidden" as const) : ("invalid" as const),
+});
+
+/** Draws a campaign; a null seed lets the database pick one, recorded with the campaign. */
+export async function createAudit(
+  db: Db,
+  input: {
+    projectId: string;
+    periodStart: string;
+    periodEnd: string;
+    seed?: number;
+    sizes?: Partial<Record<Enums["audit_stratum"], number>>;
+  },
+) {
+  const { data, error } = await db.rpc("create_sampled_audit", {
+    p_project_id: input.projectId,
+    p_period_start: input.periodStart,
+    p_period_end: input.periodEnd,
+    ...(input.seed !== undefined && { p_seed: input.seed }),
+    ...(input.sizes && { p_sizes: input.sizes }),
+  });
+  return error ? refusal(error) : { ok: true as const, id: data };
+}
+
+export async function recordVerdict(db: Db, itemId: string, verdict: Enums["audit_verdict"]) {
+  const { error } = await db.rpc("record_sampled_audit_verdict", {
+    p_item_id: itemId,
+    p_verdict: verdict,
+  });
+  return error ? refusal(error) : { ok: true as const };
+}
+
+/** The counts of a campaign, by subject and stratum (public.sampled_audit_report). */
+export async function auditReport(db: Db, auditId: string): Promise<ReportRow[]> {
+  const { data, error } = await db.rpc("sampled_audit_report", { p_audit_id: auditId });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+const must = <T>(r: { data: T | null; error: { message: string } | null }): T => {
+  if (r.error) throw new Error(r.error.message);
+  return r.data as T;
+};
+
+/**
+ * The reviewer's screen: the project's campaigns and, for the chosen one (the latest by
+ * default), each drawn result as the tool displays it, with its indicative label and latest
+ * verdict, and the estimate.
+ */
+export async function readAudits(db: Db, projectId: string, auditId?: string) {
+  const allowed = must(
+    await db.rpc("has_role", {
+      p_project_id: projectId,
+      p_roles: ["administrator", "compliance_officer"],
+    }),
+  );
+  if (!allowed) return { allowed: false as const };
+  const audits = must(
+    await db
+      .from("sampled_audit")
+      .select("id, period_start, period_end, seed, created_at")
+      .eq("project_id", projectId)
+      .order("seq", { ascending: false }),
+  );
+  const audit = audits.find((a) => a.id === auditId) ?? audits[0];
+  if (!audit) return { allowed: true as const, audits, audit: null };
+
+  const items = must(
+    await db.from("sampled_audit_item").select("*").eq("audit_id", audit.id).order("drawn_order"),
+  );
+  const ids = (kind: Enums["result_kind"]) =>
+    items.filter((i) => i.result_kind === kind).map((i) => i.result_id);
+  const [verdicts, statuses, checks, assessments, requirements, rows] = await Promise.all([
+    db
+      .from("current_sampled_audit_verdict")
+      .select("item_id, verdict")
+      .in(
+        "item_id",
+        items.map((i) => i.id),
+      ),
+    db.from("current_validation").select("kind, key, version, status"),
+    db
+      .from("displayed_check_result")
+      .select("id, check_id, rule, displayed_state, assurance, value_decimal, unit")
+      .in("id", ids("check_result")),
+    db
+      .from("assessment")
+      .select("id, comment_id, technical_merit, contract_status, proposed_reply")
+      .in("id", ids("assessment")),
+    db
+      .from("requirement_version")
+      .select("id, text, passage, comparator, threshold, unit")
+      .in("id", ids("requirement_version")),
+    auditReport(db, audit.id),
+  ]);
+  const checkIds = must(checks).map((c) => c.check_id as string);
+  const commentIds = must(assessments).map((a) => a.comment_id);
+  const [objects, comments] = await Promise.all([
+    db.from("rule_check").select("id, object_label").in("id", checkIds),
+    db.from("comment").select("id, original_text").in("id", commentIds),
+  ]);
+  const byId = <T extends { id: string | null }>(list: T[]) =>
+    new Map(list.map((x) => [x.id as string, x]));
+  const verdictOf = new Map(must(verdicts).map((v) => [v.item_id as string, v.verdict]));
+  const validated = new Set(
+    must(statuses)
+      .filter((s) => s.status === "validated")
+      .map((s) => `${s.kind}/${s.key}/${s.version}`),
+  );
+  const check = byId(must(checks));
+  const assessment = byId(must(assessments));
+  const requirement = byId(must(requirements));
+  const object = byId(must(objects));
+  const comment = byId(must(comments));
+
+  return {
+    allowed: true as const,
+    audits,
+    audit: {
+      ...audit,
+      subjects: estimateBySubject(rows),
+      items: items.map((i) => {
+        const c = check.get(i.result_id);
+        const a = assessment.get(i.result_id);
+        const r = requirement.get(i.result_id);
+        return {
+          id: i.id,
+          order: i.drawn_order,
+          kind: i.result_kind,
+          subjectKind: i.subject_kind,
+          subjectKey: i.subject_key,
+          subjectVersion: i.subject_version,
+          indicative: !validated.has(`${i.subject_kind}/${i.subject_key}/${i.subject_version}`),
+          verdict: verdictOf.get(i.id) ?? null,
+          check: c
+            ? {
+                rule: c.rule as Enums["check_rule"],
+                state: c.displayed_state as string,
+                assurance: c.assurance,
+                value: c.value_decimal ? `${c.value_decimal} ${c.unit ?? ""}`.trim() : null,
+                object: object.get(c.check_id as string)?.object_label ?? null,
+              }
+            : null,
+          assessment: a
+            ? {
+                comment: comment.get(a.comment_id)?.original_text ?? null,
+                merit: a.technical_merit,
+                status: a.contract_status,
+                reply: a.proposed_reply,
+              }
+            : null,
+          requirement: r
+            ? {
+                text: r.text,
+                passage: r.passage,
+                comparator: r.comparator,
+                threshold: r.threshold,
+                unit: r.unit,
+              }
+            : null,
+        };
+      }),
+    },
+  };
+}
