@@ -358,10 +358,24 @@ the contract before it is sent, as cited gaps and never a verdict, measured befo
 the index of the as-built file (DOE) from the document register; a view of one person's
 deadlines across all their projects; a library of validated replies to reuse.
 
+**Regulations and standards** (maintainer, 2026-12-04, [PLAN-v3.md](PLAN-v3.md) steps 67 to 73):
+
+- A requirement may come from a regulation or from a standard (NF DTU, NF) as well as from the
+  contract. No text of a standard is shipped or committed: each deployment imports its own under
+  its operator's licence, by default as references and typed values only; passages are stored,
+  and sent to the model provider, only where the operator records a licence that allows it.
+- Precedence is shown with its sources: a regulation applies whatever the contract says; a
+  voluntary standard applies through the contract piece that cites it; where both set a value
+  for the same quantity, the more demanding applies; otherwise a human decides.
+- New rules recompute gravity networks, pressure drops, heat losses and loads, and acoustics,
+  each validated by a practitioner and proved by Lean where its inequality can be written in
+  rationals; equipment tags read on the text layer of PDF drawings are compared with the
+  schedules.
+
 ### Users and decisions
 
 v3 adds the person who follows the works (project manager, works supervisor) and management
 reading indicators, on the roles of step 24 of v2. Steering serves one contractor's work packages
 first, then a coordination view of every work package on the same data model. The words `closed`
 and `resolved` are no longer banned: a remark is closed by a status a human records, never by the
-tool. The maintainer's decisions of 2026-12-04 are listed in [PLAN-v3.md](PLAN-v3.md) (D1 to D6).
+tool. The maintainer's decisions of 2026-12-04 are listed in [PLAN-v3.md](PLAN-v3.md) (D1 to D12).
