@@ -81,6 +81,13 @@ function ProjectPage() {
         </Link>
       )}
       <Link
+        to="/projects/$projectId/register"
+        params={{ projectId: project.id }}
+        className={buttonVariants({ variant: "outline", className: "self-start" })}
+      >
+        {t("register.open")}
+      </Link>
+      <Link
         to="/projects/$projectId/contract"
         params={{ projectId: project.id }}
         className={buttonVariants({ variant: "outline", className: "self-start" })}
