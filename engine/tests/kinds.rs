@@ -150,6 +150,51 @@ fn temperatures_below_absolute_zero_or_signed_kelvin_are_refused() {
     assert_not_verifiable(&out, "invalid_value:value");
 }
 
+#[test]
+fn a_tolerance_in_degrees_celsius_is_a_difference_not_a_temperature() {
+    // Expert review: read as a temperature, a tolerance of 0 °C added 273.15 K to the bound.
+    let tol = |value: &str, t: &str, cmp: &str, tolerance: Value| {
+        let mut request = req(
+            "threshold",
+            json!({ "value": q(value, "°C") }),
+            cmp,
+            q(t, "°C"),
+        );
+        request["requirement"]["tolerance"] = tolerance;
+        eval(request)
+    };
+    let out = tol("200", "20", "le", q("0", "°C"));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(rat(&out["effective_bound"]), r(29315, 100));
+    let out = tol("5", "20", "ge", q("2", "°C"));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(rat(&out["effective_bound"]), r(29115, 100));
+    // 21 °C at most 20 °C with a tolerance of 2 K: the bound is 22 °C.
+    let out = tol("21", "20", "le", q("2", "K"));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let out = tol("21", "20", "le", q("2", "°C"));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["tolerance"]), r(2, 1));
+    let mut kelvin = req(
+        "threshold",
+        json!({ "value": q("500", "K") }),
+        "le",
+        q("20", "°C"),
+    );
+    kelvin["requirement"]["tolerance"] = q("0", "°C");
+    assert_eq!(eval(kelvin)["state"], "violated");
+    let out = tol("21", "20", "le", q("-2", "°C"));
+    assert_not_verifiable(&out, "invalid_value:tolerance");
+    let mut pressure = req(
+        "threshold",
+        json!({ "value": q("5", "Pa") }),
+        "le",
+        q("20", "Pa"),
+    );
+    pressure["requirement"]["tolerance"] = q("1", "°C");
+    assert_not_verifiable(&eval(pressure), "dimension_mismatch:tolerance");
+}
+
 // R20 ratio_min / ratio_max, applied by R24 (flow per occupant, per area, air changes) and R27
 // (make-up air against extraction, extraction rate per area).
 
@@ -335,6 +380,34 @@ fn underpressure_takes_extract_against_supply_plus_a_flow_margin() {
         q("0", "m3/h"),
     ));
     assert_decided(&out, "violated", r(1000, 3600), r(1200, 3600));
+}
+
+#[test]
+fn a_relative_margin_on_a_zero_side_is_refused() {
+    // Expert review: 0 >= 0 x 1.1 is true and says nothing about an overpressure.
+    let zero = json!({ "supply.1": q("0", "m3/h"), "extract.1": q("0", "m3/h") });
+    let out = eval(req(
+        "supply_extract_overpressure",
+        zero.clone(),
+        "ge",
+        q("10", "%"),
+    ));
+    assert_not_verifiable(&out, "non_positive_input:extract");
+    let out = eval(req(
+        "supply_extract_underpressure",
+        zero.clone(),
+        "ge",
+        q("10", "%"),
+    ));
+    assert_not_verifiable(&out, "non_positive_input:supply");
+    // An absolute margin on zero is still a plain comparison.
+    let out = eval(req(
+        "supply_extract_overpressure",
+        zero,
+        "ge",
+        q("0", "m3/h"),
+    ));
+    assert_decided(&out, "satisfied", r(0, 1), r(0, 1));
 }
 
 // R29 heat losses and gains against installed power.
@@ -546,6 +619,22 @@ fn heat_recovery_efficiency_is_a_ratio_of_temperature_differences() {
     assert_decided(&out, "satisfied", r(103, 135), r(3, 4));
     let out = eval(req("heat_recovery_efficiency", inputs, "ge", q("80", "%")));
     assert_decided(&out, "violated", r(103, 135), r(4, 5));
+    // Expert review: a supply outside [outdoor, extract] is not an efficiency (-20 % or 140 %).
+    for supply in ["-10", "30"] {
+        let outside = json!({
+            "temperature_outdoor": q("-5", "°C"), "temperature_extract": q("20", "°C"),
+            "temperature_supply": q(supply, "°C")
+        });
+        let out = eval(req("heat_recovery_efficiency", outside, "ge", q("15", "%")));
+        assert_not_verifiable(&out, "temperature_outside_range:temperature_supply");
+    }
+    // Supply at the extract temperature: 100 %, allowed.
+    let full = json!({
+        "temperature_outdoor": q("-5", "°C"), "temperature_extract": q("20", "°C"),
+        "temperature_supply": q("20", "°C")
+    });
+    let out = eval(req("heat_recovery_efficiency", full, "le", q("100", "%")));
+    assert_decided(&out, "satisfied", r(1, 1), r(1, 1));
     let flat = json!({
         "temperature_outdoor": q("20", "°C"), "temperature_extract": q("293,15", "K"),
         "temperature_supply": q("20", "°C")
@@ -760,6 +849,15 @@ proptest! {
             "temperature_supply": q(&celsius(supply), "°C")
         });
         let out = eval(req("heat_recovery_efficiency", inputs, cmp, q(&percent.to_string(), "%")));
+        let (lo, hi) = (outdoor.min(extract), outdoor.max(extract));
+        if supply < lo || supply > hi {
+            prop_assert_eq!(out["state"].as_str().unwrap(), "not_verifiable");
+            prop_assert_eq!(
+                out["reason"].as_str().unwrap(),
+                "temperature_outside_range:temperature_supply"
+            );
+            return Ok(());
+        }
         let a = r((supply as i64 - outdoor as i64).abs(), (extract as i64 - outdoor as i64).abs());
         check(&out, cmp, &a, &r(percent as i64, 100))?;
     }

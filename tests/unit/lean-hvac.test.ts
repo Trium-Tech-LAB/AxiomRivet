@@ -325,6 +325,111 @@ describe("HVAC and smoke control rules in Lean (R20 to R29)", () => {
     expect(classRanks(["F400", "60"], ["F300", "60"], [["F300", "f 300"], ["60"]])).toBeNull();
   });
 
+  it("reads a tolerance in degrees Celsius as a difference (expert review)", {
+    timeout: 60_000,
+  }, async () => {
+    const celsius = (value: string, cmp: "le" | "ge", tolerance: string): EngineRequest => ({
+      rule: "threshold",
+      inputs: { value: q(value, "°C") },
+      requirement: { comparator: cmp, threshold: q("20", "°C"), tolerance: q(tolerance, "°C") },
+    });
+    const hot = await leanInput(celsius("200", "le", "0"));
+    expect(hot.state).toBe("violated");
+    expect((await checkWithLean(hot.input)).status).toBe("refuted");
+    const cold = await leanInput(celsius("5", "ge", "2"));
+    expect(cold.state).toBe("violated");
+    expect((await checkWithLean(cold.input)).status).toBe("refuted");
+    const within = await leanInput(celsius("21", "le", "2"));
+    expect(within.state).toBe("satisfied");
+    expect((await checkWithLean(within.input)).status).toBe("proved");
+    // A tolerance written below zero is refused by Lean too, whatever the engine said.
+    const negative = await checkWithLean({
+      ...within.input,
+      tolerance: q("-2", "°C"),
+      shown: undefined,
+    });
+    expect([negative.status, negative.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("refuses a supply temperature outside outdoor and extract (expert review)", {
+    timeout: 60_000,
+  }, async () => {
+    const outside: EngineRequest = request(
+      "heat_recovery_efficiency",
+      {
+        temperature_outdoor: q("-5", "°C"),
+        temperature_extract: q("20", "°C"),
+        temperature_supply: q("-10", "°C"),
+      },
+      "ge",
+      q("15", "%"),
+    );
+    const outcome = await runEngine(outside);
+    expect([outcome.state, outcome.reason]).toEqual([
+      "not_verifiable",
+      "temperature_outside_range:temperature_supply",
+    ]);
+    // The claim the old definition made (|-10 - -5| / 25 = 20 % >= 15 %), forged: Lean refuses it.
+    const forged = await checkWithLean({
+      method: "heatRecovery",
+      expected: "holds",
+      a: null,
+      b: null,
+      bound: q("15", "%"),
+      ins: [q("-5", "°C"), q("20", "°C"), q("-10", "°C")],
+      comparator: "ge",
+      certificate: { lhs: "20", rhs: "15" },
+    });
+    expect([forged.status, forged.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("refuses a relative margin on a zero side, in the engine and in Lean (expert review)", {
+    timeout: 60_000,
+  }, async () => {
+    const zero = request(
+      "supply_extract_overpressure",
+      { "supply.1": q("0", "m3/h"), "extract.1": q("0", "m3/h") },
+      "ge",
+      q("10", "%"),
+    );
+    expect((await runEngine(zero)).reason).toBe("non_positive_input:extract");
+    const forged = await checkWithLean({
+      method: "covers",
+      expected: "holds",
+      a: null,
+      b: null,
+      bound: q("10", "%"),
+      xs: [{ kind: "q", x: q("0", "m3/h") }],
+      ys: [{ kind: "q", x: q("0", "m3/h") }],
+      comparator: "ge",
+      certificate: { lhs: "0", rhs: "0" },
+    });
+    expect([forged.status, forged.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("rejects a displayed A and B that are not the values Lean computes (expert review)", {
+    timeout: 60_000,
+  }, async () => {
+    // 1/144 against 1/144, displayed as 144 against 144: the cross products are the same.
+    const { input } = await leanInput(EXAMPLES[0]?.[1] as EngineRequest);
+    const forged = {
+      ...input,
+      shown: { value: { num: "144", den: "1" }, bound: { num: "144", den: "1" } },
+    };
+    const result = await checkWithLean(forged);
+    expect([result.status, result.reason]).toEqual(["rejected", "not_proved"]);
+  });
+
+  it("writes only allowed term kinds into the module (expert review)", async () => {
+    const { input } = await leanInput(EXAMPLES[4]?.[1] as EngineRequest);
+    // A forged kind, as only a caller of the exported function could pass it.
+    const forged = {
+      ...input,
+      xs: [{ kind: "q #eval 1 --", x: q("1", "m3/h") }],
+    } as unknown as LeanInput;
+    expect(generateData(forged)).toBeNull();
+  });
+
   it("writes a negative temperature as degCNeg and nothing else into the module", async () => {
     const { input } = await leanInput(EXAMPLES[11]?.[1] as EngineRequest);
     const data = generateData(input) ?? "";
@@ -478,14 +583,20 @@ function randomCases(): { name: string; request: EngineRequest }[] {
         q(String(int(30)), "%"),
       ),
     });
+    // The supply after recovery lies between outdoor and extract (the engine refuses otherwise).
+    const tenths = (t: number) =>
+      `${t < 0 ? "-" : ""}${Math.floor(Math.abs(t) / 10)},${Math.abs(t) % 10}`;
+    const outdoor = Math.floor(next() * 300) - 200;
+    const extract = outdoor + 1 + Math.floor(next() * 300);
+    const between = outdoor + Math.floor(next() * (extract - outdoor + 1));
     out.push({
       name: `heat recovery #${i}`,
       request: request(
         "heat_recovery_efficiency",
         {
-          temperature_outdoor: q(supply, "°C"),
-          temperature_extract: q(back, "°C"),
-          temperature_supply: q(celsius(), "°C"),
+          temperature_outdoor: q(tenths(outdoor), "°C"),
+          temperature_extract: q(tenths(extract), "°C"),
+          temperature_supply: q(tenths(between), "°C"),
         },
         pick(any),
         q(String(int(100)), "%"),

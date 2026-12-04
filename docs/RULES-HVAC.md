@@ -29,7 +29,12 @@ names only, and proves or refutes the comparison (`templates/Holds.lean`, `Refut
   otherwise the threshold has the dimension of A.
 - **Temperatures** may be written in `°C` (or `degC`), negative with a hyphen-minus or U+2212, or
   in `K`; they are converted to kelvin (t + 273.15) and refused below absolute zero. No other
-  value may be negative.
+  value may be negative. A **tolerance** in `°C` is a difference: 2 °C is 2 K, never 275.15 K,
+  and it takes no sign (engine and Lean alike; this also holds for the `threshold` rule).
+- **A relative margin on zero** is refused (`non_positive_input`): an overpressure of 10 % over
+  a zero extract says nothing.
+- **Lean checks the display too**: the reduced A and B the engine shows must be the ones Lean
+  computes, not only their cross products.
 - **Lists** are numbered from 1 without gaps, at most 100 items each (`too_many_items`).
 - Anything wrong with the inputs (missing, unknown unit, wrong dimension, zero divisor) gives
   `not_verifiable` with its reason, never a result.
@@ -47,7 +52,7 @@ names only, and proves or refutes the comparison (`templates/Holds.lean`, `Refut
 | `stated_duct_velocity` | recomputed result | `flow`, `area` (> 0), `stated` | \|stated − flow / area\| | threshold, or threshold × recomputed | `le` `lt` |
 | `coil_power_consistency` | recomputed result | `flow`, `density`, `heat_capacity`, `temperature_in`, `temperature_out`, `stated` | \|stated − ρ c<sub>p</sub> Q \|Δt\|\| | threshold, or threshold × recomputed | `le` `lt` |
 | `water_flow_consistency` | recomputed result | `power`, `density`, `heat_capacity`, `temperature_supply`, `temperature_return`, `stated` | \|stated − P / (ρ c<sub>p</sub> \|Δt\|)\| | threshold, or threshold × recomputed | `le` `lt` |
-| `heat_recovery_efficiency` | ratio | `temperature_outdoor`, `temperature_extract`, `temperature_supply` | \|t<sub>supply</sub> − t<sub>outdoor</sub>\| / \|t<sub>extract</sub> − t<sub>outdoor</sub>\| | threshold (ratio) | any |
+| `heat_recovery_efficiency` | ratio | `temperature_outdoor`, `temperature_extract`, `temperature_supply` (between the other two, else `temperature_outside_range`) | \|t<sub>supply</sub> − t<sub>outdoor</sub>\| / \|t<sub>extract</sub> − t<sub>outdoor</sub>\| | threshold (ratio) | any |
 | `classification_match` | class | `stated_class`; requirement `required_class`, `scales`, `scales_validated` | components whose stated rank reaches the required rank | number of components | `ge` |
 | `pipe_water_velocity_max` (version 3) | velocity | `flow`, `diameter` | 4Q / (π d²), π bracketed | threshold ± tolerance | any: a maximum is decided on the upper velocity, a minimum on the lower one |
 
@@ -105,6 +110,16 @@ test report or a certificate (ROADMAP.md, "Fire safety: what the tool must never
 A quotient is accepted only from a closed table: flow / occupants, flow / area, flow / volume,
 power / area, pressure / length, or two quantities of one dimension (a ratio; not temperatures or
 sound levels).
+
+## Review
+
+An adversarial review of the Lean checker (`expert`, 2026-12-04) found two false formal proofs,
+both fixed with a test each: a tolerance in °C read as a temperature (200 °C proved at most
+20 °C), and a heat recovery supply temperature outside outdoor and extract (−20 % shown as 20 %).
+It also led to refusing a relative margin on zero, Lean checking the displayed A and B, and an
+allow-list of term kinds with a scan of the generated module. Known limit: values are displayed
+in SI with three decimals, so a small flow in l/h can show as 0.000 m3/s; the exact fraction is
+stored beside it.
 
 ## Tests
 

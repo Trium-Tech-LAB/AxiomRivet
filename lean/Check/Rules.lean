@@ -95,6 +95,14 @@ def Qty.valid (q : Qty) : Bool :=
 
 def Qty.hasDim (q : Qty) (d : Dim) : Bool := q.unit.dim == d
 
+/-- A difference in SI: a tolerance. A temperature difference written in degrees Celsius is the
+same number of kelvin, with no offset; a difference has no sign (`degCNeg` is refused by
+`Problem.wellFormed`). -/
+def Qty.diff (q : Qty) : Nat × Nat :=
+  match q.unit with
+  | .degC | .degCNeg => (q.num, 10 ^ q.scale)
+  | u => (q.num * u.factor.1, 10 ^ q.scale * u.factor.2)
+
 /-! Fractions are unreduced pairs (numerator, denominator); every denominator used is positive. -/
 
 def fadd (x y : Nat × Nat) : Nat × Nat := (x.1 * y.2 + y.1 * x.2, x.2 * y.2)
@@ -104,6 +112,8 @@ def fdiv (x y : Nat × Nat) : Nat × Nat := (x.1 * y.2, x.2 * y.1)
 def fdist (x y : Nat × Nat) : Nat × Nat :=
   (x.1 * y.2 - y.1 * x.2 + (y.1 * x.2 - x.1 * y.2), x.2 * y.2)
 def fsum (l : List (Nat × Nat)) : Nat × Nat := l.foldl fadd (0, 1)
+/-- Equality of two fractions with positive denominators. -/
+def feq (x y : Nat × Nat) : Bool := x.1 * y.2 == y.1 * x.2
 
 /-- One term of a sum: a quantity as it is, a loss per metre times a length, or a loss
 coefficient times the dynamic pressure (density times velocity squared over two). -/
@@ -120,6 +130,10 @@ def Term.dim : Term → Option Dim
 
 def Term.isFitting : Term → Bool
   | .fitting _ _ => true
+  | _ => false
+
+def Term.isPlain : Term → Bool
+  | .q _ => true
   | _ => false
 
 def Term.valid : Term → Bool
@@ -181,6 +195,9 @@ structure Problem where
   /-- The two sides of `covers` (A is the sum of `xs`, B of `ys`); the parts of `sumBalance`. -/
   xs : List Term := []
   ys : List Term := []
+  /-- The value A and the bound B the engine displays, reduced; when given, they must be the ones
+  Lean computes, so that a proof never stands beside a wrong displayed value. -/
+  shown : Option ((Nat × Nat) × (Nat × Nat)) := none
 
 def reduce (p : Nat × Nat) : Nat × Nat :=
   (p.1 / Nat.gcd p.1 p.2, p.2 / Nat.gcd p.1 p.2)
@@ -201,7 +218,7 @@ for a maximum, threshold - tolerance for a minimum, where natural subtraction st
 is recomputed here from the threshold and the tolerance, never taken from the engine. -/
 def Problem.effective (p : Problem) : Nat × Nat :=
   let b := p.bound.si
-  let t := p.tol.si
+  let t := p.tol.diff
   if p.cmp.isMax then (b.1 * t.2 + t.1 * b.2, b.2 * t.2)
   else (b.1 * t.2 - t.1 * b.2, b.2 * t.2)
 
@@ -281,7 +298,7 @@ take a maximum or a minimum velocity; the pipe rule decides each on the matching
 bracket (`holds`, `fails`). The methods after `threshold` take no tolerance: their margin is the
 threshold. -/
 def Problem.wellFormed (p : Problem) : Bool :=
-  p.tol.unit.dim == p.bound.unit.dim &&
+  p.tol.unit.dim == p.bound.unit.dim && p.tol.unit != .degCNeg &&
   p.a.valid && p.b.valid && p.bound.valid && p.ins.all Qty.valid &&
   p.xs.all Term.valid && p.ys.all Term.valid &&
   match p.method with
@@ -296,7 +313,8 @@ def Problem.wellFormed (p : Problem) : Bool :=
     p.tol.num == 0 && p.b.num > 0 && Dim.quot p.a.unit.dim p.b.unit.dim == some p.bound.unit.dim
   | .sumBalance =>
     let d := p.a.unit.dim
-    p.tol.num == 0 && !p.xs.isEmpty && termsAre p.xs d && d != .temperature &&
+    p.tol.num == 0 && !p.xs.isEmpty && p.xs.all Term.isPlain && termsAre p.xs d &&
+      d != .temperature &&
       d != .soundLevel && d != .rank && boundOf p.bound d &&
       (!(p.bound.hasDim .ratio && d != .ratio) || p.a.num > 0)
   | .covers =>
@@ -305,7 +323,8 @@ def Problem.wellFormed (p : Problem) : Bool :=
       p.ys.all (fun t => t.dim == d) &&
       (d == some .volumeFlow || d == some .power || d == some .pressure) &&
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
-      (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0))
+      (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
+      (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
   | .statedDuct =>
     p.tol.num == 0 && dimsAre p.ins [.volumeFlow, .area, .velocity] &&
       (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .velocity
@@ -319,8 +338,13 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 2 p.a).num > 0 &&
       (fdist (p.ins.getD 3 p.a).si (p.ins.getD 4 p.a).si).1 > 0 && boundOf p.bound .volumeFlow
   | .heatRecovery =>
+    let tOut := (p.ins.getD 0 p.a).si
+    let tExt := (p.ins.getD 1 p.a).si
+    let tSup := (p.ins.getD 2 p.a).si
     p.tol.num == 0 && dimsAre p.ins [.temperature, .temperature, .temperature] &&
-      (fdist (p.ins.getD 1 p.a).si (p.ins.getD 0 p.a).si).1 > 0 && p.bound.hasDim .ratio
+      (fdist tExt tOut).1 > 0 && p.bound.hasDim .ratio &&
+      -- The supply lies between outdoor and extract.
+      feq (fadd (fdist tSup tOut) (fdist tExt tSup)) (fdist tExt tOut)
   | .classMatch =>
     p.cmp == .ge && p.ins.length % 2 == 0 && p.ins.length > 0 &&
       p.ins.all (fun q => q.hasDim .rank && q.scale == 0)
@@ -333,7 +357,10 @@ def Problem.cross (p : Problem) : Nat × Nat :=
 
 /-- The engine's certificate is the one Lean recomputes from the inputs as written. -/
 def Problem.certified (p : Problem) : Bool :=
-  p.wellFormed && p.cross == (p.lhs, p.rhs)
+  p.wellFormed && p.cross == (p.lhs, p.rhs) &&
+  match p.shown with
+  | none => true
+  | some (v, b) => reduce p.sides.1 == v && reduce p.sides.2 == b
 
 /-- For the pipe rule, whether this end of the pi bracket may show that the requirement holds:
 the upper velocity against a maximum, the lower velocity against a minimum. -/

@@ -100,7 +100,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "439cb4c3acb04ebc7bee553174fbf96ce813440f08bd18d4b0b80b9700432170",
+  "Check/Rules.lean": "5b6501e9d5b2375194f36f480584e6cdcd4a30cf4d1a2c66ebb56ef2320046a7",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -212,7 +212,10 @@ function qty(q: Written): string | null {
 const ZERO = "{ num := 0, scale := 0, unit := .m }";
 const RANK_LIMIT = 1000;
 
+const TERM_KINDS = ["q", "linear", "fitting"] as const;
+
 function term(t: LeanTerm): string | null {
+  if (!(TERM_KINDS as readonly string[]).includes(t.kind)) return null;
   const parts = t.kind === "q" ? [t.x] : t.kind === "linear" ? [t.r, t.l] : [t.zeta, t.v];
   const written = parts.map(qty);
   if (written.some((w) => w === null)) return null;
@@ -250,6 +253,13 @@ export function generateData(input: LeanInput): string | null {
     }
   }
   if (ins.length > 0) fields.push(`ins := [${ins.join(", ")}]`);
+  if (input.shown) {
+    const { value, bound } = input.shown;
+    const digits = [value.num, value.den, bound.num, bound.den];
+    if (!digits.every((d) => integer.test(d))) return null;
+    // Lean checks that the displayed A and B are the reduced values it computes.
+    fields.push(`shown := some ((${value.num}, ${value.den}), (${bound.num}, ${bound.den}))`);
+  }
   for (const [name, list] of [
     ["xs", input.xs],
     ["ys", input.ys],
@@ -481,6 +491,8 @@ export async function checkWithLean(
   }
   const data = generateData(input);
   if (!data) return result("proof_unavailable", "unsupported_input", { toolchain, digests });
+  if (forbiddenTokens(data).length > 0)
+    return result("rejected", "forbidden_token", { toolchain, digests });
   digests["CheckData.lean"] = sha256(data);
   if (!shownMatchesCertificate(input))
     return result("rejected", "value_mismatch", { toolchain, digests });

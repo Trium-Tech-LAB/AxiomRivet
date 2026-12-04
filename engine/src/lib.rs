@@ -323,6 +323,22 @@ pub(crate) fn read(q: &Quantity, expected: Dimension, what: &str) -> Result<BigR
     Ok(value)
 }
 
+/// A difference read in SI: a tolerance. A temperature difference written in degrees Celsius is
+/// the same number of kelvin (no offset), and no difference may carry a sign.
+pub(crate) fn read_difference(
+    q: &Quantity,
+    expected: Dimension,
+    what: &str,
+) -> Result<BigRational, String> {
+    if units::is_celsius(&q.unit) {
+        if expected != Dimension::Temperature {
+            return Err(format!("dimension_mismatch:{what}"));
+        }
+        return parse_decimal(&q.value).ok_or_else(|| format!("invalid_value:{what}"));
+    }
+    read(q, expected, what)
+}
+
 /// A quantity read in SI, with its dimension. Only a temperature in degrees Celsius may carry a
 /// minus sign (hyphen-minus or U+2212); it is converted to kelvin and refused below absolute zero.
 pub(crate) fn read_any(q: &Quantity, what: &str) -> Result<(Dimension, BigRational), String> {
@@ -431,7 +447,7 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
     }
     let bound = read(threshold, bound_dimension, "threshold")?;
     let tolerance = match &request.requirement.tolerance {
-        Some(q) => read(q, bound_dimension, "tolerance")?,
+        Some(q) => read_difference(q, bound_dimension, "tolerance")?,
         None => BigRational::from_integer(BigInt::from(0)),
     };
     let effective = effective_bound(&bound, &tolerance, comparator);

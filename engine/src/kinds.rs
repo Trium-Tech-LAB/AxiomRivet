@@ -388,7 +388,10 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         if let Some(tolerance) = &request.requirement.tolerance {
             // The margin of these rules is their threshold; a second tolerance is refused rather
             // than combined in a way nobody validated.
-            let (_, t) = read_any(tolerance, "tolerance")?;
+            let t = match crate::units::lookup(&tolerance.unit) {
+                Some((d, ..)) => crate::read_difference(tolerance, d, "tolerance")?,
+                None => return Err("unknown_unit:tolerance".into()),
+            };
             if !t.is_zero() {
                 return Err("tolerance_not_supported".into());
             }
@@ -550,6 +553,10 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
         _ => unreachable!("every covers rule has its sides"),
     };
     let (t, relative) = threshold(request, dimension)?;
+    if relative && b.is_zero() {
+        // A relative margin on nothing says nothing: refused, as sum_balance refuses it.
+        return Err(format!("non_positive_input:{}", reference_side(rule.id)));
+    }
     let bound = if relative { b * (one() + t) } else { b + t };
     Ok(Computed {
         a,
@@ -558,6 +565,16 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
         computed: None,
         ranks: None,
     })
+}
+
+/// The list whose sum a relative margin of a covers rule is taken on.
+fn reference_side(id: &str) -> &'static str {
+    match id {
+        "supply_extract_overpressure" => "extract",
+        "supply_extract_underpressure" => "supply",
+        "installed_power_vs_load" => "load",
+        _ => "network",
+    }
 }
 
 fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {
@@ -611,6 +628,11 @@ fn heat_recovery(request: &Request, inputs: &Inputs) -> Result<Computed, String>
     let available = abs_diff(&extract, &outdoor);
     if available.is_zero() {
         return Err("zero_temperature_difference".into());
+    }
+    // The supply after recovery must lie between outdoor and extract: outside, the ratio of
+    // absolute differences is not an efficiency (it would turn -20 % into 20 %, or show 140 %).
+    if abs_diff(&supply, &outdoor) + abs_diff(&extract, &supply) != available {
+        return Err("temperature_outside_range:temperature_supply".into());
     }
     let (t, _) = threshold(request, Dimension::Ratio)?;
     Ok(Computed {
