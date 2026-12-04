@@ -1,6 +1,7 @@
 //! Deterministic rule engine. Exact rational arithmetic: no floating point takes part in any
 //! comparison. Rules are compiled in; they are never loaded from a document or a model.
 
+pub mod kinds;
 pub mod units;
 
 use num_bigint::BigInt;
@@ -43,7 +44,7 @@ impl Comparator {
             Comparator::Gt => lhs > rhs,
         }
     }
-    fn is_max(self) -> bool {
+    pub fn is_max(self) -> bool {
         matches!(self, Comparator::Le | Comparator::Lt)
     }
 }
@@ -52,11 +53,22 @@ impl Comparator {
 #[serde(deny_unknown_fields)]
 pub struct Requirement {
     pub comparator: Comparator,
-    pub threshold: Quantity,
+    /// Required by every rule but `classification_match`, which states a class instead.
+    #[serde(default)]
+    pub threshold: Option<Quantity>,
     /// Non-negative, of the threshold's dimension, entered by the person who validated the
     /// requirement. Absent means zero.
     #[serde(default)]
     pub tolerance: Option<Quantity>,
+    /// `classification_match` only: the required class, one label per component.
+    #[serde(default)]
+    pub required_class: Option<Vec<String>>,
+    /// `classification_match` only: for each component, its labels from lowest to highest.
+    #[serde(default)]
+    pub scales: Option<Vec<Vec<String>>>,
+    /// `classification_match` only: true when a person validated every scale. Absent is false.
+    #[serde(default)]
+    pub scales_validated: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -67,6 +79,9 @@ pub struct Request {
     #[serde(default)]
     pub inputs: BTreeMap<String, Option<Quantity>>,
     pub requirement: Requirement,
+    /// `classification_match` only: the stated class, one label per component.
+    #[serde(default)]
+    pub stated_class: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -118,6 +133,11 @@ pub struct Outcome {
     pub interval: Option<[Value; 2]>,
     pub pi_bound: Option<PiBound>,
     pub certificate: Option<Certificate>,
+    /// For a rule that recomputes a result the note states, the recomputed value.
+    pub computed: Option<Value>,
+    /// For `classification_match`, the rank of the stated and of the required label of each
+    /// component on its scale, counted from zero.
+    pub ranks: Option<Vec<[usize; 2]>>,
 }
 
 struct InputDef {
@@ -133,7 +153,6 @@ struct RuleDef {
     inputs: &'static [InputDef],
     /// None: any dimension, the input follows it.
     bound: Option<Dimension>,
-    max_only: bool,
 }
 
 const RULES: &[RuleDef] = &[
@@ -154,11 +173,11 @@ const RULES: &[RuleDef] = &[
         ],
         bound: Some(Dimension::Velocity),
         // Despite its name, also a minimum velocity (step 31): v = Q / S is exact either way.
-        max_only: false,
     },
     RuleDef {
         id: "pipe_water_velocity_max",
-        version: 2,
+        // Version 3 (R29): a minimum velocity too, decided on the other end of the pi bracket.
+        version: 3,
         inputs: &[
             InputDef {
                 name: "flow",
@@ -172,8 +191,8 @@ const RULES: &[RuleDef] = &[
             },
         ],
         bound: Some(Dimension::Velocity),
-        // Its bracketing of pi decides `holds` on the upper velocity, which a minimum would invert.
-        max_only: true,
+        // Despite its name, also a minimum (R29): a maximum is decided on the upper velocity of
+        // the pi bracket, a minimum on the lower one.
     },
     RuleDef {
         id: "threshold",
@@ -184,13 +203,16 @@ const RULES: &[RuleDef] = &[
             positive: false,
         }],
         bound: None,
-        max_only: false,
     },
 ];
 
 /// Identifiers and versions of the compiled-in rules.
 pub fn rules() -> Vec<(&'static str, u32)> {
-    RULES.iter().map(|r| (r.id, r.version)).collect()
+    RULES
+        .iter()
+        .map(|r| (r.id, r.version))
+        .chain(kinds::RULES.iter().map(|r| (r.id, r.version)))
+        .collect()
 }
 
 /// Separators that may group the integer digits by three: space, no-break space, narrow no-break
@@ -236,7 +258,7 @@ pub fn parse_decimal(text: &str) -> Option<BigRational> {
     Some(BigRational::new(num, den))
 }
 
-fn rational(pair: (u64, u64)) -> BigRational {
+pub(crate) fn rational(pair: (u64, u64)) -> BigRational {
     units::factor(pair.0, pair.1)
 }
 
@@ -249,7 +271,7 @@ pub fn decimal(value: &BigRational) -> String {
     format!("{int}.{:03}", frac.abs())
 }
 
-fn value_out(value: &BigRational, unit: &'static str) -> Value {
+pub(crate) fn value_out(value: &BigRational, unit: &'static str) -> Value {
     Value {
         num: value.numer().to_string(),
         den: value.denom().to_string(),
@@ -293,19 +315,65 @@ pub fn effective_bound(
 }
 
 /// A quantity read against its expected dimension, in SI.
-fn read(q: &Quantity, expected: Dimension, what: &str) -> Result<BigRational, String> {
-    let (dimension, n, d) = units::lookup(&q.unit).ok_or_else(|| format!("unknown_unit:{what}"))?;
+pub(crate) fn read(q: &Quantity, expected: Dimension, what: &str) -> Result<BigRational, String> {
+    let (dimension, value) = read_any(q, what)?;
     if dimension != expected {
         return Err(format!("dimension_mismatch:{what}"));
     }
-    let value = parse_decimal(&q.value).ok_or_else(|| format!("invalid_value:{what}"))?;
-    Ok(value * units::factor(n, d))
+    Ok(value)
+}
+
+/// A difference read in SI: a tolerance. A temperature difference written in degrees Celsius is
+/// the same number of kelvin (no offset), and no difference may carry a sign.
+pub(crate) fn read_difference(
+    q: &Quantity,
+    expected: Dimension,
+    what: &str,
+) -> Result<BigRational, String> {
+    if units::is_celsius(&q.unit) {
+        if expected != Dimension::Temperature {
+            return Err(format!("dimension_mismatch:{what}"));
+        }
+        return parse_decimal(&q.value).ok_or_else(|| format!("invalid_value:{what}"));
+    }
+    read(q, expected, what)
+}
+
+/// A quantity read in SI, with its dimension. Only a temperature in degrees Celsius may carry a
+/// minus sign (hyphen-minus or U+2212); it is converted to kelvin and refused below absolute zero.
+pub(crate) fn read_any(q: &Quantity, what: &str) -> Result<(Dimension, BigRational), String> {
+    let (dimension, n, d) = units::lookup(&q.unit).ok_or_else(|| format!("unknown_unit:{what}"))?;
+    let text = q.value.trim();
+    if units::is_celsius(&q.unit) {
+        let (negative, digits) = match text.strip_prefix(['-', '\u{2212}']) {
+            Some(rest) => (true, rest),
+            None => (false, text),
+        };
+        let value = parse_decimal(digits).ok_or_else(|| format!("invalid_value:{what}"))?;
+        let offset = rational(units::CELSIUS_OFFSET);
+        if negative && value > offset {
+            return Err(format!("below_absolute_zero:{what}"));
+        }
+        let kelvin = if negative {
+            offset - value
+        } else {
+            offset + value
+        };
+        return Ok((dimension, kelvin));
+    }
+    let value = parse_decimal(text).ok_or_else(|| format!("invalid_value:{what}"))?;
+    Ok((dimension, value * units::factor(n, d)))
 }
 
 fn not_verifiable(rule: &RuleDef, reason: String) -> Outcome {
+    empty_outcome(rule.id, rule.version, reason)
+}
+
+/// A `not_verifiable` outcome with its reason and nothing computed.
+pub(crate) fn empty_outcome(id: &str, version: u32, reason: String) -> Outcome {
     Outcome {
-        rule: rule.id.to_string(),
-        rule_version: rule.version,
+        rule: id.to_string(),
+        rule_version: version,
         state: State::NotVerifiable,
         reason: Some(reason),
         value: None,
@@ -315,24 +383,39 @@ fn not_verifiable(rule: &RuleDef, reason: String) -> Outcome {
         interval: None,
         pi_bound: None,
         certificate: None,
+        computed: None,
+        ranks: None,
     }
 }
 
 /// Evaluates one request. An unknown rule is an error of the request; everything about the
 /// inputs (missing, unknown unit, mixed dimensions) is a `not_verifiable` result with its reason.
 pub fn evaluate(request: &Request) -> Result<Outcome, String> {
+    if let Some(kind) = kinds::RULES.iter().find(|r| r.id == request.rule) {
+        return kinds::evaluate(kind, request);
+    }
     let rule = RULES
         .iter()
         .find(|r| r.id == request.rule)
         .ok_or_else(|| format!("unknown rule {}", request.rule))?;
+    let requirement = &request.requirement;
+    if requirement.threshold.is_none() {
+        return Err("invalid request: missing field `threshold`".into());
+    }
+    if request.stated_class.is_some()
+        || requirement.required_class.is_some()
+        || requirement.scales.is_some()
+    {
+        return Err(format!(
+            "invalid request: classes given to rule {}",
+            rule.id
+        ));
+    }
     Ok(evaluate_rule(rule, request).unwrap_or_else(|reason| not_verifiable(rule, reason)))
 }
 
 fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
     let comparator = request.requirement.comparator;
-    if rule.max_only && !comparator.is_max() {
-        return Err("comparator_not_supported".into());
-    }
     if let Some(name) = request
         .inputs
         .keys()
@@ -340,7 +423,11 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
     {
         return Err(format!("unexpected_input:{name}"));
     }
-    let threshold = &request.requirement.threshold;
+    let threshold = request
+        .requirement
+        .threshold
+        .as_ref()
+        .ok_or("missing_threshold")?;
     let (bound_dimension, ..) = units::lookup(&threshold.unit).ok_or("unknown_unit:threshold")?;
     if rule.bound.is_some_and(|d| d != bound_dimension) {
         return Err("dimension_mismatch:threshold".into());
@@ -360,7 +447,7 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
     }
     let bound = read(threshold, bound_dimension, "threshold")?;
     let tolerance = match &request.requirement.tolerance {
-        Some(q) => read(q, bound_dimension, "tolerance")?,
+        Some(q) => read_difference(q, bound_dimension, "tolerance")?,
         None => BigRational::from_integer(BigInt::from(0)),
     };
     let effective = effective_bound(&bound, &tolerance, comparator);
@@ -383,6 +470,8 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
             interval,
             pi_bound,
             certificate: Some(certificate),
+            computed: None,
+            ranks: None,
         }
     };
     match rule.id {
@@ -397,12 +486,18 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
                 low: format!("{}/{}", PI_LOW.0, PI_LOW.1),
                 high: format!("{}/{}", PI_HIGH.0, PI_HIGH.1),
             });
-            // The value is certain to hold if its upper bound holds, certain to fail if its lower
-            // bound fails; in between, pi is not known well enough to decide.
-            if certificate(&high, &effective, comparator).1 {
-                Ok(outcome(&high, interval, pi))
-            } else if !certificate(&low, &effective, comparator).1 {
-                Ok(outcome(&low, interval, pi))
+            // Against a maximum, the value is certain to hold if its upper bound holds and certain to
+            // fail if its lower bound fails; against a minimum, the reverse. In between, pi is not
+            // known well enough to decide.
+            let (holds_on, fails_on) = if comparator.is_max() {
+                (&high, &low)
+            } else {
+                (&low, &high)
+            };
+            if certificate(holds_on, &effective, comparator).1 {
+                Ok(outcome(holds_on, interval, pi))
+            } else if !certificate(fails_on, &effective, comparator).1 {
+                Ok(outcome(fails_on, interval, pi))
             } else {
                 let mut o = not_verifiable(rule, "pi_bound_inconclusive".into());
                 o.interval = interval;
