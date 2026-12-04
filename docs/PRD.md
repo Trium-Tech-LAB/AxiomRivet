@@ -341,10 +341,16 @@ it.
   packages, their documents and the client's returns on them, their orders, questions and
   checks. Never the contract status of remarks, the replies to the client, derogations, the
   steering view, the audit trail, another party or another work package.
-- Its calculation notes and the contractor's own are checked the same way: values cited from the
-  note and validated by a human of the contractor, then the rule engine and Lean where a rule
-  applies. This proves that the stated values meet the validated requirements, not that the
-  design office's method is right, and it covers only the rules a plan step names.
+- It reads only the technical pieces of its work packages, and never sends anything to the
+  client: everything goes through the contractor after checking. Its price stays outside the
+  tool.
+- Its calculation notes (PDF, `.xlsx`, `.docx`; DWG only through a PDF export) and the
+  contractor's own are checked the same way: an inventory of the calculations each note states,
+  values cited from the note and validated by a human of the contractor, then the rule engine
+  and Lean where a rule applies; a calculation no rule covers is marked "not checked by the
+  engine" and reviewed by a human. This proves that the stated values meet the validated
+  requirements, not that the design office's method is right. Coverage grows kind by kind, each
+  rule validated by a practitioner ([PLAN-v3.md](PLAN-v3.md), step 61).
 
 ### Users and decisions
 
