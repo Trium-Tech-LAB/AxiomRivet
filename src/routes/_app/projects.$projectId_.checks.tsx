@@ -81,9 +81,8 @@ function ChecksPage() {
   const stateNow = new Map(asOf.checks.map((c) => [c.check_id, c]));
   const { act, pending, errorAlert } = useAction();
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
       <div>
-        <p className="text-sm text-muted-foreground">{project.name}</p>
         <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("checks.intro")}</p>

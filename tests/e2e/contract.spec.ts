@@ -101,6 +101,7 @@ for (const locale of ["en", "fr"] as const) {
         skipped: DPGF_XLSX.skipped.length,
       }),
     );
+    await dpgf.locator("xpath=..").getByText(t("specification.fragments")).click();
     await expect(
       panel.getByText(t("specification.location", { sheet: DPGF_XLSX.sheet, row: 5 })),
     ).toBeVisible();

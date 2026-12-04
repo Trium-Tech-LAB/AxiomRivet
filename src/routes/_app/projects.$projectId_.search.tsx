@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { FileSearch, Search } from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
 import { useOpenSource } from "@/components/source/SourceViewer";
@@ -34,7 +34,7 @@ const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function SearchScreen() {
   const t = useT();
-  const { project, workPackages, hits } = Route.useLoaderData();
+  const { workPackages, hits } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const set = (patch: Partial<typeof search>) =>
@@ -42,15 +42,8 @@ function SearchScreen() {
   const codeOf = new Map(workPackages.map((w) => [w.id, w.code]));
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-10">
+    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
       <div>
-        <Link
-          to="/projects/$projectId"
-          params={{ projectId: project.id }}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          {project.name}
-        </Link>
         <h1 className="text-2xl font-semibold tracking-tight">{t("search.title")}</h1>
       </div>
 

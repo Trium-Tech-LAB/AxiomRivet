@@ -2,9 +2,11 @@ import type { Messages } from "./en";
 
 export const fr: Messages = {
   languageName: "Français",
+  help: "Aide",
   app: {
     name: "AxiomRivet",
     tagline: "Assistant de réponse aux remarques de visa",
+    motto: "Chaque exigence, sa source.",
   },
   language: {
     label: "Langue",
@@ -29,6 +31,11 @@ export const fr: Messages = {
     },
   },
   nav: {
+    main: "Projet",
+    project: "Imports",
+    withDesignOffice: "Chez le BE",
+    withProjectManager: "Chez le MOE",
+    groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     projects: "Projets",
     modelSettings: "Réglages du modèle",
   },
@@ -68,7 +75,8 @@ export const fr: Messages = {
   },
   specification: {
     title: "Pièces du marché",
-    file: "Fichier (PDF, Word .docx, ou Excel .xlsx pour un DPGF)",
+    fragments: "Fragments",
+    file: "Fichier (PDF, .docx, .xlsx)",
     import: "Importer",
     imported: {
       one: "Pièce importée : {count} fragment.",
@@ -122,7 +130,7 @@ export const fr: Messages = {
   },
   comments: {
     title: "Remarques du client",
-    file: "Tableau de visa (.xlsx), PDF annoté ou archive BCF 2.1 (.bcfzip, .bcf)",
+    file: "Fichier de remarques (.xlsx, .pdf, .bcfzip)",
     mapping: "Où sont les remarques ?",
     sheet: "Onglet",
     columns: {
@@ -152,8 +160,6 @@ export const fr: Messages = {
   },
   chains: {
     title: "Chaînes de révisions",
-    intro:
-      "Importez les retours annotés du client sur plusieurs indices d’un document. Écrivez le motif des noms de fichiers : l’aperçu montre ce que donne chaque fichier. Un fichier qui ne correspond pas est listé et n’est pas importé.",
     files: "Fichiers PDF retournés",
     pattern: "Motif des noms de fichiers",
     patternHelp:
@@ -192,8 +198,6 @@ export const fr: Messages = {
     result: "Résultat de l’import",
     imported: "{entries} entrées dans la source, {created} commentaires, {skipped} ignorées",
     alreadyInChain: "cet indice ou ce fichier appartient déjà à une chaîne : rien n’a été modifié",
-    final:
-      "Vérifiez l’aperçu : une fois importé, un fichier reste rattaché à son indice. Un indice qui a déjà un retour est refusé.",
     importFailed: "l’import a échoué : rien n’est connu comme écrit pour ce fichier",
     unmatched: "Fichiers non importés",
     list: "Chaînes du projet",
@@ -312,9 +316,8 @@ export const fr: Messages = {
       words: "Mots lus :",
       none: "aucun mot lu",
     },
-    open: "Passer en revue les remarques",
+    open: "Commentaires",
     title: "Revue",
-    back: "Retour au projet",
     filter: "Afficher",
     filters: {
       all: "Toutes les remarques",
@@ -528,7 +531,7 @@ export const fr: Messages = {
     impactTitle: "Impact possible d'un changement de chaque exigence",
     impactIncomplete: "Signaux à examiner : cette liste peut être incomplète.",
     impactKinds: { check: "Vérification", document: "Document", decision: "Décision" },
-    open: "Vérifications",
+    open: "Vérifier",
     title: "Vérifications",
     intro:
       "Une vérification relie une exigence validée, une règle et ses valeurs d'entrée validées sur un objet. Son résultat porte sur cette exigence et cet objet seulement.",
@@ -666,7 +669,7 @@ export const fr: Messages = {
     failed: "Le signalement n'a pas pu être enregistré.",
   },
   bug: {
-    button: "Signaler un bogue",
+    button: "Un problème ?",
     title: "Signaler un bogue sur cet écran",
     action: "Que faisiez-vous ?",
     comment: "Que s'est-il passé ?",
@@ -785,8 +788,8 @@ export const fr: Messages = {
     },
   },
   contract: {
-    open: "Marché",
-    title: "Marché",
+    open: "Contrat",
+    title: "Contrat",
     workPackages: "Lots",
     noWorkPackage: "Aucun lot.",
     addWorkPackage: "Ajouter un lot",
@@ -932,8 +935,8 @@ export const fr: Messages = {
     },
   },
   register: {
-    open: "Registre des documents",
-    title: "Registre des documents",
+    open: "Livrables",
+    title: "Livrables",
     empty: "Aucun document : ajoutez-en un ou importez une liste.",
     common: "Commun à tous",
     allHolders: "Tous",
@@ -942,6 +945,7 @@ export const fr: Messages = {
     countsLabel: "Décompte par lot",
     listLabel: "Documents",
     detailLabel: "Document",
+    more: "Plus",
     nextIndex: "indice suivant",
     late: "En retard",
     recorded: "saisi : {reason}",
@@ -964,8 +968,6 @@ export const fr: Messages = {
       action: "Action",
       remark: "Remarque",
       sort: "Tri",
-      act: "Acte",
-      date: "Date",
       meaning: "Signification",
     },
     holders: { us: "Nous", design_office: "BE", project_manager: "MOE" },

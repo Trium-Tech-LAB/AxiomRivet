@@ -1,5 +1,6 @@
 import { useMatches, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { Bug } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,29 +23,27 @@ export function BugButton() {
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<"sent" | "failed" | null>(null);
   return (
-    <aside aria-label={t("bug.title")} className="mx-auto flex max-w-5xl flex-col gap-2 px-6 pb-6">
+    <aside aria-label={t("bug.title")} className="relative flex items-center gap-2">
       {outcome && (
         <p role="status" className="text-sm text-muted-foreground">
           {t(outcome === "sent" ? "bug.sent" : "bug.failed")}
         </p>
       )}
-      {!open ? (
-        <div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setOutcome(null);
-              setOpen(true);
-            }}
-          >
-            {t("bug.button")}
-          </Button>
-        </div>
-      ) : (
+      <Button
+        type="button"
+        variant="ghost"
+        aria-expanded={open}
+        onClick={() => {
+          setOutcome(null);
+          setOpen(!open);
+        }}
+      >
+        <Bug aria-hidden />
+        {t("bug.button")}
+      </Button>
+      {open && (
         <form
-          className="flex max-w-xl flex-col gap-2 rounded-md border p-3 text-sm"
+          className="absolute top-10 right-0 z-30 flex w-96 flex-col gap-2 rounded-xl border bg-popover p-3 text-sm shadow-lg"
           onSubmit={async (event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);

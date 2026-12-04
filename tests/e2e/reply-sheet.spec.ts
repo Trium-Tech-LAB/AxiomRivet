@@ -81,7 +81,7 @@ for (const [locale, c] of [
     );
 
     // Export into the sheet.
-    await page.getByRole("link", { name: c.review.back }).click();
+    await page.getByRole("link", { name: c.nav.project }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: c.replySheet.fill.replace("{file}", FILE) }).click();
     const file = await (await download).path();

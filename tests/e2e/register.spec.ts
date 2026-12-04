@@ -155,13 +155,17 @@ for (const [locale, c] of [
     await expectRow("CVC-NDC-002", "A", c.register.holders.project_manager, c.register.steps.visa);
 
     // Holder filter: only the project manager's.
-    await page.getByLabel(c.register.holderFilter).selectOption("project_manager");
+    const holderFilter = (label: string) =>
+      page
+        .getByRole("group", { name: c.register.holderFilter })
+        .getByRole("link", { name: new RegExp(`^${label}`) });
+    await holderFilter(c.register.holders.project_manager).click();
     await expect(list.locator("tbody tr")).toHaveCount(1);
-    await page.getByLabel(c.register.holderFilter).selectOption("design_office");
+    await holderFilter(c.register.holders.design_office).click();
     await expect(list.locator("tbody tr")).toHaveCount(4);
     for (const holder of await list.getByTestId("holder").allTextContents())
       expect(holder).toBe(c.register.holders.design_office);
-    await page.getByLabel(c.register.holderFilter).selectOption("");
+    await holderFilter(c.register.allHolders).click();
 
     // First return: the mapping is set once, with the cell of the review code.
     await row("CVC-NDC-002")
