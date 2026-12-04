@@ -77,9 +77,12 @@ suggest that:
   a required one, nothing more;
 - it models fire or smoke behaviour (no fire safety engineering, no CFD).
 
-Every screen of those packages carries this statement from the catalogs, and every export of
-their checks repeats it. Until a competent fire safety person has validated a rule of these
-packages, it shows only possible gaps and never a result that finds none (continuous
+Every screen of those packages carries a one-line statement from the catalogs, with the full
+statement one action away (help); every export of their checks repeats it in full (maintainer,
+2026-12-04). The one line passes the banned-words list, for example "Écarts possibles
+seulement, jamais un avis de sécurité." / "Possible gaps only, never a safety opinion."
+Until a competent fire safety person has validated a rule of these packages, it shows only
+possible gaps and never a result that finds none (continuous
 improvement, below), whatever the result of the bench.
 
 ## Continuous improvement (maintainer, 2026-12-04)
@@ -767,8 +770,9 @@ in full; the reconciliation with the fire safety system's correspondence table c
 planted gap, proved by Lean where the rule supports it; a check that finds no gap is never shown
 as satisfied while the rule is `not_validated`, and is counted "not shown: fire safety rule not
 validated" (test); the reconciliation lists each planted missing or extra fan and device with
-its source and its count equals its list (test); the fire safety statement is on every screen
-and export of the package, in both languages (test).
+its source and its count equals its list (test); the one-line fire safety statement is on
+every screen of the package with the full statement one action away, and the full statement is
+in every export, in both languages (test).
 
 **R28 — Datasheets.** Air handling units, fans, smoke dampers, fire dampers, grilles: stated
 flow, pressure, sound power, class and power against the requirements of the baseline (R22).
