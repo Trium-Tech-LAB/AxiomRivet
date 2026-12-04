@@ -135,26 +135,98 @@ describe("inviting an account", () => {
     expect(recovery.ok && recovery.link).toMatch(/&type=recovery$/);
     expect(await reissueAs(owner.db, serviceClient(), { projectId, userId })).toEqual({
       ok: false,
-      error: "forbidden",
+      error: "operatorOnly",
     });
     // Opened: it joins our project as an account that signs in as usual.
     expect(await inviteAs(owner.db, serviceClient(), ours)).toEqual({ ok: true, link: null });
     // In two projects now: neither administrator issues a link any more.
     expect(await reissueAs(other.db, serviceClient(), { projectId: otherProject, userId })).toEqual(
-      { ok: false, error: "forbidden" },
+      { ok: false, error: "operatorOnly" },
     );
   });
 
-  it("issues no link for an account that finished opening", async () => {
+  it("issues a new link only for an invited account that holds nothing else (V1)", async () => {
+    const service = serviceClient();
+    const reissue = (userId: string) => reissueAs(owner.db, service, { projectId, userId });
+    const invited = async () => {
+      const address = email();
+      const done = await inviteAs(owner.db, service, {
+        partyId: internal,
+        email: address,
+        workPackageIds: null,
+        confirmedIds: null,
+      });
+      expect(done).toMatchObject({ ok: true });
+      return { address, userId: ownerSql(`select id from auth.users where email = '${address}'`) };
+    };
+    // Allowed: invited from this screen, nothing else.
+    const plain = await invited();
+    expect(await reissue(plain.userId)).toMatchObject({ ok: true });
+    // An account the operator created (confirmed, no factor yet), then given a role.
+    const created = await service.auth.admin.createUser({
+      email: email(),
+      password: `pw-${randomUUID()}`,
+      email_confirm: true,
+    });
+    if (created.error) throw created.error;
+    await must(
+      owner.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: created.data.user.email ?? "",
+        p_role: "checker",
+      }),
+    );
+    expect(await reissue(created.data.user.id)).toEqual({ ok: false, error: "operatorOnly" });
+    // An invited account that holds a role.
+    const withRole = await invited();
+    await must(
+      owner.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: withRole.address,
+        p_role: "approver",
+      }),
+    );
+    expect(await reissue(withRole.userId)).toEqual({ ok: false, error: "operatorOnly" });
+    // An invited account that owns a project.
+    const owning = await invited();
+    ownerSql(`insert into public.project (name, owner_id) values ('Own', '${owning.userId}')`);
+    expect(await reissue(owning.userId)).toEqual({ ok: false, error: "operatorOnly" });
+    // An invited account with a deployment right.
+    const deploymentAdmin = await invited();
+    ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+      granted_by_name) values ('${deploymentAdmin.userId}', 'grant', 'X', 'Operator')`);
+    expect(await reissue(deploymentAdmin.userId)).toEqual({ ok: false, error: "operatorOnly" });
+    // A colleague who signed up and set a factor: not invited from this screen.
     const colleague = await newUser();
-    await inviteAs(owner.db, serviceClient(), {
+    await inviteAs(owner.db, service, {
       partyId: internal,
       email: colleague.email,
       workPackageIds: null,
       confirmedIds: null,
     });
-    expect(
-      await reissueAs(owner.db, serviceClient(), { projectId, userId: colleague.userId }),
-    ).toEqual({ ok: false, error: "notPending" });
+    expect(await reissue(colleague.userId)).toEqual({ ok: false, error: "operatorOnly" });
+  });
+
+  it("refuses a role to an account another project invited until it is opened (V2)", async () => {
+    const other = await newUser();
+    const otherProject = (
+      await must(other.db.from("project").insert({ name: "Other" }).select("id").single())
+    ).id;
+    const otherParty = (
+      await must(other.db.from("party").select("id").eq("project_id", otherProject).single())
+    ).id;
+    const address = email();
+    await inviteAs(other.db, serviceClient(), {
+      partyId: otherParty,
+      email: address,
+      workPackageIds: null,
+      confirmedIds: null,
+    });
+    const granted = await owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: address,
+      p_role: "producer",
+    });
+    expect(granted.error?.code).toBe("AR030");
   });
 });

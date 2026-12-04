@@ -27,7 +27,8 @@ const sql = (query: string) => psql("-Atc", query);
 
 const STUBS = `
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text,
+  email_confirmed_at timestamptz default now(), invited_at timestamptz);
 create table auth.sessions (id uuid primary key, user_id uuid not null);
 create table auth.mfa_factors (id uuid primary key, user_id uuid not null);
 create function auth.uid() returns uuid language sql stable as $$
@@ -262,7 +263,7 @@ describe("the catalog (design test 2)", () => {
         'subject_status', 'create_deliverable', 'feedback_export', 'triage_feedback',
         'record_sampled_audit_verdict', 'sampled_audit_report', 'decide_validation',
         'record_assessment', 'save_model_settings', 'model_settings_status',
-        'record_account_action'])
+        'record_account_action', 'can_reissue_link'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -273,6 +274,7 @@ describe("the catalog (design test 2)", () => {
       // A project role first, then the scope of the target row or every work package.
       role: [
         "approve_revision",
+        "can_reissue_link",
         "check_revision",
         "create_check",
         "create_deliverable",

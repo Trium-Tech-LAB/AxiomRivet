@@ -2043,6 +2043,9 @@ isOneToOne: false
 "can_read_object":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"can_reissue_link":
+{ Args: { "p_project_id": string,"p_user_id": string }; Returns: boolean
+                           },
 "change_impact":
 { Args: { "p_requirement_id": string }; Returns: {
               "detail": string,"id": string,"kind": string,"label": string

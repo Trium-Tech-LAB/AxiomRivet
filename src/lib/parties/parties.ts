@@ -4,7 +4,7 @@ import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
 import { inviteAs, refusal, reissueAs } from "./invite.server";
 
-export type PartyRefusal = ReturnType<typeof refusal> | "notPending";
+export type PartyRefusal = ReturnType<typeof refusal> | "notPending" | "operatorOnly";
 const outcome = (error: { code?: string } | null) =>
   error ? { ok: false as const, error: refusal(error.code) } : { ok: true as const };
 

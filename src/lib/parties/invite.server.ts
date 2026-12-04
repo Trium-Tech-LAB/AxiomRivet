@@ -108,24 +108,18 @@ async function invite(
 
 /**
  * A new link for an account of this project that has not finished opening: an invitation not
- * yet accepted (its link lasts an hour), or an account confirmed that never set its second
- * factor, whose password may have been refused. Refused for an account another project holds.
+ * yet accepted (its link lasts an hour), or an invited account whose password may have been
+ * refused before it set its second factor. Only for an account that came from an invitation and
+ * holds nothing beyond it (can_reissue_link); any other account goes to the server's operator.
  */
 export function reissueAs(supabase: Db, service: Db, input: { projectId: string; userId: string }) {
   return serialised(async () => {
-    if (!(await isAdministrator(supabase, input.projectId)))
-      return { ok: false as const, error: "forbidden" as const };
-    const members = await supabase.rpc("party_members", { p_project_id: input.projectId });
-    const member = members.data?.find((m) => m.user_id === input.userId);
-    if (!member || member.revoked_at) return { ok: false as const, error: "forbidden" as const };
-    const elsewhere = await service
-      .from("party_member")
-      .select("project_id")
-      .eq("user_id", input.userId)
-      .neq("project_id", input.projectId)
-      .limit(1);
-    if (elsewhere.error) throw new Error(elsewhere.error.message);
-    if (elsewhere.data.length > 0) return { ok: false as const, error: "forbidden" as const };
+    const allowed = await supabase.rpc("can_reissue_link", {
+      p_project_id: input.projectId,
+      p_user_id: input.userId,
+    });
+    if (allowed.error) return { ok: false as const, error: "forbidden" as const };
+    if (!allowed.data) return { ok: false as const, error: "operatorOnly" as const };
     const admin = service.auth.admin;
     const account = await admin.getUserById(input.userId);
     if (account.error) throw new Error(account.error.message);
@@ -134,7 +128,7 @@ export function reissueAs(supabase: Db, service: Db, input: { projectId: string;
     if (factors.data.factors.some((f) => f.status === "verified"))
       return { ok: false as const, error: "notPending" as const };
     const type = account.data.user.email_confirmed_at ? "recovery" : "invite";
-    const link = await admin.generateLink({ type, email: member.email });
+    const link = await admin.generateLink({ type, email: account.data.user.email ?? "" });
     if (link.error) throw new Error(link.error.message);
     return { ok: true as const, link: linkOf(link.data.properties.hashed_token, type) };
   });
