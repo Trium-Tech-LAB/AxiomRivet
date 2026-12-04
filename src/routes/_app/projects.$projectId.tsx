@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Search } from "lucide-react";
 import { ExportButton } from "@/components/ExportButton";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
@@ -60,18 +61,28 @@ function ProjectPage() {
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-        {commentSources.length > 0 && (
-          <div className="flex items-center gap-3">
-            <ExportButton projectId={project.id} />
-            <Link
-              to="/projects/$projectId/review"
-              params={{ projectId: project.id }}
-              className={buttonVariants()}
-            >
-              {t("review.open")}
-            </Link>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          <Link
+            to="/projects/$projectId/search"
+            params={{ projectId: project.id }}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <Search aria-hidden />
+            {t("search.open")}
+          </Link>
+          {commentSources.length > 0 && (
+            <>
+              <ExportButton projectId={project.id} />
+              <Link
+                to="/projects/$projectId/review"
+                params={{ projectId: project.id }}
+                className={buttonVariants()}
+              >
+                {t("review.open")}
+              </Link>
+            </>
+          )}
+        </div>
       </div>
       {specifications.length > 0 && (
         <Link
