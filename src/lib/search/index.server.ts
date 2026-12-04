@@ -16,9 +16,15 @@ export const resolveDeps = (deps: IndexDeps = {}) => ({
   embedder: deps.embedder ?? localEmbedder,
 });
 
-/** One collection per model and pinned files: an index is only ever queried by its own model. */
+/**
+ * What a point is made of: raise it when the passage text, its prefix or the pooling change, so
+ * that an index built the old way is never queried the new way.
+ */
+const INDEX_SCHEMA = "v1";
+
+/** One collection per index schema, model and pinned files. */
 export function collectionFor(embedder: Pick<Embedder, "id">): string {
-  return `fragment_${embedder.id.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+  return `fragment_${INDEX_SCHEMA}_${embedder.id.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
 }
 
 const BATCH = 32;

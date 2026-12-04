@@ -2,6 +2,9 @@
 // the Qdrant release archive for this platform, and the files of the embedding model.
 //   pnpm search:setup            download what is missing, refuse anything that does not match
 //   pnpm search:setup --record   also fill the null pins (once, by the maintainer), then commit
+// A first recording is cross-checked with what the publishers state: the digest GitHub publishes
+// for each Qdrant archive (all platforms are recorded, whichever runs this), and the Hub's git
+// and LFS object ids of each model file. Without that statement the recording is refused.
 // No script is piped into a shell: the archive is checked by digest, then unpacked with tar.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -50,28 +53,59 @@ async function githubDigest(version: string, file: string): Promise<string | nul
   }
 }
 
+/** The version a binary reports, or null when it cannot run. */
+function binaryVersion(binary: string): string | null {
+  try {
+    return execFileSync(binary, ["--version"], { encoding: "utf8" }).trim();
+  } catch {
+    return null;
+  }
+}
+
 async function setupQdrant(pins: Pins, record: boolean): Promise<void> {
+  const { version } = pins.qdrant;
+  if (record)
+    for (const [platform, asset] of Object.entries(pins.qdrant.assets)) {
+      if (asset.sha256) continue;
+      const bytes = await download(pins.qdrant.release + asset.file);
+      const published = await githubDigest(version, asset.file);
+      if (!published) throw new Error(`GitHub publishes no digest for ${asset.file}: not recorded`);
+      if (published !== sha256(bytes))
+        throw new Error(`${asset.file} does not match the digest GitHub publishes`);
+      asset.sha256 = check(`${platform} ${asset.file}`, bytes, null, true);
+    }
   const platform = `${process.platform}-${process.arch}`;
   const asset = pins.qdrant.assets[platform];
   if (!asset) throw new Error(`no pinned Qdrant release for ${platform}`);
-  if (existsSync(qdrantBinary()) && asset.sha256) {
-    console.log(`qdrant ${pins.qdrant.version}: already installed`);
+  if (binaryVersion(qdrantBinary()) === `qdrant ${version}`) {
+    console.log(`qdrant ${version}: already installed`);
     return;
   }
   const bytes = await download(pins.qdrant.release + asset.file);
-  if (asset.sha256 === null && record) {
-    const published = await githubDigest(pins.qdrant.version, asset.file);
-    if (published && published !== sha256(bytes))
-      throw new Error(`${asset.file} does not match the digest GitHub publishes`);
-    console.log(`${asset.file}: GitHub digest ${published ? "matches" : "unavailable"}`);
-  }
-  asset.sha256 = check(asset.file, bytes, asset.sha256, record);
+  check(asset.file, bytes, asset.sha256, false);
   const dir = qdrantDir();
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const archive = join(dir, asset.file);
   writeFileSync(archive, bytes);
-  execFileSync("tar", ["-xzf", archive, "-C", dir]);
-  console.log(`qdrant ${pins.qdrant.version}: installed in ${dir}`);
+  // The binary alone: nothing else of the archive is written.
+  execFileSync("tar", ["-xzf", archive, "-C", dir, "qdrant"]);
+  if (binaryVersion(qdrantBinary()) !== `qdrant ${version}`)
+    throw new Error(`the unpacked binary does not report qdrant ${version}`);
+  console.log(`qdrant ${version}: installed in ${dir}`);
+}
+
+const gitBlob = (bytes: Uint8Array) =>
+  createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+
+/** The object ids the Hub states for each file of a model revision. */
+async function hubObjects(
+  id: string,
+  revision: string,
+): Promise<Map<string, { oid: string; lfs: string | null }>> {
+  const response = await fetch(`${HUB}/api/models/${id}/tree/${revision}?recursive=true`);
+  if (!response.ok) throw new Error(`cannot list ${id}@${revision}: ${response.status}`);
+  const entries = (await response.json()) as { path: string; oid: string; lfs?: { oid: string } }[];
+  return new Map(entries.map((e) => [e.path, { oid: e.oid, lfs: e.lfs?.oid ?? null }]));
 }
 
 async function setupModel(pins: Pins, record: boolean): Promise<void> {
@@ -85,10 +119,18 @@ async function setupModel(pins: Pins, record: boolean): Promise<void> {
     pins.model.revision = info.sha;
     console.log(`recorded ${id} revision ${info.sha}`);
   }
+  const stated = record ? await hubObjects(id, pins.model.revision) : new Map();
   for (const [path, pin] of Object.entries(pins.model.files)) {
     const target = join(modelRoot(), id, path);
     if (pin && existsSync(target) && sha256(readFileSync(target)) === pin) continue;
     const bytes = await download(`${HUB}/${id}/resolve/${pins.model.revision}/${path}`);
+    if (pin === null) {
+      // The Hub states a git blob id for a small file and a SHA-256 for a large (LFS) one.
+      const object = stated.get(path);
+      const matches = object?.lfs ? object.lfs === sha256(bytes) : object?.oid === gitBlob(bytes);
+      if (!object || !matches)
+        throw new Error(`${id}/${path} does not match what the Hub states: not recorded`);
+    }
     pins.model.files[path] = check(`${id}/${path}`, bytes, pin, record);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, bytes);

@@ -1,7 +1,7 @@
 // Runs the pinned Qdrant release in the foreground, bound to this machine, telemetry off:
 //   pnpm search:qdrant
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PINS } from "../src/lib/search/pins.ts";
@@ -16,7 +16,10 @@ function main(): void {
   if (version !== `qdrant ${PINS.qdrant.version}`)
     throw new Error(`${binary} is "${version}", pinned ${PINS.qdrant.version}`);
   const storage = join(qdrantDir(), "storage");
-  mkdirSync(storage, { recursive: true });
+  // The storage holds every project's vectors and ids: readable by this account only.
+  mkdirSync(storage, { recursive: true, mode: 0o700 });
+  chmodSync(qdrantDir(), 0o700);
+  chmodSync(storage, 0o700);
   console.log(`${version}, http://127.0.0.1:6333, storage ${storage}`);
   const child = spawn(binary, [], {
     cwd: qdrantDir(),

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { QDRANT_TIMEOUT_MS, qdrantUrl } from "./config";
 
 /** Qdrant could not answer: the search falls back to full text. */
@@ -24,7 +25,12 @@ export class Qdrant {
     private readonly apiKey = process.env.QDRANT_API_KEY,
   ) {}
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async call<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+  ): Promise<T> {
     let response: Response;
     try {
       response = await fetch(`${this.url}${path}`, {
@@ -44,7 +50,11 @@ export class Qdrant {
       throw new QdrantUnavailableError(
         `Qdrant ${method} ${path} answered ${response.status}: ${JSON.stringify(json.status)}`,
       );
-    return json.result as T;
+    // An answer of another shape is Qdrant failing, never an error that stops an assessment run.
+    const parsed = schema.safeParse(json.result);
+    if (!parsed.success)
+      throw new QdrantUnavailableError(`Qdrant ${method} ${path} answered an unexpected shape`);
+    return parsed.data;
   }
 
   /** The running server's version. */
@@ -60,35 +70,41 @@ export class Qdrant {
   }
 
   async exists(collection: string): Promise<boolean> {
-    const result = await this.call<{ exists: boolean }>("GET", `/collections/${collection}/exists`);
+    const result = await this.call("GET", `/collections/${collection}/exists`, undefined, Exists);
     return result.exists;
   }
 
   async create(collection: string, dimension: number): Promise<void> {
-    await this.call("PUT", `/collections/${collection}`, {
-      vectors: { size: dimension, distance: "Cosine" },
-    });
-    await this.call("PUT", `/collections/${collection}/index?wait=true`, {
-      field_name: "project_id",
-      field_schema: "keyword",
-    });
+    await this.call(
+      "PUT",
+      `/collections/${collection}`,
+      { vectors: { size: dimension, distance: "Cosine" } },
+      z.unknown(),
+    );
+    await this.call(
+      "PUT",
+      `/collections/${collection}/index?wait=true`,
+      { field_name: "project_id", field_schema: "keyword" },
+      z.unknown(),
+    );
   }
 
   async drop(collection: string): Promise<void> {
-    await this.call("DELETE", `/collections/${collection}`);
+    await this.call("DELETE", `/collections/${collection}`, undefined, z.unknown());
   }
 
   async upsert(collection: string, points: Point[]): Promise<void> {
     if (points.length === 0) return;
-    await this.call("PUT", `/collections/${collection}/points?wait=true`, { points });
+    await this.call("PUT", `/collections/${collection}/points?wait=true`, { points }, z.unknown());
   }
 
   /** Points of one project. */
   async count(collection: string, projectId: string): Promise<number> {
-    const result = await this.call<{ count: number }>(
+    const result = await this.call(
       "POST",
       `/collections/${collection}/points/count`,
       { filter: projectFilter(projectId), exact: true },
+      Count,
     );
     return result.count;
   }
@@ -96,7 +112,8 @@ export class Qdrant {
   /**
    * The nearest points of one project, by exact search: the per-project collections are small, and
    * an exact search gives the same hits after a rebuild, which an approximate graph does not
-   * promise.
+   * promise. Qdrant orders equal scores by storage order, which a rebuild changes: the search
+   * fetches more than it keeps and orders equal scores by id.
    */
   async search(
     collection: string,
@@ -104,20 +121,30 @@ export class Qdrant {
     vector: number[],
     limit: number,
   ): Promise<Hit[]> {
-    const result = await this.call<{ points: { id: string; score: number }[] }>(
+    const result = await this.call(
       "POST",
       `/collections/${collection}/points/query`,
       {
         query: vector,
         filter: projectFilter(projectId),
-        limit,
+        limit: limit * OVER_FETCH,
         params: { exact: true },
         with_payload: false,
       },
+      z.object({
+        points: z.array(z.object({ id: z.uuid(), score: z.number() })).max(limit * OVER_FETCH),
+      }),
     );
-    return result.points.map((p) => ({ id: String(p.id), score: p.score }));
+    return result.points
+      .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .slice(0, limit);
   }
 }
+
+/** Hits fetched per hit kept, so that equal scores at the limit are ordered by id, not storage. */
+const OVER_FETCH = 4;
+const Exists = z.object({ exists: z.boolean() });
+const Count = z.object({ count: z.number().int().nonnegative() });
 
 const projectFilter = (projectId: string) => ({
   must: [{ key: "project_id", match: { value: projectId } }],

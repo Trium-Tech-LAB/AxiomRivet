@@ -231,7 +231,12 @@ export async function assessComment(
   supabase: Client,
   model: AssessmentModel,
   commentId: string,
-  options: { runId?: string; onSearch?: (search: SearchInfo) => void } = {},
+  options: {
+    runId?: string;
+    onSearch?: (search: SearchInfo) => void;
+    /** Overrides SEARCH_MODE, e.g. full text once the vector search failed in this run. */
+    searchMode?: SearchMode;
+  } = {},
 ): Promise<AssessOutcome> {
   const comment = await supabase
     .from("comment")
@@ -268,6 +273,7 @@ export async function assessComment(
     projectId,
     text,
     searchQuery(text, context.pinnedText, context.drawingText).extra,
+    { mode: options.searchMode },
   );
   options.onSearch?.(search);
 
@@ -480,11 +486,22 @@ export async function assessProject(
     remaining: 0,
     searchFallback: 0,
   };
-  const onSearch = (search: SearchInfo) => {
-    if (search.fallback) result.searchFallback++;
-  };
-  for (const id of todo.slice(0, MAX_COMMENTS_PER_RUN))
-    result[await assessComment(supabase, model, id, { onSearch })]++;
+  // After a first fallback, the rest of the run searches full text alone rather than wait on a
+  // Qdrant that is down for each comment; every one of them still counts as a fallback.
+  let degraded = false;
+  for (const id of todo.slice(0, MAX_COMMENTS_PER_RUN)) {
+    const skipVector = degraded;
+    const onSearch = (search: SearchInfo) => {
+      if (search.fallback) degraded = true;
+      if (search.fallback || skipVector) result.searchFallback++;
+    };
+    result[
+      await assessComment(supabase, model, id, {
+        onSearch,
+        searchMode: skipVector ? "full_text" : undefined,
+      })
+    ]++;
+  }
   result.remaining = Math.max(0, todo.length - MAX_COMMENTS_PER_RUN);
   return result;
 }

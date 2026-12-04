@@ -32,16 +32,16 @@ export const MODEL_DIMENSION = pins.model.dimension;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /**
- * The Qdrant address, QDRANT_URL or the default port of the machine the server runs on. Qdrant is
- * reached by the application server only, never by a browser. A non-loopback address (Qdrant on
- * another host of a shared deployment) is accepted only with QDRANT_API_KEY set, so that the
- * vectors are not readable by whoever reaches that port.
+ * The Qdrant address, QDRANT_URL or the default port. Only a loopback address is accepted
+ * (CLAUDE.md: Qdrant runs on the machine of the application server, bound to localhost); only
+ * the server talks to it, never a browser. On a machine shared by several accounts, set
+ * QDRANT_API_KEY: `pnpm search:qdrant` passes it to Qdrant and the server sends it.
  */
 export function qdrantUrl(env: NodeJS.ProcessEnv = process.env): string {
   const url = new URL(env.QDRANT_URL || "http://127.0.0.1:6333");
-  if (url.protocol !== "http:" && url.protocol !== "https:")
-    throw new Error(`QDRANT_URL must be an http(s) address, got ${url.protocol}`);
-  if (!LOOPBACK.has(url.hostname) && !env.QDRANT_API_KEY)
-    throw new Error(`QDRANT_URL host ${url.hostname} is not loopback: set QDRANT_API_KEY`);
+  if (url.protocol !== "http:" || !LOOPBACK.has(url.hostname))
+    throw new Error(
+      `QDRANT_URL must be a loopback http address, got ${url.protocol}//${url.hostname}`,
+    );
   return url.origin;
 }

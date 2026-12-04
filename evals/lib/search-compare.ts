@@ -28,7 +28,9 @@ export function mcnemarOneSided(b: number, c: number): number {
     if (i >= c) tail += choose;
     choose = (choose * BigInt(n - i)) / BigInt(i + 1);
   }
-  return Number(tail) / 2 ** n;
+  // Exact to 15 digits whatever n: 2 ** n overflows a double beyond 1023 pairs.
+  const SCALE = 10n ** 15n;
+  return Number((tail * SCALE) / 2n ** BigInt(n)) / 1e15;
 }
 
 export type Decision = "passes" | "does_not_pass" | "undefined";
