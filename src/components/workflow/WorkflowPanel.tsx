@@ -107,9 +107,10 @@ export function WorkflowPanel({
                   {c.object}:{" "}
                   {c.state ? t(`checks.states.${c.state as "satisfied"}`) : t("checks.noResult")}
                   {c.assurance && ` (${t(`checks.assurance.${c.assurance}`)})`}
+                  {c.indicative && ` \u00b7 ${t("validation.ruleIndicative")}`}
                   {c.state === "not_applicable" &&
                     c.computedState &&
-                    ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}${c.computedAssurance ? ` (${t(`checks.assurance.${c.computedAssurance}`)})` : ""}`}
+                    ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}${c.computedAssurance ? ` (${t(`checks.assurance.${c.computedAssurance}`)})` : ""}${c.computedIndicative ? ` \u00b7 ${t("validation.ruleIndicative")}` : ""}`}
                   {c.derogation && ` — ${t("workflow.derogation")}: ${c.derogation}`}
                 </li>
               ))}

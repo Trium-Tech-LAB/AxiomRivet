@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -273,6 +274,12 @@ function RequirementsPage() {
             >
               <p className="text-xs text-muted-foreground">
                 {t(`requirements.origin.${selected.origin}`)}
+                {selected.indicative && (
+                  <span data-testid="requirement-indicative">
+                    {" \u00b7 "}
+                    {t("validation.featureIndicative")}
+                  </span>
+                )}
               </p>
               <Label htmlFor="req-text">{t("requirements.fields.text")}</Label>
               <Textarea
@@ -376,6 +383,13 @@ function RequirementsPage() {
                 </Button>
               </div>
             </form>
+          )}
+          {selected && (
+            <FeedbackButton
+              key={selected.versionId}
+              kind="requirement_version"
+              subjectId={selected.versionId}
+            />
           )}
         </section>
       </div>
