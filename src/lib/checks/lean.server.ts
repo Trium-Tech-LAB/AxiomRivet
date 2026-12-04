@@ -100,7 +100,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "0543dfcb6916df5c3b60ed64ea0137ad28c864e3382b7a081a7461fcc0512d86",
+  "Check/Rules.lean": "ba599d73781ba7cf3f75a59064259608bfc68b5adcd6e74ffea170fa8ad87445",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
