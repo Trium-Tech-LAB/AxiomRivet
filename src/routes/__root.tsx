@@ -6,14 +6,23 @@ import { Button } from "@/components/ui/button";
 import { type Locale, LocaleContext, translate, useT } from "@/i18n";
 import { getCurrentUser, signOut } from "@/lib/auth";
 import { getLocale } from "@/lib/locale";
+import { getDeploymentAdmin } from "@/lib/model-settings/settings";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
   beforeLoad: async () => {
-    const [locale, user] = await Promise.all([getLocale(), getCurrentUser()]);
-    return { locale, user };
+    const [locale, user, deploymentAdmin] = await Promise.all([
+      getLocale(),
+      getCurrentUser(),
+      getDeploymentAdmin(),
+    ]);
+    return { locale, user, deploymentAdmin };
   },
-  loader: ({ context }) => ({ locale: context.locale, signedIn: context.user !== null }),
+  loader: ({ context }) => ({
+    locale: context.locale,
+    signedIn: context.user !== null,
+    deploymentAdmin: context.deploymentAdmin,
+  }),
   head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
@@ -44,6 +53,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 function RootLayout() {
   const t = useT();
   const signedIn = Route.useLoaderData()?.signedIn ?? false;
+  const deploymentAdmin = Route.useLoaderData()?.deploymentAdmin ?? false;
   const doSignOut = useServerFn(signOut);
   return (
     <div className="flex min-h-screen flex-col">
@@ -56,6 +66,11 @@ function RootLayout() {
             <Link to="/projects" className="text-sm hover:underline">
               {t("nav.projects")}
             </Link>
+            {deploymentAdmin && (
+              <Link to="/settings/model" className="ml-4 text-sm hover:underline">
+                {t("nav.modelSettings")}
+              </Link>
+            )}
           </nav>
         )}
         <div className="ml-auto flex items-center gap-4">

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getAssessmentModel, NoProviderError } from "../llm";
+import { CallCapError, type ModelClient, NoProviderError } from "../llm";
+import { resolveModel } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
@@ -111,15 +112,20 @@ export const runRequirementProposal = createServerFn({ method: "POST" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    let model: ReturnType<typeof getAssessmentModel>;
+    let model: ModelClient;
     try {
-      model = getAssessmentModel();
+      model = await resolveModel("default");
     } catch (error) {
       if (error instanceof NoProviderError)
         return { ok: false as const, error: "noProvider" as const };
       throw error;
     }
-    return { ok: true as const, ...(await proposeRequirements(supabase, model, data.projectId)) };
+    try {
+      return { ok: true as const, ...(await proposeRequirements(supabase, model, data.projectId)) };
+    } catch (error) {
+      if (error instanceof CallCapError) return { ok: false as const, error: "callCap" as const };
+      throw error;
+    }
   });
 
 const quantitySchema = z.object({

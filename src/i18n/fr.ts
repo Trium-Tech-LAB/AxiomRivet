@@ -30,6 +30,7 @@ export const fr: Messages = {
   },
   nav: {
     projects: "Projets",
+    modelSettings: "Réglages du modèle",
   },
   projects: {
     title: "Projets",
@@ -298,7 +299,9 @@ export const fr: Messages = {
     },
     errors: {
       noProvider:
-        "Aucun modèle de langage n'est configuré. Renseignez ANTHROPIC_API_KEY et LLM_MODEL (ou LLM_PROVIDER=simulated pour une démonstration), puis redémarrez.",
+        "Aucun modèle de langage n'est configuré. Un administrateur du déploiement peut en définir un dans les réglages du modèle, ou renseignez ANTHROPIC_API_KEY et LLM_MODEL (ou LLM_PROVIDER=simulated pour une démonstration), puis redémarrez.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
     },
     progress: "{done} sur {total} remarques qualifiées",
@@ -502,6 +505,8 @@ export const fr: Messages = {
     proposalResult:
       "{proposed} proposées, {examined} fragments examinés, {refused} refusées, {remaining} fragments restants.",
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
+    callCap:
+      "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
     counts: { proposed: "Proposées", validated: "Validées", rejected: "Rejetées" },
     status: { proposed: "Proposée", validated: "Validée", rejected: "Rejetée" },
     version: "Version {version}",
@@ -672,6 +677,63 @@ export const fr: Messages = {
     errors: {
       invalid: "Cet échantillon a été refusé : vérifiez la période.",
       forbidden: "Vous n'êtes pas autorisé à faire cela dans ce projet.",
+    },
+  },
+  modelSettings: {
+    title: "Fournisseur du modèle",
+    intro:
+      "Les documents ne quittent ce déploiement que vers le fournisseur défini ici. Toute API qui parle le protocole de chat compatible OpenAI convient : un fournisseur hébergé, ou un serveur de votre propre réseau comme Ollama, vLLM ou LM Studio.",
+    differences:
+      "« Compatible OpenAI » varie d'un fournisseur à l'autre, en particulier pour la sortie structurée et le mode JSON. Après un changement de fournisseur ou de modèle, lancez pnpm eval avant de l'utiliser.",
+    openRouter:
+      "Avec OpenRouter, chaque requête exige des fournisseurs qui ne conservent pas les données et ne les collectent pas. Un modèle qu'aucun de ces fournisseurs ne sert échoue ; il n'est jamais appelé sans cette règle.",
+    sourceSaved: "En usage : les réglages enregistrés ici.",
+    sourceEnvironment:
+      "En usage : les variables d'environnement du serveur (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    forbidden: "Seul un administrateur du déploiement lit et modifie ces réglages.",
+    baseUrl: "URL de base de l'API",
+    baseUrlHint:
+      "Par exemple https://openrouter.ai/api/v1, ou http://127.0.0.1:11434/v1 pour Ollama.",
+    models: "Modèle par tâche",
+    modelsHint: "Un remplacement vide utilise le modèle par défaut.",
+    tasks: {
+      default: "Par défaut",
+      assistant: "Assistant",
+      datasheet_comparison: "Comparaison de fiches techniques",
+    },
+    apiKey: "Clé d'API",
+    apiKeyHint:
+      "Laissez vide pour garder la clé actuelle. Un serveur local n'en demande souvent aucune.",
+    keySet: "Une clé est enregistrée.",
+    keyNotSet: "Aucune clé n'est enregistrée.",
+    removeKey: "Supprimer la clé enregistrée",
+    noSettingsKey:
+      "LLM_SETTINGS_KEY n'est pas défini sur le serveur : aucune clé ne peut être enregistrée, car elle est chiffrée avec. Donnez-lui 32 octets aléatoires en base64, puis redémarrez le serveur.",
+    cap: "Plafond mensuel d'appels (facultatif)",
+    capHint:
+      "Une fois le plafond atteint dans le mois civil (UTC), les appels suivants sont refusés.",
+    save: "Enregistrer",
+    saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
+    useEnvironment: "Utiliser les variables d'environnement",
+    calls: "Appels ce mois-ci",
+    callLine: "{task} : {count}",
+    capLine: "Plafond : {cap} appels au total",
+    noCap: "Aucun plafond",
+    test: "Tester la connexion",
+    testing: "Test en cours…",
+    testTask: "Tâche à tester",
+    testOk: "Le fournisseur a répondu : modèle {model}, {latency} ms.",
+    testErrors: {
+      failed: "Le fournisseur n'a pas répondu avec succès.",
+      noProvider: "Aucun fournisseur n'est configuré.",
+      callCap: "Le plafond mensuel d'appels est atteint : aucun appel n'a été fait.",
+      forbidden: "Seul un administrateur du déploiement peut tester la connexion.",
+    },
+    errors: {
+      forbidden: "Seul un administrateur du déploiement peut modifier ces réglages.",
+      invalid: "Ces réglages ont été refusés. Vérifiez l'adresse et les noms de modèles.",
+      noSettingsKey:
+        "La clé n'a pas été enregistrée : LLM_SETTINGS_KEY n'est pas défini sur le serveur. Rien n'a été modifié.",
     },
   },
 };
