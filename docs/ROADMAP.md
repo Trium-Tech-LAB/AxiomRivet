@@ -158,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 87 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 88 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R12b, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -226,7 +226,8 @@ work packages and their own documents; the design office deposits its revisions,
 contractor sends remarks back and follows the replies; orders with a frozen package of input
 pieces, acknowledged by the design office, with an alert when an input changes; questions and
 answers traced between parties; the documents linked to each deliverable, flagged when a new
-index or a remark may affect them; execution documents, review returns and site meeting minutes
+index or a remark may affect them; every refusal (an index of the design office returned, a remark of the
+project manager not accepted) kept with its cause, listed and exported to Excel; execution documents, review returns and site meeting minutes
 indexed and searchable by phase; pieces in English.
 **Human gates**: the `expert` review of the access model before it ships.
 **User gain**: what was asked of the design office, with which inputs, when, and what it
@@ -394,6 +395,7 @@ releases ship in this order, each after its own measurement.
 | R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
 | R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
 | R12a | Linked documents and their impacts | new | R10, R12 | — |
+| R12b | Register of refusals: design office indices and project manager remarks | new | R10, R12 | — |
 | R13 | Orders and input packages | 58 | R10, R11 | — |
 | R14 | Traced questions between parties | 59 | R13 | — |
 | R15 | Execution documents, review returns and site minutes, indexed by phase | 44 | R9, R10 | — |
@@ -472,7 +474,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 87 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 88 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R12b, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -705,6 +707,37 @@ package to the design office, which sees only entries in its scope (database tes
 flag exists only with a person's action (database test); the menu entry and the panel work in
 both languages (E2E).
 
+### R12b — Register of refusals (new, maintainer, 2026-12-04)
+
+Two kinds of refusal are made in the tool and must not be lost: an index of the design office
+that we return at check or approval (R10, R12), and a remark of the project manager that we do
+not accept (sorted `reply_only` with a reply that contests it, R10). Today the first keeps a
+free-text reason on its act and the second only its sort and reply; neither has a cause nor a
+place to read them together.
+- **Cause.** Each refusal records a cause from a fixed list per kind, plus a free text. Returned
+  index: incomplete, calculation to redo, contract requirement not taken up, remark not taken
+  up, inconsistent with another document, presentation, other. Remark not accepted: outside the
+  contract, already answered, contradicted by a contract piece, technical basis missing, request
+  unclear, other. Codes are English identifiers, labels in the catalogs; the list is the same on
+  every project until a practitioner asks otherwise.
+- **Record.** Inserted rows only, with the document, its index, the work package, the party, the
+  author and the date; a refusal is never edited, a mistaken one is withdrawn by a new row. The
+  existing returns of R10 are carried over with the cause "other" and their reason.
+- **Screen.** A "Refusals" entry in the menu lists both kinds, filtered by kind, cause, party,
+  work package, document and period; each line opens the document at its index or the remark at
+  its place (R8a). An external party reads only the returns of its own entries, with their cause
+  (R11, D6), never our remarks not accepted.
+- **Export.** One click exports the filtered list to Excel (.xlsx), one row per refusal, with
+  the cause, the free text, the document, the index and the date.
+- **Indicators.** Counts per cause, per party and per document type are given by R41, each
+  opening its list.
+
+**Done when**: a returned index and a remark not accepted each record a cause and appear in the
+list, filtered by cause and by document (database test and E2E, both languages); a refusal
+cannot be edited or deleted (database test); the export holds exactly the filtered rows (test);
+a design office reads only the refusals of its own entries, never our remarks not accepted
+(database test); the returns recorded before R12b appear with the cause "other" (test).
+
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
 Built before e-mails, calibration and steering: the invitation is a link to copy (the e-mail of
@@ -824,6 +857,9 @@ items checked by the engine, items reviewed by a human, items pending. Counts on
 its list; never a percentage presented as a quality of the design office. Where the design office
 declares hours (R12), their trend per index and per deliverable type is shown beside the number
 of indices and of remarks, labelled as declared, never as an amount.
+Refusals (R12b, maintainer, 2026-12-04): counts of returned indices and of remarks not
+accepted, per cause, per party, per document type and per month, each opening its list in the
+register of refusals; never a ratio presented as a quality of the design office.
 
 **Done when** (added to step 50's): per party and per work package, each of the five coverage
 counts equals the list it opens (test), and no coverage figure is shown as a ratio or a
