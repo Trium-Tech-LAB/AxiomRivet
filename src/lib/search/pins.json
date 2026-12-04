@@ -14,6 +14,10 @@
       "linux-x64": {
         "file": "qdrant-x86_64-unknown-linux-gnu.tar.gz",
         "sha256": "9d81bf527fdb7e4c95b18f30f96237d70d5625719ec4d6511f1a45019a1bcea9"
+      },
+      "linux-arm64": {
+        "file": "qdrant-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "d6e2c5b7f2bd4a35a9aca8ca810bb22cae4a1eee4038cb92b458cac346c4bf41"
       }
     }
   },

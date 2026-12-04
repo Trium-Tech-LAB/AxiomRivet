@@ -61,7 +61,10 @@ export class Qdrant {
   async version(): Promise<string> {
     let response: Response;
     try {
-      response = await fetch(`${this.url}/`, { signal: AbortSignal.timeout(QDRANT_TIMEOUT_MS) });
+      response = await fetch(`${this.url}/`, {
+        headers: this.apiKey ? { "api-key": this.apiKey } : {},
+        signal: AbortSignal.timeout(QDRANT_TIMEOUT_MS),
+      });
     } catch (error) {
       throw new QdrantUnavailableError(`Qdrant unreachable: ${(error as Error).message}`);
     }
