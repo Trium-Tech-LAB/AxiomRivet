@@ -59,14 +59,14 @@ isOneToOne: false
                   ]
                 },"baseline_entry": {
                   Row: {
-                    "document_id": string,"effective_on": string | null,"id": string,"in_baseline": boolean,"origin": Database["public"]['Enums']["baseline_origin"],"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"reason": string | null,"recorded_at": string,"recorded_by": string | null,"seq": number,"supersedes_id": string | null
+                    "content_digest": string,"document_id": string,"effective_on": string | null,"id": string,"in_baseline": boolean,"origin": Database["public"]['Enums']["baseline_origin"],"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"reason": string | null,"recorded_at": string,"recorded_by": string | null,"seq": number,"supersedes_id": string | null,"baseline_entry_digest": string | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "baseline_entry_digest"
                   Insert: {
-                    "document_id": string,"effective_on"?: string | null,"id"?: string,"in_baseline": boolean,"origin"?: Database["public"]['Enums']["baseline_origin"],"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"reason"?: string | null,"recorded_at"?: string,"recorded_by"?: string | null,"seq"?: never,"supersedes_id"?: string | null
+                    "content_digest": string,"document_id": string,"effective_on"?: string | null,"id"?: string,"in_baseline": boolean,"origin"?: Database["public"]['Enums']["baseline_origin"],"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"reason"?: string | null,"recorded_at"?: string,"recorded_by"?: string | null,"seq"?: never,"supersedes_id"?: string | null
                   }
                   Update: {
-                    "document_id"?: string,"effective_on"?: string | null,"id"?: string,"in_baseline"?: boolean,"origin"?: Database["public"]['Enums']["baseline_origin"],"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"reason"?: string | null,"recorded_at"?: string,"recorded_by"?: string | null,"seq"?: never,"supersedes_id"?: string | null
+                    "content_digest"?: string,"document_id"?: string,"effective_on"?: string | null,"id"?: string,"in_baseline"?: boolean,"origin"?: Database["public"]['Enums']["baseline_origin"],"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"reason"?: string | null,"recorded_at"?: string,"recorded_by"?: string | null,"seq"?: never,"supersedes_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -613,14 +613,14 @@ isOneToOne: true
                   ]
                 },"precedence_order": {
                   Row: {
-                    "citation_fragment_id": string | null,"citation_passage": string | null,"id": string,"note": string | null,"project_id": string,"recorded_at": string,"recorded_by": string,"seq": number
+                    "citation_fragment_id": string | null,"citation_passage": string | null,"content_digest": string,"id": string,"note": string | null,"project_id": string,"recorded_at": string,"recorded_by": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "citation_fragment_id"?: string | null,"citation_passage"?: string | null,"id"?: string,"note"?: string | null,"project_id": string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
+                    "citation_fragment_id"?: string | null,"citation_passage"?: string | null,"content_digest": string,"id"?: string,"note"?: string | null,"project_id": string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
                   }
                   Update: {
-                    "citation_fragment_id"?: string | null,"citation_passage"?: string | null,"id"?: string,"note"?: string | null,"project_id"?: string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
+                    "citation_fragment_id"?: string | null,"citation_passage"?: string | null,"content_digest"?: string,"id"?: string,"note"?: string | null,"project_id"?: string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
                   }
                   Relationships: [
                     {
@@ -1548,6 +1548,9 @@ isOneToOne: false
 { Args: { "p_period_end": string,"p_period_start": string,"p_project_id": string }; Returns: {
               "result_id": string,"result_kind": Database["public"]['Enums']["result_kind"],"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
             }[]
+                           },
+"baseline_entry_digest":
+{ Args: { "p": Omit<Database["public"]['Tables']["baseline_entry"]['Row'], Database["public"]['Tables']["baseline_entry"]['ComputedFields']> }; Returns: string
                            },
 "baseline_in_force":
 { Args: { "p_effective_on"?: string,"p_project_id": string,"p_recorded_at"?: string }; Returns: {

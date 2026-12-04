@@ -140,6 +140,50 @@ describe("R6 schema: work packages, pieces, baseline on two time axes", () => {
     expect((await inForce(alice.db, p, day(0), corrected[0]?.recorded_at)).length).toBe(1);
   });
 
+  it("stamps a digest of each decision, a growing T along a chain, and no self-supersede", async () => {
+    const p = await newProject(alice.db);
+    const doc = await importPiece(alice.db, p);
+    ok(
+      await alice.db.rpc("record_baseline_entry", {
+        p_document_id: doc,
+        p_in_baseline: true,
+        p_effective_on: day(-3),
+      }),
+    );
+    const rows = ok(
+      await alice.db.from("baseline_entry").select("*").eq("document_id", doc).order("seq"),
+    );
+    const [first, second] = rows;
+    if (!first || !second) throw new Error("expected two entries");
+    expect(second.recorded_at > first.recorded_at).toBe(true);
+    for (const row of rows) {
+      expect(row.content_digest).toMatch(/^[0-9a-f]{64}$/);
+      expect(
+        ownerSql(
+          `select public.baseline_entry_digest(b) = b.content_digest from public.baseline_entry b where id = '${row.id}'`,
+        ),
+      ).toBe("t");
+      const [event] = ok(
+        await alice.db
+          .from("audit_event")
+          .select("snapshot_digest")
+          .eq("table_name", "baseline_entry")
+          .eq("row_id", row.id),
+      );
+      expect(event?.snapshot_digest).toBe(row.content_digest);
+    }
+    const self = "00000000-0000-4000-8000-000000000001";
+    expect(
+      sqlError(() =>
+        asUser(
+          alice.userId,
+          `insert into public.baseline_entry (id, project_id, document_id, in_baseline, effective_on, supersedes_id)
+          values ('${self}', '${p}', '${doc}', true, '${day(0)}', '${self}')`,
+        ),
+      ),
+    ).toMatch(/baseline_entry_not_self/);
+  });
+
   describe("insert-only tables", () => {
     let p: string;
     let doc: string;
@@ -352,6 +396,13 @@ describe("R6 schema: work packages, pieces, baseline on two time axes", () => {
         p_work_package_id: wp,
       });
       expect(bad.error?.code).toBe("22023");
+      // Removing the package would make the requirement common to every party again (R11).
+      const removed = await alice.db.rpc("set_work_package", {
+        p_table: "requirement",
+        p_row_id: requirement,
+        p_work_package_id: null as unknown as string,
+      });
+      expect(removed.error?.code).toBe("22023");
     });
 
     it("shows a non-member no row of the new tables and nothing in force", async () => {
@@ -411,6 +462,21 @@ describe("R6 schema: work packages, pieces, baseline on two time axes", () => {
       const changed = await svc.from("document").update({ piece_kind: "ccap" }).eq("id", doc);
       expect(changed.error?.code).toBe(PERMISSION_DENIED);
     });
+  });
+
+  it("stores a digest of each order of precedence over its ranks", async () => {
+    const orders = ok(await alice.db.from("precedence_order").select("id, content_digest"));
+    expect(orders.length).toBeGreaterThan(0);
+    for (const o of orders) {
+      const [event] = ok(
+        await alice.db
+          .from("audit_event")
+          .select("snapshot_digest")
+          .eq("table_name", "precedence_order")
+          .eq("row_id", o.id),
+      );
+      expect(event?.snapshot_digest).toBe(o.content_digest);
+    }
   });
 
   it("refuses a duplicate work package code in a project", async () => {
