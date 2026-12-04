@@ -1,0 +1,712 @@
+//! The generic rule kinds of R20 and the HVAC and smoke control formulas of R24, R25, R27 and
+//! R29. Every value is an exact rational; every comparison is one cross-multiplied inequality
+//! between a value A and a bound B, both computed from the inputs as written and the threshold
+//! a person validated. No threshold, coefficient or constant of any trade is written here: each
+//! comes from the request (the contract, the deployer's standards or the note itself).
+
+use crate::units::Dimension;
+use crate::{
+    certificate, empty_outcome, read, read_any, value_out, Comparator, Outcome, Quantity, Request,
+    State,
+};
+use num_bigint::BigInt;
+use num_rational::BigRational;
+use num_traits::{Signed, Zero};
+use std::collections::BTreeMap;
+
+/// Items of one list input (`supply.1` ... `supply.n`) at most. Larger networks are split by the
+/// person who sets the check up.
+pub const MAX_LIST_ITEMS: usize = 100;
+/// Components of a class, labels of a scale, and characters of a label, at most.
+pub const MAX_CLASS_COMPONENTS: usize = 6;
+pub const MAX_SCALE_LABELS: usize = 50;
+pub const MAX_LABEL_CHARS: usize = 40;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A = numerator / denominator, B = threshold (R20 `ratio_min`, `ratio_max`).
+    Ratio,
+    /// A = |sum of the parts - total|, B = threshold, or threshold x total (R20 `sum_balance`).
+    SumBalance,
+    /// A = sum of one side, B = sum of the other side plus the threshold, or times one plus the
+    /// threshold (R24 supply and extract per zone, R25 fan duty, R29 installed power).
+    Covers,
+    /// A = |stated - recomputed|, B = threshold, or threshold x recomputed (R20
+    /// `stated_result_consistency`).
+    Consistency,
+    /// A = |t_supply - t_outdoor| / |t_extract - t_outdoor|, B = threshold (R24).
+    HeatRecovery,
+    /// A = components whose stated rank reaches the required rank, B = components (R20
+    /// `classification_match`).
+    Classification,
+}
+
+pub struct KindDef {
+    pub id: &'static str,
+    pub version: u32,
+    pub kind: Kind,
+    /// Comparators accepted; others are `comparator_not_supported`.
+    pub comparators: &'static [Comparator],
+}
+
+const ANY: &[Comparator] = &[
+    Comparator::Le,
+    Comparator::Lt,
+    Comparator::Ge,
+    Comparator::Gt,
+];
+const MIN: &[Comparator] = &[Comparator::Ge, Comparator::Gt];
+const MAX: &[Comparator] = &[Comparator::Le, Comparator::Lt];
+const AT_LEAST: &[Comparator] = &[Comparator::Ge];
+
+pub const RULES: &[KindDef] = &[
+    KindDef {
+        id: "ratio_min",
+        version: 1,
+        kind: Kind::Ratio,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "ratio_max",
+        version: 1,
+        kind: Kind::Ratio,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "sum_balance",
+        version: 1,
+        kind: Kind::SumBalance,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "supply_extract_overpressure",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "supply_extract_underpressure",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "fan_pressure_vs_network",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "installed_power_vs_load",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "stated_duct_velocity",
+        version: 1,
+        kind: Kind::Consistency,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "coil_power_consistency",
+        version: 1,
+        kind: Kind::Consistency,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "water_flow_consistency",
+        version: 1,
+        kind: Kind::Consistency,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "heat_recovery_efficiency",
+        version: 1,
+        kind: Kind::HeatRecovery,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "classification_match",
+        version: 1,
+        kind: Kind::Classification,
+        comparators: AT_LEAST,
+    },
+];
+
+/// Fixed inputs of each rule, in the order Lean receives them; list inputs are named below.
+pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
+    match id {
+        "ratio_min" | "ratio_max" => &["numerator", "denominator"],
+        "sum_balance" => &["total"],
+        "fan_pressure_vs_network" => &["fan_available", "density"],
+        "stated_duct_velocity" => &["flow", "area", "stated"],
+        "coil_power_consistency" => &[
+            "flow",
+            "density",
+            "heat_capacity",
+            "temperature_in",
+            "temperature_out",
+            "stated",
+        ],
+        "water_flow_consistency" => &[
+            "power",
+            "density",
+            "heat_capacity",
+            "temperature_supply",
+            "temperature_return",
+            "stated",
+        ],
+        "heat_recovery_efficiency" => &[
+            "temperature_outdoor",
+            "temperature_extract",
+            "temperature_supply",
+        ],
+        _ => &[],
+    }
+}
+
+/// List inputs of each rule: (prefix, fields of one item). An item with one field is named
+/// `prefix.N`; with several, `prefix.N.field`. Items are numbered from 1 without gaps.
+pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str])] {
+    match id {
+        "sum_balance" => &[("part", &[])],
+        "supply_extract_overpressure" | "supply_extract_underpressure" => {
+            &[("supply", &[]), ("extract", &[])]
+        }
+        "installed_power_vs_load" => &[("installed", &[]), ("load", &[])],
+        "fan_pressure_vs_network" => &[
+            ("section", &["loss_per_m", "length"]),
+            ("fitting", &["zeta", "velocity"]),
+            ("component", &[]),
+        ],
+        _ => &[],
+    }
+}
+
+/// One term of a sum, as Lean receives it.
+#[derive(Clone, Debug)]
+enum Term {
+    /// A quantity taken as it is.
+    Plain(BigRational),
+    /// A pressure loss per metre times a length.
+    Linear(BigRational, BigRational),
+    /// A loss coefficient times the dynamic pressure, density x velocity^2 / 2.
+    Fitting(BigRational, BigRational),
+}
+
+fn zero() -> BigRational {
+    BigRational::zero()
+}
+
+fn one() -> BigRational {
+    BigRational::from_integer(BigInt::from(1))
+}
+
+fn abs_diff(a: &BigRational, b: &BigRational) -> BigRational {
+    (a - b).abs()
+}
+
+/// What the evaluation of one request gives before it becomes an outcome.
+struct Computed {
+    a: BigRational,
+    b: BigRational,
+    /// SI unit in which A and B are expressed.
+    unit: &'static str,
+    computed: Option<(BigRational, &'static str)>,
+    ranks: Option<Vec<[usize; 2]>>,
+}
+
+/// Evaluates one request of a rule of this module. Errors of the request (a missing threshold
+/// field where one is needed, classes given to a quantity rule) are errors; everything about the
+/// inputs is a `not_verifiable` outcome with its reason.
+pub fn evaluate(rule: &KindDef, request: &Request) -> Result<Outcome, String> {
+    let requirement = &request.requirement;
+    let classes = request.stated_class.is_some()
+        || requirement.required_class.is_some()
+        || requirement.scales.is_some();
+    if rule.kind == Kind::Classification {
+        if requirement.threshold.is_some() || requirement.tolerance.is_some() {
+            return Err("invalid request: classification_match takes no threshold".into());
+        }
+    } else {
+        if classes {
+            return Err(format!(
+                "invalid request: classes given to rule {}",
+                rule.id
+            ));
+        }
+        if requirement.threshold.is_none() {
+            return Err("invalid request: missing field `threshold`".into());
+        }
+    }
+    let comparator = requirement.comparator;
+    let result = if !rule.comparators.contains(&comparator) {
+        Err("comparator_not_supported".to_string())
+    } else {
+        compute(rule, request)
+    };
+    Ok(match result {
+        Err(reason) => empty_outcome(rule.id, rule.version, reason),
+        Ok(c) => {
+            let (cert, holds) = certificate(&c.a, &c.b, comparator);
+            let threshold = match &requirement.threshold {
+                Some(q) => Some(read_any(q, "threshold").map_err(|e| e.to_string())?),
+                None => None,
+            };
+            Outcome {
+                rule: rule.id.to_string(),
+                rule_version: rule.version,
+                state: if holds {
+                    State::Satisfied
+                } else {
+                    State::Violated
+                },
+                reason: None,
+                value: Some(value_out(&c.a, c.unit)),
+                bound: threshold.map(|(d, t)| value_out(&t, d.si_unit())),
+                tolerance: None,
+                effective_bound: Some(value_out(&c.b, c.unit)),
+                interval: None,
+                pi_bound: None,
+                certificate: Some(cert),
+                computed: c.computed.map(|(v, u)| value_out(&v, u)),
+                ranks: c.ranks,
+            }
+        }
+    })
+}
+
+/// The inputs of a request, checked against the names the rule takes.
+struct Inputs<'a> {
+    map: &'a BTreeMap<String, Option<Quantity>>,
+}
+
+impl<'a> Inputs<'a> {
+    fn get(&self, name: &str) -> Result<&'a Quantity, String> {
+        self.map
+            .get(name)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| format!("missing_input:{name}"))
+    }
+
+    fn read(&self, name: &str, dimension: Dimension) -> Result<BigRational, String> {
+        read(self.get(name)?, dimension, name)
+    }
+
+    fn positive(&self, name: &str, dimension: Dimension) -> Result<BigRational, String> {
+        let value = self.read(name, dimension)?;
+        if !value.is_positive() {
+            return Err(format!("non_positive_input:{name}"));
+        }
+        Ok(value)
+    }
+
+    /// Number of items of a list, numbered from 1 without gaps; at least one unless `may_be_empty`.
+    fn count(&self, prefix: &str, may_be_empty: bool) -> Result<usize, String> {
+        let mut indices = Vec::new();
+        for key in self.map.keys() {
+            let Some(rest) = key.strip_prefix(prefix).and_then(|r| r.strip_prefix('.')) else {
+                continue;
+            };
+            let index = rest.split('.').next().unwrap_or("");
+            if let Some(n) = list_index(index) {
+                if !indices.contains(&n) {
+                    indices.push(n);
+                }
+            }
+        }
+        let n = indices.len();
+        if n == 0 && !may_be_empty {
+            return Err(format!("missing_input:{prefix}.1"));
+        }
+        if n > MAX_LIST_ITEMS {
+            return Err(format!("too_many_items:{prefix}"));
+        }
+        if indices.iter().any(|&i| i > n) {
+            return Err(format!("list_not_contiguous:{prefix}"));
+        }
+        Ok(n)
+    }
+}
+
+/// A list index as written: a positive integer without a leading zero.
+fn list_index(text: &str) -> Option<usize> {
+    if text.is_empty() || text.starts_with('0') || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// Every input name the rule accepts given its lists, to refuse any other.
+fn check_names(rule: &KindDef, map: &BTreeMap<String, Option<Quantity>>) -> Result<(), String> {
+    let fixed = fixed_inputs(rule.id);
+    let lists = list_inputs(rule.id);
+    for name in map.keys() {
+        if fixed.contains(&name.as_str()) {
+            continue;
+        }
+        let known = lists.iter().any(|(prefix, fields)| {
+            let Some(rest) = name.strip_prefix(prefix).and_then(|r| r.strip_prefix('.')) else {
+                return false;
+            };
+            let mut parts = rest.splitn(2, '.');
+            let index = parts.next().unwrap_or("");
+            let field = parts.next();
+            list_index(index).is_some()
+                && match field {
+                    None => fields.is_empty(),
+                    Some(f) => fields.contains(&f),
+                }
+        });
+        if !known {
+            return Err(format!("unexpected_input:{name}"));
+        }
+    }
+    Ok(())
+}
+
+/// The threshold, either of the given dimension or a ratio. Ok(None) for a ratio.
+fn threshold(request: &Request, dimension: Dimension) -> Result<(BigRational, bool), String> {
+    let q = request
+        .requirement
+        .threshold
+        .as_ref()
+        .ok_or("missing_threshold")?;
+    let (d, value) = read_any(q, "threshold")?;
+    if d == Dimension::Ratio && dimension != Dimension::Ratio {
+        Ok((value, true))
+    } else if d == dimension {
+        Ok((value, false))
+    } else {
+        Err("dimension_mismatch:threshold".into())
+    }
+}
+
+fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
+    if rule.kind != Kind::Classification {
+        if let Some(tolerance) = &request.requirement.tolerance {
+            // The margin of these rules is their threshold; a second tolerance is refused rather
+            // than combined in a way nobody validated.
+            let t = match crate::units::lookup(&tolerance.unit) {
+                Some((d, ..)) => crate::read_difference(tolerance, d, "tolerance")?,
+                None => return Err("unknown_unit:tolerance".into()),
+            };
+            if !t.is_zero() {
+                return Err("tolerance_not_supported".into());
+            }
+        }
+        check_names(rule, &request.inputs)?;
+    }
+    let inputs = Inputs {
+        map: &request.inputs,
+    };
+    match rule.kind {
+        Kind::Ratio => ratio(request, &inputs),
+        Kind::SumBalance => sum_balance(request, &inputs),
+        Kind::Covers => covers(rule, request, &inputs),
+        Kind::Consistency => consistency(rule, request, &inputs),
+        Kind::HeatRecovery => heat_recovery(request, &inputs),
+        Kind::Classification => classification(request),
+    }
+}
+
+fn ratio(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let (nd, numerator) = read_any(inputs.get("numerator")?, "numerator")?;
+    let (dd, denominator) = read_any(inputs.get("denominator")?, "denominator")?;
+    if !denominator.is_positive() {
+        return Err("non_positive_input:denominator".into());
+    }
+    let dimension =
+        Dimension::quotient(nd, dd).ok_or("dimension_mismatch:denominator".to_string())?;
+    let q = request
+        .requirement
+        .threshold
+        .as_ref()
+        .ok_or("missing_threshold")?;
+    let (td, bound) = read_any(q, "threshold")?;
+    if td != dimension {
+        return Err("dimension_mismatch:threshold".into());
+    }
+    Ok(Computed {
+        a: numerator / denominator,
+        b: bound,
+        unit: dimension.si_unit(),
+        computed: None,
+        ranks: None,
+    })
+}
+
+/// Reads every item of a one-field list, all of one dimension (the first item's).
+fn plain_list(
+    inputs: &Inputs,
+    prefix: &str,
+    dimension: Option<Dimension>,
+) -> Result<(Dimension, Vec<BigRational>), String> {
+    let n = inputs.count(prefix, false)?;
+    let mut dim = dimension;
+    let mut values = Vec::with_capacity(n);
+    for i in 1..=n {
+        let name = format!("{prefix}.{i}");
+        let (d, v) = read_any(inputs.get(&name)?, &name)?;
+        match dim {
+            None => dim = Some(d),
+            Some(expected) if expected != d => return Err(format!("dimension_mismatch:{name}")),
+            _ => {}
+        }
+        values.push(v);
+    }
+    Ok((dim.expect("at least one item"), values))
+}
+
+fn sum(values: &[BigRational]) -> BigRational {
+    values.iter().fold(zero(), |acc, v| acc + v)
+}
+
+fn sum_balance(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let (dimension, total) = read_any(inputs.get("total")?, "total")?;
+    if matches!(dimension, Dimension::Temperature | Dimension::SoundLevel) {
+        return Err("dimension_not_supported:total".into());
+    }
+    let (_, parts) = plain_list(inputs, "part", Some(dimension))?;
+    let (t, relative) = threshold(request, dimension)?;
+    if relative && !total.is_positive() {
+        return Err("non_positive_input:total".into());
+    }
+    Ok(Computed {
+        a: abs_diff(&sum(&parts), &total),
+        b: if relative { t * &total } else { t },
+        unit: dimension.si_unit(),
+        computed: None,
+        ranks: None,
+    })
+}
+
+/// The value of a term, in SI.
+fn term_value(term: &Term, density: &BigRational) -> BigRational {
+    match term {
+        Term::Plain(v) => v.clone(),
+        Term::Linear(r, l) => r * l,
+        Term::Fitting(zeta, v) => zeta * density * v * v / BigRational::from_integer(2.into()),
+    }
+}
+
+fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let (a, b, dimension) = match rule.id {
+        "supply_extract_overpressure" | "supply_extract_underpressure" => {
+            let (_, supply) = plain_list(inputs, "supply", Some(Dimension::VolumeFlow))?;
+            let (_, extract) = plain_list(inputs, "extract", Some(Dimension::VolumeFlow))?;
+            let (supply, extract) = (sum(&supply), sum(&extract));
+            if rule.id == "supply_extract_overpressure" {
+                (supply, extract, Dimension::VolumeFlow)
+            } else {
+                (extract, supply, Dimension::VolumeFlow)
+            }
+        }
+        "installed_power_vs_load" => {
+            let (_, installed) = plain_list(inputs, "installed", Some(Dimension::Power))?;
+            let (_, load) = plain_list(inputs, "load", Some(Dimension::Power))?;
+            (sum(&installed), sum(&load), Dimension::Power)
+        }
+        "fan_pressure_vs_network" => {
+            let fan = inputs.read("fan_available", Dimension::Pressure)?;
+            let sections = inputs.count("section", true)?;
+            let fittings = inputs.count("fitting", true)?;
+            let components = inputs.count("component", true)?;
+            let mut terms = Vec::new();
+            for i in 1..=sections {
+                terms.push(Term::Linear(
+                    inputs.read(
+                        &format!("section.{i}.loss_per_m"),
+                        Dimension::PressurePerLength,
+                    )?,
+                    inputs.read(&format!("section.{i}.length"), Dimension::Length)?,
+                ));
+            }
+            let density = if fittings > 0 {
+                inputs.positive("density", Dimension::Density)?
+            } else {
+                if inputs.map.contains_key("density") {
+                    return Err("unexpected_input:density".into());
+                }
+                zero()
+            };
+            for i in 1..=fittings {
+                terms.push(Term::Fitting(
+                    inputs.read(&format!("fitting.{i}.zeta"), Dimension::Ratio)?,
+                    inputs.read(&format!("fitting.{i}.velocity"), Dimension::Velocity)?,
+                ));
+            }
+            for i in 1..=components {
+                terms.push(Term::Plain(
+                    inputs.read(&format!("component.{i}"), Dimension::Pressure)?,
+                ));
+            }
+            if terms.is_empty() {
+                return Err("missing_input:section.1".into());
+            }
+            let network = terms
+                .iter()
+                .fold(zero(), |acc, t| acc + term_value(t, &density));
+            (fan, network, Dimension::Pressure)
+        }
+        _ => unreachable!("every covers rule has its sides"),
+    };
+    let (t, relative) = threshold(request, dimension)?;
+    if relative && b.is_zero() {
+        // A relative margin on nothing says nothing: refused, as sum_balance refuses it.
+        return Err(format!("non_positive_input:{}", reference_side(rule.id)));
+    }
+    let bound = if relative { b * (one() + t) } else { b + t };
+    Ok(Computed {
+        a,
+        b: bound,
+        unit: dimension.si_unit(),
+        computed: None,
+        ranks: None,
+    })
+}
+
+/// The list whose sum a relative margin of a covers rule is taken on.
+fn reference_side(id: &str) -> &'static str {
+    match id {
+        "supply_extract_overpressure" => "extract",
+        "supply_extract_underpressure" => "supply",
+        "installed_power_vs_load" => "load",
+        _ => "network",
+    }
+}
+
+fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let (computed, dimension) = match rule.id {
+        "stated_duct_velocity" => {
+            let flow = inputs.read("flow", Dimension::VolumeFlow)?;
+            let area = inputs.positive("area", Dimension::Area)?;
+            (flow / area, Dimension::Velocity)
+        }
+        "coil_power_consistency" => {
+            let flow = inputs.read("flow", Dimension::VolumeFlow)?;
+            let density = inputs.positive("density", Dimension::Density)?;
+            let cp = inputs.positive("heat_capacity", Dimension::SpecificHeat)?;
+            let t_in = inputs.read("temperature_in", Dimension::Temperature)?;
+            let t_out = inputs.read("temperature_out", Dimension::Temperature)?;
+            (
+                density * cp * flow * abs_diff(&t_out, &t_in),
+                Dimension::Power,
+            )
+        }
+        "water_flow_consistency" => {
+            let power = inputs.read("power", Dimension::Power)?;
+            let density = inputs.positive("density", Dimension::Density)?;
+            let cp = inputs.positive("heat_capacity", Dimension::SpecificHeat)?;
+            let t_s = inputs.read("temperature_supply", Dimension::Temperature)?;
+            let t_r = inputs.read("temperature_return", Dimension::Temperature)?;
+            let dt = abs_diff(&t_s, &t_r);
+            if dt.is_zero() {
+                return Err("zero_temperature_difference".into());
+            }
+            (power / (density * cp * dt), Dimension::VolumeFlow)
+        }
+        _ => unreachable!("every consistency rule has its formula"),
+    };
+    let stated = inputs.read("stated", dimension)?;
+    let (t, relative) = threshold(request, dimension)?;
+    let unit = dimension.si_unit();
+    Ok(Computed {
+        a: abs_diff(&stated, &computed),
+        b: if relative { t * &computed } else { t },
+        unit,
+        computed: Some((computed, unit)),
+        ranks: None,
+    })
+}
+
+fn heat_recovery(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let outdoor = inputs.read("temperature_outdoor", Dimension::Temperature)?;
+    let extract = inputs.read("temperature_extract", Dimension::Temperature)?;
+    let supply = inputs.read("temperature_supply", Dimension::Temperature)?;
+    let available = abs_diff(&extract, &outdoor);
+    if available.is_zero() {
+        return Err("zero_temperature_difference".into());
+    }
+    // The supply after recovery must lie between outdoor and extract: outside, the ratio of
+    // absolute differences is not an efficiency (it would turn -20 % into 20 %, or show 140 %).
+    if abs_diff(&supply, &outdoor) + abs_diff(&extract, &supply) != available {
+        return Err("temperature_outside_range:temperature_supply".into());
+    }
+    let (t, _) = threshold(request, Dimension::Ratio)?;
+    Ok(Computed {
+        a: abs_diff(&supply, &outdoor) / available,
+        b: t,
+        unit: Dimension::Ratio.si_unit(),
+        computed: None,
+        ranks: None,
+    })
+}
+
+/// A class label folded for comparison: no white space, lower case.
+pub fn fold_label(label: &str) -> String {
+    label
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn classification(request: &Request) -> Result<Computed, String> {
+    if !request.inputs.is_empty() {
+        let name = request.inputs.keys().next().cloned().unwrap_or_default();
+        return Err(format!("unexpected_input:{name}"));
+    }
+    let requirement = &request.requirement;
+    let stated = request
+        .stated_class
+        .as_ref()
+        .ok_or("missing_input:stated_class")?;
+    let required = requirement
+        .required_class
+        .as_ref()
+        .ok_or("missing_required_class")?;
+    let scales = requirement.scales.as_ref().ok_or("missing_scales")?;
+    if !requirement.scales_validated {
+        return Err("scale_not_validated".into());
+    }
+    let n = scales.len();
+    if n == 0 || n > MAX_CLASS_COMPONENTS {
+        return Err("invalid_scales".into());
+    }
+    if stated.len() != n || required.len() != n {
+        return Err("class_components_mismatch".into());
+    }
+    let mut ranks = Vec::with_capacity(n);
+    for (i, scale) in scales.iter().enumerate() {
+        let folded: Vec<String> = scale.iter().map(|l| fold_label(l)).collect();
+        let duplicate = folded
+            .iter()
+            .enumerate()
+            .any(|(j, l)| folded[..j].contains(l));
+        if scale.is_empty()
+            || scale.len() > MAX_SCALE_LABELS
+            || duplicate
+            || folded
+                .iter()
+                .any(|l| l.is_empty() || l.chars().count() > MAX_LABEL_CHARS)
+        {
+            return Err(format!("invalid_scale:{}", i + 1));
+        }
+        let rank = |label: &str| folded.iter().position(|l| *l == fold_label(label));
+        let s = rank(&stated[i]).ok_or_else(|| format!("class_not_in_scale:stated.{}", i + 1))?;
+        let r =
+            rank(&required[i]).ok_or_else(|| format!("class_not_in_scale:required.{}", i + 1))?;
+        ranks.push([s, r]);
+    }
+    let reached = ranks.iter().filter(|[s, r]| s >= r).count();
+    let int = |k: usize| BigRational::from_integer(BigInt::from(k));
+    Ok(Computed {
+        a: int(reached),
+        b: int(n),
+        unit: "components",
+        computed: None,
+        ranks: Some(ranks),
+    })
+}

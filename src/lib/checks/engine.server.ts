@@ -1,10 +1,16 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { RULES, type RuleId } from "./rules";
+import { ENGINE_RULES, type EngineRuleId } from "./rules";
 import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
 
-export { RULE_INPUTS, RULES, type RuleId } from "./rules";
+export {
+  ENGINE_RULES,
+  type EngineRuleId,
+  RULE_INPUTS,
+  RULES,
+  type RuleId,
+} from "./rules";
 
 /** The compiled rule engine (`pnpm engine:build`); ENGINE_BIN overrides it. */
 export const engineBinary = () =>
@@ -18,19 +24,28 @@ const ENGINE_PROCESSES = 16;
 
 const quantity = z.object({ value: z.string(), unit: z.string() });
 export type EngineRequest = {
-  rule: RuleId;
+  rule: EngineRuleId;
   inputs: Record<string, z.infer<typeof quantity> | null>;
   requirement: {
     comparator: "le" | "lt" | "ge" | "gt";
-    threshold: z.infer<typeof quantity>;
+    /** Every rule but `classification_match` takes one. */
+    threshold?: z.infer<typeof quantity>;
     /** Absent means zero. */
     tolerance?: z.infer<typeof quantity>;
+    /** `classification_match`: the required class, one label per component. */
+    required_class?: string[];
+    /** `classification_match`: each component's labels, from lowest to highest. */
+    scales?: string[][];
+    /** `classification_match`: true once a person validated every scale. */
+    scales_validated?: boolean;
   };
+  /** `classification_match`: the stated class, one label per component. */
+  stated_class?: string[];
 };
 
 const value = z.object({ num: z.string(), den: z.string(), decimal: z.string(), unit: z.string() });
 export const engineOutcomeSchema = z.object({
-  rule: z.enum(RULES),
+  rule: z.enum(ENGINE_RULES),
   rule_version: z.number().int().positive(),
   state: z.enum(["satisfied", "violated", "not_verifiable"]),
   reason: z.string().nullable(),
@@ -47,6 +62,13 @@ export const engineOutcomeSchema = z.object({
       rhs: z.string().regex(/^\d+$/),
     })
     .nullable(),
+  /** The value a consistency rule recomputed from the note's own inputs. */
+  computed: value.nullable().optional(),
+  /** `classification_match`: stated and required rank of each component. */
+  ranks: z
+    .array(z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]))
+    .nullable()
+    .optional(),
 });
 export type EngineOutcome = z.infer<typeof engineOutcomeSchema>;
 

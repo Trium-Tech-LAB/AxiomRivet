@@ -1,0 +1,131 @@
+# Rules of the engine for HVAC and smoke control (R20, R23 to R25, R27, R29)
+
+What the rule engine (`engine/`) and the Lean checker (`lean/Check/Rules.lean`) compute for the
+generic rule kinds of R20 and the HVAC and smoke control package of 0.9, chosen by the maintainer
+on 2026-12-04: every rule he listed except acoustics (R26, not built).
+
+**Status: engine and Lean only.** No screen sets these rules up yet, and no check stored in the
+database can use them: they need list inputs (`supply.1` ... `supply.n`) and class scales in the
+check tables, the calculation-note inventory of R19 to propose their inputs, and the display of
+R5a. Those come with the database part of R20 and with R23 to R29. Until a practitioner of the
+trade reviews them (continuous improvement, ROADMAP.md), every rule ships `not_validated`, and a
+smoke control rule shows only possible gaps.
+
+## What every rule does
+
+Each rule compares a value **A** with a bound **B**, both exact rationals computed from the inputs
+as written (converted to SI) and from the threshold of a requirement a person validated. The
+engine returns A (`value`), B (`effective_bound`), the threshold as written (`bound`) and the
+certificate `lhs = a*d`, `rhs = c*b` for A = a/b and B = c/d reduced. Lean recomputes A and B
+from the same inputs, written by the server into a generated module of digits and constructor
+names only, and proves or refutes the comparison (`templates/Holds.lean`, `Refutes.lean`).
+
+- **No value of any trade is written in the code.** Thresholds, margins, densities, heat
+  capacities, rates per area and class scales all come from the request: the contract, the
+  deployer's imported standards (R17) or the note itself, validated by a person.
+- **No tolerance** on these rules: their margin is their threshold. A non-zero tolerance is
+  `not_verifiable` (`tolerance_not_supported`) rather than combined in a way nobody validated.
+- **A ratio threshold** (`%`, or `1` for a plain number) is relative where the rule says so;
+  otherwise the threshold has the dimension of A.
+- **Temperatures** may be written in `°C` (or `degC`), negative with a hyphen-minus or U+2212, or
+  in `K`; they are converted to kelvin (t + 273.15) and refused below absolute zero. No other
+  value may be negative. A **tolerance** in `°C` is a difference: 2 °C is 2 K, never 275.15 K,
+  and it takes no sign (engine and Lean alike; this also holds for the `threshold` rule).
+- **A relative margin on zero** is refused (`non_positive_input`): an overpressure of 10 % over
+  a zero extract says nothing.
+- **Lean checks the display too**: the reduced A and B the engine shows must be the ones Lean
+  computes, not only their cross products.
+- **Lists** are numbered from 1 without gaps, at most 100 items each (`too_many_items`).
+- Anything wrong with the inputs (missing, unknown unit, wrong dimension, zero divisor) gives
+  `not_verifiable` with its reason, never a result.
+
+## The rules
+
+| Rule | Kind (R20) | Inputs | A | B | Comparators |
+|---|---|---|---|---|---|
+| `ratio_min`, `ratio_max` | ratio | `numerator`, `denominator` (> 0) | numerator / denominator | threshold, of the quotient's dimension | min: `ge` `gt`; max: `le` `lt` |
+| `sum_balance` | balance | `part.N`, `total` | \|Σ parts − total\| | threshold, or threshold × total if a ratio | `le` `lt` |
+| `supply_extract_overpressure` | balance | `supply.N`, `extract.N` (flows) | Σ supply | Σ extract + threshold, or × (1 + threshold) | any |
+| `supply_extract_underpressure` | balance | `supply.N`, `extract.N` | Σ extract | Σ supply + threshold, or × (1 + threshold) | any |
+| `installed_power_vs_load` | balance | `installed.N`, `load.N` (powers) | Σ installed | Σ load + threshold, or × (1 + threshold) | any |
+| `fan_pressure_vs_network` | balance | `fan_available`, `section.N.loss_per_m`, `section.N.length`, `fitting.N.zeta`, `fitting.N.velocity`, `density` (with fittings only), `component.N` | fan available pressure | Σ (loss per metre × length) + Σ (ζ × ρ v² / 2) + Σ components, + threshold or × (1 + threshold) | any |
+| `stated_duct_velocity` | recomputed result | `flow`, `area` (> 0), `stated` | \|stated − flow / area\| | threshold, or threshold × recomputed | `le` `lt` |
+| `coil_power_consistency` | recomputed result | `flow`, `density`, `heat_capacity`, `temperature_in`, `temperature_out`, `stated` | \|stated − ρ c<sub>p</sub> Q \|Δt\|\| | threshold, or threshold × recomputed | `le` `lt` |
+| `water_flow_consistency` | recomputed result | `power`, `density`, `heat_capacity`, `temperature_supply`, `temperature_return`, `stated` | \|stated − P / (ρ c<sub>p</sub> \|Δt\|)\| | threshold, or threshold × recomputed | `le` `lt` |
+| `heat_recovery_efficiency` | ratio | `temperature_outdoor`, `temperature_extract`, `temperature_supply` (between the other two, else `temperature_outside_range`) | \|t<sub>supply</sub> − t<sub>outdoor</sub>\| / \|t<sub>extract</sub> − t<sub>outdoor</sub>\| | threshold (ratio) | any |
+| `classification_match` | class | `stated_class`; requirement `required_class`, `scales`, `scales_validated` | components whose stated rank reaches the required rank | number of components | `ge` |
+| `pipe_water_velocity_max` (version 3) | velocity | `flow`, `diameter` | 4Q / (π d²), π bracketed | threshold ± tolerance | any: a maximum is decided on the upper velocity, a minimum on the lower one |
+
+The relative margin of the balance rules is taken on the other side: an overpressure of 10 % means
+Σ supply ≥ 1.1 × Σ extract. A specification that states it on the supply side
+((Σ supply − Σ extract) / Σ supply) must be converted by the person who validates the requirement.
+
+### How the roadmap's checks map to these rules
+
+- **R24**: flow per occupant or per area, air changes: `ratio_min` (`m3/h/pers`, `l/s/m2`,
+  `vol/h`). Network balance: `sum_balance`. Velocities: `duct_air_velocity_max` (minimum and
+  maximum, step 31). Recomputed velocity: `stated_duct_velocity`. Balancing report: `sum_balance`
+  with one part (measured) against its total (design). Supply and extract per zone: the two
+  pressure rules. Coil and exchanger power: `coil_power_consistency`. Heat recovery:
+  `heat_recovery_efficiency`.
+- **R25**: `fan_pressure_vs_network`. The friction factor (Colebrook) is a logarithm: the linear
+  loss per metre is an input taken from the note, never recomputed (gate of step 61).
+- **R27**: extraction flow against the requirement: `threshold`, or `ratio_min` per area or volume
+  of the zone. Make-up air against extraction: `ratio_min` and `ratio_max` (flow / flow, `%`).
+  Velocity at openings: `duct_air_velocity_max` (flow over the free area). Pressure differential:
+  `threshold`. Classes of smoke fans and dampers: `classification_match`. The reconciliation of
+  zones, fans and devices is counted by the application, not by the engine.
+- **R29**: losses and gains against installed power per room: `installed_power_vs_load`. Water
+  flow: `water_flow_consistency`. Pipe velocity: `pipe_water_velocity_max`, minimum and maximum.
+
+### Classes
+
+A class is a list of components, each on its own scale ordered from lowest to highest by a person
+(for example a temperature scale and a duration scale for a smoke fan). The stated class satisfies
+the required one when every component's rank reaches the required rank. A label absent from its
+scale, a scale that repeats a label (folded: no white space, lower case), a component count that
+differs, or a scale not validated by a person (`scales_validated` false) is `not_verifiable`.
+
+Lean proves the comparison of the ranks. The lookup of a label on its scale is computed twice,
+independently, by the engine (Rust) and by the server (TypeScript) before Lean runs; it is not
+itself proved by Lean. The tool compares a stated class with a required one: it never verifies a
+test report or a certificate (ROADMAP.md, "Fire safety: what the tool must never claim").
+
+## Units added for R23
+
+| Dimension | Units as written | SI |
+|---|---|---|
+| number of occupants | `pers` | `pers` |
+| volume | `m3`, `l` | `m3` |
+| ratio | `%`, `1`, `-` | `1` |
+| flow per occupant | `m3/h/pers`, `m3/(h.pers)`, `l/s/pers`, `m3/s/pers` | `m3/s/pers` |
+| flow per area | `m3/h/m2`, `m3/(h.m2)`, `l/s/m2`, `m3/s/m2` | `m3/s/m2` |
+| air change rate | `vol/h`, `1/h`, `1/s` | `1/s` |
+| power per area | `W/m2` | `W/m2` |
+| density | `kg/m3` | `kg/m3` |
+| specific heat | `J/(kg.K)`, `J/kg/K`, `kJ/(kg.K)`, `kJ/kg/K` | `J/(kg.K)` |
+| temperature | `K`, `°C`, `degC` | `K` |
+| pressure loss per length | `Pa/m` | `Pa/m` |
+
+A quotient is accepted only from a closed table: flow / occupants, flow / area, flow / volume,
+power / area, pressure / length, or two quantities of one dimension (a ratio; not temperatures or
+sound levels).
+
+## Review
+
+An adversarial review of the Lean checker (`expert`, 2026-12-04) found two false formal proofs,
+both fixed with a test each: a tolerance in °C read as a temperature (200 °C proved at most
+20 °C), and a heat recovery supply temperature outside outdoor and extract (−20 % shown as 20 %).
+It also led to refusing a relative margin on zero, Lean checking the displayed A and B, and an
+allow-list of term kinds with a scan of the generated module. Known limit: values are displayed
+in SI with three decimals, so a small flow in l/h can show as 0.000 m3/s; the exact fraction is
+stored beside it.
+
+## Tests
+
+- `engine/tests/kinds.rs`: one conversion per unit, a worked example satisfied and one violated
+  per rule with the expected A and B worked out by hand, every refusal, and properties against an
+  independent computation (seeded).
+- `tests/unit/lean-hvac.test.ts`: the same examples proved and refuted by Lean, a certificate
+  altered by one unit rejected, swapped sides and forged ranks rejected, and a differential test
+  of the engine against Lean on seeded random inputs with the boundary (A = B) decided both ways.

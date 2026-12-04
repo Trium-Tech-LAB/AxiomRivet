@@ -16,6 +16,20 @@ pub enum Dimension {
     Power,
     /// A-weighted sound level: one unit, no conversion to or from any other unit.
     SoundLevel,
+    /// A number of occupants.
+    Count,
+    Volume,
+    /// A dimensionless ratio: an efficiency, a share, a loss coefficient.
+    Ratio,
+    FlowPerPerson,
+    FlowPerArea,
+    AirChangeRate,
+    PowerPerArea,
+    Density,
+    SpecificHeat,
+    /// An absolute temperature, in kelvin; degrees Celsius are converted by adding 273.15.
+    Temperature,
+    PressurePerLength,
 }
 
 impl Dimension {
@@ -29,6 +43,33 @@ impl Dimension {
             Dimension::Pressure => "Pa",
             Dimension::Power => "W",
             Dimension::SoundLevel => "dB(A)",
+            Dimension::Count => "pers",
+            Dimension::Volume => "m3",
+            Dimension::Ratio => "1",
+            Dimension::FlowPerPerson => "m3/s/pers",
+            Dimension::FlowPerArea => "m3/s/m2",
+            Dimension::AirChangeRate => "1/s",
+            Dimension::PowerPerArea => "W/m2",
+            Dimension::Density => "kg/m3",
+            Dimension::SpecificHeat => "J/(kg.K)",
+            Dimension::Temperature => "K",
+            Dimension::PressurePerLength => "Pa/m",
+        }
+    }
+
+    /// The dimension of a quotient a / b, from a closed table: the derived quantities of the HVAC
+    /// dictionary (R23), or a dimensionless ratio of two quantities of one dimension. Anything
+    /// else is refused.
+    pub fn quotient(a: Dimension, b: Dimension) -> Option<Dimension> {
+        use Dimension::*;
+        match (a, b) {
+            (VolumeFlow, Count) => Some(FlowPerPerson),
+            (VolumeFlow, Area) => Some(FlowPerArea),
+            (VolumeFlow, Volume) => Some(AirChangeRate),
+            (Power, Area) => Some(PowerPerArea),
+            (Pressure, Length) => Some(PressurePerLength),
+            (a, b) if a == b && !matches!(a, Temperature | SoundLevel) => Some(Ratio),
+            _ => None,
         }
     }
 }
@@ -67,9 +108,38 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
         "db(a)" => (SoundLevel, 1, 1),
+        "pers" => (Count, 1, 1),
+        "m3" => (Volume, 1, 1),
+        "l" => (Volume, 1, 1000),
+        "%" => (Ratio, 1, 100),
+        "1" | "-" => (Ratio, 1, 1),
+        "m3/s/pers" | "m3/(s.pers)" => (FlowPerPerson, 1, 1),
+        "m3/h/pers" | "m3/(h.pers)" => (FlowPerPerson, 1, 3600),
+        "l/s/pers" | "l/(s.pers)" => (FlowPerPerson, 1, 1000),
+        "m3/s/m2" | "m3/(s.m2)" => (FlowPerArea, 1, 1),
+        "m3/h/m2" | "m3/(h.m2)" => (FlowPerArea, 1, 3600),
+        "l/s/m2" | "l/(s.m2)" => (FlowPerArea, 1, 1000),
+        "1/s" => (AirChangeRate, 1, 1),
+        "1/h" | "vol/h" => (AirChangeRate, 1, 3600),
+        "w/m2" => (PowerPerArea, 1, 1),
+        "kg/m3" => (Density, 1, 1),
+        "j/(kg.k)" | "j/(kg\u{00b7}k)" | "j/kg/k" => (SpecificHeat, 1, 1),
+        "kj/(kg.k)" | "kj/(kg\u{00b7}k)" | "kj/kg/k" => (SpecificHeat, 1000, 1),
+        "k" => (Temperature, 1, 1),
+        // Affine: the reader adds 273.15 after this factor (see `CELSIUS_OFFSET`).
+        "°c" | "degc" => (Temperature, 1, 1),
+        "pa/m" => (PressurePerLength, 1, 1),
         _ => return None,
     })
 }
+
+/// Whether a unit is written in degrees Celsius: its value may be negative and 273.15 is added.
+pub fn is_celsius(unit: &str) -> bool {
+    matches!(fold(unit).as_str(), "°c" | "degc")
+}
+
+/// 273.15, added to a temperature in degrees Celsius.
+pub const CELSIUS_OFFSET: (u64, u64) = (27315, 100);
 
 /// The factor of a known unit, as an exact rational.
 pub fn factor(num: u64, den: u64) -> BigRational {

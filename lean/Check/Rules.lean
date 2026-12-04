@@ -11,10 +11,28 @@ namespace Check
 
 inductive Dim where
   | length | area | volumeFlow | velocity | pressure | power | soundLevel
+  | count | volume | ratio | flowPerPerson | flowPerArea | airChangeRate | powerPerArea
+  | density | specificHeat | temperature | pressurePerLength | rank
   deriving DecidableEq, Repr
 
+/-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
+dimensionless ratio of two quantities of one dimension. As `Dimension::quotient` in the engine. -/
+def Dim.quot : Dim → Dim → Option Dim
+  | .volumeFlow, .count => some .flowPerPerson
+  | .volumeFlow, .area => some .flowPerArea
+  | .volumeFlow, .volume => some .airChangeRate
+  | .power, .area => some .powerPerArea
+  | .pressure, .length => some .pressurePerLength
+  | a, b => if a == b && a != .temperature && a != .soundLevel && a != .rank then some .ratio
+    else none
+
+/-- Units. `degC` is a temperature in degrees Celsius, `degCNeg` one below zero written without
+its sign; both are converted to kelvin by `Qty.si`. `rank` is a position on a class scale. -/
 inductive U where
   | m | cm | mm | m2 | cm2 | mm2 | m3_s | m3_h | l_s | l_h | m_s | pa | kpa | bar | w | kw | dBA
+  | pers | m3 | l | pct | one
+  | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
+  | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -25,6 +43,18 @@ def U.dim : U → Dim
   | .pa | .kpa | .bar => .pressure
   | .w | .kw => .power
   | .dBA => .soundLevel
+  | .pers => .count
+  | .m3 | .l => .volume
+  | .pct | .one => .ratio
+  | .m3_s_pers | .m3_h_pers | .l_s_pers => .flowPerPerson
+  | .m3_s_m2 | .m3_h_m2 | .l_s_m2 => .flowPerArea
+  | .per_s | .per_h => .airChangeRate
+  | .w_m2 => .powerPerArea
+  | .kg_m3 => .density
+  | .j_kgK | .kj_kgK => .specificHeat
+  | .kelvin | .degC | .degCNeg => .temperature
+  | .pa_m => .pressurePerLength
+  | .rank => .rank
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -35,6 +65,13 @@ def U.factor : U → Nat × Nat
   | .pa => (1, 1) | .kpa => (1000, 1) | .bar => (100000, 1)
   | .w => (1, 1) | .kw => (1000, 1)
   | .dBA => (1, 1)
+  | .pers => (1, 1) | .m3 => (1, 1) | .l => (1, 1000) | .pct => (1, 100) | .one => (1, 1)
+  | .m3_s_pers => (1, 1) | .m3_h_pers => (1, 3600) | .l_s_pers => (1, 1000)
+  | .m3_s_m2 => (1, 1) | .m3_h_m2 => (1, 3600) | .l_s_m2 => (1, 1000)
+  | .per_s => (1, 1) | .per_h => (1, 3600)
+  | .w_m2 => (1, 1) | .kg_m3 => (1, 1) | .j_kgK => (1, 1) | .kj_kgK => (1000, 1)
+  | .kelvin => (1, 1) | .degC => (1, 1) | .degCNeg => (1, 1)
+  | .pa_m => (1, 1) | .rank => (1, 1)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -42,9 +79,78 @@ structure Qty where
   scale : Nat
   unit : U
 
-/-- The value in SI, as an unreduced fraction (numerator, denominator). -/
+/-- The value in SI, as an unreduced fraction (numerator, denominator). A temperature in degrees
+Celsius is t + 273.15 kelvin, or 273.15 - t for `degCNeg`. -/
 def Qty.si (q : Qty) : Nat × Nat :=
-  (q.num * q.unit.factor.1, 10 ^ q.scale * q.unit.factor.2)
+  match q.unit with
+  | .degC => (q.num * 100 + 27315 * 10 ^ q.scale, 100 * 10 ^ q.scale)
+  | .degCNeg => (27315 * 10 ^ q.scale - q.num * 100, 100 * 10 ^ q.scale)
+  | u => (q.num * u.factor.1, 10 ^ q.scale * u.factor.2)
+
+/-- A temperature below zero is never below absolute zero, so the subtraction above is exact. -/
+def Qty.valid (q : Qty) : Bool :=
+  match q.unit with
+  | .degCNeg => Nat.ble (q.num * 100) (27315 * 10 ^ q.scale)
+  | _ => true
+
+def Qty.hasDim (q : Qty) (d : Dim) : Bool := q.unit.dim == d
+
+/-- A difference in SI: a tolerance. A temperature difference written in degrees Celsius is the
+same number of kelvin, with no offset; a difference has no sign (`degCNeg` is refused by
+`Problem.wellFormed`). -/
+def Qty.diff (q : Qty) : Nat × Nat :=
+  match q.unit with
+  | .degC | .degCNeg => (q.num, 10 ^ q.scale)
+  | u => (q.num * u.factor.1, 10 ^ q.scale * u.factor.2)
+
+/-! Fractions are unreduced pairs (numerator, denominator); every denominator used is positive. -/
+
+def fadd (x y : Nat × Nat) : Nat × Nat := (x.1 * y.2 + y.1 * x.2, x.2 * y.2)
+def fmul (x y : Nat × Nat) : Nat × Nat := (x.1 * y.1, x.2 * y.2)
+def fdiv (x y : Nat × Nat) : Nat × Nat := (x.1 * y.2, x.2 * y.1)
+/-- |x - y|: one of the two natural subtractions is zero, the other is the distance. -/
+def fdist (x y : Nat × Nat) : Nat × Nat :=
+  (x.1 * y.2 - y.1 * x.2 + (y.1 * x.2 - x.1 * y.2), x.2 * y.2)
+def fsum (l : List (Nat × Nat)) : Nat × Nat := l.foldl fadd (0, 1)
+/-- Equality of two fractions with positive denominators. -/
+def feq (x y : Nat × Nat) : Bool := x.1 * y.2 == y.1 * x.2
+
+/-- One term of a sum: a quantity as it is, a loss per metre times a length, or a loss
+coefficient times the dynamic pressure (density times velocity squared over two). -/
+inductive Term where
+  | q (x : Qty)
+  | linear (r l : Qty)
+  | fitting (zeta v : Qty)
+
+/-- The dimension of a term, or none when its parts do not fit. -/
+def Term.dim : Term → Option Dim
+  | .q x => some x.unit.dim
+  | .linear r l => if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure else none
+  | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
+
+def Term.isFitting : Term → Bool
+  | .fitting _ _ => true
+  | _ => false
+
+def Term.isPlain : Term → Bool
+  | .q _ => true
+  | _ => false
+
+def Term.valid : Term → Bool
+  | .q x => x.valid
+  | .linear r l => r.valid && l.valid
+  | .fitting z v => z.valid && v.valid
+
+/-- The value of a term in SI, the density `rho` used by fittings only. -/
+def Term.val (rho : Qty) : Term → Nat × Nat
+  | .q x => x.si
+  | .linear r l => fmul r.si l.si
+  | .fitting z v => fmul (fmul z.si (fmul rho.si (fmul v.si v.si))) (1, 2)
+
+/-- Stated rank, required rank, for each component of a class. -/
+def rankPairs : List Qty → List (Nat × Nat)
+  | s :: r :: rest => (s.num, r.num) :: rankPairs rest
+  | _ => []
 
 inductive Cmp where
   | le | lt | ge | gt
@@ -62,9 +168,11 @@ def Cmp.isMax : Cmp → Bool
 
 /-- How the value is computed from the inputs. For the pipe rule, pi is bracketed by
 333/106 < pi < 355/113: `pipeUpper` uses the lower bound of pi (largest velocity), `pipeLower`
-the upper bound (smallest velocity). -/
+the upper bound (smallest velocity). The methods after `threshold` are the generic kinds and the
+HVAC formulas of R20 to R29, each comparing a value A with a bound B computed from the inputs. -/
 inductive Method where
   | duct | pipeUpper | pipeLower | threshold
+  | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -81,6 +189,15 @@ structure Problem where
   /-- The certificate of the engine: the cross-multiplied integers. -/
   lhs : Nat
   rhs : Nat
+  /-- Fixed inputs of the methods after `threshold`, in the order of `Problem.sides`; for
+  `classMatch`, the stated and required rank of each component in turn. -/
+  ins : List Qty := []
+  /-- The two sides of `covers` (A is the sum of `xs`, B of `ys`); the parts of `sumBalance`. -/
+  xs : List Term := []
+  ys : List Term := []
+  /-- The value A and the bound B the engine displays, reduced; when given, they must be the ones
+  Lean computes, so that a proof never stands beside a wrong displayed value. -/
+  shown : Option ((Nat × Nat) × (Nat × Nat)) := none
 
 def reduce (p : Nat × Nat) : Nat × Nat :=
   (p.1 / Nat.gcd p.1 p.2, p.2 / Nat.gcd p.1 p.2)
@@ -94,48 +211,179 @@ def Problem.value (p : Problem) : Nat × Nat :=
   | .pipeUpper => (4 * q.1 * 106 * (s.2 * s.2), q.2 * 333 * (s.1 * s.1))
   | .pipeLower => (4 * q.1 * 113 * (s.2 * s.2), q.2 * 355 * (s.1 * s.1))
   | .threshold => q
+  | _ => (0, 1)
 
 /-- The bound the value is compared with, in SI, as an unreduced fraction: threshold + tolerance
 for a maximum, threshold - tolerance for a minimum, where natural subtraction stops at zero. It
 is recomputed here from the threshold and the tolerance, never taken from the engine. -/
 def Problem.effective (p : Problem) : Nat × Nat :=
   let b := p.bound.si
-  let t := p.tol.si
+  let t := p.tol.diff
   if p.cmp.isMax then (b.1 * t.2 + t.1 * b.2, b.2 * t.2)
   else (b.1 * t.2 - t.1 * b.2, b.2 * t.2)
 
-/-- Dimensions and preconditions of each rule, as the engine checks them. The duct rule takes a
-maximum or a minimum velocity; the pipe rule only a maximum, since its bracketing of pi decides
-`holds` on the upper velocity. -/
+/-- The bound of a recomputed result: the threshold itself, or a share of the recomputed value
+when the threshold is a ratio. -/
+def relBound (bound : Qty) (c : Nat × Nat) : Nat × Nat :=
+  if bound.hasDim .ratio then fmul bound.si c else bound.si
+
+def Problem.statedDuctSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.ins with
+  | [flow, area, stated] =>
+    let c := fdiv flow.si area.si
+    (fdist stated.si c, relBound p.bound c)
+  | _ => ((0, 1), (0, 1))
+
+def Problem.coilPowerSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.ins with
+  | [flow, rho, cp, tIn, tOut, stated] =>
+    let c := fmul (fmul rho.si cp.si) (fmul flow.si (fdist tOut.si tIn.si))
+    (fdist stated.si c, relBound p.bound c)
+  | _ => ((0, 1), (0, 1))
+
+def Problem.waterFlowSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.ins with
+  | [power, rho, cp, tSup, tRet, stated] =>
+    let c := fdiv power.si (fmul (fmul rho.si cp.si) (fdist tSup.si tRet.si))
+    (fdist stated.si c, relBound p.bound c)
+  | _ => ((0, 1), (0, 1))
+
+def Problem.heatRecoverySides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.ins with
+  | [tOutdoor, tExtract, tSupply] =>
+    (fdiv (fdist tSupply.si tOutdoor.si) (fdist tExtract.si tOutdoor.si), p.bound.si)
+  | _ => ((0, 1), (0, 1))
+
+/-- The common dimension of the terms of `covers`, taken from its first term. -/
+def Problem.coversDim (p : Problem) : Option Dim :=
+  match p.xs.head? with
+  | some t => t.dim
+  | none => none
+
+/-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
+effective bound. -/
+def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.method with
+  | .duct | .pipeUpper | .pipeLower | .threshold => (p.value, p.effective)
+  | .ratio => (fdiv p.a.si p.b.si, p.bound.si)
+  | .sumBalance =>
+    let total := p.a.si
+    let parts := fsum (p.xs.map (Term.val p.b))
+    (fdist parts total,
+      if p.bound.hasDim .ratio && !p.a.hasDim .ratio then fmul p.bound.si total else p.bound.si)
+  | .covers =>
+    let rhs := fsum (p.ys.map (Term.val p.a))
+    (fsum (p.xs.map (Term.val p.a)),
+      if p.bound.hasDim .ratio then fmul rhs (fadd (1, 1) p.bound.si) else fadd rhs p.bound.si)
+  | .statedDuct => p.statedDuctSides
+  | .coilPower => p.coilPowerSides
+  | .waterFlow => p.waterFlowSides
+  | .heatRecovery => p.heatRecoverySides
+  | .classMatch =>
+    let pairs := rankPairs p.ins
+    (((pairs.filter (fun x => Nat.ble x.2 x.1)).length, 1), (pairs.length, 1))
+
+/-- The dimensions an input list must have, in order. -/
+def dimsAre (qs : List Qty) (ds : List Dim) : Bool :=
+  qs.length == ds.length && (qs.zip ds).all (fun x => x.1.hasDim x.2)
+
+/-- A threshold of the result's dimension, or a ratio of the recomputed value. -/
+def boundOf (bound : Qty) (d : Dim) : Bool := bound.hasDim d || bound.hasDim .ratio
+
+/-- Every term has the dimension `d`. -/
+def termsAre (ts : List Term) (d : Dim) : Bool := ts.all (fun t => t.dim == some d)
+
+/-- Dimensions and preconditions of each rule, as the engine checks them. The duct and pipe rules
+take a maximum or a minimum velocity; the pipe rule decides each on the matching end of its pi
+bracket (`holds`, `fails`). The methods after `threshold` take no tolerance: their margin is the
+threshold. -/
 def Problem.wellFormed (p : Problem) : Bool :=
-  p.tol.unit.dim == p.bound.unit.dim &&
+  p.tol.unit.dim == p.bound.unit.dim && p.tol.unit != .degCNeg &&
+  p.a.valid && p.b.valid && p.bound.valid && p.ins.all Qty.valid &&
+  p.xs.all Term.valid && p.ys.all Term.valid &&
   match p.method with
   | .duct =>
     p.a.unit.dim == .volumeFlow && p.b.unit.dim == .area && p.bound.unit.dim == .velocity &&
       p.b.num > 0
   | .pipeUpper | .pipeLower =>
     p.a.unit.dim == .volumeFlow && p.b.unit.dim == .length && p.bound.unit.dim == .velocity &&
-      p.b.num > 0 && p.cmp.isMax
+      p.b.num > 0
   | .threshold => p.a.unit.dim == p.bound.unit.dim
+  | .ratio =>
+    p.tol.num == 0 && p.b.num > 0 && Dim.quot p.a.unit.dim p.b.unit.dim == some p.bound.unit.dim
+  | .sumBalance =>
+    let d := p.a.unit.dim
+    p.tol.num == 0 && !p.xs.isEmpty && p.xs.all Term.isPlain && termsAre p.xs d &&
+      d != .temperature &&
+      d != .soundLevel && d != .rank && boundOf p.bound d &&
+      (!(p.bound.hasDim .ratio && d != .ratio) || p.a.num > 0)
+  | .covers =>
+    let d := p.coversDim
+    p.tol.num == 0 && !p.ys.isEmpty && d.isSome && p.xs.all (fun t => t.dim == d) &&
+      p.ys.all (fun t => t.dim == d) &&
+      (d == some .volumeFlow || d == some .power || d == some .pressure) &&
+      (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
+      (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
+      (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
+  | .statedDuct =>
+    p.tol.num == 0 && dimsAre p.ins [.volumeFlow, .area, .velocity] &&
+      (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .velocity
+  | .coilPower =>
+    p.tol.num == 0 &&
+      dimsAre p.ins [.volumeFlow, .density, .specificHeat, .temperature, .temperature, .power] &&
+      (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 2 p.a).num > 0 && boundOf p.bound .power
+  | .waterFlow =>
+    p.tol.num == 0 &&
+      dimsAre p.ins [.power, .density, .specificHeat, .temperature, .temperature, .volumeFlow] &&
+      (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 2 p.a).num > 0 &&
+      (fdist (p.ins.getD 3 p.a).si (p.ins.getD 4 p.a).si).1 > 0 && boundOf p.bound .volumeFlow
+  | .heatRecovery =>
+    let tOut := (p.ins.getD 0 p.a).si
+    let tExt := (p.ins.getD 1 p.a).si
+    let tSup := (p.ins.getD 2 p.a).si
+    p.tol.num == 0 && dimsAre p.ins [.temperature, .temperature, .temperature] &&
+      (fdist tExt tOut).1 > 0 && p.bound.hasDim .ratio &&
+      -- The supply lies between outdoor and extract.
+      feq (fadd (fdist tSup tOut) (fdist tExt tSup)) (fdist tExt tOut)
+  | .classMatch =>
+    p.cmp == .ge && p.ins.length % 2 == 0 && p.ins.length > 0 &&
+      p.ins.all (fun q => q.hasDim .rank && q.scale == 0)
 
 /-- The cross-multiplied integers of value against the effective bound, both reduced. -/
 def Problem.cross (p : Problem) : Nat × Nat :=
-  let v := reduce p.value
-  let b := reduce p.effective
+  let v := reduce p.sides.1
+  let b := reduce p.sides.2
   (v.1 * b.2, b.1 * v.2)
 
 /-- The engine's certificate is the one Lean recomputes from the inputs as written. -/
 def Problem.certified (p : Problem) : Bool :=
-  p.wellFormed && p.cross == (p.lhs, p.rhs)
+  p.wellFormed && p.cross == (p.lhs, p.rhs) &&
+  match p.shown with
+  | none => true
+  | some (v, b) => reduce p.sides.1 == v && reduce p.sides.2 == b
 
-/-- The requirement holds on this object: value `cmp` effective bound, decided on the
-certificate. For the pipe rule only the upper velocity (`pipeUpper`) can show that it holds. -/
+/-- For the pipe rule, whether this end of the pi bracket may show that the requirement holds:
+the upper velocity against a maximum, the lower velocity against a minimum. -/
+def Problem.decidesHolds (p : Problem) : Bool :=
+  match p.method with
+  | .pipeUpper => p.cmp.isMax
+  | .pipeLower => !p.cmp.isMax
+  | _ => true
+
+/-- For the pipe rule, whether this end may show that the requirement fails: the lower velocity
+against a maximum, the upper velocity against a minimum. -/
+def Problem.decidesFails (p : Problem) : Bool :=
+  match p.method with
+  | .pipeUpper => !p.cmp.isMax
+  | .pipeLower => p.cmp.isMax
+  | _ => true
+
+/-- The requirement holds on this object: A `cmp` B, decided on the certificate. -/
 def Problem.holds (p : Problem) : Bool :=
-  p.method != .pipeLower && p.cmp.holds p.lhs p.rhs
+  p.decidesHolds && p.cmp.holds p.lhs p.rhs
 
-/-- The requirement fails on this object. For the pipe rule only the lower velocity (`pipeLower`)
-can show that it fails. -/
+/-- The requirement fails on this object. -/
 def Problem.fails (p : Problem) : Bool :=
-  p.method != .pipeUpper && !p.cmp.holds p.lhs p.rhs
+  p.decidesFails && !p.cmp.holds p.lhs p.rhs
 
 end Check
