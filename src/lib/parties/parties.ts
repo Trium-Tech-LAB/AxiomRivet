@@ -2,22 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
+import { inviteAs, refusal } from "./invite.server";
 
-/** A database refusal, as a code the screen translates. */
-function refusal(code: string | undefined) {
-  switch (code) {
-    case "42501":
-      return "forbidden" as const;
-    case "AR030":
-      return "partyRule" as const;
-    case "AR032":
-      return "staleList" as const;
-    case "P0002":
-      return "noAccount" as const;
-    default:
-      return "invalid" as const;
-  }
-}
 export type PartyRefusal = ReturnType<typeof refusal>;
 const outcome = (error: { code?: string } | null) =>
   error ? { ok: false as const, error: refusal(error.code) } : { ok: true as const };
@@ -105,49 +91,7 @@ export const inviteMemberFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const party = await supabase
-      .from("party")
-      .select("project_id")
-      .eq("id", data.partyId)
-      .maybeSingle();
-    if (!party.data) return { ok: false as const, error: "forbidden" as const };
-    const roles = await supabase.rpc("my_roles", { p_project_id: party.data.project_id });
-    // Checked with the caller's session before the service role creates anything.
-    if (!roles.data?.includes("administrator"))
-      return { ok: false as const, error: "forbidden" as const };
-    const add = () =>
-      supabase.rpc("add_party_member", {
-        p_party_id: data.partyId,
-        p_email: data.email,
-        p_work_package_ids: data.workPackageIds ?? undefined,
-        p_confirmed_ids: data.confirmedIds ?? undefined,
-      });
-    const admin = serviceClient().auth.admin;
-    const invite = async () => {
-      const { data: link, error } = await admin.generateLink({ type: "invite", email: data.email });
-      if (error) throw new Error(error.message);
-      return link;
-    };
-    const first = await add();
-    if (first.error?.code !== "P0002") {
-      if (first.error) return { ok: false as const, error: refusal(first.error.code) };
-      // An account invited earlier that never accepted gets a fresh link; others sign in as usual.
-      const account = await admin.getUserById(first.data);
-      const pending = account.data.user && !account.data.user.email_confirmed_at;
-      return {
-        ok: true as const,
-        link: pending ? `/invite?token_hash=${(await invite()).properties.hashed_token}` : null,
-      };
-    }
-    // No account with this e-mail: create it with its invitation, then add it.
-    const created = await invite();
-    const second = await add();
-    if (second.error) {
-      // The account did not exist a moment ago: never leave it behind with no party.
-      await admin.deleteUser(created.user.id);
-      return { ok: false as const, error: refusal(second.error.code) };
-    }
-    return { ok: true as const, link: `/invite?token_hash=${created.properties.hashed_token}` };
+    return inviteAs(supabase, serviceClient(), data);
   });
 
 export const setScopeFn = createServerFn({ method: "POST" })
