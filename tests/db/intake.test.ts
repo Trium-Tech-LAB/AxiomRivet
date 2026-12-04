@@ -427,6 +427,33 @@ describe("bulk intake", () => {
     expect(JSON.stringify(sheets).length).toBeLessThanOrEqual(200_000);
   });
 
+  it("keeps the bytes of a piece the purge removed while it was being imported", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    await stageIntakeFiles(db, null, projectId, [
+      { path: "CCAP.docx", bytes: fixture(CCAP_DOCX.file) },
+    ]);
+    const [row] = await stagedRows(db, projectId);
+    const object = `${projectId}/${row?.sha256}`;
+    // A purge that listed the object before the document existed removes it right after.
+    const racing = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "rpc") return Reflect.get(target, prop, receiver);
+        return async (fn: string, args: unknown) => {
+          const result = await target.rpc(fn as never, args as never);
+          if (fn === "import_specification")
+            await serviceClient().storage.from("documents").remove([object]);
+          return result;
+        };
+      },
+    });
+    expect(
+      await confirmIntake(racing, { projectId, items: [{ id: row?.id as string, kind: "ccap" }] }),
+    ).toMatchObject([{ ok: true }]);
+    const kept = await db.storage.from("documents").download(object);
+    expect(kept.error).toBeNull();
+  });
+
   it("reads staged files for members only, stages for the owner only", async () => {
     const owner = await newUser();
     const stranger = await newUser();
