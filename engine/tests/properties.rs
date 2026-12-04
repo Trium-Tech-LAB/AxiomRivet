@@ -152,6 +152,12 @@ fn check_decided(
     prop_assert_eq!(out.reason.clone(), None);
     prop_assert_eq!(rat(out.value.as_ref().unwrap()), value.clone());
     prop_assert_eq!(rat(out.bound.as_ref().unwrap()), bound.clone());
+    // No tolerance in these requests: the effective bound is the threshold.
+    prop_assert_eq!(
+        rat(out.tolerance.as_ref().unwrap()),
+        BigRational::from_integer(0.into())
+    );
+    prop_assert_eq!(rat(out.effective_bound.as_ref().unwrap()), bound.clone());
     let cert = out.certificate.as_ref().unwrap();
     prop_assert_eq!(
         serde_json::to_value(cert.comparator).unwrap(),
@@ -306,15 +312,10 @@ proptest! {
             (&dec(nt, st, '.'), "m/s"),
         ))
         .unwrap();
-        if matches!(cmp, "ge" | "gt") {
-            prop_assert_eq!(out.state, State::NotVerifiable);
-            prop_assert_eq!(out.reason.as_deref(), Some("comparator_not_supported"));
-            prop_assert!(out.certificate.is_none() && out.value.is_none());
-        } else {
-            let velocity = exact(nf, sf) * factor(&flow_row) / (exact(na, sa) * factor(&area_row));
-            check_decided(&out, cmp, &velocity, &exact(nt, st))?;
-            prop_assert!(out.interval.is_none() && out.pi_bound.is_none());
-        }
+        // Maximum and, since step 31, minimum velocity.
+        let velocity = exact(nf, sf) * factor(&flow_row) / (exact(na, sa) * factor(&area_row));
+        check_decided(&out, cmp, &velocity, &exact(nt, st))?;
+        prop_assert!(out.interval.is_none() && out.pi_bound.is_none());
     }
 
     /// Pipe rule: pi is only known to lie in (333/106, 355/113), so the result is decided on the
@@ -391,5 +392,64 @@ proptest! {
                 prop_assert_eq!(rat(out.bound.as_ref().unwrap()), bound);
             }
         }
+    }
+
+    /// With a tolerance, the value is compared with threshold + tolerance for a maximum and with
+    /// threshold - tolerance floored at zero for a minimum; the certificate is on that bound.
+    #[test]
+    fn tolerance_moves_the_bound_exactly(
+        (n1, s1) in (0u64..1_000_000, 0usize..=3),
+        (n2, s2) in (0u64..1_000_000, 0usize..=3),
+        (n3, s3) in (0u64..1_000_000, 0usize..=3),
+        (u1, u2, u3) in (0..PRESSURE.len(), 0..PRESSURE.len(), 0..PRESSURE.len()),
+        cmp in comparator(),
+    ) {
+        let (r1, r2, r3) = (PRESSURE[u1], PRESSURE[u2], PRESSURE[u3]);
+        let mut req = request("threshold", &[("value", &dec(n1, s1, '.'), r1.0)], cmp, (&dec(n2, s2, ','), r2.0));
+        req.requirement.tolerance = serde_json::from_value(json!({ "value": dec(n3, s3, ','), "unit": r3.0 })).unwrap();
+        let out = evaluate(&req).unwrap();
+        let value = exact(n1, s1) * factor(&r1);
+        let threshold = exact(n2, s2) * factor(&r2);
+        let tolerance = exact(n3, s3) * factor(&r3);
+        let zero = BigRational::from_integer(0.into());
+        let effective = if matches!(cmp, "le" | "lt") {
+            &threshold + &tolerance
+        } else if tolerance > threshold {
+            zero.clone()
+        } else {
+            &threshold - &tolerance
+        };
+        prop_assert_eq!(out.state == State::Satisfied, holds(cmp, &value, &effective));
+        prop_assert_eq!(rat(out.bound.as_ref().unwrap()), threshold);
+        prop_assert_eq!(rat(out.tolerance.as_ref().unwrap()), tolerance);
+        prop_assert_eq!(rat(out.effective_bound.as_ref().unwrap()), effective.clone());
+        let cert = out.certificate.as_ref().unwrap();
+        let lhs: BigInt = cert.lhs.parse().unwrap();
+        let rhs: BigInt = cert.rhs.parse().unwrap();
+        prop_assert_eq!(&lhs, &(value.numer() * effective.denom()));
+        prop_assert_eq!(&rhs, &(effective.numer() * value.denom()));
+    }
+
+    /// Integer digits grouped by three with a space, a no-break space or a narrow no-break space
+    /// read as the same number; the digit limit counts digits only.
+    #[test]
+    fn grouped_digits_parse_as_the_ungrouped_number(
+        n in 0u64..1_000_000_000_000,
+        scale in 0usize..=4,
+        s in sep(),
+        group in prop::sample::select(vec![' ', '\u{00a0}', '\u{202f}']),
+    ) {
+        let plain = dec(n, scale, s);
+        let (int, frac) = plain.split_at(plain.find(s).unwrap_or(plain.len()));
+        let mut grouped = String::new();
+        for (i, c) in int.chars().enumerate() {
+            if i > 0 && (int.len() - i) % 3 == 0 {
+                grouped.push(group);
+            }
+            grouped.push(c);
+        }
+        grouped.push_str(frac);
+        prop_assert_eq!(parse_decimal(&grouped), parse_decimal(&plain));
+        prop_assert!(parse_decimal(&grouped).is_some());
     }
 }
