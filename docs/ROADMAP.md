@@ -190,7 +190,8 @@ project; a validation status on every rule and model-based feature, "not validat
 result" labels, a feedback button on every result and a bug button on every screen, and the
 sampled audit.
 **Human gates**: a VPS with SSH access and a domain name; a closed project, a practitioner's
-annotations and one timed review cycle (before 1.0 is tagged); the copyright holder's name.
+annotations and one timed review cycle (before 1.0 is tagged). The copyright holder is
+`Barbonymous` (maintainer, 2026-12-04).
 **User gain**: several people work on the same projects from their browser, safely; every
 problem a user sees can be reported in one click and feeds the next fix.
 
@@ -348,7 +349,7 @@ releases ship in this order, each after its own measurement.
 | R1 | Deployment on a shared server | v2 29 | — | VPS, SSH key, domain name |
 | R2 | Second factor (TOTP) | v2 30 | R1 | — |
 | R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | ships `not_validated`; practitioner review later |
-| R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder name; before any public push |
+| R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder `Barbonymous` (given): LICENSE and NOTICE read "Copyright 2026 Barbonymous"; before any public push |
 | R5 | Measurement M0 on a real closed project | new | — (the tool as on `main`) | a closed project, a practitioner's annotations, one timed review cycle; before the 1.0 tag |
 | R5a | Validation status, indicative results and feedback | new | — | — |
 | R5b | Sampled audit of results | new | R5a | a competent reviewer at each audit |

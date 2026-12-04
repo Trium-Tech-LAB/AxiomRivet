@@ -8,7 +8,7 @@ autonomously, stopping before 1.3?
 **Short answer: almost, but not fully, and nothing in this plan pretends otherwise.** With
 continuous improvement, 43 of the 50 steps (R1 to R48, with R5a and R5b) can reach their "Done
 when" without anyone, and no practitioner review blocks the build any more. What remains: three
-inputs to give once (the server, the copyright holder, a model budget), human reviews that run
+inputs to give once (the server, a model budget; the copyright holder is now given), human reviews that run
 beside the build without blocking it (M0, the sampled audits), and two things only people can
 do before 1.0 is tagged (M0, the user test), plus one merge OK per release. It never fakes a
 gate: a step whose gate is pending is reported as "built, gate pending", never as done.
@@ -28,7 +28,7 @@ gate is not repeated per step.
 | R1 | Shared server | Input | A VPS (fresh Linux, SSH key access from the Mac, sudo), a domain name with its DNS record, the place where audit anchors are written off the server |
 | R2 | Second factor | Auto | After R1 |
 | R3 | Rule amendments | Auto | Ships `not_validated`; a practitioner's review comes later, on feedback and audit |
-| R4 | Licence, CONTRIBUTING, SECURITY | Input + Human | Input: the copyright holder's name. Human: the OK for the history rewrite of personal e-mail addresses, needed only before the first public push |
+| R4 | Licence, CONTRIBUTING, SECURITY | Human | Copyright holder given: `Barbonymous` (maintainer, 2026-12-04). Human: the OK for the history rewrite of personal e-mail addresses, needed only before the first public push |
 | R5 | Measurement M0 | Human, not blocking | A real closed project, a practitioner's annotated references, one review cycle timed by the person doing it, real calculation notes for the replay, then the maintainer's decision; needed before the 1.0 tag, no longer before R8 |
 | R5a | Validation status, indicative results, feedback | Auto | — |
 | R5b | Sampled audit | Auto, review Human, not blocking | Drawing and scoring the sample is automatic; a competent person reviews each audit when it runs |
@@ -77,7 +77,7 @@ gate is not repeated per step.
 | R48 | Steering demonstrator | Auto | — |
 
 Count over 50 steps: 43 Auto, 2 Auto with a human review that runs beside the build (R5b, R30),
-2 Input (R1, R43), 1 Input and Human (R4), 2 Human (R5 and R32, both before the 1.0 tag only). On top: one merge OK per release, and the
+2 Input (R1, R43), 3 Human (R4 for the history-rewrite OK before the public push; R5 and R32 before the 1.0 tag only). On top: one merge OK per release, and the
 practitioner reviews that move rules from `not_validated` to `validated`, which no longer block
 anything. "Auto" means reaching "Done when"; it never means a rule is validated.
 
@@ -187,7 +187,8 @@ So that the build does not stop on an input, the maintainer gives, once:
 1. **Server**: the VPS address, SSH access by key from the Mac, a domain name and its DNS
    record, and where audit anchors go (another machine or write-once storage).
 2. **E-mail**: the SMTP settings for the server, or "copy-link invitations only for now".
-3. **Licence**: the copyright holder's name.
+3. **Licence**: given on 2026-12-04, the copyright holder is `Barbonymous`; LICENSE and NOTICE
+   read "Copyright 2026 Barbonymous".
 4. **Commits**: GitHub's private e-mail setting turned on, and the OK to commit from the Mac
    with the GitHub no-reply address; the date of the history rewrite (before the public push).
 5. **Mac**: kept on and awake; Remote Control allowed for the project's commands; the model API
