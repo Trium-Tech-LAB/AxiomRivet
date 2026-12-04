@@ -58,6 +58,9 @@ const ACCOUNTS = {
   otherOwner: id(8),
 };
 const PROJECT = id(10);
+// Fresh accounts that go through the write paths, one before the migrations and one after.
+const WRITER_BEFORE = id(20);
+const WRITER_AFTER = id(21);
 const OTHER_PROJECT = id(11);
 const sha = (n: number) => String(n).repeat(64).slice(0, 64);
 
@@ -116,7 +119,26 @@ function snapshot(user: string, relations: string[]): Record<string, string> {
   return out;
 }
 
+/**
+ * Write paths whose meaning the migrations must keep: a role granted, the last role revoked (the
+ * account then reads nothing, as in 0.6), a role granted again. What the account reads after
+ * each step.
+ */
+function writes(user: string): string[] {
+  const reads = () => as(user, "select count(*) from public.document");
+  const email = sql(`select email from auth.users where id = '${user}'`);
+  const steps = [as(OWNER, `select public.grant_role('${PROJECT}', '${email}', 'checker')`)];
+  steps.push(reads());
+  steps.push(as(OWNER, `select public.revoke_role('${PROJECT}', '${user}', 'checker')`));
+  steps.push(reads());
+  steps.push(as(OWNER, `select public.grant_role('${PROJECT}', '${email}', 'checker')`));
+  steps.push(reads());
+  // grant_role answers the account's id: the same step for either account.
+  return steps.map((step) => step.replaceAll(user, "account"));
+}
+
 let before: Record<string, Record<string, string>>;
+let writesBefore: string[];
 let relations: string[];
 
 beforeAll(() => {
@@ -139,7 +161,7 @@ beforeAll(() => {
   psql(
     "-c",
     `insert into auth.users select v, 'u' || row_number() over () || '@example.test'
-       from unnest(array['${Object.values(ACCOUNTS).join("','")}']::uuid[]) v;
+       from unnest(array['${[...Object.values(ACCOUNTS), WRITER_BEFORE, WRITER_AFTER].join("','")}']::uuid[]) v;
      select set_config('request.jwt.claims', '${claims(OWNER)}', false);
      insert into public.project (id, name, owner_id) values ('${PROJECT}', 'Fabricated', '${OWNER}');
      insert into public.project_member (project_id, user_id, role) values
@@ -184,6 +206,7 @@ beforeAll(() => {
     select 'public.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and (c.relkind = 'v' or (c.relkind = 'r' and c.relrowsecurity))
     union all select 'storage.objects' order by 1`).split("\n");
+  writesBefore = writes(WRITER_BEFORE);
   before = Object.fromEntries(
     Object.entries(ACCOUNTS).map(([who, user]) => [who, snapshot(user, relations)]),
   );
@@ -206,12 +229,18 @@ describe("the access-model migrations", () => {
       expect({ who, read: snapshot(user, relations) }).toEqual({ who, read: before[who] });
   });
 
+  it("keep the meaning of granting and revoking a role (expert review, M1)", () => {
+    expect(writesBefore[3]).toBe("0");
+    expect(writes(WRITER_AFTER)).toEqual(writesBefore);
+  });
+
   it("backfills every owner and member into the contractor's party with every work package", () => {
+    // Seven owners and members, and the two accounts of the write paths.
     expect(
       sql(`select count(*) filter (where y.kind = 'internal' and m.scope_all
              and m.revoked_at is null), count(*)
            from public.party_member m join public.party y on y.id = m.party_id`),
-    ).toBe("7|7");
+    ).toBe("9|9");
     expect(sql("select count(*) from public.member_work_package")).toBe("0");
   });
 });
@@ -229,7 +258,11 @@ describe("the catalog (design test 2)", () => {
         'create_party', 'rename_party', 'replace_work_packages', 'add_party_member',
         'set_member_scope', 'revoke_party_member', 'restore_party_member',
         'assign_register_entry', 'share_document', 'project_members', 'report_bug',
-        'link_document_work_package'])
+        'link_document_work_package', 'external_return_entries', 'external_remarks',
+        'subject_status', 'create_deliverable', 'feedback_export', 'triage_feedback',
+        'record_sampled_audit_verdict', 'sampled_audit_report', 'decide_validation',
+        'record_assessment', 'save_model_settings', 'model_settings_status',
+        'record_account_action'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -307,6 +340,8 @@ describe("the catalog (design test 2)", () => {
         "can_read_intake",
         "can_read_object",
         "external_projects",
+        "external_remarks",
+        "external_return_entries",
         "external_returns",
         "full_projects",
         "in_scope",
@@ -319,7 +354,6 @@ describe("the catalog (design test 2)", () => {
         "my_work_packages",
         "readable_documents",
         "readable_entries",
-        "shared_with",
       ],
       // Deployment-wide, or no project data.
       deployment: [

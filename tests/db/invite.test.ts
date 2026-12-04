@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { inviteAs } from "@/lib/parties/invite.server";
+import { inviteAs, reissueAs } from "@/lib/parties/invite.server";
 import { piece } from "./access-setup";
 import { anonClient, newUser, ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
@@ -86,7 +86,7 @@ describe("inviting an account", () => {
     expect(accounts(address)).toBe("0");
   });
 
-  it("gives no link to an account another project holds, even one never opened", async () => {
+  it("refuses an account another project invited until it is opened (S1), and links again (S5)", async () => {
     const other = await newUser();
     const otherProject = (
       await must(other.db.from("project").insert({ name: "Other" }).select("id").single())
@@ -102,17 +102,59 @@ describe("inviting an account", () => {
       confirmedIds: null,
     });
     expect(invited).toMatchObject({ ok: true });
-    // Our administrator adds the same, still unopened, account: it joins without a link, which
-    // would also open the other project.
+    // Our administrator cannot take the unopened account: whoever holds its link would open both.
+    const ours = { partyId: internal, email: address, workPackageIds: null, confirmedIds: null };
+    expect(await inviteAs(owner.db, serviceClient(), ours)).toEqual({
+      ok: false,
+      error: "partyRule",
+    });
+    const direct = await owner.db.rpc("add_party_member", {
+      p_party_id: internal,
+      p_email: address,
+    });
+    expect(direct.error?.code).toBe("AR030");
+    // Its own administrator issues a new link; the first one no longer opens it.
+    const userId = ownerSql(`select id from auth.users where email = '${address}'`);
+    const again = await reissueAs(other.db, serviceClient(), { projectId: otherProject, userId });
+    expect(again).toMatchObject({ ok: true });
+    const stale = await anonClient().auth.verifyOtp({
+      token_hash: tokenOf(invited.ok ? invited.link : null),
+      type: "invite",
+    });
+    expect(stale.error).not.toBeNull();
+    const opened = await anonClient().auth.verifyOtp({
+      token_hash: tokenOf(again.ok ? again.link : null),
+      type: "invite",
+    });
+    expect(opened.error).toBeNull();
+    // Opened but without a password or a second factor: a recovery link, by its project only.
+    const recovery = await reissueAs(other.db, serviceClient(), {
+      projectId: otherProject,
+      userId,
+    });
+    expect(recovery.ok && recovery.link).toMatch(/&type=recovery$/);
+    expect(await reissueAs(owner.db, serviceClient(), { projectId, userId })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    // Opened: it joins our project as an account that signs in as usual.
+    expect(await inviteAs(owner.db, serviceClient(), ours)).toEqual({ ok: true, link: null });
+    // In two projects now: neither administrator issues a link any more.
+    expect(await reissueAs(other.db, serviceClient(), { projectId: otherProject, userId })).toEqual(
+      { ok: false, error: "forbidden" },
+    );
+  });
+
+  it("issues no link for an account that finished opening", async () => {
+    const colleague = await newUser();
+    await inviteAs(owner.db, serviceClient(), {
+      partyId: internal,
+      email: colleague.email,
+      workPackageIds: null,
+      confirmedIds: null,
+    });
     expect(
-      await inviteAs(owner.db, serviceClient(), {
-        partyId: internal,
-        email: address,
-        workPackageIds: null,
-        confirmedIds: null,
-      }),
-    ).toEqual({ ok: true, link: null });
-    const members = await must(owner.db.rpc("party_members", { p_project_id: projectId }));
-    expect(members.some((m) => m.email === address)).toBe(true);
+      await reissueAs(owner.db, serviceClient(), { projectId, userId: colleague.userId }),
+    ).toEqual({ ok: false, error: "notPending" });
   });
 });

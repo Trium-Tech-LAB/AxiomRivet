@@ -1,4 +1,6 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
 import { beforeAll, describe, expect, it } from "vitest";
 import { vectorCandidates } from "@/lib/search/hybrid.server";
 import {
@@ -10,8 +12,8 @@ import {
   readList,
   TERM,
 } from "./access-setup";
-import { anonClient, type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
-import { event, must } from "./register-setup";
+import { anonClient, DB_URL, type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
+import { event, importReturn, must, newEntry } from "./register-setup";
 import { hashEmbedder } from "./search-helpers";
 
 // R11: what each kind of account reads and writes (design, section 4). One fabricated project
@@ -225,7 +227,8 @@ describe("an external account (DO1, scoped to A)", () => {
 
   it("cannot create a project nor receive a deployment right", async () => {
     const insert = await t.do1.db.from("project").insert({ name: "Mine" }).select().single();
-    expect(insert.error?.code).toBe(PERMISSION_DENIED);
+    // Refused by the trigger that settles the owner's kind, before the policy is asked.
+    expect(insert.error?.code).toBe(PARTY_RULE);
     expect(() =>
       ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
         granted_by_name) values ('${t.do1.userId}', 'grant', 'X', 'Operator')`),
@@ -624,7 +627,7 @@ describe("parties and scopes", () => {
     expect(await must(extra.db.from("party").select("id"))).toEqual([]);
   });
 
-  it("leaves a revoked internal account with no read and no role", async () => {
+  it("leaves a revoked internal account with no read and no role, until a role brings it back", async () => {
     for (const relation of ["project", "document", "fragment", "comment", "register_entry"])
       expect({ relation, rows: await rows(t.revoked.db, relation) }).toEqual({
         relation,
@@ -636,7 +639,9 @@ describe("parties and scopes", () => {
       p_email: t.revoked.email,
       p_role: "producer",
     });
-    expect(regrant.error?.code).toBe(PARTY_RULE);
+    // Expert review, M1: a role granted again restores the membership, as before R11.
+    expect(regrant.error).toBeNull();
+    expect((await rows(t.revoked.db, "project")).length).toBe(1);
   });
 
   it("refuses to limit an administrator, and to grant a limited account a project-wide role", async () => {
@@ -809,5 +814,233 @@ describe("the catalog (design test 2)", () => {
       "register_pin_insert",
       "register_status_record_insert",
     ]);
+  });
+});
+
+describe("removing an account's last role (expert review, M1)", () => {
+  it("ends its access, and a role granted again restores it", async () => {
+    const account = await newUser();
+    const grant = () =>
+      must(
+        t.owner.db.rpc("grant_role", {
+          p_project_id: t.projectId,
+          p_email: account.email,
+          p_role: "checker",
+        }),
+      );
+    await grant();
+    expect((await rows(account.db, "document")).length).toBeGreaterThan(0);
+    await ok(
+      t.owner.db.rpc("revoke_role", {
+        p_project_id: t.projectId,
+        p_user_id: account.userId,
+        p_role: "checker",
+      }),
+    );
+    expect(await account.db.rpc("access_level", { p_project_id: t.projectId })).toMatchObject({
+      data: null,
+    });
+    for (const relation of ["project", "document", "comment", "register_entry"])
+      expect({ relation, rows: await rows(account.db, relation) }).toEqual({ relation, rows: [] });
+    await grant();
+    expect((await rows(account.db, "document")).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a client's return with remarks beyond the entry (expert review, M2)", () => {
+  let mixed: string;
+  let own: string[];
+  let returnPath: string;
+  let ownSnapshot: string;
+  let otherSnapshot: string;
+
+  beforeAll(async () => {
+    const service = serviceClient();
+    const entry = await newEntry(t.owner.db, t.projectId, "NDC-A3", { work_package_id: t.wp.A });
+    await must(
+      t.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: t.parties.X }),
+    );
+    mixed = await importReturn(t.owner.db, t.projectId, "NDC-A3", "A", "VAO", [
+      "Reprendre la note.",
+      "Remarque deplacee vers le lot B.",
+    ]);
+    const imported = await must(
+      service.from("comment").select("id, ordinal").eq("document_id", mixed).order("ordinal"),
+    );
+    // A change manager moves the second remark to package B.
+    await ok(
+      t.owner.db.rpc("set_work_package", {
+        p_table: "comment",
+        p_row_id: imported[1]?.id as string,
+        p_work_package_id: t.wp.B,
+      }),
+    );
+    ownSnapshot = `${t.projectId}/${digest()}-snapshot-3.png`;
+    otherSnapshot = `${t.projectId}/${digest()}-snapshot-4.png`;
+    returnPath = (
+      await must(service.from("document").select("storage_path").eq("id", mixed).single())
+    ).storage_path as string;
+    for (const path of [ownSnapshot, otherSnapshot, returnPath])
+      await must(service.storage.from("documents").upload(path, new Blob(["x"])));
+    const remark = (ordinal: number, reviewed: string, snapshot: string) =>
+      must(
+        service
+          .from("comment")
+          .insert({
+            project_id: t.projectId,
+            document_id: mixed,
+            ordinal,
+            anchor: { kind: "cell", sheet: "Visa", cell: `C${ordinal + 2}` },
+            original_text: `Remarque ${ordinal}.`,
+            reviewed_document: reviewed,
+            snapshot_path: snapshot,
+          })
+          .select("id")
+          .single(),
+      );
+    const ownWithSnapshot = await remark(3, "NDC-A3", ownSnapshot);
+    // The sheet also names another document: DO2's entry.
+    await remark(4, "NDC-B", otherSnapshot);
+    own = sorted([imported[0]?.id, ownWithSnapshot.id]);
+  });
+
+  it("gives the office its own remarks and their snapshots, never the whole sheet", async () => {
+    const remarks = await must(t.do1.db.from("comment").select("id").eq("document_id", mixed));
+    expect(sorted(remarks.map((c) => c.id))).toEqual(own);
+    expect(await must(t.do1.db.from("document").select("id").eq("id", mixed))).toEqual([]);
+    expect(await must(t.do1.db.from("fragment").select("id").eq("document_id", mixed))).toEqual([]);
+    expect(
+      await must(t.do1.db.from("review_return").select("document_id").eq("document_id", mixed)),
+    ).toEqual([{ document_id: mixed }]);
+    const store = t.do1.db.storage.from("documents");
+    expect((await store.download(ownSnapshot)).error).toBeNull();
+    expect((await store.download(otherSnapshot)).error).not.toBeNull();
+    expect((await store.download(returnPath)).error).not.toBeNull();
+    // DO2 produces NDC-B, not NDC-A3: nothing of this sheet.
+    expect(await must(t.do2.db.from("comment").select("id").eq("document_id", mixed))).toEqual([]);
+    // A return whose remarks are all the office's is still read whole.
+    expect(await must(t.do1.db.from("document").select("id").eq("id", t.returns.a2))).toHaveLength(
+      1,
+    );
+  });
+
+  it("lists those remarks one by one in the activation list", async () => {
+    const list = await must(
+      t.owner.db.rpc("party_read_list", { p_party_id: t.parties.X, p_work_package_ids: [t.wp.A] }),
+    );
+    expect(sorted(list.filter((i) => i.item === "comment").map((i) => i.id))).toEqual(own);
+    expect(list.some((i) => i.id === mixed)).toBe(false);
+    expect(list.some((i) => i.item === "document" && i.id === t.returns.a2)).toBe(true);
+  });
+});
+
+/**
+ * Holds the lock a write takes, in another session, for `seconds`. Resolves once it is held: a
+ * write that takes the same lock then waits for it (expert review, S2 and S4).
+ */
+async function holdLock(key: string, seconds: number) {
+  const child = spawn("psql", [DB_URL, "-At", "-v", "ON_ERROR_STOP=1"]);
+  child.stdin.end(`begin;
+    select pg_advisory_xact_lock(hashtextextended('${key}', 0));
+    select 'held';
+    select pg_sleep(${seconds});
+    commit;\n`);
+  await new Promise<void>((resolve, reject) => {
+    child.stdout.on("data", (chunk) => String(chunk).includes("held") && resolve());
+    child.on("exit", () => reject(new Error("the lock session ended early")));
+  });
+  return new Promise<void>((resolve) => child.on("exit", () => resolve()));
+}
+
+describe("the writes that change what an external party reads (expert review, S2 to S4)", () => {
+  it("wait for the project's access lock, and a restore confirms its list again", async () => {
+    const Z = await must(
+      t.owner.db.rpc("create_party", { p_project_id: t.projectId, p_name: "BE Verrou" }),
+    );
+    const office = await newUser();
+    const waits = async (call: () => PromiseLike<{ error: unknown }>) => {
+      const released = holdLock(`axr.access:${t.projectId}`, 1.5);
+      // Let the other session take the lock first.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const start = performance.now();
+      const { error } = await call();
+      const waited = performance.now() - start;
+      await released;
+      expect(error).toBeNull();
+      expect(waited).toBeGreaterThan(900);
+    };
+    await waits(() =>
+      t.owner.db.rpc("share_document", {
+        p_document_id: t.docs.cctpCommon,
+        p_party_id: Z,
+        p_action: "share",
+      }),
+    );
+    const entryC = await newEntry(t.owner.db, t.projectId, "NDC-C", { work_package_id: t.wp.C });
+    await waits(() =>
+      t.owner.db.rpc("assign_register_entry", { p_entry_id: entryC, p_party_id: Z }),
+    );
+    await waits(() =>
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: t.docs.cctpC,
+        p_work_package_id: t.wp.C,
+        p_confirm_external: true,
+      }),
+    );
+    const list = await readList(t.owner.db, Z, []);
+    expect(list).toContain(t.docs.cctpCommon);
+    await waits(() =>
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: Z,
+        p_email: office.email,
+        p_work_package_ids: [],
+        p_confirmed_ids: list,
+      }),
+    );
+    await waits(() =>
+      t.owner.db.rpc("set_member_scope", {
+        p_project_id: t.projectId,
+        p_user_id: office.userId,
+        p_work_package_ids: [],
+        p_confirmed_ids: list,
+      }),
+    );
+    await ok(
+      t.owner.db.rpc("revoke_party_member", {
+        p_project_id: t.projectId,
+        p_user_id: office.userId,
+      }),
+    );
+    // S3: the shared CCTP comes back with the account, so the restore confirms it.
+    const unconfirmed = await t.owner.db.rpc("restore_party_member", {
+      p_project_id: t.projectId,
+      p_user_id: office.userId,
+    });
+    expect(unconfirmed.error?.code).toBe(CONFIRM);
+    await waits(() =>
+      t.owner.db.rpc("restore_party_member", {
+        p_project_id: t.projectId,
+        p_user_id: office.userId,
+        p_confirmed_ids: list,
+      }),
+    );
+    expect(await must(office.db.from("document").select("id"))).toEqual([
+      { id: t.docs.cctpCommon },
+    ]);
+  });
+
+  it("creates a project only once the account's kind is settled, and never for an external one", async () => {
+    const colleague = await newUser();
+    const released = holdLock(`axr.account:${colleague.userId}`, 1.5);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const start = performance.now();
+    await must(colleague.db.from("project").insert({ name: "Verrou" }).select("id").single());
+    expect(performance.now() - start).toBeGreaterThan(900);
+    await released;
+    // The trigger refuses an external owner even where the policy is not asked (service role).
+    const created = await serviceClient()
+      .from("project")
+      .insert({ name: "Externe", owner_id: t.do1.userId });
+    expect(created.error?.code).toBe(PARTY_RULE);
   });
 });
