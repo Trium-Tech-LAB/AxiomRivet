@@ -674,8 +674,16 @@ is handled.
 
 ```text
 "Every calculation" (maintainer, 2026-12-04) is reached kind by kind, each kind a new rule that
-is named here, built like the rules of v2 (engine, Lean template where the inequality allows it,
-differential test) and used only once a practitioner has validated it; until then its items stay
+is named here, built like the rules of v2 and used only once a practitioner has validated it.
+Each rule gets, as the three rules of v2 do, its exact computation in the engine, a hand-written
+Lean template of the inequality it certifies, the checker of step 22 of v2 (no `sorry`, axioms
+within the allow-list, pinned toolchain), and a differential test engine against Lean, boundary
+included; its results carry the assurance `formal_proof` when Lean proves them. Rules 2 to 4
+below are inequalities between rationals (cross-multiplied, sums, tolerances), which the
+existing templates already handle without mathlib. A rule for which no Lean statement can be
+written is not enabled until the `expert` subagent explains why and the maintainer accepts it
+with the assurance `calculation` only. Lean checking the cross-checks of the design office is
+one of the reasons for the project (decision D11); until then its items stay
 "not checked by the engine" and go to human review. Proposed order, by how often the kind
 appears in HVAC notes and how well a deterministic rule can check it:
 1. Stated values against requirements (flows, velocities, powers, pressures, sound levels):
@@ -696,8 +704,9 @@ The `expert` subagent confirms or changes this order before any rule is written,
 gets the practitioner validation pack of v2 before it is enabled.
 ```
 
-**Done when**: rules 2 to 4 pass their cargo tests and their differential tests against Lean,
-boundary included; each is disabled until a practitioner's validation is recorded; a fabricated
+**Done when**: rules 2 to 4 pass their cargo tests; each has its Lean template, its worked
+examples `proved` and `refuted` by Lean, a certificate altered by one unit rejected, and its
+differential test against Lean on seeded random inputs, boundary included; each is disabled until a practitioner's validation is recorded; a fabricated
 note with an item of kind 5 shows it as "not checked by the engine" with a human review
 required.
 
@@ -725,7 +734,7 @@ step 46: the server searches, one bounded model call proposes the pairs, every c
 (exact substring), a pair without two valid citations is dropped, "nothing found" is a normal
 answer. No verdict on the datasheet (invariant 1): a list of gaps and questions, decided by a
 human. Where a pair is quantified and a rule applies, it can become a check (steps 20 and 23 of
-v2). The `expert` subagent designs the bench first (fabricated datasheets and requirements,
+v2), computed by the engine and proved by Lean like any other check. The `expert` subagent designs the bench first (fabricated datasheets and requirements,
 planted gaps, decoys); nothing is shown to users before the bench passes and a practitioner has
 judged a sample (PRD, out of scope, item 3).
 ```
