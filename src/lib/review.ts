@@ -43,15 +43,6 @@ export const getReview = createServerFn({ method: "GET" })
       browserUrl(
         (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data?.signedUrl,
       );
-    const specificationUrls = Object.fromEntries(
-      await Promise.all(
-        (specifications.data ?? []).map(async (d) => [
-          d.id,
-          d.file_name.toLowerCase().endsWith(".pdf") ? await sign(d.storage_path) : null,
-        ]),
-      ),
-    ) as Record<string, string | null>;
-
     const rows = await Promise.all(
       (comments.data ?? []).map(async (comment) => {
         const assessment = comment.current_assessment[0] ?? null;
@@ -107,7 +98,6 @@ export const getReview = createServerFn({ method: "GET" })
     return {
       comments: rows,
       fragments: fragments.data ?? [],
-      specificationUrls,
       pieces,
       precedence,
     };

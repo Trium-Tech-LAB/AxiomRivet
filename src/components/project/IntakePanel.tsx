@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -322,7 +323,12 @@ function Confirmation({
                       onChange={(event) => update(row, { keep: event.target.checked })}
                     />
                   </td>
-                  <td className="px-2 py-2 break-all">{row.path}</td>
+                  <td className="px-2 py-2 break-all">
+                    <span className="flex items-start gap-2">
+                      {row.path}
+                      {!row.readError && <SourceButton source={{ intakeFileId: row.id }} />}
+                    </span>
+                  </td>
                   <td className="px-2 py-2">
                     <div className="flex flex-col gap-1">
                       <select

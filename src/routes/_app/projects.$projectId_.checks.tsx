@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -228,10 +229,20 @@ function CheckCard({
               ({t("checks.version", { version: check.requirement.version })})
             </span>
           </p>
-          <blockquote className="mt-1 border-l-2 pl-3 text-muted-foreground">
-            {check.requirement.article && <span className="mr-2">{check.requirement.article}</span>}
-            {check.requirement.passage}
-          </blockquote>
+          <div className="mt-1 flex items-start gap-2">
+            <blockquote className="border-l-2 pl-3 text-muted-foreground">
+              {check.requirement.article && (
+                <span className="mr-2">{check.requirement.article}</span>
+              )}
+              {check.requirement.passage}
+            </blockquote>
+            <SourceButton
+              source={{
+                fragmentId: check.requirement.fragmentId,
+                passage: check.requirement.passage,
+              }}
+            />
+          </div>
         </div>
       )}
       <h4 className="text-sm font-semibold">{t("checks.values")}</h4>
@@ -256,6 +267,19 @@ function CheckCard({
                       {input.passage && ` « ${input.passage} »`}
                       {input.note && ` — ${input.note}`}
                     </span>
+                    {input.fragmentId ? (
+                      <SourceButton
+                        source={{ fragmentId: input.fragmentId, passage: input.passage ?? "" }}
+                      />
+                    ) : input.documentId ? (
+                      <SourceButton
+                        source={{
+                          documentId: input.documentId,
+                          page: input.page ?? undefined,
+                          rect: input.rect ?? undefined,
+                        }}
+                      />
+                    ) : null}
                     {input.status === "proposed" && (
                       <>
                         <Button

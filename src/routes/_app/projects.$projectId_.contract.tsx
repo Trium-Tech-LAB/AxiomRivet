@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp } from "lucide-react";
 import { useState } from "react";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -297,7 +298,12 @@ function PieceRow({
   const unlinked = contract.workPackages.filter((wp) => !piece.workPackageIds.includes(wp.id));
   return (
     <tr className="border-t align-middle">
-      <td className="py-2 pr-4">{piece.fileName}</td>
+      <td className="py-2 pr-4">
+        <span className="flex items-center gap-2">
+          {piece.fileName}
+          <SourceButton source={{ documentId: piece.id }} />
+        </span>
+      </td>
       <td className="py-2 pr-4">
         {piece.kind === "other" ? piece.kindLabel : piece.kind && t(`pieceKinds.${piece.kind}`)}
       </td>

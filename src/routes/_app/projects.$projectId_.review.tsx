@@ -7,6 +7,7 @@ import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
 import { PdfPage } from "@/components/review/PdfPage";
+import { SourceViewer } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,21 +46,6 @@ function StatusMark({ status }: { status: Status }) {
       <Icon aria-hidden className="size-3.5" />
       {t(`review.status.${status}`)}
     </span>
-  );
-}
-
-function highlight(text: string, passage: string | undefined) {
-  if (!passage) return text;
-  const at = text.indexOf(passage);
-  if (at < 0) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="citation-mark" data-testid="text-highlight">
-        {passage}
-      </mark>
-      {text.slice(at + passage.length)}
-    </>
   );
 }
 
@@ -210,7 +196,6 @@ function ReviewScreen() {
 
   const citation = assessment?.citation[citationIndex];
   const fragment = review.fragments.find((f) => f.id === citation?.fragment_id);
-  const pdfUrl = fragment ? review.specificationUrls[fragment.document_id] : null;
   const documentOf = (id: string) => review.fragments.find((f) => f.id === id)?.document_id;
   const status = current ? reviewStatus(current) : "notAssessed";
   // Comments without assessment, and those whose last attempt failed on the model: a run takes both.
@@ -409,15 +394,9 @@ function ReviewScreen() {
                       </>
                     )}
                   </p>
-                  {pdfUrl && fragment.page ? (
-                    <div className="mt-3 max-w-[820px] border bg-white">
-                      <PdfPage url={pdfUrl} page={fragment.page} passage={citation.passage} />
-                    </div>
-                  ) : (
-                    <p className="mt-3 max-w-[70ch] whitespace-pre-line leading-relaxed">
-                      {highlight(fragment.text, citation.passage)}
-                    </p>
-                  )}
+                  <div className="mt-3 flex h-[70vh] max-w-[860px] flex-col overflow-hidden rounded-md border">
+                    <SourceViewer source={{ fragmentId: fragment.id, passage: citation.passage }} />
+                  </div>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">{t("review.noCitation")}</p>
