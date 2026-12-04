@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { DOCUMENT_LANGUAGES } from "../specification/language";
 import { requireUser } from "../supabase.server";
 import { PIECE_KINDS } from "./kinds";
 import { latestPrecedence } from "./precedence";
@@ -52,7 +53,7 @@ export const getContract = createServerFn({ method: "GET" })
       supabase
         .from("document")
         .select(
-          "id, file_name, piece_kind, piece_kind_label, document_work_package(work_package_id)",
+          "id, file_name, piece_kind, piece_kind_label, language, document_work_package(work_package_id)",
         )
         .eq("project_id", data.projectId)
         .eq("phase", "contract")
@@ -77,6 +78,7 @@ export const getContract = createServerFn({ method: "GET" })
         fileName: d.file_name,
         kind: d.piece_kind,
         kindLabel: d.piece_kind_label,
+        language: d.language,
         effectiveOn: effective.get(d.id) ?? null,
         inForce: inForce.has(d.id),
         workPackageIds: d.document_work_package.map((l) => l.work_package_id),
@@ -124,6 +126,18 @@ export const setEffectiveDateFn = createServerFn({ method: "POST" })
       p_document_id: data.documentId,
       p_in_baseline: true,
       p_effective_on: data.effectiveOn,
+    });
+    return outcome(error);
+  });
+
+/** A person corrects the detected language of a piece's text; the change is audited. */
+export const setDocumentLanguageFn = createServerFn({ method: "POST" })
+  .validator(z.object({ documentId: z.uuid(), language: z.enum(DOCUMENT_LANGUAGES) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_document_language", {
+      p_document_id: data.documentId,
+      p_language: data.language,
     });
     return outcome(error);
   });

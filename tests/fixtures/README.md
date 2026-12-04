@@ -50,3 +50,10 @@ Ground truth: `CCAP_DOCX`, `DPGF_XLSX` and `BASELINE_DRAWINGS` in `baseline.ts`.
 - `ccap-precedence.docx`: numbered paragraphs 1 to 3; article 2 states the order of precedence (CCAP, CCTP, DPGF).
 - `dpgf-cvc.xlsx`: sheets "Page de garde" then "DPGF CVC" (header row 1: item, designation, unit, quantity, unit price, amount). 9 counted rows: 6 read (a heading row, four priced rows, one with a formula quantity whose cached result is read, a total row) and 3 skipped (empty designation in row 7, row 8 merged A:B, `#REF!` in B9); row 10 is blank. Price values never reach a fragment.
 - The second baseline project (a DPGF and drawings, no CCTP) reuses `plan-vectorise.pdf` and `CVC-SYN-001_INDB_VISA2.pdf` as drawings, listed and not read.
+
+## Pieces in English (R16)
+
+Ground truth: `DATASHEET_PDF` and `TECHNICAL_NOTE_DOCX` in `english.ts`. An invented manufacturer and building.
+
+- `datasheet-ahu-en.pdf`: one page, a datasheet of an air handling unit in English, numbered sections 1 to 3 (description, performance, filtration).
+- `technical-note-smoke-en.docx`: a technical note in English, numbered paragraphs 1 to 3 on car park smoke extraction.

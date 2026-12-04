@@ -253,6 +253,9 @@ function PieceView({ document }: { document: Specifications[number] }) {
         {document.file_name}{" "}
         <span className="text-muted-foreground">
           <PieceKind kind={document.piece_kind} label={document.piece_kind_label} /> ·{" "}
+          {document.piece_kind !== "drawing" && (
+            <>{t(`documentLanguages.${document.language}`)} · </>
+          )}
           {document.piece_kind === "drawing"
             ? t("specification.notRead")
             : document.source_entry_count !== null

@@ -8,6 +8,7 @@ import { searchMode } from "../search/config";
 import { indexDocument } from "../search/index.server";
 import { cleanText } from "../text";
 import { type DpgfMapping, parseDpgf } from "./dpgf";
+import { detectLanguage } from "./language";
 import { type FragmentDraft, ImportError, type ImportErrorCode, splitSpecification } from "./split";
 
 /** Upload cap for any imported file. */
@@ -154,6 +155,7 @@ export async function importSpecificationFile(
     p_source_entry_count: read.reconciliation?.sourceEntries,
     p_skipped_entries: read.reconciliation?.skipped,
     p_superseded_by: piece.supersededBy ?? undefined,
+    p_language: detectLanguage(read.fragments.map((f) => f.text)),
   });
   // Linking a work package needs the administrator or change manager role.
   if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
