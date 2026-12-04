@@ -110,6 +110,9 @@ describe("an aal1 session", () => {
     const call = `select public.create_deliverable('${PROJECT}', 'Duct sizing note')`;
     expect(as(ADMIN, "aal1", call)).toEqual(SECOND_FACTOR);
     expect(as(ADMIN, "aal2", call).code).toBeUndefined();
+    // Checked before the row lookup, so an aal1 caller cannot tell whether an id exists.
+    const sort = "select public.sort_remarks(array[gen_random_uuid()], 'rework')";
+    expect(as(ADMIN, "aal1", sort)).toEqual(SECOND_FACTOR);
     expect(as(ADMIN, "aal1", "select public.is_deployment_admin()")).toEqual(SECOND_FACTOR);
     expect(as(ADMIN, "aal2", "select public.is_deployment_admin()")).toEqual({ out: "t" });
   });
