@@ -2133,6 +2133,14 @@ isOneToOne: false
 "external_projects":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
+"external_remarks":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"external_return_entries":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "code": string,"document_id": string,"packages": (string)[]
+            }[]
+                           },
 "external_returns":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -2191,6 +2199,12 @@ isOneToOne: false
 { Args: { "p_document_id": string,"p_work_package_id": string }; Returns: {
               "name": string,"party_id": string
             }[]
+                           },
+"lock_account_kind":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
+"lock_project_access":
+{ Args: { "p_project_id": string }; Returns: undefined
                            },
 "mark_fragment_examined":
 { Args: { "p_fragment_id": string,"p_model": string,"p_outcome": string,"p_prompt_version": string }; Returns: undefined
@@ -2350,7 +2364,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "restore_party_member":
-{ Args: { "p_project_id": string,"p_user_id": string }; Returns: undefined
+{ Args: { "p_confirmed_ids"?: (string)[],"p_project_id": string,"p_user_id": string }; Returns: undefined
                            },
 "review_code_meaning_of":
 { Args: { "p_code": string,"p_project_id": string }; Returns: Database["public"]['Enums']["review_meaning"]
