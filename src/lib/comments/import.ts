@@ -5,10 +5,12 @@ import type { UploadErrorCode } from "../specification/import.server";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { type CommentImportResult, commentSourceSchema, importCommentFile } from "./import.server";
+import { findSavedMapping, type SavedMapping } from "./mapping.server";
 import type { SkippedEntry } from "./types";
 import { previewSheets, type SheetPreview } from "./xlsx";
 
 export type { CommentImportResult, CommentSource } from "./import.server";
+export type { SavedMapping } from "./mapping.server";
 
 const formData = (data: unknown) => {
   if (!(data instanceof FormData)) throw new Error("Expected form data");
@@ -20,12 +22,20 @@ export const previewReviewSheet = createServerFn({ method: "POST" })
   .handler(
     async ({
       data,
-    }): Promise<{ ok: true; sheets: SheetPreview[] } | { ok: false; error: UploadErrorCode }> => {
-      await requireUser();
+    }): Promise<
+      | { ok: true; sheets: SheetPreview[]; saved: SavedMapping | null }
+      | { ok: false; error: UploadErrorCode }
+    > => {
+      const { supabase } = await requireUser();
       const upload = await readUpload(data);
       if (upload.error !== null) return { ok: false, error: upload.error };
       try {
-        return { ok: true, sheets: await previewSheets(upload.bytes) };
+        const sheets = await previewSheets(upload.bytes);
+        return {
+          ok: true,
+          sheets,
+          saved: await findSavedMapping(supabase, upload.projectId, sheets),
+        };
       } catch (error) {
         if (error instanceof ImportError) return { ok: false, error: error.code };
         throw error;

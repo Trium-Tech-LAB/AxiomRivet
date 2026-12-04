@@ -3,13 +3,19 @@ import { getDocumentProxy } from "unpdf";
 import { ImportError, requireZip, requireZipWithinLimits, startsWith } from "../import-error";
 import { cleanText } from "../text";
 
-/** A specification fragment before it is stored. `page` is null for a .docx source. */
+/**
+ * A fragment of a contract piece before it is stored. `page` is null for a .docx source; a DPGF row
+ * has its sheet, row and designation cell instead.
+ */
 export type FragmentDraft = {
   ordinal: number;
   sectionPath: string[];
   article: string | null;
   page: number | null;
   text: string;
+  sheet?: string;
+  rowNumber?: number;
+  cell?: string;
 };
 
 export type SpecificationFormat = "pdf" | "docx";

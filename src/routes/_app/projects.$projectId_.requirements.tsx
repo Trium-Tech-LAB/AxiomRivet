@@ -1,6 +1,9 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { Hint } from "@/components/Hint";
+import { FragmentLocation, PieceKind } from "@/components/project/piece";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -140,11 +143,14 @@ function RequirementsPage() {
   }, [move, act]);
 
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10">
+    <section className="mx-auto flex max-w-6xl flex-col gap-6 px-6 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">{project.name}</p>
+        <div className="flex items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{t("requirements.title")}</h1>
+          <Hint>
+            <p>{t("requirements.intro")}</p>
+            <p className="mt-2">{t("requirements.keyboardHint")}</p>
+          </Hint>
         </div>
         <Button
           disabled={pending}
@@ -171,7 +177,6 @@ function RequirementsPage() {
           {pending ? t("requirements.proposing") : t("requirements.propose")}
         </Button>
       </div>
-      <p className="max-w-3xl text-sm text-muted-foreground">{t("requirements.intro")}</p>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -210,7 +215,6 @@ function RequirementsPage() {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted-foreground">{t("requirements.keyboardHint")}</p>
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-label={t("requirements.fragments")} className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">{t("requirements.fragments")}</h2>
@@ -220,9 +224,19 @@ function RequirementsPage() {
                 key={f.id}
                 className={cn(
                   "rounded-md border p-3 text-sm",
-                  selected?.fragmentId === f.id && "border-primary bg-muted",
+                  selected?.fragmentId === f.id && "border-ring bg-muted",
                 )}
               >
+                <p className="mb-1 text-xs text-muted-foreground">
+                  <PieceKind kind={f.piece.piece_kind} label={f.piece.piece_kind_label} /> ·{" "}
+                  {f.piece.file_name}
+                  {f.sheet && (
+                    <>
+                      {" · "}
+                      <FragmentLocation fragment={f} />
+                    </>
+                  )}
+                </p>
                 {f.article && <span className="mr-2 font-medium">{f.article}</span>}
                 <span className="whitespace-pre-line">{f.text}</span>
                 {refusedFragmentIds.includes(f.id) && (
@@ -249,7 +263,7 @@ function RequirementsPage() {
                     onClick={() => setIndex(i)}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm",
-                      r === selected && "border-primary bg-muted",
+                      r === selected && "border-ring bg-muted",
                     )}
                   >
                     <span className="line-clamp-1">{r.text}</span>
@@ -287,7 +301,12 @@ function RequirementsPage() {
                 value={draft.text}
                 onChange={(e) => setDraft({ ...draft, text: e.target.value })}
               />
-              <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
+                <SourceButton
+                  source={{ fragmentId: selected.fragmentId, passage: selected.passage }}
+                />
+              </div>
               <Textarea
                 id="req-passage"
                 value={draft.passage}

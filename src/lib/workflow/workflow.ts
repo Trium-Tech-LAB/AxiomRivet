@@ -34,7 +34,7 @@ function refusal(code: string | undefined) {
       return "invalid" as const;
   }
 }
-const outcome = (error: { code?: string } | null) =>
+export const outcome = (error: { code?: string } | null) =>
   error ? { ok: false as const, error: refusal(error.code) } : { ok: true as const };
 
 export const getWorkflow = createServerFn({ method: "GET" })

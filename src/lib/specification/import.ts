@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "../supabase.server";
 import {
   importSpecificationFile,
+  pieceSchema,
   readUpload,
   type SpecificationImportResult,
 } from "./import.server";
@@ -16,13 +17,15 @@ export const importSpecification = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<SpecificationImportResult> => {
     const { supabase } = await requireUser();
+    const piece = pieceSchema.parse(JSON.parse(String(data.get("piece") ?? "{}")));
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false, error: upload.error };
-    return importSpecificationFile(supabase, upload.projectId, {
-      name: upload.file.name,
-      type: upload.file.type,
-      bytes: upload.bytes,
-    });
+    return importSpecificationFile(
+      supabase,
+      upload.projectId,
+      { name: upload.file.name, type: upload.file.type, bytes: upload.bytes },
+      piece,
+    );
   });
 
 export const listSpecifications = createServerFn({ method: "GET" })
@@ -32,7 +35,7 @@ export const listSpecifications = createServerFn({ method: "GET" })
     const result = await supabase
       .from("document")
       .select(
-        "id, file_name, imported_at, fragment(id, ordinal, section_path, article, page, text)",
+        "id, file_name, imported_at, piece_kind, piece_kind_label, source_entry_count, skipped_entries, fragment(id, ordinal, section_path, article, page, sheet, row_number, text)",
       )
       .eq("project_id", data.projectId)
       .eq("type", "specification")

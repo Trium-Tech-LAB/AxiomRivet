@@ -25,6 +25,9 @@ export type VectorRow = {
   article: string | null;
   page: number | null;
   text: string;
+  piece_kind: string | null;
+  sheet: string | null;
+  row_number: number | null;
 };
 
 /**
@@ -64,14 +67,16 @@ export async function vectorCandidates(
     if (hits.length === 0) return [];
     const rows = await supabase
       .from("fragment")
-      .select("id, section_path, article, page, text")
+      .select("id, section_path, article, page, text, sheet, row_number, document(piece_kind)")
       .eq("project_id", projectId)
       .in(
         "id",
         hits.map((h) => h.id),
       );
     if (rows.error) throw new Error(rows.error.message);
-    const byId = new Map(rows.data.map((r) => [r.id, r]));
+    const byId = new Map(
+      rows.data.map(({ document, ...r }) => [r.id, { ...r, piece_kind: document.piece_kind }]),
+    );
     return hits.flatMap((h) => {
       const row = byId.get(h.id);
       return row ? [row] : [];

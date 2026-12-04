@@ -1,11 +1,13 @@
 import type { Prompt } from "../llm";
 
-export const REQUIREMENT_PROMPT_VERSION = "requirement-2";
+export const REQUIREMENT_PROMPT_VERSION = "requirement-3";
 
 /** Fragment text sent to the model, as for an assessment. */
 export const MAX_FRAGMENT_CHARS = 6000;
 
-const SYSTEM = `You read one fragment of a French technical specification (CCTP) for HVAC works.
+const SYSTEM = `You read one fragment of the contract documents of a French HVAC work package; its piece
+kind is given (cctp: technical clauses, ccap: administrative clauses, dpgf: one row of the bill of
+quantities, or another kind).
 Decide whether it states a requirement on the works. If it does, return:
 - text: the requirement restated in one short sentence, in the language of the fragment;
 - passage: the sentence of the fragment that states it, copied exactly, character for character;
@@ -22,10 +24,11 @@ export function buildRequirementPrompt(fragment: {
   text: string;
   article: string | null;
   sectionPath: string[];
+  pieceKind?: string | null;
 }): Prompt {
   const where = fragment.article ?? fragment.sectionPath.at(-1) ?? "";
   return {
     system: SYSTEM,
-    user: `Fragment (section ${JSON.stringify(where)}):\n<fragment>\n${fragment.text.slice(0, MAX_FRAGMENT_CHARS)}\n</fragment>`,
+    user: `Fragment (piece kind ${JSON.stringify(fragment.pieceKind ?? "-")}, section ${JSON.stringify(where)}):\n<fragment>\n${fragment.text.slice(0, MAX_FRAGMENT_CHARS)}\n</fragment>`,
   };
 }

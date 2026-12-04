@@ -295,8 +295,10 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 /** Everything the review screen says in one language, taken from that language's catalog. */
 async function expectReviewIn(page: Page, c: Messages) {
   await expect(page.getByRole("heading", { level: 1, name: c.review.title })).toBeVisible();
-  await expect(page.getByRole("link", { name: c.review.back })).toBeVisible();
-  await expect(page.getByText(c.review.shortcuts)).toBeVisible();
+  await expect(page.getByRole("link", { name: c.nav.project })).toBeVisible();
+  // The shortcuts sit behind the "?", which stays as the previous call left it.
+  await expect(page.getByLabel(c.help)).toBeVisible();
+  await expect(page.locator("#shortcuts")).toHaveText(c.review.shortcuts);
   await expect(page.getByRole("button", { name: c.export.button })).toBeVisible();
   const filter = page.getByRole("combobox", { name: c.review.filter });
   await expect(filter.locator("option")).toHaveText(Object.values(c.review.filters));

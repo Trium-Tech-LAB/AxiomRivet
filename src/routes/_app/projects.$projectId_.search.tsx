@@ -1,0 +1,209 @@
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
+import { FileSearch, Search } from "lucide-react";
+import { PieceKind } from "@/components/project/piece";
+import { useOpenSource } from "@/components/source/SourceViewer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useLocale, useT } from "@/i18n";
+import { listWorkPackages, PIECE_KINDS } from "@/lib/contract/contract";
+import { getProject } from "@/lib/projects";
+import { PHASES, searchFragmentsFn, searchSchema } from "@/lib/search/screen";
+
+// The database returns at most this many hits by default (search_project_fragments).
+const LIMIT = 50;
+// The highlighted passage: the hit's own text, kept short enough for the viewer's request.
+const PASSAGE = 2000;
+
+export const Route = createFileRoute("/_app/projects/$projectId_/search")({
+  validateSearch: searchSchema,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ params, deps }) => {
+    const data = { projectId: params.projectId };
+    const [project, workPackages, hits] = await Promise.all([
+      getProject({ data }),
+      listWorkPackages({ data }),
+      searchFragmentsFn({ data: { ...data, ...deps } }),
+    ]);
+    return { project, workPackages, hits };
+  },
+  component: SearchScreen,
+});
+
+type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>[number];
+const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+
+function SearchScreen() {
+  const t = useT();
+  const { workPackages, hits } = Route.useLoaderData();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const set = (patch: Partial<typeof search>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
+  const codeOf = new Map(workPackages.map((w) => [w.id, w.code]));
+  // The filters work through the router: disabled until hydration so that an early change is not lost.
+  const hydrated = useHydrated();
+
+  return (
+    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("search.title")}</h1>
+      </div>
+
+      <search>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+            set({ q: q || undefined });
+          }}
+        >
+          <div className="flex gap-2">
+            <Input
+              key={search.q}
+              name="q"
+              type="search"
+              defaultValue={search.q}
+              maxLength={500}
+              placeholder={t("search.placeholder")}
+              aria-label={t("search.query")}
+            />
+            <Button type="submit">
+              <Search aria-hidden />
+              {t("search.submit")}
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <label className="flex items-center gap-2">
+              {t("search.phase")}
+              <select
+                className={selectClass}
+                disabled={!hydrated}
+                value={search.phase ?? ""}
+                onChange={(e) =>
+                  set({ phase: (e.target.value || undefined) as typeof search.phase })
+                }
+              >
+                <option value="">{t("search.all")}</option>
+                {PHASES.map((p) => (
+                  <option key={p} value={p}>
+                    {t(`search.phases.${p}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              {t("search.workPackage")}
+              <select
+                className={selectClass}
+                disabled={!hydrated}
+                value={search.wp ?? ""}
+                onChange={(e) => set({ wp: e.target.value || undefined })}
+              >
+                <option value="">{t("search.all")}</option>
+                {workPackages.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              {t("search.kind")}
+              <select
+                className={selectClass}
+                disabled={!hydrated}
+                value={search.kind ?? ""}
+                onChange={(e) => set({ kind: (e.target.value || undefined) as typeof search.kind })}
+              >
+                <option value="">{t("search.all")}</option>
+                {PIECE_KINDS.filter((k) => k !== "drawing").map((k) => (
+                  <option key={k} value={k}>
+                    {t(`pieceKinds.${k}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="flex items-center gap-2">
+              <label htmlFor="search-on">{t("search.date")}</label>
+              <Input
+                id="search-on"
+                type="date"
+                className="h-9 w-auto"
+                disabled={!hydrated}
+                value={search.on ?? ""}
+                onChange={(e) => set({ on: e.target.value || undefined })}
+              />
+            </span>
+          </div>
+        </form>
+      </search>
+
+      {search.q && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground" role="status">
+            {hits.length === 0 ? t("search.none") : t.plural("search.results", hits.length)}
+            {hits.length >= LIMIT && ` · ${t("search.limit", { count: LIMIT })}`}
+          </p>
+          <ol className="flex flex-col divide-y rounded-md border" aria-label={t("search.title")}>
+            {hits.map((hit) => (
+              <HitItem key={hit.id} hit={hit} codeOf={codeOf} />
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** One hit, title first: the piece, then the passage, then where it sits. Opens the source. */
+function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
+  const t = useT();
+  const locale = useLocale();
+  const open = useOpenSource();
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
+  const place = hit.sheet
+    ? t("specification.location", { sheet: hit.sheet, row: hit.row_number })
+    : hit.page
+      ? t("search.page", { page: hit.page })
+      : null;
+  const packages = hit.work_package_ids.length
+    ? hit.work_package_ids.map((id) => codeOf.get(id) ?? "").join(", ")
+    : t("search.common");
+  return (
+    <li>
+      <button
+        type="button"
+        className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+        onClick={() => open({ fragmentId: hit.id, passage: hit.text.slice(0, PASSAGE) })}
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="font-medium">
+              <PieceKind kind={hit.piece_kind} label={hit.piece_kind_label} /> · {hit.file_name}
+            </span>
+            {hit.piece_index && (
+              <span className="font-mono text-xs text-muted-foreground">
+                {t("search.index", { index: hit.piece_index })}
+              </span>
+            )}
+          </span>
+          <span className="line-clamp-3 text-sm">{hit.text}</span>
+          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            {[
+              place,
+              hit.article ? t("search.article", { article: hit.article }) : null,
+              hit.effective_on ? t("search.from", { date: date(hit.effective_on) }) : null,
+              hit.phase === "contract" && !hit.effective_on ? t("search.notInForce") : null,
+              packages,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </span>
+        <FileSearch aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      </button>
+    </li>
+  );
+}
