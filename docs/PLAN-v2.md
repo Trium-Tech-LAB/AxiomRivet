@@ -232,7 +232,9 @@ share, and document it in docs/DEPLOY.md. Supabase runs from its self-hosting se
 versions (say which, and whether it uses containers); the application runs from a production
 build (`pnpm build`, then a `start` script), behind a reverse proxy with TLS. Only HTTPS is
 reachable from the network: Postgres, the Auth admin endpoints, Studio, Storage internals, Qdrant
-and the engine are not. Sign-up is disabled; an administrator invites accounts. The service key,
+and the engine are not. Qdrant runs on the same server as the application, bound to the loopback
+interface, and requires an API key (`QDRANT_API_KEY`, in the server's environment only), since
+every operating-system account on the server can reach the loopback. Sign-up is disabled; an administrator invites accounts. The service key,
 the JWT secret and the LLM key live only in the server's environment, never in the repository.
 On Linux, the engine and Lean run with no network and may write only their work directory
 (bubblewrap, namespaces or an equivalent: say which), with the same time and memory limits as on
@@ -251,7 +253,8 @@ server administrator can rewrite, a restore that hides a rewrite.
 over HTTPS against it; a scan from another machine finds only the HTTPS port (and the
 administration port, if one is documented); a network call from the engine or Lean is refused on
 Linux (test), and a check refuses to run when the sandbox is missing (test); a sign-up is refused
-(test); a rewrite with recomputed hashes is caught by the off-server anchor; a backup restored on
+(test); a Qdrant request without the API key is refused on the server (test); a rewrite with
+recomputed hashes is caught by the off-server anchor; a backup restored on
 a fresh server passes `pnpm audit:verify`; the review is handled point by point.
 
 ## 30 — Second factor with Supabase Auth · Opus, `expert` review

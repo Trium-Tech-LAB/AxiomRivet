@@ -123,8 +123,9 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   ratios and durations leave the tool: never a file name, a remark, a passage or a drawing
   excerpt, neither in the repository nor in the conversation.
 - No content is sent to any external service other than the configured LLM provider. Embeddings
-  are computed on the machine that runs the tool; Qdrant runs on it and is never exposed outside
-  it.
+  are computed on the machine that runs the tool; Qdrant runs on it, bound to the loopback
+  interface, never exposed outside it, and requires an API key (`QDRANT_API_KEY`) as soon as
+  several accounts share that machine.
 - No real client document goes on a shared server until the maintainer has recorded that the
   non-disclosure agreement allows it (human input listed in `docs/PLAN-v2.md`).
 - No telemetry or analytics in v0.
