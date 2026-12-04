@@ -158,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 80 steps below (R1 to R78, with R5a and R5b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 84 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -284,7 +284,10 @@ the guided first project and the one-command install are ready for other organis
 **Goal**: follow the works: what changed in the contract, what is late, what is waiting on whom.
 **Features**: change orders with their status and the contract read as it stood at any date;
 which value applies now also after change orders, with the applicable edition of each standard;
-remark follow-up with assignee, due date and status recorded by a person; the interface
+remark follow-up with assignee, due date and status recorded by a person; remarks followed
+across indices (new remarks on unchanged passages, remarks raised again after the design office
+reworked them) and recurring remarks turned into a checklist; the design office's declared hours
+as a trend; the interface
 register between work packages and trades; the document ranking completed with what blocks
 others and the latest date to send; review delays and reply times calibrated on the project's
 own history; the steering view per work package with alerts and the design office's check
@@ -415,6 +418,8 @@ releases ship in this order, each after its own measurement.
 | R35 | Change orders and the baseline in force at a date | 45 | R8 | — |
 | R36 | Precedence and applicable edition, change-order side | 68 second half, 67 edition | R18, R35 | — |
 | R37 | Remark follow-up | 47 | R6 | — |
+| R37a | Remarks across indices: new ones and re-raised ones | new | R10, R12, R37 | — |
+| R37b | Recurring remarks and the checklist before sending | new | R9, R37 | — |
 | R38 | Interface register, across trades | 48 | R8 | — |
 | R39 | Register ranking criteria 2 and 3 | 41, second half | R10, R38 | — |
 | R40 | Calibration of durations | 49 | R35, R37, R38, R39 | answers to D8 |
@@ -461,7 +466,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 80 steps (R5a and R5b were added for continuous improvement). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 84 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -657,6 +662,14 @@ design office as one package on the entry, which opens its next index; the desig
 those remarks and their citations, never the `reply_only` ones nor our internal comments
 (database test).
 
+Declared hours (maintainer, 2026-12-04): when the design office deposits an index, it states the
+hours spent on it, for the design office as a company, never per employee. The figure is its own
+statement under a fixed price: an indicator, never proof, shown with its basis ("declared by the
+design office"), and only if the order of R13 makes it a clause (the design office may refuse it;
+then the field is not offered). No amount, ever (D3). **Done when**: a deposit records declared
+hours only when its order carries the clause (database test), and no screen or export shows an
+amount or an hourly rate (test).
+
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
 Built before e-mails, calibration and steering: the invitation is a link to copy (the e-mail of
@@ -725,11 +738,57 @@ accent and theme survive a new session of the same person and
 do not change another person's screens (E2E); no preset is within the palette validator's
 distance of the late-item orange or the smoke control red (test).
 
+### R37a — Remarks across indices (new, maintainer, 2026-12-04)
+
+Two questions the maintainer asks of each return, answered as candidates a person confirms,
+never as findings:
+- **A new remark on an unchanged passage.** Each remark of the project manager on index N is
+  matched with those of index N-1 (the chains of v1 already link a remark to its earlier
+  occurrence); a remark with no earlier occurrence is new. It is a candidate "new remark on a
+  passage not modified since the previous index" when the passage it points to did not change
+  between the two indices. The wording stays factual (no judgement of the project manager, banned
+  words respected); a person confirms or rejects each candidate, and only confirmed ones are
+  counted.
+- **A remark raised again after rework.** A remark accepted at the sort (`rework`, R10), sent to
+  the design office (R12) and raised again by the project manager on the next index is counted
+  as re-raised; re-raises are counted per remark, per design office and per theme (R37b).
+
+Reliability, stated on the screen: the location of a remark is reliable when the project manager
+annotates the PDF (page and area of the annotation) and only partial when the remark is a line of
+a sheet that names a page or a section in its text; a remark without a location is never a
+candidate. The comparison between indices is made on the text layer, page by page and paragraph
+by paragraph: reliable on notes and specifications with native text, unreliable after a
+re-layout (many false "modified"), and not done on drawings, which are listed as not compared.
+
+**Done when**: on fabricated indices A and B with planted remarks, a new remark on an unchanged
+paragraph is proposed, one on a modified paragraph is not, a remark without a location is never
+proposed (test); nothing is counted before a person confirms it (database test); a remark sent to
+the design office and raised again on index B is counted once as re-raised, per remark, design
+office and theme (test); no string of these screens holds a banned word (test).
+
+### R37b — Recurring remarks and the checklist before sending (new, maintainer, 2026-12-04)
+
+Remarks of the project manager that come back from one deliverable or project to the next are
+grouped by similarity (full text, and the vectors of R9 when hybrid search is on), within the
+projects the user may read; the tool proposes groups, a person confirms, names or splits each
+one, and only confirmed groups are counted. The screen shows the most frequent confirmed themes
+per work package and per project manager. A confirmed theme can become an item of an internal
+checklist that the checker of R10 ticks before an index is approved and deposited, so that the
+point is handled before the project manager raises it. The validated replies of R47 attach to
+the same themes when they land.
+
+**Done when**: on fabricated remarks of two projects, the planted similar remarks are proposed as
+one group and a dissimilar one is not (test); no group is counted before confirmation (database
+test); a theme turned into a checklist item appears at verification and its ticking is recorded
+with its author (test); a user sees no remark of a project they may not read (database test).
+
 ### R41 — Steering, with check coverage (50, extended)
 
 Step 50, plus per party and per work package: calculation notes received, items inventoried,
 items checked by the engine, items reviewed by a human, items pending. Counts only, each opening
-its list; never a percentage presented as a quality of the design office.
+its list; never a percentage presented as a quality of the design office. Where the design office
+declares hours (R12), their trend per index and per deliverable type is shown beside the number
+of indices and of remarks, labelled as declared, never as an amount.
 
 **Done when** (added to step 50's): per party and per work package, each of the five coverage
 counts equals the list it opens (test), and no coverage figure is shown as a ratio or a
