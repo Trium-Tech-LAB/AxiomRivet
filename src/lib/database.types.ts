@@ -545,14 +545,14 @@ isOneToOne: false
                   ]
                 },"fragment": {
                   Row: {
-                    "article": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"search": unknown,"section_path": (string)[],"text": string
+                    "article": string | null,"cell": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"row_number": number | null,"search": unknown,"section_path": (string)[],"sheet": string | null,"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "article"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"search"?: never,"section_path"?: (string)[],"text": string
+                    "article"?: string | null,"cell"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"row_number"?: number | null,"search"?: never,"section_path"?: (string)[],"sheet"?: string | null,"text": string
                   }
                   Update: {
-                    "article"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"search"?: never,"section_path"?: (string)[],"text"?: string
+                    "article"?: string | null,"cell"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"row_number"?: number | null,"search"?: never,"section_path"?: (string)[],"sheet"?: string | null,"text"?: string
                   }
                   Relationships: [
                     {
@@ -1654,7 +1654,7 @@ isOneToOne: false
 { Args: { "p_comments": Json,"p_document_code": string,"p_file_name": string,"p_project_id": string,"p_returned_on"?: string,"p_review_code"?: string,"p_revision": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string }; Returns: string
                            },
 "import_specification":
-{ Args: { "p_file_name": string,"p_fragments": Json,"p_piece_kind"?: Database["public"]['Enums']["piece_kind"],"p_piece_kind_label"?: string,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
+{ Args: { "p_effective_on"?: string,"p_file_name": string,"p_fragments": Json,"p_piece_kind"?: Database["public"]['Enums']["piece_kind"],"p_piece_kind_label"?: string,"p_project_id": string,"p_sha256": string,"p_skipped_entries"?: Json,"p_source_entry_count"?: number,"p_storage_path": string,"p_work_package_ids"?: (string)[] }; Returns: string
                            },
 "is_deployment_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1784,7 +1784,7 @@ isOneToOne: false
                            },
 "search_fragments":
 { Args: { "p_articles"?: (string)[],"p_limit"?: number,"p_project_id": string,"p_query": string }; Returns: {
-              "article": string,"id": string,"page": number,"quoted": boolean,"rank": number,"section_path": (string)[],"text": string
+              "article": string,"id": string,"page": number,"piece_kind": Database["public"]['Enums']["piece_kind"],"quoted": boolean,"rank": number,"row_number": number,"section_path": (string)[],"sheet": string,"text": string
             }[]
                            },
 "send_feedback":
