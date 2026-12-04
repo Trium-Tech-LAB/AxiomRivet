@@ -138,4 +138,21 @@ describe("review of the register (R10)", () => {
     s = await stateOf(t.owner.db, entryId);
     expect([s.step, s.holder]).toEqual(["done", null]);
   });
+
+  it("keeps the checker of any draft of an index from approving it", async () => {
+    const t = await registerTeam();
+    await grant(t, t.checker.email, "approver");
+    await grant(t, t.outsider.email, "checker");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-005");
+    expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
+    expect((await event(t.checker.db, entryId, "verified")).error).toBeNull();
+    expect(
+      (await event(t.approver.db, entryId, "approval_returned", { reason: "Hypothèses" })).error,
+    ).toBeNull();
+    // Redrafted under the same name and verified by someone else.
+    expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
+    expect((await event(t.outsider.db, entryId, "verified")).error).toBeNull();
+    expect((await event(t.checker.db, entryId, "approved")).error?.code).toBe(SEPARATION);
+    expect((await event(t.approver.db, entryId, "approved")).error).toBeNull();
+  });
 });
