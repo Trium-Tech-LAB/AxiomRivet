@@ -274,28 +274,33 @@ function PieceView({ document }: { document: Specifications[number] }) {
         </ul>
       )}
       {document.fragment.length > 0 && (
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2 font-medium">{t("specification.section")}</th>
-              <th className="px-4 py-2 font-medium">{t("specification.page")}</th>
-              <th className="px-4 py-2 font-medium">{t("specification.excerpt")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {document.fragment.map((fragment) => (
-              <tr key={fragment.id} className="border-t align-top">
-                <td className="px-4 py-2">
-                  {fragment.section_path.join(" › ") || t("specification.noSection")}
-                </td>
-                <td className="px-4 py-2 tabular-nums">
-                  <FragmentLocation fragment={fragment} />
-                </td>
-                <td className="px-4 py-2 text-muted-foreground">{fragment.text.slice(0, 160)}</td>
+        <details>
+          <summary className="cursor-pointer px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+            {t("specification.fragments")}
+          </summary>
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">{t("specification.section")}</th>
+                <th className="px-4 py-2 font-medium">{t("specification.page")}</th>
+                <th className="px-4 py-2 font-medium">{t("specification.excerpt")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {document.fragment.map((fragment) => (
+                <tr key={fragment.id} className="border-t align-top">
+                  <td className="px-4 py-2">
+                    {fragment.section_path.join(" › ") || t("specification.noSection")}
+                  </td>
+                  <td className="px-4 py-2 tabular-nums">
+                    <FragmentLocation fragment={fragment} />
+                  </td>
+                  <td className="px-4 py-2 text-muted-foreground">{fragment.text.slice(0, 160)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       )}
     </div>
   );

@@ -295,7 +295,8 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 /** Everything the review screen says in one language, taken from that language's catalog. */
 async function expectReviewIn(page: Page, c: Messages) {
   await expect(page.getByRole("heading", { level: 1, name: c.review.title })).toBeVisible();
-  await expect(page.getByRole("link", { name: c.review.back })).toBeVisible();
+  await expect(page.getByRole("link", { name: c.nav.project })).toBeVisible();
+  await page.getByLabel(c.help).click();
   await expect(page.getByText(c.review.shortcuts)).toBeVisible();
   await expect(page.getByRole("button", { name: c.export.button })).toBeVisible();
   const filter = page.getByRole("combobox", { name: c.review.filter });

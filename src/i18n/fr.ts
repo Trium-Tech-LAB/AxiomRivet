@@ -2,11 +2,13 @@ import type { Messages } from "./en";
 
 export const fr: Messages = {
   languageName: "Français",
+  help: "Aide",
   app: {
     name: "AxiomRivet",
     tagline: "Assistant de réponse aux remarques de visa",
     motto: "Chaque exigence, sa source.",
   },
+    motto: "Chaque exigence, sa source.",
   language: {
     label: "Langue",
   },
@@ -36,6 +38,11 @@ export const fr: Messages = {
     withProjectManager: "Chez le MOE",
     groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     projects: "Projets",
+    main: "Projet",
+    project: "Imports",
+    withDesignOffice: "Chez le BE",
+    withProjectManager: "Chez le MOE",
+    groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     modelSettings: "Réglages du modèle",
   },
   search: {
@@ -74,7 +81,8 @@ export const fr: Messages = {
   },
   specification: {
     title: "Pièces du marché",
-    file: "Fichier (PDF, Word .docx, ou Excel .xlsx pour un DPGF)",
+    fragments: "Fragments",
+    file: "Fichier (PDF, .docx, .xlsx)",
     import: "Importer",
     imported: {
       one: "Pièce importée : {count} fragment.",
@@ -128,7 +136,7 @@ export const fr: Messages = {
   },
   comments: {
     title: "Remarques du client",
-    file: "Tableau de visa (.xlsx), PDF annoté ou archive BCF 2.1 (.bcfzip, .bcf)",
+    file: "Fichier de remarques (.xlsx, .pdf, .bcfzip)",
     mapping: "Où sont les remarques ?",
     sheet: "Onglet",
     columns: {
@@ -158,8 +166,6 @@ export const fr: Messages = {
   },
   chains: {
     title: "Chaînes de révisions",
-    intro:
-      "Importez les retours annotés du client sur plusieurs indices d’un document. Écrivez le motif des noms de fichiers : l’aperçu montre ce que donne chaque fichier. Un fichier qui ne correspond pas est listé et n’est pas importé.",
     files: "Fichiers PDF retournés",
     pattern: "Motif des noms de fichiers",
     patternHelp:
@@ -198,8 +204,6 @@ export const fr: Messages = {
     result: "Résultat de l’import",
     imported: "{entries} entrées dans la source, {created} commentaires, {skipped} ignorées",
     alreadyInChain: "cet indice ou ce fichier appartient déjà à une chaîne : rien n’a été modifié",
-    final:
-      "Vérifiez l’aperçu : une fois importé, un fichier reste rattaché à son indice. Un indice qui a déjà un retour est refusé.",
     importFailed: "l’import a échoué : rien n’est connu comme écrit pour ce fichier",
     unmatched: "Fichiers non importés",
     list: "Chaînes du projet",
@@ -320,7 +324,6 @@ export const fr: Messages = {
     },
     open: "Commentaires",
     title: "Revue",
-    back: "Retour au projet",
     filter: "Afficher",
     filters: {
       all: "Toutes les remarques",

@@ -1,11 +1,13 @@
 // Source of truth for every user-facing string. Other catalogs must satisfy `Messages`.
 export const en = {
   languageName: "English",
+  help: "Help",
   app: {
     name: "AxiomRivet",
     tagline: "Response assistant for client review comments",
     motto: "Every requirement, its source.",
   },
+    motto: "Every requirement, its source.",
   language: {
     label: "Language",
   },
@@ -31,6 +33,7 @@ export const en = {
   nav: {
     main: "Project",
     projects: "Projects",
+    main: "Project",
     modelSettings: "Model settings",
     project: "Imports",
     withDesignOffice: "With the design office",
@@ -38,6 +41,10 @@ export const en = {
     groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
   },
   search: {
+    project: "Imports",
+    withDesignOffice: "With the design office",
+    withProjectManager: "With the project manager",
+    groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
     open: "Search",
     title: "Search",
     query: "Search the project's documents",
@@ -73,7 +80,8 @@ export const en = {
   },
   specification: {
     title: "Contract documents",
-    file: "File (PDF, Word .docx, or Excel .xlsx for a DPGF)",
+    fragments: "Fragments",
+    file: "File (PDF, .docx, .xlsx)",
     import: "Import",
     imported: {
       one: "Piece imported: {count} fragment.",
@@ -126,7 +134,7 @@ export const en = {
   },
   comments: {
     title: "Client comments",
-    file: "Review sheet (.xlsx), annotated PDF or BCF 2.1 archive (.bcfzip, .bcf)",
+    file: "Comments file (.xlsx, .pdf, .bcfzip)",
     mapping: "Where are the comments?",
     sheet: "Sheet",
     columns: {
@@ -156,8 +164,6 @@ export const en = {
   },
   chains: {
     title: "Revision chains",
-    intro:
-      "Import the client's annotated returns of several revisions of a document. Write the file-name pattern: the preview shows what each file gives. A file that does not match is listed and not imported.",
     files: "Returned PDF files",
     pattern: "File-name pattern",
     patternHelp:
@@ -195,8 +201,6 @@ export const en = {
     result: "Import result",
     imported: "{entries} entries in the source, {created} comments, {skipped} skipped",
     alreadyInChain: "this revision or this file already belongs to a chain: nothing was changed",
-    final:
-      "Check the preview: once imported, a file stays attached to its revision. A revision that already has a return is refused.",
     importFailed: "the import failed: nothing is known to have been written for this file",
     unmatched: "Files not imported",
     list: "Chains of the project",
@@ -317,7 +321,6 @@ export const en = {
     },
     open: "Comments",
     title: "Review",
-    back: "Back to the project",
     filter: "Show",
     filters: {
       all: "All comments",

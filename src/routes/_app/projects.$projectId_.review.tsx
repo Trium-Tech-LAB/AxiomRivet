@@ -1,9 +1,10 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CircleCheck, CircleHelp, CircleSlash, CircleX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { Hint } from "@/components/Hint";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
 import { PdfPage } from "@/components/review/PdfPage";
@@ -245,16 +246,9 @@ function ReviewScreen() {
   }
 
   return (
-    <div className="review flex h-[calc(100vh-57px)] flex-col">
-      <div className="flex flex-wrap items-center gap-4 border-b px-6 py-3">
-        <Link
-          to="/projects/$projectId"
-          params={{ projectId }}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          {t("review.back")}
-        </Link>
-        <h1 className="text-lg font-semibold">{t("review.title")}</h1>
+    <div className="review flex h-[calc(100vh-4rem)] flex-col">
+      <div className="flex flex-wrap items-center gap-4 border-b px-6 pb-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
         <label className="flex items-center gap-2 text-sm">
           <span>{t("review.filter")}</span>
           <select
@@ -281,9 +275,9 @@ function ReviewScreen() {
               {t("review.progress", progress)}
             </p>
           )}
-          <p className="text-xs text-muted-foreground" id="shortcuts">
+          <Hint id="shortcuts" align="right">
             {t("review.shortcuts")}
-          </p>
+          </Hint>
         </div>
       </div>
 
@@ -489,7 +483,7 @@ function ReviewScreen() {
                       type="button"
                       aria-pressed={i === citationIndex}
                       onClick={() => setCitationIndex(i)}
-                      className="rounded border px-3 py-2 text-left aria-[pressed=true]:border-[var(--primary)]"
+                      className="rounded border px-3 py-2 text-left aria-[pressed=true]:border-ring"
                     >
                       “{c.passage}”
                     </button>
