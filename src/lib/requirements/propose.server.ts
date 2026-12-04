@@ -71,11 +71,19 @@ export function guardProposal(
 }
 
 /** Proposes requirements for fragments of the project not yet examined, at most a bounded run. */
+const PROPOSER_ROLES: string[] = ["change_manager", "approver", "compliance_officer"];
+
 export async function proposeRequirements(
   supabase: Client,
   model: RequirementModel,
   projectId: string,
 ): Promise<ProposalRun> {
+  // The model is called only for a role that may record a proposal (propose_requirement); the
+  // fragments read below are already limited to the caller's work packages.
+  const roles = await supabase.rpc("my_roles", { p_project_id: projectId });
+  if (roles.error) throw new Error(roles.error.message);
+  if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
+    throw new Error("only a change manager, an approver or a compliance officer proposes");
   const [fragments, scanned, existing] = await Promise.all([
     supabase
       .from("fragment")

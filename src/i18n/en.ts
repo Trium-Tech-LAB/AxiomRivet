@@ -24,7 +24,16 @@ export const en = {
     signIn: "Sign in",
     signUp: "Create an account",
     signOut: "Sign out",
+    invitation: {
+      title: "Open your account",
+      intro: "Choose a password. You will then add a second factor, like every account.",
+      password: "Password",
+      accept: "Open the account",
+    },
     errors: {
+      invitationInvalid: "This invitation link is no longer valid. Ask for a new one.",
+      passwordRefused:
+        "This password was refused. Choose another one and submit again on this page.",
       invalidCredentials: "Wrong e-mail or password.",
       signUpFailed: "The account could not be created. It may already exist.",
     },
@@ -66,6 +75,7 @@ export const en = {
   nav: {
     main: "Project",
     projects: "Projects",
+    parties: "Parties and access",
     modelSettings: "Model settings",
     accounts: "Accounts",
     project: "Imports",
@@ -833,6 +843,9 @@ export const en = {
     common: "All",
     link: "Link",
     linkConfirm: "Confirm link",
+    exposure: "{parties} will read this piece once it is linked to this work package.",
+    exposureConfirm: "Link and give access",
+    exposureCancel: "Cancel",
     language: "Text language",
     languageOf: "Text language of {file}",
     precedence: "Order of precedence",
@@ -1045,6 +1058,7 @@ export const en = {
       approve: "Approve",
       returnIt: "Return",
       reason: "Reason",
+      reasonReader: "The design office that produces this document reads this reason.",
       depositDate: "Deposit date",
       deposit: "Deposited",
       returnFile: "Return file",
@@ -1116,6 +1130,65 @@ export const en = {
       invalid: "Refused.",
       duplicate: "This code is already in the register.",
       notAwaitingReturn: "This index is not awaiting its return.",
+    },
+  },
+  parties: {
+    open: "Parties and access",
+    title: "Parties and access",
+    intro:
+      "Our own accounts read every work package or a list of them. An external design office reads the technical pieces of its work packages, what is shared with it, and the deliverables it produces with the client's returns on them.",
+    externalReads:
+      "Never read by a design office: the CCAP, the DPGF, our assessments and replies, and the other work packages.",
+    kinds: { internal: "Our company", external_design_office: "External design office" },
+    remarks: "Client's remarks on its deliverables",
+    returnKinds: {
+      review_sheet: "Client's review sheet",
+      annotated_pdf: "Client's annotated PDF",
+      bcf: "Client's BCF topics",
+    },
+    newParty: "New design office",
+    create: "Create",
+    noMembers: "No account yet.",
+    email: "E-mail",
+    packages: "Work packages",
+    allPackages: "All work packages",
+    noPackage: "No work package",
+    add: "Add the account",
+    save: "Save",
+    review: "See what it will read",
+    changePackages: "Work packages",
+    newLink: "New invitation link",
+    revoke: "Revoke access",
+    restore: "Restore access",
+    revoked: "Access revoked",
+    activation: {
+      title: "What this account will read",
+      intro: "Once you confirm, {party} reads everything below.",
+      external:
+        "An account added to a design office stays external on this whole deployment: it cannot create a project nor take a role, even later.",
+      empty: "Nothing yet: no piece or deliverable of these work packages.",
+      confirm: "Confirm and give access",
+      cancel: "Cancel",
+    },
+    link: {
+      title: "Invitation link",
+      intro:
+        "Give this link to the person through a channel you trust: it opens the account once. No e-mail is sent.",
+      copy: "Copy",
+      copied: "Copied",
+      existing: "This account already exists: it signs in as usual.",
+    },
+    errors: {
+      forbidden:
+        "Only an administrator of the project with access to every work package can do this.",
+      partyRule:
+        "Refused: an account belongs to one party of a project, and an external account to a list of work packages.",
+      staleList: "What this account would read has changed: look at the list again.",
+      notPending: "This account has finished opening: it signs in as usual.",
+      operatorOnly:
+        "Only the server's operator can give this account a new link: it holds a role, owns a project, has a deployment right, belongs to another project or was not invited from this screen.",
+      noAccount: "No account with this e-mail.",
+      invalid: "Refused.",
     },
   },
 };

@@ -160,6 +160,49 @@ reachable from the browser, which the proxy does not forward today, and a sign-i
 application does not have, and, like SMTP, a route out for Auth to reach the provider. No identity
 provider ships with the deployment.
 
+### Parties, invitations and what a design office reads
+
+Every account of a project belongs to one party (R11). The contractor's party holds our own
+accounts, each reading every work package of the project or a list of them; an **external design
+office** is a party of its own, created on the project's *Parties and access* screen. An account
+is internal unless it belongs to an external party of some project, and only an internal account
+creates projects: on a fresh deployment, the first account an operator creates with
+`sudo axr user-add` is internal and creates the first project. A deployment right (validator,
+deployment administrator) is refused to an external account.
+
+A project administrator adds an account to a party from that screen. A new e-mail gets an account
+and an **invitation link** to copy and hand over through a channel the administrator trusts (no
+e-mail is sent, see above); the link opens the account once, the person chooses a password and
+then enrols the second factor. The link lasts an hour (`GOTRUE_MAILER_OTP_EXP` in `deploy/compose.yml`); the same
+screen issues a new one for an account of the project that has not finished opening, unless
+another project also holds it. An account that has not opened its invitation joins no second
+project. Sign-up stays disabled in this deployment; the local development configuration
+(`supabase/config.jsonc`) keeps it on because the test helpers sign accounts up. **Adding an account
+to a design office cannot be undone in the application**: the account stays external on the whole
+deployment (no project, no role, no deployment right), so check the e-mail before confirming.
+
+Before an external account gets access, and before a piece is linked to a work package an external
+account holds, the screen lists what the party will read, by kind, and waits for a confirmation. A
+design office reads the CCTP, drawings, technical notes and schedules of its work packages, the
+pieces shared with it by hand, the deliverables assigned to it in those packages, and the client's
+returns and remarks on those deliverables; never the CCAP, the DPGF, our assessments, sorts and
+replies, nor anything of another work package. **Prices written inside a technical piece** (a CCTP
+that quotes amounts, a schedule with prices) are read with that piece: the tool cannot tell them
+apart, so keep prices in the DPGF or do not link such a piece to an external work package. An
+internal account limited to some work packages is not an external one: it still reads every piece
+common to the contractor, the CCAP and the DPGF included, and the pieces of its own packages.
+
+A client's remark reaches a design office only when it concerns the deliverable the office
+produces and lies in one of its work packages. A review sheet, annotated PDF or BCF file whose
+remarks all pass that test is read whole, file and text; one that also names other documents, or
+holds a remark moved to another work package, is not: the office then reads its own remarks and
+their snapshots only. A client's second-round sheet often repeats our earlier replies in a column:
+an office that reads the whole sheet reads them too.
+
+Revoking an account or removing a work package from its list takes effect at its next request.
+A **download link already issued stays valid for up to one hour** after that (signed Storage
+links last an hour): someone who copied it can still fetch that one file until it expires.
+
 ### Second factor
 
 **Not an operator choice.** Every account signs in with its password and a TOTP code from an
