@@ -48,14 +48,15 @@ dot per step and index, then the current index as a timeline with the one action
 | Aujourd'hui: to do on our side, with the BE, with the MOE, late; deliverables in progress by party; our work by step; what needs you today | R10, R41 |
 | Livrables: list with index, who holds it, step track, due date; filters by party | R10, R39 |
 | Livrable: lanes per party across indices, current index timeline, previous index | R39, R11 to R14 |
-| Vérifier + viewer: note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items, principle checked, then to the approver; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
+| Vérifier + viewer: recurring MOE points to tick (R37b), note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items, principle checked, then to the approver; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
 | Approuver: verification summary, approve or send back, then deposit on the GED | PLAN-v2 step 24 (roles, checker then approver) |
 | Commentaires + viewer: MOE comments "à trier / acceptés / réponse au MOE", two separate axes, cited reply written into the MOE sheet; accepted ones sent to the BE | R8, R10 |
 | Importer le visa du MOE: saved column mapping, counted reconciliation | R10 |
 | Chez le BE: indices in progress and delivered, orders, questions; scoped access behind "?" | R11 to R14 |
 | Chez le MOE: deposited indices and expected visas | R10 |
 | Assistant + viewer, its own screen: one citation per statement, differing sources shown, "non trouvé" | R43 |
-| Pilotage: work packages, change orders, interfaces | R35 to R41 |
+| Pilotage: work packages; MOE remarks (recurring themes per work package or MOE with "valider le groupe" and "ajouter à la liste", candidate new remarks on an unchanged point to confirm or dismiss with location reliability and drawings not compared, remarks raised again after rework per remark, BE and theme); BE hours (declared, indicative, average per index and deliverable type beside index and remark counts, no amount); change orders; interfaces | R35 to R41, R37a, R37b |
+| Dépôt d'un indice, as the BE sees it: file, comments to rework, hours spent (only when the order provides for it) | R12 |
 | Logo: lockups and the logo in every accent (mockup only) | n/a |
 | Connexion: stacked lockup and sign-in form | existing sign-in, R2 |
 | Paramètres: theme, accent colour, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
