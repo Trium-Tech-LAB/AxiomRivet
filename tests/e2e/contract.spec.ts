@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url));
@@ -19,6 +20,7 @@ async function signUp(page: Page, locale: Locale) {
   await page.getByLabel(t("auth.email")).fill(`e2e-${randomUUID()}@example.test`);
   await page.getByLabel(t("auth.password")).fill(`pw-${randomUUID()}`);
   await page.getByRole("button", { name: t("auth.signUp") }).click();
+  await passSecondFactor(page, locale);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 }
 

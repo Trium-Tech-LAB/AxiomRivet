@@ -51,7 +51,7 @@ const inForce = async (db: Db, projectId: string, x: string, t?: string) =>
 /** As the database owner with the user's claims: what a caller could send past the API. */
 const asUser = (userId: string, query: string) =>
   ownerSql(
-    `select set_config('request.jwt.claims', '{"sub":"${userId}","role":"authenticated"}', true); ${query}`,
+    `select set_config('request.jwt.claims', '{"sub":"${userId}","role":"authenticated","aal":"aal2"}', true); ${query}`,
   )
     .split("\n")
     .at(-1);

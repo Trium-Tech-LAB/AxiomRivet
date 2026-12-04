@@ -1,21 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { type Locale, translate } from "../../src/i18n";
-import type { Database } from "../../src/lib/database.types";
 import {
   importSpecificationFile,
   type PieceOptions,
 } from "../../src/lib/specification/import.server";
-import { supabasePublishableKey, supabaseUrl } from "../../src/lib/supabase-config";
+import { newUser } from "../db/helpers";
+import { passSecondFactor } from "./second-factor";
 
 // R9 (Done when): in both languages, a query on the search screen, filtered by work package and
 // kind, and a hit opened in the source viewer at its place. Seeded through the account's own
 // client; no model call.
-
-type Db = ReturnType<typeof createClient<Database>>;
 
 const must = <T>(r: { data: T; error: { message: string } | null }): NonNullable<T> => {
   if (r.error || r.data === null || r.data === undefined)
@@ -47,11 +44,8 @@ async function dpgf(sheetName: string, rows: [string, string, string, number][])
 }
 
 async function seed() {
-  const db: Db = createClient<Database>(supabaseUrl, supabasePublishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const credentials = { email: `e2e-${randomUUID()}@example.test`, password: `pw-${randomUUID()}` };
-  must(await db.auth.signUp(credentials));
+  const { db, email, password, secret } = await newUser();
+  const credentials = { email, password, secret };
   const projectId = must(
     await db
       .from("project")
@@ -95,7 +89,7 @@ async function seed() {
 async function signIn(
   page: Page,
   locale: Locale,
-  credentials: { email: string; password: string },
+  credentials: { email: string; password: string; secret: string },
 ) {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   await page.context().clearCookies();
@@ -107,6 +101,7 @@ async function signIn(
   await page.getByLabel(t("auth.email")).fill(credentials.email);
   await page.getByLabel(t("auth.password")).fill(credentials.password);
   await page.getByRole("button", { name: t("auth.signIn"), exact: true }).click();
+  await passSecondFactor(page, locale, credentials.secret);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 }
 
