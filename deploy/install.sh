@@ -9,9 +9,12 @@ APP=/opt/axiomrivet/app
 OPT=/opt/axiomrivet
 ETC=/etc/axiomrivet
 
-# Pinned toolchains, checked by SHA-256 before use (digests as their publishers state them).
+# Pinned toolchains, checked by SHA-256 before use (digests as their publishers state them;
+# pnpm's is of the npm registry tarball, which matches the registry's SHA-512 integrity and is
+# the same JavaScript on x86-64 and arm64).
 NODE_VERSION=26.13.1
 PNPM_VERSION=10.33.0
+PNPM_SHA256=bfcc1bcbad279b13a516c446a75b3c58b6904b45d57a1951411015e50b751a80
 LEAN_VERSION=4.36.0
 case "$(uname -m)" in
 x86_64)
@@ -44,9 +47,11 @@ command -v docker >/dev/null && docker compose version >/dev/null 2>&1 ||
 	die "Docker with the compose plugin is required (docs/DEPLOY.md, Prerequisites)"
 
 say "system packages"
+# A shared server: no package already installed is upgraded, and no other service is restarted
+# (needrestart, which Ubuntu runs after apt, is suspended for this call).
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-	bubblewrap cargo ca-certificates curl git openssl xz-utils zstd >/dev/null
+DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-upgrade \
+	--no-install-recommends bubblewrap cargo ca-certificates curl git openssl xz-utils zstd >/dev/null
 
 say "account axiomrivet"
 id axiomrivet >/dev/null 2>&1 ||
@@ -77,7 +82,16 @@ if [ "$("$OPT/node/bin/node" --version 2>/dev/null)" != "v$NODE_VERSION" ]; then
 	rm -rf -- "$tmp"
 fi
 export PATH="$OPT/node/bin:$PATH"
-[ "$(pnpm --version 2>/dev/null)" = "$PNPM_VERSION" ] || npm install -g --silent "pnpm@$PNPM_VERSION"
+# Into the pinned Node's own tree, never a pnpm found elsewhere on the system.
+if [ "$("$OPT/node/bin/pnpm" --version 2>/dev/null)" != "$PNPM_VERSION" ]; then
+	tmp=$(mktemp -d)
+	fetch "https://registry.npmjs.org/pnpm/-/pnpm-$PNPM_VERSION.tgz" "$tmp/pnpm.tgz" "$PNPM_SHA256"
+	rm -rf -- "$OPT/node/lib/node_modules/pnpm"
+	install -d "$OPT/node/lib/node_modules/pnpm"
+	tar -xzf "$tmp/pnpm.tgz" -C "$OPT/node/lib/node_modules/pnpm" --strip-components=1 --no-same-owner
+	ln -sfn ../lib/node_modules/pnpm/bin/pnpm.cjs "$OPT/node/bin/pnpm"
+	rm -rf -- "$tmp"
+fi
 
 say "Lean $LEAN_VERSION"
 if ! "$OPT/lean/bin/lean" --version 2>/dev/null | grep -q "version $LEAN_VERSION,"; then
@@ -136,7 +150,17 @@ systemctl enable --quiet axiomrivet-app.service axiomrivet-qdrant.service axiomr
 systemctl start axiomrivet-backup.timer
 
 say "application build, as axiomrivet"
-chown -R axiomrivet:axiomrivet "$APP"
+# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker
+# (compose.yml, the Caddyfiles, deploy/db) and to the database superuser (the migrations): all
+# of it stays root's. The account writes only the build outputs, which root never executes.
+outputs=(node_modules dist engine/target .tanstack)
+prune=()
+for dir in "${outputs[@]}"; do prune+=(-path "$APP/$dir" -prune -o); done
+find "$APP" "${prune[@]}" \( ! -user root -o ! -group root \) -exec chown -h root:root {} +
+for dir in "${outputs[@]}"; do
+	install -d -o axiomrivet -g axiomrivet "$APP/$dir"
+	chown -R -h axiomrivet:axiomrivet "$APP/$dir"
+done
 axr pnpm install --frozen-lockfile --reporter=silent
 axr pnpm build
 axr pnpm engine:build

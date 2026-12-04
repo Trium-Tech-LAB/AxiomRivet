@@ -24,7 +24,7 @@ consequence and the safe default. Read those sections before installing.
 | Qdrant | `1.20.3`, archive checked against `src/lib/search/pins.json` | systemd `axiomrivet-qdrant`, account `axiomrivet` | `127.0.0.1:8333` (HTTP), `127.0.0.1:8334` (gRPC) |
 | Rule engine | built from `engine/` with Ubuntu's `cargo` | child process of the application, in bubblewrap | none |
 | Lean | `4.36.0` release archive, SHA-256 checked | child process of the application, in bubblewrap | none |
-| Node.js, pnpm | `26.13.1` (SHA-256 checked), `10.33.0` | `/opt/axiomrivet/node` | none |
+| Node.js, pnpm | `26.13.1`, `10.33.0` (both SHA-256 checked) | `/opt/axiomrivet/node` | none |
 
 Supabase runs from its self-hosting setup (the images and settings of Supabase's
 `docker/docker-compose.yml` as of 2026-11-30), trimmed to what the tool uses: no Studio, no
@@ -36,7 +36,12 @@ The browser reaches one thing, the HTTPS proxy. Behind it, the proxy forwards to
 and to Storage only for signed download URLs (`/storage/v1/object/sign/...`), which the
 application hands out for one hour. Auth, its admin endpoints, PostgREST and Storage uploads are
 reachable only from the server itself, through the gateway on the loopback; Postgres, Qdrant and
-the engine have no network entry at all from outside.
+the engine have no network entry at all from outside. Through the proxy, the signed route answers
+`GET` and `HEAD` only.
+
+Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
+route out of it, neither to the Internet nor to the host's other services. Only the gateway
+joins it, and the default network too for its loopback port.
 
 Qdrant answers its version at `/` without the key, as it does on any installation; every
 collection and point endpoint refuses a request without it (`401`).
@@ -49,7 +54,8 @@ Files on the server:
 
 | Path | What | Owner, mode |
 |---|---|---|
-| `/opt/axiomrivet/app` | the checkout of this repository, and its build | `axiomrivet`, read-only to the running service |
+| `/opt/axiomrivet/app` | the checkout of this repository | root: root runs `deploy/` and hands `compose.yml`, the Caddyfiles and the migrations to Docker and Postgres, so the service account must not write them |
+| `/opt/axiomrivet/app/{node_modules,dist,engine/target,.tanstack}` | the build | `axiomrivet`, read-only to the running service; root never executes them |
 | `/opt/axiomrivet/node`, `/opt/axiomrivet/lean` | the pinned toolchains | root |
 | `/etc/axiomrivet/axiomrivet.conf` | ports, site name, data paths; no secret | root, 644 |
 | `/etc/axiomrivet/stack.env` | Postgres password, JWT secret, the two API keys | root, 600 |
@@ -142,26 +148,45 @@ Sign-up is disabled (`GOTRUE_DISABLE_SIGNUP=true`): an administrator creates eac
 `sudo axr user-add EMAIL`, which prints a generated password once, to hand over through another
 channel. No e-mail server is configured, so no e-mail is sent; an operator who wants invitation
 and password-reset e-mails sets the `GOTRUE_SMTP_*` variables of Supabase Auth in
-`deploy/compose.yml`.
+`deploy/compose.yml`, and must then give Auth a route out: Auth sits on the internal network,
+which reaches no mail server. Add `default` to the `networks` of the `auth` service (it then
+reaches anything the server reaches), or run a relay inside the internal network.
 
 Directory federation is an option of Supabase Auth, **untested in this deployment**: OpenID
 Connect providers (for example Azure AD / Entra ID, through `GOTRUE_EXTERNAL_AZURE_*`, or Keycloak)
 and SAML 2.0 (`GOTRUE_SAML_ENABLED` and `GOTRUE_SAML_PRIVATE_KEY`, which the self-hosted Auth
 supports). Federation needs Auth's callback routes (`/auth/v1/callback`, `/auth/v1/sso/saml/*`)
 reachable from the browser, which the proxy does not forward today, and a sign-in button the
-application does not have. No identity provider ships with the deployment.
+application does not have, and, like SMTP, a route out for Auth to reach the provider. No identity
+provider ships with the deployment.
+
+### Resource limits
+
+**Operator choice; default: sized for a shared server of 4 CPUs and 8 GB.** The application's unit
+caps the application and every check it runs: `MemoryMax=4G`, `TasksMax=512`, `CPUQuota=200%`
+(two CPUs). Each rule-engine run is further capped at 512 MiB of address space and 16 processes
+(`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`). On another server,
+override the unit's values without editing the repository:
+
+```bash
+sudo systemctl edit axiomrivet-app    # [Service] MemoryMax=... TasksMax=... CPUQuota=...
+sudo systemctl restart axiomrivet-app
+```
+
+Below 3 GB of `MemoryMax`, a Lean check may be killed by the memory limit; the check then
+reports that it could not prove rather than a result.
 
 ## Prerequisites
 
-- Ubuntu 26.04 LTS (24.04 should work, untested), x86-64 or arm64, 4 GB of memory at least
-  (Lean takes up to 2 GB per check), 20 GB of disk.
+- Ubuntu 26.04 LTS only, x86-64 or arm64, 4 GB of memory at least (Lean takes up to 2 GB per
+  check), 20 GB of disk. Not 24.04: its `cargo` rejects the engine's `Cargo.lock` (version 4),
+  and its AppArmor restriction of user namespaces needs the `bwrap` profile that 26.04 ships.
 - Docker Engine with the compose plugin. From Ubuntu: `sudo apt install docker.io docker-compose-v2`.
   A server that already runs Docker keeps its version.
 - An administrator account with `sudo`, reached with an SSH key.
 - Outgoing HTTPS during installation (see [What leaves the server](#what-leaves-the-server)).
-- Bubblewrap creates unprivileged user namespaces. Ubuntu 24.04 and later restrict them with
-  AppArmor, and ship a profile that lets `/usr/bin/bwrap` create them; `sudo axr selftest`
-  checks it works. If a hardened kernel forbids user namespaces altogether, checks refuse to run
+- Bubblewrap creates unprivileged user namespaces. Ubuntu 26.04 restricts them with AppArmor,
+  and ships a profile that lets `/usr/bin/bwrap` create them; `sudo axr selftest` checks it works. If a hardened kernel forbids user namespaces altogether, checks refuse to run
   (state `not_checked`, reason `sandbox_unavailable`, or Lean's `proof_unavailable`), they never
   run unconfined.
 
@@ -176,17 +201,20 @@ sudo /opt/axiomrivet/app/deploy/install.sh
 
 `install.sh` is safe to run again. It:
 
-1. installs `bubblewrap`, `cargo`, `curl`, `git`, `openssl`, `xz-utils` and `zstd` from Ubuntu;
+1. installs `bubblewrap`, `cargo`, `curl`, `git`, `openssl`, `xz-utils` and `zstd` from Ubuntu,
+   without upgrading any package already installed (`--no-upgrade`) and with `needrestart`
+   suspended, so that no other service of the server is restarted;
 2. creates the system account `axiomrivet` (no login shell);
 3. writes `/etc/axiomrivet/axiomrivet.conf` from
    [deploy/axiomrivet.conf.example](../deploy/axiomrivet.conf.example) if it does not exist;
-4. installs Node.js and Lean from their release archives, refusing any that does not match its
-   pinned SHA-256, and pnpm;
+4. installs Node.js, pnpm (the npm registry's tarball) and Lean from their release archives,
+   refusing any that does not match its pinned SHA-256; no `pnpm` already on the system is used;
 5. generates the secrets into `stack.env` and `app.env` (root, mode 600) if they do not exist;
 6. installs `axr`, the systemd units and the daily backup timer;
-7. builds the application as `axiomrivet`: `pnpm install --frozen-lockfile`, `pnpm build`,
-   `pnpm engine:build`, and `pnpm search:setup` (Qdrant and the embedding model, checked against
-   their pins);
+7. makes the checkout root's except its build directories, then builds the application as
+   `axiomrivet`, without the secrets of `app.env` in its environment: `pnpm install
+   --frozen-lockfile`, `pnpm build`, `pnpm engine:build`, and `pnpm search:setup` (Qdrant and the
+   embedding model, checked against their pins);
 8. starts everything (`axr up`): the containers, the migrations of `supabase/migrations`, Qdrant
    and the application.
 
@@ -210,7 +238,8 @@ network, no write outside the work directory, refusal without a sandbox).
 
 `axr` lists its commands when run without one: `up`, `down`, `status`, `migrate`, `user-add`,
 `backup`, `restore`, `audit-export`, `audit-verify`, `pnpm` (a script of the application, run as
-its account with its environment) and `selftest`.
+its account with its environment; `install`, `build`, `engine:build` and `search:setup` get the
+settings but not the secrets) and `selftest`.
 
 ## Reaching the site
 
@@ -258,6 +287,22 @@ Then set `AXR_PUBLIC_URL=https://axiomrivet.example.org` in `axiomrivet.conf` an
 This is a change to the existing proxy, so it is the operator's to make; the deployment never
 edits it. The firewall needs no change if 443 is already open.
 
+**Operator choice, if that proxy runs in a container** (not on the host network): it cannot
+reach `127.0.0.1:8443`, which is the host's loopback, not its own. The default stays unchanged;
+an operator who wants this binds the deployment's proxy to the address of that container's
+Docker bridge as well, and lets only that bridge in:
+
+```bash
+docker network inspect <network of the proxy> -f '{{(index .IPAM.Config 0).Gateway}}'   # e.g. 172.18.0.1
+# axiomrivet.conf: AXR_HTTPS_BIND=172.18.0.1, then sudo axr up
+sudo ufw allow in on <bridge interface, e.g. br-1a2b3c4d5e6f> to 172.18.0.1 port 8443 proto tcp
+```
+
+The existing proxy then forwards to `https://172.18.0.1:8443` with the same Host and TLS settings
+as above. Every container on that bridge can then reach the port too, and `sudo axr selftest`
+reports the port as bound to `AXR_HTTPS_BIND` rather than loopback only; the SSH tunnel then
+needs `ssh -L 8443:172.18.0.1:8443`.
+
 **Nothing owns 443.** Let the deployment's proxy serve the domain itself: in `axiomrivet.conf`,
 set `AXR_HTTPS_BIND=0.0.0.0`, `AXR_HTTPS_PORT=443`, `AXR_SITE_NAME=axiomrivet.example.org`,
 `AXR_TLS=` an e-mail address for Let's Encrypt, `AXR_PUBLIC_URL=https://axiomrivet.example.org`,
@@ -297,8 +342,8 @@ it: with cron, `17 * * * * cd ~/axiomrivet && AUDIT_ANCHOR_FILE=... pnpm -s audi
 same command. A non-zero exit means the chain was broken or rewritten: nothing is appended, and
 someone must look.
 
-To check the server against the anchors at any time (for instance after a restore), send the
-anchor file to it:
+To check the server against the anchors at any time, send the anchor file to it (a quick check
+that the server itself performs, so it trusts the server; the check that counts is the pull):
 
 ```bash
 ssh admin@server sudo axr audit-verify < ~/axiomrivet-anchors/server.jsonl
@@ -345,10 +390,12 @@ Restore, on a fresh server (or a fresh install):
 2. Copy the backup directory to the server, then `sudo axr restore /path/to/backup`. It checks
    the checksums and the commit, refuses a database that already holds accounts or audit events,
    then loads the rows with triggers off, so that they come back exactly as they were.
-3. Check the restored chain against the off-server anchors:
-   `ssh admin@server sudo axr audit-verify < anchors.jsonl`. **A restored backup must pass
-   `pnpm audit:verify` (which `axr audit-verify` runs) before the server is used again.** A backup
-   taken after a rewrite fails it against anchors taken before.
+3. Check the restored chain from the anchor machine: `AUDIT_ANCHOR_FILE=... pnpm audit:pull --
+   admin@server` on the workstation. **A restored server must pass that pull before it is used
+   again**: the workstation recomputes the whole chain itself, off the server, against its own
+   anchors. `sudo axr audit-verify` on the server is only a convenience, since a server that
+   cannot be trusted would also run its own verification. A backup taken after a rewrite fails
+   the pull against anchors taken before.
 4. Upgrade to the current commit as below, and `sudo axr pnpm search:reindex` if hybrid search is
    on.
 
@@ -356,7 +403,7 @@ Restore, on a fresh server (or a fresh install):
 
 ```bash
 sudo axr backup
-sudo runuser -u axiomrivet -- git -C /opt/axiomrivet/app pull --ff-only
+sudo git -C /opt/axiomrivet/app pull --ff-only
 sudo /opt/axiomrivet/app/deploy/install.sh
 sudo axr selftest
 ```
@@ -383,7 +430,9 @@ procedure and are not automated here.
 - [ ] Anchors pulled by another machine on a schedule, and its failures read.
 - [ ] `sudo axr selftest` passes after each install or upgrade.
 - [ ] The application runs as `axiomrivet`, with its code read-only (`ProtectSystem=strict`), and
-      its checks in bubblewrap; do not run it as root or outside its unit.
+      its checks in bubblewrap (no network, an empty `/run`, per-run limits); do not run it as root
+      or outside its unit. The checkout stays root's (`install.sh` restores it): never `chown` it
+      to the service account.
 
 ## Verification
 
@@ -409,6 +458,17 @@ IPv4 and IPv6). The deployment was then installed from a clone of the branch, by
 | Anchors | 12 audit events from fabricated projects anchored from another machine with `pnpm audit:pull` over SSH; event 3 then rewritten in Postgres with every later hash recomputed: `pnpm audit:verify` on the server without anchors accepts the chain (12 events), the next pull refuses it (`anchored hash differs for event 12`) and appends nothing |
 | Backup and restore | backup taken before the rewrite, restored into a new database (containers, volumes and data directories removed, fresh install, 21 migrations): 2 accounts, 4 projects, 4 Storage objects and files, head event 12 with the anchored hash; `axr audit-verify` with the off-server anchors passes; a restore into a database that is not fresh is refused |
 
+After the review of the deployment, the same machine was upgraded in place by `install.sh` and
+checked again: `sudo axr selftest` 15 of 15; a further run of `install.sh` changed nothing
+(configuration, units, ownership, containers, listeners and packages identical); no package
+upgraded and no other service restarted by the install; the checkout root's except its build
+directories; from the `db` container, `1.1.1.1:443`, `8.8.8.8:53` and the host's SSH port
+unreachable while the gateway reaches them; an account signs in through Auth, sign-up `422`;
+a signed `GET` through HTTPS byte-identical, `POST` and `PUT` on the signed route `404`; no HSTS
+header on the `localhost` site; sandbox, engine and Lean tests 42 of 42 under the unit's
+hardening and limits, an empty `/run` and the engine's `prlimit` limits included; pnpm installed
+from its checked tarball.
+
 Not demonstrated:
 
 - **The step 27 demonstrator over HTTPS** (`tests/e2e/demonstrator.spec.ts`). It creates its three
@@ -418,5 +478,6 @@ Not demonstrated:
   `axr audit-verify`; that change is not made. Only the sign-in, the projects page, the signed
   download and the audit chain were exercised over HTTPS.
 - A port scan from another machine: listeners were checked with `ss` on the server itself.
+- A fresh install with the review's fixes: they were checked by upgrading the existing install.
 - The domain option with a public certificate, an x86-64 server, directory federation, SMTP.
 - The `expert` adversarial review that step 29 asks for.

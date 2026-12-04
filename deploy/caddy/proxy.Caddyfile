@@ -13,13 +13,21 @@ https://{$AXR_SITE_NAME}:{$AXR_HTTPS_PORT} {
 	request_body {
 		max_size 64MB
 	}
+	# No HSTS for localhost (the SSH-tunnel default): it would pin every service a user's
+	# browser reaches at localhost to HTTPS for a year.
+	@hsts expression `"{$AXR_SITE_NAME}" != "localhost"`
+	header @hsts Strict-Transport-Security "max-age=31536000"
 	header {
-		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		-Server
 	}
-	handle /storage/v1/object/sign/* {
+	# Downloads only: creating a signed URL (POST on the same path) stays behind the gateway.
+	@signed_download {
+		path /storage/v1/object/sign/*
+		method GET HEAD
+	}
+	handle @signed_download {
 		reverse_proxy 127.0.0.1:{$AXR_SUPABASE_PORT}
 	}
 	handle {

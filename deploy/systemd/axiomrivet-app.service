@@ -31,6 +31,11 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # Not ProtectKernelTunables: its read-only overmounts of /proc forbid the fresh /proc that
 # bubblewrap mounts for each check, and the checks would then refuse to run.
 UMask=0077
+# Bounds for a shared server of 4 CPUs and 8 GB, Lean's checks (up to 2 GB each) included. The
+# operator tunes them to the server: sudo systemctl edit axiomrivet-app (docs/DEPLOY.md).
+MemoryMax=4G
+TasksMax=512
+CPUQuota=200%
 
 [Install]
 WantedBy=multi-user.target
