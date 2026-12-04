@@ -49,7 +49,8 @@ Files on the server:
 
 | Path | What | Owner, mode |
 |---|---|---|
-| `/opt/axiomrivet/app` | the checkout of this repository, and its build | `axiomrivet`, read-only to the running service |
+| `/opt/axiomrivet/app` | the checkout of this repository | root: root runs `deploy/` and hands `compose.yml`, the Caddyfiles and the migrations to Docker and Postgres, so the service account must not write them |
+| `/opt/axiomrivet/app/{node_modules,dist,engine/target,.tanstack}` | the build | `axiomrivet`, read-only to the running service; root never executes them |
 | `/opt/axiomrivet/node`, `/opt/axiomrivet/lean` | the pinned toolchains | root |
 | `/etc/axiomrivet/axiomrivet.conf` | ports, site name, data paths; no secret | root, 644 |
 | `/etc/axiomrivet/stack.env` | Postgres password, JWT secret, the two API keys | root, 600 |
@@ -186,7 +187,8 @@ sudo /opt/axiomrivet/app/deploy/install.sh
    pinned SHA-256, and pnpm;
 5. generates the secrets into `stack.env` and `app.env` (root, mode 600) if they do not exist;
 6. installs `axr`, the systemd units and the daily backup timer;
-7. builds the application as `axiomrivet`: `pnpm install --frozen-lockfile`, `pnpm build`,
+7. makes the checkout root's except its build directories, then builds the application as
+   `axiomrivet`: `pnpm install --frozen-lockfile`, `pnpm build`,
    `pnpm engine:build`, and `pnpm search:setup` (Qdrant and the embedding model, checked against
    their pins);
 8. starts everything (`axr up`): the containers, the migrations of `supabase/migrations`, Qdrant
@@ -358,7 +360,7 @@ Restore, on a fresh server (or a fresh install):
 
 ```bash
 sudo axr backup
-sudo runuser -u axiomrivet -- git -C /opt/axiomrivet/app pull --ff-only
+sudo git -C /opt/axiomrivet/app pull --ff-only
 sudo /opt/axiomrivet/app/deploy/install.sh
 sudo axr selftest
 ```
@@ -385,7 +387,8 @@ procedure and are not automated here.
 - [ ] Anchors pulled by another machine on a schedule, and its failures read.
 - [ ] `sudo axr selftest` passes after each install or upgrade.
 - [ ] The application runs as `axiomrivet`, with its code read-only (`ProtectSystem=strict`), and
-      its checks in bubblewrap; do not run it as root or outside its unit.
+      its checks in bubblewrap; do not run it as root or outside its unit. The checkout stays
+      root's (`install.sh` restores it): never `chown` it to the service account.
 
 ## Verification
 

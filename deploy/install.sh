@@ -138,7 +138,17 @@ systemctl enable --quiet axiomrivet-app.service axiomrivet-qdrant.service axiomr
 systemctl start axiomrivet-backup.timer
 
 say "application build, as axiomrivet"
-chown -R axiomrivet:axiomrivet "$APP"
+# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker
+# (compose.yml, the Caddyfiles, deploy/db) and to the database superuser (the migrations): all
+# of it stays root's. The account writes only the build outputs, which root never executes.
+outputs=(node_modules dist engine/target .tanstack)
+prune=()
+for dir in "${outputs[@]}"; do prune+=(-path "$APP/$dir" -prune -o); done
+find "$APP" "${prune[@]}" \( ! -user root -o ! -group root \) -exec chown -h root:root {} +
+for dir in "${outputs[@]}"; do
+	install -d -o axiomrivet -g axiomrivet "$APP/$dir"
+	chown -R -h axiomrivet:axiomrivet "$APP/$dir"
+done
 axr pnpm install --frozen-lockfile --reporter=silent
 axr pnpm build
 axr pnpm engine:build

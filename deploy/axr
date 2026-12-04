@@ -47,6 +47,8 @@ as_app() {
 		cd "$APP"
 		env -i PATH="$NODE_BIN:$LEAN_BIN:/usr/bin:/bin" NODE_ENV=production bash -c '
 			set -a; . /etc/axiomrivet/axiomrivet.conf; . /etc/axiomrivet/app.env; set +a
+			# An explicit store: else pnpm probes for hard links by writing into the root-owned checkout.
+			export npm_config_store_dir=/var/lib/axiomrivet/.local/share/pnpm/store
 			export SUPABASE_URL=http://127.0.0.1:$AXR_SUPABASE_PORT QDRANT_URL=http://127.0.0.1:$AXR_QDRANT_PORT
 			exec /usr/sbin/runuser -u axiomrivet -- "$@"' axr "$@"
 	)
