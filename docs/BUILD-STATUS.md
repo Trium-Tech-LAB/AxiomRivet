@@ -11,18 +11,18 @@ with the maintainer's OK.
 | — | Missing "Done when" criteria | done | Added to ROADMAP.md for R13, R20, R23, R24, R27, R28, R30, R32, R41 |
 | R1 | Deployment on a shared server | built | Deployed 2026-12-04 on the shared server: selftest 15/15, demonstrator over HTTPS in both languages, port scan, audit anchor kept off the server. Loopback ports, reached by SSH tunnel; public TLS needs a domain |
 | R1a | Model provider settings | built | Added by the maintainer, 2026-12-04. Any OpenAI-compatible API; key encrypted server-side, never sent to the browser |
-| R2 | Second factor (TOTP) | to do | Not in 0.5 as merged: waits for the maintainer's OK to restart the local Supabase stack (Auth reads TOTP settings at startup); lands in a follow-up |
+| R2 | Second factor (TOTP) | in progress | Not in 0.5 as merged. TOTP enabled and the local stack restarted with the maintainer's OK; lands in its own pull request |
 | R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
 | R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (one package states no licence, open). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | to do | Gate, human: before publication |
 | R5a | Validation status and feedback | built | Expert review handled |
 | R5b | Sampled audit | built | Expert review handled; sizes and guideline in evals/AUDIT.md |
-| R6 | Schema with trades | in progress | Expert design done |
-| R7 | Replies in the project manager's sheet | to do | |
-| R8 | Contract baseline import | to do | |
-| R8a | Source viewer | to do | Added by the maintainer, 2026-12-04 |
-| R9 | Search screen | to do | |
-| R10 | Document register | to do | |
+| R6 | Schema with trades | built | Expert design and review handled: baseline and precedence digests, monotonic record time |
+| R7 | Replies in the project manager's sheet | built | |
+| R8 | Contract baseline import | built | With bulk intake of every contract piece and classification (maintainer, 2026-12-04); expert review handled |
+| R8a | Source viewer | built | Added by the maintainer, 2026-12-04. Stored files readable by project members, as the rows are; to recheck with R11 |
+| R9 | Search screen | built | |
+| R10 | Document register | built | Lifecycle per index as described by the maintainer; expert review handled. Proposals by the model to sort the register not built |
 | R11 | Access model | to do | |
 | R12 | Design office deposits and remarks | to do | |
 | R12a | Linked documents and impacts | to do | Added by the maintainer, 2026-12-04 |
