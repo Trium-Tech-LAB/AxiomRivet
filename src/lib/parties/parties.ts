@@ -2,9 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
-import { inviteAs, refusal } from "./invite.server";
+import { inviteAs, refusal, reissueAs } from "./invite.server";
 
-export type PartyRefusal = ReturnType<typeof refusal>;
+export type PartyRefusal = ReturnType<typeof refusal> | "notPending";
 const outcome = (error: { code?: string } | null) =>
   error ? { ok: false as const, error: refusal(error.code) } : { ok: true as const };
 
@@ -116,12 +116,30 @@ export const setScopeFn = createServerFn({ method: "POST" })
   });
 
 export const revokeMemberFn = createServerFn({ method: "POST" })
-  .validator(z.object({ projectId: z.uuid(), userId: z.uuid(), restore: z.boolean() }))
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      userId: z.uuid(),
+      restore: z.boolean(),
+      // Restoring an external account confirms what it will read again.
+      confirmedIds: packages.nullable().default(null),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const { error } = await supabase.rpc(
-      data.restore ? "restore_party_member" : "revoke_party_member",
-      { p_project_id: data.projectId, p_user_id: data.userId },
-    );
+    const ids = { p_project_id: data.projectId, p_user_id: data.userId };
+    const { error } = data.restore
+      ? await supabase.rpc("restore_party_member", {
+          ...ids,
+          p_confirmed_ids: data.confirmedIds ?? undefined,
+        })
+      : await supabase.rpc("revoke_party_member", ids);
     return outcome(error);
+  });
+
+export const reissueLinkFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), userId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return reissueAs(supabase, serviceClient(), data);
   });

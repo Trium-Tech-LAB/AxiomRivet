@@ -10,8 +10,12 @@ import { useT } from "@/i18n";
 import { acceptInvitation } from "@/lib/auth";
 
 export const Route = createFileRoute("/invite")({
-  validateSearch: (search: Record<string, unknown>): { token_hash?: string } =>
-    typeof search.token_hash === "string" ? { token_hash: search.token_hash } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { token_hash?: string; type?: "recovery" } => ({
+    ...(typeof search.token_hash === "string" ? { token_hash: search.token_hash } : {}),
+    ...(search.type === "recovery" ? { type: "recovery" as const } : {}),
+  }),
   component: Invite,
 });
 
@@ -19,8 +23,10 @@ export const Route = createFileRoute("/invite")({
 function Invite() {
   const t = useT();
   const router = useRouter();
-  const { token_hash: tokenHash } = Route.useSearch();
-  const [invalid, setInvalid] = useState(!tokenHash);
+  const { token_hash: tokenHash, type = "invite" } = Route.useSearch();
+  const [error, setError] = useState<"invitationInvalid" | "passwordRefused" | null>(
+    tokenHash ? null : "invitationInvalid",
+  );
   const [pending, setPending] = useState(false);
   return (
     <div className="grid min-h-screen bg-card md:grid-cols-2">
@@ -45,9 +51,9 @@ function Invite() {
               if (!tokenHash) return;
               const password = String(new FormData(event.currentTarget).get("password"));
               setPending(true);
-              const result = await acceptInvitation({ data: { tokenHash, password } });
+              const result = await acceptInvitation({ data: { tokenHash, type, password } });
               setPending(false);
-              setInvalid(result.error !== null);
+              setError(result.error);
               if (!result.error) await router.navigate({ to: "/second-factor" });
             }}
           >
@@ -63,9 +69,9 @@ function Invite() {
                 required
               />
             </div>
-            {invalid && (
+            {error && (
               <Alert variant="destructive">
-                <AlertDescription>{t("auth.errors.invitationInvalid")}</AlertDescription>
+                <AlertDescription>{t(`auth.errors.${error}`)}</AlertDescription>
               </Alert>
             )}
             <Button type="submit" size="lg" className="h-11" disabled={pending || !tokenHash}>

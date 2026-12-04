@@ -32,6 +32,8 @@ export const en = {
     },
     errors: {
       invitationInvalid: "This invitation link is no longer valid. Ask for a new one.",
+      passwordRefused:
+        "This password was refused. Choose another one and submit again on this page.",
       invalidCredentials: "Wrong e-mail or password.",
       signUpFailed: "The account could not be created. It may already exist.",
     },
@@ -1138,6 +1140,7 @@ export const en = {
     externalReads:
       "Never read by a design office: the CCAP, the DPGF, our assessments and replies, and the other work packages.",
     kinds: { internal: "Our company", external_design_office: "External design office" },
+    remarks: "Client's remarks on its deliverables",
     returnKinds: {
       review_sheet: "Client's review sheet",
       annotated_pdf: "Client's annotated PDF",
@@ -1154,12 +1157,15 @@ export const en = {
     save: "Save",
     review: "See what it will read",
     changePackages: "Work packages",
+    newLink: "New invitation link",
     revoke: "Revoke access",
     restore: "Restore access",
     revoked: "Access revoked",
     activation: {
       title: "What this account will read",
       intro: "Once you confirm, {party} reads everything below.",
+      external:
+        "An account added to a design office stays external on this whole deployment: it cannot create a project nor take a role, even later.",
       empty: "Nothing yet: no piece or deliverable of these work packages.",
       confirm: "Confirm and give access",
       cancel: "Cancel",
@@ -1178,6 +1184,7 @@ export const en = {
       partyRule:
         "Refused: an account belongs to one party of a project, and an external account to a list of work packages.",
       staleList: "What this account would read has changed: look at the list again.",
+      notPending: "This account has finished opening: it signs in as usual.",
       noAccount: "No account with this e-mail.",
       invalid: "Refused.",
     },

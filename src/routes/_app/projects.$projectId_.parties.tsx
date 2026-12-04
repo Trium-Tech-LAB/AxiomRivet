@@ -13,6 +13,7 @@ import {
   inviteMemberFn,
   type PartyRefusal,
   readListFn,
+  reissueLinkFn,
   revokeMemberFn,
   setScopeFn,
 } from "@/lib/parties/parties";
@@ -194,8 +195,21 @@ function MemberRow({
   const router = useRouter();
   const setScope = useServerFn(setScopeFn);
   const revoke = useServerFn(revokeMemberFn);
+  const readList = useServerFn(readListFn);
+  const reissue = useServerFn(reissueLinkFn);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<PartyRefusal | null>(null);
+  // What a revoked external account would read again, waiting for a confirmation.
+  const [restoring, setRestoring] = useState<ReadItem[] | null>(null);
+  const [link, setLink] = useState<string | null | undefined>(undefined);
+  const revokeOrRestore = async (confirmedIds: string[] | null) => {
+    const done = await revoke({
+      data: { projectId, userId: member.userId, restore: member.revoked, confirmedIds },
+    });
+    setError(done.ok ? null : done.error);
+    setRestoring(null);
+    if (done.ok) await router.invalidate();
+  };
   const codes = loaded.workPackages
     .filter((wp) => member.workPackageIds.includes(wp.id))
     .map((wp) => wp.code);
@@ -221,16 +235,28 @@ function MemberRow({
             {t("parties.changePackages")}
           </Button>
         )}
+        {loaded.canManage && !member.revoked && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              const done = await reissue({ data: { projectId, userId: member.userId } });
+              setError(done.ok ? null : done.error);
+              setLink(done.ok ? done.link : undefined);
+            }}
+          >
+            {t("parties.newLink")}
+          </Button>
+        )}
         {loaded.canManage && (
           <Button
             size="sm"
             variant="outline"
             onClick={async () => {
-              const done = await revoke({
-                data: { projectId, userId: member.userId, restore: member.revoked },
-              });
-              setError(done.ok ? null : done.error);
-              if (done.ok) await router.invalidate();
+              if (!member.revoked || party.kind === "internal") return void revokeOrRestore(null);
+              const list = await readList({ data: { partyId: party.id, workPackageIds: [] } });
+              setError(list.ok ? null : list.error);
+              setRestoring(list.ok ? list.items : null);
             }}
           >
             {member.revoked ? t("parties.restore") : t("parties.revoke")}
@@ -238,6 +264,16 @@ function MemberRow({
         )}
       </div>
       <ErrorAlert error={error} />
+      {link && <InvitationLink link={link} />}
+      {restoring && (
+        <ActivationList
+          party={party}
+          items={restoring}
+          pending={false}
+          onConfirm={() => void revokeOrRestore(restoring.map((item) => item.id))}
+          onCancel={() => setRestoring(null)}
+        />
+      )}
       {editing && (
         <AccessForm
           party={party}
@@ -378,6 +414,7 @@ function AccessForm({
 const RETURN_TYPES = ["review_sheet", "annotated_pdf", "bcf"] as const;
 
 function kindLabel(item: ReadItem): MessageKey {
+  if (item.item === "comment") return "parties.remarks";
   if (item.item === "register_entry") return `register.kinds.${item.kind}` as MessageKey;
   if ((RETURN_TYPES as readonly string[]).includes(item.kind))
     return `parties.returnKinds.${item.kind}` as MessageKey;
@@ -409,6 +446,7 @@ function ActivationList({
         {t("parties.activation.title")}
       </h3>
       <p className="text-sm">{t("parties.activation.intro", { party: party.name ?? "" })}</p>
+      <p className="text-sm text-muted-foreground">{t("parties.activation.external")}</p>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("parties.activation.empty")}</p>
       ) : (

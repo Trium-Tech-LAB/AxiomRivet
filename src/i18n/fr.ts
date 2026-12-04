@@ -34,6 +34,8 @@ export const fr: Messages = {
     },
     errors: {
       invitationInvalid: "Ce lien d'invitation n'est plus valable. Demandez-en un nouveau.",
+      passwordRefused:
+        "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",
       invalidCredentials: "E-mail ou mot de passe incorrect.",
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
     },
@@ -1154,6 +1156,7 @@ export const fr: Messages = {
     externalReads:
       "Jamais lus par un BE : le CCAP, la DPGF, nos analyses et nos réponses, et les autres lots.",
     kinds: { internal: "Notre entreprise", external_design_office: "BE externe" },
+    remarks: "Remarques du MOE sur ses livrables",
     returnKinds: {
       review_sheet: "Fiche de visa du MOE",
       annotated_pdf: "PDF annoté du MOE",
@@ -1170,12 +1173,15 @@ export const fr: Messages = {
     save: "Enregistrer",
     review: "Voir ce qu'il lira",
     changePackages: "Lots",
+    newLink: "Nouveau lien d'invitation",
     revoke: "Retirer l'accès",
     restore: "Rétablir l'accès",
     revoked: "Accès retiré",
     activation: {
       title: "Ce que ce compte lira",
       intro: "Une fois confirmé, {party} lit tout ce qui suit.",
+      external:
+        "Un compte ajouté à un BE reste externe sur tout ce déploiement : il ne peut ni créer de projet ni recevoir de rôle, même plus tard.",
       empty: "Rien pour l'instant : aucune pièce ni aucun livrable de ces lots.",
       confirm: "Confirmer et donner l'accès",
       cancel: "Annuler",
@@ -1193,6 +1199,7 @@ export const fr: Messages = {
       partyRule:
         "Refusé : un compte appartient à un seul intervenant du projet, et un compte externe à une liste de lots.",
       staleList: "Ce que ce compte lirait a changé : revoyez la liste.",
+      notPending: "Ce compte est déjà ouvert : il se connecte comme d'habitude.",
       noAccount: "Aucun compte avec cet e-mail.",
       invalid: "Refusé.",
     },
