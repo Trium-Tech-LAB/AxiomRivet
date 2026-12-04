@@ -159,6 +159,22 @@ reachable from the browser, which the proxy does not forward today, and a sign-i
 application does not have, and, like SMTP, a route out for Auth to reach the provider. No identity
 provider ships with the deployment.
 
+### Resource limits
+
+**Operator choice; default: sized for a shared server of 4 CPUs and 8 GB.** The application's unit
+caps the application and every check it runs: `MemoryMax=4G`, `TasksMax=512`, `CPUQuota=200%`
+(two CPUs). Each rule-engine run is further capped at 512 MiB of address space and 16 processes
+(`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`). On another server,
+override the unit's values without editing the repository:
+
+```bash
+sudo systemctl edit axiomrivet-app    # [Service] MemoryMax=... TasksMax=... CPUQuota=...
+sudo systemctl restart axiomrivet-app
+```
+
+Below 3 GB of `MemoryMax`, a Lean check may be killed by the memory limit; the check then
+reports that it could not prove rather than a result.
+
 ## Prerequisites
 
 - Ubuntu 26.04 LTS (24.04 should work, untested), x86-64 or arm64, 4 GB of memory at least
