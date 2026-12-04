@@ -93,9 +93,9 @@ describe("review of the register (R10)", () => {
       ...(created_by ? { created_by } : {}),
     });
     const good = { comment: { column: "C", header: "Remarque" } };
-    expect((await t.checker.db.from("review_sheet_mapping").insert(mapping(good))).error?.code).toBe(
-      PERMISSION_DENIED,
-    );
+    expect(
+      (await t.checker.db.from("review_sheet_mapping").insert(mapping(good))).error?.code,
+    ).toBe(PERMISSION_DENIED);
     expect(
       (await t.owner.db.from("review_sheet_mapping").insert(mapping(good, t.checker.userId))).error
         ?.code,
@@ -185,5 +185,26 @@ describe("review of the register (R10)", () => {
     expect((await event(t.owner.db, entryId, "deposited", { on: day(-2) })).error).not.toBeNull();
     expect((await event(t.owner.db, entryId, "deposited", { on: day(1) })).error).not.toBeNull();
     expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error).toBeNull();
+  });
+
+  it("gives one refusal for unknown and foreign remarks", async () => {
+    const t = await registerTeam();
+    const other = await registerTeam();
+    const entryId = await newEntry(other.owner.db, other.projectId, "REV-008");
+    await deposit(other, entryId, "A");
+    const doc = await importReturn(other.owner.db, other.projectId, "REV-008", "A", null, ["X."]);
+    const foreign = (
+      await must(other.owner.db.from("comment").select("id").eq("document_id", doc))
+    ).map((c) => c.id);
+    const refusal = async (ids: string[]) => {
+      const { error } = await t.owner.db.rpc("sort_remarks", {
+        p_comment_ids: ids,
+        p_action: "rework",
+      });
+      return [error?.code, error?.message];
+    };
+    const unknown = await refusal([crypto.randomUUID()]);
+    expect(unknown[0]).toBe(PERMISSION_DENIED);
+    expect(await refusal(foreign)).toEqual(unknown);
   });
 });
