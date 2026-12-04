@@ -5,9 +5,10 @@ import { ImportError } from "../import-error";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { cleanText } from "../text";
 import { parseBcf } from "./bcf";
+import { saveMapping } from "./mapping.server";
 import { parseAnnotatedPdf } from "./pdf";
 import type { Reconciliation, SkippedEntry } from "./types";
-import { type ColumnMapping, parseReviewSheet } from "./xlsx";
+import { type ColumnMapping, parseReviewSheet, previewSheets } from "./xlsx";
 
 type Client = SupabaseClient<Database>;
 
@@ -26,6 +27,11 @@ export const commentSourceSchema = z.discriminatedUnion("type", [
       itemMark: column,
       author: column,
     }),
+    /** The cell holding the return's review code, saved with the mapping. */
+    codeCell: z
+      .string()
+      .regex(/^[A-Z]{1,3}[1-9][0-9]{0,5}$/)
+      .nullish(),
   }),
   z.object({ type: z.literal("annotated_pdf") }),
   z.object({ type: z.literal("bcf") }),
@@ -144,11 +150,22 @@ export async function importCommentFile(
         p_revision: chain.revision,
         p_review_code: chain.reviewCode ?? undefined,
         p_returned_on: chain.returnedOn ?? undefined,
+        p_type: source.type,
       })
     : await supabase.rpc("import_comments", { ...args, p_type: source.type });
   // The revision already has its return, or the file is attached: nothing was written.
   if (chain && imported.error?.code === "23505") throw new AlreadyInChainError();
   if (imported.error) throw new Error(imported.error.message);
+  // The mapping is set once per project and reused for every later return whose headers match.
+  if (source.type === "review_sheet") {
+    const sheet = (await previewSheets(file.bytes)).find((s) => s.name === source.sheet);
+    if (sheet)
+      await saveMapping(supabase, projectId, sheet, {
+        sheet: source.sheet,
+        mapping: source.mapping,
+        codeCell: source.codeCell ?? null,
+      });
+  }
   return {
     ok: true,
     documentId: imported.data,

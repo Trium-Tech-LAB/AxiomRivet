@@ -1,0 +1,102 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import { cellText, loadWorkbook, type SheetPreview } from "./xlsx";
+
+type Client = SupabaseClient<Database>;
+
+export const MAPPED_FIELDS = ["comment", "reviewedDocument", "itemMark", "author"] as const;
+type MappedField = (typeof MAPPED_FIELDS)[number];
+
+/** A review-sheet mapping as the import form uses it: column letters, and the review code cell. */
+export type SavedMapping = {
+  sheet: string;
+  mapping: { comment: string } & Partial<Record<Exclude<MappedField, "comment">, string | null>>;
+  codeCell: string | null;
+};
+
+type StoredColumns = Partial<Record<MappedField, { column: string; header: string }>>;
+
+/**
+ * The project's latest mapping that fits this file: same sheet name and, for every mapped column,
+ * the header the column had when the mapping was saved. A file whose layout changed gets none and
+ * goes through the mapping screen again.
+ */
+export async function findSavedMapping(
+  supabase: Client,
+  projectId: string,
+  sheets: SheetPreview[],
+): Promise<SavedMapping | null> {
+  const rows = await supabase
+    .from("review_sheet_mapping")
+    .select("sheet, columns, code_cell")
+    .eq("project_id", projectId)
+    .order("seq", { ascending: false })
+    .limit(20);
+  if (rows.error) throw new Error(rows.error.message);
+  for (const row of rows.data) {
+    const sheet = sheets.find((s) => s.name === row.sheet);
+    if (!sheet) continue;
+    const columns = row.columns as StoredColumns;
+    const headers = new Map(sheet.columns.map((c) => [c.letter, c.header]));
+    const fits = Object.values(columns).every((c) => c && headers.get(c.column) === c.header);
+    if (!fits || !columns.comment) continue;
+    return {
+      sheet: row.sheet,
+      mapping: {
+        comment: columns.comment.column,
+        reviewedDocument: columns.reviewedDocument?.column ?? null,
+        itemMark: columns.itemMark?.column ?? null,
+        author: columns.author?.column ?? null,
+      },
+      codeCell: row.code_cell,
+    };
+  }
+  return null;
+}
+
+/** Records the mapping used for an import, unless it is already the project's latest one. */
+export async function saveMapping(
+  supabase: Client,
+  projectId: string,
+  sheet: SheetPreview,
+  used: SavedMapping,
+) {
+  const headers = new Map(sheet.columns.map((c) => [c.letter, c.header]));
+  const columns: StoredColumns = {};
+  for (const field of MAPPED_FIELDS) {
+    const column = used.mapping[field];
+    if (column) columns[field] = { column, header: headers.get(column) ?? "" };
+  }
+  const latest = await supabase
+    .from("review_sheet_mapping")
+    .select("sheet, columns, code_cell")
+    .eq("project_id", projectId)
+    .order("seq", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latest.error) throw new Error(latest.error.message);
+  const stored = (latest.data?.columns ?? {}) as StoredColumns;
+  if (
+    latest.data?.sheet === used.sheet &&
+    latest.data.code_cell === used.codeCell &&
+    MAPPED_FIELDS.every(
+      (f) => stored[f]?.column === columns[f]?.column && stored[f]?.header === columns[f]?.header,
+    )
+  )
+    return;
+  const saved = await supabase.from("review_sheet_mapping").insert({
+    project_id: projectId,
+    sheet: used.sheet,
+    columns,
+    code_cell: used.codeCell,
+  });
+  if (saved.error) throw new Error(saved.error.message);
+}
+
+/** The review code written in the mapped cell of the sheet, if any. */
+export async function readCodeCell(bytes: Uint8Array, sheet: string, cell: string | null) {
+  if (!cell) return null;
+  const worksheet = (await loadWorkbook(bytes)).getWorksheet(sheet);
+  const text = worksheet ? cellText(worksheet.getCell(cell)) : null;
+  return text ? text.slice(0, 50) : null;
+}
