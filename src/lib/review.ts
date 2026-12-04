@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Anchor } from "./comments/types";
 import { requireUser } from "./supabase.server";
+import { browserUrl } from "./supabase-config";
 
 const STATUS_FILTERS = ["all", "toReview", "validated", "rejected", "undetermined"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -35,8 +36,9 @@ export const getReview = createServerFn({ method: "GET" })
 
     // Short-lived signed URLs: the browser reads the files without a public bucket.
     const sign = async (path: string) =>
-      (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data?.signedUrl ??
-      null;
+      browserUrl(
+        (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data?.signedUrl,
+      );
     const specificationUrls = Object.fromEntries(
       await Promise.all(
         (specifications.data ?? []).map(async (d) => [
