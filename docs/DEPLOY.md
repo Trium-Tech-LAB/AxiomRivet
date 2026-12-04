@@ -199,6 +199,18 @@ sudo git clone https://github.com/<owner>/axiomrivet.git /opt/axiomrivet/app
 sudo /opt/axiomrivet/app/deploy/install.sh
 ```
 
+If the server cannot clone the repository (a private one), send a commit from a clone instead;
+`REVISION` records the commit, which `axr backup` and `axr restore` read in place of `.git`:
+
+```bash
+ssh admin@server sudo install -d /opt/axiomrivet/app
+git archive --add-virtual-file=REVISION:"$(git rev-parse HEAD)" HEAD |
+  ssh admin@server sudo tar -x --no-same-owner -C /opt/axiomrivet/app
+```
+
+An upgrade of such a copy sends the new commit the same way, in place of `git pull`; a file the
+new commit deletes stays behind, so empty the directory first except its build directories.
+
 `install.sh` is safe to run again. It:
 
 1. installs `bubblewrap`, `cargo`, `curl`, `git`, `openssl`, `xz-utils` and `zstd` from Ubuntu,
