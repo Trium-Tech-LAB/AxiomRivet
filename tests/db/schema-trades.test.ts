@@ -29,9 +29,11 @@ async function importPiece(db: Db, projectId: string, kind: PieceKind = "cctp", 
       p_file_name: `${kind}.pdf`,
       p_sha256: digest(),
       p_storage_path: `${projectId}/${kind}`,
-      p_fragments: [
-        { ordinal: 0, section_path: [], page: 1, text: text ?? `Pièce fabriquée ${kind}.` },
-      ],
+      // A drawing is listed, not read (R8).
+      p_fragments:
+        kind === "drawing"
+          ? []
+          : [{ ordinal: 0, section_path: [], page: 1, text: text ?? `Pièce fabriquée ${kind}.` }],
       p_piece_kind: kind,
     }),
   );

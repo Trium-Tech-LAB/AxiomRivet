@@ -22,7 +22,13 @@ export type ProposalRun = {
   usage: TokenUsage;
 };
 
-type Fragment = { id: string; text: string; article: string | null; section_path: string[] };
+type Fragment = {
+  id: string;
+  text: string;
+  article: string | null;
+  section_path: string[];
+  document: { piece_kind: string | null };
+};
 
 /**
  * The threshold and its unit as written, on number boundaries, in the passage. Both sides are
@@ -73,7 +79,7 @@ export async function proposeRequirements(
   const [fragments, scanned, existing] = await Promise.all([
     supabase
       .from("fragment")
-      .select("id, text, article, section_path, document_id, ordinal")
+      .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
       .eq("project_id", projectId)
       .order("document_id")
       .order("ordinal"),
@@ -108,6 +114,7 @@ export async function proposeRequirements(
           text: fragment.text,
           article: fragment.article,
           sectionPath: fragment.section_path,
+          pieceKind: fragment.document.piece_kind,
         }),
         {
           id: fragment.id,

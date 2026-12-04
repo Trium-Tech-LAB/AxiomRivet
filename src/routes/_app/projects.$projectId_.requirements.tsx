@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { FragmentLocation, PieceKind } from "@/components/project/piece";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -223,6 +224,16 @@ function RequirementsPage() {
                   selected?.fragmentId === f.id && "border-primary bg-muted",
                 )}
               >
+                <p className="mb-1 text-xs text-muted-foreground">
+                  <PieceKind kind={f.piece.piece_kind} label={f.piece.piece_kind_label} /> ·{" "}
+                  {f.piece.file_name}
+                  {f.sheet && (
+                    <>
+                      {" · "}
+                      <FragmentLocation fragment={f} />
+                    </>
+                  )}
+                </p>
                 {f.article && <span className="mr-2 font-medium">{f.article}</span>}
                 <span className="whitespace-pre-line">{f.text}</span>
                 {refusedFragmentIds.includes(f.id) && (

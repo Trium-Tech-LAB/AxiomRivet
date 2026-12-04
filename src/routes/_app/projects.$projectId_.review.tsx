@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
+import { FragmentLocation, PieceKind } from "@/components/project/piece";
 import { PdfPage } from "@/components/review/PdfPage";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import { runAssessment } from "@/lib/assessment/assess";
 import { CONTRACT_STATUS, reasonLabel, TECHNICAL_MERIT } from "@/lib/assessment/values";
+import { citesSeveralPieces } from "@/lib/contract/precedence";
 import {
   decide,
   getReview,
@@ -209,6 +211,7 @@ function ReviewScreen() {
   const citation = assessment?.citation[citationIndex];
   const fragment = review.fragments.find((f) => f.id === citation?.fragment_id);
   const pdfUrl = fragment ? review.specificationUrls[fragment.document_id] : null;
+  const documentOf = (id: string) => review.fragments.find((f) => f.id === id)?.document_id;
   const status = current ? reviewStatus(current) : "notAssessed";
   // Comments without assessment, and those whose last attempt failed on the model: a run takes both.
   const unassessed = review.comments.filter(
@@ -389,12 +392,22 @@ function ReviewScreen() {
               </div>
               {fragment && citation ? (
                 <div>
-                  <p className="text-xs text-muted-foreground">
-                    {review.specificationNames[fragment.document_id]}
+                  <p className="text-xs text-muted-foreground" data-testid="cited-piece">
+                    <PieceKind
+                      kind={review.pieces[fragment.document_id]?.kind ?? null}
+                      label={review.pieces[fragment.document_id]?.kindLabel}
+                    />{" "}
+                    · {review.pieces[fragment.document_id]?.fileName}
                   </p>
                   <p className="text-sm font-medium">
-                    {fragment.section_path.join(" › ") || t("specification.noSection")}
-                    {fragment.page ? ` — ${t("review.page", { page: fragment.page })}` : ""}
+                    {fragment.sheet ? (
+                      <FragmentLocation fragment={fragment} />
+                    ) : (
+                      <>
+                        {fragment.section_path.join(" › ") || t("specification.noSection")}
+                        {fragment.page ? ` — ${t("review.page", { page: fragment.page })}` : ""}
+                      </>
+                    )}
                   </p>
                   {pdfUrl && fragment.page ? (
                     <div className="mt-3 max-w-[820px] border bg-white">
@@ -502,6 +515,15 @@ function ReviewScreen() {
                       “{c.passage}”
                     </button>
                   ))}
+                  {citesSeveralPieces(assessment.citation, documentOf) && (
+                    <p className="text-muted-foreground" data-testid="precedence">
+                      {review.precedence
+                        ? t("review.precedence", {
+                            order: review.precedence.map((k) => t(`pieceKinds.${k}`)).join(" › "),
+                          })
+                        : t("review.precedenceNone")}
+                    </p>
+                  )}
                 </fieldset>
               )}
               {assessment.missing_information && (

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "../supabase.server";
+import { PIECE_KINDS } from "./kinds";
+import { latestPrecedence } from "./precedence";
 
 export const TRADES = [
   "hvac",
@@ -12,6 +14,8 @@ export const TRADES = [
   "other",
 ] as const;
 export type Trade = (typeof TRADES)[number];
+
+export { PIECE_KINDS, type PieceKind } from "./kinds";
 
 const day = z.iso.date();
 // Every effective date, as recorded now: the latest row of each piece.
@@ -38,7 +42,7 @@ export const getContract = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), on: day }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [roles, workPackages, pieces, current, atDate] = await Promise.all([
+    const [roles, workPackages, pieces, current, atDate, precedence] = await Promise.all([
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
       supabase
         .from("work_package")
@@ -58,6 +62,7 @@ export const getContract = createServerFn({ method: "GET" })
         p_effective_on: ALL_DATES,
       }),
       supabase.rpc("baseline_in_force", { p_project_id: data.projectId, p_effective_on: data.on }),
+      latestPrecedence(supabase, data.projectId),
     ]);
     for (const r of [roles, workPackages, pieces, current, atDate])
       if (r.error) throw new Error(r.error.message);
@@ -66,6 +71,7 @@ export const getContract = createServerFn({ method: "GET" })
     return {
       canEdit: (roles.data ?? []).some((r) => r === "administrator" || r === "change_manager"),
       workPackages: workPackages.data ?? [],
+      precedence,
       pieces: (pieces.data ?? []).map((d) => ({
         id: d.id,
         fileName: d.file_name,
@@ -120,4 +126,30 @@ export const setEffectiveDateFn = createServerFn({ method: "POST" })
       p_effective_on: data.effectiveOn,
     });
     return outcome(error);
+  });
+
+/** A new order of precedence between piece kinds, most binding first: a new row, never an update. */
+export const recordPrecedenceFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), kinds: z.array(z.enum(PIECE_KINDS)).min(1).max(20) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_precedence_order", {
+      p_project_id: data.projectId,
+      p_ranks: data.kinds.map((kind) => ({ piece_kind: kind })),
+    });
+    return outcome(error);
+  });
+
+/** The work packages a piece may be linked to at import. */
+export const listWorkPackages = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const result = await supabase
+      .from("work_package")
+      .select("id, code")
+      .eq("project_id", data.projectId)
+      .order("code");
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
   });

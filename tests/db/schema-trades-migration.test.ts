@@ -106,7 +106,10 @@ select jsonb_build_object(
   'rule_check', ${rows("public.rule_check")},
   'check_result', ${rows("public.check_result")},
   'current_check_result', ${rows("public.current_check_result")},
-  'search_fragments', ${rows(`public.search_fragments('${P}', 'vitesse air gaines désenfumage', array['3.2'])`)});
+  'search_fragments', ${rows(
+    `public.search_fragments('${P}', 'vitesse air gaines désenfumage', array['3.2'])`,
+    " - 'piece_kind' - 'sheet' - 'row_number'",
+  )});
 `;
 
 describe("R6 migration on v2 data", () => {
