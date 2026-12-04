@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findBannedWords } from "@/i18n/banned-words";
@@ -458,22 +460,24 @@ describe("OpenRouter data policy (R1a)", () => {
   });
   const bodyOf = (request?: { init: RequestInit }) => JSON.parse(String(request?.init.body));
 
-  it.each(["https://openrouter.ai/api/v1", "https://eu.openrouter.ai/api/v1/"])(
-    "sends zero data retention and no data collection to %s, on every call",
-    async (base) => {
-      const requests: { url: string; init: RequestInit }[] = [];
-      const model = openai(
-        [completion(JSON.stringify(good)), new Response("{}", { status: 200 })],
-        requests,
-        base,
-      );
-      await model.assess(prompt);
-      await model.ping();
-      expect(requests).toHaveLength(2);
-      for (const request of requests)
-        expect(bodyOf(request).provider).toEqual({ zdr: true, data_collection: "deny" });
-    },
-  );
+  it.each([
+    "https://openrouter.ai/api/v1",
+    "https://eu.openrouter.ai/api/v1/",
+    "https://openrouter.ai./api/v1",
+    "https://EU.OpenRouter.ai./api/v1",
+  ])("sends zero data retention and no data collection to %s, on every call", async (base) => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const model = openai(
+      [completion(JSON.stringify(good)), new Response("{}", { status: 200 })],
+      requests,
+      base,
+    );
+    await model.assess(prompt);
+    await model.ping();
+    expect(requests).toHaveLength(2);
+    for (const request of requests)
+      expect(bodyOf(request).provider).toEqual({ zdr: true, data_collection: "deny" });
+  });
 
   it.each([
     "https://api.example/v1",
@@ -521,6 +525,37 @@ describe("OpenRouter data policy (R1a)", () => {
     );
     await model.assess(prompt);
     expect(requests[0]?.init.headers).not.toHaveProperty("authorization");
+  });
+
+  it("follows no redirect: a prompt and its key never reach another host", async () => {
+    const reached: string[] = [];
+    const listen = (handler: Parameters<typeof createServer>[1]) =>
+      new Promise<Server>((resolve) => {
+        const server = createServer(handler).listen(0, "127.0.0.1", () => resolve(server));
+      });
+    const portOf = (server: Server) => (server.address() as AddressInfo).port;
+    const elsewhere = await listen((req, res) => {
+      reached.push(String(req.headers.authorization));
+      res.writeHead(200, { "content-type": "application/json" }).end("{}");
+    });
+    const redirecting = await listen((_req, res) => {
+      res.writeHead(307, { location: `http://127.0.0.1:${portOf(elsewhere)}/v1/chat/completions` });
+      res.end();
+    });
+    try {
+      const model = new OpenAiCompatibleModel(
+        "m",
+        `http://127.0.0.1:${portOf(redirecting)}/v1`,
+        "sk-fabricated",
+        fetch,
+        async () => {},
+      );
+      await expect(model.ping()).rejects.toThrow();
+      expect(reached).toEqual([]);
+    } finally {
+      redirecting.close();
+      elsewhere.close();
+    }
   });
 
   it("ping reads nothing of the answer and fails on an error status", async () => {
