@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,17 +11,10 @@ import {
   saveModelSettings,
   testConnection,
 } from "@/lib/model-settings/settings.server";
-import { anonClient, type Db, newUser, serviceClient } from "./helpers";
+import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 const PERMISSION_DENIED = "42501";
-const DB_URL =
-  process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-
-/** As the database owner: the only role that may write a deployment administrator grant. */
-const ownerSql = (query: string) =>
-  execFileSync("psql", [DB_URL, "-v", "ON_ERROR_STOP=1", "-Atc", query], {
-    encoding: "utf8",
-  }).trim();
+const CHECK_VIOLATION = "23514";
 
 function grantAdmin(userId: string, action: "grant" | "revoke" = "grant") {
   z.uuid().parse(userId);
@@ -191,6 +183,73 @@ describe("model provider settings (R1a)", () => {
     });
     await (await resolveModel("default", service)).ping();
     expect(seen.at(-1)?.headers).not.toHaveProperty("authorization");
+  });
+
+  it("a kept key never follows the base URL to another origin, and decrypts for its own only", async () => {
+    await saved(admin.db, {
+      provider: provider("stub-default"),
+      monthlyCallCap: null,
+      key: { action: "replace", value: apiKey },
+    });
+    const before = latestSettingsId();
+    // Same host, another origin (localhost is not 127.0.0.1): the key must be entered again.
+    const moved = baseUrl.replace("127.0.0.1", "localhost");
+    expect(
+      await saveModelSettings(admin.db, {
+        provider: { baseUrl: moved, defaultModel: "stub-default", taskModels: {} },
+        monthlyCallCap: null,
+        key: { action: "keep" },
+      }),
+    ).toEqual({ ok: false, error: "reenterKey" });
+    expect(latestSettingsId()).toBe(before);
+    // Another path on the same origin keeps it.
+    await saved(admin.db, {
+      provider: { baseUrl: `${baseUrl}/`, defaultModel: "stub-default", taskModels: {} },
+      monthlyCallCap: null,
+      key: { action: "keep" },
+    });
+    await (await resolveModel("default", service)).ping();
+    expect(seen.at(-1)?.headers.authorization).toBe(`Bearer ${apiKey}`);
+    // A ciphertext moved by hand onto a row of another origin does not decrypt.
+    const id = latestSettingsId();
+    z.uuid().parse(id);
+    const ciphertext = ownerSql(
+      `select ciphertext from public.model_settings_secret where settings_id = '${id}'`,
+    );
+    const { decryptApiKey, keyOrigin, settingsKey } = await import(
+      "@/lib/model-settings/crypto.server"
+    );
+    const key = settingsKey();
+    if (!key) throw new Error("no settings key");
+    expect(decryptApiKey(ciphertext, key, keyOrigin(baseUrl))).toBe(apiKey);
+    expect(() => decryptApiKey(ciphertext, key, keyOrigin(moved))).toThrow();
+  });
+
+  it("refuses a base URL with credentials or a query string, in the server and in the database", async () => {
+    const before = latestSettingsId();
+    for (const url of [
+      baseUrl.replace("http://", "http://user:pass@"),
+      baseUrl.replace("http://", "http://user@"),
+      `${baseUrl}?key=x`,
+    ]) {
+      expect(
+        await saveModelSettings(admin.db, {
+          provider: { baseUrl: url, defaultModel: "m", taskModels: {} },
+          monthlyCallCap: null,
+          key: { action: "remove" },
+        }),
+      ).toEqual({ ok: false, error: "invalid" });
+      expect(
+        (
+          await admin.db.rpc("save_model_settings", {
+            p_base_url: url,
+            p_default_model: "m",
+            p_key_action: "remove",
+          })
+        ).error?.code,
+      ).toBe(CHECK_VIOLATION);
+    }
+    expect(latestSettingsId()).toBe(before);
   });
 
   it("the key never appears in a response to the browser, a log line or the audit trail", async () => {

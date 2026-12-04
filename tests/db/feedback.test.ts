@@ -1,12 +1,23 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import net from "node:net";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createServerClient } from "@supabase/ssr";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
 import { reportBug, sendFeedback } from "@/lib/feedback/feedback.server";
-import { supabaseUrl } from "@/lib/supabase-config";
+import { requireUser } from "@/lib/supabase.server";
+import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
 import { ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, serviceClient } from "./helpers";
+import { anonClient, type Db, ownerSql, serviceClient } from "./helpers";
+
+// The request's cookies, as TanStack Start would hand them to the server functions' requireUser.
+const { cookieJar } = vi.hoisted(() => ({ cookieJar: new Map<string, string>() }));
+vi.mock("@tanstack/react-start/server", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-start/server")>()),
+  getCookies: () => Object.fromEntries(cookieJar),
+  setCookie: (name: string, value: string) => {
+    cookieJar.set(name, value);
+  },
+}));
 
 const PERMISSION_DENIED = "42501";
 const CHECK_VIOLATION = "23514";
@@ -44,7 +55,8 @@ const connections: string[] = [];
 const originalConnect = net.Socket.prototype.connect;
 function guardSockets() {
   net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]) {
-    const [first, second] = args as [unknown, unknown];
+    // net.connect hands the socket its arguments normalized into an array: [options, callback].
+    const [first, second] = (Array.isArray(args[0]) ? args[0] : args) as [unknown, unknown];
     const options =
       typeof first === "object" && first !== null
         ? (first as { host?: string; port?: number | string; path?: string })
@@ -213,13 +225,46 @@ describe("feedback and bug reports", () => {
     });
   });
 
+  it("bounds every text of a bug report, its application version included", async () => {
+    const report = (appVersion: string) =>
+      checker.db.rpc("report_bug", {
+        p_project_id: projectId,
+        p_screen: "/_app/projects",
+        p_action: "",
+        p_comment: "Fabricated",
+        p_app_version: appVersion,
+      });
+    ok(await report("1".repeat(40)));
+    for (const appVersion of ["1".repeat(41), "", "0.5 dev"])
+      expect((await report(appVersion)).error?.code).toBe(CHECK_VIOLATION);
+  });
+
   it("makes no outbound call from the server when feedback or a bug report is sent", async () => {
+    // The checker's session in the request cookies, as the browser would send them.
+    const { data: session } = await checker.db.auth.getSession();
+    if (!session.session) throw new Error("no session");
+    cookieJar.clear();
+    const browser = createServerClient(supabaseUrl, supabasePublishableKey, {
+      cookies: {
+        getAll: () => [...cookieJar].map(([name, value]) => ({ name, value })),
+        setAll: (cookies) => {
+          for (const { name, value } of cookies) cookieJar.set(name, value);
+        },
+      },
+    });
+    ok(await browser.auth.setSession(session.session));
+
     guardSockets();
     // The guard is live: a connection anywhere else is refused before it opens (TEST-NET-1).
     await expect(fetch("http://192.0.2.1/")).rejects.toThrow();
+    expect(connections).toContain("192.0.2.1:80");
     connections.length = 0;
+    // The path of the server functions: requireUser reads the request cookies, checks the user
+    // with Supabase Auth, then the handler sends.
+    const { supabase: requestDb, user } = await requireUser();
+    expect(user.id).toBe(checker.userId);
     expect(
-      await sendFeedback(checker.db, {
+      await sendFeedback(requestDb, {
         kind: "check_result",
         subjectId: resultId,
         category: "missed",
@@ -227,39 +272,38 @@ describe("feedback and bug reports", () => {
       }),
     ).toEqual({ ok: true });
     expect(
-      await reportBug(checker.db, {
+      await reportBug(requestDb, {
         projectId,
         screen: "/_app/projects/$projectId_/checks",
         comment: "Fabricated bug",
       }),
     ).toEqual({ ok: true });
+    // Pooled sockets to Supabase may be reused; any other host would need a new one.
     for (const target of connections) expect(target).toMatch(new RegExp(`:${supabase.port}$`));
     net.Socket.prototype.connect = originalConnect;
 
-    // Nor does the database: the feedback tables carry only their own triggers (no webhook, no
-    // pg_net call), the foreign-key ones aside.
-    const dbUrl =
-      process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-    const triggers = execFileSync(
-      "psql",
-      [
-        dbUrl,
-        "-Atc",
-        `select c.relname || ':' || t.tgname from pg_trigger t join pg_class c on c.oid = t.tgrelid
-         where not t.tgisinternal and c.relname in ('feedback', 'bug_report', 'feedback_triage')
-         order by 1`,
-      ],
-      { encoding: "utf8" },
-    )
-      .trim()
-      .split("\n");
-    expect(triggers).toEqual(
-      ["bug_report", "feedback", "feedback_triage"].flatMap((table) => [
+    // Nor does the database: the feedback tables and the audit trail they write to carry only
+    // their own triggers (no webhook, no pg_net call), the foreign-key ones aside, and no
+    // extension that makes HTTP calls is installed.
+    const triggers = ownerSql(
+      `select c.relname || ':' || t.tgname from pg_trigger t join pg_class c on c.oid = t.tgrelid
+       where not t.tgisinternal
+         and c.relname in ('feedback', 'bug_report', 'feedback_triage', 'audit_event')
+       order by 1`,
+    ).split("\n");
+    expect(triggers).toEqual([
+      "audit_event:audit_event_refuse_delete",
+      "audit_event:audit_event_refuse_truncate",
+      "audit_event:audit_event_refuse_update",
+      ...["bug_report", "feedback", "feedback_triage"].flatMap((table) => [
         `${table}:audit`,
         `${table}:${table}_refuse_delete`,
         `${table}:${table}_refuse_truncate`,
         `${table}:${table}_refuse_update`,
       ]),
+    ]);
+    expect(ownerSql("select count(*) from pg_extension where extname in ('pg_net', 'http')")).toBe(
+      "0",
     );
   });
 
@@ -292,7 +336,12 @@ describe("feedback and bug reports", () => {
       expect((await triage(checker.db, reviewed, "confirmed", true)).error?.code).toBe(
         PERMISSION_DENIED,
       );
-      for (const path of ["src/x.test.ts", "tests/../x.test.ts", "tests/unit/x.ts"])
+      for (const path of [
+        "src/x.test.ts",
+        "tests/../x.test.ts",
+        "tests/unit/x.ts",
+        `tests/${"a".repeat(190)}.test.ts`, // over 200 characters
+      ])
         expect((await triage(owner.db, reviewed, "confirmed", true, path)).error?.code).toBe(
           CHECK_VIOLATION,
         );

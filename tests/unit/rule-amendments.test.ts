@@ -93,7 +93,6 @@ const VERSION_1: ResultRow = {
     inputs: [],
   },
   snapshot_digest: "a".repeat(64),
-  state: "satisfied",
   unit: "m/s",
   value_decimal: "2.778",
   value_den: "9",
@@ -135,7 +134,7 @@ describe("a result of rule version 1", () => {
       inputs: { flow: { value: "2000", unit: "m3/h" }, area: { value: "0,20", unit: "m2" } },
       requirement: { comparator: "le", threshold: { value: "3", unit: "m/s" } },
     });
-    expect(outcome.state).toBe(VERSION_1.state);
+    expect(outcome.state).toBe(VERSION_1.displayed_state);
     expect(outcome.certificate).toEqual(VERSION_1.certificate);
     expect(outcome.effective_bound).toMatchObject({ num: "3", den: "1" });
   });
@@ -155,7 +154,7 @@ describe("a result of rule version 1", () => {
 
   it("has no tolerance when nothing was computed", () => {
     expect(
-      resultView({ ...VERSION_1, state: "not_applicable", snapshot: null }).tolerance,
+      resultView({ ...VERSION_1, displayed_state: "not_applicable", snapshot: null }).tolerance,
     ).toBeNull();
   });
 });

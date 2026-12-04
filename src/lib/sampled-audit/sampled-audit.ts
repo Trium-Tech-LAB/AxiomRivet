@@ -15,9 +15,9 @@ export const createAuditFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       projectId: z.uuid(),
-      periodStart: z.iso.datetime(),
+      // Absent: from the end of the project's previous campaign. The seed is never the caller's.
+      periodStart: z.iso.datetime().optional(),
       periodEnd: z.iso.datetime(),
-      seed: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     }),
   )
   .handler(async ({ data }) => createAudit((await requireUser()).supabase, data));

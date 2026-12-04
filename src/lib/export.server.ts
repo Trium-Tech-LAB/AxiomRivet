@@ -223,12 +223,13 @@ async function addChecksSheet(
     const result = (results.data ?? []).find((r) => r.check_id === check.id);
     // The requirement version the result used; the current validated one before any run.
     const decision = (decisions.data ?? []).find((d) => d.requirement_id === check.requirement_id);
-    const requirement = result?.snapshot
+    // By id, not by snapshot: a result masked under the fire safety exception shows no snapshot.
+    const requirement = result?.requirement_version_id
       ? ((
           await supabase
             .from("requirement_version")
             .select("*")
-            .eq("id", result.requirement_version_id as string)
+            .eq("id", result.requirement_version_id)
             .maybeSingle()
         ).data ?? decision)
       : decision;

@@ -634,8 +634,8 @@ export const fr: Messages = {
     draw: "Tirer un échantillon",
     from: "Du",
     to: "Au",
-    seed: "Graine (facultative)",
-    seedHint: "Laissez vide pour une graine aléatoire ; elle est enregistrée avec la campagne.",
+    fromHint:
+      "Laissez « Du » vide pour reprendre où la campagne précédente s'est arrêtée. La graine est tirée par la base de données et enregistrée avec la campagne.",
     campaigns: "Campagnes",
     campaign: "Du {from} au {to}, graine {seed}",
     none: "Aucune campagne pour l'instant.",
@@ -648,8 +648,10 @@ export const fr: Messages = {
     verdicts: { agreed: "D'accord", wrong: "Erroné", missed: "Oubli" },
     verdictHints: {
       agreed: "Le résultat est juste et complet.",
-      wrong: "Le résultat affirme quelque chose de faux.",
-      missed: "Le résultat ne signale pas un écart qui existe.",
+      wrong:
+        "Sur un écart signalé : il n'y en a pas (fausse alerte). Sinon : la conclusion tient, mais une valeur ou l'objet est faux.",
+      missed:
+        "Un écart existe que le résultat aurait dû signaler (sur un écart signalé : un autre écart sur le même objet).",
     },
     notReviewed: "Non examiné",
     comment: "Remarque",
@@ -669,7 +671,9 @@ export const fr: Messages = {
     population: "Résultats",
     drawn: "Tirés",
     reviewed: "Examinés",
-    missRate: "Taux d'oubli",
+    rate: "Taux",
+    measures: { miss: "oublis", false_alarm: "fausses alertes" },
+    incomplete: "incomplet {reviewed}/{drawn}",
     interval: "Intervalle à 95 %",
     requirement: "Exigence",
     range: "{low} à {high}",
@@ -734,6 +738,8 @@ export const fr: Messages = {
       invalid: "Ces réglages ont été refusés. Vérifiez l'adresse et les noms de modèles.",
       noSettingsKey:
         "La clé n'a pas été enregistrée : LLM_SETTINGS_KEY n'est pas défini sur le serveur. Rien n'a été modifié.",
+      reenterKey:
+        "L'adresse désigne un autre hôte : saisissez à nouveau la clé d'API, elle n'est jamais envoyée à un hôte pour lequel elle n'a pas été saisie. Rien n'a été modifié.",
     },
   },
 };

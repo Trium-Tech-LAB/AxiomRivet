@@ -277,7 +277,8 @@ type ChatCompletion = {
 };
 
 const isOpenRouter = (baseURL: string) => {
-  const host = URL.parse(baseURL)?.hostname;
+  // "openrouter.ai." (fully qualified) reaches the same host: it gets the policy too.
+  const host = URL.parse(baseURL)?.hostname.replace(/\.$/, "");
   return host === "openrouter.ai" || (host?.endsWith(".openrouter.ai") ?? false);
 };
 
@@ -318,6 +319,8 @@ export class OpenAiCompatibleModel implements ModelClient {
             "x-opencode-session": GATEWAY_SESSION,
           },
           body,
+          // A prompt and its key go to the configured host only, never where a redirect points.
+          redirect: "error",
           signal: AbortSignal.timeout(5 * 60_000),
         });
       } catch (error) {

@@ -176,6 +176,47 @@ sudo systemctl restart axiomrivet-app
 Below 3 GB of `MemoryMax`, a Lean check may be killed by the memory limit; the check then
 reports that it could not prove rather than a result.
 
+### Accounts with deployment rights
+
+Two rights concern the whole deployment rather than a project: a **validator** records that a
+rule or a model-based feature was reviewed (`validated`, `withdrawn`), and a **deployment
+administrator** changes the model provider on the settings screen. The application holds the
+service-role key while it runs, so neither it nor any account can grant these rights: only the
+database owner does, in SQL, on the server. Each grant is an inserted row in the audit trail; the
+latest row of an account wins, and the same statement with `'revoke'` withdraws the right. Open
+the database as its owner with:
+
+```bash
+sudo docker compose --project-directory /opt/axiomrivet/app/deploy \
+  -f /opt/axiomrivet/app/deploy/compose.yml --env-file /etc/axiomrivet/axiomrivet.conf \
+  --env-file /etc/axiomrivet/stack.env exec db psql -U supabase_admin -d postgres
+```
+
+```sql
+-- A validator; fire_safety true also lets them decide on smoke control and other fire safety rules.
+insert into public.validator_grant (user_id, action, fire_safety, display_name, granted_by_name)
+values ((select id from auth.users where email = 'validator@example.org'), 'grant', false,
+  'Display Name', 'Operator name');
+
+-- A deployment administrator.
+insert into public.deployment_admin_grant (user_id, action, display_name, granted_by_name)
+values ((select id from auth.users where email = 'admin@example.org'), 'grant',
+  'Display Name', 'Operator name');
+```
+
+The display name is the one recorded with each decision. Hiding a fire safety result that finds
+no gap, until a validator granted fire safety validates the rule, is a display rule of screens,
+exports and the dashboard: a project member who queries the database directly can still read the
+stored result and its inputs.
+
+The settings screen stores the provider's API key encrypted with `LLM_SETTINGS_KEY`, 32 random
+bytes in base64 in `/etc/axiomrivet/app.env` (`openssl rand -base64 32`). Without it a key cannot
+be saved there; the key is bound to the base URL's origin, so moving the provider to another host
+asks for the key again. Changing `LLM_SETTINGS_KEY` makes the saved key unreadable: enter it again.
+
+Any signed-in account may send a bug report, and nothing limits how many; the reports stay in the
+database, read by the project's administrators and the operator.
+
 ## Prerequisites
 
 - Ubuntu 26.04 LTS only, x86-64 or arm64, 4 GB of memory at least (Lean takes up to 2 GB per

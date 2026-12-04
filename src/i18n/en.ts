@@ -625,8 +625,8 @@ export const en = {
     draw: "Draw a sample",
     from: "From",
     to: "To",
-    seed: "Seed (optional)",
-    seedHint: "Leave empty for a random seed; it is recorded with the campaign.",
+    fromHint:
+      "Leave “From” empty to start where the previous campaign ended. The seed is drawn by the database and recorded with the campaign.",
     campaigns: "Campaigns",
     campaign: "{from} to {to}, seed {seed}",
     none: "No campaign yet.",
@@ -638,8 +638,10 @@ export const en = {
     verdicts: { agreed: "Agreed", wrong: "Wrong", missed: "Missed" },
     verdictHints: {
       agreed: "The result is right and complete.",
-      wrong: "The result states something false.",
-      missed: "The result fails to flag a gap that is there.",
+      wrong:
+        "On a flagged gap: there is none (a false alarm). Otherwise: the conclusion holds, but a value or the object is wrong.",
+      missed:
+        "A gap is there that the result should have reported (on a flagged gap: another gap on the same object).",
     },
     notReviewed: "Not reviewed",
     comment: "Remark",
@@ -659,7 +661,9 @@ export const en = {
     population: "Results",
     drawn: "Drawn",
     reviewed: "Reviewed",
-    missRate: "Miss rate",
+    rate: "Rate",
+    measures: { miss: "misses", false_alarm: "false alarms" },
+    incomplete: "incomplete {reviewed}/{drawn}",
     interval: "95 % interval",
     requirement: "Requirement",
     range: "{low} to {high}",
@@ -722,6 +726,8 @@ export const en = {
       invalid: "These settings were refused. Check the address and the model names.",
       noSettingsKey:
         "The key was not saved: LLM_SETTINGS_KEY is not set on the server. Nothing was changed.",
+      reenterKey:
+        "The address points to another host: enter the API key again, it is never sent to a host it was not entered for. Nothing was changed.",
     },
   },
 };
