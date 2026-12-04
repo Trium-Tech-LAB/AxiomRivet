@@ -10,6 +10,7 @@ with the maintainer's OK.
 |---|---|---|---|
 | — | Missing "Done when" criteria | done | Added to ROADMAP.md for R13, R20, R23, R24, R27, R28, R30, R32, R41 |
 | R1 | Deployment on a shared server | to do | |
+| R1a | Model provider settings | to do | Added by the maintainer, 2026-12-04 |
 | R2 | Second factor (TOTP) | to do | |
 | R3 | Rule amendments | to do | |
 | R4 | Licence, CONTRIBUTING, SECURITY | to do | |

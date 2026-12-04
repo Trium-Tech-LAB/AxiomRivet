@@ -368,6 +368,7 @@ releases ship in this order, each after its own measurement.
 |---|---|---|---|---|
 | **Phase 0** | **Prerequisites and the first measurement** | | | |
 | R1 | Deployment on a shared server | v2 29 | — | VPS, SSH key, domain name |
+| R1a | Model provider settings | new | — | — |
 | R2 | Second factor (TOTP) | v2 30 | R1 | — |
 | R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | ships `not_validated`; practitioner review later |
 | R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder `Barbonymous` (given): LICENSE and NOTICE read "Copyright 2026 Barbonymous"; before any public push |
@@ -463,6 +464,28 @@ CFO practitioner is available before the CVCD measurement ends, phase 5 may star
 but no package is released before its measurement.
 
 ## New and changed steps
+
+### R1a — Model provider settings (new, maintainer, 2026-12-04)
+
+The operator chooses the model provider in the tool's settings, not only in environment
+variables: any API speaking the OpenAI-compatible chat protocol (a hosted provider, or a server on
+the operator's own network such as Ollama, vLLM or LM Studio), given by its base URL, its key and
+a model name, with an optional model per task (a default, and an override for the assistant and
+the datasheet comparison). Only an account the operator names as a deployment administrator sees
+the screen. The key is stored encrypted on the server with a key from the server's environment,
+never sent back to the browser (the screen shows only whether one is set), and every change is
+an inserted row in the audit trail, without the key. A "test connection" button makes one
+minimal call and shows the answer's status, never its content. A call counter per task is shown,
+and an optional monthly cap on calls refuses further calls once reached. The screen says that
+"OpenAI-compatible" differs between providers (structured output, JSON mode), so a change of
+provider or model is followed by `pnpm eval` before use; the environment variables stay the
+fallback when no setting is saved.
+
+**Done when**: a saved provider is used by the next model call (test with a local stub server);
+the key never appears in any response to the browser, in a log or in the audit trail (test); an
+account that is not a deployment administrator can neither read nor change the settings
+(database test); the cap refuses the call after the limit (test); every string is in both
+catalogs.
 
 ### R5 — Measurement M0 on a real closed project (new)
 
