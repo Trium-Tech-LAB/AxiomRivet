@@ -134,6 +134,9 @@ if [ ! -f "$ETC/app.env" ]; then
 		"$APP/deploy/app.env.example" >"$ETC/app.env"
 	unset anon service
 fi
+# The settings screen encrypts the provider's API key with it (docs/DEPLOY.md).
+grep -q '^LLM_SETTINGS_KEY=' "$ETC/app.env" ||
+	echo "LLM_SETTINGS_KEY=$(openssl rand -base64 32)" >>"$ETC/app.env"
 chmod 600 "$ETC/app.env"
 umask 022
 
