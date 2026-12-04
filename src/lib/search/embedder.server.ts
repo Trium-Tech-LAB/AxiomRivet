@@ -76,26 +76,37 @@ let loading: Promise<Embedder> | undefined;
 export function localEmbedder(): Promise<Embedder> {
   loading ??= (async () => {
     const digest = await verifyModelFiles();
-    const { env, pipeline } = await import("@huggingface/transformers");
-    env.allowRemoteModels = false;
-    env.allowLocalModels = true;
-    env.localModelPath = `${modelRoot()}/`;
-    const extractor = (await pipeline("feature-extraction", MODEL_ID, {
-      dtype: "fp32",
-      device: "cpu",
-      local_files_only: true,
-    })) as unknown as Extractor;
+    let extractor: Extractor;
+    try {
+      const { env, pipeline } = await import("@huggingface/transformers");
+      env.allowRemoteModels = false;
+      env.allowLocalModels = true;
+      env.localModelPath = `${modelRoot()}/`;
+      extractor = (await pipeline("feature-extraction", MODEL_ID, {
+        dtype: "fp32",
+        device: "cpu",
+        local_files_only: true,
+      })) as unknown as Extractor;
+    } catch (error) {
+      // A runtime that cannot load (ONNX Runtime, a missing native library) is the model being
+      // unavailable: the search falls back to full text rather than stopping a run.
+      throw new ModelUnavailableError(`model runtime failed to load: ${(error as Error).message}`);
+    }
     return {
       id: `${MODEL_ID}@${digest.slice(0, 12)}`,
       dimension: MODEL_DIMENSION,
       async embed(texts, kind) {
         if (texts.length === 0) return [];
         const prefix = kind === "query" ? QUERY_PREFIX : PASSAGE_PREFIX;
-        const output = await extractor(
-          texts.map((t) => prefix + t),
-          { pooling: "mean", normalize: true },
-        );
-        return output.tolist();
+        try {
+          const output = await extractor(
+            texts.map((t) => prefix + t),
+            { pooling: "mean", normalize: true },
+          );
+          return output.tolist();
+        } catch (error) {
+          throw new ModelUnavailableError(`embedding failed: ${(error as Error).message}`);
+        }
       },
       async tokenCounts(texts, kind) {
         const prefix = kind === "query" ? QUERY_PREFIX : PASSAGE_PREFIX;
