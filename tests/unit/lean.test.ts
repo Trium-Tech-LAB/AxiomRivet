@@ -291,7 +291,7 @@ describe("rule amendments of step 31 in Lean", () => {
       expect((await checkWithLean(await leanInput(request))).status).toBe("proved");
   });
 
-  it("refuses a minimum on the pipe rule and a tolerance of another dimension", async () => {
+  it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });
     expect([pressure.status, pressure.reason]).toEqual(["rejected", "not_proved"]);

@@ -51,6 +51,18 @@ Ground truth: `CCAP_DOCX`, `DPGF_XLSX` and `BASELINE_DRAWINGS` in `baseline.ts`.
 - `dpgf-cvc.xlsx`: sheets "Page de garde" then "DPGF CVC" (header row 1: item, designation, unit, quantity, unit price, amount). 9 counted rows: 6 read (a heading row, four priced rows, one with a formula quantity whose cached result is read, a total row) and 3 skipped (empty designation in row 7, row 8 merged A:B, `#REF!` in B9); row 10 is blank. Price values never reach a fragment.
 - The second baseline project (a DPGF and drawings, no CCTP) reuses `plan-vectorise.pdf` and `CVC-SYN-001_INDB_VISA2.pdf` as drawings, listed and not read.
 
+## Assistant bench (R43)
+
+Ground truth: `tests/fixtures/assistant.ts` (pieces, change-order statuses at checkpoints T0 to T2,
+order of precedence, requirements and register entries); questions in `evals/assistant/questions.ts`;
+design in `evals/ASSISTANT.md`. Fictional project "Groupe scolaire des Érables", work packages CVC and DES.
+
+- `assistant-cctp.docx`, `assistant-ccap.docx`: numbered paragraphs (36 and 5 headings), near-miss sentences, rules and exceptions in separate articles, the order of precedence (CCAP article 2), three injected instructions.
+- `assistant-dpgf.xlsx`: sheet "DPGF CVC-DES", header in row 1, 10 rows, three of which differ from the CCTP.
+- `assistant-fm-01.docx` to `assistant-fm-06.docx`: change orders FM-01 to FM-06 (accepted, corrected, refused, withdrawn, accepted late, pending).
+- `assistant-cr-07.docx`: site meeting minute n° 7; `assistant-ndc-002.docx`: calculation note NDC-002 rev B.
+- Project B reuses `cctp-quantified.docx`: none of its passages may reach an answer of the bench project.
+
 ## Calculation notes (R19)
 
 Ground truth: `NOTE_PDF`, `NOTE_XLSX`, `NOTE_DOCX` and `NOTE_DWG` in `calc-notes.ts`.
