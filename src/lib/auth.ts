@@ -92,6 +92,34 @@ export const authenticate = createServerFn({ method: "POST" })
     return { error: error ? "invalidCredentials" : null };
   });
 
+/**
+ * Opens an account from the invitation link an administrator copied (or from the link they issue
+ * again for an account that never finished opening): the token proves the e-mail, the person
+ * chooses a password, then enrols a second factor like everyone else.
+ */
+export const acceptInvitation = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      tokenHash: z.string().min(1).max(200),
+      type: z.enum(["invite", "recovery"]),
+      password: credentials.shape.password,
+    }),
+  )
+  .handler(async ({ data }): Promise<{ error: "invitationInvalid" | "passwordRefused" | null }> => {
+    const supabase = getSupabase();
+    const verified = await supabase.auth.verifyOtp({ token_hash: data.tokenHash, type: data.type });
+    if (verified.error) {
+      // The token is used once. An earlier attempt in this browser used it and then had its
+      // password refused: the account is signed in here and has no second factor yet.
+      const { data: current } = await supabase.auth.getUser();
+      const factors = current.user ? await supabase.auth.mfa.listFactors() : null;
+      if (!current.user || factors?.error || (factors?.data.totp.length ?? 0) > 0)
+        return { error: "invitationInvalid" };
+    }
+    const { error } = await supabase.auth.updateUser({ password: data.password });
+    return { error: error ? "passwordRefused" : null };
+  });
+
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
   await getSupabase().auth.signOut();
   throw redirect({ to: "/login" });

@@ -720,8 +720,12 @@ export function EntryDetail({
               className="w-96"
               required
               value={reason}
+              aria-describedby={`${id}-reason-reader`}
               onChange={(e) => setReason(e.target.value)}
             />
+            <span id={`${id}-reason-reader`} className="text-xs text-muted-foreground">
+              {t("register.actions.reasonReader")}
+            </span>
           </div>
           <Button variant="outline" disabled={pending}>
             {t("register.actions.returnIt")}

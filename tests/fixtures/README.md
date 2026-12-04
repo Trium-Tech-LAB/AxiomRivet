@@ -62,3 +62,10 @@ design in `evals/ASSISTANT.md`. Fictional project "Groupe scolaire des Érables"
 - `assistant-fm-01.docx` to `assistant-fm-06.docx`: change orders FM-01 to FM-06 (accepted, corrected, refused, withdrawn, accepted late, pending).
 - `assistant-cr-07.docx`: site meeting minute n° 7; `assistant-ndc-002.docx`: calculation note NDC-002 rev B.
 - Project B reuses `cctp-quantified.docx`: none of its passages may reach an answer of the bench project.
+
+## Pieces in English (R16)
+
+Ground truth: `DATASHEET_PDF` and `TECHNICAL_NOTE_DOCX` in `english.ts`. An invented manufacturer and building.
+
+- `datasheet-ahu-en.pdf`: one page, a datasheet of an air handling unit in English, numbered sections 1 to 3 (description, performance, filtration).
+- `technical-note-smoke-en.docx`: a technical note in English, numbered paragraphs 1 to 3 on car park smoke extraction.

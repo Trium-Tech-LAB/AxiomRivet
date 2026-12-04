@@ -35,7 +35,7 @@ export const listSpecifications = createServerFn({ method: "GET" })
     const result = await supabase
       .from("document")
       .select(
-        "id, file_name, imported_at, piece_kind, piece_kind_label, source_entry_count, skipped_entries, fragment(id, ordinal, section_path, article, page, sheet, row_number, text)",
+        "id, file_name, imported_at, piece_kind, piece_kind_label, language, source_entry_count, skipped_entries, fragment(id, ordinal, section_path, article, page, sheet, row_number, text)",
       )
       .eq("project_id", data.projectId)
       .eq("type", "specification")
