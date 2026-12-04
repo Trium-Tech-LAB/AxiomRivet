@@ -3,7 +3,6 @@
 // no tool, structured output validated by Zod. Model, effort and key come from the environment,
 // unless a deployment administrator saved a provider (src/lib/model-settings, R1a).
 
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -299,8 +298,6 @@ export class MeteredModel implements ModelClient {
  * LLM_PROVIDER=simulated gives the deterministic stand-in (demos, tests). Otherwise the key and
  * the model id are both required: the model never comes from code.
  */
-/** One session id per server process, sent to a gateway that asks for one (OpenCode Go). */
-const GATEWAY_SESSION = randomUUID();
 
 /** Appended to the system prompt: this API has no schema-constrained output, only a JSON mode. */
 export const schemaInstruction = (schema: z.ZodType) =>
@@ -355,7 +352,6 @@ export class OpenAiCompatibleModel implements ModelClient {
             "content-type": "application/json",
             ...(this.apiKey && { authorization: `Bearer ${this.apiKey}` }),
             "user-agent": "axiomrivet/0.1",
-            "x-opencode-session": GATEWAY_SESSION,
           },
           body,
           // A prompt and its key go to the configured host only, never where a redirect points.
@@ -467,7 +463,7 @@ export function anthropicClientOptions(env: NodeJS.ProcessEnv): ClientOptions | 
       baseURL: env.LLM_BASE_URL,
       apiKey: null,
       authToken: env.LLM_API_KEY,
-      defaultHeaders: { "user-agent": "axiomrivet/0.1", "x-opencode-session": GATEWAY_SESSION },
+      defaultHeaders: { "user-agent": "axiomrivet/0.1" },
     };
   if (env.ANTHROPIC_API_KEY) return { ...common, apiKey: env.ANTHROPIC_API_KEY };
   return null;
