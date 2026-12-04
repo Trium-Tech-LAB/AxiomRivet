@@ -666,15 +666,22 @@ the search of R9 now and the assistant of R43 when it lands.
 ### R12 — The design office's own revisions, and remarks back to it (new)
 
 PLAN-v3 says what an external account reads, not what it writes. An account of an external
-party deposits the revisions of the register entries assigned to it (the producer role of
-step 24 of v2, within its scope), and nothing else. The contractor reviews those revisions as
-the client reviews the contractor's: remarks with threads, replies and review codes, reusing
-the remark chains of v1 in the other direction. **Done when** the journey deposit → remarks →
-reply → new revision passes, and the design office cannot deposit outside its entries (database
-test). The remarks of the project manager accepted at the sort of R10 (`rework`) are sent to the
-design office as one package on the entry, which opens its next index; the design office sees
-those remarks and their citations, never the `reply_only` ones nor our internal comments
-(database test).
+party holds no project role (R11, D3): it writes through R12's own functions, each of which checks
+that the account is an active member of the party the entry is assigned to and holds the entry's
+work package. The design office deposits the indices (a new index file) of its assigned entries,
+and nothing else; an administrator never deposits in its name, since a new link is refused to an
+account that wrote anything. The contractor reviews those indices as the client reviews the
+contractor's: our returns at verification and approval (R10) carry their reason and our remarks,
+the design office replies to each remark, and a new index closes the loop; our remarks raised
+again on a later return are proposed as threads with the remark chains of v1, in the other
+direction, for a person to confirm. Every return goes through one function, where R12b adds its
+cause. **Done when** the journey deposit → remarks → reply → new revision passes in both
+languages, and the design office cannot deposit outside its entries (database test). The design
+office sees the project manager's return on its deliverables (file and remarks), as R11 allows;
+the remarks accepted at the sort of R10 (`rework`) are sent to it as one package on the entry,
+which opens its next index (R12a's impacts join that package later). Our sort, our draft replies
+and our internal comments stay hidden from it (database test), and its screens never show the
+sort.
 
 Declared hours (maintainer, 2026-12-04): when the design office deposits an index, it states the
 hours spent on it, for the design office as a company, never per employee. The figure is its own
