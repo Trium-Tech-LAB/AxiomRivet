@@ -66,6 +66,11 @@ psql_admin() {
 	compose exec -T db psql -v ON_ERROR_STOP=1 -X -q -U supabase_admin -d postgres "$@"
 }
 
+# The commit of the checkout; a copy unpacked from `git archive` (no .git) has it in REVISION.
+app_version() {
+	git -c safe.directory="$APP" -C "$APP" rev-parse HEAD 2>/dev/null || cat "$APP/REVISION"
+}
+
 wait_healthy() {
 	local tries=0
 	until [ "$(compose ps --format '{{.Health}}' db auth storage | grep -cx healthy)" = 3 ]; do
@@ -159,7 +164,7 @@ cmd_backup() {
 		--exclude-table-data=auth.schema_migrations --exclude-table-data=storage.migrations \
 		>"$dir.partial/db.dump"
 	tar -C "$AXR_DATA" -czf "$dir.partial/storage.tar.gz" storage
-	git -c safe.directory="$APP" -C "$APP" rev-parse HEAD >"$dir.partial/version"
+	app_version >"$dir.partial/version"
 	(cd "$dir.partial" && sha256sum db.dump storage.tar.gz version >SHA256SUMS)
 	mv "$dir.partial" "$dir"
 	# Retention: only directories this command named (a UTC timestamp), older than the limit.
@@ -174,7 +179,7 @@ cmd_restore() {
 		echo "axr: $dir does not match its SHA256SUMS" >&2
 		exit 1
 	}
-	if [ "$(git -c safe.directory="$APP" -C "$APP" rev-parse HEAD)" != "$(cat "$dir/version")" ]; then
+	if [ "$(app_version)" != "$(cat "$dir/version")" ]; then
 		echo "axr: the backup was taken at $(cat "$dir/version"); check out that version, restore, then upgrade" >&2
 		exit 1
 	fi
