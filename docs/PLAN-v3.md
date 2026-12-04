@@ -29,9 +29,10 @@ alerts, interfaces between work packages).
   for every decision, and store the effective date as a plain attribute of the change order; "the
   baseline in force at a date" is a filter on that attribute, not a second time axis on every
   table. This is a narrow exception to the exclusion and needs the maintainer's yes.
-- **D2 — Viewpoint.** One contractor following its own work packages and their interfaces with
-  the others, or the project manager coordinating every work package. The data model below fits
-  both; the defaults, the screens and the measurement do not.
+- **D2 — Viewpoint. Decided (maintainer, 2026-12-04): both, in this order.** Steps 40 to 46
+  serve one contractor following its own work packages and their interfaces with the others.
+  The coordination view of every work package (project manager, works coordinator) comes after,
+  as step 47, on the same data model.
 - **D3 — Amounts.** The PRD says the tool estimates no cost. Proposal: a change order carries no
   amount in v3. Storing an amount as written, without computing anything, is possible if the
   maintainer wants it.
@@ -50,9 +51,10 @@ alerts, interfaces between work packages).
 | 41 | Contract baseline import and wording | Opus, `implementer` for fixtures and the DPGF parser | 40 |
 | 42 | Change orders | Opus, then `expert` review | 41, D1, D3 |
 | 43 | Remark follow-up: assignee, due date, status | Opus, `implementer` for E2E | 40, D4, D5 |
-| 44 | Interface register | Opus, then `expert` review | 41, D2 |
+| 44 | Interface register | Opus, then `expert` review | 41 |
 | 45 | Steering view per work package and alerts | Opus, `implementer` | 42, 43, 44, D6 |
 | 46 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 45 |
+| 47 | Coordination view of every work package | Opus, then `expert` review | 46 |
 
 Steps 29 and 30 of v2 (shared server, second factor) are independent; steering is most useful
 once several people share a deployment, so they should land first. Step 31 of v2 is independent.
@@ -193,8 +195,26 @@ kind, of remarks whose citation is not in a CCTP, of interface items proposed. C
 **Done when**: the scenario passes; `pnpm check`, `pnpm test` and `pnpm e2e` pass; the
 measurement document lists its own limits.
 
+## 47 — Coordination view of every work package · Opus, `expert` review
+
+```text
+Second viewpoint (decision D2): the person coordinating every work package of a project. Same
+tables as steps 40 to 46, no second model. The steering view and the alerts of step 45 list every
+work package side by side; the interface register of step 44 becomes the full matrix, each cell
+counting the items between two work packages and opening its list. Import of the pieces of every
+work package, each with its work package. Who may read and act on which work package is a
+project-membership question: decide it with the `expert` subagent before writing any policy
+(per-work-package membership on top of the roles of step 24 of v2, deny by default), and say
+what one contractor's account must never see of another's.
+```
+
+**Done when**: on fixtures of three work packages, the coordinator sees every count and every
+interface cell, each equal to the list it opens (test); an account limited to one work package
+reads nothing of the others (database test); the steps 40 to 46 scenario still passes; the
+review is handled.
+
 ## Human inputs owed for v3
 
-- Decisions D1 to D6.
+- Decisions D1 and D3 to D6 (D2 is decided).
 - A real project's change orders and interface practice, described by a practitioner, to check
   the statuses and fields above before step 42 is built.

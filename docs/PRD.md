@@ -270,6 +270,6 @@ it.
 
 v3 adds the person who follows the works (project manager, works supervisor) and management
 reading indicators, on the roles of step 24 of v2. Open questions for the maintainer, in
-[PLAN-v3.md](PLAN-v3.md): whose side the steering serves (one contractor's work packages, or the
-project manager coordinating all of them), whether change orders carry amounts, where deadlines
-come from, which indicators come first.
+[PLAN-v3.md](PLAN-v3.md): whether change orders carry amounts, where deadlines come from, which
+indicators come first. Decided on 2026-12-04: steering serves one contractor's work packages
+first, then a coordination view of every work package on the same data model.
