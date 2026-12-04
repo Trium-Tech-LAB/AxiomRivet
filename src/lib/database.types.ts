@@ -57,6 +57,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"baseline_entry": {
+                  Row: {
+                    "document_id": string,"effective_on": string | null,"id": string,"in_baseline": boolean,"origin": Database["public"]['Enums']["baseline_origin"],"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"reason": string | null,"recorded_at": string,"recorded_by": string | null,"seq": number,"supersedes_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "document_id": string,"effective_on"?: string | null,"id"?: string,"in_baseline": boolean,"origin"?: Database["public"]['Enums']["baseline_origin"],"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"reason"?: string | null,"recorded_at"?: string,"recorded_by"?: string | null,"seq"?: never,"supersedes_id"?: string | null
+                  }
+                  Update: {
+                    "document_id"?: string,"effective_on"?: string | null,"id"?: string,"in_baseline"?: boolean,"origin"?: Database["public"]['Enums']["baseline_origin"],"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"reason"?: string | null,"recorded_at"?: string,"recorded_by"?: string | null,"seq"?: never,"supersedes_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "baseline_entry_document_id_project_id_phase_fkey"
+      columns: ["document_id","project_id","phase"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id","phase"]
+    },{
+      foreignKeyName: "baseline_entry_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "baseline_entry_supersedes_id_document_id_fkey"
+      columns: ["supersedes_id","document_id"]
+isOneToOne: false
+      referencedRelation: "baseline_entry"
+      referencedColumns: ["id","document_id"]
+    }
+                  ]
                 },"bug_report": {
                   Row: {
                     "action": string | null,"app_version": string,"author_id": string,"comment": string,"created_at": string,"id": string,"project_id": string | null,"screen": string,"seq": number
@@ -255,14 +287,14 @@ isOneToOne: false
                   ]
                 },"comment": {
                   Row: {
-                    "anchor": NonNullable<Json>,"author": string | null,"bcf_status": string | null,"bcf_type": string | null,"created_at": string,"document_id": string,"element_ids": (string)[] | null,"id": string,"item_mark": string | null,"model_file": string | null,"ordinal": number,"original_text": string,"parent_id": string | null,"project_id": string,"reviewed_document": string | null,"snapshot_path": string | null
+                    "anchor": NonNullable<Json>,"author": string | null,"bcf_status": string | null,"bcf_type": string | null,"created_at": string,"document_id": string,"element_ids": (string)[] | null,"id": string,"item_mark": string | null,"model_file": string | null,"ordinal": number,"original_text": string,"parent_id": string | null,"project_id": string,"reviewed_document": string | null,"snapshot_path": string | null,"work_package_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "anchor": NonNullable<Json>,"author"?: string | null,"bcf_status"?: string | null,"bcf_type"?: string | null,"created_at"?: string,"document_id": string,"element_ids"?: (string)[] | null,"id"?: string,"item_mark"?: string | null,"model_file"?: string | null,"ordinal": number,"original_text": string,"parent_id"?: string | null,"project_id": string,"reviewed_document"?: string | null,"snapshot_path"?: string | null
+                    "anchor": NonNullable<Json>,"author"?: string | null,"bcf_status"?: string | null,"bcf_type"?: string | null,"created_at"?: string,"document_id": string,"element_ids"?: (string)[] | null,"id"?: string,"item_mark"?: string | null,"model_file"?: string | null,"ordinal": number,"original_text": string,"parent_id"?: string | null,"project_id": string,"reviewed_document"?: string | null,"snapshot_path"?: string | null,"work_package_id"?: string | null
                   }
                   Update: {
-                    "anchor"?: NonNullable<Json>,"author"?: string | null,"bcf_status"?: string | null,"bcf_type"?: string | null,"created_at"?: string,"document_id"?: string,"element_ids"?: (string)[] | null,"id"?: string,"item_mark"?: string | null,"model_file"?: string | null,"ordinal"?: number,"original_text"?: string,"parent_id"?: string | null,"project_id"?: string,"reviewed_document"?: string | null,"snapshot_path"?: string | null
+                    "anchor"?: NonNullable<Json>,"author"?: string | null,"bcf_status"?: string | null,"bcf_type"?: string | null,"created_at"?: string,"document_id"?: string,"element_ids"?: (string)[] | null,"id"?: string,"item_mark"?: string | null,"model_file"?: string | null,"ordinal"?: number,"original_text"?: string,"parent_id"?: string | null,"project_id"?: string,"reviewed_document"?: string | null,"snapshot_path"?: string | null,"work_package_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -276,6 +308,12 @@ isOneToOne: false
       columns: ["parent_id","project_id"]
 isOneToOne: false
       referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "comment_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
       referencedColumns: ["id","project_id"]
     }
                   ]
@@ -307,14 +345,14 @@ isOneToOne: false
                   ]
                 },"deliverable": {
                   Row: {
-                    "created_at": string,"created_by": string,"id": string,"project_id": string,"title": string
+                    "created_at": string,"created_by": string,"id": string,"project_id": string,"title": string,"work_package_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id": string,"title": string
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id": string,"title": string,"work_package_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id"?: string,"title"?: string
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id"?: string,"title"?: string,"work_package_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -323,6 +361,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "project"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "deliverable_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"deployment_admin_grant": {
@@ -391,14 +435,14 @@ isOneToOne: false
                   ]
                 },"document": {
                   Row: {
-                    "file_name": string,"id": string,"imported_at": string,"project_id": string,"sha256": string,"skipped_entries": NonNullable<Json>,"source_entry_count": number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
+                    "file_name": string,"id": string,"imported_at": string,"phase": Database["public"]['Enums']["fragment_phase"],"piece_kind": Database["public"]['Enums']["piece_kind"] | null,"piece_kind_label": string | null,"project_id": string,"sha256": string,"skipped_entries": NonNullable<Json>,"source_entry_count": number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "file_name": string,"id"?: string,"imported_at"?: string,"project_id": string,"sha256": string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
+                    "file_name": string,"id"?: string,"imported_at"?: string,"phase"?: Database["public"]['Enums']["fragment_phase"],"piece_kind"?: Database["public"]['Enums']["piece_kind"] | null,"piece_kind_label"?: string | null,"project_id": string,"sha256": string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path": string,"type": Database["public"]['Enums']["document_type"]
                   }
                   Update: {
-                    "file_name"?: string,"id"?: string,"imported_at"?: string,"project_id"?: string,"sha256"?: string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path"?: string,"type"?: Database["public"]['Enums']["document_type"]
+                    "file_name"?: string,"id"?: string,"imported_at"?: string,"phase"?: Database["public"]['Enums']["fragment_phase"],"piece_kind"?: Database["public"]['Enums']["piece_kind"] | null,"piece_kind_label"?: string | null,"project_id"?: string,"sha256"?: string,"skipped_entries"?: NonNullable<Json>,"source_entry_count"?: number | null,"storage_path"?: string,"type"?: Database["public"]['Enums']["document_type"]
                   }
                   Relationships: [
                     {
@@ -407,6 +451,38 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "project"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"document_work_package": {
+                  Row: {
+                    "created_at": string,"created_by": string,"document_id": string,"id": string,"project_id": string,"work_package_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string,"document_id": string,"id"?: string,"project_id": string,"work_package_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"document_id"?: string,"id"?: string,"project_id"?: string,"work_package_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_work_package_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "document_work_package_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_work_package_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"feedback": {
@@ -469,22 +545,22 @@ isOneToOne: false
                   ]
                 },"fragment": {
                   Row: {
-                    "article": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"project_id": string,"search": unknown,"section_path": (string)[],"text": string
+                    "article": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"search": unknown,"section_path": (string)[],"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "article"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"project_id": string,"search"?: never,"section_path"?: (string)[],"text": string
+                    "article"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"search"?: never,"section_path"?: (string)[],"text": string
                   }
                   Update: {
-                    "article"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"project_id"?: string,"search"?: never,"section_path"?: (string)[],"text"?: string
+                    "article"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"search"?: never,"section_path"?: (string)[],"text"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "fragment_document_id_project_id_fkey"
-      columns: ["document_id","project_id"]
+      foreignKeyName: "fragment_document_id_project_id_phase_fkey"
+      columns: ["document_id","project_id","phase"]
 isOneToOne: false
       referencedRelation: "document"
-      referencedColumns: ["id","project_id"]
+      referencedColumns: ["id","project_id","phase"]
     }
                   ]
                 },"model_call": {
@@ -532,6 +608,64 @@ isOneToOne: false
       columns: ["settings_id"]
 isOneToOne: true
       referencedRelation: "model_settings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"precedence_order": {
+                  Row: {
+                    "citation_fragment_id": string | null,"citation_passage": string | null,"id": string,"note": string | null,"project_id": string,"recorded_at": string,"recorded_by": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "citation_fragment_id"?: string | null,"citation_passage"?: string | null,"id"?: string,"note"?: string | null,"project_id": string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
+                  }
+                  Update: {
+                    "citation_fragment_id"?: string | null,"citation_passage"?: string | null,"id"?: string,"note"?: string | null,"project_id"?: string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "precedence_order_citation_fragment_id_project_id_fkey"
+      columns: ["citation_fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_order_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"precedence_rank": {
+                  Row: {
+                    "document_id": string | null,"order_id": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"project_id": string,"rank": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "document_id"?: string | null,"order_id": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"project_id": string,"rank": number
+                  }
+                  Update: {
+                    "document_id"?: string | null,"order_id"?: string,"piece_kind"?: Database["public"]['Enums']["piece_kind"],"project_id"?: string,"rank"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "precedence_rank_document_id_project_id_piece_kind_fkey"
+      columns: ["document_id","project_id","piece_kind"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id","piece_kind"]
+    },{
+      foreignKeyName: "precedence_rank_order_id_project_id_fkey"
+      columns: ["order_id","project_id"]
+isOneToOne: false
+      referencedRelation: "precedence_order"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_rank_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
       referencedColumns: ["id"]
     }
                   ]
@@ -629,14 +763,14 @@ isOneToOne: false
                   ]
                 },"requirement": {
                   Row: {
-                    "created_at": string,"created_by": string,"fragment_id": string,"id": string,"project_id": string
+                    "created_at": string,"created_by": string,"fragment_id": string,"id": string,"project_id": string,"work_package_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"fragment_id": string,"id"?: string,"project_id": string
+                    "created_at"?: string,"created_by"?: string,"fragment_id": string,"id"?: string,"project_id": string,"work_package_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"fragment_id"?: string,"id"?: string,"project_id"?: string
+                    "created_at"?: string,"created_by"?: string,"fragment_id"?: string,"id"?: string,"project_id"?: string,"work_package_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -651,6 +785,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "project"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "requirement_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"requirement_scan": {
@@ -945,14 +1085,14 @@ isOneToOne: false
                   ]
                 },"submission": {
                   Row: {
-                    "created_at": string,"document_code": string,"id": string,"project_id": string,"revision": string
+                    "created_at": string,"document_code": string,"id": string,"project_id": string,"revision": string,"work_package_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"document_code": string,"id"?: string,"project_id": string,"revision": string
+                    "created_at"?: string,"document_code": string,"id"?: string,"project_id": string,"revision": string,"work_package_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"document_code"?: string,"id"?: string,"project_id"?: string,"revision"?: string
+                    "created_at"?: string,"document_code"?: string,"id"?: string,"project_id"?: string,"revision"?: string,"work_package_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -961,6 +1101,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "project"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "submission_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"thread_link": {
@@ -1048,6 +1194,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"work_package": {
+                  Row: {
+                    "code": string,"created_at": string,"created_by": string,"id": string,"name": string,"project_id": string,"trade": Database["public"]['Enums']["trade"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"created_by"?: string,"id"?: string,"name": string,"project_id": string,"trade": Database["public"]['Enums']["trade"]
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"project_id"?: string,"trade"?: Database["public"]['Enums']["trade"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_package_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
@@ -1383,6 +1549,11 @@ isOneToOne: false
               "result_id": string,"result_kind": Database["public"]['Enums']["result_kind"],"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
             }[]
                            },
+"baseline_in_force":
+{ Args: { "p_effective_on"?: string,"p_project_id": string,"p_recorded_at"?: string }; Returns: {
+              "document_id": string,"effective_on": string,"entry_id": string,"piece_kind": Database["public"]['Enums']["piece_kind"]
+            }[]
+                           },
 "blocking_results":
 { Args: { "p_revision_id": string }; Returns: string[]
                            },
@@ -1410,6 +1581,9 @@ isOneToOne: false
                            },
 "create_sampled_audit":
 { Args: { "p_period_end"?: string,"p_period_start"?: string,"p_project_id": string,"p_seed"?: number,"p_sizes"?: Json }; Returns: string
+                           },
+"create_work_package":
+{ Args: { "p_code": string,"p_name": string,"p_project_id": string,"p_trade": Database["public"]['Enums']["trade"] }; Returns: string
                            },
 "current_model_provider":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1480,7 +1654,7 @@ isOneToOne: false
 { Args: { "p_comments": Json,"p_document_code": string,"p_file_name": string,"p_project_id": string,"p_returned_on"?: string,"p_review_code"?: string,"p_revision": string,"p_sha256": string,"p_skipped_entries": Json,"p_source_entry_count": number,"p_storage_path": string }; Returns: string
                            },
 "import_specification":
-{ Args: { "p_file_name": string,"p_fragments": Json,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
+{ Args: { "p_file_name": string,"p_fragments": Json,"p_piece_kind"?: Database["public"]['Enums']["piece_kind"],"p_piece_kind_label"?: string,"p_project_id": string,"p_sha256": string,"p_storage_path": string }; Returns: string
                            },
 "is_deployment_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1490,6 +1664,9 @@ isOneToOne: false
                            },
 "is_written_value":
 { Args: { "p_text": string }; Returns: boolean
+                           },
+"link_document_work_package":
+{ Args: { "p_document_id": string,"p_work_package_id": string }; Returns: undefined
                            },
 "mark_fragment_examined":
 { Args: { "p_fragment_id": string,"p_model": string,"p_outcome": string,"p_prompt_version": string }; Returns: undefined
@@ -1529,14 +1706,23 @@ isOneToOne: false
 "record_assessment":
 { Args: { "p_citations"?: Json,"p_comment_id": string,"p_contract_status": Database["public"]['Enums']["contract_status"],"p_duration_ms"?: number,"p_input_tokens"?: number,"p_missing_information"?: string,"p_model"?: string,"p_origin": Database["public"]['Enums']["assessment_origin"],"p_output_tokens"?: number,"p_prompt_version"?: string,"p_proposed_reply": string,"p_revises_id"?: string,"p_run_id"?: string,"p_status": Database["public"]['Enums']["assessment_status"],"p_technical_merit": Database["public"]['Enums']["technical_merit"],"p_undetermined_reason"?: string }; Returns: string
                            },
+"record_baseline_entry":
+{ Args: { "p_document_id": string,"p_effective_on": string,"p_in_baseline": boolean,"p_reason"?: string }; Returns: string
+                           },
 "record_check_result":
 { Args: { "p_actor_id": string,"p_assurance": Database["public"]['Enums']["assurance_level"],"p_certificate": Json,"p_check_id": string,"p_engine_output": Json,"p_proof": Json,"p_reason": string,"p_rule_version": number,"p_snapshot_digest": string,"p_state": Database["public"]['Enums']["check_state"],"p_unit": string,"p_value_decimal": string,"p_value_den": string,"p_value_num": string }; Returns: string
                            },
 "record_model_call":
 { Args: { "p_model": string,"p_task": Database["public"]['Enums']["model_task"] }; Returns: undefined
                            },
+"record_precedence_order":
+{ Args: { "p_citation_fragment_id"?: string,"p_citation_passage"?: string,"p_note"?: string,"p_project_id": string,"p_ranks": Json }; Returns: string
+                           },
 "record_sampled_audit_verdict":
 { Args: { "p_item_id": string,"p_verdict": Database["public"]['Enums']["audit_verdict"] }; Returns: string
+                           },
+"rename_work_package":
+{ Args: { "p_name": string,"p_work_package_id": string }; Returns: undefined
                            },
 "report_bug":
 { Args: { "p_action": string,"p_app_version": string,"p_comment": string,"p_project_id": string,"p_screen": string }; Returns: string
@@ -1604,6 +1790,9 @@ isOneToOne: false
 "send_feedback":
 { Args: { "p_category": Database["public"]['Enums']["feedback_category"],"p_comment"?: string,"p_subject_id": string,"p_subject_kind": Database["public"]['Enums']["result_kind"] }; Returns: string
                            },
+"set_work_package":
+{ Args: { "p_row_id": string,"p_table": string,"p_work_package_id": string }; Returns: undefined
+                           },
 "snapshot_digest":
 { Args: { "p_snapshot": Json }; Returns: string
                            },
@@ -1627,7 +1816,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","audit_stratum": "finding"|"no_gap"|"not_found"|"other","audit_verdict": "agreed"|"wrong"|"missed","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","feedback_category": "wrong"|"missed"|"unclear","grant_action": "grant"|"revoke","link_decision": "confirmed"|"rejected","model_task": "default"|"assistant"|"datasheet_comparison","ocr_zone_origin": "callout"|"rectangle","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power"|"sound_level","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","result_kind": "check_result"|"assessment"|"requirement_version","subject_kind": "rule"|"feature","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","triage_decision": "confirmed"|"rejected"|"duplicate","validation_status": "not_validated"|"validated"|"withdrawn","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned"
+            "assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","audit_stratum": "finding"|"no_gap"|"not_found"|"other","audit_verdict": "agreed"|"wrong"|"missed","baseline_origin": "human"|"migration","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet","feedback_category": "wrong"|"missed"|"unclear","fragment_phase": "contract"|"change_order"|"execution"|"review"|"site_meeting","grant_action": "grant"|"revoke","link_decision": "confirmed"|"rejected","model_task": "default"|"assistant"|"datasheet_comparison","ocr_zone_origin": "callout"|"rectangle","piece_kind": "cctp"|"ccap"|"dpgf"|"drawing"|"schedule"|"technical_note"|"meeting_minutes"|"change_order"|"document_list"|"other","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power"|"sound_level","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","result_kind": "check_result"|"assessment"|"requirement_version","subject_kind": "rule"|"feature","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","trade": "hvac"|"smoke_control"|"electrical_power"|"low_current"|"sprinkler"|"piping"|"other","triage_decision": "confirmed"|"rejected"|"duplicate","validation_status": "not_validated"|"validated"|"withdrawn","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned"
           }
           CompositeTypes: {
             "dashboard_item": {
@@ -1745,7 +1934,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"assurance_level": ["calculation", "formal_proof"],"audit_stratum": ["finding", "no_gap", "not_found", "other"],"audit_verdict": ["agreed", "wrong", "missed"],"check_rule": ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold"],"check_state": ["satisfied", "violated", "not_verifiable", "not_checked", "not_applicable"],"comparator": ["le", "lt", "ge", "gt"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"feedback_category": ["wrong", "missed", "unclear"],"grant_action": ["grant", "revoke"],"link_decision": ["confirmed", "rejected"],"model_task": ["default", "assistant", "datasheet_comparison"],"ocr_zone_origin": ["callout", "rectangle"],"project_role": ["change_manager", "producer", "checker", "approver", "compliance_officer", "management", "administrator"],"quantity_kind": ["length", "area", "volume_flow", "velocity", "pressure", "power", "sound_level"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"requirement_status": ["proposed", "validated", "rejected"],"result_kind": ["check_result", "assessment", "requirement_version"],"subject_kind": ["rule", "feature"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"],"triage_decision": ["confirmed", "rejected", "duplicate"],"validation_status": ["not_validated", "validated", "withdrawn"],"value_source": ["passage", "drawing_zone", "manual"],"workflow_stage": ["checking", "approval", "approved", "returned"]
+            "assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"assurance_level": ["calculation", "formal_proof"],"audit_stratum": ["finding", "no_gap", "not_found", "other"],"audit_verdict": ["agreed", "wrong", "missed"],"baseline_origin": ["human", "migration"],"check_rule": ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold"],"check_state": ["satisfied", "violated", "not_verifiable", "not_checked", "not_applicable"],"comparator": ["le", "lt", "ge", "gt"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet"],"feedback_category": ["wrong", "missed", "unclear"],"fragment_phase": ["contract", "change_order", "execution", "review", "site_meeting"],"grant_action": ["grant", "revoke"],"link_decision": ["confirmed", "rejected"],"model_task": ["default", "assistant", "datasheet_comparison"],"ocr_zone_origin": ["callout", "rectangle"],"piece_kind": ["cctp", "ccap", "dpgf", "drawing", "schedule", "technical_note", "meeting_minutes", "change_order", "document_list", "other"],"project_role": ["change_manager", "producer", "checker", "approver", "compliance_officer", "management", "administrator"],"quantity_kind": ["length", "area", "volume_flow", "velocity", "pressure", "power", "sound_level"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"requirement_status": ["proposed", "validated", "rejected"],"result_kind": ["check_result", "assessment", "requirement_version"],"subject_kind": ["rule", "feature"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"],"trade": ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler", "piping", "other"],"triage_decision": ["confirmed", "rejected", "duplicate"],"validation_status": ["not_validated", "validated", "withdrawn"],"value_source": ["passage", "drawing_zone", "manual"],"workflow_stage": ["checking", "approval", "approved", "returned"]
           }
         }
 } as const
