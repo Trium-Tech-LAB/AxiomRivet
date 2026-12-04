@@ -114,15 +114,13 @@ describe("the design office's deposits", () => {
     expect((await event(t.do1.db, t.entry, "drafted", { index: "A" })).error?.code).toBe(
       PERMISSION_DENIED,
     );
-    const direct = await t.do1.db
-      .from("register_index_event")
-      .insert({
-        project_id: t.projectId,
-        entry_id: t.entry,
-        index_label: "A",
-        kind: "drafted",
-        author_id: t.do1.userId,
-      });
+    const direct = await t.do1.db.from("register_index_event").insert({
+      project_id: t.projectId,
+      entry_id: t.entry,
+      index_label: "A",
+      kind: "drafted",
+      author_id: t.do1.userId,
+    });
     expect(direct.error?.code).toBe(PERMISSION_DENIED);
     expect(await ids(t.owner.db, "index_file")).toEqual([]);
 
