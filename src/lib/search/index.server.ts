@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONTRACT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { type Embedder, localEmbedder } from "./embedder.server";
 import { type Point, Qdrant } from "./qdrant.server";
@@ -108,6 +109,7 @@ export async function rebuildIndex(
     const page = await db
       .from("fragment")
       .select("id, project_id, text")
+      .in("phase", CONTRACT_PHASES)
       .order("id")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);

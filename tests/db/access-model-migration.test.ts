@@ -14,6 +14,12 @@ import { DB_URL, ownerSql } from "./helpers";
 
 const dir = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 const FIRST = "20261207200000";
+// The last migration of R11: later steps (R15's review fragments) change what accounts read on
+// purpose, so they are applied after the comparison, before the catalog guards.
+const LAST = "20261207299999";
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort();
 const name = `axr_r11_${randomUUID().slice(0, 8)}`;
 const url = DB_URL.replace(/\/[^/?]*(\?.*)?$/, `/${name}`);
 
@@ -145,9 +151,6 @@ let relations: string[];
 beforeAll(() => {
   ownerSql(`create database ${name}`);
   psql("-c", STUBS);
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith(".sql"))
-    .sort();
   apply(files.filter((f) => f < FIRST));
   const wp = (n: number, code: string) =>
     `select public.create_work_package('${PROJECT}', '${code}', 'Lot ${code}', 'hvac') as wp${n} \\gset`;
@@ -211,7 +214,7 @@ beforeAll(() => {
   before = Object.fromEntries(
     Object.entries(ACCOUNTS).map(([who, user]) => [who, snapshot(user, relations)]),
   );
-  apply(files.filter((f) => f >= FIRST));
+  apply(files.filter((f) => f >= FIRST && f < LAST));
 }, 300_000);
 
 afterAll(() => {
@@ -228,7 +231,7 @@ describe("the access-model migrations", () => {
     expect(before.outsider?.["public.document"]).toBe("0 d41d8cd98f00b204e9800998ecf8427e");
     for (const [who, user] of Object.entries(ACCOUNTS))
       expect({ who, read: snapshot(user, relations) }).toEqual({ who, read: before[who] });
-  });
+  }, 300_000);
 
   it("keep the meaning of granting and revoking a role (expert review, M1)", () => {
     expect(writesBefore[3]).toBe("0");
@@ -247,6 +250,8 @@ describe("the access-model migrations", () => {
 });
 
 describe("the catalog (design test 2)", () => {
+  beforeAll(() => apply(files.filter((f) => f >= LAST)), 300_000);
+
   it("starts every new predicate and helper with the second-factor check", () => {
     const late = sql(`select p.proname from pg_proc p join pg_namespace n
       on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef

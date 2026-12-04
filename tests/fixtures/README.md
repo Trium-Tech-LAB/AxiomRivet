@@ -66,3 +66,12 @@ Ground truth: `DATASHEET_PDF` and `TECHNICAL_NOTE_DOCX` in `english.ts`. An inve
 
 - `datasheet-ahu-en.pdf`: one page, a datasheet of an air handling unit in English, numbered sections 1 to 3 (description, performance, filtration).
 - `technical-note-smoke-en.docx`: a technical note in English, numbered paragraphs 1 to 3 on car park smoke extraction.
+
+## Sources by phase (R15)
+
+Ground truth in `phases.ts`; each new source holds the word `calorifugeage`.
+
+- `plan-execution-cvc.pdf`: an execution drawing, one A4 page with real text labels and three annotations: two FreeText notes read with the labels in their band, and a Square without text, counted and not read. The label "Local stockage hors lot" stands beside no annotation and is never read.
+- `mode-operatoire-cvc.docx`: a method statement, four paragraphs.
+- `cr-chantier-12.pdf`: site meeting minutes no. 12 (3 November 2026), one page of native text.
+- `cr-chantier-13.docx`: site meeting minutes no. 13, three paragraphs.
