@@ -705,6 +705,7 @@ export const fr: Messages = {
     save: "Enregistrer",
     common: "Tous",
     link: "Rattacher",
+    linkConfirm: "Confirmer le lien",
     errors: {
       forbidden: "Seul un administrateur ou un responsable des modifications peut changer ceci.",
       duplicate: "Ce code est déjà utilisé.",

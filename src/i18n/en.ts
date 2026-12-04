@@ -695,6 +695,7 @@ export const en = {
     save: "Save",
     common: "All",
     link: "Link",
+    linkConfirm: "Confirm link",
     errors: {
       forbidden: "Only an administrator or a change manager may change this.",
       duplicate: "This code is already used.",

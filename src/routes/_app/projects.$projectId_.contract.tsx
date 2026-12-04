@@ -214,6 +214,8 @@ function PieceRow({
   const link = useServerFn(linkWorkPackageFn);
   const setDate = useServerFn(setEffectiveDateFn);
   const [date, setDraft] = useState(piece.effectiveOn ?? "");
+  // A link is never removed (R11 scope), so choosing a package asks for a second click.
+  const [chosen, setChosen] = useState("");
   const run = async (result: Promise<Outcome>) => {
     const done = await result;
     onOutcome(done);
@@ -228,7 +230,7 @@ function PieceRow({
         {piece.kind === "other" ? piece.kindLabel : piece.kind && t(`pieceKinds.${piece.kind}`)}
       </td>
       <td className="py-2 pr-4">
-        {contract.canEdit ? (
+        {contract.canEdit && piece.effectiveOn ? (
           <form
             className="flex items-center gap-2"
             onSubmit={(event) => {
@@ -270,13 +272,8 @@ function PieceRow({
             <select
               aria-label={`${t("contract.link")} ${piece.fileName}`}
               className={select}
-              value=""
-              onChange={(event) =>
-                event.target.value &&
-                void run(
-                  link({ data: { documentId: piece.id, workPackageId: event.target.value } }),
-                )
-              }
+              value={chosen}
+              onChange={(event) => setChosen(event.target.value)}
             >
               <option value="">{t("contract.link")}</option>
               {unlinked.map((wp) => (
@@ -285,6 +282,18 @@ function PieceRow({
                 </option>
               ))}
             </select>
+          )}
+          {chosen && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setChosen("");
+                void run(link({ data: { documentId: piece.id, workPackageId: chosen } }));
+              }}
+            >
+              {t("contract.linkConfirm")}
+            </Button>
           )}
         </div>
       </td>
