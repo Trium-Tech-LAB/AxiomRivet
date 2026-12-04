@@ -21,15 +21,18 @@ What v2 is, and is not:
 | Report | v2 | Why |
 |---|---|---|
 | Rust back end (Axum, SQLx) | Rust rule engine only, a local command called by the server | The TypeScript and Supabase application works and is tested; rewriting it proves nothing |
-| Keycloak, RBAC and ABAC | Keycloak for identity and MFA only (step 29); roles and project membership stay enforced in the database | The database is the security boundary; ABAC is not built |
+| Keycloak, RBAC and ABAC | Supabase Auth with a TOTP second factor (step 30); Keycloak deferred; roles and project membership stay enforced in the database | The database is the security boundary; Supabase Auth already gives the second factor; Keycloak only pays for itself when an organisation's directory must be federated; ABAC is not built |
 | Qdrant, hybrid search | Qdrant as a derived, rebuildable index beside Postgres full-text search (step 28), default only if it measures better | The baseline already finds the pinned page for 35 of 39 remarks |
 | Bitemporal history | Insert-only rows read "as of" a date | Transaction time is enough to reconstitute a decision |
-| Tauri desktop applications | A Tauri 2 shell around the web application, built and tested on macOS only (step 30) | Windows and Linux builds cannot be verified on the maintainer's machine |
+| Tauri desktop applications | Not built: people use a browser against the shared server (step 29) | A shell that only opens the server's address does what a browser does, and adds a WebKit view the tests do not cover, signing and upkeep |
 | Temporal, Docling-Graph, connectors | Not built | Still in the exclusion list of `CLAUDE.md` |
 
-Keycloak, Qdrant and Tauri are in v2 on maintainer decision. They add three services to install
-and keep running for a tool that one person uses on one machine; each step below says how to
-tell whether it earned its place.
+Qdrant is in v2 on maintainer decision; each step below says how to tell whether it earned its
+place. The tool is meant to run on one server shared by the people of one organisation (maintainer
+decision, 2026-12-04), which nothing up to step 27 provides: `supabase start` is a development
+stack, the sandbox of the engine and of Lean relies on macOS `sandbox-exec`, and the audit anchors
+sit on the same machine as the database. Step 29 deploys it; step 30 adds the second factor.
+Keycloak and Tauri, once steps 29 and 30, are deferred and dropped: see the end of this plan.
 
 ## Steps
 
@@ -44,8 +47,8 @@ tell whether it earned its place.
 | 26 | Audit trail and dashboard | Opus, `implementer` | 24, 25 |
 | 27 | End-to-end demonstrator | Opus, `verifier` | 26 |
 | 28 | Hybrid search with Qdrant | `expert` designs the measure, Opus | 27 |
-| 29 | Identity with Keycloak | Opus, then `expert` review | 27 |
-| 30 | Desktop shell with Tauri | Opus | 29 |
+| 29 | Deployment on a shared server | Opus, then `expert` review | 27 |
+| 30 | Second factor with Supabase Auth | Opus, then `expert` review | 29 |
 
 Steps 28 to 30 come after the demonstrator on purpose: each must leave it passing.
 
@@ -221,37 +224,69 @@ option, off, and docs/MEASUREMENT-v2.md says so.
 rebuilds to the same hits; the comparison is recorded with numerators and denominators; the
 default follows the rule above.
 
-## 29 — Identity with Keycloak · Opus, `expert` review
+## 29 — Deployment on a shared server · Opus, `expert` review
 
 ```text
-Keycloak becomes the identity provider: sign-in by OpenID Connect through Supabase Auth's
-Keycloak provider, one-time-password as second factor, e-mail and password sign-in disabled when
-Keycloak is configured. Run Keycloak locally at a pinned version, bound to localhost; commit a
-realm export with fabricated test users and no secret. Keycloak proves who the person is and
-nothing else: roles, project membership and every permission stay in the database as built at
-step 24, and no role claim of the token is trusted. An account disabled in Keycloak loses access
-at the next token refresh. The test suites keep a way to sign in that needs no browser round
-trip, usable only when the server runs in test mode.
-Ask the `expert` subagent for an adversarial review: forged or replayed tokens, a role claim
-injected in the token, redirect handling, the test-mode sign-in reachable in normal mode.
+Make the application deployable on one Linux server that one organisation controls and its people
+share, and document it in docs/DEPLOY.md. Supabase runs from its self-hosting setup at pinned
+versions (say which, and whether it uses containers); the application runs from a production
+build (`pnpm build`, then a `start` script), behind a reverse proxy with TLS. Only HTTPS is
+reachable from the network: Postgres, the Auth admin endpoints, Studio, Storage internals, Qdrant
+and the engine are not. Sign-up is disabled; an administrator invites accounts. The service key,
+the JWT secret and the LLM key live only in the server's environment, never in the repository.
+On Linux, the engine and Lean run with no network and may write only their work directory
+(bubblewrap, namespaces or an equivalent: say which), with the same time and memory limits as on
+macOS; if the sandbox cannot be set up, a check refuses to run rather than run unconfined.
+`pnpm audit:anchor` runs on a schedule and writes to a place the database administrator of the
+server cannot rewrite (another machine, or write-once storage: say which, and what it protects
+against). Backups of Postgres and Storage, and a restore that `pnpm audit:verify` accepts.
+No real client document on the server before the confidentiality input below is recorded.
+A Linux virtual machine is enough to demonstrate it.
+Ask the `expert` subagent for an adversarial review: exposed ports and endpoints, the service key
+reachable from the browser or the logs, the sandbox escaped or silently missing, anchors the
+server administrator can rewrite, a restore that hides a rewrite.
 ```
 
-**Done when**: the demonstrator of step 27 passes with sign-in through Keycloak; a token carrying
-an administrator role claim gains nothing (test); the test-mode sign-in is refused in normal
-mode (test); the review is handled point by point.
+**Done when**: on a server built from docs/DEPLOY.md alone, the demonstrator of step 27 passes
+over HTTPS against it; a scan from another machine finds only the HTTPS port (and the
+administration port, if one is documented); a network call from the engine or Lean is refused on
+Linux (test), and a check refuses to run when the sandbox is missing (test); a sign-up is refused
+(test); a rewrite with recomputed hashes is caught by the off-server anchor; a backup restored on
+a fresh server passes `pnpm audit:verify`; the review is handled point by point.
 
-## 30 — Desktop shell with Tauri · Opus
+## 30 — Second factor with Supabase Auth · Opus, `expert` review
 
 ```text
-Add `desktop/`: a Tauri 2 application that opens the web application of a configured server
-address in its window. No business logic, no secret and no document storage in the shell; no
-Tauri command exposed to the page beyond what the window needs; navigation restricted to the
-configured origin; sign-in goes through the same Keycloak flow. `pnpm desktop:build` builds it
-for macOS. Windows and Linux are configured but marked unverified in README.md.
+Every account signs in with e-mail, password and a TOTP second factor, using Supabase Auth's own
+MFA: enrolment screen at first sign-in, verification at each sign-in. The database requires the
+`aal2` level of the token for every write and every read of project data (policies and RPCs, deny
+by default), so a session without the second factor sees nothing; the interface only hides what
+the database refuses. An administrator can disable an account (server side, Auth admin API), which
+loses access at the next token refresh; resetting someone's factor is an audited action
+(step 26). No test-mode bypass: the test suites enrol factors and compute codes from the enrolment
+secret. Every user-facing string in src/i18n/.
+Ask the `expert` subagent for an adversarial review: an `aal1` session reaching data, a factor
+reset turned into an account takeover, replay of a code, the service role used to skip the factor.
 ```
 
-**Done when**: the macOS build succeeds and a smoke test opens the home page in the shell; a
-navigation to another origin is refused (test).
+**Done when**: a read and a write with an `aal1` session are refused by the database, with their
+error codes (test); the demonstrator of step 27 passes with three accounts enrolled in TOTP, in
+English and French; a disabled account is refused after refresh (test); a factor reset appears
+in the audit chain (test); the review is handled point by point.
+
+## Deferred and dropped
+
+- **Keycloak, deferred.** Supabase Auth already gives the second factor (step 30), disables
+  accounts, and speaks OpenID Connect to common directories such as Microsoft Entra ID. Keycloak
+  earns its place only when an organisation that uses the tool names a directory that Supabase
+  Auth cannot reach directly (an on-premises Active Directory or LDAP). Until then it would be a
+  JVM service to run and patch, and an integration built for an unknown directory. When it
+  reopens, the former step 29 (in the git history of this file) is the starting point: Keycloak
+  proves identity only, no role claim of its token is trusted.
+- **Tauri, dropped.** Against a shared server, a shell that opens the server's address is a
+  browser window. It would add a WebKit view the Playwright tests do not cover, macOS signing and
+  notarization to distribute it, and a build to maintain. Reopen only if the client must do
+  something a browser cannot, on the user's machine.
 
 ## Human inputs still owed
 
@@ -259,3 +294,6 @@ navigation to another origin is refused (test).
 - A practitioner validating the three rules, their units, tolerances and limits of use: until
   then they are illustrations, and the report's 3 m/s is a fictional threshold.
 - Licence, and the licences of the Lean and Rust dependencies, before the first public push.
+- Before step 29 holds real documents: whether the non-disclosure agreements allow client
+  documents on a shared server, where that server is hosted, and who administers it.
+- The directory the organisation uses, if any: it decides whether Keycloak reopens.

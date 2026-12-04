@@ -13,6 +13,10 @@ repetitive, and an out-of-scope request that goes unnoticed is extra work that i
 One person: the HVAC project manager or design lead who replies to the client. No checker, no
 approver, no management view in v0.
 
+From v2, several people of one organisation share one server: producer, checker, approver and the
+other roles of [PLAN-v2.md](PLAN-v2.md) step 24, each with their own account. One server serves one
+organisation; multi-tenancy is not built.
+
 ## Glossary
 
 The domain is French construction practice. Use the English term in code and documentation.
