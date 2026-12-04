@@ -28,8 +28,9 @@ passage in it is fabricated.
 | Assistant + viewer, its own screen: one citation per statement, differing sources shown, "non trouvé" | R43 |
 | Bureau d'études: to do, orders, questions; scoped access behind "?" | R11 to R14 |
 | Pilotage: work packages, change orders, interfaces | R35 to R41 |
-| Palette et logo: palettes A and B side by side, logo variants (mockup only) | n/a |
-| Paramètres: theme, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
+| Logo et slogan: logo variants, lockups, taglines (mockup only) | n/a |
+| Connexion: stacked lockup and sign-in form | existing sign-in, R2 |
+| Paramètres: theme, accent colour, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
 | Nouveau projet: four short steps | R32 |
 
 On the smoke control tab the fire safety statement is one explicit line ("Écarts possibles
@@ -41,14 +42,26 @@ Chart colours (to do, in progress, validated) pass the colour-vision and contras
 palette validator in both themes.
 
 Brand colours (maintainer, 2026-12-04): night blue `#111827`, sky blue `#38BDF8`, slate white
-`#F1F5F9`, with the maintainer's logo. Sky blue is never used for text: it fills buttons with
-night-blue text (8.3:1), and links use the darker `#0369A1` (5.9:1 on white). The mockup offers two
-light palettes, chosen on its "Palette et logo" screen (`#palettes`, mockup only, not an app
-setting): A, brand (slate background, sky buttons), and B, pastel (pastel surfaces and tiles,
-night-blue text, one saturated `#0369A1` accent with white text). Every text pair is at least
-4.5:1 in both; chart colours are the same in both. The dark theme is night blue in both. On light
-backgrounds the logo's slate-white "A" disappears, so the light variant draws it in night blue; a
-night-blue tile behind the original logo is the alternative. Choices pending with the maintainer.
+`#F1F5F9`, with the maintainer's logo. Brand blue is the default accent. Sky blue is never used for
+text: it fills buttons with night-blue text (8.3:1), and links use the darker `#0369A1` (5.9:1 on
+white).
+
+Accent colour, per person, in Paramètres (maintainer, 2026-12-04, same pattern and presets as his
+other project): Bleu (default), Bruyère, Ciel, Sauge, Pétrole, Graphite et citron vert. Each preset
+changes only the accent tokens (button fill, its hover, accent text, soft tint) in both themes;
+button text stays night blue. Every accent text measures at least 5.2:1 on its backgrounds in both
+themes. Two presets of that project are left out: Ambre tamia is the orange reserved for late items
+(OKLab distance 6 to 8), and Vieux rose is too close to the brick red of smoke control gaps (7 to 8).
+
+Logo and wordmark: the logo's slate-white "A" disappears on a light background, so the light
+themes draw it in night blue (a night-blue tile behind the original is the alternative). The
+wordmark is "Axiom" in the text colour and "Rivet" in sky blue on night blue, `#0369A1` on light.
+The login screen (`#connexion`) carries the stacked lockup on a night-blue panel. The mockup-only
+screen `#palettes` shows the logo variants, the lockups and three tagline options: "Chaque
+exigence, sa source." (proposed), "Des exigences aux écarts, pièces à l'appui.", and "Des exigences
+à la preuve.", flagged because the tool certifies nothing and its rules stay "not validated,
+indicative result" until a practitioner validates them. Logo variant and tagline are pending with
+the maintainer.
 
 Every result carries the feedback button (faux, manqué, pas clair) and every screen the
 "Un problème ?" button. No banned verdict word appears; the smoke control tab never shows a result
