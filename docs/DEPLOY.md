@@ -458,6 +458,17 @@ IPv4 and IPv6). The deployment was then installed from a clone of the branch, by
 | Anchors | 12 audit events from fabricated projects anchored from another machine with `pnpm audit:pull` over SSH; event 3 then rewritten in Postgres with every later hash recomputed: `pnpm audit:verify` on the server without anchors accepts the chain (12 events), the next pull refuses it (`anchored hash differs for event 12`) and appends nothing |
 | Backup and restore | backup taken before the rewrite, restored into a new database (containers, volumes and data directories removed, fresh install, 21 migrations): 2 accounts, 4 projects, 4 Storage objects and files, head event 12 with the anchored hash; `axr audit-verify` with the off-server anchors passes; a restore into a database that is not fresh is refused |
 
+After the review of the deployment, the same machine was upgraded in place by `install.sh` and
+checked again: `sudo axr selftest` 15 of 15; a further run of `install.sh` changed nothing
+(configuration, units, ownership, containers, listeners and packages identical); no package
+upgraded and no other service restarted by the install; the checkout root's except its build
+directories; from the `db` container, `1.1.1.1:443`, `8.8.8.8:53` and the host's SSH port
+unreachable while the gateway reaches them; an account signs in through Auth, sign-up `422`;
+a signed `GET` through HTTPS byte-identical, `POST` and `PUT` on the signed route `404`; no HSTS
+header on the `localhost` site; sandbox, engine and Lean tests 42 of 42 under the unit's
+hardening and limits, an empty `/run` and the engine's `prlimit` limits included; pnpm installed
+from its checked tarball.
+
 Not demonstrated:
 
 - **The step 27 demonstrator over HTTPS** (`tests/e2e/demonstrator.spec.ts`). It creates its three
@@ -467,5 +478,6 @@ Not demonstrated:
   `axr audit-verify`; that change is not made. Only the sign-in, the projects page, the signed
   download and the audit chain were exercised over HTTPS.
 - A port scan from another machine: listeners were checked with `ss` on the server itself.
+- A fresh install with the review's fixes: they were checked by upgrading the existing install.
 - The domain option with a public certificate, an x86-64 server, directory federation, SMTP.
 - The `expert` adversarial review that step 29 asks for.
