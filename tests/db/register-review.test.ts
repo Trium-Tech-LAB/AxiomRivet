@@ -155,4 +155,19 @@ describe("review of the register (R10)", () => {
     expect((await event(t.checker.db, entryId, "approved")).error?.code).toBe(SEPARATION);
     expect((await event(t.approver.db, entryId, "approved")).error).toBeNull();
   });
+
+  it("never brings back an abandoned index after a later one was deposited", async () => {
+    const t = await registerTeam();
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-006");
+    expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
+    expect(
+      (await event(t.checker.db, entryId, "verification_returned", { reason: "Abandonné" })).error,
+    ).toBeNull();
+    await deposit(t, entryId, "B");
+    await rework(t, await importReturn(t.owner.db, t.projectId, "REV-006", "B", null, ["Revoir."]));
+    expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error?.code).toBe(
+      WRONG_STEP,
+    );
+    expect((await event(t.owner.db, entryId, "drafted", { index: "C" })).error).toBeNull();
+  });
 });
