@@ -11,7 +11,7 @@ with the maintainer's OK.
 | — | Missing "Done when" criteria | done | Added to ROADMAP.md for R13, R20, R23, R24, R27, R28, R30, R32, R41 |
 | R1 | Deployment on a shared server | built | Deployed 2026-12-04 on the shared server: selftest 15/15, demonstrator over HTTPS in both languages, port scan, audit anchor kept off the server. Loopback ports, reached by SSH tunnel; public TLS needs a domain |
 | R1a | Model provider settings | built | Added by the maintainer, 2026-12-04. Any OpenAI-compatible API; key encrypted server-side, never sent to the browser |
-| R2 | Second factor (TOTP) | to do | Not in 0.5 as merged: waits for the maintainer's OK to restart the local Supabase stack (Auth reads TOTP settings at startup); lands in a follow-up |
+| R2 | Second factor (TOTP) | built, migration pending | Branch `feat/r2-totp`. Expert review handled. The migration is tested on a scratch database; the API tests (`tests/db/second-factor.test.ts`) pass once it is applied to the database the API serves. Not yet demonstrated on the server |
 | R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
 | R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (one package states no licence, open). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | to do | Gate, human: before publication |
