@@ -118,6 +118,15 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
 - The real sample may be imported through the tool and measured with `pnpm measure`. Only counts,
   ratios and durations leave the tool: never a file name, a remark, a passage or a drawing
   excerpt, neither in the repository nor in the conversation.
+- The real documents are examples only: never name or describe them anywhere in the project (code,
+  docs, fixtures, commit messages, pull requests, issues). That covers project, client, company and
+  person names, document codes, addresses, and any detail that would identify the job.
+- `scripts/check-publishable.ts` guards this, run by `pnpm check`, the git hooks in `.githooks/`
+  (enabled by `pnpm install`) and CI: no local-only path is tracked, every binary or office file
+  is a fabricated fixture listed with its SHA-256 in `tests/fixtures/fabricated.sha256`, and, on
+  the maintainer's machine, no tracked file, path or commit message contains a term of the
+  deny-list `corpus/.denylist` (one real name or code per line, never committed). Add a line to
+  the manifest only for a fixture you generated or wrote yourself.
 - No content is sent to any external service other than the configured LLM provider. Embeddings
   are computed on the user's machine; Qdrant and Keycloak run on it, bound to localhost.
 - No telemetry or analytics in v0.
@@ -154,6 +163,7 @@ pnpm test         # vitest (unit tests, and database tests against local Supabas
 pnpm e2e          # playwright, starts `pnpm dev` if no server is running
 pnpm eval         # evaluation bench; fictional set by default, see evals/README.md
 pnpm format       # biome check --write
+node scripts/check-publishable.ts  # confidentiality guard alone (also first step of pnpm check)
 pnpm engine:build # cargo build --release of the rule engine (engine/), called by the server
 pnpm engine:test  # cargo test of the rule engine; `pnpm test` runs it first
 pnpm lean:build   # lake build of lean/ (for development; the checker compiles its own copy)
