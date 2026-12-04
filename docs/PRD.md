@@ -208,8 +208,7 @@ here is built until the maintainer approves v3 and `CLAUDE.md` names it.
 | Model prompts, home screen | "the CCTP of the work package" | "the contract documents", the piece kind shown in each citation |
 
 The code matches the v0 reading: a project may already hold several documents typed
-`specification` and search spans all of them (the v0 measurement already runs on a set of
-several contract documents, [MEASUREMENT-v0.md](MEASUREMENT-v0.md)), but nothing records
+`specification` and search spans all of them, but nothing records
 which piece a document is, which work package it belongs to, when it was signed, or what amended
 it.
 
@@ -282,6 +281,17 @@ it.
   v2).
 - From validated items only, the tool flags an item no piece assigns to a work package, or one
   that pieces of two work packages both assign, citing both sides.
+
+**Calibration from the project's history**
+
+- Durations that feed due dates and the ranking (the client's review delay, the time to reply
+  to a return, the number of review cycles before validation, and the others listed in
+  [PLAN-v3.md](PLAN-v3.md), decision D8) are recalculated from what the project actually
+  recorded, per work package and document kind: a deterministic statistic, never a model.
+- Each value shows its basis ("median of 6 reviews, work package X") and its date. Below a
+  minimum number of observations, the value entered or set by the CCAP applies. A human can
+  always override it. A due date already communicated never changes silently: a recalibrated
+  date is proposed beside it, and a human accepts it.
 
 **Search and questions**
 

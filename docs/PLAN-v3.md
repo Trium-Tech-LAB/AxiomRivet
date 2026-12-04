@@ -35,9 +35,9 @@ sentence of an answer citing a checked passage (steps 42, 43 and 45).
   is answerable. The scope is the contract baseline and the requirements amended through it;
   every other table keeps transaction time only. `CLAUDE.md` must narrow its exclusion of
   bitemporal history accordingly when v3 is approved.
-- **D2 — Viewpoint: both, in this order.** Steps 40 to 49 serve one contractor following its own
+- **D2 — Viewpoint: both, in this order.** Steps 40 to 50 serve one contractor following its own
   work packages and their interfaces with the others. The coordination view of every work
-  package comes after, as step 50, on the same data model.
+  package comes after, as step 51, on the same data model.
 - **D3 — Amounts: none.** A change order carries no amount; the tool still estimates no cost.
 - **D4 — `closed` and `resolved`: the ban is lifted.** `bannedStatusWords` is removed. A remark
   is closed only by a status a human records, written by the database only on an authenticated
@@ -65,6 +65,19 @@ sentence of an answer citing a checked passage (steps 42, 43 and 45).
 
   The ranking is a deterministic sort, never a score: each row shows the criterion and the value
   that placed it, and the model never ranks.
+- **D8 — Durations calibrate themselves on the project's history** (maintainer, 2026-12-04).
+  Reply delays and other durations follow how the works actually go: step 48. Proposed list of
+  calibrated durations, each per work package and document kind, falling back to the whole
+  project, then to the value entered or set by the CCAP:
+  1. the client's review delay (sent → returned), for the latest submission date and the
+     "awaiting return" alerts;
+  2. the contractor's time to reply to a return (returned → next revision or reply sheet), for
+     the due dates of remarks;
+  3. the number of review cycles before `validated`, for the resubmission margin of the ranking;
+  4. the time from a remark's opening to `closed`;
+  5. the time for an interface item to go from `to_agree` to `agreed`;
+  6. the time for a change order to go from `submitted` to `accepted` or `refused`.
+  Whether the maintainer meant other elements is asked on 2026-12-04.
 
 ## Steps
 
@@ -78,9 +91,10 @@ sentence of an answer citing a checked passage (steps 42, 43 and 45).
 | 45 | Question-and-answer assistant with checked citations | `expert` designs the bench, Opus, then `expert` review | 43, 44 |
 | 46 | Remark follow-up: assignee, due date, status | Opus, `implementer` for E2E | 40 |
 | 47 | Interface register | Opus, then `expert` review | 42 |
-| 48 | Steering view per work package and alerts | Opus, `implementer` | 41, 44, 46, 47 |
-| 49 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 48 |
-| 50 | Coordination view of every work package | Opus, then `expert` review | 49 |
+| 48 | Calibration of durations from the project's history | `expert` designs the statistic, Opus | 41, 44, 46, 47 |
+| 49 | Steering view per work package and alerts | Opus, `implementer` | 41, 44, 46, 47, 48 |
+| 50 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 49 |
+| 51 | Coordination view of every work package | Opus, then `expert` review | 50 |
 
 Steps 29 and 30 of v2 (shared server, second factor) are independent; steering is most useful
 once several people share a deployment, so they should land first. Step 31 of v2 is independent.
@@ -119,7 +133,8 @@ date (decision D5: mapped, counted from a delay, or entered) and the source of e
 come from an imported list (`.xlsx`, columns mapped by the user), from manual entry, or from
 model proposals on baseline fragments that list documents to supply (one bounded call per
 fragment, citation checked, a human validates each one, pattern of step 20 of v2).
-An entry is linked to the submission chain of v1 by its document code. Its status is derived,
+An entry is linked to the submission chain of v1 by its document code; a submission gains the
+date it was sent, so that review delays can be observed (step 48). Its status is derived,
 deterministic, and shown with its reason:
 - `to_do`: no submission;
 - `in_progress`: submitted and waiting for its return, or returned with a code the project maps
@@ -139,7 +154,7 @@ documents and interface items that record it as a prerequisite, then latest subm
 remarks on its latest revision, then planned date and code. An entry gains an optional needed-by date with
 its source, and prerequisites (another entry, entered or imported by a human, a cycle refused).
 This order is fixed (decision D7). A late document that nothing waits on still raises the
-`late` alert of step 48. No score, no weight:
+`late` alert of step 49. No score, no weight:
 the model never ranks.
 Screen: per work package, the counts to do, in progress, validated and late, each opening its
 list; the ranked list of documents to do, the reason shown on each row. Export: one sheet of the
@@ -251,7 +266,7 @@ or number, and date. When two cited passages differ (a CCTP and an accepted chan
 are shown with their dates and the recorded order of precedence; the human decides.
 No verdict: banned verdict words are refused in the answer (invariant 1); a question such as
 "is it compliant?" gets the useful passages and a fixed sentence from the catalogs saying the
-tool gives no opinion. Rights: project membership now, work-package membership once step 50
+tool gives no opinion. Rights: project membership now, work-package membership once step 51
 exists; the search never returns a fragment the user may not read. "As of": the question can be
 asked at a date X; only pieces in force or recorded at that date are searched (step 44).
 Every question and answer is stored (insert-only) with the passages sent, model, prompt version
@@ -319,7 +334,35 @@ be validated; a planted gap and a planted overlap are flagged with both citation
 mention of another work package yields no validated item without a human action; the review is
 handled.
 
-## 48 — Steering view and alerts · Opus, `implementer`
+## 48 — Calibration of durations from the project's history · statistic by `expert`, Opus
+
+```text
+For each duration of decision D8, compute a calibrated value from the project's own recorded
+history, per work package and document kind, deterministically and without any model: the
+median of the last K completed observations (K a project setting, default 10), K and the
+statistic chosen with the `expert` subagent before any code, together with the treatment of
+cycles still open (a return not yet back already longer than the median counts at least its
+elapsed time, or another rule the expert justifies). Fallback in this order when a scope holds
+fewer than M observations (M a project setting, default 5): the same kind over the whole
+project, then the value a human entered or the CCAP sets (decision D5), with its citation.
+Every calibrated value shows its basis ("median of 6 reviews, work package X, kind datasheet"),
+its date of computation and the observations it used, each opening its source row. A human can
+override any value, for a scope or for one item, with a reason; an override is an inserted row
+and always wins. Calibrated values are recomputed when read; only overrides and accepted date
+changes are stored.
+No silent change: a due date already communicated (exported, or confirmed by a human) is frozen.
+When recalibration would move it, the new date is proposed beside it with its basis, and only a
+human accepting it changes it (inserted row). Internal planning dates (the latest submission date
+of the ranking) follow the calibrated value, and the reason shown on each row names it.
+```
+
+**Done when**: on a fixture history of three work packages, each calibrated value equals the
+hand-computed median and shows its basis (test); below M observations the fallback applies and
+says so; an override wins and is recorded with its author and reason; a recalibration that
+would move a communicated due date leaves it unchanged and raises a proposal, accepted only by a
+human action (database test); the ranking of step 41 follows the calibrated delays (test).
+
+## 49 — Steering view and alerts · Opus, `implementer`
 
 ```text
 Per work package, deterministic counts, each opening the list it counts (rule of step 26 of v2),
@@ -329,7 +372,7 @@ with no change order, change orders by status, checks to revalidate, interface i
 overdue. A project total is the sum of the lists, never a score. Alerts: one list in the
 application, computed when read, each alert opening its item: late document, overdue remark or
 interface, remark raised again after `closed`, accepted change order touching a validated
-requirement, retroactive change order, out-of-scope flag older than N days with no change order.
+requirement, retroactive change order, recalibrated date proposed for a communicated due date, out-of-scope flag older than N days with no change order.
 No e-mail, no push, no score, no percentage of anything called compliance (invariant 1).
 ```
 
@@ -337,7 +380,7 @@ No e-mail, no push, no score, no percentage of anything called compliance (invar
 in total; each alert of the fixtures appears and disappears with its cause; the banned-word and
 no-aggregate tests cover the new screens, in both languages.
 
-## 49 — Demonstrator and MEASUREMENT-v3 · Opus, `verifier`
+## 50 — Demonstrator and MEASUREMENT-v3 · Opus, `verifier`
 
 ```text
 One Playwright scenario on fabricated documents: a baseline of three pieces over two work
@@ -355,11 +398,11 @@ whose citation is not in a CCTP, of interface items proposed. Counts only.
 **Done when**: the scenario passes; `pnpm check`, `pnpm test` and `pnpm e2e` pass; the
 measurement document lists its own limits.
 
-## 50 — Coordination view of every work package · Opus, `expert` review
+## 51 — Coordination view of every work package · Opus, `expert` review
 
 ```text
 Second viewpoint (decision D2): the person coordinating every work package of a project. Same
-tables as steps 40 to 49, no second model. The steering view and the alerts list every work
+tables as steps 40 to 50, no second model. The steering view and the alerts list every work
 package side by side; the interface register becomes the full matrix, each cell counting the
 items between two work packages and opening its list; the document register covers every work
 package. Import of the pieces of every work package, each with its work package. Who may read and
@@ -370,11 +413,12 @@ of v2, deny by default), and say what one contractor's account must never see of
 
 **Done when**: on fixtures of three work packages, the coordinator sees every count and every
 interface cell, each equal to the list it opens (test); an account limited to one work package
-reads nothing of the others (database test); the step 49 scenario still passes; the review is
+reads nothing of the others (database test); the step 50 scenario still passes; the review is
 handled.
 
 ## Human inputs owed for v3
 
+- Whether other elements should calibrate themselves (decision D8), and the defaults K and M.
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
   the exclusion of bitemporal history narrowed to everything but the contract baseline.
 - A real project's document list, review codes, change orders and interface practice, described
