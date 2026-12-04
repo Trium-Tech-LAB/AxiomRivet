@@ -176,7 +176,9 @@ sudo /opt/axiomrivet/app/deploy/install.sh
 
 `install.sh` is safe to run again. It:
 
-1. installs `bubblewrap`, `cargo`, `curl`, `git`, `openssl`, `xz-utils` and `zstd` from Ubuntu;
+1. installs `bubblewrap`, `cargo`, `curl`, `git`, `openssl`, `xz-utils` and `zstd` from Ubuntu,
+   without upgrading any package already installed (`--no-upgrade`) and with `needrestart`
+   suspended, so that no other service of the server is restarted;
 2. creates the system account `axiomrivet` (no login shell);
 3. writes `/etc/axiomrivet/axiomrivet.conf` from
    [deploy/axiomrivet.conf.example](../deploy/axiomrivet.conf.example) if it does not exist;

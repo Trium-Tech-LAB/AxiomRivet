@@ -44,9 +44,11 @@ command -v docker >/dev/null && docker compose version >/dev/null 2>&1 ||
 	die "Docker with the compose plugin is required (docs/DEPLOY.md, Prerequisites)"
 
 say "system packages"
+# A shared server: no package already installed is upgraded, and no other service is restarted
+# (needrestart, which Ubuntu runs after apt, is suspended for this call).
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-	bubblewrap cargo ca-certificates curl git openssl xz-utils zstd >/dev/null
+DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-upgrade \
+	--no-install-recommends bubblewrap cargo ca-certificates curl git openssl xz-utils zstd >/dev/null
 
 say "account axiomrivet"
 id axiomrivet >/dev/null 2>&1 ||
