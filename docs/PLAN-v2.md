@@ -46,6 +46,7 @@ tell whether it earned its place.
 | 28 | Hybrid search with Qdrant | `expert` designs the measure, Opus | 27 |
 | 29 | Identity with Keycloak | Opus, then `expert` review | 27 |
 | 30 | Desktop shell with Tauri | Opus | 29 |
+| 31 | Rule amendments from the practitioner's answers | Opus, then `expert` review | 22, 23 |
 
 Steps 28 to 30 come after the demonstrator on purpose: each must leave it passing.
 
@@ -253,9 +254,50 @@ for macOS. Windows and Linux are configured but marked unverified in README.md.
 **Done when**: the macOS build succeeds and a smoke test opens the home page in the shell; a
 navigation to another origin is refused (test).
 
+## 31 — Rule amendments from the practitioner's answers · Opus, `expert` review
+
+The practitioner's answers on the worked cases (2026-12-04) disagree with the engine on four
+points; the maintainer chose a tolerance entered per requirement. Nothing else of the answers is
+built here: requirements read from regulations and a rule for gravity networks are out of scope
+until a plan names them.
+
+```text
+1. Tolerance. A quantified requirement version gains a tolerance: a non-negative quantity of the
+   threshold's dimension, entered by the human who validates it, zero by default, never proposed
+   by the model. It is part of the requirement version, so a change of tolerance is a new version
+   and turns existing checks `to_revalidate` (step 25). The rules move to version 2: for `le` and
+   `lt` the value is compared with threshold + tolerance, for `ge` and `gt` with threshold -
+   tolerance (floored at zero). The result carries the tolerance and the effective bound; the
+   certificate is computed on the effective bound. The Lean statement takes the tolerance as an
+   input and recomputes the effective bound itself, so a certificate on a bound that does not
+   match threshold and tolerance is rejected; update the pinned digests. Results of version 1
+   stay readable as they were. The tolerance is shown next to every result, in every locale.
+2. Minimum air velocity. `duct_air_velocity_max` accepts `ge` and `gt` (rename only if the
+   expert review finds the name misleading; a rename is a new rule identifier, the old one stays
+   readable). `pipe_water_velocity_max` stays maximum-only: its bracketing of pi decides `holds`
+   on the upper velocity, which a minimum would invert.
+3. Sound level. A dimension `sound_level` with the single unit `dB(A)`, no conversion to or from
+   any other unit, usable by `threshold` only; quantity kind and catalogs updated.
+4. Thousands separators. A value as written may group its integer digits by three with a space,
+   a no-break space or a narrow no-break space ("2 000", "12 500,5"); any other grouping stays
+   `invalid_value`. The digit limits apply to the digits, not to the separators.
+Ask the `expert` subagent to review the schema change and the Lean statement before merge.
+```
+
+**Done when**: with tolerance 0.01 m/s, 2 160.2 m3/h in 0.20 m2 against at most 3 m/s is
+`satisfied`, and `violated` with tolerance zero; 2 000 m3/h in 0.20 m2 against at least 1 m/s is
+`satisfied`; 30 dB(A) against at most 35 dB(A) is `satisfied`, and dB(A) against dB or Pa is
+`not_verifiable`; "2 000" m3/h against at most 3 000 m3/h is `satisfied`, "2 00" stays
+`invalid_value`; the differential test engine against Lean covers tolerances and minimums,
+boundary included, and agrees; a certificate on an altered effective bound is rejected; a check
+run under version 1 shows the same result as before.
+
 ## Human inputs still owed
 
 - Practitioner judgment of the samples and timing of one review cycle (pending since v0).
 - A practitioner validating the three rules, their units, tolerances and limits of use: until
-  then they are illustrations, and the report's 3 m/s is a fictional threshold.
+  then they are illustrations, and the report's 3 m/s is a fictional threshold. On 2026-12-04
+  the maintainer judged the worked cases (9 agreements, 4 disagreements, handled by step 31)
+  and accepted the rules with conditions ([MEASUREMENT-v2.md](MEASUREMENT-v2.md)); a
+  practitioner's validation and reference tolerances per trade and phase are still owed.
 - Licence, and the licences of the Lean and Rust dependencies, before the first public push.
