@@ -109,10 +109,12 @@ accent.
 Every result carries the feedback button (faux, manqué, pas clair) and every screen the
 "Un problème ?" button. No banned verdict word appears; the smoke control tab never shows a result
 that finds no gap and never uses green.
+
 ## Resizable source viewer
 
-Wherever an item sits beside its source (Vérifier, Commentaires, Assistant, Livrable, Documents liés), a divider can be dragged
+Wherever an item sits beside its source (Vérifier, Commentaires, Assistant), a divider can be dragged
 to widen the text or the PDF (arrow keys when focused, double-click to reset). Three buttons in the viewer switch between text
 only, side by side and PDF only. The width and the layout are remembered per person (the mockup keeps them in the browser).
-On a narrow screen the source opens full screen, as before.
+On a narrow screen the source opens full screen, as before. In Matériel the datasheet opens in a side viewer over the
+synoptic, whose edge can be dragged too.
 
