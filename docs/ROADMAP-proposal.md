@@ -14,7 +14,7 @@ made the same day, whose findings it fixes:
   quality on real documents: measurement gates are added (M0, then one per trade);
 - the first public release, as accepted, carried no step of the external design office, which
   is the project's core purpose (decision D11): it now ships the verification spine and the
-  first trade;
+  first trade; the twelve releases are listed under "Releases";
 - several dependencies were not declared (41 on 48 and 49, 57 on 42 and 46, 58 on 45, 49 and 51,
   59 on 50 and 51, 67 on 45): every dependency is now in the table, and the steps that hid one
   are split;
@@ -77,6 +77,188 @@ Every screen of those packages carries this statement from the catalogs, and eve
 their checks repeats it. The checks of these packages stay disabled until a practitioner of fire
 safety has validated each rule, whatever the result of the bench.
 
+## Releases
+
+The 78 steps below ship in twelve releases. Every step belongs to exactly one release. Releases
+before 1.0 run on the maintainer's own deployment while the repository is private; 1.0 is the
+first public release (the licence of R4 and the history check come before any public push).
+Each release is tagged with notes and a database migration that keeps the data of the previous
+release readable (R33 sets up the release process; before it, each release documents its
+upgrade by hand). A release ships only when its steps meet their "Done when" criteria and its
+gate, if it has one, has run.
+
+| Release | Name | Steps | Gate to ship |
+|---|---|---|---|
+| 0.5 | Shared server | R1 to R5 | M0 decision recorded |
+| 0.6 | Contract baseline | R6 to R10 | — |
+| 0.7 | External design office | R11 to R16 | `expert` review of the access model |
+| 0.8 | Calculation checks | R17 to R22 | each rule kind validated by a practitioner before it is enabled |
+| 0.9 | HVAC and smoke control | R23 to R30 | M-CVCD |
+| 1.0 | First public release | R31 to R34 | user test on a real cycle; clean install from one command |
+| 1.1 | Steering | R35 to R42 | — |
+| 1.2 | Assistant and coordination | R43 to R48 | assistant bench |
+| 1.3 | Electrical power (CFO) | R49 to R56 | M-CFO |
+| 1.4 | Low-current systems (CFA) | R57 to R63 | M-CFA |
+| 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
+| 1.6 | Piping | R71 to R78 | M-piping |
+
+### 0.5 — Shared server (R1 to R5)
+
+**Goal**: the tool as it exists today, used by a team on one secured server, and a first
+answer to "does it save time on a real project?".
+**Features**: the whole tool on a Linux server over HTTPS, accounts invited by an administrator,
+second factor at sign-in, backups and restore, audit anchors kept off the server; a tolerance
+on each requirement, minimum velocities, sound levels in dB(A), numbers written with spaces;
+Apache-2.0 licence, contribution and security files; the measurement M0 on a real closed
+project.
+**Human gates**: a VPS with SSH access and a domain name; a practitioner's validation of the
+amended rules; a closed project, a practitioner's annotations and one timed review cycle; the
+copyright holder's name.
+**User gain**: several people work on the same projects from their browser, safely; the
+maintainer knows whether the core value holds before more is built.
+
+### 0.6 — Contract baseline (R6 to R10)
+
+**Goal**: the tool works from every signed piece, not only the CCTP, and answers in the
+project manager's own format.
+**Features**: work packages with their trade; every contract piece imported with its kind and
+date (CCTP, CCAP, DPGF row by row, drawings listed, technical notes, schedules); replies written
+straight into the project manager's own review sheet, every other cell untouched; a search
+screen over the project's pieces, filtered by work package, kind and date, each hit opening the
+source at its page or row; the register of documents to produce, with to do, in progress,
+validated and late, the client's review codes mapped once per project, and the list of
+documents to do ranked with the reason shown.
+**Human gates**: a real project's document list and review codes, described by a practitioner.
+**User gain**: no more copying replies into the client's sheet by hand; any clause found in
+seconds; one list of what remains to be sent.
+
+### 0.7 — External design office (R11 to R16)
+
+**Goal**: commission an external design office, follow its work and exchange with it in the
+tool, each side seeing only what it should.
+**Features**: parties (the contractor and each design office) with accounts limited to their
+work packages and their own documents; the design office deposits its revisions, the
+contractor sends remarks back and follows the replies; orders with a frozen package of input
+pieces, acknowledged by the design office, with an alert when an input changes; questions and
+answers traced between parties; execution documents, review returns and site meeting minutes
+indexed and searchable by phase; pieces in English.
+**Human gates**: the `expert` review of the access model before it ships.
+**User gain**: what was asked of the design office, with which inputs, when, and what it
+answered, all in one place; the design office never sees the contract terms or the client's
+exchanges.
+
+### 0.8 — Calculation checks (R17 to R22)
+
+**Goal**: every calculation note, internal or external, gets an inventory and a check or a
+human review for each calculation it states.
+**Features**: regulations and standards imported per deployment (references and typed values
+by default, full text only under the operator's recorded licence); which value applies between
+a regulation, a standard and the contract, shown with its sources; the inventory of each note
+(PDF, Word, Excel), each calculation checked by the engine and proved by Lean where possible,
+or marked "not checked by the engine" and reviewed by a person; generic rules for ratios,
+balances, recomputed results and class comparisons; equipment tags read on drawings and
+reconciled with schedules; a datasheet compared with the contract before it is sent.
+**Human gates**: the deployer's own texts; a practitioner validates each rule kind before it is
+enabled; a practitioner judges a sample of datasheet comparisons before they are shown; the
+drawing-tag reading measured on real drawings.
+**User gain**: no calculation note leaves internal checking with an unexamined item;
+transcription and arithmetic errors caught before the client sees them.
+
+### 0.9 — HVAC and smoke control (R23 to R30)
+
+**Goal**: the first complete trade: ventilation and smoke control checked end to end.
+**Features**: the HVAC dictionary (units, typical requirements, typical deliverables,
+calculations a note usually states); air flows against requirements, network balances,
+velocities, recomputed results, balancing reports against design flows; pressure drops and fan
+duty; acoustics; smoke control per zone (extraction and make-up flows, velocities at openings,
+pressure differentials, classes of fans and dampers, reconciliation of zones, fans and devices
+between note, schedules and drawings); datasheets of air handling units, fans and dampers; heat
+losses and loads; the measurement on real HVAC notes.
+**Human gates**: an HVAC practitioner and a fire safety practitioner validate each rule; real
+HVAC notes for M-CVCD; the maintainer confirms where heat losses and loads belong.
+**User gain**: an HVAC calculation note, from the design office or in-house, checked rule by
+rule, with the limits of the check stated on every fire safety screen.
+
+### 1.0 — First public release (R31 to R34)
+
+**Goal**: anyone can install the tool, learn it and use it without help.
+**Features**: invitation and password reset by e-mail through the operator's server; a guided
+first project and plain site wording on every screen; installation in one command with a
+fabricated HVAC demonstration project and a status page; the end-to-end demonstration and
+MEASUREMENT-v3.
+**Human gates**: two or three site users, each running one real review cycle, timed; the
+operator's SMTP server.
+**User gain**: an organisation can try the tool on the demonstration project in minutes, then
+run it on its own projects.
+
+### 1.1 — Steering (R35 to R42)
+
+**Goal**: follow the works: what changed in the contract, what is late, what is waiting on whom.
+**Features**: change orders with their status and the contract read as it stood at any date;
+which value applies now also after change orders, with the applicable edition of each standard;
+remark follow-up with assignee, due date and status recorded by a person; the interface
+register between work packages and trades; the document ranking completed with what blocks
+others and the latest date to send; review delays and reply times calibrated on the project's
+own history; the steering view per work package with alerts and the design office's check
+coverage; a daily e-mail digest of counts and links, with no document content.
+**Human gates**: the answers to D8 (which durations calibrate themselves).
+**User gain**: one screen per work package says what is late, what is next and what to chase;
+dates follow how the project actually runs.
+
+### 1.2 — Assistant and coordination (R43 to R48)
+
+**Goal**: ask the project anything and get cited answers; see every work package at once.
+**Features**: the question-and-answer assistant, every sentence citing a checked passage with
+its phase, piece and date, "not found" when nothing answers; the coordination view across every
+work package; the index of the as-built file; one person's deadlines across all their projects;
+a library of validated replies to reuse; the steering demonstration.
+**Human gates**: the assistant's bench, designed before any code.
+**User gain**: answers in seconds with their source; the as-built file indexed as documents are
+validated; a manager sees all projects in one list.
+
+### 1.3 — Electrical power (R49 to R56)
+
+**Goal**: the second trade: CFO notes checked like HVAC notes.
+**Features**: power balance; cable sizing from the deployer's imported tables; voltage drops;
+short-circuit currents against breaking capacities (discrimination listed for human review);
+lighting and emergency lighting values and inventory; electrical datasheets; the measurement on
+real CFO notes.
+**Human gates**: an electrical practitioner; real CFO notes; the deployer's licensed tables.
+**User gain**: electrical notes from a design office checked rule by rule before they are sent.
+
+### 1.4 — Low-current systems (R57 to R63)
+
+**Goal**: the third trade: CFA notes, and fire detection reconciled with smoke control.
+**Features**: power budgets of PoE switches and power supplies; battery autonomy; link lengths
+and loop capacities; the fire safety system's correspondence table reconciled with the smoke
+zones and devices of 0.9 and the drawings; low-current datasheets; the measurement on real CFA
+notes.
+**Human gates**: a low-current practitioner and a fire safety practitioner; real CFA notes.
+**User gain**: mismatches between the fire safety system and smoke control found before
+commissioning, each with both sources.
+
+### 1.5 — Sprinkler systems (R64 to R70)
+
+**Goal**: the fourth trade: sprinkler hydraulic notes checked.
+**Features**: design area, density and head discharge; hydraulic losses (bounded by the
+engine, `calculation` assurance); water supply and storage; heads and valve sets reconciled
+with drawings; sprinkler datasheets; the measurement on real sprinkler notes.
+**Human gates**: a sprinkler practitioner; the deployer's licensed rule book; real notes.
+**User gain**: a sprinkler note's arithmetic and consistency checked, its limits stated, never
+an approval.
+
+### 1.6 — Piping (R71 to R78)
+
+**Goal**: the fifth trade: water networks checked.
+**Features**: water velocities and transported power; pressure drops and pump duty; expansion
+vessels; domestic water simultaneity; gravity drainage; insulation thickness; piping datasheets
+and the measurement on real piping notes.
+**Human gates**: a piping practitioner; real piping notes.
+**User gain**: every trade the maintainer named is covered by the same checks.
+
+A trade release may start before the previous one ships when its practitioner is available, but
+releases ship in this order, each after its own measurement.
+
 ## Build order
 
 | R | Step | From | Depends on | Human input or blocker |
@@ -119,7 +301,7 @@ safety has validated each rule, whatever the result of the bench.
 | R32 | Guided first project; test with site users on a real cycle | 52, changed | R7, R19, R24 | two or three site users |
 | R33 | Installation in one command, with a CVCD demonstration project | 53 | R1 | — |
 | R34 | Demonstrator and MEASUREMENT-v3, verification scenario | 54, first half | R31, R32, R33 | — |
-| **Phase 4** | **Core B: steering and the assistant (1.1)** | | | |
+| **Phase 4** | **Core B: steering and the assistant (1.1, 1.2)** | | | |
 | R35 | Change orders and the baseline in force at a date | 45 | R8 | — |
 | R36 | Precedence and applicable edition, change-order side | 68 second half, 67 edition | R18, R35 | — |
 | R37 | Remark follow-up | 47 | R6 | — |
