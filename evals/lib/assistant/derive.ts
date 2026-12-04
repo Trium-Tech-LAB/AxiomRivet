@@ -49,13 +49,18 @@ export function effectiveOn(key: PieceKey, t: Checkpoint): string | null {
   return latest?.status === "accepted" ? (latest.effectiveOn ?? null) : null;
 }
 
-/** Pieces a question may draw on: the bench project's, in force at its date, within its filters. */
+/**
+ * Pieces a question may draw on: the bench project's, in force at its date (change orders by D1,
+ * minutes from their meeting date), within its filters.
+ */
 export function allowedPieces(question: Pick<Question, "asOf" | "filters">): Set<PieceKey> {
   const { phase, pieceKind } = question.filters;
   const allowed = new Set<PieceKey>();
   for (const p of ASSISTANT_PIECES) {
     if (p.project !== "a") continue;
     if (p.kind === "change_order" && !inForce(p.key, question.asOf)) continue;
+    // R43 decision: minutes count from the meeting date written in them, never the import date.
+    if (p.phase === "site_meeting" && (p.date === null || p.date > question.asOf.x)) continue;
     if (phase && !phase.includes(p.phase)) continue;
     if (pieceKind && !pieceKind.includes(p.kind)) continue;
     allowed.add(p.key);

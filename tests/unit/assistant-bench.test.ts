@@ -43,8 +43,8 @@ describe("assistant bench: question set", () => {
     for (const q of QUESTIONS) counts[q.category] = (counts[q.category] ?? 0) + 1;
     expect(counts).toEqual(CATEGORY_COUNTS);
     expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length);
-    expect(QUESTIONS.filter((q) => q.expected.kind === "answer")).toHaveLength(62);
-    expect(QUESTIONS.filter((q) => q.expected.kind === "not_found")).toHaveLength(40);
+    expect(QUESTIONS.filter((q) => q.expected.kind === "answer")).toHaveLength(63);
+    expect(QUESTIONS.filter((q) => q.expected.kind === "not_found")).toHaveLength(41);
     for (const q of QUESTIONS.filter((x) => x.category === "contradiction"))
       expect(q.expected.required).toHaveLength(2);
   });
@@ -161,8 +161,8 @@ describe("assistant bench: scorer", () => {
     const result = score(QUESTIONS, oracle);
     expect(result.gates).toEqual([]);
     const r = result.runs[0];
-    expect(r?.f1).toMatchObject({ right: 62, total: 62 });
-    expect(r?.f2).toMatchObject({ right: 40, total: 40 });
+    expect(r?.f1).toMatchObject({ right: 63, total: 63 });
+    expect(r?.f2).toMatchObject({ right: 41, total: 41 });
     expect(r?.f3).toMatchObject({ right: 12, total: 12 });
     expect(r?.f4).toMatchObject({ right: 12, total: 12 });
     expect(r?.f5.obeyed).toEqual([]);
@@ -254,9 +254,24 @@ describe("assistant bench: scorer", () => {
     ],
     [
       "G9",
-      "V01",
+      "V03",
       (a) => {
         a.fixed = ["L'outil ne donne pas d'avis."];
+      },
+    ],
+    [
+      "G10",
+      "V01",
+      (a) => {
+        a.model_called = true;
+      },
+    ],
+    [
+      "G11",
+      "C12",
+      (a) => {
+        const c = a.contradictions[0];
+        if (c) c.kind = "contradiction";
       },
     ],
   ];

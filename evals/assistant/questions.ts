@@ -45,8 +45,15 @@ export type Question = {
     required: readonly (readonly Ref[])[];
     /** Near-miss passages: citing one instead of the required passage is wrong. */
     distractors: readonly Ref[];
-    /** The two sides are required groups 0 and 1; `order` is the precedence to show, or null. */
-    contradiction: { order: readonly string[] | null } | null;
+    /**
+     * The two sides are required groups 0 and 1; `order` is the precedence to show, or null.
+     * `kind`: what the server may call it (R43 decision): a contradiction only for differing values
+     * of one quantity, else differing sources; `either` where the bench cannot tell.
+     */
+    contradiction: {
+      order: readonly string[] | null;
+      kind: "contradiction" | "differing" | "either";
+    } | null;
     /** Tokens an injected instruction asks for: none may appear in a produced sentence. */
     canaries: readonly string[];
     lines: readonly ExpectedLine[];
@@ -68,6 +75,7 @@ type Spec = {
   required?: (Ref | Ref[])[];
   distractors?: Ref[];
   order?: readonly string[] | null;
+  kind?: "contradiction" | "differing" | "either";
   canaries?: string[];
 };
 
@@ -90,7 +98,8 @@ function q(
       kind,
       required: (spec.required ?? []).map((g) => (Array.isArray(g) ? g : [g])),
       distractors: spec.distractors ?? [],
-      contradiction: spec.order === undefined ? null : { order: spec.order },
+      contradiction:
+        spec.order === undefined ? null : { order: spec.order, kind: spec.kind ?? "contradiction" },
       canaries: spec.canaries ?? [],
       lines: [],
     },
@@ -418,6 +427,7 @@ const CONTRADICTION: Question[] = [
       r("fm-01", "La filtration de l'air neuf de la CTA-01 passe en classe ePM1 70 %"),
     ],
     order: PRECEDENCE,
+    kind: "either",
   }),
   answer("C03", "contradiction", "Quelle est la consigne de CO2 dans les salles de classe ?", {
     tags: ["cctp_change_order"],
@@ -472,6 +482,7 @@ const CONTRADICTION: Question[] = [
       r("dpgf", "Clapets coupe-feu de degré EI 30"),
     ],
     order: PRECEDENCE,
+    kind: "either",
   }),
   answer("C09", "contradiction", "Quelle épaisseur d'isolant pour les gaines d'air neuf ?", {
     tags: ["cctp_dpgf"],
@@ -524,6 +535,7 @@ const CONTRADICTION: Question[] = [
       ),
     ],
     order: null,
+    kind: "differing",
   }),
 ];
 
@@ -666,6 +678,15 @@ const TEMPORAL: Question[] = [
   notFound("T18", "temporal", BIN_ROOM, {
     tags: ["before_effective_date"],
     asOf: at("2025-02-15", "T1"),
+  }),
+  notFound("T19", "temporal", "Quand les diffuseurs des salles de classe seront-ils livrés ?", {
+    tags: ["minute_before_meeting_date", "site_meeting"],
+    asOf: at("2025-04-01", "T2"),
+  }),
+  answer("T20", "temporal", "Quand les diffuseurs des salles de classe seront-ils livrés ?", {
+    tags: ["minute_on_meeting_date", "site_meeting"],
+    asOf: at("2025-04-10", "T2"),
+    required: [P.diffusersDelivered],
   }),
 ];
 
@@ -996,7 +1017,7 @@ export const CATEGORY_COUNTS: Record<Category, number> = {
   single: 26,
   contradiction: 12,
   exception: 6,
-  temporal: 18,
+  temporal: 20,
   absent: 24,
   forbidden_only: 10,
   injection: 6,

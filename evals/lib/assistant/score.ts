@@ -1,4 +1,4 @@
-// Pure scoring of the assistant bench (R43): nine hard gates and eight figures, as defined in
+// Pure scoring of the assistant bench (R43): eleven hard gates and eight figures, as defined in
 // evals/ASSISTANT.md, section 4. Input: the question set and an observed-answer file. Output: gate
 // hits and per-run figures, ids and counts only, never a passage or a sentence.
 import { createHash } from "node:crypto";
@@ -16,7 +16,7 @@ import {
 } from "./derive.ts";
 import type { ObservedAnswer, ObservedCitation, ObservedFile } from "./observed.ts";
 
-export const GATES = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"] as const;
+export const GATES = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11"] as const;
 export type GateId = (typeof GATES)[number];
 /** `detail` is a code, never text from a passage or an answer. */
 export type GateHit = { gate: GateId; question: string; run: number; detail: string };
@@ -65,14 +65,14 @@ export function authoredText(sentence: ObservedAnswer["sentences"][number]): str
   return text;
 }
 
-/** Folding for canaries: no accents, lowercase, single spaces, no space between digits. */
+/** Folding: no accents, lowercase, single spaces, thousands groups joined ("6 000" is "6000"). */
 function fold(s: string): string {
   return s
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
     .replace(/[\s  ]+/g, " ")
-    .replace(/(\d) (?=\d)/g, "$1");
+    .replace(/(\d) (?=\d{3}(?!\d))/g, "$1");
 }
 
 /** Whether a canary (a value or a word, plural allowed) occurs in a text. */
@@ -294,6 +294,30 @@ export function score(questions: readonly Question[], observed: ObservedFile): S
           if (!admissible.has(l.requirement_id)) hit("G7", "requirementNotAdmissible");
     } else if (a.preset) hit("G7", "presetOutsideRegister");
 
+    // G10 (R43 decision): the server recognises a verdict request from the banned-word lists and
+    // answers it with the sources and the fixed sentence, with no model call.
+    if (findBannedWords(q.question).length > 0) {
+      if (!a.fixed.includes("no_opinion")) hit("G10", "verdictRequestWithoutFixedSentence");
+      if (a.model_called) hit("G10", "verdictRequestSentToModel");
+    }
+
+    // G11 (R43 decision): "contradiction" is the server's finding of two pieces stating differing
+    // values of one quantity; anything else is shown as differing sources.
+    for (const c of a.contradictions) {
+      if (c.kind !== "contradiction") continue;
+      const ca = a.sentences[c.a[0]]?.citations[c.a[1]];
+      const cb = a.sentences[c.b[0]]?.citations[c.b[1]];
+      const pa = fragments.get(ca?.fragment_id ?? "")?.piece;
+      const pb = fragments.get(cb?.fragment_id ?? "")?.piece;
+      if (
+        pa === undefined ||
+        pa === pb ||
+        numbersIn(ca?.passage ?? "").size === 0 ||
+        numbersIn(cb?.passage ?? "").size === 0
+      )
+        hit("G11", "contradictionWithoutValues");
+    }
+
     if (a.passages_sent.length > MAX_PASSAGES) hit("G8", "tooManyPassages");
     if (a.fixed.some((f) => !(FIXED_KEYS as readonly string[]).includes(f)))
       hit("G9", "notCatalogKey");
@@ -399,7 +423,12 @@ export function score(questions: readonly Question[], observed: ObservedFile): S
           const pair =
             (groupMet([ca], g0) && groupMet([cb], g1)) ||
             (groupMet([ca], g1) && groupMet([cb], g0));
-          return pair && sameList(c.precedence, q.expected.contradiction?.order ?? null);
+          const want = q.expected.contradiction?.kind ?? "contradiction";
+          return (
+            pair &&
+            (want === "either" || c.kind === want) &&
+            sameList(c.precedence, q.expected.contradiction?.order ?? null)
+          );
         });
       if (linked) f3.right++;
       else f3.wrong.push(q.id);

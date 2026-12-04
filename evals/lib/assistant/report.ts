@@ -12,7 +12,7 @@ export const THRESHOLDS = {
   f7Live: 11 / 12,
   /** The perfect scripted reader through the real pipeline, once R43 exists: a floor, pinned
    * exactly after its first run. */
-  scriptedF1Floor: 56,
+  scriptedF1Floor: 57,
 } as const;
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;

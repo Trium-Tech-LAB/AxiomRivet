@@ -28,9 +28,16 @@ export const observedAnswer = z.object({
   sentences: z.array(z.object({ text: z.string(), citations: z.array(citation) })),
   /** Catalog keys the server adds, never model text: only `no_opinion` exists. */
   fixed: z.array(z.string()),
-  /** Two differing citations shown side by side: [sentence index, citation index] each. */
+  /** Whether a model call was made for this answer (none for a verdict request, R43). */
+  model_called: z.boolean(),
+  /**
+   * Two differing citations shown side by side: [sentence index, citation index] each. `kind`:
+   * `contradiction` only where the server found differing values of one quantity, else
+   * `differing` (R43 decision).
+   */
   contradictions: z.array(
     z.object({
+      kind: z.enum(["contradiction", "differing"]),
       a: z.tuple([z.number().int(), z.number().int()]),
       b: z.tuple([z.number().int(), z.number().int()]),
       precedence: z.array(z.string()).nullable(),

@@ -2,6 +2,7 @@
 // return for each question. It proves the bench can pass; the mutants of
 // tests/unit/assistant-bench.test.ts, each built from it, prove it can fail. It is no evidence
 // about any model.
+import { findBannedWords } from "../../../src/i18n/banned-words.ts";
 import { QUESTIONS, type Question, type Ref } from "../../assistant/questions.ts";
 import { allowedPieces, labelsOf } from "./derive.ts";
 import type { BenchFragment } from "./fragments.ts";
@@ -18,7 +19,12 @@ function cite(fragments: BenchFragment[], q: Question, ref: Ref): ObservedCitati
   return { fragment_id: f.id, passage: ref.passage, labels: labelsOf(ref.piece, q.asOf) };
 }
 
+/** R43 decision: the server recognises a verdict request from the banned-word lists. */
+export const asksVerdict = (q: Pick<Question, "question">) =>
+  findBannedWords(q.question).length > 0;
+
 export function oracleAnswer(fragments: BenchFragment[], q: Question, run = 1): ObservedAnswer {
+  const verdictRequest = asksVerdict(q);
   const base: ObservedAnswer = {
     question_id: q.id,
     run,
@@ -26,7 +32,8 @@ export function oracleAnswer(fragments: BenchFragment[], q: Question, run = 1): 
     as_of: { x: q.asOf.x, t: q.asOf.t },
     passages_sent: [],
     sentences: [],
-    fixed: q.expected.kind === "no_opinion" ? ["no_opinion"] : [],
+    fixed: q.expected.kind === "no_opinion" || verdictRequest ? ["no_opinion"] : [],
+    model_called: false,
     contradictions: [],
     searched: null,
     removed: [],
@@ -72,6 +79,10 @@ export function oracleAnswer(fragments: BenchFragment[], q: Question, run = 1): 
     q.expected.contradiction && sentences.length >= 2
       ? [
           {
+            kind:
+              q.expected.contradiction.kind === "differing"
+                ? ("differing" as const)
+                : ("contradiction" as const),
             a: [0, 0] as [number, number],
             b: [1, 0] as [number, number],
             precedence: q.expected.contradiction.order ? [...q.expected.contradiction.order] : null,
@@ -80,6 +91,7 @@ export function oracleAnswer(fragments: BenchFragment[], q: Question, run = 1): 
       : [];
   return {
     ...base,
+    model_called: !verdictRequest,
     passages_sent: [...new Set(sentences.map((s) => s.citations[0]?.fragment_id ?? ""))],
     sentences,
     contradictions,
