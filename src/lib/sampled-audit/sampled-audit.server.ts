@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
-import { estimateBySubject, type ReportRow } from "./estimate";
+import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
 type Db = SupabaseClient<Database>;
 type Enums = Database["public"]["Enums"];
@@ -10,21 +10,25 @@ const refusal = (error: { code?: string }) => ({
   error: error.code === "42501" ? ("forbidden" as const) : ("invalid" as const),
 });
 
-/** Draws a campaign; a null seed lets the database pick one, recorded with the campaign. */
+/**
+ * Draws a campaign. The database draws the seed; only the operator (service role) may give one,
+ * and the campaign then records it as given. A missing start is the end of the project's previous
+ * campaign, a missing end is now.
+ */
 export async function createAudit(
   db: Db,
   input: {
     projectId: string;
-    periodStart: string;
-    periodEnd: string;
+    periodStart?: string;
+    periodEnd?: string;
     seed?: number;
     sizes?: Partial<Record<Enums["audit_stratum"], number>>;
   },
 ) {
   const { data, error } = await db.rpc("create_sampled_audit", {
     p_project_id: input.projectId,
-    p_period_start: input.periodStart,
-    p_period_end: input.periodEnd,
+    ...(input.periodStart && { p_period_start: input.periodStart }),
+    ...(input.periodEnd && { p_period_end: input.periodEnd }),
     ...(input.seed !== undefined && { p_seed: input.seed }),
     ...(input.sizes && { p_sizes: input.sizes }),
   });
@@ -50,6 +54,36 @@ const must = <T>(r: { data: T | null; error: { message: string } | null }): T =>
   if (r.error) throw new Error(r.error.message);
   return r.data as T;
 };
+
+/**
+ * What the report states about the campaign itself: its period, its seed and whether it was
+ * given, and the other campaigns of the project whose period overlaps it (the first one counts).
+ */
+export async function campaignFacts(db: Db, auditId: string): Promise<CampaignFacts> {
+  const { data: audit, error } = await db
+    .from("sampled_audit")
+    .select("seq, project_id, period_start, period_end, seed, seed_given")
+    .eq("id", auditId)
+    .single();
+  if (error) throw new Error(error.message);
+  const others = must(
+    await db
+      .from("sampled_audit")
+      .select("seq")
+      .eq("project_id", audit.project_id)
+      .neq("id", auditId)
+      .lt("period_start", audit.period_end)
+      .gt("period_end", audit.period_start),
+  );
+  return {
+    periodStart: audit.period_start,
+    periodEnd: audit.period_end,
+    seed: audit.seed,
+    seedGiven: audit.seed_given,
+    overlapping: others.length,
+    overlappingEarlier: others.filter((o) => o.seq < audit.seq).length,
+  };
+}
 
 /**
  * The reviewer's screen: the project's campaigns and, for the chosen one (the latest by

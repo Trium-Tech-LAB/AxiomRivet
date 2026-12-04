@@ -841,14 +841,14 @@ isOneToOne: false
                   ]
                 },"sampled_audit": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seq": number,"sizes": NonNullable<Json>
+                    "created_at": string,"created_by": string | null,"id": string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seed_given": boolean,"seq": number,"sizes": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seq"?: never,"sizes": NonNullable<Json>
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seed_given": boolean,"seq"?: never,"sizes": NonNullable<Json>
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"period_end"?: string,"period_start"?: string,"project_id"?: string,"seed"?: number,"seq"?: never,"sizes"?: NonNullable<Json>
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"period_end"?: string,"period_start"?: string,"project_id"?: string,"seed"?: number,"seed_given"?: boolean,"seq"?: never,"sizes"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -885,6 +885,38 @@ isOneToOne: false
       referencedColumns: ["kind","key","version"]
     },{
       foreignKeyName: "sampled_audit_item_subject_kind_subject_key_subject_versio_fkey"
+      columns: ["subject_kind","subject_key","subject_version"]
+isOneToOne: false
+      referencedRelation: "validation_subject"
+      referencedColumns: ["kind","key","version"]
+    }
+                  ]
+                },"sampled_audit_stratum": {
+                  Row: {
+                    "audit_id": string,"id": string,"population": number,"project_id": string,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audit_id": string,"id"?: string,"population": number,"project_id": string,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
+                  }
+                  Update: {
+                    "audit_id"?: string,"id"?: string,"population"?: number,"project_id"?: string,"stratum"?: Database["public"]['Enums']["audit_stratum"],"subject_key"?: string,"subject_kind"?: Database["public"]['Enums']["subject_kind"],"subject_version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sampled_audit_stratum_audit_id_project_id_fkey"
+      columns: ["audit_id","project_id"]
+isOneToOne: false
+      referencedRelation: "sampled_audit"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "sampled_audit_stratum_subject_kind_subject_key_subject_ver_fkey"
+      columns: ["subject_kind","subject_key","subject_version"]
+isOneToOne: false
+      referencedRelation: "current_validation"
+      referencedColumns: ["kind","key","version"]
+    },{
+      foreignKeyName: "sampled_audit_stratum_subject_kind_subject_key_subject_ver_fkey"
       columns: ["subject_kind","subject_key","subject_version"]
 isOneToOne: false
       referencedRelation: "validation_subject"
@@ -1377,7 +1409,7 @@ isOneToOne: false
 { Args: { "p_project_id": string,"p_title": string }; Returns: string
                            },
 "create_sampled_audit":
-{ Args: { "p_period_end": string,"p_period_start": string,"p_project_id": string,"p_seed"?: number,"p_sizes"?: Json }; Returns: string
+{ Args: { "p_period_end"?: string,"p_period_start"?: string,"p_project_id": string,"p_seed"?: number,"p_sizes"?: Json }; Returns: string
                            },
 "current_model_provider":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1558,7 +1590,7 @@ isOneToOne: false
                            },
 "sampled_audit_report":
 { Args: { "p_audit_id": string }; Returns: {
-              "agreed": number,"drawn": number,"missed": number,"population": number,"reviewed": number,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number,"wrong": number
+              "agreed": number,"drawn": number,"missed": number,"population": number,"reviewed": number,"revised": number,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number,"wrong": number
             }[]
                            },
 "save_model_settings":

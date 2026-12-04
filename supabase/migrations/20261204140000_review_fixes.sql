@@ -108,3 +108,188 @@ alter table public.validation_decision
 alter table public.feedback_triage
   add constraint feedback_triage_regression_test_length
     check (char_length(regression_test) <= 200);
+
+-- R5b, as confirmed by the expert (evals/AUDIT.md).
+--
+-- Whether the seed was given by the operator rather than drawn by the database. A given seed can
+-- be chosen until a convenient sample comes up, so its campaign is not valid for a MEASUREMENT
+-- document. Campaigns drawn before this column existed may have had a seed chosen by any
+-- auditor: they count as given.
+alter table public.sampled_audit add column seed_given boolean not null default true;
+alter table public.sampled_audit alter column seed_given drop default;
+
+-- The population of each (subject, stratum) as counted at the draw, so that the report never
+-- depends on the live population (a subject disabled since, results added since).
+create table public.sampled_audit_stratum (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null,
+  audit_id uuid not null,
+  subject_kind public.subject_kind not null,
+  subject_key text not null,
+  subject_version integer not null,
+  stratum public.audit_stratum not null,
+  population integer not null check (population > 0),
+  foreign key (audit_id, project_id) references public.sampled_audit (id, project_id)
+    on delete cascade,
+  foreign key (subject_kind, subject_key, subject_version)
+    references public.validation_subject (kind, key, version),
+  unique (audit_id, subject_kind, subject_key, subject_version, stratum)
+);
+
+-- Campaigns drawn before this migration: their population as counted now, the closest record
+-- there is (every campaign of R5b predates any release).
+insert into public.sampled_audit_stratum (project_id, audit_id, subject_kind, subject_key,
+  subject_version, stratum, population)
+select a.project_id, a.id, p.subject_kind, p.subject_key, p.subject_version, p.stratum, count(*)
+from public.sampled_audit a
+cross join lateral public.audit_population(a.project_id, a.period_start, a.period_end) p
+group by 1, 2, 3, 4, 5, 6;
+
+create trigger sampled_audit_stratum_refuse_update before update on public.sampled_audit_stratum
+for each row execute function public.refuse_update();
+create trigger sampled_audit_stratum_refuse_delete before delete on public.sampled_audit_stratum
+for each row execute function public.refuse_delete();
+create trigger sampled_audit_stratum_refuse_truncate before truncate
+on public.sampled_audit_stratum
+for each statement execute function public.refuse_truncate();
+create trigger audit after insert on public.sampled_audit_stratum
+for each row execute function public.audit_row();
+
+revoke all on public.sampled_audit_stratum from anon, authenticated;
+grant select on public.sampled_audit_stratum to authenticated;
+revoke insert, update, delete, truncate on public.sampled_audit_stratum from service_role;
+alter table public.sampled_audit_stratum enable row level security;
+create policy sampled_audit_stratum_select on public.sampled_audit_stratum for select
+  to authenticated
+  using (public.has_role(project_id,
+    array['administrator', 'compliance_officer']::public.project_role[]));
+
+/**
+ * Draws a campaign. The seed comes from gen_random_uuid(); only the operator (service role,
+ * `pnpm audit:sample --seed`) may give one, recorded as given. The period starts by default where
+ * the project's previous campaign ended (at the project's creation for the first one) and ends
+ * by default now; an end in the future is cut at now, so that the recorded period and seed redraw
+ * the recorded sample. Sizes per stratum default to evals/AUDIT.md's. Within each (subject,
+ * stratum), results are ranked by SHA-256 of the seed and the result id and the first
+ * `sizes[stratum]` are drawn; a smaller stratum is drawn whole. The population and the draw are
+ * read in one statement, so that the frozen counts and the drawn items agree.
+ */
+drop function public.create_sampled_audit(uuid, timestamptz, timestamptz, bigint, jsonb);
+create function public.create_sampled_audit(
+  p_project_id uuid,
+  p_period_start timestamptz default null,
+  p_period_end timestamptz default null,
+  p_seed bigint default null,
+  p_sizes jsonb default null
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_operator boolean := (select auth.uid()) is null
+    and coalesce((select auth.jwt()) ->> 'role', '') = 'service_role';
+  v_seed bigint;
+  v_sizes jsonb := coalesce(p_sizes,
+    '{"finding": 15, "no_gap": 30, "not_found": 30, "other": 5}'::jsonb);
+  v_start timestamptz;
+  v_end timestamptz := least(coalesce(p_period_end, now()), now());
+  v_id uuid;
+begin
+  if not public.may_audit(p_project_id) then
+    raise exception 'this action needs the administrator or compliance officer role'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if p_seed is not null and not v_operator then
+    raise exception 'the seed is drawn by the database; only the operator may give one'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if jsonb_typeof(v_sizes) <> 'object' or exists (
+    select 1 from jsonb_each(v_sizes) e
+    where e.key not in (select unnest(enum_range(null::public.audit_stratum))::text)
+      or jsonb_typeof(e.value) <> 'number' or e.value::numeric <> trunc(e.value::numeric)
+      or e.value::numeric not between 0 and 1000
+  ) then
+    raise exception 'sizes are whole numbers from 0 to 1000 per stratum'
+      using errcode = 'invalid_parameter_value';
+  end if;
+  -- 52 random bits of a version 4 UUID (its last 13 hex digits): a JavaScript safe integer.
+  v_seed := coalesce(p_seed,
+    ('x' || substr(replace(gen_random_uuid()::text, '-', ''), 20, 13))::bit(52)::bigint);
+  v_start := coalesce(p_period_start,
+    (select a.period_end from public.sampled_audit a where a.project_id = p_project_id
+     order by a.seq desc limit 1),
+    (select p.created_at from public.project p where p.id = p_project_id));
+  insert into public.sampled_audit (project_id, period_start, period_end, seed, seed_given, sizes,
+    created_by)
+  values (p_project_id, v_start, v_end, v_seed, p_seed is not null, v_sizes, auth.uid())
+  returning id into v_id;
+  with population as (
+    select p.*, sha256(convert_to(v_seed::text || ':' || p.result_id::text, 'UTF8')) as draw_key
+    from public.audit_population(p_project_id, v_start, v_end) p
+  ), strata as (
+    insert into public.sampled_audit_stratum (project_id, audit_id, subject_kind, subject_key,
+      subject_version, stratum, population)
+    select p_project_id, v_id, x.subject_kind, x.subject_key, x.subject_version, x.stratum,
+      count(*)
+    from population x
+    group by x.subject_kind, x.subject_key, x.subject_version, x.stratum
+  )
+  insert into public.sampled_audit_item (project_id, audit_id, result_kind, result_id,
+    subject_kind, subject_key, subject_version, stratum, drawn_order)
+  select p_project_id, v_id, d.result_kind, d.result_id, d.subject_kind, d.subject_key,
+    d.subject_version, d.stratum, row_number() over (order by d.draw_key)
+  from (
+    select x.*, row_number() over (
+        partition by x.subject_kind, x.subject_key, x.subject_version, x.stratum
+        order by x.draw_key
+      ) as rank
+    from population x
+  ) d
+  where d.rank <= coalesce((v_sizes ->> d.stratum::text)::integer, 0);
+  return v_id;
+end;
+$$;
+
+/**
+ * Counts only, per subject and stratum, from the campaign's own rows: the population frozen at
+ * the draw, the drawn items, those reviewed, each latest verdict, and the items whose verdict was
+ * revised (more than one verdict row). No result, passage, name or file name.
+ */
+drop function public.sampled_audit_report(uuid);
+create function public.sampled_audit_report(p_audit_id uuid)
+returns table (
+  subject_kind public.subject_kind, subject_key text, subject_version integer,
+  stratum public.audit_stratum, population bigint, drawn bigint, reviewed bigint, agreed bigint,
+  wrong bigint, missed bigint, revised bigint
+)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_audit public.sampled_audit;
+begin
+  select * into v_audit from public.sampled_audit a where a.id = p_audit_id;
+  if not public.may_audit(v_audit.project_id) then
+    raise exception 'this action needs the administrator or compliance officer role'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select s.subject_kind, s.subject_key, s.subject_version, s.stratum, s.population::bigint,
+    count(i.id), count(v.verdict),
+    count(*) filter (where v.verdict = 'agreed'), count(*) filter (where v.verdict = 'wrong'),
+    count(*) filter (where v.verdict = 'missed'), count(*) filter (where v.n > 1)
+  from public.sampled_audit_stratum s
+  left join public.sampled_audit_item i
+    on i.audit_id = s.audit_id and i.subject_kind = s.subject_kind
+    and i.subject_key = s.subject_key and i.subject_version = s.subject_version
+    and i.stratum = s.stratum
+  left join lateral (
+    select (array_agg(x.verdict order by x.seq desc))[1] as verdict, count(*) as n
+    from public.sampled_audit_verdict x where x.item_id = i.id
+  ) v on true
+  where s.audit_id = v_audit.id
+  group by s.subject_kind, s.subject_key, s.subject_version, s.stratum, s.population
+  order by 1, 2, 3, 4;
+end;
+$$;
+
+revoke execute on function public.create_sampled_audit, public.sampled_audit_report
+  from public, anon;
+grant execute on function public.create_sampled_audit, public.sampled_audit_report
+  to authenticated, service_role;

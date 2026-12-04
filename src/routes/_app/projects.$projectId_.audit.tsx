@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n";
 import { getProject } from "@/lib/projects";
-import type { Estimate } from "@/lib/sampled-audit/estimate";
+import type { Counts, Estimate, ReportRow } from "@/lib/sampled-audit/estimate";
 import {
   AUDIT_VERDICTS,
   createAuditFn,
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/audit")({
 type Loaded = Extract<Awaited<ReturnType<typeof getAudits>>, { allowed: true }>;
 type Campaign = NonNullable<Loaded["audit"]>;
 type Item = Campaign["items"][number];
+type Stratum = ReportRow["stratum"] | "all";
 
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -101,7 +102,7 @@ function DrawForm({ projectId }: { projectId: string }) {
       onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        const seed = String(form.get("seed") ?? "").trim();
+        const from = String(form.get("from") ?? "");
         const to = new Date(`${form.get("to")}T00:00:00Z`);
         to.setUTCDate(to.getUTCDate() + 1);
         setPending(true);
@@ -110,10 +111,10 @@ function DrawForm({ projectId }: { projectId: string }) {
           const result = await draw({
             data: {
               projectId,
-              periodStart: new Date(`${form.get("from")}T00:00:00Z`).toISOString(),
+              // Empty: from the end of the previous campaign, chosen by the database.
+              ...(from && { periodStart: new Date(`${from}T00:00:00Z`).toISOString() }),
               // The whole last day; the database cuts a period ending in the future at now.
               periodEnd: to.toISOString(),
-              ...(seed && { seed: Number(seed) }),
             },
           });
           if (!result.ok) setError(result.error);
@@ -132,28 +133,17 @@ function DrawForm({ projectId }: { projectId: string }) {
     >
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-from`}>{t("sampledAudit.from")}</Label>
-        <Input id={`${id}-from`} name="from" type="date" required defaultValue={today} />
+        <Input id={`${id}-from`} name="from" type="date" aria-describedby={`${id}-from-hint`} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-to`}>{t("sampledAudit.to")}</Label>
         <Input id={`${id}-to`} name="to" type="date" required defaultValue={today} />
       </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-seed`}>{t("sampledAudit.seed")}</Label>
-        <Input
-          id={`${id}-seed`}
-          name="seed"
-          inputMode="numeric"
-          pattern="[0-9]{1,15}"
-          className="w-48"
-          aria-describedby={`${id}-seed-hint`}
-        />
-      </div>
       <Button type="submit" disabled={pending}>
         {t("sampledAudit.draw")}
       </Button>
-      <p id={`${id}-seed-hint`} className="w-full text-xs text-muted-foreground">
-        {t("sampledAudit.seedHint")}
+      <p id={`${id}-from-hint`} className="w-full text-xs text-muted-foreground">
+        {t("sampledAudit.fromHint")}
       </p>
       {error && (
         <Alert variant="destructive" className="w-full">
@@ -173,7 +163,11 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
   const percent = (x: number) =>
     new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(x);
   const rate = (e: Estimate) =>
-    e.missRate === null ? t("sampledAudit.notAvailable") : percent(e.missRate);
+    !e.complete
+      ? t("sampledAudit.incomplete", { reviewed: e.reviewed, drawn: e.drawn })
+      : e.rate === null
+        ? t("sampledAudit.notAvailable")
+        : `${t(`sampledAudit.measures.${e.measure}`)} ${percent(e.rate)}`;
   const interval = (e: Estimate) =>
     e.interval
       ? t("sampledAudit.range", { low: percent(e.interval[0]), high: percent(e.interval[1]) })
@@ -211,29 +205,31 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
               <th className="pr-3 text-right">{t("sampledAudit.verdicts.agreed")}</th>
               <th className="pr-3 text-right">{t("sampledAudit.verdicts.wrong")}</th>
               <th className="pr-3 text-right">{t("sampledAudit.verdicts.missed")}</th>
-              <th className="pr-3 text-right">{t("sampledAudit.missRate")}</th>
+              <th className="pr-3 text-right">{t("sampledAudit.rate")}</th>
               <th className="text-right">{t("sampledAudit.interval")}</th>
             </tr>
           </thead>
           <tbody>
-            {campaign.subjects.flatMap((s) =>
-              [...s.strata, { ...s, stratum: "all" as const }].map((e) => (
-                <tr key={`${s.kind}/${s.key}/${s.version}/${e.stratum}`} className="border-b">
+            {campaign.subjects.flatMap((s) => {
+              const row = (stratum: Stratum, c: Counts, e: Estimate | null) => (
+                <tr key={`${s.kind}/${s.key}/${s.version}/${stratum}`} className="border-b">
                   <td className="py-1 pr-3">
                     {s.key} {s.version}
                   </td>
-                  <td className="pr-3">{t(`sampledAudit.strata.${e.stratum}`)}</td>
-                  <td className="pr-3 text-right">{e.population}</td>
-                  <td className="pr-3 text-right">{e.drawn}</td>
-                  <td className="pr-3 text-right">{e.reviewed}</td>
-                  <td className="pr-3 text-right">{e.agreed}</td>
-                  <td className="pr-3 text-right">{e.wrong}</td>
-                  <td className="pr-3 text-right">{e.missed}</td>
-                  <td className="pr-3 text-right">{rate(e)}</td>
-                  <td className="text-right">{interval(e)}</td>
+                  <td className="pr-3">{t(`sampledAudit.strata.${stratum}`)}</td>
+                  <td className="pr-3 text-right">{c.population}</td>
+                  <td className="pr-3 text-right">{c.drawn}</td>
+                  <td className="pr-3 text-right">{c.reviewed}</td>
+                  <td className="pr-3 text-right">{c.agreed}</td>
+                  <td className="pr-3 text-right">{c.wrong}</td>
+                  <td className="pr-3 text-right">{c.missed}</td>
+                  <td className="pr-3 text-right">{e && rate(e)}</td>
+                  <td className="text-right">{e && interval(e)}</td>
                 </tr>
-              )),
-            )}
+              );
+              // The "all" line sums counts only: strata are drawn at different rates.
+              return [...s.strata.map((e) => row(e.stratum, e, e)), row("all", s.total, null)];
+            })}
           </tbody>
         </table>
       </section>

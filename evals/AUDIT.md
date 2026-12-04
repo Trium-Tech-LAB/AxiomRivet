@@ -1,14 +1,15 @@
 # Sampled audit of results (R5b)
 
-**Status: proposed defaults, to be confirmed by the `expert` subagent before the first audit**
-(`CLAUDE.md`, model split, case 4; `docs/ROADMAP.md`, R5b). Nothing below is a validated method
-yet; change the defaults here and in `public.create_sampled_audit` together.
+**Status: confirmed by expert 2026-12-04** (`CLAUDE.md`, model split, case 4; `docs/ROADMAP.md`,
+R5b). Change the defaults here and in `public.create_sampled_audit` together.
 
 ## What is drawn
 
-A campaign covers one project and one period `[start, end)`; an end in the future is cut at the
-time of the draw. Its population is every result created in the period by an **enabled** version
-of a rule or feature (`validation_subject.enabled`), from `public.audit_population`:
+A campaign covers one project and one period `[start, end)`. The start defaults to the end of the
+project's previous campaign (the project's creation for the first one), the end to now; an end in
+the future is cut at the time of the draw. Its population is every result created in the period
+by an **enabled** version of a rule or feature (`validation_subject.enabled`), from
+`public.audit_population`:
 
 | Result | Subject | Stratum |
 |---|---|---|
@@ -18,51 +19,87 @@ of a rule or feature (`validation_subject.enabled`), from `public.audit_populati
 | Assistant answer (R43, not built) | the assistant | `not_found` for "not found" answers |
 
 Human decisions (validated assessments, a `not_applicable` decision) are not results of a rule or
-feature and are not drawn.
+feature and are not drawn. Objects nobody ever checked produce no result: they are outside the
+population, and no audit says anything about them.
 
-## Default sample sizes, per subject and stratum
+The population of each (subject, stratum) is counted at the draw and stored with the campaign
+(`sampled_audit_stratum`): the report never reads the live population, so it stays the same once a
+subject is disabled or results are added.
+
+## Sample sizes, per subject and stratum
 
 | Stratum | Default | Why |
 |---|---:|---|
-| `no_gap` | 20 | Misses hide here, and feedback never sees them |
-| `not_found` | 20 | Same, for the assistant |
-| `finding` | 10 | Mostly checks false alarms, which feedback already reports |
+| `no_gap` | 30 | Misses hide here, and feedback never sees them |
+| `not_found` | 30 | Same, for the assistant |
+| `finding` | 15 | Measures false alarms, which feedback already partly reports |
 | `other` | 5 | A sanity look at undetermined results |
 
-A stratum smaller than its size is drawn whole. The command takes other sizes
+A stratum smaller than its size is drawn whole: a census, reported with the same interval as a
+sample (conservative; no finite-population correction). The command takes other sizes
 (`pnpm audit:sample --sizes '{"no_gap": 40}'`); a stratum left out of the sizes is not drawn.
 
 ## The draw
 
 Within each (subject, stratum), results are ranked by SHA-256 of `seed:result_id` and the first
-*n* are drawn: a seeded pseudo-random permutation, implemented in SQL with no dependency. The
-seed (random when none is given) and the sizes are recorded with the campaign, so the recorded
-period and seed redraw the recorded sample (`tests/db/sampled-audit.test.ts`). Every campaign is
-an inserted row in the audit trail, so drawing again until a convenient sample comes up leaves a
-trace.
+*n* are drawn: a seeded pseudo-random permutation, implemented in SQL with no dependency. **The
+seed is drawn by the database** (52 bits of a `gen_random_uuid()`); no auditor chooses it, so no
+one can draw again until a convenient sample comes up without leaving the trace of every
+campaign in the audit trail. The operator alone (`pnpm audit:sample --seed`) may give a seed, to
+redraw a recorded campaign: the campaign then records the seed as given, and its report says
+"Seed given: not valid for MEASUREMENT". The seed and the sizes are recorded with the campaign,
+so the recorded period and seed redraw the recorded sample (`tests/db/sampled-audit.test.ts`).
 
-## Verdicts and the estimate
+When campaigns of a project overlap in time, **only the first one counts**; the report prints how
+many campaigns overlap its period and how many of them came first. Starting each campaign where
+the previous one ended, the default, avoids overlaps.
 
-A project administrator or regulatory officer marks each item `agreed`, `wrong` or `missed` on
-the project's audit screen (inserted rows, the latest wins). Per subject and stratum the report
-gives the results in the period, drawn, reviewed, agreed, wrong and missed, and the miss rate
-`missed / reviewed` with its 95 % Wilson interval (`evals/lib/wilson.ts`).
+## Verdicts
 
-The per-stratum rate is the estimate for that stratum. The subject's line sums its strata
-unweighted; because `no_gap` is over-sampled, it is not the subject's population rate. Weighting
-by the population counts the report also prints is one of the points to settle with the expert.
+A project administrator or regulatory officer marks each item on the project's audit screen
+(inserted rows, the latest wins; the report counts the items whose verdict was revised):
+
+| Stratum | `missed` | `wrong` |
+|---|---|---|
+| `no_gap`, `not_found`, `other` | a gap (or an answer) exists that the result should have reported | the conclusion holds, but a value or the object is wrong |
+| `finding` | the gap is real, but another one on the same object was missed: counted, in no rate | a false alarm: there is no such gap |
+
+## The estimate
+
+Rates are given **per stratum only**, never for a subject as a whole: strata are sampled at
+different rates, so a sum over them estimates nothing. The subject's "all" line sums the counts.
+
+- **Miss rate** = `missed / reviewed`, on the strata without a finding (`no_gap`, `not_found`,
+  `other`).
+- **False-alarm rate** = `wrong / reviewed`, on `finding`.
+- Each with its 95 % Wilson interval (`evals/lib/wilson.ts`).
+- A rate is printed only once every drawn item of the stratum is reviewed; before that the report
+  prints "incomplete *k*/*n*".
+
+What the miss rate on `no_gap` estimates: the share of the results that found no gap which hide
+one. It is not the tool's sensitivity (the share of real gaps it finds), and objects never checked
+are outside it.
+
+Upper bound of the 95 % Wilson interval when no miss is found, as `evals/lib/wilson.ts` computes
+it:
+
+| Reviewed `no_gap` | Upper bound at 0 misses |
+|---:|---:|
+| 20 | 16.1 % |
+| 30 | 11.4 % |
+| 60 | 6.0 % |
+| 73 | 5.0 % |
+
+**Guideline for the validator** (a person decides; nothing is automatic): at least 60 reviewed
+`no_gap` results with none missed, cumulated over non-overlapping campaigns of the same subject
+version, before a rule or feature is considered for `validated`.
 
 ## What leaves the deployment
 
-`pnpm audit:sample --report <campaign>` prints counts, the period and the seed, for the
-release's MEASUREMENT document. No result, passage, name or file name enters it
-(`tests/db/sampled-audit.test.ts`).
+`pnpm audit:sample --report <campaign>` prints counts, the period, the seed, the overlapping
+campaigns and the revised verdicts, for the release's MEASUREMENT document. No result, passage,
+name or file name enters it (`tests/db/sampled-audit.test.ts`).
 
-## Open points for the expert
+## Cadence
 
-- Sizes per stratum, and whether they should depend on the population.
-- Weighting the subject's rate across strata, or reporting strata only.
-- Whether `missed` on a `finding` result (a gap flagged, another one missed) counts toward the
-  miss rate.
-- How often a deployment in use is audited (the roadmap says each release and at least once a
-  quarter).
+Each release, and at least once a quarter for a deployment in use (`docs/ROADMAP.md`).

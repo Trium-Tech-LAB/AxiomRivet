@@ -1,11 +1,16 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
-import { reportMarkdown } from "@/lib/sampled-audit/estimate";
-import { auditReport, createAudit, recordVerdict } from "@/lib/sampled-audit/sampled-audit.server";
+import { estimateBySubject, reportMarkdown } from "@/lib/sampled-audit/estimate";
+import {
+  auditReport,
+  campaignFacts,
+  createAudit,
+  recordVerdict,
+} from "@/lib/sampled-audit/sampled-audit.server";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
-import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, serviceClient } from "./helpers";
+import { ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
+import { anonClient, type Db, ownerSql, serviceClient } from "./helpers";
 
 type Account = { db: Db; userId: string; email: string };
 
@@ -137,8 +142,15 @@ describe("sampled audit", () => {
     end = new Date(Date.now() + 60_000).toISOString();
   }, 240_000);
 
-  const draw = async (db: Db, seed: number, sizes: Record<string, number>, periodEnd = end) => {
-    const created = await createAudit(db, {
+  /** A campaign over the test's period; the database draws the seed. */
+  const draw = async (db: Db, sizes: Record<string, number>, periodEnd = end) => {
+    const created = await createAudit(db, { projectId, periodStart: start, periodEnd, sizes });
+    if (!created.ok) throw new Error(created.error);
+    return created.id;
+  };
+  /** The operator redraws with a given seed (service role only). */
+  const redraw = async (seed: number, sizes: Record<string, number>, periodEnd = end) => {
+    const created = await createAudit(serviceClient(), {
       projectId,
       periodStart: start,
       periodEnd,
@@ -150,7 +162,7 @@ describe("sampled audit", () => {
   };
 
   it("draws results that found no gap from each enabled subject, none of a disabled version", async () => {
-    const id = await draw(owner.db, 7, { no_gap: 2, finding: 1 });
+    const id = await draw(owner.db, { no_gap: 2, finding: 1 });
     const drawn = await items(owner.db, id);
     const count = (key: string, stratum: string) =>
       drawn.filter((i) => i.subject_key === key && i.stratum === stratum).length;
@@ -161,33 +173,60 @@ describe("sampled audit", () => {
     expect(count("requirement_proposal", "finding")).toBe(Math.min(1, proposals));
     expect(drawn.map((i) => i.result_id)).not.toContain(disabledAssessment);
     expect(drawn.map((i) => i.drawn_order)).toEqual(drawn.map((_, n) => n + 1));
-    // The period is cut at now and recorded with the seed and the sizes.
+    // The period is cut at now and recorded with the drawn seed and the sizes.
     const audit = ok(await owner.db.from("sampled_audit").select("*").eq("id", id).single());
-    expect(audit).toMatchObject({ seed: 7, sizes: { no_gap: 2, finding: 1 } });
+    expect(audit).toMatchObject({ seed_given: false, sizes: { no_gap: 2, finding: 1 } });
+    expect(Number.isSafeInteger(audit.seed)).toBe(true);
     expect(Date.parse(audit.period_end)).toBeLessThan(Date.parse(end));
+  });
+
+  it("lets no auditor choose the seed; the operator's seed is recorded as given", async () => {
+    for (const db of [owner.db, officer.db])
+      expect(
+        await createAudit(db, { projectId, periodStart: start, periodEnd: end, seed: 7 }),
+      ).toEqual({ ok: false, error: "forbidden" });
+    const seeds = await Promise.all(
+      [1, 2, 3].map(async () => {
+        const id = await draw(officer.db, { finding: 1 });
+        return ok(await officer.db.from("sampled_audit").select("seed").eq("id", id).single()).seed;
+      }),
+    );
+    expect(new Set(seeds).size).toBe(3);
+    const given = await redraw(7, { finding: 1 });
+    const facts = await campaignFacts(officer.db, given);
+    expect(facts).toMatchObject({ seed: 7, seedGiven: true });
+    expect(reportMarkdown(facts, await auditReport(officer.db, given))).toContain(
+      "Seed given: not valid for MEASUREMENT.",
+    );
   });
 
   it("draws the same sample from the same seed and period", async () => {
     const sizes = { no_gap: 2, finding: 1 };
-    const first = await draw(officer.db, 12345, sizes);
+    const first = await redraw(12345, sizes);
     const { period_end } = ok(
       await officer.db.from("sampled_audit").select("period_end").eq("id", first).single(),
     );
     const sample = async (id: string) =>
       (await items(officer.db, id)).map((i) => [i.drawn_order, i.result_kind, i.result_id]);
-    const again = await draw(officer.db, 12345, sizes, period_end);
+    const again = await redraw(12345, sizes, period_end);
     expect(await sample(again)).toEqual(await sample(first));
     // Other seeds give other samples (four seeds all matching would be a broken draw).
     const others = await Promise.all(
-      [1, 2, 3, 4].map(async (seed) => sample(await draw(officer.db, seed, sizes, period_end))),
+      [1, 2, 3, 4].map(async (seed) => sample(await redraw(seed, sizes, period_end))),
     );
     const firstSample = JSON.stringify(await sample(first));
     expect(others.some((s) => JSON.stringify(s) !== firstSample)).toBe(true);
   });
 
   it("records each verdict, latest wins, and the estimate matches a hand computation", async () => {
-    const id = await draw(officer.db, 99, { no_gap: 10, finding: 10 });
+    const id = await draw(officer.db, { no_gap: 10, finding: 10 });
     const drawn = await items(officer.db, id);
+    // Nothing reviewed yet: no rate, the report says how far the review is.
+    expect(
+      reportMarkdown(await campaignFacts(officer.db, id), await auditReport(officer.db, id)),
+    ).toContain(
+      "| rule duct_air_velocity_max v2 | no_gap | 3 | 3 | 0 | 0 | 0 | 0 | incomplete 0/3 |",
+    );
     for (const item of drawn) {
       if (item.subject_key === "requirement_proposal") continue; // left unreviewed
       const label = labelOf.get(item.result_id);
@@ -222,6 +261,7 @@ describe("sampled audit", () => {
         reviewed: 1,
         wrong: 1,
         missed: 0,
+        revised: 0,
       }),
       expect.objectContaining({
         stratum: "no_gap",
@@ -230,40 +270,70 @@ describe("sampled audit", () => {
         reviewed: 3,
         agreed: 2,
         missed: 1,
+        // The planted miss, first marked agreed.
+        revised: 1,
       }),
     ]);
-    const { estimateBySubject } = await import("@/lib/sampled-audit/estimate");
     const subjects = estimateBySubject(rows);
     const rule = subjects.find((s) => s.key === "duct_air_velocity_max");
     // By hand: no_gap 1 missed of 3 reviewed; Wilson 95 % [0.061492, 0.792340].
     const noGap = rule?.strata.find((s) => s.stratum === "no_gap");
-    expect(noGap?.missRate).toBeCloseTo(1 / 3, 10);
+    expect(noGap?.measure).toBe("miss");
+    expect(noGap?.rate).toBeCloseTo(1 / 3, 10);
     expect(noGap?.interval?.[0]).toBeCloseTo(0.061492, 5);
     expect(noGap?.interval?.[1]).toBeCloseTo(0.79234, 5);
-    // The rule as a whole: 1 missed of 4 reviewed; Wilson 95 % [0.045587, 0.699358].
-    expect(rule?.missRate).toBe(0.25);
-    expect(rule?.interval?.[0]).toBeCloseTo(0.045587, 5);
-    expect(rule?.interval?.[1]).toBeCloseTo(0.699358, 5);
-    expect(subjects.find((s) => s.key === "requirement_proposal")).toMatchObject({
-      reviewed: 0,
-      missRate: null,
+    // finding: 1 false alarm of 1 reviewed. The rule as a whole has counts, no rate.
+    expect(rule?.strata.find((s) => s.stratum === "finding")).toMatchObject({
+      measure: "false_alarm",
+      rate: 1,
     });
+    expect(rule?.total).toMatchObject({ reviewed: 4, missed: 1, wrong: 1, revised: 1 });
+    expect(rule).not.toHaveProperty("rate");
+    const text = reportMarkdown(await campaignFacts(officer.db, id), rows);
+    expect(text).toContain("Verdicts revised: 1.");
+    expect(text).toContain("| rule duct_air_velocity_max v2 | all | 4 | 4 | 4 | 2 | 1 | 1 | |");
+    if (proposals > 0)
+      expect(text).toMatch(/requirement_proposal v\d+ \| finding .* incomplete 0\//);
+  });
+
+  it("counts overlapping campaigns, and starts by default where the previous one ended", async () => {
+    const before = ok(
+      await owner.db.from("sampled_audit").select("id").eq("project_id", projectId),
+    ).length;
+    const id = await draw(owner.db, { finding: 1 });
+    // Every earlier campaign of this test covers the same period.
+    expect(await campaignFacts(owner.db, id)).toMatchObject({
+      overlapping: before,
+      overlappingEarlier: before,
+    });
+    const next = await createAudit(owner.db, { projectId, sizes: { finding: 1 } });
+    if (!next.ok) throw new Error(next.error);
+    const [previous, following] = await Promise.all(
+      [id, next.id].map(async (x) =>
+        ok(await owner.db.from("sampled_audit").select("*").eq("id", x).single()),
+      ),
+    );
+    expect(following?.period_start).toBe(previous?.period_end);
+    expect(await campaignFacts(owner.db, next.id)).toMatchObject({
+      overlapping: 0,
+      overlappingEarlier: 0,
+    });
+    const text = reportMarkdown(await campaignFacts(owner.db, id), await auditReport(owner.db, id));
+    expect(text).toContain(
+      `Overlapping campaigns: ${before} (${before} earlier). Where periods overlap, only the first campaign counts.`,
+    );
   });
 
   it("holds counts only in its report: no passage, name or file name", async () => {
-    const id = await draw(owner.db, 5, { no_gap: 10, finding: 10 });
+    const id = await draw(owner.db, { no_gap: 10, finding: 10 });
     for (const item of await items(owner.db, id)) await recordVerdict(owner.db, item.id, "agreed");
     const rows = await auditReport(owner.db, id);
-    const numeric = ["population", "drawn", "reviewed", "agreed", "wrong", "missed"];
+    const numeric = ["population", "drawn", "reviewed", "agreed", "wrong", "missed", "revised"];
     for (const r of rows)
       for (const [key, value] of Object.entries(r))
         if (numeric.includes(key)) expect(typeof value).toBe("number");
         else expect(String(value)).toMatch(/^([a-z_]+|\d+)$/);
-    const audit = ok(await owner.db.from("sampled_audit").select("*").eq("id", id).single());
-    const text = reportMarkdown(
-      { periodStart: audit.period_start, periodEnd: audit.period_end, seed: audit.seed },
-      rows,
-    );
+    const text = reportMarkdown(await campaignFacts(owner.db, id), rows);
     const { data: requirement } = await owner.db
       .from("requirement_version")
       .select("text, passage")
@@ -283,15 +353,70 @@ describe("sampled audit", () => {
       requirement?.passage,
     ])
       expect(text).not.toContain(secret);
-    // Every line is the title, the table head or a row of identifiers and numbers.
+    // Every line is the title, a fixed statement with numbers, the table head or a row of
+    // identifiers and numbers.
     for (const line of text.trimEnd().split("\n"))
       expect(line).toMatch(
-        /^(Sampled audit, [0-9T:.+-]+ to [0-9T:.+-]+, seed \d+\.|\| Subject .*|\|---.*|\| (rule|feature) [a-z_]+ v\d+ \| [a-z_]+ \|( \d+ \|){6} (n\/a|[\d.]+ % \[[\d.]+ %, [\d.]+ %\]) \||)$/,
+        /^(Sampled audit, [0-9T:.+-]+ to [0-9T:.+-]+, seed \d+\.|Overlapping campaigns: \d+ \(\d+ earlier\)\. Where periods overlap, only the first campaign counts\.|Verdicts revised: \d+\.|\| Subject .*|\|---.*|\| (rule|feature) [a-z_]+ v\d+ \| [a-z_]+ \|( \d+ \|){6}( (n\/a|incomplete \d+\/\d+|(miss|false alarm) [\d.]+ % \[[\d.]+ %, [\d.]+ %\]))? \||)$/,
       );
   });
 
+  it("reports from the campaign's own rows: unchanged once a subject is disabled", async () => {
+    // A project of its own, and a rule version enabled for this test only (owner SQL).
+    const other = await projectWithAirVelocity(owner.db);
+    const version = randomInt(1_000_000, 2_000_000_000);
+    ownerSql(`insert into public.validation_subject (kind, key, version, enabled, rule)
+      values ('rule', 'duct_air_velocity_max', ${version}, true, 'duct_air_velocity_max')`);
+    const from = new Date(Date.now() - 1000).toISOString();
+    for (const area of ["0,50", "0,10"]) {
+      const { checkId } = await ductCheck(owner.db, other.projectId, other.requirementId, area);
+      const run = ok(await owner.db.rpc("prepare_check_run", { p_check_id: checkId })) as {
+        digest: string;
+      };
+      ok(
+        await serviceClient().rpc("record_check_result", {
+          p_actor_id: owner.userId,
+          p_check_id: checkId,
+          p_snapshot_digest: run.digest,
+          p_state: area === "0,50" ? "satisfied" : "violated",
+          p_reason: null as never,
+          p_assurance: "calculation",
+          p_rule_version: version,
+          p_value_num: "1",
+          p_value_den: "1",
+          p_value_decimal: "1",
+          p_unit: "m/s",
+          p_certificate: null as never,
+          p_engine_output: null as never,
+          p_proof: null as never,
+        }),
+      );
+    }
+    const created = await createAudit(owner.db, {
+      projectId: other.projectId,
+      periodStart: from,
+      sizes: { no_gap: 5, finding: 5 },
+    });
+    if (!created.ok) throw new Error(created.error);
+    const mine = (rows: Awaited<ReturnType<typeof auditReport>>) =>
+      rows.filter((r) => r.subject_version === version);
+    const before = mine(await auditReport(owner.db, created.id));
+    expect(before.map((r) => [r.stratum, r.population, r.drawn])).toEqual([
+      ["finding", 1, 1],
+      ["no_gap", 1, 1],
+    ]);
+    // The operator disables the version (a catalog change no role may make through the API).
+    ownerSql(`set session_replication_role = replica;
+      update public.validation_subject set enabled = false
+      where key = 'duct_air_velocity_max' and version = ${version}`);
+    const live = ownerSql(`select count(*) from public.audit_population('${other.projectId}',
+      '${from}', now()) where subject_version = ${version}`);
+    expect(live).toBe("0");
+    expect(mine(await auditReport(owner.db, created.id))).toEqual(before);
+  });
+
   it("is run by administrators and regulatory officers only; the operator draws but never judges", async () => {
-    const id = await draw(owner.db, 3, { finding: 1 });
+    const id = await draw(owner.db, { finding: 1 });
     const [item] = await items(owner.db, id);
     for (const other of [checker, outsider]) {
       expect(
@@ -340,8 +465,11 @@ describe("sampled audit", () => {
   });
 
   it("is insert-only and in the audit trail", async () => {
-    const id = await draw(owner.db, 11, { finding: 1 });
+    const id = await draw(owner.db, { finding: 1 });
     const [item] = await items(owner.db, id);
+    const [stratum] = ok(
+      await owner.db.from("sampled_audit_stratum").select("id").eq("audit_id", id).limit(1),
+    );
     const verdict = ok(
       await owner.db.rpc("record_sampled_audit_verdict", {
         p_item_id: item?.id as string,
@@ -368,13 +496,18 @@ describe("sampled audit", () => {
       await owner.db
         .from("audit_event")
         .select("table_name, row_id, actor_id")
-        .in("row_id", [id, item?.id as string, verdict]),
+        .in("row_id", [id, item?.id as string, stratum?.id as string, verdict]),
     );
     expect(events.map((e) => e.table_name).sort()).toEqual([
       "sampled_audit",
       "sampled_audit_item",
+      "sampled_audit_stratum",
       "sampled_audit_verdict",
     ]);
+    expect(
+      (await service.from("sampled_audit_stratum").update({ population: 1 }).eq("audit_id", id))
+        .error,
+    ).not.toBeNull();
     expect(events.every((e) => e.actor_id === owner.userId)).toBe(true);
   });
 });

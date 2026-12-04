@@ -67,11 +67,11 @@ for (const locale of ["en", "fr"] as const) {
         page.getByRole("heading", { level: 1, name: t("sampledAudit.title") }),
       ).toBeVisible();
       await expect(page.getByText(t("sampledAudit.none"))).toBeVisible();
-      await page.getByLabel(t("sampledAudit.seed")).fill("2026");
+      // No seed field: the database draws it. "From" left empty: since the project was created.
+      await expect(page.getByLabel(/seed|graine/i)).toHaveCount(0);
       await page.getByRole("button", { name: t("sampledAudit.draw") }).click();
       const campaigns = page.getByRole("navigation", { name: t("sampledAudit.campaigns") });
       await expect(campaigns.getByRole("link")).toHaveCount(1);
-      await expect(campaigns).toContainText("2026");
 
       // 3. Each drawn result shows as displayed, with its indicative label, and takes a verdict.
       const items = page
@@ -80,6 +80,10 @@ for (const locale of ["en", "fr"] as const) {
       await expect(items.first()).toBeVisible();
       const drawn = await items.count();
       expect(drawn).toBeGreaterThanOrEqual(2);
+      // No rate before the review is complete.
+      await expect(page.getByTestId("audit-estimate")).toContainText(
+        t("sampledAudit.incomplete", { reviewed: 0, drawn }),
+      );
       const progress = page.getByTestId("audit-progress");
       const verdicts = ["agreed", "missed", "wrong"] as const;
       for (let n = 0; n < drawn; n++) {
@@ -104,10 +108,12 @@ for (const locale of ["en", "fr"] as const) {
         );
       }
 
-      // 4. The estimate: every drawn item reviewed, and a miss rate for the feature.
+      // 4. The estimate: every drawn item reviewed, so a false-alarm rate for the feature's
+      //    findings, and counts only on its "all" line.
       const estimate = page.getByTestId("audit-estimate");
       await expect(estimate).toContainText("requirement_proposal");
       await expect(estimate).toContainText(t("sampledAudit.strata.finding"));
+      await expect(estimate).toContainText(t("sampledAudit.measures.false_alarm"));
       await expect(estimate).not.toContainText(t("sampledAudit.notAvailable"));
     });
   });

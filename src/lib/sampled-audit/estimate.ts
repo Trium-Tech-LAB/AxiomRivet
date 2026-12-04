@@ -12,38 +12,72 @@ export type ReportRow = {
   agreed: number;
   wrong: number;
   missed: number;
+  /** Items whose verdict was recorded more than once. */
+  revised: number;
 };
 
 export type Counts = Pick<
   ReportRow,
-  "population" | "drawn" | "reviewed" | "agreed" | "wrong" | "missed"
+  "population" | "drawn" | "reviewed" | "agreed" | "wrong" | "missed" | "revised"
 >;
 
-/** Counts with the miss rate (missed / reviewed) and its 95 % Wilson interval; null when none reviewed. */
-export type Estimate = Counts & { missRate: number | null; interval: [number, number] | null };
+/**
+ * What a stratum's rate measures (evals/AUDIT.md): on `finding`, false alarms (wrong / reviewed);
+ * on every other stratum, misses (missed / reviewed). A `missed` verdict on a finding (another gap
+ * on the same object) is counted but enters no rate.
+ */
+export type Measure = "miss" | "false_alarm";
+export const measureOf = (stratum: ReportRow["stratum"]): Measure =>
+  stratum === "finding" ? "false_alarm" : "miss";
 
-const COUNT_KEYS = ["population", "drawn", "reviewed", "agreed", "wrong", "missed"] as const;
+/**
+ * A stratum's counts with its rate and 95 % Wilson interval. The rate exists only once every
+ * drawn item is reviewed (`complete`): a partial review is reported as incomplete, never as a rate.
+ */
+export type Estimate = Counts & {
+  measure: Measure;
+  complete: boolean;
+  rate: number | null;
+  interval: [number, number] | null;
+};
 
-function estimate(counts: Counts): Estimate {
-  const reviewed = counts.reviewed;
+const COUNT_KEYS = [
+  "population",
+  "drawn",
+  "reviewed",
+  "agreed",
+  "wrong",
+  "missed",
+  "revised",
+] as const;
+
+const countsOf = (r: Counts) =>
+  Object.fromEntries(COUNT_KEYS.map((k) => [k, Number(r[k] ?? 0)])) as Counts;
+
+function estimate(stratum: ReportRow["stratum"], counts: Counts): Estimate {
+  const measure = measureOf(stratum);
+  const complete = counts.reviewed === counts.drawn;
+  const hits = measure === "miss" ? counts.missed : counts.wrong;
+  const rated = complete && counts.reviewed > 0;
   return {
     ...counts,
-    missRate: reviewed === 0 ? null : counts.missed / reviewed,
-    interval: reviewed === 0 ? null : wilson(counts.missed, reviewed),
+    measure,
+    complete,
+    rate: rated ? hits / counts.reviewed : null,
+    interval: rated ? wilson(hits, counts.reviewed) : null,
   };
 }
 
-export type SubjectEstimate = Estimate & {
+export type SubjectEstimate = {
   kind: ReportRow["subject_kind"];
   key: string;
   version: number;
+  /** The strata summed: counts only. Strata are sampled at different rates, so no rate. */
+  total: Counts;
   strata: (Estimate & { stratum: ReportRow["stratum"] })[];
 };
 
-/**
- * Per subject: the strata summed (an unweighted rate over what was reviewed, as evals/AUDIT.md
- * states), and each stratum on its own, whose rate is the unbiased one for that stratum.
- */
+/** Per subject: each stratum with its own rate, and the counts summed over the strata. */
 export function estimateBySubject(rows: ReportRow[]): SubjectEstimate[] {
   const bySubject = new Map<string, ReportRow[]>();
   for (const row of rows) {
@@ -52,50 +86,68 @@ export function estimateBySubject(rows: ReportRow[]): SubjectEstimate[] {
   }
   return [...bySubject.values()].map((group) => {
     const first = group[0] as ReportRow;
-    const total = Object.fromEntries(
-      COUNT_KEYS.map((k) => [k, group.reduce((sum, r) => sum + Number(r[k]), 0)]),
-    ) as Counts;
     return {
       kind: first.subject_kind,
       key: first.subject_key,
       version: first.subject_version,
-      ...estimate(total),
-      strata: group.map((r) => ({
-        stratum: r.stratum,
-        ...estimate(Object.fromEntries(COUNT_KEYS.map((k) => [k, Number(r[k])])) as Counts),
-      })),
+      total: Object.fromEntries(
+        COUNT_KEYS.map((k) => [k, group.reduce((sum, r) => sum + Number(r[k] ?? 0), 0)]),
+      ) as Counts,
+      strata: group.map((r) => ({ stratum: r.stratum, ...estimate(r.stratum, countsOf(r)) })),
     };
   });
 }
 
 const percent = (x: number) => `${(x * 100).toFixed(1)} %`;
+const MEASURE_LABEL: Record<Measure, string> = { miss: "miss", false_alarm: "false alarm" };
 const rate = (e: Estimate) =>
-  e.missRate === null || e.interval === null
-    ? "n/a"
-    : `${percent(e.missRate)} [${percent(e.interval[0])}, ${percent(e.interval[1])}]`;
+  !e.complete
+    ? `incomplete ${e.reviewed}/${e.drawn}`
+    : e.rate === null || e.interval === null
+      ? "n/a"
+      : `${MEASURE_LABEL[e.measure]} ${percent(e.rate)} [${percent(e.interval[0])}, ${percent(e.interval[1])}]`;
+
+export type CampaignFacts = {
+  periodStart: string;
+  periodEnd: string;
+  seed: number;
+  /** The operator gave the seed: the campaign is not valid for a MEASUREMENT document. */
+  seedGiven: boolean;
+  /** Other campaigns of the project whose period overlaps this one's, and how many came first. */
+  overlapping: number;
+  overlappingEarlier: number;
+};
 
 /**
  * The audit report for a release's MEASUREMENT document, in English like the repository: the
  * period, the seed and counts per subject and stratum. Its only free text is catalog keys
  * (subject and stratum identifiers): no result, passage, name or file name can enter it.
  */
-export function reportMarkdown(
-  audit: { periodStart: string; periodEnd: string; seed: number },
-  rows: ReportRow[],
-): string {
+export function reportMarkdown(audit: CampaignFacts, rows: ReportRow[]): string {
+  const subjects = estimateBySubject(rows);
+  const revised = subjects.reduce((sum, s) => sum + s.total.revised, 0);
   const lines = [
     `Sampled audit, ${audit.periodStart} to ${audit.periodEnd}, seed ${audit.seed}.`,
+    ...(audit.seedGiven ? ["", "Seed given: not valid for MEASUREMENT."] : []),
     "",
-    "| Subject | Stratum | Results | Drawn | Reviewed | Agreed | Wrong | Missed | Miss rate [95 % Wilson] |",
+    `Overlapping campaigns: ${audit.overlapping} (${audit.overlappingEarlier} earlier). Where periods overlap, only the first campaign counts.`,
+    "",
+    `Verdicts revised: ${revised}.`,
+    "",
+    "| Subject | Stratum | Results | Drawn | Reviewed | Agreed | Wrong | Missed | Rate [95 % Wilson] |",
     "|---|---|---:|---:|---:|---:|---:|---:|---|",
   ];
-  for (const s of estimateBySubject(rows)) {
+  for (const s of subjects) {
     const subject = `${s.kind} ${s.key} v${s.version}`;
-    for (const e of [...s.strata, { ...s, stratum: "all" }])
+    for (const e of s.strata)
       lines.push(
         `| ${subject} | ${e.stratum} | ${e.population} | ${e.drawn} | ${e.reviewed} | ${e.agreed} | ${e.wrong} | ${e.missed} | ${rate(e)} |`,
       );
+    const t = s.total;
+    lines.push(
+      `| ${subject} | all | ${t.population} | ${t.drawn} | ${t.reviewed} | ${t.agreed} | ${t.wrong} | ${t.missed} | |`,
+    );
   }
-  if (rows.length === 0) lines.push("| none | | 0 | 0 | 0 | 0 | 0 | 0 | n/a |");
+  if (rows.length === 0) lines.push("| none | | 0 | 0 | 0 | 0 | 0 | 0 | |");
   return `${lines.join("\n")}\n`;
 }

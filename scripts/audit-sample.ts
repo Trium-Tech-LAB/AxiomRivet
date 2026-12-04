@@ -1,12 +1,19 @@
 // The operator's sampled audit (R5b, evals/AUDIT.md), on the local database:
-//   pnpm audit:sample --project <uuid> --from <date> --to <date> [--seed <n>] [--sizes <json>]
-//     draws a campaign with a recorded seed and prints its id and report;
+//   pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>]
+//     draws a campaign and prints its id and report. --from defaults to the end of the project's
+//     previous campaign, --to to now. The database draws the seed;
+//   --seed <n> (operator only) redraws a recorded campaign: the campaign records the seed as
+//     given, and its report says it is not valid for a MEASUREMENT document;
 //   pnpm audit:sample --report <campaign uuid>
 //     prints the report of a campaign, counts only, for the release's MEASUREMENT document.
 // Verdicts are recorded by a person on the project's audit screen, never here.
 import { parseArgs } from "node:util";
 import { reportMarkdown } from "../src/lib/sampled-audit/estimate.ts";
-import { auditReport, createAudit } from "../src/lib/sampled-audit/sampled-audit.server.ts";
+import {
+  auditReport,
+  campaignFacts,
+  createAudit,
+} from "../src/lib/sampled-audit/sampled-audit.server.ts";
 import { serviceClient } from "../src/lib/service.server.ts";
 
 const { values } = parseArgs({
@@ -23,16 +30,16 @@ const { values } = parseArgs({
 const db = serviceClient();
 let auditId = values.report;
 if (!auditId) {
-  if (!values.project || !values.from || !values.to) {
+  if (!values.project) {
     console.error(
-      "usage: pnpm audit:sample --project <uuid> --from <date> --to <date> [--seed <n>]",
+      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>]",
     );
     process.exit(2);
   }
   const created = await createAudit(db, {
     projectId: values.project,
-    periodStart: new Date(values.from).toISOString(),
-    periodEnd: new Date(values.to).toISOString(),
+    ...(values.from && { periodStart: new Date(values.from).toISOString() }),
+    ...(values.to && { periodEnd: new Date(values.to).toISOString() }),
     ...(values.seed && { seed: Number(values.seed) }),
     ...(values.sizes && { sizes: JSON.parse(values.sizes) }),
   });
@@ -43,22 +50,11 @@ if (!auditId) {
   auditId = created.id;
   console.log(`campaign ${auditId}`);
 }
-const audit = await db
-  .from("sampled_audit")
-  .select("period_start, period_end, seed")
-  .eq("id", auditId)
-  .single();
-if (audit.error) {
-  console.error(`campaign not found: ${audit.error.message}`);
+let facts: Awaited<ReturnType<typeof campaignFacts>>;
+try {
+  facts = await campaignFacts(db, auditId);
+} catch (error) {
+  console.error(`campaign not found: ${(error as Error).message}`);
   process.exit(1);
 }
-process.stdout.write(
-  reportMarkdown(
-    {
-      periodStart: audit.data.period_start,
-      periodEnd: audit.data.period_end,
-      seed: audit.data.seed,
-    },
-    await auditReport(db, auditId),
-  ),
-);
+process.stdout.write(reportMarkdown(facts, await auditReport(db, auditId)));
