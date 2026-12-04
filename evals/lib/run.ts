@@ -9,12 +9,8 @@ import { assessProject } from "../../src/lib/assessment/assess.server.ts";
 import { PROMPT_VERSION } from "../../src/lib/assessment/prompt.ts";
 import type { CommentSource } from "../../src/lib/comments/import.server.ts";
 import { importCommentFile } from "../../src/lib/comments/import.server.ts";
-import {
-  type AssessmentModel,
-  getAssessmentModel,
-  NoProviderError,
-  SimulatedModel,
-} from "../../src/lib/llm.ts";
+import { type AssessmentModel, NoProviderError, SimulatedModel } from "../../src/lib/llm.ts";
+import { resolveModel } from "../../src/lib/model-settings/settings.server.ts";
 import { importSpecificationFile } from "../../src/lib/specification/import.server.ts";
 import { newUser } from "../../tests/db/helpers.ts";
 import { EvalInputError } from "./norm.ts";
@@ -217,7 +213,7 @@ export async function run(input: RunInput): Promise<RunResult> {
   let model: AssessmentModel | null = null;
   if (live) {
     try {
-      model = input.model ? input.model(reference) : getAssessmentModel();
+      model = input.model ? input.model(reference) : await resolveModel("default");
     } catch (error) {
       if (error instanceof NoProviderError)
         throw new EvalInputError(

@@ -14,7 +14,8 @@ import {
   assessmentRuns,
   findCandidates,
 } from "../src/lib/assessment/assess.server.ts";
-import { type AssessmentModel, getAssessmentModel, NoProviderError } from "../src/lib/llm.ts";
+import { type AssessmentModel, NoProviderError } from "../src/lib/llm.ts";
+import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
 import type { IndexDeps } from "../src/lib/search/index.server.ts";
 import type { Db } from "../tests/db/helpers.ts";
 import type { AxisAgreement } from "./lib/agreement.ts";
@@ -355,7 +356,7 @@ async function runMode(
 
   let model: AssessmentModel;
   try {
-    model = (deps.model ?? getAssessmentModel)();
+    model = deps.model ? deps.model() : await resolveModel("default");
   } catch (error) {
     throw error instanceof NoProviderError ? new MeasureInputError(error.message) : error;
   }

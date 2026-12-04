@@ -72,7 +72,7 @@ function ReviewScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [citationIndex, setCitationIndex] = useState(0);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"noProvider" | "actionFailed" | null>(null);
+  const [error, setError] = useState<"noProvider" | "callCap" | "actionFailed" | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   // Comments of the last run whose hybrid search answered with full text alone.
   const [searchFallback, setSearchFallback] = useState(0);

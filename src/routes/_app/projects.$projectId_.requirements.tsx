@@ -160,7 +160,7 @@ function RequirementsPage() {
                       refused: run.refused.length,
                       remaining: run.remaining,
                     })
-                  : t("requirements.noProvider"),
+                  : t(run.error === "callCap" ? "requirements.callCap" : "requirements.noProvider"),
               );
               await router.invalidate();
             } finally {

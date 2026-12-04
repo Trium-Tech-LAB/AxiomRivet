@@ -29,6 +29,7 @@ export const en = {
   },
   nav: {
     projects: "Projects",
+    modelSettings: "Model settings",
   },
   projects: {
     title: "Projects",
@@ -296,7 +297,9 @@ export const en = {
     },
     errors: {
       noProvider:
-        "No language model is configured. Set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated for a demonstration), then restart.",
+        "No language model is configured. A deployment administrator can set one in the model settings, or set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated for a demonstration), then restart.",
+      callCap:
+        "The monthly cap on model calls is reached: no further call is made this month. A deployment administrator can raise it in the model settings.",
       actionFailed: "The action failed. Nothing was recorded; try again.",
     },
     progress: "{done} of {total} assessed",
@@ -496,6 +499,8 @@ export const en = {
     proposalResult:
       "{proposed} proposed, {examined} fragments examined, {refused} refused, {remaining} fragments left.",
     noProvider: "No language model is configured: requirements cannot be proposed.",
+    callCap:
+      "The monthly cap on model calls is reached: requirements cannot be proposed this month.",
     counts: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
     status: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
     version: "Version {version}",
@@ -662,6 +667,61 @@ export const en = {
     errors: {
       invalid: "This sample was refused: check the period.",
       forbidden: "You are not allowed to do this in this project.",
+    },
+  },
+  modelSettings: {
+    title: "Model provider",
+    intro:
+      "Documents leave this deployment only towards the provider set here. Any API that speaks the OpenAI-compatible chat protocol works: a hosted provider, or a server on your own network such as Ollama, vLLM or LM Studio.",
+    differences:
+      "“OpenAI-compatible” differs between providers, in structured output and JSON mode in particular. After changing the provider or a model, run pnpm eval before using it.",
+    openRouter:
+      "With OpenRouter, every request asks for providers that retain no data and do not collect it. A model that no such provider serves fails; it is never called without this policy.",
+    sourceSaved: "In use: the settings saved here.",
+    sourceEnvironment:
+      "In use: the server's environment variables (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    forbidden: "Only a deployment administrator reads and changes these settings.",
+    baseUrl: "Base URL of the API",
+    baseUrlHint:
+      "For example https://openrouter.ai/api/v1, or http://127.0.0.1:11434/v1 for Ollama.",
+    models: "Model per task",
+    modelsHint: "An empty override uses the default model.",
+    tasks: {
+      default: "Default",
+      assistant: "Assistant",
+      datasheet_comparison: "Datasheet comparison",
+    },
+    apiKey: "API key",
+    apiKeyHint: "Leave empty to keep the current key. A local server often needs none.",
+    keySet: "A key is set.",
+    keyNotSet: "No key is set.",
+    removeKey: "Remove the saved key",
+    noSettingsKey:
+      "LLM_SETTINGS_KEY is not set on the server, so a key cannot be stored: the key is encrypted with it. Set it to 32 random bytes in base64, then restart the server.",
+    cap: "Monthly call cap (optional)",
+    capHint: "Once the cap is reached in the calendar month (UTC), further calls are refused.",
+    save: "Save",
+    saved: "Settings saved. The next model call uses them.",
+    useEnvironment: "Use the environment variables",
+    calls: "Calls this month",
+    callLine: "{task}: {count}",
+    capLine: "Cap: {cap} calls in all",
+    noCap: "No cap",
+    test: "Test connection",
+    testing: "Testing…",
+    testTask: "Task to test",
+    testOk: "The provider answered: model {model}, {latency} ms.",
+    testErrors: {
+      failed: "The provider did not answer successfully.",
+      noProvider: "No provider is configured.",
+      callCap: "The monthly call cap is reached: no call was made.",
+      forbidden: "Only a deployment administrator may test the connection.",
+    },
+    errors: {
+      forbidden: "Only a deployment administrator may change these settings.",
+      invalid: "These settings were refused. Check the address and the model names.",
+      noSettingsKey:
+        "The key was not saved: LLM_SETTINGS_KEY is not set on the server. Nothing was changed.",
     },
   },
 };
