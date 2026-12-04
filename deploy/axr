@@ -21,6 +21,7 @@ usage: axr <command>
   audit-export       print the audit chain as JSON lines (read by `pnpm audit:pull` elsewhere)
   audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
   pnpm ARGS...       run a pnpm script of the application as its account, with its environment
+                     (without its secrets for install, build, engine:build and search:setup)
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
 EOF
 }
@@ -41,18 +42,24 @@ compose() {
 		--env-file "$ETC/axiomrivet.conf" --env-file "$ETC/stack.env" "$@"
 }
 
-# A command as the application's account, with only the application's environment.
+# A command as the application's account, with only the application's environment. Its
+# secrets (app.env) are given to scripts that run the application, never to an install or a build,
+# whose dependency scripts only get the settings and the two download directories.
 as_app() {
 	(
 		cd "$APP"
-		env -i PATH="$NODE_BIN:$LEAN_BIN:/usr/bin:/bin" NODE_ENV=production bash -c '
-			set -a; . /etc/axiomrivet/axiomrivet.conf; . /etc/axiomrivet/app.env; set +a
+		env -i PATH="$NODE_BIN:$LEAN_BIN:/usr/bin:/bin" NODE_ENV=production AXR_SECRETS="$AXR_SECRETS" bash -c '
+			set -a; . /etc/axiomrivet/axiomrivet.conf
+			if [ "$AXR_SECRETS" = yes ]; then . /etc/axiomrivet/app.env
+			else . <(grep -E "^(QDRANT_DIR|SEARCH_MODEL_DIR)=" /etc/axiomrivet/app.env); fi
+			set +a; unset AXR_SECRETS
 			# An explicit store: else pnpm probes for hard links by writing into the root-owned checkout.
 			export npm_config_store_dir=/var/lib/axiomrivet/.local/share/pnpm/store
 			export SUPABASE_URL=http://127.0.0.1:$AXR_SUPABASE_PORT QDRANT_URL=http://127.0.0.1:$AXR_QDRANT_PORT
 			exec /usr/sbin/runuser -u axiomrivet -- "$@"' axr "$@"
 	)
 }
+AXR_SECRETS=yes
 
 # psql in the database container, as the database superuser of the Supabase image.
 psql_admin() {
@@ -237,7 +244,10 @@ backup) cmd_backup ;;
 restore) cmd_restore "$@" ;;
 audit-export) as_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
-pnpm) as_app pnpm "$@" ;;
+pnpm)
+	case "${1:-}" in install | build | engine:build | search:setup) AXR_SECRETS=no ;; esac
+	as_app pnpm "$@"
+	;;
 selftest) cmd_selftest ;;
 compose) compose "$@" ;;
 *)

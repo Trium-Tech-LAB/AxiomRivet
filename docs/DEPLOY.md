@@ -188,9 +188,9 @@ sudo /opt/axiomrivet/app/deploy/install.sh
 5. generates the secrets into `stack.env` and `app.env` (root, mode 600) if they do not exist;
 6. installs `axr`, the systemd units and the daily backup timer;
 7. makes the checkout root's except its build directories, then builds the application as
-   `axiomrivet`: `pnpm install --frozen-lockfile`, `pnpm build`,
-   `pnpm engine:build`, and `pnpm search:setup` (Qdrant and the embedding model, checked against
-   their pins);
+   `axiomrivet`, without the secrets of `app.env` in its environment: `pnpm install
+   --frozen-lockfile`, `pnpm build`, `pnpm engine:build`, and `pnpm search:setup` (Qdrant and the
+   embedding model, checked against their pins);
 8. starts everything (`axr up`): the containers, the migrations of `supabase/migrations`, Qdrant
    and the application.
 
@@ -214,7 +214,8 @@ network, no write outside the work directory, refusal without a sandbox).
 
 `axr` lists its commands when run without one: `up`, `down`, `status`, `migrate`, `user-add`,
 `backup`, `restore`, `audit-export`, `audit-verify`, `pnpm` (a script of the application, run as
-its account with its environment) and `selftest`.
+its account with its environment; `install`, `build`, `engine:build` and `search:setup` get the
+settings but not the secrets) and `selftest`.
 
 ## Reaching the site
 
