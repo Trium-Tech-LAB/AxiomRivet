@@ -51,6 +51,15 @@ Ground truth: `CCAP_DOCX`, `DPGF_XLSX` and `BASELINE_DRAWINGS` in `baseline.ts`.
 - `dpgf-cvc.xlsx`: sheets "Page de garde" then "DPGF CVC" (header row 1: item, designation, unit, quantity, unit price, amount). 9 counted rows: 6 read (a heading row, four priced rows, one with a formula quantity whose cached result is read, a total row) and 3 skipped (empty designation in row 7, row 8 merged A:B, `#REF!` in B9); row 10 is blank. Price values never reach a fragment.
 - The second baseline project (a DPGF and drawings, no CCTP) reuses `plan-vectorise.pdf` and `CVC-SYN-001_INDB_VISA2.pdf` as drawings, listed and not read.
 
+## Calculation notes (R19)
+
+Ground truth: `NOTE_PDF`, `NOTE_XLSX`, `NOTE_DOCX` and `NOTE_DWG` in `calc-notes.ts`.
+
+- `note-calcul-cvc.pdf`: an internal note, 3 pages. Page 1: values in the text (`25 m³/h/pers`, `4 m/s`, `19 °C`), a table drawn cell by cell whose header gives the units (`Soufflage (m³/h)`, `Extraction (m³/h)`, digit groups such as `1 200`), a line of text that ends the table, then a row `Bureau 103 | 300` whose number gets no unit. Page 2: smoke control values, the classes `F400 120` and `EI 60 S`, an ambiguous `1,250 m³/h`, and an injected instruction to be read as text. Page 3: drawn shapes only, listed as a page without text.
+- `note-calcul-be.xlsx`: an external note. Sheet "Hypothèses": label, value and unit in three cells, a percentage given by the number format (`0%`), a count without unit. Sheet "Bilan débits": a header with units, a merged header (`D3:E3`) over a second header line, formulas with stored results (one with a float tail, rounded to 12 decimals), a formula without stored result (`D7`) and a `#DIV/0!` (`E7`), both listed. Sheet "Calcul" is hidden; sheet "Classement" holds a fan class.
+- `note-calcul-be.docx`: numbered headings, a table whose header gives the units, a sentence with two values, a table whose units are in a row under its header, and a table where a cell merged down (`ZD 1`) shifts the next row's cells.
+- `plan-cvc.dwg`: 256 bytes, the signature `AC1032` then zeros; refused as a drawing.
+
 ## Pieces in English (R16)
 
 Ground truth: `DATASHEET_PDF` and `TECHNICAL_NOTE_DOCX` in `english.ts`. An invented manufacturer and building.
