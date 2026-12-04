@@ -28,7 +28,7 @@ passage in it is fabricated.
 | Assistant + viewer, its own screen: one citation per statement, differing sources shown, "non trouvé" | R43 |
 | Bureau d'études: to do, orders, questions; scoped access behind "?" | R11 to R14 |
 | Pilotage: work packages, change orders, interfaces | R35 to R41 |
-| Logo et slogan: logo variants, lockups, taglines (mockup only) | n/a |
+| Logo: lockups and the logo in every accent (mockup only) | n/a |
 | Connexion: stacked lockup and sign-in form | existing sign-in, R2 |
 | Paramètres: theme, accent colour, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
 | Nouveau projet: four short steps | R32 |
@@ -52,16 +52,19 @@ changes only the accent tokens (button fill, its hover, accent text, soft tint) 
 button text stays night blue. Every accent text measures at least 5.2:1 on its backgrounds in both
 themes. Two presets of that project are left out: Ambre tamia is the orange reserved for late items
 (OKLab distance 6 to 8), and Vieux rose is too close to the brick red of smoke control gaps (7 to 8).
+The accent colours controls, links and selection only, never a status: with Sauge (a green), the
+smoke control tab still shows no green result, and "Validé" keeps its own status colour.
 
-Logo and wordmark: the logo's slate-white "A" disappears on a light background, so the light
-themes draw it in night blue (a night-blue tile behind the original is the alternative). The
-wordmark is "Axiom" in the text colour and "Rivet" in sky blue on night blue, `#0369A1` on light.
-The login screen (`#connexion`) carries the stacked lockup on a night-blue panel. The mockup-only
-screen `#palettes` shows the logo variants, the lockups and three tagline options: "Chaque
-exigence, sa source." (proposed), "Des exigences aux écarts, pièces à l'appui.", and "Des exigences
-à la preuve.", flagged because the tool certifies nothing and its rules stay "not validated,
-indicative result" until a practitioner validates them. Logo variant and tagline are pending with
-the maintainer.
+Logo and wordmark (maintainer, 2026-12-04): on light backgrounds the logo's "A" is night blue
+`#111827` (the original slate-white "A" disappears there); on dark backgrounds it stays slate
+white `#F1F5F9`. The roof follows the chosen accent: its fill is the accent's button colour
+(`--btn`), in both themes, and the dot stays night blue. The wordmark is "Axiom" in the text colour
+and "Rivet" in the accent: the accent text colour on light backgrounds, the accent fill on night
+blue. Before sign-in the accent is the one last used on that device, else blue. Tagline, approved:
+"Chaque exigence, sa source." (it replaces "From requirements to proof.", which over-promises: the
+tool certifies nothing). The sign-in screen (`#connexion`) carries the stacked lockup on a
+night-blue panel; the mockup-only screen `#palettes` shows both lockups and the logo in every
+accent.
 
 Every result carries the feedback button (faux, manqué, pas clair) and every screen the
 "Un problème ?" button. No banned verdict word appears; the smoke control tab never shows a result

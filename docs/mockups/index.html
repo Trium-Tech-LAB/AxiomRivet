@@ -270,20 +270,20 @@ dialog form{padding:20px;display:flex;flex-direction:column;gap:14px}
 .logos .lt{height:96px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line)}
 .logos .lt svg{width:64px;height:58px}
 .logos figcaption{font-size:.875rem}
-html[data-logo=tile] .brand .logo,html[data-logo=tile] .hlogo .logo{--logo-a:#F1F5F9;background:#111827;border-radius:8px;padding:4px;width:34px;height:32px}
-@media (max-width:820px){.logos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){.logos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* wordmark and lockup (maintainer's brand) */
-:root{--wm:#0369A1}
-html[data-app-theme=dark]{--wm:#38BDF8}
+:root{--acc-l:#0369A1}
+.wm{--wm:var(--pri)}
 .wm{color:var(--wm)}
+.lock.nt .wm{--wm:var(--btn)}.lock.lt .wm{--wm:var(--acc-l)}
 .lock{display:flex;align-items:center;gap:18px;font-weight:700;letter-spacing:-.02em}
 .lock svg{flex:none;width:72px;height:65px}
 .lock .w{font-size:2.25rem;line-height:1}
 .lock .tg{font-weight:400;letter-spacing:.02em;font-size:.9375rem;margin-top:6px}
 .lock.st{flex-direction:column;gap:12px;text-align:center}
-.lock.nt{background:#111827;color:#F1F5F9;--wm:#38BDF8}.lock.nt .tg{color:#94A3B8}
-.lock.lt{background:#fff;color:#111827;--wm:#0369A1}.lock.lt .tg{color:#475569}
+.lock.nt{background:#111827;color:#F1F5F9}.lock.nt .tg{color:#94A3B8}
+.lock.lt{background:#fff;color:#111827}.lock.lt .tg{color:#475569}
 .lk{border-radius:14px;padding:22px;border:1px solid var(--line)}
 .lks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .tags{display:flex;flex-direction:column;gap:8px}
@@ -296,16 +296,16 @@ html[data-app-theme=dark]{--wm:#38BDF8}
 .login form{width:min(360px,100%);display:flex;flex-direction:column;gap:14px}
 .login .back{position:absolute;top:12px;right:12px}
 @media (max-width:820px){.lks{grid-template-columns:minmax(0,1fr)}.login{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;overflow-y:auto}.login .lp{padding:24px}.login .lp.nt .lock svg{width:56px;height:50px}.login .lp.nt .lock .w{font-size:1.75rem}}
-html[data-accent=violet]{--btn:#cbb2d8;--btn-h:#bea1cf;--pri:#66437c;--soft:#efe6f4}
-html[data-app-theme=dark][data-accent=violet]{--btn:#c4aad3;--btn-h:#d3c0de;--pri:#c4aad3;--soft:#2c2135}
-html[data-accent=blue]{--btn:#a3dcf5;--btn-h:#8bd2f1;--pri:#1f6286;--soft:#ddf1fa}
-html[data-app-theme=dark][data-accent=blue]{--btn:#8fd3f2;--btn-h:#aadef6;--pri:#8fd3f2;--soft:#17303b}
-html[data-accent=sage]{--btn:#bcd6b4;--btn-h:#a9cb9f;--pri:#3a5932;--soft:#e6efe2}
-html[data-app-theme=dark][data-accent=sage]{--btn:#a9c9a0;--btn-h:#bdd6b5;--pri:#a9c9a0;--soft:#1f2a1c}
-html[data-accent=petrol]{--btn:#9fd0cc;--btn-h:#87c5c0;--pri:#1f5f5c;--soft:#dcefed}
-html[data-app-theme=dark][data-accent=petrol]{--btn:#8ccbc6;--btn-h:#a6d8d4;--pri:#8ccbc6;--soft:#14302e}
-html[data-accent=lime]{--btn:#d4e48c;--btn-h:#c7da74;--pri:#3b3934;--soft:#eef4d2}
-html[data-app-theme=dark][data-accent=lime]{--btn:#c8db7c;--btn-h:#d5e597;--pri:#dcd8cf;--soft:#2a2f18}
+html[data-accent=violet]{--acc-l:#66437c;--btn:#cbb2d8;--btn-h:#bea1cf;--pri:#66437c;--soft:#efe6f4}
+html[data-app-theme=dark][data-accent=violet]{--acc-l:#66437c;--btn:#c4aad3;--btn-h:#d3c0de;--pri:#c4aad3;--soft:#2c2135}
+html[data-accent=blue]{--acc-l:#1f6286;--btn:#a3dcf5;--btn-h:#8bd2f1;--pri:#1f6286;--soft:#ddf1fa}
+html[data-app-theme=dark][data-accent=blue]{--acc-l:#1f6286;--btn:#8fd3f2;--btn-h:#aadef6;--pri:#8fd3f2;--soft:#17303b}
+html[data-accent=sage]{--acc-l:#3a5932;--btn:#bcd6b4;--btn-h:#a9cb9f;--pri:#3a5932;--soft:#e6efe2}
+html[data-app-theme=dark][data-accent=sage]{--acc-l:#3a5932;--btn:#a9c9a0;--btn-h:#bdd6b5;--pri:#a9c9a0;--soft:#1f2a1c}
+html[data-accent=petrol]{--acc-l:#1f5f5c;--btn:#9fd0cc;--btn-h:#87c5c0;--pri:#1f5f5c;--soft:#dcefed}
+html[data-app-theme=dark][data-accent=petrol]{--acc-l:#1f5f5c;--btn:#8ccbc6;--btn-h:#a6d8d4;--pri:#8ccbc6;--soft:#14302e}
+html[data-accent=lime]{--acc-l:#3b3934;--btn:#d4e48c;--btn-h:#c7da74;--pri:#3b3934;--soft:#eef4d2}
+html[data-app-theme=dark][data-accent=lime]{--acc-l:#3b3934;--btn:#c8db7c;--btn-h:#d5e597;--pri:#dcd8cf;--soft:#2a2f18}
 /* accent picker (Settings) */
 .accs{display:flex;flex-wrap:wrap;gap:8px}
 .accs label{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 8px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:.9375rem}
@@ -316,17 +316,17 @@ html[data-app-theme=dark][data-accent=lime]{--btn:#c8db7c;--btn-h:#d5e597;--pri:
 </style>
 </head>
 <body>
-<div class="mock" role="note">Maquette cliquable · données fictives, aucun document réel · <span id="mockScreen"></span> · <a href="#palettes">Logo et slogan</a></div>
+<div class="mock" role="note">Maquette cliquable · données fictives, aucun document réel · <span id="mockScreen"></span> · <a href="#palettes">Logo</a></div>
 <div class="app">
  <nav class="side" id="side" aria-label="Navigation">
-  <div class="brand"><svg class="logo" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="var(--logo-a)"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="#38BDF8"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg><span>Axiom<span class="wm">Rivet</span></span></div>
+  <div class="brand"><svg class="logo" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="var(--logo-a)"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="var(--btn)"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg><span>Axiom<span class="wm">Rivet</span></span></div>
   <div class="nav" id="nav"></div>
   <div class="nav low" id="navLow"></div>
  </nav>
  <div class="main">
   <header class="top">
    <button class="btn gh s" id="menuBtn" type="button" aria-label="Menu" style="display:none"></button>
-   <span class="hlogo"><svg class="logo" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="var(--logo-a)"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="#38BDF8"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg></span><button class="pill" type="button">Projet démo · lot 07 <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+   <span class="hlogo"><svg class="logo" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="var(--logo-a)"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="var(--btn)"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg></span><button class="pill" type="button">Projet démo · lot 07 <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
    <span class="spacer"></span>
    <button class="btn gh s hs" type="button" data-act="bug" id="bugBtn"></button>
   </header>
@@ -388,8 +388,8 @@ const esc=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')
 const q=t=>`<button type="button" class="q" data-tip="${esc(t)}" aria-label="Aide">?</button>`;
 const NAV=[['aujourdhui',"Aujourd'hui",'today',3],['documents','Documents','docs'],['remarques','Remarques','msg'],['calculs','Calculs','calc'],['assistant','Assistant','ask'],['be',"Bureau d'études",'be'],['pilotage','Pilotage','steer']];
 const LOW=[['nouveau','Nouveau projet','plus'],['parametres','Paramètres','gear']];
-const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo et slogan (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Documents · R10, R39',import:'Import d\'un retour · R10',remarques:'Remarques et lecteur · R8, R10',calculs:'Calculs et lecteur · R5a, R19 à R27',be:"Bureau d'études · R11 à R14",pilotage:'Pilotage · R35 à R41',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
-const S={tag:0,tab:'rework',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
+const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Documents · R10, R39',import:'Import d\'un retour · R10',remarques:'Remarques et lecteur · R8, R10',calculs:'Calculs et lecteur · R5a, R19 à R27',be:"Bureau d'études · R11 à R14",pilotage:'Pilotage · R35 à R41',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
+const S={tab:'rework',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
 
 /* ---------- source documents (fabricated) ---------- */
 const m=(k,h,t)=>k===h?`<mark class="hl" id="hl">${t}</mark>`:t;
@@ -600,29 +600,19 @@ V.pilotage=()=>{
  return `<div class="wrap"><div class="ph"><h1>Pilotage</h1></div><div class="seg" role="group" aria-label="Vue" style="margin-bottom:14px">${[['lots','Lots'],['fm','Fiches modificatives'],['itf','Interfaces']].map(([k,l])=>`<button type="button" data-pil="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>${body}</div>`;
 };
 
-const TAGS=['Chaque exigence, sa source.','Des exigences aux écarts, pièces à l\'appui.','Des exigences à la preuve.'];
-const LOGO=a=>`<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="${a}"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="#38BDF8"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg>`;
-const lock=(m,st)=>`<div class="lock ${m}${st?' st':''}">${LOGO(m==='nt'?'#F1F5F9':'#111827')}<div><div class="w">Axiom<span class="wm">Rivet</span></div><div class="tg">${TAGS[S.tag]}</div></div></div>`;
+const TAG='Chaque exigence, sa source.';
+const LOGO=a=>`<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="${a}"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="var(--btn)"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg>`;
+const lock=(m,st)=>`<div class="lock ${m}${st?' st':''}">${LOGO(m==='nt'?'#F1F5F9':'#111827')}<div><div class="w">Axiom<span class="wm">Rivet</span></div><div class="tg">${TAG}</div></div></div>`;
 V.connexion=()=>`<div class="login"><div class="lp nt">${lock('nt',1)}</div><div class="lp"><form onsubmit="return false"><h1>Connexion</h1>
  <label class="f" for="lm">Adresse e-mail<input class="t" id="lm" type="email" value="prenom.nom@exemple.test" autocomplete="off"></label>
  <label class="f" for="lpw">Mot de passe<input class="t" id="lpw" type="password" value="exemple-000"></label>
  <a class="btn pri" href="#aujourdhui">Se connecter</a><a class="sm" href="#connexion">Mot de passe oublié</a></form></div>
  <a class="btn s back" href="#palettes">Fermer l'aperçu</a></div>`;
 V.palettes=()=>{
- const R=document.documentElement;
- const logo=(a,h='#38BDF8',d='#111827')=>`<svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="${a}"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="${h}"/><circle cx="50" cy="59" r="6" fill="${d}"/></svg>`;
- return `<div class="wrap"><div class="ph"><div><h1>Logo et slogan</h1><div class="meta">Maquette seulement. La couleur d'accent se choisit dans Paramètres.</div></div></div>
- <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Logo sur fond clair</h2>${q("Votre logo d'origine a un A blanc ardoise : il disparaît sur un fond clair. Sur fond sombre, l'original reste tel quel.")}</div>
- <div class="logos">
-  <figure><div class="lt" style="background:#fff">${logo('#111827')}</div><figcaption><b>1 · A bleu nuit</b> (proposé)<br><button class="btn s" type="button" data-logo="a" style="margin-top:6px"${R.dataset.logo!=='tile'?' aria-pressed="true"':''}>Utiliser</button></figcaption></figure>
-  <figure><div class="lt" style="background:#fff"><span style="background:#111827;border-radius:14px;padding:10px;display:grid">${logo('#F1F5F9')}</span></div><figcaption><b>2 · Original sur pavé bleu nuit</b><br><button class="btn s" type="button" data-logo="tile" style="margin-top:6px"${R.dataset.logo==='tile'?' aria-pressed="true"':''}>Utiliser</button></figcaption></figure>
-  <figure><div class="lt" style="background:#F1F5F9">${logo('#F1F5F9')}</div><figcaption><b>Original sur fond clair</b><br><span class="mut sm">À éviter : le A ne se voit pas.</span></figcaption></figure>
- </div></section>
- <section class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Logotype et slogan</h2>${q("Sur fond clair, « Rivet » passe en bleu ciel foncé : le bleu ciel d'origine n'est lisible que sur bleu nuit.")}</div>
- <div class="lks"><div class="lk lock nt">${LOGO('#F1F5F9')}<div><div class="w">Axiom<span class="wm">Rivet</span></div><div class="tg">${TAGS[S.tag]}</div></div></div><div class="lk lock lt">${LOGO('#111827')}<div><div class="w">Axiom<span class="wm">Rivet</span></div><div class="tg">${TAGS[S.tag]}</div></div></div></div>
- <div class="tags" role="radiogroup" aria-label="Slogan">${TAGS.map((t,i)=>`<label><input type="radio" name="tag" value="${i}"${S.tag===i?' checked':''}><span style="flex:1">${t}${i===0?' <span class="mut sm">(proposé)</span>':''}</span>${i===2?q("« Preuve » promet trop : l'outil ne certifie rien et ses règles restent « résultat indicatif » tant qu'un praticien ne les a pas validées. La preuve Lean porte sur un calcul, pas sur l'ouvrage."):''}</label>`).join('')}</div>
- <div class="row" style="margin-top:12px"><a class="btn" href="#connexion">Voir l'écran de connexion</a></div></section>
- </div>`};
+ return `<div class="wrap"><div class="ph"><div><h1>Logo</h1><div class="meta">Maquette seulement. Le toit et « Rivet » suivent la couleur d'accent choisie dans Paramètres.</div></div></div>
+ <div class="lks"><div class="lk lock nt">${LOGO('#F1F5F9')}<div><div class="w">Axiom<span class="wm">Rivet</span></div><div class="tg">${TAG}</div></div></div><div class="lk lock lt">${LOGO('#111827')}<div><div class="w">Axiom<span class="wm">Rivet</span></div><div class="tg">${TAG}</div></div></div></div>
+ <section class="card"><h2 style="margin-bottom:12px">Avec chaque couleur d'accent</h2><div class="logos">${ACC.map(c=>`<figure><div class="lt" style="background:#fff"><svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="#111827"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="${c[2]}"/><circle cx="50" cy="59" r="6" fill="#111827"/></svg></div><figcaption>${c[1]}</figcaption></figure>`).join('')}</div>
+ <div class="row" style="margin-top:14px"><a class="btn" href="#parametres">Changer la couleur</a><a class="btn" href="#connexion">Voir l'écran de connexion</a></div></section></div>`};
 const ACC=[['bleu', 'Bleu', '#38BDF8'], ['violet', 'Bruyère', '#cbb2d8'], ['blue', 'Ciel', '#a3dcf5'], ['sage', 'Sauge', '#bcd6b4'], ['petrol', 'Pétrole', '#9fd0cc'], ['lime', 'Graphite et citron vert', '#d4e48c']];
 V.parametres=()=>{
  const t=S.set, R=document.documentElement;
@@ -670,7 +660,7 @@ const render=()=>{const r=cur();S.src=0;S.page=null;S.open=false;draw();view.scr
 addEventListener('hashchange',render);
 const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
 const save=(k,v)=>{try{localStorage.setItem('ar-mock2-'+k,v)}catch(e){}};
-try{const a=localStorage.getItem('ar-mock2-theme');if(a)root.dataset.appTheme=a;const b=localStorage.getItem('ar-mock2-text');if(b)root.dataset.text=b;const c=localStorage.getItem('ar-mock2-accent');if(c&&c!=='bleu')root.dataset.accent=c;if(localStorage.getItem('ar-mock2-logo')==='tile')root.dataset.logo='tile'}catch(e){}
+try{const a=localStorage.getItem('ar-mock2-theme');if(a)root.dataset.appTheme=a;const b=localStorage.getItem('ar-mock2-text');if(b)root.dataset.text=b;const c=localStorage.getItem('ar-mock2-accent');if(c&&c!=='bleu')root.dataset.accent=c;}catch(e){}
 const step=d=>{const l=REM.filter(r=>r.a===S.tab).length;S.ri=Math.max(0,Math.min(l-1,S.ri+d));S.src=0;S.page=null;S.open=false};
 
 document.addEventListener('mouseover',e=>{const b=e.target.closest('.q,[data-hint]');if(b&&matchMedia('(hover:hover)').matches)showTip(b)});
@@ -682,7 +672,6 @@ document.addEventListener('click',e=>{
  const d=el.dataset;
  if(el.classList.contains('q')){e.preventDefault();if(tip.classList.contains('on')&&tip.textContent===d.tip)hideTip();else showTip(el);return}
  hideTip();
- if(d.logo){if(d.logo==='tile')root.dataset.logo='tile';else delete root.dataset.logo;save('logo',d.logo);draw();return}
  if(d.act==='menu'){document.getElementById('side').classList.toggle('open');return}
  if(d.act==='bug'){document.getElementById('dlgBug').showModal();return}
  if(d.act==='fb'){document.getElementById('dlgFb').showModal();return}
@@ -708,7 +697,7 @@ document.addEventListener('click',e=>{
  if(d.wiz){S.wiz=+d.wiz;draw();return}
  if(d.toast){toast(d.toast);return}
 });
-document.addEventListener('change',e=>{if(e.target.name==='acc'){const v=e.target.value;if(v==='bleu')delete root.dataset.accent;else root.dataset.accent=v;save('accent',v);draw();return}if(e.target.name==='tag'){S.tag=+e.target.value;draw();return}if(e.target.name==='th'){root.dataset.appTheme=e.target.value;save('theme',e.target.value)}});
+document.addEventListener('change',e=>{if(e.target.name==='acc'){const v=e.target.value;if(v==='bleu')delete root.dataset.accent;else root.dataset.accent=v;save('accent',v);draw();return}if(e.target.name==='th'){root.dataset.appTheme=e.target.value;save('theme',e.target.value)}});
 document.getElementById('fbOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci, signalement enregistré.');document.getElementById('fbC').value=''},0));
 document.getElementById('bugOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci, problème signalé.');document.getElementById('bugC').value=''},0));
 const mq=matchMedia('(max-width:820px)');const sm=()=>{mb.style.display=mq.matches?'inline-flex':'none'};mq.addEventListener('change',sm);sm();
