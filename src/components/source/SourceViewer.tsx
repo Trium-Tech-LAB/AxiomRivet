@@ -139,7 +139,9 @@ function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void 
       () => setPages(null),
     );
   }, [view.url]);
-  useEffect(() => setTypedPage(String(page)), [page]);
+  useEffect(() => {
+    setTypedPage(String(page));
+  }, [page]);
 
   const go = (next: number) => setPage(Math.min(Math.max(next, 1), pages ?? next));
 
@@ -223,7 +225,7 @@ function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void 
             type="search"
             aria-label={t("source.find")}
             placeholder={t("source.find")}
-            className="h-8 w-40"
+            className="h-8 w-32"
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             onKeyDown={(event) => {
@@ -255,15 +257,18 @@ function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void 
         </form>
       </Bar>
       <div className="min-h-0 flex-1 overflow-auto bg-muted p-4">
-        <PdfPage
-          url={view.url}
-          page={page}
-          passage={page === view.page ? view.passage : ""}
-          fragmentText={view.fragmentText}
-          rect={page === view.page ? view.rect : null}
-          scale={ZOOMS[zoom]}
-          query={query}
-        />
+        {/* The page fits this box's content width, padding excluded. */}
+        <div>
+          <PdfPage
+            url={view.url}
+            page={page}
+            passage={page === view.page ? view.passage : ""}
+            fragmentText={view.fragmentText}
+            rect={page === view.page ? view.rect : null}
+            scale={ZOOMS[zoom]}
+            query={query}
+          />
+        </div>
       </div>
     </>
   );
@@ -272,7 +277,10 @@ function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void 
 function SheetSource({ view, onClose }: { view: View<"sheet">; onClose?: () => void }) {
   const [zoom, setZoom] = useState(FIT);
   const cited = useRef<HTMLTableCellElement>(null);
-  useEffect(() => cited.current?.scrollIntoView({ block: "center", inline: "center" }), []);
+  // Braces: scrollIntoView returns a promise in recent browsers, never a cleanup.
+  useEffect(() => {
+    cited.current?.scrollIntoView({ block: "center", inline: "center" });
+  }, []);
   const columns = Math.max(0, ...view.rows.map((r) => r.length));
   return (
     <>
@@ -331,7 +339,9 @@ function SheetSource({ view, onClose }: { view: View<"sheet">; onClose?: () => v
 
 function TextSource({ view, onClose }: { view: View<"text">; onClose?: () => void }) {
   const cited = useRef<HTMLElement>(null);
-  useEffect(() => cited.current?.scrollIntoView({ block: "center" }), []);
+  useEffect(() => {
+    cited.current?.scrollIntoView({ block: "center" });
+  }, []);
   const at = view.passage ? view.text.indexOf(view.passage) : -1;
   return (
     <>
@@ -467,6 +477,7 @@ export function SourceProvider({ children }: { children: ReactNode }) {
                 const step = event.shiftKey ? 128 : 32;
                 if (event.key === "ArrowLeft") resize(width + step);
                 else if (event.key === "ArrowRight") resize(width - step);
+                else if (event.key === "Escape") close();
                 else return;
                 event.preventDefault();
               }}
