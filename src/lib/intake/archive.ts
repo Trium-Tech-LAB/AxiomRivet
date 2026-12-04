@@ -61,7 +61,8 @@ function unixModes(bytes: Uint8Array): (number | null)[] {
  * absolute, climbs out of it (..), is a symbolic link or repeats a name (unsafeArchive), or when
  * it declares more files, bytes or folders than INTAKE_LIMITS (archiveTooLarge, archiveTooDeep),
  * or more than what is left of the drop's budget (dropTooLarge). Only the declared sizes are read
- * before inflating, and inflating never writes past them.
+ * before inflating, and inflating never writes past them; a stored entry is copied, not inflated,
+ * so an entry whose content is not its declared size is refused (unsafeArchive).
  * Nothing in the archive is executed: entries are bytes handed to the readers.
  */
 export function unpackZip(
@@ -78,6 +79,7 @@ export function unpackZip(
     throw new ImportError("unsupportedFormat");
   }
   const names = new Set<string>();
+  const declared = new Map<string, number>();
   let entry = -1;
   let files = 0;
   let total = 0;
@@ -109,6 +111,7 @@ export function unpackZip(
         )
           throw new ImportError("archiveTooLarge");
         if (files > budget.files || total > budget.bytes) throw new ImportError("dropTooLarge");
+        declared.set(file.name, file.originalSize);
         return true;
       },
     });
@@ -116,6 +119,8 @@ export function unpackZip(
     if (error instanceof ImportError) throw error;
     throw new ImportError("unsupportedFormat");
   }
+  for (const [name, content] of Object.entries(inflated))
+    if (content.length !== declared.get(name)) throw new ImportError("unsafeArchive");
   return Object.entries(inflated).map(([name, content]) => ({
     path: `${archivePath}/${name.replace(/\\/g, "/")}`,
     bytes: content,
