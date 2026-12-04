@@ -24,7 +24,7 @@ consequence and the safe default. Read those sections before installing.
 | Qdrant | `1.20.3`, archive checked against `src/lib/search/pins.json` | systemd `axiomrivet-qdrant`, account `axiomrivet` | `127.0.0.1:8333` (HTTP), `127.0.0.1:8334` (gRPC) |
 | Rule engine | built from `engine/` with Ubuntu's `cargo` | child process of the application, in bubblewrap | none |
 | Lean | `4.36.0` release archive, SHA-256 checked | child process of the application, in bubblewrap | none |
-| Node.js, pnpm | `26.13.1` (SHA-256 checked), `10.33.0` | `/opt/axiomrivet/node` | none |
+| Node.js, pnpm | `26.13.1`, `10.33.0` (both SHA-256 checked) | `/opt/axiomrivet/node` | none |
 
 Supabase runs from its self-hosting setup (the images and settings of Supabase's
 `docker/docker-compose.yml` as of 2026-11-30), trimmed to what the tool uses: no Studio, no
@@ -206,8 +206,8 @@ sudo /opt/axiomrivet/app/deploy/install.sh
 2. creates the system account `axiomrivet` (no login shell);
 3. writes `/etc/axiomrivet/axiomrivet.conf` from
    [deploy/axiomrivet.conf.example](../deploy/axiomrivet.conf.example) if it does not exist;
-4. installs Node.js and Lean from their release archives, refusing any that does not match its
-   pinned SHA-256, and pnpm;
+4. installs Node.js, pnpm (the npm registry's tarball) and Lean from their release archives,
+   refusing any that does not match its pinned SHA-256; no `pnpm` already on the system is used;
 5. generates the secrets into `stack.env` and `app.env` (root, mode 600) if they do not exist;
 6. installs `axr`, the systemd units and the daily backup timer;
 7. makes the checkout root's except its build directories, then builds the application as

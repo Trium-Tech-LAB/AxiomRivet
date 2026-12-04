@@ -209,14 +209,14 @@ SQL
 
 cmd_audit_verify() {
 	if [ -t 0 ]; then
-		as_app pnpm -s audit:verify
+		as_app "$NODE_BIN/pnpm" -s audit:verify
 	else
 		local anchors
 		anchors=$(mktemp -d)
 		chown axiomrivet "$anchors"
 		cat >"$anchors/anchors.jsonl"
 		chown axiomrivet "$anchors/anchors.jsonl"
-		as_app env AUDIT_ANCHOR_FILE="$anchors/anchors.jsonl" pnpm -s audit:verify ||
+		as_app env AUDIT_ANCHOR_FILE="$anchors/anchors.jsonl" "$NODE_BIN/pnpm" -s audit:verify ||
 			{
 				rm -rf -- "$anchors"
 				exit 1
@@ -242,11 +242,11 @@ migrate) cmd_migrate ;;
 user-add) cmd_user_add "$@" ;;
 backup) cmd_backup ;;
 restore) cmd_restore "$@" ;;
-audit-export) as_app pnpm -s audit:export ;;
+audit-export) as_app "$NODE_BIN/pnpm" -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
 pnpm)
 	case "${1:-}" in install | build | engine:build | search:setup) AXR_SECRETS=no ;; esac
-	as_app pnpm "$@"
+	as_app "$NODE_BIN/pnpm" "$@"
 	;;
 selftest) cmd_selftest ;;
 compose) compose "$@" ;;

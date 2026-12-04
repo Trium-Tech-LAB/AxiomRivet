@@ -9,9 +9,12 @@ APP=/opt/axiomrivet/app
 OPT=/opt/axiomrivet
 ETC=/etc/axiomrivet
 
-# Pinned toolchains, checked by SHA-256 before use (digests as their publishers state them).
+# Pinned toolchains, checked by SHA-256 before use (digests as their publishers state them;
+# pnpm's is of the npm registry tarball, which matches the registry's SHA-512 integrity and is
+# the same JavaScript on x86-64 and arm64).
 NODE_VERSION=26.13.1
 PNPM_VERSION=10.33.0
+PNPM_SHA256=bfcc1bcbad279b13a516c446a75b3c58b6904b45d57a1951411015e50b751a80
 LEAN_VERSION=4.36.0
 case "$(uname -m)" in
 x86_64)
@@ -79,7 +82,16 @@ if [ "$("$OPT/node/bin/node" --version 2>/dev/null)" != "v$NODE_VERSION" ]; then
 	rm -rf -- "$tmp"
 fi
 export PATH="$OPT/node/bin:$PATH"
-[ "$(pnpm --version 2>/dev/null)" = "$PNPM_VERSION" ] || npm install -g --silent "pnpm@$PNPM_VERSION"
+# Into the pinned Node's own tree, never a pnpm found elsewhere on the system.
+if [ "$("$OPT/node/bin/pnpm" --version 2>/dev/null)" != "$PNPM_VERSION" ]; then
+	tmp=$(mktemp -d)
+	fetch "https://registry.npmjs.org/pnpm/-/pnpm-$PNPM_VERSION.tgz" "$tmp/pnpm.tgz" "$PNPM_SHA256"
+	rm -rf -- "$OPT/node/lib/node_modules/pnpm"
+	install -d "$OPT/node/lib/node_modules/pnpm"
+	tar -xzf "$tmp/pnpm.tgz" -C "$OPT/node/lib/node_modules/pnpm" --strip-components=1 --no-same-owner
+	ln -sfn ../lib/node_modules/pnpm/bin/pnpm.cjs "$OPT/node/bin/pnpm"
+	rm -rf -- "$tmp"
+fi
 
 say "Lean $LEAN_VERSION"
 if ! "$OPT/lean/bin/lean" --version 2>/dev/null | grep -q "version $LEAN_VERSION,"; then
