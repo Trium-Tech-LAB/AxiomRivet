@@ -36,7 +36,8 @@ The browser reaches one thing, the HTTPS proxy. Behind it, the proxy forwards to
 and to Storage only for signed download URLs (`/storage/v1/object/sign/...`), which the
 application hands out for one hour. Auth, its admin endpoints, PostgREST and Storage uploads are
 reachable only from the server itself, through the gateway on the loopback; Postgres, Qdrant and
-the engine have no network entry at all from outside.
+the engine have no network entry at all from outside. Through the proxy, the signed route answers
+`GET` and `HEAD` only.
 
 Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
 route out of it, neither to the Internet nor to the host's other services. Only the gateway
