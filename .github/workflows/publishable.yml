@@ -1,0 +1,21 @@
+# Refuses a push or pull request that would publish client material: local-only paths and
+# binary or office files that are not listed fabricated fixtures. The deny-list of real terms is
+# local only, so it is checked by the git hooks on the maintainer's machine, not here.
+name: publishable
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-publishable.ts

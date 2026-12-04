@@ -1,6 +1,8 @@
 # Client documents under a non-disclosure agreement: never in git
 corpus/
 evals/reference/
+# Local caches that may record paths or names from corpus/
+.impeccable/
 
 # Internal long-term report, in French: local only until the maintainer decides to publish it
 docs/reference/

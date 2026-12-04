@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "supabase start && vite dev --port 3000",
     "build": "vite build",
-    "check": "biome check . && tsc --noEmit",
+    "check": "node scripts/check-publishable.ts && biome check . && tsc --noEmit",
+    "prepare": "git config core.hooksPath .githooks || true",
     "format": "biome check --write .",
     "test": "pnpm engine:test && pnpm engine:build && vitest run",
     "e2e": "playwright test",
