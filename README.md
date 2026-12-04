@@ -78,7 +78,11 @@ pnpm search:status    # pinned and running versions, model digest, points agains
 ```
 
 `pnpm search:setup` downloads from GitHub (Qdrant) and Hugging Face (model); afterwards nothing is
-downloaded at run time. `pnpm test` needs Qdrant running (`pnpm search:qdrant`). Whether hybrid
+downloaded at run time. Qdrant must listen on a loopback address of the machine that runs the
+server (`QDRANT_URL`, default `http://127.0.0.1:6333`); any other address is refused. On a machine
+shared by several accounts, set `QDRANT_API_KEY` for both `pnpm search:qdrant` and the server: any
+local account can otherwise read the vectors of every project. Its storage, `.local/qdrant/`, is
+readable by the running account only. `pnpm test` needs Qdrant running (`pnpm search:qdrant`). Whether hybrid
 is the default is decided by the measure recorded in
 [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
 

@@ -146,6 +146,24 @@ The `expert` subagent designed the comparison before any run (`pnpm measure <pro
 - The query is now the assessment's own (stored drawing words included), so the full-text arm
   can differ from the 171 / 201 of step 10; it is its own baseline within the run.
 
+### Adversarial review (expert) and how each point was handled
+
+No leak was found through the vector path: Qdrant only proposes ids, every one is read back from
+Postgres as the caller, filtered on the project, under row-level security; text and sections come
+from Postgres; invariants 2 and 7 are unchanged; full-text mode returns exactly what it did.
+
+| # | Finding | Handling |
+|---|---|---|
+| 1 | High: equal scores come back in storage order, so a rebuild changed the order of hits (27 of 30 replays) | Fixed: 4 times the hits are fetched and equal scores ordered by id; the test adds duplicated clauses and a rebuild in reverse order |
+| 2 | Medium: an answer of another shape (an integer id, a missing field) would stop an assessment run | Fixed: every Qdrant answer is validated (uuid ids, bounded length) and an unexpected one is a fallback; tested with three malformed answers |
+| 3 | High for a shared server: the non-loopback address accepted with an API key contradicts "bound to localhost"; loopback without key is readable by any local account; storage mode 755 | Fixed: loopback only; `QDRANT_API_KEY` passed to Qdrant and sent by the server, documented for a shared machine; storage created 0700. Open: whether a shared deployment needs Qdrant on another host is a maintainer decision |
+| 4 | Medium: the first recording of pins could fall back to trust without a published digest; only the current platform was recorded; the model revision was not cross-checked; an outdated binary counted as installed; the whole archive was unpacked | Fixed: recording is refused without GitHub's digest; all three platforms are recorded; model files are checked against the Hub's git and LFS object ids; the binary's reported version is checked; only the `qdrant` member is unpacked; `onnxruntime-node` and `protobufjs` scripts are listed as ignored. Remaining: the Hub's statement comes from the same publisher as the file, so it guards against corruption, not against a compromised publisher |
+| 5 | Medium: no test of two projects of the same user, of mixed hits, that the vector arm answers at all; one shared test collection | Fixed: all three cases tested; each test run uses a collection of its own, dropped at the end |
+| 6 | Low: a hung Qdrant costs up to 30 s per comment | Fixed: after a first fallback the rest of the run searches full text and counts every comment as a fallback |
+| 6 | Low: the index schema is not in the collection name | Fixed: `fragment_v1_...` |
+| 6 | Low: McNemar overflows beyond 1023 pairs | Fixed and tested |
+| 6 | Low: import waits for embedding; a duplicate re-import does not re-index; the only repair is a global rebuild; the fallback is not stored with the assessment; orphan points could hide missing ones | Dismissed for this step: fragments are never deleted, the notice and `pnpm search:status` show the state, and storing the search mode on the assessment would change the schema for an option that is off by default |
+
 ### Result
 
 Not measured yet: the real corpus is on the maintainer's machine only.
