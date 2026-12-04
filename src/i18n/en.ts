@@ -256,6 +256,21 @@ export const en = {
       undetermined: "Undetermined",
     },
   },
+  source: {
+    title: "Source",
+    open: "Open the source",
+    close: "Close",
+    resize: "Width of the source",
+    previousPage: "Previous page",
+    nextPage: "Next page",
+    page: "Page",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    find: "Find",
+    previousMatch: "Previous match",
+    nextMatch: "Next match",
+    unavailable: "Source unavailable.",
+  },
   review: {
     drawing: {
       caption:
