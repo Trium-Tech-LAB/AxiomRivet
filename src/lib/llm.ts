@@ -1,6 +1,7 @@
 // The only LLM call site of the project (CLAUDE.md, deviation 3): one bounded call per comment
 // (assessment) or per fragment (requirement proposal, step 20),
-// no tool, structured output validated by Zod. Model, effort and key come from the environment.
+// no tool, structured output validated by Zod. Model, effort and key come from the environment,
+// unless a deployment administrator saved a provider (src/lib/model-settings, R1a).
 
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -86,6 +87,16 @@ export class LlmError extends Error {}
 
 /** Per call. Thinking is adaptive on current models and counts against this cap. */
 const MAX_TOKENS = 16000;
+/** The connection test asks for almost nothing and reads nothing of the answer. */
+const PING_MAX_TOKENS = 16;
+const PING_PROMPT = "Reply with OK.";
+
+/** A model client of the adapter: both tasks, and the minimal call of the settings screen (R1a). */
+export type ModelClient = AssessmentModel &
+  RequirementModel & {
+    /** One minimal call; resolves when the provider answered, never returns its content. */
+    ping(): Promise<void>;
+  };
 
 /** What AnthropicModel needs from the SDK client: tests inject a stub with this shape. */
 export type MessagesClient = {
@@ -98,7 +109,7 @@ export type MessagesClient = {
   };
 };
 
-export class AnthropicModel implements AssessmentModel, RequirementModel {
+export class AnthropicModel implements ModelClient {
   constructor(
     readonly model: string,
     private effort: "low" | "medium" | "high",
@@ -107,6 +118,14 @@ export class AnthropicModel implements AssessmentModel, RequirementModel {
 
   async assess(prompt: Prompt): Promise<ModelAnswer> {
     return this.call(prompt, llmAssessmentSchema);
+  }
+
+  async ping(): Promise<void> {
+    await this.client.messages.create({
+      model: this.model,
+      max_tokens: PING_MAX_TOKENS,
+      messages: [{ role: "user", content: PING_PROMPT }],
+    });
   }
 
   async proposeRequirement(prompt: Prompt): Promise<RequirementAnswer> {
@@ -160,8 +179,10 @@ export class AnthropicModel implements AssessmentModel, RequirementModel {
  * the best candidate and never claims more. It exists so that the journey, the tests and the
  * evaluation run without a provider; its answers measure the pipeline, not a model.
  */
-export class SimulatedModel implements AssessmentModel, RequirementModel {
+export class SimulatedModel implements ModelClient {
   readonly model = "simulated";
+
+  async ping(): Promise<void> {}
 
   async proposeRequirement(
     _prompt: Prompt,
@@ -195,13 +216,45 @@ export class SimulatedModel implements AssessmentModel, RequirementModel {
 }
 
 /** Loads .env.local once if present, so the key can live there as documented. */
-function loadLocalEnv() {
+export function loadLocalEnv() {
   // Tests set their environment explicitly and never read the developer's keys.
   if (!process.env.VITEST && existsSync(".env.local")) process.loadEnvFile(".env.local");
 }
 
 /** No provider is configured: the run stops instead of silently answering with a stand-in. */
 export class NoProviderError extends Error {}
+
+/** The monthly call cap of the model settings is reached: no call is made (R1a). */
+export class CallCapError extends Error {}
+
+/** Runs `before` ahead of every call (the call log and the cap of R1a), then the model. */
+export class MeteredModel implements ModelClient {
+  constructor(
+    private inner: ModelClient,
+    private before: () => Promise<void>,
+  ) {}
+
+  get model() {
+    return this.inner.model;
+  }
+
+  async assess(...args: Parameters<ModelClient["assess"]>): Promise<ModelAnswer> {
+    await this.before();
+    return this.inner.assess(...args);
+  }
+
+  async proposeRequirement(
+    ...args: Parameters<ModelClient["proposeRequirement"]>
+  ): Promise<RequirementAnswer> {
+    await this.before();
+    return this.inner.proposeRequirement(...args);
+  }
+
+  async ping(): Promise<void> {
+    await this.before();
+    return this.inner.ping();
+  }
+}
 
 /**
  * LLM_PROVIDER=simulated gives the deterministic stand-in (demos, tests). Otherwise the key and
@@ -223,18 +276,35 @@ type ChatCompletion = {
   usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
 };
 
-/** Chat-completions client for an OpenAI-compatible endpoint (OpenCode Go, DeepSeek...). */
-export class OpenAiCompatibleModel implements AssessmentModel, RequirementModel {
+const isOpenRouter = (baseURL: string) => {
+  const host = URL.parse(baseURL)?.hostname;
+  return host === "openrouter.ai" || (host?.endsWith(".openrouter.ai") ?? false);
+};
+
+/**
+ * Sent with every request to OpenRouter (maintainer, 2026-12-04): route only to endpoints with zero
+ * data retention that do not collect data. A request it cannot route so fails; it is never sent
+ * again without the policy.
+ */
+export const OPENROUTER_PROVIDER_POLICY = { zdr: true, data_collection: "deny" } as const;
+
+/** Chat-completions client for an OpenAI-compatible endpoint (OpenRouter, Ollama, vLLM...). */
+export class OpenAiCompatibleModel implements ModelClient {
   constructor(
     readonly model: string,
     private baseURL: string,
+    /** Empty for a local server that takes no key: no authorization header is sent. */
     private apiKey: string,
     private fetchFn: typeof fetch = fetch,
     private sleep: (ms: number) => Promise<void> = wait,
   ) {}
 
   /** One call plus up to two retries on 429, 5xx and network errors; other failures pass at once. */
-  private async post(body: string): Promise<Response> {
+  private async post(payload: Record<string, unknown>): Promise<Response> {
+    const openRouter = isOpenRouter(this.baseURL);
+    const body = JSON.stringify(
+      openRouter ? { ...payload, provider: OPENROUTER_PROVIDER_POLICY } : payload,
+    );
     for (let attempt = 0; ; attempt++) {
       let response: Response | undefined;
       let failure: unknown;
@@ -243,7 +313,7 @@ export class OpenAiCompatibleModel implements AssessmentModel, RequirementModel 
           method: "POST",
           headers: {
             "content-type": "application/json",
-            authorization: `Bearer ${this.apiKey}`,
+            ...(this.apiKey && { authorization: `Bearer ${this.apiKey}` }),
             "user-agent": "axiomrivet/0.1",
             "x-opencode-session": GATEWAY_SESSION,
           },
@@ -253,6 +323,10 @@ export class OpenAiCompatibleModel implements AssessmentModel, RequirementModel 
       } catch (error) {
         failure = error;
       }
+      if (response && openRouter && response.status === 404)
+        throw new Error(
+          "OpenRouter has no endpoint for this model with zero data retention and no data collection (404): choose another model",
+        );
       if (response && response.status !== 429 && response.status < 500) return response;
       const wasted = RETRY_WAITS_MS[attempt];
       if (wasted === undefined)
@@ -263,6 +337,16 @@ export class OpenAiCompatibleModel implements AssessmentModel, RequirementModel 
 
   async assess(prompt: Prompt): Promise<ModelAnswer> {
     return this.call(prompt, llmAssessmentSchema, OPENAI_SCHEMA_INSTRUCTION);
+  }
+
+  async ping(): Promise<void> {
+    const response = await this.post({
+      model: this.model,
+      messages: [{ role: "user", content: PING_PROMPT }],
+      max_tokens: PING_MAX_TOKENS,
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`LLM provider error (${response.status})`);
   }
 
   async proposeRequirement(prompt: Prompt): Promise<RequirementAnswer> {
@@ -278,19 +362,17 @@ export class OpenAiCompatibleModel implements AssessmentModel, RequirementModel 
     schema: T,
     instruction: string,
   ): Promise<z.infer<T> & { usage?: TokenUsage }> {
-    const response = await this.post(
-      JSON.stringify({
-        model: this.model,
-        messages: [
-          { role: "system", content: prompt.system + instruction },
-          { role: "user", content: prompt.user },
-        ],
-        max_tokens: MAX_TOKENS,
-        // The provider's default sampling changed the answer on a rerun in most real cases.
-        temperature: 0,
-        response_format: { type: "json_object" },
-      }),
-    );
+    const response = await this.post({
+      model: this.model,
+      messages: [
+        { role: "system", content: prompt.system + instruction },
+        { role: "user", content: prompt.user },
+      ],
+      max_tokens: MAX_TOKENS,
+      // The provider's default sampling changed the answer on a rerun in most real cases.
+      temperature: 0,
+      response_format: { type: "json_object" },
+    });
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
     if (response.status === 400 || response.status === 413)
@@ -341,7 +423,8 @@ export function anthropicClientOptions(env: NodeJS.ProcessEnv): ClientOptions | 
   return null;
 }
 
-export function getAssessmentModel(): AssessmentModel & RequirementModel {
+/** The provider from the environment; saved settings come first (resolveModel, R1a). */
+export function getAssessmentModel(): ModelClient {
   loadLocalEnv();
   if (process.env.LLM_PROVIDER === "simulated") return new SimulatedModel();
   if (process.env.LLM_API === "openai") {
@@ -352,6 +435,10 @@ export function getAssessmentModel(): AssessmentModel & RequirementModel {
       );
     return new OpenAiCompatibleModel(id, baseURL, apiKey);
   }
+  if (process.env.LLM_BASE_URL && isOpenRouter(process.env.LLM_BASE_URL))
+    throw new NoProviderError(
+      "No LLM provider: use OpenRouter with LLM_API=openai, which sends its data policy",
+    );
   const options = anthropicClientOptions(process.env);
   const model = process.env.LLM_MODEL;
   if (!options || !model)
