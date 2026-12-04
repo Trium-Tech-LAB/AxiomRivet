@@ -45,6 +45,7 @@ type Draft = {
   kind: QuantityKind | "";
   comparator: Comparator;
   threshold: string;
+  tolerance: string;
   unit: string;
 };
 
@@ -54,6 +55,7 @@ const draftOf = (r: RequirementRow): Draft => ({
   kind: r.quantityKind ?? "",
   comparator: r.comparator ?? "le",
   threshold: r.threshold ?? "",
+  tolerance: r.tolerance ?? "0",
   unit: r.unit ?? "",
 });
 
@@ -96,6 +98,7 @@ function RequirementsPage() {
                   kind: draft.kind,
                   comparator: draft.comparator,
                   threshold: draft.threshold,
+                  tolerance: draft.tolerance,
                   unit: draft.unit,
                 }
               : null,
@@ -283,7 +286,7 @@ function RequirementsPage() {
                 value={draft.passage}
                 onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
               />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="req-kind">{t("requirements.fields.kind")}</Label>
                   <select
@@ -338,7 +341,22 @@ function RequirementsPage() {
                     onChange={(e) => setDraft({ ...draft, unit: e.target.value })}
                   />
                 </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="req-tolerance">{t("requirements.fields.tolerance")}</Label>
+                  <Input
+                    id="req-tolerance"
+                    disabled={!draft.kind}
+                    value={draft.tolerance}
+                    aria-describedby="req-tolerance-hint"
+                    onChange={(e) => setDraft({ ...draft, tolerance: e.target.value })}
+                  />
+                </div>
               </div>
+              {draft.kind && (
+                <p id="req-tolerance-hint" className="text-xs text-muted-foreground">
+                  {t("requirements.fields.toleranceHint")}
+                </p>
+              )}
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>

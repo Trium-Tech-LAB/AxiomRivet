@@ -345,6 +345,21 @@ function CheckCard({
                 </dd>
               </>
             )}
+            {result.tolerance && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.tolerance")}</dt>
+                <dd data-testid="check-tolerance">
+                  {result.tolerance.value} {result.tolerance.unit}
+                  {result.effectiveBound && (
+                    <span className="ml-2 text-muted-foreground">
+                      {t("checks.effectiveBound")}: {result.effectiveBound.num}/
+                      {result.effectiveBound.den} ≈ {result.effectiveBound.decimal}{" "}
+                      {result.effectiveBound.unit}
+                    </span>
+                  )}
+                </dd>
+              </>
+            )}
             {result.certificate && (
               <>
                 <dt className="text-muted-foreground">{t("checks.certificate")}</dt>
