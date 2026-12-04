@@ -1,12 +1,14 @@
 import { randomInt, randomUUID } from "node:crypto";
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { translate } from "@/i18n";
 import { PROMPT_VERSION } from "@/lib/assessment/prompt";
+import { resultView } from "@/lib/checks/rules";
 import { buildResponseSheet } from "@/lib/export.server";
 import { REQUIREMENT_PROMPT_VERSION } from "@/lib/requirements/prompt";
 import { done, ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
-import { anonClient, type Db, serviceClient } from "./helpers";
+import { anonClient, type Db, ownerSql, serviceClient } from "./helpers";
 
 const PERMISSION_DENIED = "42501";
 const CHECK_VIOLATION = "23514";
@@ -22,43 +24,28 @@ async function account(): Promise<Account> {
   return { db, userId: data.user.id, email };
 }
 
-/** The operator grants (or revokes) a validator: a row written with the service role. */
-async function grantValidator(
-  userId: string,
-  fireSafety = false,
-  action: "grant" | "revoke" = "grant",
-) {
-  const { error } = await serviceClient().from("validator_grant").insert({
-    user_id: userId,
-    action,
-    fire_safety: fireSafety,
-    display_name: "Fabricated Validator",
-    granted_by_name: "Operator",
-  });
-  if (error) throw new Error(error.message);
+/** The operator grants (or revokes) a validator: a row written by the database owner, in SQL. */
+function grantValidator(userId: string, fireSafety = false, action: "grant" | "revoke" = "grant") {
+  z.uuid().parse(userId);
+  ownerSql(`insert into public.validator_grant (user_id, action, fire_safety, display_name,
+    granted_by_name) values ('${userId}', '${action}', ${fireSafety}, 'Fabricated Validator',
+    'Operator')`);
 }
 
 /**
- * A catalog row that exists for this test only. The shared local database is never reset, so the
- * row stays: it has its own random version, is not enabled, and no result but this test's uses it.
+ * A catalog row that exists for this test only, written by the database owner. The shared local
+ * database is never reset, so the row stays: it has its own random version, is not enabled, and no
+ * result but this test's uses it.
  */
-async function testSubject(
+function testSubject(
   kind: "rule" | "feature",
   key: "duct_air_velocity_max" | "r5a_test_feature",
   fireSafety: boolean,
 ) {
   const version = randomInt(1_000_000, 2_000_000_000);
-  const { error } = await serviceClient()
-    .from("validation_subject")
-    .insert({
-      kind,
-      key,
-      version,
-      fire_safety: fireSafety,
-      enabled: false,
-      rule: kind === "rule" ? (key as "duct_air_velocity_max") : null,
-    });
-  if (error) throw new Error(error.message);
+  ownerSql(`insert into public.validation_subject (kind, key, version, fire_safety, enabled, rule)
+    values ('${kind}', '${key}', ${version}, ${fireSafety}, false,
+    ${kind === "rule" ? `'${key}'` : "null"})`);
   return version;
 }
 
@@ -145,6 +132,43 @@ describe("writing a validation status", () => {
     );
   });
 
+  it("grants validators and adds catalog rows through the owner's SQL only, never the service role", async () => {
+    // The server holds the service-role key: it must not be able to make anyone a validator.
+    const someone = await account();
+    const service = serviceClient();
+    expect(
+      (
+        await service.from("validator_grant").insert({
+          user_id: someone.userId,
+          action: "grant",
+          fire_safety: true,
+          display_name: "Forged",
+          granted_by_name: "Forged",
+        })
+      ).error?.code,
+    ).toBe(PERMISSION_DENIED);
+    expect(
+      (
+        await service.from("validation_subject").insert({
+          kind: "feature",
+          key: "r5a_test_feature",
+          version: randomInt(1_000_000, 2_000_000_000),
+          enabled: false,
+        })
+      ).error?.code,
+    ).toBe(PERMISSION_DENIED);
+    expect((await decide(someone.db, version, "validated", "Scope", "Basis")).error?.code).toBe(
+      PERMISSION_DENIED,
+    );
+    // A catalog row the owner adds is in the audit trail, under its own id.
+    const id = ownerSql(`select id from public.validation_subject
+      where kind = 'feature' and key = 'r5a_test_feature' and version = ${version}`);
+    expect(
+      ownerSql(`select count(*) from public.audit_event
+        where table_name = 'validation_subject' and row_id = '${z.uuid().parse(id)}'`),
+    ).toBe("1");
+  });
+
   it("is refused without a scope and a basis, and a withdrawal without a basis", async () => {
     for (const [scope, basis] of [
       [null, "Feedback reviewed"],
@@ -158,6 +182,12 @@ describe("writing a validation status", () => {
     expect((await decide(validator.db, version, "withdrawn", null, null)).error?.code).toBe(
       CHECK_VIOLATION,
     );
+    // Setting a subject back to not_validated states why, like a withdrawal.
+    for (const basis of [null, "  "])
+      expect((await decide(validator.db, version, "not_validated", null, basis)).error?.code).toBe(
+        CHECK_VIOLATION,
+      );
+    ok(await decide(validator.db, version, "not_validated", null, "Back to review"));
     const status = ok(
       await validator.db
         .from("current_validation")
@@ -219,15 +249,17 @@ describe("a fire safety rule that is not validated", () => {
         p_check_id: checkId,
         p_snapshot_digest: run.digest,
         p_state: state,
-        p_reason: null as never,
+        p_reason: "Fabricated reason",
         p_assurance: "calculation",
         p_rule_version: version,
         p_value_num: "25",
         p_value_den: "9",
         p_value_decimal: "2.778",
         p_unit: "m/s",
-        p_certificate: null as never,
-        p_engine_output: null as never,
+        p_certificate: { comparator: "<=", lhs: "25/9", rhs: "3" },
+        p_engine_output: {
+          effective_bound: { num: "3", den: "1", decimal: "3", unit: "m/s" },
+        },
         p_proof: null as never,
       }),
     );
@@ -257,25 +289,56 @@ describe("a fire safety rule that is not validated", () => {
     await recordResult(violated.checkId, "violated");
 
     const shown = ok(
-      await owner.db
-        .from("displayed_check_result")
-        .select("check_id, state, displayed_state, indicative, validation_status, is_current")
-        .eq("project_id", setup.projectId),
+      await owner.db.from("displayed_check_result").select("*").eq("project_id", setup.projectId),
     );
-    expect(shown.find((r) => r.check_id === satisfied.checkId)).toMatchObject({
-      state: "satisfied",
+    const hidden = shown.find((r) => r.check_id === satisfied.checkId);
+    if (!hidden) throw new Error("no displayed result");
+    expect(hidden).toMatchObject({
       displayed_state: "not_shown_fire_safety",
       indicative: true,
       validation_status: "not_validated",
     });
-    expect(shown.find((r) => r.check_id === violated.checkId)?.displayed_state).toBe(
-      "possible_gap",
-    );
+    // Nothing tells that it found no gap: no raw state, value, bound, reason or certificate.
+    expect(hidden).not.toHaveProperty("state");
+    for (const field of [
+      "reason",
+      "snapshot",
+      "value_num",
+      "value_den",
+      "value_decimal",
+      "unit",
+      "certificate",
+      "engine_output",
+      "proof",
+    ] as const)
+      expect(hidden[field]).toBeNull();
+    expect(resultView(hidden)).toMatchObject({
+      state: "not_shown_fire_safety",
+      reason: null,
+      valueNum: null,
+      valueDecimal: null,
+      tolerance: null,
+      effectiveBound: null,
+      certificate: null,
+    });
+    // A possible gap keeps its value: it hides nothing that finds no gap.
+    expect(shown.find((r) => r.check_id === violated.checkId)).toMatchObject({
+      displayed_state: "possible_gap",
+      value_num: "25",
+      reason: "Fabricated reason",
+    });
     expect(shown.some((r) => r.displayed_state === "satisfied")).toBe(false);
 
     // Reading as of now, and the dashboard (counted as not shown, never as satisfied).
     const asOf = ok(await owner.db.rpc("checks_as_of", { p_project_id: setup.projectId }));
     expect(asOf.map((r) => r.state).sort()).toEqual(["not_shown_fire_safety", "possible_gap"]);
+    expect(asOf.find((r) => r.check_id === satisfied.checkId)).toMatchObject({
+      value_num: null,
+      value_den: null,
+      value_decimal: null,
+      unit: null,
+    });
+    expect(asOf.find((r) => r.check_id === violated.checkId)?.value_num).toBe("25");
     const counts = ok(await checker.db.rpc("dashboard_counts", { p_project_id: setup.projectId }));
     const checks = counts.filter((c) => c.metric === "checks_by_state").map((c) => c.key);
     expect(checks.sort()).toEqual([
@@ -293,7 +356,14 @@ describe("a fire safety rule that is not validated", () => {
       if (!sheet) throw new Error("no sheet of checks");
       const states: string[] = [];
       sheet.eachRow((row, n) => {
-        if (n > 1) states.push(String((row.values as unknown[])[9] ?? ""));
+        if (n === 1) return;
+        const values = row.values as unknown[];
+        const state = String(values[9] ?? "");
+        states.push(state);
+        // The value (column 8) and the tolerance (column 12) of a hidden result are not printed.
+        if (state === translate(locale, "checks.states.not_shown_fire_safety"))
+          expect([values[8], values[12]].map((v) => String(v ?? ""))).toEqual(["", ""]);
+        else expect(String(values[8])).toContain("25/9");
       });
       expect(states.sort()).toEqual(
         [

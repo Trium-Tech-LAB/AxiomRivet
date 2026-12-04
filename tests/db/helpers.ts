@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
@@ -30,3 +31,16 @@ export const digest = () => randomUUID().replaceAll("-", "").padEnd(64, "0");
  * stand in its way.
  */
 export const serviceClient = (): Db => serverServiceClient();
+
+export const DB_URL =
+  process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
+/**
+ * As the database owner, through psql: the only role that writes deployment-level grants and
+ * catalog rows (validators, validation subjects, deployment administrators). Callers pass only
+ * values they generated or checked (uuids, numbers, fixed words).
+ */
+export const ownerSql = (query: string) =>
+  execFileSync("psql", [DB_URL, "-v", "ON_ERROR_STOP=1", "-Atc", query], {
+    encoding: "utf8",
+  }).trim();

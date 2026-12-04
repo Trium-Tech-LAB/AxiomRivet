@@ -991,14 +991,14 @@ isOneToOne: false
                   ]
                 },"validation_subject": {
                   Row: {
-                    "created_at": string,"enabled": boolean,"fire_safety": boolean,"key": string,"kind": Database["public"]['Enums']["subject_kind"],"rule": Database["public"]['Enums']["check_rule"] | null,"version": number
+                    "created_at": string,"enabled": boolean,"fire_safety": boolean,"id": string,"key": string,"kind": Database["public"]['Enums']["subject_kind"],"rule": Database["public"]['Enums']["check_rule"] | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"enabled"?: boolean,"fire_safety"?: boolean,"key": string,"kind": Database["public"]['Enums']["subject_kind"],"rule"?: Database["public"]['Enums']["check_rule"] | null,"version": number
+                    "created_at"?: string,"enabled"?: boolean,"fire_safety"?: boolean,"id"?: string,"key": string,"kind": Database["public"]['Enums']["subject_kind"],"rule"?: Database["public"]['Enums']["check_rule"] | null,"version": number
                   }
                   Update: {
-                    "created_at"?: string,"enabled"?: boolean,"fire_safety"?: boolean,"key"?: string,"kind"?: Database["public"]['Enums']["subject_kind"],"rule"?: Database["public"]['Enums']["check_rule"] | null,"version"?: number
+                    "created_at"?: string,"enabled"?: boolean,"fire_safety"?: boolean,"id"?: string,"key"?: string,"kind"?: Database["public"]['Enums']["subject_kind"],"rule"?: Database["public"]['Enums']["check_rule"] | null,"version"?: number
                   }
                   Relationships: [
                     
@@ -1228,7 +1228,7 @@ isOneToOne: false
                   ]
                 },"displayed_check_result": {
                   Row: {
-                    "actor_id": string,"assurance": Database["public"]['Enums']["assurance_level"] | null,"certificate": Json | null,"check_id": string,"computed_indicative": boolean | null,"created_at": string,"displayed_computed_state": string | null,"displayed_state": string | null,"engine_output": Json | null,"id": string,"indicative": boolean | null,"input_ids": (string)[],"is_current": boolean | null,"project_id": string,"proof": Json | null,"reason": string | null,"requirement_version_id": string | null,"rule": Database["public"]['Enums']["check_rule"],"rule_version": number | null,"seq": number,"snapshot": Json | null,"snapshot_digest": string | null,"state": Database["public"]['Enums']["check_state"],"unit": string | null,"validation_status": Database["public"]['Enums']["validation_status"] | null,"value_decimal": string | null,"value_den": string | null,"value_num": string | null
+                    "actor_id": string,"assurance": Database["public"]['Enums']["assurance_level"] | null,"certificate": Json | null,"check_id": string,"computed_indicative": boolean | null,"created_at": string,"displayed_computed_state": string | null,"displayed_state": string | null,"engine_output": Json | null,"id": string,"indicative": boolean | null,"input_ids": (string)[],"is_current": boolean | null,"project_id": string,"proof": Json | null,"reason": string | null,"requirement_version_id": string | null,"rule": Database["public"]['Enums']["check_rule"],"rule_version": number | null,"seq": number,"snapshot": Json | null,"snapshot_digest": string | null,"unit": string | null,"validation_status": Database["public"]['Enums']["validation_status"] | null,"value_decimal": string | null,"value_den": string | null,"value_num": string | null
                   }
                   ComputedFields: never
                   Relationships: [
