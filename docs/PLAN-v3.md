@@ -108,7 +108,11 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
   precedence between them and the contract, a rule for gravity networks, recomputed pressure
   drops, heat losses and loads and acoustics, and equipment tags on drawings (steps 67 to 73).
   The maintainer will provide the standards for the maintainer's own deployment, as `.md` or
-  PDF files. Conditions: no text of a standard ever enters the repository, its fixtures or its documentation; each
+  PDF files, and declared (2026-12-04) that the licence covers storage on a shared server,
+  several users, the external design office and excerpts sent to the model provider; the
+  maintainer's deployment enables the `licensed_text` option on that declaration, under the
+  maintainer's responsibility, while the public default stays `reference_only`. Conditions:
+  no text of a standard ever enters the repository, its fixtures or its documentation; each
   deployment imports its own under its operator's licence, and the confidentiality guard blocks
   such content as it blocks `corpus/` (step 67); every rule taken from a standard needs a
   practitioner's validation and, where it can be written, a Lean proof (steps 61, 69 to 72); the
@@ -833,16 +837,21 @@ trail (step 25 of v2):
   numbers are kept, and a human types each requirement from their own licensed copy (clause,
   quantity, threshold, unit, conditions), citing the clause instead of a passage. The database
   refuses a fragment of a standard (constraint).
-- `licensed_text`: the operator records the licence that covers storing the texts on the
-  shared server and showing them to its people. Standards are then imported as pieces with
+- `licensed_text`, an operator option enabled under the operator's own responsibility for its
+  licence: the operator records the licence it relies on (holder, reference, what it covers),
+  its own name and the date, in the audit trail; the tool does not check the licence, and
+  docs/DEPLOY.md says so. The option covers storing the texts on the shared server and showing
+  them to its people. Standards are then imported as pieces with
   fragments, searched and cited like any piece. A second switch, off by default and recorded the
   same way, lets their passages go to the configured model provider (requirement proposals, the
   assistant of step 46) and into the Qdrant index; while it is off, requirements are typed by a
   human with the passage on screen, and no passage of a standard reaches a prompt, the vector
   index or an export.
 A regulation published by the State is imported as a piece with fragments in both modes, and
-its requirements may be proposed by the model like a contract piece's. An external party (step 57) reads reference
-texts only if the operator allows it.
+its requirements may be proposed by the model like a contract piece's. An external party
+(step 57) reads reference texts only if the operator allows it. The public default stays
+`reference_only` with both switches off; the maintainer's own deployment enables
+`licensed_text`, the model switch and the external party's access (decision D12).
 Applicable edition: a voluntary standard applies through the contract that cites it, at the
 edition that contract makes applicable (by its date and its type: private works under
 NF P 03-001, public works under the CCAG, other private works); a mandatory one from the date
@@ -866,7 +875,9 @@ derived from a real text.
 
 **Done when**: fabricated `.md` and PDF reference texts import in both modes, split by clause;
 a scanned PDF is refused; in `reference_only` mode a fragment of a standard is refused
-(database test), and a requirement typed with its clause is checked like any other; with the model switch off, the prompts of the
+(database test), and a requirement typed with its clause is checked like any other; enabling
+`licensed_text` or the model switch without a recorded licence declaration is refused, and the
+declaration appears in the audit chain (test); with the model switch off, the prompts of the
 assessment, the assistant (step 46) and the datasheet comparison (step 63) contain no passage of
 a standard (test on the prompt builders); the guard rejects, in a temporary repository, a tracked
 file sharing 12 words with an imported passage and an unlisted `.sqlite` file; an external
@@ -1002,10 +1013,6 @@ unreadable; the counts reconcile.
 - Two or three people who work on sites, for the test of step 52.
 - A practitioner to validate each rule of steps 61 and 69 to 72 before it is enabled, and to
   judge a sample of step 63 before it is shown.
-- Whether the licence of the maintainer's standards (`.md` or PDF files, maintainer,
-  2026-12-04) covers storage on a shared server, several users, the external design office, and
-  excerpts sent to a model provider, and where the `.md` files come from (a conversion of a
-  purchased PDF is still a copy under that licence) (step 67).
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, the
   exclusion of bitemporal history narrowed to everything but the contract baseline, the rules
   of steps 61 and 69 to 72 named, the text layer of a whole PDF drawing allowed (step 73), and
