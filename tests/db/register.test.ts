@@ -106,7 +106,7 @@ describe("lifecycle of a deliverable, index by index", () => {
   it("ends the cycle on a visa without remarks", async () => {
     const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-010");
     await deposit(t, entryId, "A");
-    await importReturn(t.owner.db, t.projectId, "CVC-PLN-010", "A", "VSO", []);
+    await importReturn(t.owner.db, t.projectId, "CVC-PLN-010", "A", null, []);
     const s = await stateOf(t.owner.db, entryId);
     expect([s.step, s.holder]).toEqual(["done", null]);
   });

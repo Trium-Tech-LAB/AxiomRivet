@@ -531,6 +531,12 @@ export function RowAction({
         {t.plural("register.actions.sort", row.toSort)}
       </Link>
     );
+  else if (row.step === "code")
+    action = (
+      <Link to="." search={(s) => ({ ...s, panel: "codes" })} className="underline">
+        {t("register.codes.open")}
+      </Link>
+    );
   return (
     <div className="flex flex-col gap-1">
       {action}

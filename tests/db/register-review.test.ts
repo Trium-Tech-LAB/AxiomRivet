@@ -121,4 +121,21 @@ describe("review of the register (R10)", () => {
     );
     expect(saved).toHaveLength(1);
   });
+
+  it("holds an unmapped review code with us instead of ending the cycle", async () => {
+    const t = await registerTeam();
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-004");
+    await deposit(t, entryId, "A");
+    await importReturn(t.owner.db, t.projectId, "REV-004", "A", "XYZ", []);
+    let s = await stateOf(t.owner.db, entryId);
+    expect([s.step, s.holder, s.derived_reason]).toEqual(["code", "us", "code_not_mapped"]);
+    await must(
+      t.owner.db
+        .from("review_code_meaning")
+        .insert({ project_id: t.projectId, code: "XYZ", meaning: "accepted" })
+        .select("id"),
+    );
+    s = await stateOf(t.owner.db, entryId);
+    expect([s.step, s.holder]).toEqual(["done", null]);
+  });
 });

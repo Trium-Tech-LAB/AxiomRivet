@@ -9,6 +9,7 @@ export const STEPS = [
   "deposit",
   "visa",
   "sort",
+  "code",
   "done",
 ] as const;
 export type Step = (typeof STEPS)[number];

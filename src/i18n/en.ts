@@ -918,6 +918,7 @@ export const en = {
       deposit: "To deposit",
       visa: "Visa",
       sort: "Sort",
+      code: "Code to map",
       done: "Cycle over",
     },
     statuses: { to_do: "To do", in_progress: "In progress", validated: "Validated" },
