@@ -3,7 +3,9 @@
 **Status: proposed, not approved.** The maintainer has settled decisions D1 to D12 below; the
 plan as a whole still awaits approval. Build nothing from it until the maintainer approves it and
 `CLAUDE.md` names v3; until then the exclusion list of `CLAUDE.md` applies as it stands. The
-requirements are in the v3 section of [PRD.md](PRD.md).
+requirements are in the v3 section of [PRD.md](PRD.md). A reordering of these steps in build
+order, with trade packages after HVAC and measurement gates, is proposed in
+[ROADMAP-proposal.md](ROADMAP-proposal.md) (not approved either).
 
 v3 follows two corrections of the maintainer (2026-12-04): the contract reference is the contract
 baseline (every piece the works were signed on, amended later by change orders), not the CCTP;

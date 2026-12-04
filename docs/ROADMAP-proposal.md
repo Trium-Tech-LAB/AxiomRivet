@@ -1,0 +1,498 @@
+# Roadmap by trade — proposal
+
+**Status: proposed, not approved.** This document reorders and extends
+[PLAN-v3.md](PLAN-v3.md); it changes no decision D1 to D12 and builds nothing. Until the
+maintainer approves it, [PLAN-v3.md](PLAN-v3.md) and the scope of `CLAUDE.md` stand as they are.
+
+The maintainer asked (2026-12-04) for the most functions possible, delivered trade by trade in
+this order: HVAC with smoke control first (ventilation and smoke extraction), then electrical
+power (French *courants forts*, CFO), then low-current systems (*courants faibles*, CFA), then
+sprinkler systems, then piping. This proposal reconciles that order with a review of the plan
+made the same day, whose findings it fixes:
+
+- the stop criterion of [PRD.md](PRD.md) was never met nor replaced, and no step of v3 measures
+  quality on real documents: measurement gates are added (M0, then one per trade);
+- the first public release, as accepted, carried no step of the external design office, which
+  is the project's core purpose (decision D11): it now ships the verification spine and the
+  first trade;
+- several dependencies were not declared (41 on 48 and 49, 57 on 42 and 46, 58 on 45, 49 and 51,
+  59 on 50 and 51, 67 on 45): every dependency is now in the table, and the steps that hid one
+  are split;
+- steps 56 and 57 each designed work-package access: one access model is designed once;
+- step numbers did not follow the build order (57 to 61 built after 41, 32 to 39 unused):
+  steps are renumbered R1, R2... in build order, with the PLAN-v3 step each comes from.
+
+Every step of PLAN-v3 is kept; none is dropped. The correspondence is at the end.
+
+## Principles
+
+1. **A common core, built once.** Parties and scoped accounts, orders, calculation-note
+   inventory, generic rule kinds, contract baseline and standards import, document register,
+   search, then steering and the assistant. No trade package re-implements any of it.
+2. **Trade packages, in the maintainer's order.** Each package has the same parts:
+   - a dictionary: quantity kinds and units for the engine, requirement templates (what a
+     requirement of the trade usually states, never its value), the deliverables usually
+     expected (templates for the document register), and the calculations a note of the trade
+     usually states (hints for the inventory of R19);
+   - rules: the generic kinds of R20 applied to the trade, plus formulas of the trade, each with
+     its Lean feasibility (table below);
+   - the datasheet comparison (R22) and the equipment tags (R21) applied to the trade's
+     equipment;
+   - a practitioner of **that** trade, who validates each rule before it is enabled;
+   - a measurement on real notes of that trade (counts only, `pnpm measure`).
+3. **No normative value in the repository.** Thresholds, coefficients and tables come from the
+   texts each deployment imports (R17) or from the contract, validated by a human. The texts
+   named below are references, never content; a reference must be confirmed by the trade's
+   practitioner before a rule relies on it.
+4. **Measure before extending.** M0 measures the existing tool on a real closed project; each
+   trade ends with its own measurement. A trade whose rules are not validated by a practitioner
+   ships with those rules disabled, as v2 already does.
+5. **Lean where it can be written.** A rule whose inequality can be written in rationals (sums,
+   products, cross-multiplication, squares, common powers) gets a Lean template and the
+   assurance `formal_proof`. A logarithm, an exponential or a non-integer exponent cannot be
+   proved without mathlib: such a rule follows the gate of step 61 (assurance `calculation`
+   only, once the `expert` subagent shows no Lean form exists and the maintainer accepts).
+
+## Fire safety: what the tool must never claim
+
+Smoke control (R27), fire detection and the fire safety system (R61) and sprinkler systems (R64
+to R70) are life-safety systems. The tool compares values a note states with requirements a
+human validated, and lists gaps and inconsistencies with their sources. It must never state or
+suggest that:
+
+- a smoke control, fire detection or sprinkler installation is safe, sufficient, approved or
+  compliant (invariant 1 already bans the verdict words; this extends to any wording with the
+  same meaning, such as "OK", "valid" or a green colour on a whole system);
+- the absence of a flag means the absence of a problem: the tool checks only the requirements it
+  was given and the rules a plan step names, so a missing requirement is never flagged;
+- it replaces the designer's responsibility, the technical inspector (*contrôleur technique*),
+  the fire safety system coordinator (*coordonnateur SSI*), the safety commission (*commission de
+  sécurité*), the insurer's or certifier's approval, or the acceptance tests and measurements on
+  site (*essais de réception*);
+- it verifies a fire-resistance or classification test report: it compares a stated class with
+  a required one, nothing more;
+- it models fire or smoke behaviour (no fire safety engineering, no CFD).
+
+Every screen of those packages carries this statement from the catalogs, and every export of
+their checks repeats it. The checks of these packages stay disabled until a practitioner of fire
+safety has validated each rule, whatever the result of the bench.
+
+## Build order
+
+| R | Step | From | Depends on | Human input or blocker |
+|---|---|---|---|---|
+| **Phase 0** | **Prerequisites and the first measurement** | | | |
+| R1 | Deployment on a shared server | v2 29 | — | VPS, SSH key, domain name |
+| R2 | Second factor (TOTP) | v2 30 | R1 | — |
+| R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | practitioner validation before the rules are enabled |
+| R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder name; before any public push |
+| R5 | Measurement M0 on a real closed project | new | — (the tool as on `main`) | a closed project, a practitioner's annotations, one timed review cycle |
+| **Phase 1** | **Core A: verification and the external design office** | | | |
+| R6 | Schema: work packages with their trade, piece kinds, effective dates | 40, trade added | — | a real project's practice described (pieces, codes) |
+| R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
+| R8 | Contract baseline import (every piece kind, DPGF) and wording | 42, first half | R6 | — |
+| R9 | Search screen | 42, second half | R8 | — |
+| R10 | Document register: statuses, code mapping, ranking criteria 1, 4 and 5 | 41, first half | R6 | a real document list and review codes |
+| R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
+| R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
+| R13 | Orders and input packages | 58 | R10, R11 | — |
+| R14 | Traced questions between parties | 59 | R13 | — |
+| R15 | Execution documents, review returns and site minutes, indexed by phase | 44 | R9, R10 | — |
+| R16 | Pieces in English | 62 | R8 | — |
+| R17 | Regulations and standards imported per deployment | 67, without the edition proposal | R8 | the deployer's own texts |
+| R18 | Precedence between regulation, standard and contract (contract side as signed) | 68, first half | R17 | — |
+| R19 | Calculation-note inventory and systematic checks | 60 | R3, R11, R15 | — |
+| R20 | Generic rule kinds: ratios, balances, recomputed results, classification match | 61 items 2 to 4, and new | R19 | practitioner per rule |
+| R21 | Equipment tags on drawings | 73 | R10, R15, R19 | `CLAUDE.md` scope change; feasibility (see R21) |
+| R22 | Datasheet compared with the contract | 63 | R15, R16, R20 | bench first; practitioner sample |
+| **Phase 2** | **Trade package 1: HVAC and smoke control (CVCD)** | | | |
+| R23 | CVCD dictionary | new | R10, R20 | HVAC practitioner |
+| R24 | Ventilation rules | 61 applied, and new | R23 | HVAC practitioner |
+| R25 | Pressure drops and fan duty | 70 | R24 | Colebrook gate |
+| R26 | Acoustics | 72 | R24 | logarithm gate |
+| R27 | Smoke control | new | R18, R21, R23 | fire safety practitioner |
+| R28 | CVCD datasheets | 63 applied | R22, R23 | — |
+| R29 | Heat losses and loads | 71 | R24 | outside "ventilation and smoke control": maintainer to confirm its place |
+| R30 | Measurement M-CVCD on real notes | new | R24 to R29 | real CVCD notes, practitioner |
+| **Phase 3** | **First public release (1.0)** | | | |
+| R31 | E-mails: invitation and password reset | 51 items 1 and 2 | R1 | the operator's SMTP |
+| R32 | Guided first project; test with site users on a real cycle | 52, changed | R7, R19, R24 | two or three site users |
+| R33 | Installation in one command, with a CVCD demonstration project | 53 | R1 | — |
+| R34 | Demonstrator and MEASUREMENT-v3, verification scenario | 54, first half | R31, R32, R33 | — |
+| **Phase 4** | **Core B: steering and the assistant (1.1)** | | | |
+| R35 | Change orders and the baseline in force at a date | 45 | R8 | — |
+| R36 | Precedence and applicable edition, change-order side | 68 second half, 67 edition | R18, R35 | — |
+| R37 | Remark follow-up | 47 | R6 | — |
+| R38 | Interface register, across trades | 48 | R8 | — |
+| R39 | Register ranking criteria 2 and 3 | 41, second half | R10, R38 | — |
+| R40 | Calibration of durations | 49 | R35, R37, R38, R39 | answers to D8 |
+| R41 | Steering view and alerts, with the design office's check coverage | 50, extended | R14, R19, R40 | — |
+| R42 | Daily digest | 51 item 3 | R31, R41 | — |
+| R43 | Question-and-answer assistant | 46 | R15, R35 | bench first |
+| R44 | Coordination view of every work package | 56, screens | R11, R41 | — |
+| R45 | Index of the as-built file (DOE) | 64 | R10 | — |
+| R46 | My deadlines across my projects | 65 | R41 | — |
+| R47 | Library of validated replies | 66 | R9 | — |
+| R48 | Demonstrator, steering scenario | 54, second half | R41 to R44 | — |
+| **Phase 5** | **Trade package 2: electrical power (CFO)** | | | |
+| R49 | CFO dictionary | new | R20 | electrical practitioner |
+| R50 | Power balance | new | R49 | — |
+| R51 | Cable sizing chain | new | R49, R17 | the deployer's tables |
+| R52 | Voltage drop | new | R51 | — |
+| R53 | Short-circuit current and breaking capacity | new | R51 | — |
+| R54 | Lighting and emergency lighting: stated values and inventory | new | R49, R21 | — |
+| R55 | CFO datasheets | 63 applied | R22, R49 | — |
+| R56 | Measurement M-CFO on real notes | new | R50 to R55 | real CFO notes, practitioner |
+| **Phase 6** | **Trade package 3: low-current systems (CFA)** | | | |
+| R57 | CFA dictionary | new | R20 | low-current practitioner |
+| R58 | Power budgets (PoE switches, power supplies) | new | R57 | — |
+| R59 | Battery autonomy | new | R57 | — |
+| R60 | Link lengths and capacities | new | R57 | — |
+| R61 | Fire detection and fire safety system: correspondence reconciled with smoke control | new | R27, R57, R21 | fire safety practitioner |
+| R62 | CFA datasheets | 63 applied | R22, R57 | — |
+| R63 | Measurement M-CFA on real notes | new | R58 to R62 | real CFA notes, practitioner |
+| **Phase 7** | **Trade package 4: sprinkler systems** | | | |
+| R64 | Sprinkler dictionary | new | R20, R17 | sprinkler practitioner; the deployer's rule books |
+| R65 | Design area, density and head discharge | new | R64 | — |
+| R66 | Hydraulic losses | new | R65 | non-integer exponent gate |
+| R67 | Water supply and storage | new | R65 | — |
+| R68 | Heads and installations against drawings | new | R64, R21 | — |
+| R69 | Sprinkler datasheets | 63 applied | R22, R64 | — |
+| R70 | Measurement M-sprinkler on real notes | new | R65 to R69 | real notes, practitioner |
+| **Phase 8** | **Trade package 5: piping** | | | |
+| R71 | Piping dictionary | new | R20 | piping practitioner |
+| R72 | Water velocities and transported power | 61 applied, and new | R71 | — |
+| R73 | Pressure drops and pump duty | 70 extended | R25, R71 | Colebrook gate |
+| R74 | Expansion vessels | new | R71 | — |
+| R75 | Domestic water: simultaneity and sizing | new | R71 | — |
+| R76 | Gravity drainage | 69 | R71, R18 | — |
+| R77 | Insulation thickness | new | R71 | logarithm gate |
+| R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
+
+That is 78 steps. The order puts value first where it is proven: phase 0 measures, phase 1
+builds what every trade needs, and the first public release ships one complete trade rather
+than five half trades. A trade package can start only once its practitioner is found: if the
+CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
+but no package is released before its measurement.
+
+## New and changed steps
+
+### R5 — Measurement M0 on a real closed project (new)
+
+The stop criterion of [PRD.md](PRD.md) is replaced by a gate this plan can pass or fail. On one
+real closed project, through `pnpm measure`, counts and durations only:
+
+- the right reference of the proposals against a reference set a practitioner annotates (the
+  size and the thresholds written in `evals/` before the run, with the `expert` subagent);
+- the human time of one review cycle without the tool and with it, timed by the person who does
+  it (the PRD's "halved");
+- a replay of real calculation notes through the engine with values typed by hand: items
+  stated, items a v2 rule covers, gaps found and confirmed by the practitioner.
+
+**Done when** the three figures are in `docs/MEASUREMENT-v3.md` with their limits, and the
+maintainer records the decision: continue, change angle, or stop. Nothing in phase 1 beyond R6
+and R7 starts before that decision.
+
+### R6 — Schema, with the trade (40, extended)
+
+Step 40, plus a trade on each work package: `hvac`, `smoke_control`, `electrical_power`,
+`low_current`, `sprinkler`, `piping`, `other`, English identifiers with localized labels. The
+trade selects the dictionary (R23, R49, R57, R64, R71) that the register templates, the
+inventory hints and the rules offer. Bitemporal reading (D1) is stored as decided; screens
+offer the effective date X, and the recording date T is read only in the audit trail, to keep
+the screens usable by anyone (D9).
+
+### R11 — One access model (57, with the policy design of 56)
+
+Step 57 as written, and the per-work-package membership that step 56 deferred, designed once by
+the `expert` subagent before any policy: an external party's scope, an internal account limited
+to some work packages, and the coordinator's full view are the same mechanism. Its tests cover
+the search of R9 now and the assistant of R43 when it lands.
+
+### R12 — The design office's own revisions, and remarks back to it (new)
+
+PLAN-v3 says what an external account reads, not what it writes. An account of an external
+party deposits the revisions of the register entries assigned to it (the producer role of
+step 24 of v2, within its scope), and nothing else. The contractor reviews those revisions as
+the client reviews the contractor's: remarks with threads, replies and review codes, reusing
+the remark chains of v1 in the other direction. **Done when** the journey deposit → remarks →
+reply → new revision passes, and the design office cannot deposit outside its entries (database
+test).
+
+### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
+
+Built before e-mails, calibration and steering: the invitation is a link to copy (the e-mail of
+R31 replaces it later), due dates are entered by a human (R40 calibrates them later), the alert
+"inputs changed since the order" covers new revisions now and accepted change orders once R35
+exists, and the counts of R14 appear on the party's screen until R41 shows them in steering.
+
+### R20 — Generic rule kinds (61 items 2 to 4, and classification match)
+
+The ratios, balances and recomputed results of step 61, which every trade reuses, plus
+`classification_match`: a stated class (for example a fire-resistance or temperature class of
+a damper or fan, or a protection index of an enclosure) against a required class, through an
+order between classes that a human validates per scale. All rational or integer comparisons:
+Lean templates as for step 61. Each kind is enabled only after a practitioner's validation.
+
+### R21 — Equipment tags on drawings (73)
+
+Unchanged, with a feasibility warning from [PRD.md](PRD.md): on the real sample no equipment
+tag was readable in the text layer of the drawings, so this step depends on the local OCR of v1
+and must be measured on real drawings before R27, R54, R61 and R68 rely on it. If it fails, those
+steps fall back to the schedules and notes only, and say so.
+
+### R32 — Test with site users on a real cycle (52, changed)
+
+Step 52 tested people on the fabricated demonstration project, which cannot show whether a
+review cycle takes less time. The test keeps the demonstration project for learning, then runs
+one real review cycle per participant on that organisation's own deployment, timing it; only
+durations and stopping points are recorded.
+
+### R41 — Steering, with check coverage (50, extended)
+
+Step 50, plus per party and per work package: calculation notes received, items inventoried,
+items checked by the engine, items reviewed by a human, items pending. Counts only, each opening
+its list; never a percentage presented as a quality of the design office.
+
+## Trade package 1 — HVAC and smoke control (CVCD)
+
+Texts the deployer may import (R17), named as references to be confirmed by the practitioner:
+for ventilation, the *règlement sanitaire départemental*, the *Code du travail* and its orders
+for workplaces, the orders for housing ventilation; for smoke control, the fire safety rules for
+public buildings (ERP) with their technical instruction 246 (order of 22 March 2004), the
+*Code du travail* (articles R. 4216-13 and following) and the order of 5 August 1992 for
+workplaces, the order of 31 January 1986 for housing, the rules for high-rise buildings; and
+the standards that apply to the equipment (smoke control fans and dampers, operated safety
+devices of the NF S 61-937 series).
+
+**R23 — Dictionary.** Quantity kinds: air flow, velocity, pressure (static, total, available),
+power, temperature, sound level in dB(A), area, number of occupants, air change rate.
+Requirement templates: a flow per occupant, per area or per room type; a maximum velocity in a
+duct or at a grille; an available pressure; a maximum sound level per room; an extraction and
+a make-up air flow per smoke zone; a class required for a smoke fan or damper. Deliverables:
+air flow and air balance notes, pressure-drop notes, acoustic notes, smoke control note and zone
+drawings, execution drawings and diagrams, air handling unit and fan datasheets, balancing
+reports, acceptance test reports.
+
+**R24 — Ventilation rules.**
+- Flows against requirements: the flow of a room per occupant or per area against the
+  validated minimum (ratio, R20).
+- Network balance: the sum of the terminal flows of a network against the flow of the unit
+  that feeds it, within the validated tolerance (balance, R20).
+- Velocities: flow over cross-section against a maximum, and now a minimum (existing rule
+  `duct_air_velocity_max`, amended by R3).
+- Recomputed results: a velocity or flow the note states, recomputed from its own inputs
+  (recomputed result, R20).
+- Balancing: each measured flow of a balancing report against its design flow within the
+  tolerance the contract sets (threshold with tolerance, R3).
+All rational: Lean as for v2.
+
+**R25 — Pressure drops and fan duty (70).** Section losses as linear loss times length,
+fittings as coefficient times dynamic pressure, the sum on the index circuit against the fan's
+available pressure: rational, Lean. The friction factor (Colebrook) is a logarithm: gate.
+
+**R26 — Acoustics (72).** Attenuation chains are sums in dB: rational, Lean. Adding levels and
+room corrections are logarithmic: gate.
+
+**R27 — Smoke control.** Per smoke zone, from the smoke control note and its zone drawings:
+- the stated extraction flow against the validated requirement for that zone (threshold or
+  ratio, the rate coming from the imported regulation and validated by a human);
+- the make-up air flow against the extraction flow, as the validated requirement relates them
+  (ratio);
+- the velocity at make-up openings or through doors, flow over area (existing velocity rule);
+- the stated class of each smoke fan and damper against the required class
+  (`classification_match`);
+- the pressure differential of a pressurised space against its requirement (threshold);
+- reconciliation, counted (invariant 5): every smoke zone of the note has its fans and
+  operated safety devices in the schedules, and on the drawings when R21 can read the tags; each
+  missing or extra item is listed with its source, never resolved.
+All rational or integer: Lean. The section "Fire safety: what the tool must never claim" applies
+in full; the reconciliation with the fire safety system's correspondence table comes with R61.
+
+**R28 — Datasheets.** Air handling units, fans, smoke dampers, fire dampers, grilles: stated
+flow, pressure, sound power, class and power against the requirements of the baseline (R22).
+
+**R29 — Heat losses and loads (71).** Placed last in the package because the maintainer named
+ventilation and smoke control; heating and cooling may move to the piping package if the
+maintainer prefers.
+
+**R30 — Measurement.** On real CVCD notes, counts only: items the inventory proposes against
+the items a practitioner lists (recall and precision), items covered by a rule, gaps flagged
+and confirmed or rejected by the practitioner, time to check a note with and without the tool.
+Thresholds written before the run.
+
+## Trade package 2 — Electrical power (CFO)
+
+References: NF C 15-100 for low-voltage installations, NF EN 12464-1 for workplace lighting, the
+rules for emergency lighting of the building's type; all protected texts, imported per
+deployment under the deployer's licence (R17), never in the repository.
+
+**R49 — Dictionary.** Current, voltage, active and apparent power, power factor, cross-section,
+length, short-circuit current, breaking capacity, illuminance, uniformity. Deliverables: power
+balance, cable calculation note (sections, voltage drops, short-circuit currents,
+discrimination), single-line diagrams, switchboard schedules, lighting studies, emergency
+lighting drawings, test reports.
+
+**R50 — Power balance.** The sum of the stated loads with their stated utilisation and
+simultaneity factors against the supply or transformer power (balance): rational, Lean.
+
+**R51 — Cable sizing chain.** Design current, protective device rating and permissible current
+in the order the governing text sets, the permissible current being a tabulated value times
+correction factors, all from the deployer's imported tables: rational, Lean.
+
+**R52 — Voltage drop.** Recomputed from the stated resistivity, reactance, length, section,
+current and power factor, against the validated maximum. Rational when the note states the
+sine of the angle; when it must be derived from the cosine, isolating the root and squaring
+keeps it rational: Lean.
+
+**R53 — Short-circuit and breaking capacity.** The stated short-circuit current against the
+breaking capacity of the device; the current recomputed from stated impedances compares squares
+(no root needed): Lean. Discrimination between devices comes from manufacturers' tables: listed
+for human review, never computed.
+
+**R54 — Lighting.** Illuminance and uniformity are computed by the designer's software: their
+stated values are compared with the requirements (threshold, ratio), never recomputed.
+Emergency lighting units are reconciled between drawings (R21), schedules and the note.
+
+The tool does not replace the initial verification of the installation by an inspection body
+nor any certificate the installation needs before energising; it says so on these screens.
+
+## Trade package 3 — Low-current systems (CFA)
+
+References: NF S 61-970 for fire detection installation, the NF S 61-93x series for fire safety
+systems, the ISO/IEC 11801 series for structured cabling, imported per deployment.
+
+**R57 — Dictionary.** Power, current, battery capacity, duration, length, number of devices per
+loop or line, number of ports. Deliverables: block diagrams, device layouts, the fire safety
+system's identity file and correspondence table (*tableau de correspondance*), cabling test
+reports, acceptance reports.
+
+**R58 — Power budgets.** The sum of the stated consumptions of the devices against a PoE switch
+or a power supply's budget (balance): rational, Lean.
+
+**R59 — Battery autonomy.** The stated capacity against the stated consumptions and the
+durations the governing text sets, with its coefficients (imported): rational, Lean.
+
+**R60 — Link lengths and capacities.** A stated link length against the validated maximum; the
+devices of a loop against the panel's capacity: thresholds and balances, Lean.
+
+**R61 — Fire detection and fire safety system.** Reconciliation, counted: detection zones,
+safety zones and operated safety devices of the correspondence table against the smoke zones and
+devices of R27 and the tags on the drawings (R21). Each mismatch is listed with both sources.
+Fire safety limits apply in full; the fire safety system coordinator's role is never taken.
+
+## Trade package 4 — Sprinkler systems
+
+References: the insurers' rule book APSAD R1 (published by CNPP) and NF EN 12845, both protected,
+imported per deployment under the deployer's licence; which one applies is the contract's and the
+insurer's choice, validated by a human (R18).
+
+**R64 — Dictionary.** Flow, pressure, design density, design area, K factor, duration, volume,
+hazard class. Deliverables: hydraulic calculation note, installation drawings, valve set
+schedules, water supply and tank notes, test reports.
+
+**R65 — Design area, density and head discharge.** Density times area against the stated
+demand; the discharge of a head from its K factor and pressure, compared through squares
+(Q² against K²·P): rational, Lean.
+
+**R66 — Hydraulic losses.** The usual friction formula (Hazen-Williams) has non-integer
+exponents: the engine can bound it with rational intervals, Lean without mathlib cannot prove
+it: gate. Sums of stated losses along the hydraulically most remote path are rational: Lean.
+
+**R67 — Water supply and storage.** The demand point against the stated supply or pump curve
+point; a tank volume against flow times the duration set by the applicable rule book: rational,
+Lean.
+
+**R68 — Heads and installations against drawings.** Heads and valve sets counted in the note,
+the schedules and the drawings (R21), each gap listed.
+
+Fire safety limits apply in full; the insurer's or certifier's approval is never implied.
+
+## Trade package 5 — Piping
+
+References: NF DTU 60.11 for plumbing and drainage sizing, the texts for heating and cooling
+water networks, imported per deployment.
+
+**R71 — Dictionary.** Water flow, velocity, pressure, temperature difference, power, volume,
+diameter, slope, insulation thickness. Deliverables: hydraulic notes, network diagrams, pump and
+vessel selections, insulation schedules, pressure test reports.
+
+**R72 — Velocities and transported power.** Water velocities (existing rule
+`pipe_water_velocity_max`); the power a flow carries at a temperature difference against the
+emitters or units it feeds (balance): rational, Lean.
+
+**R73 — Pressure drops and pump duty (70, extended).** Same structure as R25, for water; the
+friction factor is the same Colebrook gate, built once.
+
+**R74 — Expansion vessels.** The stated vessel volume against the volume recomputed from the
+stated water volume, expansion and absolute pressures: rational, Lean.
+
+**R75 — Domestic water.** Simultaneity factors with a square root (in NF DTU 60.11, a factor in
+1/sqrt(n - 1)) are compared by squaring, all values positive: Lean.
+
+**R76 — Gravity drainage (69).** As step 69: proved by raising both sides to a common power.
+
+**R77 — Insulation thickness.** The heat loss of an insulated pipe involves a logarithm of
+diameters: gate. The stated thickness against a required minimum is a threshold: Lean.
+
+## Lean feasibility
+
+| Form | Examples | Lean without mathlib |
+|---|---|---|
+| Sums, products, ratios, tolerances | balances, flows per occupant, power balance, budgets, tank volume, expansion vessel, cable chain | yes, as the v2 templates |
+| Squares and square roots, positive values | head discharge from a K factor, short-circuit current from impedances, voltage drop with a derived sine, simultaneity | yes, by isolating and squaring |
+| Rational exponents | gravity flow with powers 2/3 and 1/2 | yes, by a common power (step 69) |
+| Classes on an ordered scale | fan and damper classes, protection indexes | yes, integer comparison once the order is validated |
+| Logarithms, exponentials, non-integer exponents | Colebrook, adding dB levels, Hazen-Williams, pipe insulation | no: gate of step 61, assurance `calculation` only |
+
+## Measurement gates
+
+| Gate | When | What it decides |
+|---|---|---|
+| M0 (R5) | before phase 1 beyond R6 and R7 | continue, change angle or stop (the PRD's stop criterion, made testable) |
+| M-CVCD (R30) | before release 1.0 | which CVCD rules are shown; the inventory's precision on real notes |
+| M-CFO, M-CFA, M-sprinkler, M-piping | at the end of each package | whether the package's rules are enabled by default |
+
+Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
+only, and records counts, ratios and durations, never a passage, a name or a file name.
+
+## Human inputs this proposal needs
+
+- The maintainer's approval of the order, and of the trades entering the scope of `CLAUDE.md`
+  (today written for HVAC contractors).
+- One real closed project for M0, a practitioner's annotations and one timed cycle.
+- One practitioner **per trade** (HVAC, fire safety, electrical, low-current, sprinkler,
+  piping), each validating the rules of their trade before they are enabled. One person may
+  cover several trades only if that is their practice.
+- Real calculation notes of each trade for its measurement, kept in `corpus/`.
+- The texts each deployment relies on (R17), under its own licence; the sprinkler rule book and
+  most standards are protected texts.
+- Whether heat losses and loads (R29) stay in the first package.
+
+## Correspondence with PLAN-v3
+
+| PLAN-v3 | Here | | PLAN-v3 | Here |
+|---|---|---|---|---|
+| v2 29 | R1 | | 54 | R34, R48 |
+| v2 30 | R2 | | 55 | R4 |
+| v2 31 | R3 | | 56 | R11 (policies), R44 (screens) |
+| 40 | R6 | | 57 | R11 |
+| 41 | R10, R39 | | 58 | R13 |
+| 42 | R8, R9 | | 59 | R14 |
+| 43 | R7 | | 60 | R19 |
+| 44 | R15 | | 61 | R20, R24, R72 |
+| 45 | R35 | | 62 | R16 |
+| 46 | R43 | | 63 | R22, R28, R55, R62, R69, R78 |
+| 47 | R37 | | 64 | R45 |
+| 48 | R38 | | 65 | R46 |
+| 49 | R40 | | 66 | R47 |
+| 50 | R41 | | 67 | R17, R36 |
+| 51 | R31, R42 | | 68 | R18, R36 |
+| 52 | R32 | | 69 | R76 |
+| 53 | R33 | | 70 | R25, R73 |
+| | | | 71 | R29 |
+| | | | 72 | R26 |
+| | | | 73 | R21 |
+
+New steps: R5, R12, R23, R27, R30, R49 to R54, R56 to R61, R63 to R68, R70, R71, R74, R75, R77,
+and the measurement in R78.

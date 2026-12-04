@@ -15,6 +15,9 @@ specification and a flag on requests that fall outside the contract. A human val
   between work packages, external design office, regulations and standards, first public
   release. Its decisions D1 to D12 are settled, but the plan is **not approved**: build nothing
   from it until the maintainer approves it and this file names v3 in its scope.
+- [docs/ROADMAP-proposal.md](docs/ROADMAP-proposal.md): a proposed build order for v3 and the
+  trades after HVAC (smoke control, electrical power, low-current, sprinkler, piping), with
+  measurement gates. **Not approved**: build nothing from it.
 - Long-term vision, in French, ignored by git until the maintainer decides to publish it:
   `docs/reference/rapport-architecture-v0.3.md`. Build from it only what a plan step names.
 
