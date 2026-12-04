@@ -133,6 +133,13 @@ comments determined (see `docs/MEASUREMENT-v1.md`).
 
 The interface is available in English and French. Source documents are French in this version.
 
+## Run it on a shared server
+
+A team can share one Linux server over HTTPS: self-hosted Supabase, the production build
+(`pnpm build`, `pnpm start`), Qdrant, backups and audit anchors kept on another machine.
+[docs/DEPLOY.md](docs/DEPLOY.md) is the operator's guide, with each choice that belongs to the
+organisation deploying it.
+
 ## Status
 
 Early development: v0 and v1 delivered, v2 steps 20 to 27 delivered on fabricated data. Scope
