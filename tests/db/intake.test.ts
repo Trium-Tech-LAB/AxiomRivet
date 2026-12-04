@@ -358,6 +358,26 @@ describe("bulk intake", () => {
     expect(entries.data).toEqual([]);
   });
 
+  it("imports only the bytes that were staged", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    await stageIntakeFiles(db, null, projectId, [
+      { path: "CCAP.docx", bytes: fixture(CCAP_DOCX.file) },
+    ]);
+    const [row] = await stagedRows(db, projectId);
+    const swapped = await serviceClient()
+      .storage.from("documents")
+      .upload(`${projectId}/${row?.sha256}`, await docx(["Autre contenu (fictif)."]), {
+        upsert: true,
+      });
+    expect(swapped.error).toBeNull();
+    expect(
+      await confirmIntake(db, { projectId, items: [{ id: row?.id as string, kind: "ccap" }] }),
+    ).toEqual([{ id: row?.id, ok: false, error: "expired" }]);
+    const documents = await db.from("document").select("id").eq("project_id", projectId);
+    expect(documents.data).toEqual([]);
+  });
+
   it("reads staged files for members only, stages for the owner only", async () => {
     const owner = await newUser();
     const stranger = await newUser();

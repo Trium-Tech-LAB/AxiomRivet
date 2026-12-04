@@ -5,6 +5,7 @@ import type { Database } from "../database.types";
 import {
   importSpecificationFile,
   pieceSchema,
+  sha256,
   type UploadErrorCode,
 } from "../specification/import.server";
 import { INTAKE_TTL_HOURS } from "./stage.server";
@@ -95,14 +96,16 @@ export async function confirmIntake(
       continue;
     }
     const stored = await supabase.storage.from("documents").download(`${projectId}/${row.sha256}`);
-    if (stored.error) {
+    const bytes = stored.error ? null : new Uint8Array(await stored.data.arrayBuffer());
+    // Bytes that are not the staged ones are not imported in their place.
+    if (!bytes || sha256(bytes) !== row.sha256) {
       outcomes.push({ id: item.id, ok: false, error: "expired" });
       continue;
     }
     const result = await importSpecificationFile(
       supabase,
       projectId,
-      { name: row.file_name, type: "", bytes: new Uint8Array(await stored.data.arrayBuffer()) },
+      { name: row.file_name, type: "", bytes },
       {
         kind: item.kind,
         kindLabel: item.kind === "other" ? item.kindLabel : null,
