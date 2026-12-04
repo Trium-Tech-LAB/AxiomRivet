@@ -177,15 +177,15 @@ reports that it could not prove rather than a result.
 
 ## Prerequisites
 
-- Ubuntu 26.04 LTS (24.04 should work, untested), x86-64 or arm64, 4 GB of memory at least
-  (Lean takes up to 2 GB per check), 20 GB of disk.
+- Ubuntu 26.04 LTS only, x86-64 or arm64, 4 GB of memory at least (Lean takes up to 2 GB per
+  check), 20 GB of disk. Not 24.04: its `cargo` rejects the engine's `Cargo.lock` (version 4),
+  and its AppArmor restriction of user namespaces needs the `bwrap` profile that 26.04 ships.
 - Docker Engine with the compose plugin. From Ubuntu: `sudo apt install docker.io docker-compose-v2`.
   A server that already runs Docker keeps its version.
 - An administrator account with `sudo`, reached with an SSH key.
 - Outgoing HTTPS during installation (see [What leaves the server](#what-leaves-the-server)).
-- Bubblewrap creates unprivileged user namespaces. Ubuntu 24.04 and later restrict them with
-  AppArmor, and ship a profile that lets `/usr/bin/bwrap` create them; `sudo axr selftest`
-  checks it works. If a hardened kernel forbids user namespaces altogether, checks refuse to run
+- Bubblewrap creates unprivileged user namespaces. Ubuntu 26.04 restricts them with AppArmor,
+  and ships a profile that lets `/usr/bin/bwrap` create them; `sudo axr selftest` checks it works. If a hardened kernel forbids user namespaces altogether, checks refuse to run
   (state `not_checked`, reason `sandbox_unavailable`, or Lean's `proof_unavailable`), they never
   run unconfined.
 
