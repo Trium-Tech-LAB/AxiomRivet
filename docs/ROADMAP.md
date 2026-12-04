@@ -665,6 +665,20 @@ session. **Gate, human** (publication only): the test is run with at least two s
 on one real cycle, and its durations and stopping points are recorded from their sessions; until
 then `docs/BUILD-STATUS.md` shows R32 as "built, gate pending".
 
+Appearance, in the settings of each person (maintainer, 2026-12-04), as specified in
+`docs/mockups/README.md`: brand colours night blue `#111827`, sky blue `#38BDF8` and slate white
+`#F1F5F9`, with the maintainer's logo (night-blue "A" on light themes, the original on dark).
+Brand blue is the default accent. A per-person accent picker offers six presets: Bleu (fill
+`#38BDF8` with `#111827` text, accent text `#0369A1`), Bruyère, Ciel, Sauge, Pétrole, and Graphite et
+citron vert. Each preset overrides four tokens (button fill, hover, accent text, soft tint) in both
+themes, and the choice is stored per person like the theme. No preset may resemble the orange
+reserved for late items or the red of smoke control gaps.
+
+**Done when** (appearance): each preset gives every accent text at least 4.5:1 on its backgrounds
+in both themes (test); the chosen accent and theme survive a new session of the same person and
+do not change another person's screens (E2E); no preset is within the palette validator's
+distance of the late-item orange or the smoke control red (test).
+
 ### R41 — Steering, with check coverage (50, extended)
 
 Step 50, plus per party and per work package: calculation notes received, items inventoried,
