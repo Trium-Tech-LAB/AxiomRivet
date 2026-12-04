@@ -332,6 +332,20 @@ it.
 - Licence Apache-2.0 for the whole repository (maintainer, 2026-12-04), with CONTRIBUTING and
   SECURITY files.
 
+**External design office** (maintainer, 2026-12-04)
+
+- The tool commissions an external design office, follows its work and exchanges with it: an
+  order with a frozen package of input pieces, its documents tracked in the document register,
+  questions and answers recorded.
+- Its accounts belong to its own party and read only their scope: the pieces of their work
+  packages, their documents and the client's returns on them, their orders, questions and
+  checks. Never the contract status of remarks, the replies to the client, derogations, the
+  steering view, the audit trail, another party or another work package.
+- Its calculation notes and the contractor's own are checked the same way: values cited from the
+  note and validated by a human of the contractor, then the rule engine and Lean where a rule
+  applies. This proves that the stated values meet the validated requirements, not that the
+  design office's method is right, and it covers only the rules a plan step names.
+
 ### Users and decisions
 
 v3 adds the person who follows the works (project manager, works supervisor) and management

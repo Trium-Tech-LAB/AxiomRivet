@@ -25,6 +25,7 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 | Remark follow-up (steps 12 to 14 of v1) | Threads, reply sheets, review codes, signals `raised_again`, `replied`...; `bannedStatusWords` (`closed`, `resolved`, `clos`, `levée`...) are banned on those screens | No status recorded by a human, no assignee, no due date |
 | Dashboard (step 26 of v2) | Deterministic counts per project for management: remarks by signal, checks by state, revisions by stage, items to revalidate | No work package dimension, no documents, no deadlines, no alerts, no change orders, no interfaces |
 | Interfaces | Nothing | Whole feature |
+| External design office | Roles of step 24 of v2 (producer, checker, approver as three distinct accounts) and insert-only revisions; every member of a project reads the whole project (`is_member`); a check input cites a fragment, a drawing zone or a manual entry, and only `specification` documents have fragments; three rules | No notion of a party: an external design office's account would read every work package, the contract status of every remark and every derogation; no order, no input package, no traced questions; values of a calculation note can only be typed by hand, and nothing makes the checks systematic |
 | Search and questions | Full-text search serves only to find the candidate fragments of a remark (`assess.server.ts`, at most 8); only `specification` documents are split into fragments | No screen to search the project's pieces, no filter by phase, work package, kind or date; execution documents, review returns and site meeting minutes are not indexed; no question answered with citations |
 
 ## Decisions (maintainer, 2026-12-04)
@@ -85,6 +86,10 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 - **D10 — Licence: Apache-2.0 for the whole repository** (maintainer, 2026-12-04), with no
   component under a source-available licence. The LICENSE file comes with step 55, after the
   dependency licence check.
+- **D11 — The tool also commissions, follows and checks an external design office**
+  (maintainer, 2026-12-04). Its work and the contractor's own are checked the same way, by the
+  rule engine and Lean where a rule applies; that hybrid check is one of the reasons for the
+  project. Steps 57 to 60. What the check proves, and what it does not, is written in step 60.
 
 ## Steps
 
@@ -106,7 +111,14 @@ sentence of an answer citing a checked passage (steps 42, 44 and 46).
 | 53 | Installation in one command, demonstration project included | Opus, `verifier` | step 29 of v2 |
 | 54 | Demonstrator and MEASUREMENT-v3 | Opus, `verifier` | 51, 52, 53 |
 | 55 | Licence (Apache-2.0), CONTRIBUTING and SECURITY | Opus | — |
-| 56 | Coordination view of every work package | Opus, then `expert` review | 54 |
+| 56 | Coordination view of every work package | Opus, then `expert` review | 54, 57 |
+| 57 | Parties: the external design office and its scoped accounts | Opus, then `expert` review | 40, 41 |
+| 58 | Orders and input packages sent to a party | Opus, `implementer` for E2E | 57 |
+| 59 | Traced questions between parties | Opus, `implementer` for E2E | 58 |
+| 60 | Systematic checks of calculation notes, internal and external alike | Opus, then `expert` review | 44, 57 |
+
+Steps 57 to 60 (external design office, decision D11) come right after step 41 in the build
+order: 57 and 58 need only steps 40 and 41, 59 needs 58, and 60 needs 44.
 
 Steps 43, 51, 52, 53 and 55 were accepted by the maintainer on 2026-12-04 for the first public
 release, with the assistant (steps 42, 44 and 46) and the document register (step 41).
@@ -529,10 +541,105 @@ interface cell, each equal to the list it opens (test); an account limited to on
 reads nothing of the others (database test); the step 54 scenario still passes; the review is
 handled.
 
+## 57 — Parties: the external design office and its scoped accounts · Opus, `expert` review
+
+```text
+A `party` of a project: the contractor itself (`internal`) or an external design office
+(`external_design_office`), with a name entered by a human. Each account of a project belongs
+to one party. An external party has a scope: work packages, and the entries of the document
+register (step 41) assigned to it; each register entry records the party that produces it.
+Row-level security, deny by default, enforced in the database: an account of an external party
+reads only the baseline pieces of its work packages (which kinds: question to the maintainer),
+the register entries assigned to it with their submissions and the client's returns on them,
+its orders (step 58), its questions (step 59) and the checks on its own documents (step 60).
+It never reads: the contract status and out-of-scope flags of the assessments, the proposed
+replies to the client, change orders unless shared with it, derogations, the steering view and
+the dashboard, the audit trail, another party's work, other work packages, the list of
+accounts beyond its own party. Separation: on a document produced by an external party, the
+checker and the approver belong to the internal party. Step 56 reuses the same scope mechanism
+for work packages.
+Ask the `expert` subagent to design the policies before any code and to review them before
+merge: an external account reading through a view, a function, a storage path, the search of
+step 42 or the assistant of step 46; a role granted across parties; an account moved between
+parties.
+```
+
+**Done when**: database tests prove, for each table and each function, that an external
+account reads exactly its scope and nothing of the list above, with the error code of each
+refusal; an external account cannot check or approve its own party's document; the search and
+the assistant return nothing outside the scope (test); the review is handled point by point.
+
+## 58 — Orders and input packages · Opus, `implementer`
+
+```text
+An order to a party: the register entries it covers with their due dates (decision D5, step
+49), instructions written by a human, and an input package: a frozen list of pieces at their
+revision, each with its SHA-256, sent with the order. The party acknowledges the order (an
+inserted row, by an account of that party). When a piece of a package later gets a new revision
+or is amended by an accepted change order (step 45), both sides get an alert "inputs changed
+since the order", naming the piece; nothing is resent silently. Orders, packages and
+acknowledgements are insert-only and in the audit trail. The invitation e-mail of step 51
+brings a new account of the party to its order.
+```
+
+**Done when**: the E2E journey create the party → invite its account → send an order with a
+package → acknowledgement → a piece of the package revised → both sides see the alert passes in
+both languages; the package's digests match the stored pieces (test); an account of another
+party sees neither the order nor the package (database test).
+
+## 59 — Traced questions between parties · Opus, `implementer`
+
+```text
+A question register, not a chat: a question from one party to another, linked to an order, a
+register entry or a cited passage (exact substring, invariant 2), with a due date; the answer,
+and a status recorded by humans (`open`, `answered`, `closed`), all inserted rows with author
+and date. A question can be raised from a passage of the search screen or of the assistant.
+Counts of open and overdue questions per party in the steering view (step 50); the daily digest
+of step 51 lists them by count and link only. Questions are within the scope rules of step 57.
+```
+
+**Done when**: the E2E journey ask → answer → close, in both languages; a question's citation
+that is not an exact substring is refused; an account outside the two parties reads nothing of
+it (database test); the counts equal their lists (test).
+
+## 60 — Systematic checks of calculation notes · Opus, `expert` review
+
+```text
+Every register entry of kind calculation note, internal or external alike, gets its checks:
+the validated quantified requirements of its work package (step 20 of v2) crossed with the rules
+that apply to them. The values come from the note itself: once the note is indexed (phase
+`execution`, step 44), a check input may cite a passage of it (exact substring, as for a
+specification); the model may propose each value from the note in one bounded call with its
+citation, and a human of the internal party validates each one (invariant 3). Running the
+checks is the same as in v2: engine, then Lean where the rule supports it, the assurance level
+shown. A note cannot leave internal checking (step 24 of v2) until each applicable check has a
+result, or a reasoned `not_applicable` by a human. The results on its own documents are visible
+to the producing party (step 57); derogations are not.
+What this proves, written in the screen's help and in docs/MEASUREMENT-v3.md: that the values
+written in the note, as validated by a human, meet the validated requirements, with the
+arithmetic computed exactly and, where Lean applies, proved. It does not prove that the design
+office's method, assumptions or software are right, and it covers only the rules a plan step
+names (the three of v2, amended by step 31): pressure drops, heat loads, sizing or acoustics need
+new rules, each with its own plan step and a practitioner's validation.
+Ask the `expert` subagent for an adversarial review: a value cited from another note or another
+party's note, a note revised after its checks (the checks turn `to_revalidate`, step 25 of v2),
+a value proposed by the model and validated without a human of the internal party.
+```
+
+**Done when**: on a fabricated internal note and a fabricated external one, the expected checks
+are created, their values cited from the notes, validated, run and proved; a note with a missing
+check cannot pass internal checking (database test); a revised note turns its checks
+`to_revalidate`; the external party sees its results and not the derogations (test); the review
+is handled.
+
 ## Human inputs owed for v3
 
 - Whether other elements should calibrate themselves (decision D8), and the defaults K and M.
 - Two or three people who work on sites, for the test of step 52.
+- For steps 57 to 60: how the external design office delivers its calculation notes (PDF with
+  native text, spreadsheet, scan), which calculations matter most to check, which pieces it
+  may read, whether it submits to the client directly or always through the contractor, and how
+  it is commissioned today.
 - Approval of the plan, then the `CLAUDE.md` changes it needs: v3 in the scope paragraph, and
   the exclusion of bitemporal history narrowed to everything but the contract baseline.
 - A real project's document list, review codes, change orders and interface practice, described
