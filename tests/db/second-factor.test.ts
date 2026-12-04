@@ -108,6 +108,15 @@ describe("account actions", () => {
   });
 });
 
+describe("enrolment", () => {
+  it("is refused by Auth to a password-only session of an enrolled account", async () => {
+    const account = await newUser();
+    const aal1 = await passwordOnly(account);
+    expect((await aal1.auth.mfa.enroll({ factorType: "totp" })).error).not.toBeNull();
+    expect((await aal1.auth.mfa.unenroll({ factorId: account.factorId })).error).not.toBeNull();
+  });
+});
+
 describe("TOTP codes", () => {
   it("are claimed once per factor, so a replayed code is refused", async () => {
     const account = await newUser();

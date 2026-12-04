@@ -32,9 +32,10 @@ export const getCurrentUser = createServerFn({ method: "GET" }).handler(async ()
 
 /** Starts a TOTP enrolment for an account without a verified factor. */
 export const startEnrolment = createServerFn({ method: "POST" }).handler(async () => {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireUser("aal1");
   const factors = await supabase.auth.mfa.listFactors();
-  if (factors.error) return { ok: false as const };
+  // An account with a verified factor verifies it; it never enrols another from here.
+  if (factors.error || factors.data.totp.length > 0) return { ok: false as const };
   // An enrolment left unfinished holds a factor that was never verified: start afresh.
   for (const factor of factors.data.all)
     if (factor.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
@@ -58,11 +59,11 @@ export const startEnrolment = createServerFn({ method: "POST" }).handler(async (
 export const verifySecondFactor = createServerFn({ method: "POST" })
   .validator(z.object({ factorId: z.uuid().optional(), code: z.string().regex(/^[0-9]{6}$/) }))
   .handler(async ({ data }): Promise<{ error: SecondFactorErrorCode | null }> => {
-    const { supabase } = await requireUser();
+    const { supabase } = await requireUser("aal1");
     const factors = await supabase.auth.mfa.listFactors();
-    const factor = factors.data?.all.find((f) =>
-      data.factorId ? f.id === data.factorId : f.factor_type === "totp" && f.status === "verified",
-    );
+    // The factor being enrolled counts only while the account has no verified one.
+    const verified = factors.data?.totp[0];
+    const factor = verified ?? factors.data?.all.find((f) => f.id === data.factorId);
     if (!factor) return { error: "invalidCode" };
     const claimed = await supabase.rpc("claim_totp_code", {
       p_factor_id: factor.id,

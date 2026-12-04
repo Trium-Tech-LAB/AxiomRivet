@@ -15,10 +15,18 @@ export function getSupabase() {
   });
 }
 
-/** Returns the signed-in user, verified against Supabase Auth, or throws. */
-export async function requireUser() {
+/**
+ * Returns the signed-in user, verified against Supabase Auth, or throws. The session must have
+ * passed its second factor (`aal2`, R2) unless `aal1` is asked for: only the second-factor screen
+ * does, so no server function parses an upload or reads with the service role for a password alone.
+ */
+export async function requireUser(level: "aal1" | "aal2" = "aal2") {
   const supabase = getSupabase();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new Error("Not authenticated");
+  if (level === "aal2") {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.currentLevel !== "aal2") throw new Error("Second factor required");
+  }
   return { supabase, user: data.user };
 }
