@@ -846,6 +846,8 @@ export const fr: Messages = {
     common: "Tous",
     link: "Rattacher",
     linkConfirm: "Confirmer le lien",
+    language: "Langue du texte",
+    languageOf: "Langue du texte de {file}",
     precedence: "Ordre de priorité des pièces",
     precedenceNone: "Aucun ordre enregistré.",
     moveUp: "Monter {kind}",
@@ -855,6 +857,10 @@ export const fr: Messages = {
       duplicate: "Ce code est déjà utilisé.",
       invalid: "Refusé.",
     },
+  },
+  documentLanguages: {
+    french: "Français",
+    english: "Anglais",
   },
   trades: {
     hvac: "CVC",
