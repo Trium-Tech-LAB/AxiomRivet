@@ -16,22 +16,54 @@ passage in it is fabricated.
   sheet.
 - Light theme by default; dark only from Settings.
 
+## Document lifecycle (maintainer, 2026-12-04)
+
+The interface is organised around the path of each deliverable, so that it is always clear who
+holds it. Each index (A, B, C...) goes through five steps, each owned by one party:
+
+| Step | Party | In the mockup |
+|---|---|---|
+| Rédaction | BE (external design office) | the BE delivers the index in AxiomRivet (scoped access) |
+| Vérification: calculation and principle | Nous (checker) | Vérifier |
+| Approbation | Nous (approver, not the checker) | Approuver, then "Marquer déposée" |
+| Visa | MOE, through its own document management system (GED) | Chez le MOE, then import of the visa |
+| Tri des commentaires: accepted or replied to | Nous | Commentaires, then "Envoyer au BE" |
+
+Accepted comments are sent to the BE inside AxiomRivet and start the next index; the others get a
+written reply in the MOE sheet. A visa without comments (VSO) ends the cycle. Exchanges with the
+BE (delivered indices, accepted comments, questions, orders) all happen in the tool. The deposit on
+the MOE's GED and the visa itself happen outside it: the tool prepares the package, records the
+deposit date and imports the visa (no document-management connector, which `CLAUDE.md` excludes).
+
+Parties have a fixed colour, always with an icon and a label: Nous blue `#0284C7`, BE violet
+`#7C3AED`, MOE raspberry `#BE185D` (dark theme `#0EA5E9`, `#8B5CF6`, `#EC4899`). They pass the
+palette validator in both themes, stay apart from the late-item orange and the smoke control red,
+and do not change with the accent. A deliverable's page shows the parties as three lanes with one
+dot per step and index, then the current index as a timeline with the one action due.
+
 ## Screens
 
 | Screen | Roadmap steps |
 |---|---|
-| Aujourd'hui: four indicators (late documents, open remarks, design office questions waiting, calculations to review), documents by status, open remarks per work package, then what needs you today | R10, R41 |
-| Documents: ranked register, filter, import | R10, R39 |
-| Importer un retour: saved column mapping, counted reconciliation | R10 |
-| Remarques + viewer: queue "reprise / réponse / à trier", two separate axes, cited reply written into the MOE sheet after validation | R8, R10 |
-| Calculs + viewer: note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
+| Aujourd'hui: to do on our side, with the BE, with the MOE, late; deliverables in progress by party; our work by step; what needs you today | R10, R41 |
+| Livrables: list with index, who holds it, step track, due date; filters by party | R10, R39 |
+| Livrable: lanes per party across indices, current index timeline, previous index | R39, R11 to R14 |
+| Vérifier + viewer: note vs required value, assurance level, "Règle non validée : résultat indicatif", human review items, principle checked, then to the approver; smoke control shows possible gaps only, with the fire safety statement | R5a, R19 to R27 |
+| Approuver: verification summary, approve or send back, then deposit on the GED | v2 roles and three-stage workflow |
+| Commentaires + viewer: MOE comments "à trier / acceptés / réponse au MOE", two separate axes, cited reply written into the MOE sheet; accepted ones sent to the BE | R8, R10 |
+| Importer le visa du MOE: saved column mapping, counted reconciliation | R10 |
+| Chez le BE: indices in progress and delivered, orders, questions; scoped access behind "?" | R11 to R14 |
+| Chez le MOE: deposited indices and expected visas | R10 |
 | Assistant + viewer, its own screen: one citation per statement, differing sources shown, "non trouvé" | R43 |
-| Bureau d'études: to do, orders, questions; scoped access behind "?" | R11 to R14 |
 | Pilotage: work packages, change orders, interfaces | R35 to R41 |
 | Logo: lockups and the logo in every accent (mockup only) | n/a |
 | Connexion: stacked lockup and sign-in form | existing sign-in, R2 |
 | Paramètres: theme, accent colour, text size, language; OpenAI-compatible provider with test and per-task model; users and invitations | R1, R31 |
 | Nouveau projet: four short steps | R32 |
+
+Not yet checked against the roadmap: whether its steps model a deliverable's index as this
+five-step cycle with a holder per step, require two different people for checking and approval,
+and record the GED deposit date. To be confirmed before the build follows this mockup.
 
 On the smoke control tab the fire safety statement is one explicit line ("Écarts possibles
 seulement, jamais un avis de sécurité") with its full text behind "?". The maintainer chose this

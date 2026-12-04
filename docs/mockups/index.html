@@ -46,7 +46,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .nav a{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:500;font-size:.9375rem}
 .nav a:hover{background:var(--hov)}
 .nav a[aria-current=page]{background:var(--navsel);color:var(--pri);font-weight:600}
-.nav .n{margin-left:auto;font-size:.75rem;font-weight:650;color:var(--late)}
+.nav .n{margin-left:auto;font-size:.75rem;font-weight:650;color:var(--mut)}
 .side .low{margin-top:auto}
 .main{display:flex;flex-direction:column;min-height:0;background:var(--surf);border-left:1px solid var(--line);border-top:1px solid var(--line);border-top-left-radius:14px}
 .top{display:flex;align-items:center;gap:8px;padding:10px 20px;min-height:58px}
@@ -313,6 +313,39 @@ html[data-app-theme=dark][data-accent=lime]{--acc-l:#3b3934;--btn:#c8db7c;--btn-
 .accs input{position:absolute;opacity:0;pointer-events:none}
 .accs label:has(input:focus-visible){outline:3px solid var(--pri);outline-offset:2px}
 .accs i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(17,24,39,.2);flex:none}
+
+/* parties and document path */
+:root{--p-nous:#0284c7;--p-be:#7c3aed;--p-moe:#be185d;--pn-s:#e0f2fe;--pn-t:#075985;--pb-s:#ede9fe;--pb-t:#5b21b6;--pm-s:#fce7f3;--pm-t:#9d174d}
+html[data-app-theme=dark]{--p-nous:#0ea5e9;--p-be:#8b5cf6;--p-moe:#ec4899;--pn-s:#0f2a3d;--pn-t:#7dd3fc;--pb-s:#2e1f4d;--pb-t:#c4b5fd;--pm-s:#3b1427;--pm-t:#f9a8d4}
+.pty{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px 2px 8px;font-size:.8125rem;font-weight:600;white-space:nowrap}
+.pty svg.i{width:14px;height:14px}
+.pty.nous{background:var(--pn-s);color:var(--pn-t)}.pty.be{background:var(--pb-s);color:var(--pb-t)}.pty.moe{background:var(--pm-s);color:var(--pm-t)}
+.ng{font-size:.75rem;font-weight:600;color:var(--mut);padding:14px 12px 4px;letter-spacing:.02em}
+.nav a[data-r=be] svg.i{color:var(--p-be)}.nav a[data-r=moe] svg.i{color:var(--p-moe)}
+.pd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.trk{display:flex;gap:3px}.trk i{width:14px;height:6px;border-radius:3px;background:var(--line)}.trk i.d{background:var(--pc)}.trk i.now{background:var(--pc);box-shadow:0 0 0 2px var(--surf),0 0 0 3px var(--pc)}
+.lanes{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surf);padding:12px 16px 8px;margin-bottom:16px}
+.lg2{display:grid;grid-template-columns:78px repeat(var(--n),minmax(40px,1fr));align-items:center;min-width:calc(78px + var(--n) * 40px)}
+.lg2 .ix{white-space:nowrap;font-size:.8125rem;font-weight:650;padding:0 0 6px 4px;border-left:1px solid var(--line)}
+.lg2 .c{height:40px;position:relative;display:grid;place-items:center}
+.lg2 .c::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--line)}
+.lg2 .c.sep{border-left:1px solid var(--line)}
+.lg2 .d{position:relative;width:14px;height:14px;border-radius:50%;background:var(--pc)}
+.lg2 .d.now{width:20px;height:20px;box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--pc)}
+.lg2 .d.next{background:var(--surf);border:2px dashed var(--pc)}
+.tl2{list-style:none;margin:0;padding:0}
+.tl2 li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;position:relative}
+.tl2 li::before{content:"";position:absolute;left:10px;top:34px;bottom:-12px;border-left:2px solid var(--line)}
+.tl2 li:last-child::before{display:none}
+.tl2 .dot{position:relative;z-index:1;width:22px;height:22px;border-radius:50%;background:var(--pc);display:grid;place-items:center;color:#fff}
+.tl2 .dot svg.i{width:13px;height:13px}
+.tl2 .dot.now{box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--pc)}
+.tl2 .dot.next{background:var(--surf);border:2px dashed var(--pc)}
+.tl2 .tt{display:flex;flex-direction:column;gap:3px}.tl2 .tt>span{color:var(--mut);font-size:.875rem}
+.tl2 li.now .tt>b{font-weight:700}
+.ctx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.875rem;color:var(--mut);margin:2px 0 12px}
+.sendbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:var(--hov)}
+@media (max-width:600px){.tl2 li{grid-template-columns:22px minmax(0,1fr)}.tl2 li>.btn,.tl2 li>a.btn{grid-column:2;justify-self:start}}
 </style>
 </head>
 <body>
@@ -381,15 +414,17 @@ flame:'<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-6 1.5 1.5 2 
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 doc:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
 ask:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 9.5a3 3 0 1 1 3 3v1M12 15.5h.01"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+stamp:'<path d="M9 3h6l-1 7h4l2 5H4l2-5h4z"/><path d="M4 20h16"/>',
 eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
 };
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const esc=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const q=t=>`<button type="button" class="q" data-tip="${esc(t)}" aria-label="Aide">?</button>`;
-const NAV=[['aujourdhui',"Aujourd'hui",'today',3],['documents','Documents','docs'],['remarques','Remarques','msg'],['calculs','Calculs','calc'],['assistant','Assistant','ask'],['be',"Bureau d'études",'be'],['pilotage','Pilotage','steer']];
+const NAV=[['aujourdhui',"Aujourd'hui",'today'],['documents','Livrables','docs'],['h','À faire chez nous'],['calculs','Vérifier','calc',3],['approuver','Approuver','check',2],['remarques','Commentaires','msg',3],['h','En attente'],['be','Chez le BE','be',11],['moe','Chez le MOE','stamp',9],['h','Outils'],['assistant','Assistant','ask'],['pilotage','Pilotage','steer']];
 const LOW=[['nouveau','Nouveau projet','plus'],['parametres','Paramètres','gear']];
-const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Documents · R10, R39',import:'Import d\'un retour · R10',remarques:'Remarques et lecteur · R8, R10',calculs:'Calculs et lecteur · R5a, R19 à R27',be:"Bureau d'études · R11 à R14",pilotage:'Pilotage · R35 à R41',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
-const S={tab:'rework',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
+const META={connexion:'Connexion · existant, second facteur R2',palettes:'Logo (maquette seulement)',aujourdhui:"Aujourd'hui, tableau de bord · R10, R41",documents:'Livrables · R10, R39',livrable:'Circuit d\'un livrable · R39, R11 à R14',import:'Import du visa MOE · R10',remarques:'Tri des commentaires MOE et lecteur · R8, R10',calculs:'Vérification calcul et principe · R5a, R19 à R27',approuver:'Approbation puis dépôt GED · rôles et circuit à trois étapes (v2)',be:"Chez le BE · R11 à R14",moe:'Chez le MOE · R10',pilotage:'Pilotage · R35 à R41',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
+const S={liv:0,appr:false,sent:false,tab:'sort',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
 
 /* ---------- source documents (fabricated) ---------- */
 const m=(k,h,t)=>k===h?`<mark class="hl" id="hl">${t}</mark>`:t;
@@ -432,13 +467,21 @@ dsf:[
  {t:'Classe · VE-DSF-01',v:'F300 60',o:'F400 120',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'cls',l:'Note DSF · p. 6'}]},
  {t:'Zone ZD-4 · absente des plans',v:'dans la note',o:'note = plans',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'zd4',l:'Note DSF · p. 6'}]}]};
 const ASK=[{d:'cctp',p:18,h:'t104',l:'CCTP · ind. B · 12/03/2026 · p. 18'},{d:'fm004',p:1,h:'fm',l:'FM-004 · acceptée · 20/10/2026'},{d:'plan',p:1,h:'p104',l:'Plan R+1 · ind. C · 21/11/2026'}];
-const DOCS=[
-{c:'NDC-VEN-01',t:'Note de calcul ventilation',st:'doing',due:'28/11',late:6,why:'6 reprises demandées',go:'remarques'},
-{c:'FT-VCF-02',t:'Fiche technique volets coupe-feu',st:'todo',due:'01/12',late:3,why:'Pas encore envoyée'},
-{c:'PLN-VEN-R1',t:'Plan réseaux R+1',st:'todo',due:'10/12',late:0,why:'3 reprises demandées'},
-{c:'FT-CTA-01',t:'Fiche technique CTA',st:'todo',due:'12/12',late:0,why:'Attendue par le lot 05'},
-{c:'NDC-DSF-01',t:'Note de calcul désenfumage',st:'doing',due:'15/12',late:0,why:'Chez le BE'},
-{c:'SYN-VEN',t:'Synoptique ventilation',st:'done',due:'14/11',late:0,why:'VSO le 20/11'}];
+const PT={nous:['Nous','user'],be:['BE','be'],moe:['MOE','stamp']};
+const STEPS=[['be','Rédaction BE','Rédaction'],['nous','Vérification','Vérification'],['nous','Approbation','Approbation'],['moe','Visa MOE','Visa'],['nous','Tri des commentaires','Tri']];
+const pb=(p,t)=>`<span class="pty ${p}">${ic(PT[p][1])}${t||PT[p][0]}</span>`;
+const LIV=[
+{c:'NDC-VEN-01',t:'Note de calcul ventilation',ind:'B',st:4,due:'28/11',late:6,info:'18 commentaires du MOE à trier',go:'remarques',
+ ev:['Indice B remis par le BE · 26/11','Vérifiée par Nadia B. · 27/11','Approuvée par Marc D. · 28/11 · déposée sur la GED','Visa VAO · 18 commentaires · 02/12','0 / 18 triés'],
+ prev:'Indice A · visa VAO, 12 commentaires : 9 acceptés et repris en B, 3 réponses au MOE'},
+{c:'NDC-DSF-01',t:'Note de calcul désenfumage',ind:'A',st:1,due:'15/12',late:0,info:'Remise par le BE le 03/12',go:'calculs'},
+{c:'FT-VCF-02',t:'Fiche technique volets coupe-feu',ind:'A',st:2,due:'01/12',late:3,info:'Vérifiée par Nadia B. le 03/12',go:'approuver'},
+{c:'PLN-VEN-R1',t:'Plan réseaux R+1',ind:'B',st:0,due:'10/12',late:0,info:'9 commentaires envoyés au BE le 28/11',go:'be',prev:'Indice A · visa VAO, 11 commentaires : 9 acceptés, 2 réponses au MOE'},
+{c:'FT-CTA-01',t:'Fiche technique CTA',ind:'A',st:3,due:'09/12',late:0,info:'Déposée sur la GED le 25/11',go:'moe'},
+{c:'SYN-VEN',t:'Synoptique ventilation',ind:'B',st:5,done:1,due:'14/11',late:0,info:'Visa VSO le 20/11',prev:'Indice A · visa VAO, 4 commentaires'}];
+const who=l=>l.done?`<span class="chip k-done">${ic('check')}Validé · VSO</span>`:pb(STEPS[l.st][0],(STEPS[l.st][0]==='nous'?'Nous':PT[STEPS[l.st][0]][0])+' · '+STEPS[l.st][2]);
+const trk=l=>`<span class="trk" aria-hidden="true">${STEPS.map((x,i)=>`<i class="${l.done||i<l.st?'d':i===l.st?'now':''}" style="--pc:var(--p-${x[0]})"></i>`).join('')}</span>`;
+const ACT={0:['Voir chez le BE','be'],1:['Vérifier','calculs'],2:['Approuver','approuver'],3:['Importer le visa','import'],4:['Trier','remarques']};
 
 /* ---------- viewer ---------- */
 let SRC=[];
@@ -462,68 +505,115 @@ const flag=()=>`<button class="flag" type="button" data-act="fb">${ic('flag')}Si
 /* ---------- views ---------- */
 const V={};
 V.aujourdhui=()=>{
- const seg=[['À faire',9,'--c1'],['En cours',6,'--c2'],['Validés',21,'--c3']];
- const lots=[['07 CVC · DSF',18],['05 Électricité',4],['08 Plomberie',2]];
+ const seg=[['Chez nous',8,'--p-nous'],['Chez le BE',11,'--p-be'],['Chez le MOE',9,'--p-moe']];
+ const us=[['Vérifier',3,'calculs'],['Approuver',2,'approuver'],['Commentaires MOE',3,'remarques']];
  return `<div class="wrap"><div class="ph"><div><h1>Aujourd'hui</h1><div class="meta">Jeudi 4 décembre · Projet démo</div></div></div>
  <div class="kpis">
-  <a class="kpi late" href="#documents"><b>3</b><span>documents en retard</span></a>
-  <a class="kpi" href="#remarques"><b>24</b><span>remarques ouvertes</span></a>
-  <a class="kpi" href="#be"><b>2</b><span>questions BE en attente</span></a>
-  <a class="kpi" href="#calculs"><b>9</b><span>calculs à relire</span></a>
+  <a class="kpi" href="#documents" data-hf="nous"><b>8</b><span><i class="pd" style="background:var(--p-nous)"></i>à faire chez nous</span></a>
+  <a class="kpi" href="#be"><b>11</b><span><i class="pd" style="background:var(--p-be)"></i>chez le BE</span></a>
+  <a class="kpi" href="#moe"><b>9</b><span><i class="pd" style="background:var(--p-moe)"></i>chez le MOE</span></a>
+  <a class="kpi late" href="#documents" data-hf="late"><b>3</b><span>en retard</span></a>
  </div>
  <div class="charts">
-  <section class="card" aria-labelledby="c-doc"><h2 id="c-doc">Documents · 36</h2>
-   <div class="stack" role="img" aria-label="9 à faire, 6 en cours, 21 validés">${seg.map(([l,n,c])=>`<span data-hint="${l} : ${n}" style="flex:${n};background:var(${c})"></span>`).join('')}</div>
+  <section class="card" aria-labelledby="c-doc"><h2 id="c-doc">Livrables en cours · 28</h2>
+   <div class="stack" role="img" aria-label="8 chez nous, 11 chez le BE, 9 chez le MOE">${seg.map(([l,n,c])=>`<span data-hint="${l} : ${n}" style="flex:${n};background:var(${c})"></span>`).join('')}</div>
    <div class="lg">${seg.map(([l,n,c])=>`<span><i style="background:var(${c})"></i>${l} <b>${n}</b></span>`).join('')}</div>
-   <p class="sm" style="margin-top:10px;color:var(--late);font-weight:550">dont 3 en retard</p>
+   <p class="sm mut" style="margin-top:10px">et 8 validés (VSO) · 36 au total</p>
   </section>
-  <section class="card" aria-labelledby="c-rem"><h2 id="c-rem">Remarques ouvertes par lot</h2>
-   ${lots.map(([l,n])=>`<div class="hb"><span>${l}</span><span class="tr" data-hint="${l} : ${n} remarques"><span style="width:${n/18*100}%"></span></span><b>${n}</b></div>`).join('')}
+  <section class="card" aria-labelledby="c-us"><h2 id="c-us">À faire chez nous · 8</h2>
+   ${us.map(([l,n,r])=>`<a class="hb" href="#${r}" style="color:inherit;text-decoration:none"><span>${l}</span><span class="tr" data-hint="${l} : ${n}"><span style="width:${n/3*100}%;background:var(--p-nous)"></span></span><b>${n}</b></a>`).join('')}
   </section>
  </div>
- <div class="sec"><h2>À traiter</h2></div>
+ <div class="sec"><h2>À faire</h2></div>
  <div class="list">
-  <div class="li"><span class="ic pri">${ic('msg')}</span><div class="tx"><b>18 remarques · NDC-VEN-01</b><span>Visa VAO du 02/12</span></div><a class="btn pri" href="#remarques">Traiter</a></div>
-  <div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>Pièce modifiée après la commande au BE</b><span>Plans archi R+1 · ind. D → E</span></div><button class="btn" type="button" data-toast="Mise à jour envoyée au BE.">Prévenir le BE</button></div>
-  <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>Question du BE · Q-07</b><span>Hauteur sous plafond R+2 · 3 j</span></div><a class="btn" href="#be">Répondre</a></div>
+  <div class="li"><span class="ic pri">${ic('msg')}</span><div class="tx"><b>NDC-VEN-01 ind. B · 18 commentaires du MOE</b><span>À accepter ou non · visa VAO du 02/12</span></div><a class="btn pri" href="#remarques">Trier</a></div>
+  <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>NDC-DSF-01 ind. A · remise par le BE</b><span>Calcul et principe à vérifier</span></div><a class="btn" href="#calculs">Vérifier</a></div>
+  <div class="li"><span class="ic late">${ic('check')}</span><div class="tx"><b>FT-VCF-02 ind. A · vérifiée</b><span>À approuver · 3 j de retard</span></div><a class="btn" href="#approuver">Approuver</a></div>
+  <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>Question du BE · Q-07</b><span>Hauteur sous plafond R+2 · attend notre réponse depuis 3 j</span></div><a class="btn" href="#be">Répondre</a></div>
  </div></div>`;
 };
 
 V.documents=()=>{
- const f=S.home, rows=DOCS.filter(d=>f==='all'||(f==='late'?d.late:d.st===f));
- const chip=d=>({todo:'<span class="chip k-todo">À faire</span>',doing:'<span class="chip k-doing">En cours</span>',done:`<span class="chip k-done">${ic('check')}Validé</span>`}[d.st])+(d.late?` <span class="chip k-late">${d.late} j de retard</span>`:'');
- return `<div class="wrap"><div class="ph"><h1>Documents</h1><a class="btn pri" href="#import">${ic('up')}Importer un retour</a></div>
- <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Filtre">${[['all','Tous',36],['todo','À faire',9],['doing','En cours',6],['done','Validés',21],['late','En retard',3]].map(([k,l,n])=>`<button type="button" data-home="${k}" aria-pressed="${f===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div>${q('Classés par urgence : retard, puis reprises demandées, puis échéance.')}</div>
- <div class="tw"><table class="stk"><thead><tr><th class="r">#</th><th>Document</th><th>Statut</th><th class="r">Échéance</th><th>Raison</th></tr></thead><tbody>
- ${rows.map(d=>`<tr class="go" data-go="${d.go||''}"><td class="r rk num" data-l="#">${d.st==='done'?'–':DOCS.indexOf(d)+1}</td><td data-l="Document"><span><b style="font-weight:600">${d.t}</b><br><span class="sm mut">${d.c}</span></span></td><td data-l="Statut">${chip(d)}</td><td class="r num" data-l="Échéance">${d.due}</td><td class="mut" data-l="Raison">${d.why}</td></tr>`).join('')}
- </tbody></table></div><p class="sm mut" style="margin-top:8px">Exemple : ${rows.length} lignes affichées</p></div>`;
+ const f=S.home, ok=l=>f==='all'||(f==='late'?l.late:f==='done'?l.done:!l.done&&STEPS[l.st][0]===f);
+ const rows=LIV.map((l,i)=>[l,i]).filter(([l])=>ok(l));
+ return `<div class="wrap"><div class="ph"><h1>Livrables</h1><button class="btn" type="button" data-toast="Exemple : ajout d'un livrable à la liste du projet.">${ic('plus')}Ajouter</button></div>
+ <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Filtre">${[['all','Tous',36],['nous','Chez nous',8],['be','Chez le BE',11],['moe','Chez le MOE',9],['done','Validés',8],['late','En retard',3]].map(([k,l,n])=>`<button type="button" data-home="${k}" aria-pressed="${f===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div></div>
+ <div class="tw"><table class="stk"><thead><tr><th>Livrable</th><th>Indice</th><th>Qui a la main</th><th>Étape</th><th class="r">Échéance</th></tr></thead><tbody>
+ ${rows.map(([l,i])=>`<tr class="go" data-go="livrable" data-liv="${i}"><td data-l="Livrable"><span><b style="font-weight:600">${l.c}</b><br><span class="sm mut">${l.t}</span></span></td><td data-l="Indice"><b>${l.ind}</b></td><td data-l="Qui a la main">${who(l)}</td><td data-l="Étape">${trk(l)}</td><td class="r num" data-l="Échéance">${l.due}${l.late?`<br><span class="chip k-late">${l.late} j de retard</span>`:''}</td></tr>`).join('')}
+ </tbody></table></div><p class="sm mut" style="margin-top:8px">Exemple : ${rows.length} lignes affichées · cliquez une ligne pour voir son circuit</p></div>`;
+};
+
+V.livrable=()=>{
+ const l=LIV[S.liv||0], letters=l.prev?['A','B']:['A'];
+ // columns: full previous index, then the current one, then the next index's BE step
+ const cols=[];
+ if(l.prev) STEPS.forEach((x,i)=>cols.push({p:x[0],k:'d',ix:i===0?'A':'',l:x[1]}));
+ STEPS.forEach((x,i)=>{if(l.done&&i===4)return;cols.push({p:x[0],k:l.done||i<l.st?'d':i===l.st?'now':'next',ix:i===0?l.ind:'',l:x[1]})});
+ if(!l.done) cols.push({p:'be',k:'next',ix:String.fromCharCode(l.ind.charCodeAt(0)+1),l:'Rédaction BE'});
+ const lanes=`<div class="lanes" role="img" aria-label="Circuit du livrable, par partie"><div class="lg2" style="--n:${cols.length}"><span></span>${cols.map((c,i)=>`<span class="ix"${c.ix?'':' style="border-left-color:transparent"'}>${c.ix?'Ind. '+c.ix:''}</span>`).join('')}
+  ${['be','nous','moe'].map(p=>`<span>${pb(p)}</span>${cols.map(c=>`<span class="c${c.ix?' sep':''}">${c.p===p?`<i class="d ${c.k==='d'?'':c.k}" style="--pc:var(--p-${p})" data-hint="${c.l}${c.k==='now'?' · en cours':c.k==='next'?' · à venir':''}"></i>`:''}</span>`).join('')}`).join('')}</div></div>`;
+ const ev=l.ev||[];
+ const steps=STEPS.map((x,i)=>{ if(l.done&&i===4) return '';
+  const k=l.done||i<l.st?'d':i===l.st?'now':'next';
+  const sub=ev[i]||(k==='d'?'Fait':k==='now'?l.info:'À venir');
+  const a=k==='now'&&ACT[i]?`<a class="btn${i===0?'':' pri'}" href="#${ACT[i][1]}">${ACT[i][0]}</a>`:'';
+  return `<li class="${k}"><span class="dot ${k==='d'?'':k}" style="--pc:var(--p-${x[0]})">${k==='d'?ic('check'):''}</span><span class="tt"><b>${x[1]}</b><span>${pb(x[0])} ${sub}</span></span>${a}</li>`}).join('');
+ const nxt=l.done?'':`<li class="next"><span class="dot next" style="--pc:var(--p-be)"></span><span class="tt"><b>Indice ${String.fromCharCode(l.ind.charCodeAt(0)+1)} · rédaction BE</b><span>${pb('be')} après l'envoi des commentaires acceptés</span></span></li>`;
+ return `<div class="wrap"><div class="ph"><div><a class="sm" href="#documents">${ic('left')}Livrables</a><h1 style="margin-top:6px">${l.c} · ind. ${l.ind}</h1><div class="meta">${l.t}</div></div>${who(l)}</div>
+ ${lanes}
+ <section class="card"><h2 style="margin-bottom:6px">Indice ${l.ind}</h2><ol class="tl2">${steps}${nxt}</ol></section>
+ ${l.prev?`<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:28px">Indice A</summary><p class="sm mut" style="margin:8px 0 0">${l.prev}</p></details>`:''}
+ <div class="row" style="gap:12px;margin-top:14px;flex-wrap:wrap">${Object.entries(PT).map(([k,v])=>`<span class="sm mut">${pb(k)} ${k==='nous'?'notre équipe : vérificateur puis approbateur':k==='be'?"bureau d'études externe":"maître d'œuvre, via sa GED"}</span>`).join('')}</div></div>`;
 };
 
 V.import=()=>{
  let b='';
- if(S.imp===1) b=`<div class="drop">${ic('up')}<h2>Déposer la fiche de visa</h2><p class="sm mut">Excel, PDF annoté ou BCF</p><button class="btn pri" type="button" data-imp="2">Choisir un fichier</button></div>`;
+ if(S.imp===1) b=`<div class="drop">${ic('up')}<h2>Déposer le visa</h2><p class="sm mut">PDF annoté, Excel, Word ou BCF</p><button class="btn pri" type="button" data-imp="2">Choisir un fichier</button></div>`;
  if(S.imp===2&&!S.map) b=`<div class="row" style="justify-content:space-between"><span class="ok">${ic('check')}Colonnes : modèle du projet</span><button class="btn gh s" type="button" data-map="1">Modifier</button></div>
   <div class="big"><div><b class="num">18</b><span>remarques lues</span></div><div><b class="num">19</b><span>lignes du fichier</span></div><div><b class="num">1:52</b><span>min de votre temps</span></div></div>
   <div class="li" style="border:1px solid var(--late);border-radius:12px"><span class="ic late">${ic('alert')}</span><div class="tx"><b>Ligne 23 non lue</b><span>Observation vide</span></div><button class="btn s" type="button" data-toast="Ligne 23 : cellule « Observation » vide.">Voir</button></div>
   <p class="sm mut row" style="margin:12px 0;gap:6px">18 propositions en préparation ${q('L\'IA propose le tri, les deux axes et une réponse citée, en arrière-plan. Rien n\'est validé sans vous.')}</p>
-  <a class="btn pri" href="#remarques" style="width:100%">Traiter les remarques</a>`;
+  <a class="btn pri" href="#remarques" style="width:100%">Trier les commentaires</a>`;
  if(S.imp===2&&S.map) b=`<div class="row" style="gap:6px;margin-bottom:14px"><h2>Colonnes</h2>${q('Réglées une seule fois par projet, puis réutilisées pour chaque retour.')}</div>
   <div class="map">${[['Remarque','D · Observation'],['N°','A · N°'],['Document','B · Document'],['Avis','F · Avis'],['Réponse','G · Réponse entreprise']].map((r,i)=>`<label for="mp${i}" style="font-weight:550">${r[0]}</label><select class="t" id="mp${i}"><option>${r[1]}</option><option>C · Émis par</option><option>Aucune</option></select>`).join('')}</div>
   <div class="acts"><button class="btn pri" type="button" data-map="0">Enregistrer</button></div>`;
- return `<div class="wrap" style="max-width:560px"><div class="ph"><h1>Importer un retour</h1></div><div class="card">${b}</div></div>`;
+ return `<div class="wrap" style="max-width:560px"><div class="ph"><h1>Importer le visa du MOE</h1></div><div class="card">${b}</div></div>`;
 };
+
+V.approuver=()=>{
+ const a=S.appr;
+ return `<div class="wrap"><div class="ph"><div><h1>Approuver</h1><div class="meta row" style="gap:6px">2 livrables vérifiés ${q("Deuxième regard : l'approbateur relit ce que le vérificateur a vérifié. Il ne peut pas être la même personne.")}</div></div></div>
+ <section class="card"><div class="row" style="justify-content:space-between"><div><h2>FT-VCF-02 · ind. A</h2><div class="sm mut">Fiche technique volets coupe-feu</div></div>${pb('nous','Nous · Approbation')}</div>
+  <div class="list" style="margin:14px 0">
+   <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>Fiche comparée au CCTP</b><span>6 caractéristiques · 1 écart possible</span></div><a class="btn s" href="#calculs">Voir</a></div>
+   <div class="li"><span class="ic pri">${ic('check')}</span><div class="tx"><b>Principe relu</b><span>Vérifié par Nadia B. · 03/12</span></div></div>
+  </div>
+  <p class="row" style="gap:6px;margin:0 0 12px"><span class="chip k-ind">Règle non validée : résultat indicatif</span><span class="chip k-late">3 j de retard</span></p>
+  ${a?`<div class="done">${ic('check')}Approuvée par vous · 04/12</div>
+   <div class="sendbar" style="margin-top:12px">${pb('moe')}<span style="flex:1">Déposer sur la GED du MOE</span><button class="btn s" type="button" data-toast="Paquet téléchargé : fiche ind. A et bordereau.">Télécharger</button><button class="btn pri s" type="button" data-toast="Noté : déposée sur la GED le 04/12. Le livrable passe chez le MOE.">Marquer déposée</button>${q("Le dépôt se fait dans la GED du MOE, hors d'AxiomRivet. L'outil prépare le paquet et note la date.")}</div>`
+  :`<div class="acts"><button class="btn pri" type="button" data-appr="1">${ic('check')}Approuver</button><button class="btn" type="button" data-toast="Renvoyée à Nadia B. avec votre remarque.">Renvoyer au vérificateur</button></div>`}
+ </section>
+ <div class="list" style="margin-top:12px"><div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>PLN-VEN-R2 · ind. A</b><span>Plan réseaux R+2 · vérifié par Nadia B. le 02/12</span></div><button class="btn" type="button" data-toast="Exemple : même écran pour ce livrable.">Ouvrir</button></div></div></div>`;
+};
+
+V.moe=()=>`<div class="wrap"><div class="ph"><div><h1>Chez le MOE</h1><div class="meta row" style="gap:6px">9 livrables déposés sur sa GED ${q("Le dépôt et le visa passent par la GED du MOE, hors d'AxiomRivet. Quand le visa arrive, importez-le ici : PDF annoté, Excel ou Word.")}</div></div><a class="btn pri" href="#import">${ic('up')}Importer un visa</a></div>
+ <div class="list">
+  <div class="li"><span class="ic">${ic('stamp')}</span><div class="tx"><b>FT-CTA-01 · ind. A</b><span>Déposée le 25/11 · visa attendu le 09/12</span></div>${pb('moe','MOE · Visa')}</div>
+  <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>PLN-DSF-R1 · ind. B</b><span>Déposé le 14/11 · visa attendu le 28/11</span></div><span class="chip k-late">6 j de retard</span></div>
+  <div class="li"><span class="ic">${ic('stamp')}</span><div class="tx"><b>NDC-ACO-01 · ind. A</b><span>Déposée le 02/12 · visa attendu le 16/12</span></div>${pb('moe','MOE · Visa')}</div>
+ </div><p class="sm mut" style="margin-top:8px">Exemple : 3 lignes affichées</p></div>`;
 
 V.remarques=()=>{
  const list=REM.filter(r=>r.a===S.tab), r=list[Math.min(S.ri,list.length-1)];
  const moe={d:'moe',row:r.line,l:'Fiche MOE · ligne '+r.line};
  SRC=r.a==='sort'?[moe]:[...r.src,moe];
  const w=S.written[r.id];
- const head=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['rework','Reprise'],['reply','Réponse'],['sort','À trier']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
+ const head=`<div class="ctx">${pb('moe')}<span>NDC-VEN-01 · ind. B · visa VAO du 02/12</span>${q("Acceptés : le BE les reprend dans l'indice suivant. Réponse au MOE : non retenus ou déjà traités, avec une réponse écrite dans la fiche.")}</div>${S.tab==='rework'?`<div class="sendbar">${pb('be')}<span style="flex:1">6 acceptés</span>${S.sent?`<span class="ok">${ic('check')}Envoyés · 04/12</span>`:`<button class="btn pri s" type="button" data-send="1">Envoyer au BE</button>`}</div>`:''}<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['sort','À trier'],['rework','Acceptés'],['reply','Réponse au MOE']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
   <div class="nav2"><button class="ib" type="button" data-ri="-1" aria-label="Précédente">${ic('left')}</button><span class="sm num">${S.ri+1} / ${RC[S.tab]}</span><button class="ib" type="button" data-ri="1" aria-label="Suivante">${ic('right')}</button></div></div>`;
  let body;
- if(r.a==='sort') body=`<div class="quote"><div class="sm mut">Ligne ${r.line}</div>${r.text}</div><div class="f" style="margin-bottom:8px">Comment la traiter ?</div><div class="acts" style="margin-top:0"><button class="btn" type="button" data-sort="Réponse écrite">Réponse écrite</button><button class="btn" type="button" data-sort="Reprise du document">Reprise du document</button></div><div class="acts">${flag()}</div>`;
+ if(r.a==='sort') body=`<div class="quote"><div class="sm mut">Ligne ${r.line}</div>${r.text}</div><div class="f" style="margin-bottom:8px">Comment la traiter ?</div><div class="acts" style="margin-top:0"><button class="btn" type="button" data-sort="Accepté : le BE le reprendra">Accepter : le BE reprend</button><button class="btn" type="button" data-sort="Réponse au MOE">Répondre au MOE</button></div><div class="acts">${flag()}</div>`;
  else body=`<div class="quote"><div class="sm mut">Ligne ${r.line} · NDC-VEN-01 ind. B</div>${r.text}</div>
-  <div class="axes"><label class="f">Bien-fondé<select class="t"><option>${r.m}</option><option>Fondée</option><option>Non fondée</option></select></label><label class="f">Contrat<select class="t"><option>${r.c==='Dans le marché'?'Marché':'Hors marché ?'}</option><option>Marché</option><option>Hors marché ?</option></select></label><label class="f">Action<select class="t"><option>${r.a==='rework'?'Reprise':'Réponse'}</option><option>${r.a==='rework'?'Réponse':'Reprise'}</option></select></label></div>
+  <div class="axes"><label class="f">Bien-fondé<select class="t"><option>${r.m}</option><option>Fondée</option><option>Non fondée</option></select></label><label class="f">Contrat<select class="t"><option>${r.c==='Dans le marché'?'Marché':'Hors marché ?'}</option><option>Marché</option><option>Hors marché ?</option></select></label><label class="f">Action<select class="t"><option>${r.a==='rework'?'Accepté':'Réponse'}</option><option>${r.a==='rework'?'Réponse':'Reprise'}</option></select></label></div>
   ${r.c!=='Dans le marché'?`<p class="row" style="gap:6px;margin:-2px 0 12px"><span class="chip k-late">Hors marché possible</span>${q('Le CCTP ne prévoit pas cette demande. À traiter en fiche modificative si le MOE la confirme.')}</p>`:''}
   <label class="f" for="rep">Réponse proposée<textarea class="t" id="rep">${r.reply}</textarea></label>
   ${cites(SRC.slice(0,-1))}
@@ -541,11 +631,12 @@ V.calculs=()=>{
  const fire=S.calc==='dsf'?`<div class="firebar">${ic('flame')}<span>Écarts possibles seulement, jamais un avis de sécurité.</span>${q('AxiomRivet compare les valeurs de la note aux exigences validées. Il ne dit jamais qu\'une installation de désenfumage est sûre, suffisante ou approuvée. Aucun écart affiché ne veut pas dire aucun problème : seules les exigences saisies sont vérifiées. Ne remplace ni le concepteur, ni le contrôleur technique, ni le coordonnateur SSI, ni la commission de sécurité, ni les essais de réception.')}</div>`:'';
  const counts=S.calc==='cvc'?`<span><b class="num" style="color:var(--ink)">15</b> vérifiés</span><span><b class="num" style="color:var(--ink)">9</b> à relire</span><span style="color:var(--late)"><b class="num">2</b> non satisfaites</span>`:`<span><b class="num" style="color:var(--ink)">3</b> écarts possibles</span><span><b class="num" style="color:var(--ink)">11</b> non affichés</span>${q('Règle de sécurité incendie non validée : un résultat sans écart n\'est jamais montré.')}`;
  return `<div class="split"><section class="pane">
-  <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Métier"><button type="button" data-calc="cvc" aria-pressed="${S.calc==='cvc'}">Ventilation</button><button type="button" data-calc="dsf" aria-pressed="${S.calc==='dsf'}">Désenfumage</button></div><button class="pill" type="button">${S.calc==='cvc'?'NDC-VEN-01 · ind. C':'NDC-DSF-01 · ind. A'}${ic('down')}</button></div>
+  <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Métier"><button type="button" data-calc="cvc" aria-pressed="${S.calc==='cvc'}">Ventilation</button><button type="button" data-calc="dsf" aria-pressed="${S.calc==='dsf'}">Désenfumage</button></div><button class="pill" type="button">${S.calc==='cvc'?'NDC-VEN-03 · ind. A':'NDC-DSF-01 · ind. A'}${ic('down')}</button></div>
   <div class="row sm mut" style="margin:12px 0">${counts}</div>
   ${fire}
   <div>${L.map((y,i)=>`<button class="res" type="button" data-ci="${i}" aria-current="${i===S.ci}"><span class="r1"><span>${y.t}</span>${st(y)}</span><span class="r2 num">${y.v} · exigé ${y.o}</span></button>${i===S.ci?det(y):''}`).join('')}</div>
   <p class="sm mut" style="margin-top:10px">Exemple : ${L.length} résultats affichés</p>
+ <div class="sendbar" style="margin-top:14px"><label class="row" style="gap:8px;flex:1"><input type="checkbox" style="width:20px;height:20px;accent-color:var(--pri)">Principe vérifié</label><a class="btn pri s" href="#approuver">Envoyer à l'approbateur</a></div>
  </section>${viewer()}</div>`;
 };
 
@@ -573,7 +664,8 @@ V.be=()=>{
  const body={todo:`<div class="list">
    <div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>CMD-003 · pièce modifiée</b><span>Plans archi R+1 · ind. D → E</span></div><button class="btn pri" type="button" data-toast="Mise à jour envoyée au BE.">Prévenir le BE</button></div>
    <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>Q-07 · hauteur sous plafond R+2</b><span>Attend notre réponse · 3 j</span></div><button class="btn" type="button">Répondre</button></div>
-   <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>Note ventilation ind. C déposée</b><span>Vérifiée · 2 non satisfaites</span></div><a class="btn" href="#calculs">Voir</a></div></div>`,
+   <div class="li"><span class="ic pri">${ic('up')}</span><div class="tx"><b>NDC-DSF-01 ind. A remise par le BE</b><span>03/12 · passe en vérification chez nous</span></div><a class="btn" href="#calculs">Vérifier</a></div>
+   <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>PLN-VEN-R1 · indice B attendu le 10/12</b><span>9 commentaires acceptés envoyés le 28/11</span></div>${pb('be','BE · Rédaction')}</div></div>`,
   cmd:`<div class="list">
    <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>CMD-003 · Note désenfumage</b><span>Attendue le 15/12 · paquet d'entrée gelé le 18/11</span></div><span class="chip k-late">1 pièce modifiée</span></div>
    <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>CMD-002 · Note ventilation</b><span>Livrée ind. C le 03/12</span></div><span class="chip k-done">${ic('check')}Livrée</span></div></div>`,
@@ -581,8 +673,8 @@ V.be=()=>{
    <div class="li"><div class="tx"><b>Q-07 · Hauteur sous plafond du couloir R+2 ?</b><span>Du BE · 01/12</span></div><span class="chip k-late">À nous · 3 j</span></div>
    <div class="li"><div class="tx"><b>Q-06 · Prise d'air neuf en façade nord ?</b><span>Du BE · 22/11</span></div><span class="chip k-done">Répondue</span></div>
    <div class="li"><div class="tx"><b>Q-05 · Débits de fuite des volets ?</b><span>De nous · 03/12</span></div><span class="chip k-doing">Au BE · 1 j</span></div></div>`}[t];
- return `<div class="wrap"><div class="ph"><div><h1>BE Fluides Exemple</h1><div class="meta row" style="gap:6px">Lot 07 · accès limité ${q('Voit : pièces techniques du lot 07, ses commandes, ses documents, les remarques renvoyées. Ne voit pas : CCAP, DPGF et prix, autres lots, échanges avec le MOE. Le BE n\'envoie jamais au MOE directement.')}</div></div><button class="btn pri" type="button">${ic('plus')}Nouvelle commande</button></div>
- <div class="seg" role="group" aria-label="Vue" style="margin-bottom:14px">${[['todo','À traiter',3],['cmd','Commandes',2],['q','Questions',3]].map(([k,l,n])=>`<button type="button" data-be="${k}" aria-pressed="${t===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div>${body}</div>`;
+ return `<div class="wrap"><div class="ph"><div><h1>BE Fluides Exemple</h1><div class="meta row" style="gap:6px">${pb('be')}Lot 07 · accès limité ${q('Voit : pièces techniques du lot 07, ses commandes, ses documents, les remarques renvoyées. Ne voit pas : CCAP, DPGF et prix, autres lots, échanges avec le MOE. Le BE n\'envoie jamais au MOE directement.')}</div></div><button class="btn pri" type="button">${ic('plus')}Nouvelle commande</button></div>
+ <div class="seg" role="group" aria-label="Vue" style="margin-bottom:14px">${[['todo','En cours',4],['cmd','Commandes',2],['q','Questions',3]].map(([k,l,n])=>`<button type="button" data-be="${k}" aria-pressed="${t===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div>${body}</div>`;
 };
 
 V.pilotage=()=>{
@@ -644,9 +736,9 @@ V.nouveau=()=>{
 /* ---------- shell ---------- */
 const root=document.documentElement, view=document.getElementById('view');
 const FULL=['remarques','calculs','assistant'];
-document.getElementById('nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}${n[3]?`<span class="n num">${n[3]}</span>`:''}</a>`).join('');
+document.getElementById('nav').innerHTML=NAV.map(n=>n[0]==='h'?`<div class="ng">${n[1]}</div>`:`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}${n[3]?`<span class="n num">${n[3]}</span>`:''}</a>`).join('');
 document.getElementById('navLow').innerHTML=LOW.map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}</a>`).join('');
-document.getElementById('tabbar').innerHTML=[['aujourdhui',"Aujourd'hui",'today'],['documents','Documents','docs'],['remarques','Remarques','msg'],['assistant','Assistant','ask']].map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}</a>`).join('')+`<button type="button" data-act="menu">${ic('menu')}Menu</button>`;
+document.getElementById('tabbar').innerHTML=[['aujourdhui',"Aujourd'hui",'today'],['documents','Livrables','docs'],['remarques','Commentaires','msg'],['be','BE','be']].map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}</a>`).join('')+`<button type="button" data-act="menu">${ic('menu')}Menu</button>`;
 document.getElementById('bugBtn').innerHTML=ic('bug')+'Un problème ?';
 const mb=document.getElementById('menuBtn');mb.innerHTML=ic('menu');
 const tip=document.getElementById('tip');
@@ -670,6 +762,7 @@ document.addEventListener('submit',e=>{if(e.target.matches('[data-ask]')){e.prev
 document.addEventListener('click',e=>{
  const el=e.target.closest('button,a,tr.go');if(!el){hideTip();return}
  const d=el.dataset;
+ if(d.hf)S.home=d.hf;
  if(el.classList.contains('q')){e.preventDefault();if(tip.classList.contains('on')&&tip.textContent===d.tip)hideTip();else showTip(el);return}
  hideTip();
  if(d.act==='menu'){document.getElementById('side').classList.toggle('open');return}
@@ -686,7 +779,9 @@ document.addEventListener('click',e=>{
  if(d.calc){S.calc=d.calc;S.ci=0;S.src=0;S.page=null;draw();return}
  if(d.ci){S.ci=+d.ci;S.src=0;S.page=null;draw();return}
  if(d.home){S.home=d.home;draw();return}
- if(el.tagName==='TR'){if(d.go)location.hash=d.go;return}
+ if(d.appr){S.appr=true;draw();toast('Approuvée. Reste le dépôt sur la GED.');return}
+ if(d.send){S.sent=true;draw();toast('6 commentaires envoyés au BE. Indice C attendu.');return}
+ if(el.tagName==='TR'){if(d.liv)S.liv=+d.liv;if(d.go)location.hash=d.go;return}
  if(d.imp){S.imp=+d.imp;draw();return}
  if(d.map){S.map=d.map==='1';draw();return}
  if(d.be){S.be=d.be;draw();return}
