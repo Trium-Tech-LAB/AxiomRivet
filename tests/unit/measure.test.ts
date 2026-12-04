@@ -13,7 +13,7 @@ import {
   sampleFrame,
 } from "../../evals/lib/measure.ts";
 import { assertLocalStack } from "../../evals/lib/owner-session.ts";
-import { formatReport, main } from "../../evals/measure.ts";
+import { formatCompare, formatReport, main } from "../../evals/measure.ts";
 
 describe("quantile", () => {
   it("takes the sorted value at index ceil(q * n) - 1", () => {
@@ -181,11 +181,65 @@ describe("arguments and refusals", () => {
       [id, "--repeat", "2", "--sample", "3"],
       [id, "--max-calls", "5"],
       [id, "--repeat", "2", "--rows", "current"],
+      [id, "--search-compare", "--rows", "current"],
+      [id, "--search-compare", "--repeat", "2"],
+      [id, "--search-compare", "--ocr-gate"],
       [id, "--unknown"],
     ]) {
       const { code, err } = await run(argv);
       expect({ argv, code }).toEqual({ argv, code: 2 });
       expect(err).toHaveLength(1);
     }
+  });
+});
+
+describe("formatCompare", () => {
+  const cells = { a: 30, b: 1, c: 8, d: 2 };
+  const figures = {
+    inScope: 41,
+    excludedNoPage: 0,
+    excludedUnpairedDocument: 1,
+    paired: { k: 3, n: 3 },
+    config: "rrf_k 60, depth 8+8, cap 8, exact true, embedding test-hash-64",
+    points: 120,
+    fragments: 120,
+    cells,
+    withoutTop: { a: 20, b: 1, c: 5, d: 2 },
+    long: cells,
+    short: { a: 0, b: 0, c: 0, d: 0 },
+    firstRank: { better: 4, equal: 25, worse: 1 },
+    decision: "passes" as const,
+    p: 10 / 512,
+    overlap: {
+      comments: 50,
+      identical: 20,
+      meanShared: 6.5,
+      withCandidateFullText: 48,
+      withCandidateHybrid: 50,
+    },
+    drawingContext: { stored: 10, eligible: 12 },
+    repeatIdentical: 50,
+    truncated: { queries: 0, passages: 3 },
+  };
+
+  it("prints both arms with numerators, denominators and intervals, and the paired cells", () => {
+    const lines = formatCompare(figures);
+    const dash = String.fromCodePoint(0x2013);
+    expect(lines).toContain(
+      `candidates_containing_pinned_page: full_text 31/41 75.6 % [60.7${dash}86.2] | hybrid 38/41 92.7 % [80.6${dash}97.5]`,
+    );
+    expect(lines).toContain(
+      "paired: both 30, full_text_only 1, hybrid_only 8, neither 2 | exact one-sided p 0.0195",
+    );
+    expect(lines).toContain("decision: hybrid passes");
+    expect(lines.at(-1)).toBe("calls: none made (search only)");
+  });
+
+  it("says undefined when no comment is in scope", () => {
+    const lines = formatCompare({ ...figures, inScope: 0, decision: "undefined", p: null });
+    expect(lines.some((l) => l.startsWith("candidates_containing_pinned_page: undefined ("))).toBe(
+      true,
+    );
+    expect(lines).toContain("decision: undefined (no in-scope comment)");
   });
 });

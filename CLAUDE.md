@@ -159,10 +159,15 @@ pnpm engine:test  # cargo test of the rule engine; `pnpm test` runs it first
 pnpm lean:build   # lake build of lean/ (for development; the checker compiles its own copy)
 pnpm audit:verify # recomputes the audit chain and checks it against the anchors; exits 1 if broken
 pnpm audit:anchor # appends the verified head of the chain to the anchor file outside the database
+pnpm search:setup   # pinned Qdrant binary and embedding model, checked against src/lib/search/pins.json
+pnpm search:qdrant  # runs Qdrant on 127.0.0.1:6333 in the foreground (step 28)
+pnpm search:reindex # rebuilds the derived vector index from Postgres
+pnpm search:status  # pinned and running versions, model digest, points against fragments
 ```
 
 `pnpm test` and `pnpm e2e` need a built engine and Lean on PATH (elan, toolchain pinned in
-`lean/lean-toolchain`). On a branch without its own native stack, export `SUPABASE_STACK` with
+`lean/lean-toolchain`). `pnpm test` also needs Qdrant running (`pnpm search:qdrant`, after
+`pnpm search:setup`): its vector-search tests fail, never skip, without it. On a branch without its own native stack, export `SUPABASE_STACK` with
 the id of the running stack (`supabase stack list`).
 
 ## Definition of done

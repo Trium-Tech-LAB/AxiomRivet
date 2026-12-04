@@ -1,9 +1,10 @@
-# Measurement v2 — checked rules, roles and audit (steps 20 to 27)
+# Measurement v2 — checked rules, roles and audit (steps 20 to 28)
 
 v2 is one end-to-end case on fabricated documents ([PLAN-v2.md](PLAN-v2.md)). This document says
 what that case demonstrates, how, and what it does not measure. Every figure below was produced by
-a command run on 2026-12-03 on the maintainer's machine (macOS, arm64); none comes from a real
-document.
+a command run on the maintainer's machine (macOS, arm64), on 2026-12-03 for steps 20 to 27, on
+2026-12-04 for step 28; only the step 28 search comparison ran on real documents, and it prints
+counts only.
 
 ## What is demonstrated on fabricated data
 
@@ -112,6 +113,96 @@ Criteria 5 (no update of audit rows) and 7 (a rewrite detected by `pnpm audit:ve
 both hold for the service role, which cannot bypass triggers. The maintainer chose the strict
 reading: no role updates an audit row; a rewrite needs the database owner to disable the
 trigger, and the chain detects it.
+
+## Step 28 — hybrid search with Qdrant
+
+Built: a derived Qdrant index (pinned 1.20.3, native binary, bound to 127.0.0.1, telemetry off),
+fed by `Xenova/multilingual-e5-small` run on this machine and pinned by revision and file digests
+(`src/lib/search/pins.json`); reciprocal rank fusion (k 60) of 8 full-text and 8 vector hits under
+the unchanged cap of 8; every vector hit read back from Postgres under row-level security; a
+fallback to full text, reported on the review screen, when Qdrant is down, the model is missing,
+or the index misses fragments of the project; `pnpm search:reindex` rebuilds the index from
+Postgres. `SEARCH_MODE` selects the search; the default stays `full_text` (measure below).
+
+### Method (expert review)
+
+The `expert` subagent designed the comparison before any run (`pnpm measure <project>
+--search-compare`, described in `evals/README.md`):
+
+- Metric: in-scope comments with a candidate on the pinned page, both arms on the same comments,
+  every in-scope comment (the census, 201 on the contract project at step 10; the 39 of the
+  sample could never show a significant gain: 4 misses at most to recover, p = 0.0625).
+- Paired cells b (full text only) and c (hybrid only), exact one-sided McNemar test; hybrid
+  passes a project at p <= 0.025 and only if c > b once the annotated document with the most
+  hybrid-only hits is set aside (a third of the remarks come from one document). "Beyond its
+  interval" is read as the paired difference excluding 0; the literal reading, hybrid above the
+  baseline's Wilson bound, ignores the pairing and is not a valid test.
+- Hybrid becomes the default only if at least one project passes and no project has b > c. The
+  drawings project has no pairable specification: its proxy is undefined and it contributes no
+  evidence; overlap figures are printed for it, labelled as not evidence of quality.
+- Frozen before the first real run: RRF k, depths, prefixes, model digest. No tuning on the real
+  corpus.
+- Bias stated in advance: the query holds the pinned text, which comes from the target page, so
+  lexical search plays at home; a null result means no gain on this proxy.
+- The query is now the assessment's own (stored drawing words included), so the full-text arm
+  can differ from the 171 / 201 of step 10; it is its own baseline within the run.
+
+### Adversarial review (expert) and how each point was handled
+
+No leak was found through the vector path: Qdrant only proposes ids, every one is read back from
+Postgres as the caller, filtered on the project, under row-level security; text and sections come
+from Postgres; invariants 2 and 7 are unchanged; full-text mode returns exactly what it did.
+
+| # | Finding | Handling |
+|---|---|---|
+| 1 | High: equal scores come back in storage order, so a rebuild changed the order of hits (27 of 30 replays) | Fixed: the fetch widens until the tie at the limit is complete, and equal scores are ordered by id (a later automated review showed a fixed fourfold fetch could still cut a tie of more than 32); tests add duplicated clauses, a rebuild in reverse order and a tie of 100 |
+| 2 | Medium: an answer of another shape (an integer id, a missing field) would stop an assessment run | Fixed: every Qdrant answer is validated (uuid ids, bounded length) and an unexpected one is a fallback; tested with three malformed answers. Likewise, a model runtime that fails to load or to embed is a fallback (automated review) |
+| 3 | High for a shared server: the non-loopback address accepted with an API key contradicts "bound to localhost"; loopback without key is readable by any local account; storage mode 755 | Fixed: loopback only; `QDRANT_API_KEY` passed to Qdrant and sent by the server, documented for a shared machine; storage created 0700. Open: whether a shared deployment needs Qdrant on another host is a maintainer decision |
+| 4 | Medium: the first recording of pins could fall back to trust without a published digest; only the current platform was recorded; the model revision was not cross-checked; an outdated binary counted as installed; the whole archive was unpacked | Fixed: recording is refused without GitHub's digest; all three platforms are recorded; model files are checked against the Hub's git and LFS object ids; the binary's reported version is checked; only the `qdrant` member is unpacked; `onnxruntime-node` and `protobufjs` scripts are listed as ignored. Remaining: the Hub's statement comes from the same publisher as the file, so it guards against corruption, not against a compromised publisher |
+| 5 | Medium: no test of two projects of the same user, of mixed hits, that the vector arm answers at all; one shared test collection | Fixed: all three cases tested; each test run uses a collection of its own, dropped at the end |
+| 6 | Low: a hung Qdrant costs up to 30 s per comment | Fixed: after a first fallback the rest of the run searches full text and counts every comment as a fallback |
+| 6 | Low: the index schema is not in the collection name | Fixed: `fragment_v1_...` |
+| 6 | Low: McNemar overflows beyond 1023 pairs | Fixed and tested |
+| 6 | Low: import waits for embedding; a duplicate re-import does not re-index; the only repair is a global rebuild; the fallback is not stored with the assessment; orphan points could hide missing ones | Dismissed for this step: fragments are never deleted, the notice and `pnpm search:status` show the state, and storing the search mode on the assessment would change the schema for an option that is off by default |
+
+### Result (maintainer's machine, 2026-12-04, 0 model call)
+
+Pins recorded by `pnpm search:setup --record` (Qdrant archives checked against GitHub's
+published digests, model files against the Hub's object ids): Qdrant 1.20.3 running,
+`Xenova/multilingual-e5-small` revision `761b726d`, model digest `sha256:32ac7c50c434...`,
+dimension 384. The index was rebuilt from Postgres (25 703 fragments, 1 817 s) before the runs;
+both projects are the latest import of each set, as in MEASUREMENT-v1. `pnpm check`,
+`pnpm test` (691 tests, cargo 39) and `pnpm e2e` (13) pass with no skipped test.
+
+| Figure | Contract set | Drawings set |
+|---|---|---|
+| In scope / excluded | 201 / 1 unpaired | 0 / 69 unpaired (0 of 17 annotated documents paired) |
+| Candidates containing the pinned page, full text | 174 / 201 (86.6 %, [81.2–90.6]) | undefined |
+| Same, hybrid | 171 / 201 (85.1 %, [79.5–89.3]) | undefined |
+| Paired: both / full text only / hybrid only / neither | 167 / 7 / 4 / 23 | 0 / 0 / 0 / 0 |
+| Exact one-sided McNemar p | 0.887 | undefined |
+| Without the top document: full text only / hybrid only | 4 / 1 | – |
+| First pinned rank among both: hybrid better / equal / worse | 44 / 75 / 48 | – |
+| Overlap (not evidence of quality): identical lists, mean shared of 8 | 0 / 202, 4.88 | 0 / 69, 4.07 |
+| Hybrid repeated gives the same list | 202 / 202 | 69 / 69 |
+| Drawing words stored (used in the query) | 40 / 202 | 40 / 69 |
+| Fragments longer than the model's 512 tokens (truncated) | 331 / 948 | 331 / 948 (same specifications) |
+
+**Decision: hybrid does not pass, so it stays an option, off** (`SEARCH_MODE=full_text` by
+default). It loses 7 comments and gains 4 on the contract set; the drawings set contributes no
+evidence. The full-text figure, 174 / 201, differs from the 171 / 201 of step 10 because the query
+now holds the stored drawing words, as the assessment's does; the 40 stored readings of each set
+are those of the 40-comment sample of step 16.
+
+What this does not show: that vectors are useless. The proxy favours lexical search (the query
+holds text of the target page), and a third of the fragments are longer than the model reads,
+so their vectors describe only their beginning. Splitting fragments for the index, or another
+model, would be a new configuration to tune on the fictional set first, then measured once on the
+real corpus; neither is part of step 28.
+
+Costs observed: a full rebuild embeds every fragment on the CPU, about 70 ms each (30 minutes
+here, mostly duplicate imports of the two sets); fragments created by `pnpm test` are not indexed,
+so `pnpm search:status` shows more fragments than points.
 
 ## What is not measured on real documents
 

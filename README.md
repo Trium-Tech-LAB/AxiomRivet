@@ -59,6 +59,33 @@ revision ([docs/PLAN-v2.md](docs/PLAN-v2.md), steps 20 to 27):
 
 What this demonstrates and what it does not: [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
 
+### Hybrid search with Qdrant (optional)
+
+Candidates are found by Postgres full-text search. Step 28 adds an optional second index: Qdrant,
+fed with vectors computed on this machine by a pinned multilingual model
+(`Xenova/multilingual-e5-small`, run by ONNX Runtime on the CPU; no fragment text leaves the
+machine). With `SEARCH_MODE=hybrid`, full-text and vector hits are merged by reciprocal rank
+fusion under the same cap of 8 candidates. Qdrant is never a security boundary: it returns
+fragment ids only, and each one is read back from Postgres under row-level security. The index is
+derived and can be dropped at any time; while it is down or misses fragments of a project, the
+search falls back to full text and the review screen says so.
+
+```bash
+pnpm search:setup     # Qdrant release and model files, checked against src/lib/search/pins.json
+pnpm search:qdrant    # runs Qdrant in the foreground on 127.0.0.1:6333, telemetry off
+pnpm search:reindex   # rebuilds the index from every fragment in Postgres
+pnpm search:status    # pinned and running versions, model digest, points against fragments
+```
+
+`pnpm search:setup` downloads from GitHub (Qdrant) and Hugging Face (model); afterwards nothing is
+downloaded at run time. Qdrant must listen on a loopback address of the machine that runs the
+server (`QDRANT_URL`, default `http://127.0.0.1:6333`); any other address is refused. On a machine
+shared by several accounts, set `QDRANT_API_KEY` for both `pnpm search:qdrant` and the server: any
+local account can otherwise read the vectors of every project. Its storage, `.local/qdrant/`, is
+readable by the running account only. `pnpm test` needs Qdrant running (`pnpm search:qdrant`).
+Hybrid is off by default: on the real contract set it found the pinned page for 171 of 201 remarks against 174
+for full text ([docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)).
+
 ### LLM provider
 
 The assessment makes one bounded call per comment to Claude, through `src/lib/llm.ts`. Put the

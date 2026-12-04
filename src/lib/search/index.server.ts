@@ -1,0 +1,119 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import { type Embedder, localEmbedder } from "./embedder.server";
+import { type Point, Qdrant } from "./qdrant.server";
+
+type Client = SupabaseClient<Database>;
+
+/** What the index needs, injectable so that tests run without the model. */
+export interface IndexDeps {
+  qdrant?: Qdrant;
+  embedder?: () => Promise<Embedder>;
+}
+
+export const resolveDeps = (deps: IndexDeps = {}) => ({
+  qdrant: deps.qdrant ?? new Qdrant(),
+  embedder: deps.embedder ?? localEmbedder,
+});
+
+/**
+ * What a point is made of: raise it when the passage text, its prefix or the pooling change, so
+ * that an index built the old way is never queried the new way.
+ */
+const INDEX_SCHEMA = "v1";
+
+/** One collection per index schema, model and pinned files. */
+export function collectionFor(embedder: Pick<Embedder, "id">): string {
+  return `fragment_${INDEX_SCHEMA}_${embedder.id.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+}
+
+const BATCH = 32;
+/** Rows per request, the API's max_rows. */
+const PAGE = 1000;
+
+type FragmentRow = { id: string; project_id: string; text: string };
+
+async function upsertFragments(
+  qdrant: Qdrant,
+  embedder: Embedder,
+  collection: string,
+  fragments: FragmentRow[],
+): Promise<void> {
+  for (let i = 0; i < fragments.length; i += BATCH) {
+    const batch = fragments.slice(i, i + BATCH);
+    const vectors = await embedder.embed(
+      batch.map((f) => f.text),
+      "passage",
+    );
+    const points: Point[] = batch.map((f, j) => ({
+      id: f.id,
+      vector: vectors[j] ?? [],
+      payload: { project_id: f.project_id },
+    }));
+    await qdrant.upsert(collection, points);
+  }
+}
+
+async function ensureCollection(qdrant: Qdrant, embedder: Embedder): Promise<string> {
+  const collection = collectionFor(embedder);
+  if (!(await qdrant.exists(collection))) await qdrant.create(collection, embedder.dimension);
+  return collection;
+}
+
+/**
+ * Adds the fragments of one imported specification to the index, read as the importing user. An
+ * upsert by fragment id: indexing twice changes nothing.
+ */
+export async function indexDocument(
+  supabase: Client,
+  documentId: string,
+  deps: IndexDeps = {},
+): Promise<number> {
+  const { qdrant, embedder: load } = resolveDeps(deps);
+  const embedder = await load();
+  const collection = await ensureCollection(qdrant, embedder);
+  let total = 0;
+  // Paged: the API returns at most max_rows (1000) rows per request.
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabase
+      .from("fragment")
+      .select("id, project_id, text")
+      .eq("document_id", documentId)
+      .order("ordinal")
+      .range(from, from + PAGE - 1);
+    if (page.error) throw new Error(page.error.message);
+    await upsertFragments(qdrant, embedder, collection, page.data);
+    total += page.data.length;
+    if (page.data.length < PAGE) break;
+  }
+  return total;
+}
+
+/**
+ * Drops the index of the current model and builds it again from every fragment in Postgres. Run
+ * with the server's own client (`pnpm search:reindex`): the index holds every project, and every
+ * hit is read back under the user's row-level security before use.
+ */
+export async function rebuildIndex(
+  db: Client,
+  deps: IndexDeps = {},
+): Promise<{ collection: string; fragments: number }> {
+  const { qdrant, embedder: load } = resolveDeps(deps);
+  const embedder = await load();
+  const collection = collectionFor(embedder);
+  if (await qdrant.exists(collection)) await qdrant.drop(collection);
+  await qdrant.create(collection, embedder.dimension);
+  let total = 0;
+  for (let from = 0; ; from += PAGE) {
+    const page = await db
+      .from("fragment")
+      .select("id, project_id, text")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (page.error) throw new Error(page.error.message);
+    await upsertFragments(qdrant, embedder, collection, page.data);
+    total += page.data.length;
+    if (page.data.length < PAGE) break;
+  }
+  return { collection, fragments: total };
+}

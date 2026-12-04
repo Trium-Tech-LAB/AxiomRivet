@@ -1,0 +1,31 @@
+{
+  "qdrant": {
+    "version": "1.20.3",
+    "release": "https://github.com/qdrant/qdrant/releases/download/v1.20.3/",
+    "assets": {
+      "darwin-arm64": {
+        "file": "qdrant-aarch64-apple-darwin.tar.gz",
+        "sha256": "aa68b0cfeb32a042b12af06de72f30c550e3407c851156693b0edd64b9db9729"
+      },
+      "darwin-x64": {
+        "file": "qdrant-x86_64-apple-darwin.tar.gz",
+        "sha256": "e8d1f84d8791e5e08b5920a1a968924dda3add6d3391ed84b22e905197faad73"
+      },
+      "linux-x64": {
+        "file": "qdrant-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "9d81bf527fdb7e4c95b18f30f96237d70d5625719ec4d6511f1a45019a1bcea9"
+      }
+    }
+  },
+  "model": {
+    "id": "Xenova/multilingual-e5-small",
+    "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+    "dimension": 384,
+    "files": {
+      "config.json": "cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1",
+      "tokenizer.json": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+      "tokenizer_config.json": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b",
+      "onnx/model.onnx": "4aa845c27760e06e9a686b9d8b5d440eae4b6612cd09e5b522b716d3941f77ff"
+    }
+  }
+}
