@@ -28,8 +28,20 @@ const DASH = String.fromCharCode(0x2014);
 
 type Key = Parameters<typeof translate>[1];
 type Vars = Record<string, string | number>;
+type Credentials = { email: string; password: string };
 
-async function signUp(page: Page, locale: Locale) {
+// Against a deployed server (E2E_BASE_URL, see playwright.config.ts), which refuses sign-up: three
+// accounts created by `axr user-add`, as a JSON array of { email, password } in E2E_ACCOUNTS.
+const remote = process.env.E2E_BASE_URL !== undefined;
+const existing: Credentials[] | undefined = process.env.E2E_ACCOUNTS
+  ? JSON.parse(process.env.E2E_ACCOUNTS)
+  : undefined;
+if (remote && existing?.length !== 3) {
+  throw new Error("E2E_BASE_URL needs E2E_ACCOUNTS: a JSON array of three { email, password }");
+}
+
+/** Signs in with the given account, or signs up with a fresh e-mail. */
+async function signIn(page: Page, locale: Locale, credentials?: Credentials) {
   const t = (key: Key) => translate(locale, key);
   await page.context().clearCookies();
   await page.goto("/login");
@@ -38,19 +50,21 @@ async function signUp(page: Page, locale: Locale) {
   await expect(language).toBeEnabled();
   await language.selectOption(locale);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
-  const email = `e2e-${randomUUID()}@example.test`;
+  const email = credentials?.email ?? `e2e-${randomUUID()}@example.test`;
   await page.getByLabel(t("auth.email")).fill(email);
-  await page.getByLabel(t("auth.password")).fill(`pw-${randomUUID()}`);
-  await page.getByRole("button", { name: t("auth.signUp") }).click();
+  await page.getByLabel(t("auth.password")).fill(credentials?.password ?? `pw-${randomUUID()}`);
+  await page
+    .getByRole("button", { name: t(credentials ? "auth.signIn" : "auth.signUp"), exact: true })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
   return email;
 }
 
-/** An account in its own browser context, signed up with a fresh e-mail. */
-async function account(browser: Browser, baseURL: string, locale: Locale) {
-  const context = await browser.newContext({ baseURL });
+/** An account in its own browser context. */
+async function account(browser: Browser, baseURL: string, locale: Locale, index: number) {
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: remote });
   const page = await context.newPage();
-  const email = await signUp(page, locale);
+  const email = await signIn(page, locale, existing?.[index]);
   return { context, page, email };
 }
 
@@ -70,9 +84,9 @@ for (const locale of ["en", "fr"] as const) {
       const baseURL = String(testInfo.project.use.baseURL);
 
       // Three accounts: A owns the project, B checks, C approves. B and C sign up first.
-      const a = await account(browser, baseURL, locale);
-      const b = await account(browser, baseURL, locale);
-      const c = await account(browser, baseURL, locale);
+      const a = await account(browser, baseURL, locale, 0);
+      const b = await account(browser, baseURL, locale, 1);
+      const c = await account(browser, baseURL, locale, 2);
       try {
         const page = a.page;
 
@@ -337,7 +351,9 @@ for (const locale of ["en", "fr"] as const) {
           `${t("workflow.revision")} B: ${t("workflow.stages.approved")}`,
         );
 
-        // 10. The audit chain verifies.
+        // 10. The audit chain verifies. Locally only: `pnpm audit:verify` reads the local database;
+        // a deployed server's chain is checked after the run with `pnpm audit:pull` (docs/DEPLOY.md).
+        if (remote) return;
         const stdout = execFileSync("pnpm", ["-s", "audit:verify"], {
           env: { ...process.env },
           encoding: "utf8",
