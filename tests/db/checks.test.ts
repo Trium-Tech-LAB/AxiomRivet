@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { resultView } from "@/lib/checks/rules";
 import { evaluateSnapshot, runCheck } from "@/lib/checks/run.server";
 import { ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
 import { type Db, newUser, serviceClient } from "./helpers";
@@ -286,6 +287,93 @@ describe("checks: validated values, results, assurance", () => {
         .single(),
     );
     expect(result).toEqual({ state: "not_applicable", assurance: null });
+  });
+
+  it("keeps a result of rule version 1 readable as it was after a run under version 2", async () => {
+    const { checkId } = await ductCheck(db, projectId, requirementId);
+    const digest = (
+      ok(await db.rpc("prepare_check_run", { p_check_id: checkId })) as { digest: string }
+    ).digest;
+    const v1Output = {
+      rule: "duct_air_velocity_max",
+      rule_version: 1,
+      state: "satisfied",
+      reason: null,
+      value: { num: "25", den: "9", decimal: "2.778", unit: "m/s" },
+      bound: { num: "3", den: "1", decimal: "3.000", unit: "m/s" },
+      interval: null,
+      pi_bound: null,
+      certificate: { comparator: "le", lhs: "25", rhs: "27" },
+    };
+    ok(
+      await serviceClient().rpc("record_check_result", {
+        p_actor_id: userId,
+        p_check_id: checkId,
+        p_snapshot_digest: digest,
+        p_state: "satisfied",
+        p_reason: null as never,
+        p_assurance: "calculation",
+        p_rule_version: 1,
+        p_value_num: "25",
+        p_value_den: "9",
+        p_value_decimal: "2.778",
+        p_unit: "m/s",
+        p_certificate: v1Output.certificate,
+        p_engine_output: v1Output,
+        p_proof: null as never,
+      }),
+    );
+    await runCheck(db, serviceClient(), userId, checkId);
+    const rows = ok(await db.from("check_result").select("*").eq("check_id", checkId).order("seq"));
+    expect(rows.map((r) => [r.state, r.rule_version, r.value_num, r.value_den])).toEqual([
+      ["satisfied", 1, "25", "9"],
+      ["satisfied", 2, "25", "9"],
+    ]);
+    const [first, second] = rows;
+    if (!first || !second) throw new Error("two results expected");
+    expect(first.engine_output).toEqual(v1Output);
+    expect(first.certificate).toEqual(second.certificate);
+    const shown = resultView(first);
+    expect([shown.ruleVersion, shown.state, shown.effectiveBound]).toEqual([1, "satisfied", null]);
+    expect(shown.tolerance).toEqual({ value: "0", unit: "m/s" });
+  });
+
+  it("binds a minimum air velocity to the duct rule, never to the pipe rule (step 31)", async () => {
+    const { db: own, userId: ownId } = await newUser();
+    const s = await projectWithAirVelocity(own);
+    ok(
+      await own.rpc("decide_requirement", {
+        p_revises_id: s.validatedVersionId,
+        p_status: "validated",
+        p_text: s.air.text as string,
+        p_passage: s.air.passage as string,
+        p_quantity_kind: "velocity",
+        p_comparator: "ge",
+        p_threshold: "1",
+        p_unit: "m/s",
+      }),
+    );
+    const deliverableId = ok(
+      await own.rpc("create_deliverable", { p_project_id: s.projectId, p_title: "Air note" }),
+    );
+    const pipe = await own.rpc("create_check", {
+      p_deliverable_id: deliverableId,
+      p_requirement_id: s.requirementId,
+      p_rule: "pipe_water_velocity_max",
+      p_object_label: "Pipe P1",
+    });
+    expect(pipe.error?.code).toBe(CHECK_VIOLATION);
+    const { checkId } = await ductCheck(own, s.projectId, s.requirementId);
+    await runCheck(own, serviceClient(), ownId, checkId);
+    const result = ok(
+      await own.from("current_check_result").select("*").eq("check_id", checkId).single(),
+    );
+    // 2 000 m3/h in 0,20 m2 against at least 1 m/s.
+    expect([result.state, result.assurance, result.rule_version]).toEqual([
+      "satisfied",
+      "formal_proof",
+      2,
+    ]);
   });
 
   it("isolates checks between users", async () => {

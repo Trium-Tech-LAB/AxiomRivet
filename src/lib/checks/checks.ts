@@ -1,11 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { THRESHOLD_PATTERN } from "../requirements/values";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
-import { RULE_INPUTS, RULES } from "./rules";
+import { RULE_INPUTS, RULES, resultView } from "./rules";
 import { runCheck } from "./run.server";
-
-const DECIMAL = /^[0-9]{1,12}([.,][0-9]{1,12})?$/;
 
 /** Maps a database refusal to a code the screen translates. */
 function refusal(code: string | undefined) {
@@ -61,6 +60,7 @@ export const listChecks = createServerFn({ method: "GET" })
         quantityKind: d.quantity_kind,
         comparator: d.comparator,
         threshold: d.threshold,
+        tolerance: d.tolerance,
         unit: d.unit,
       };
     };
@@ -92,35 +92,7 @@ export const listChecks = createServerFn({ method: "GET" })
                   page: i.page,
                   note: i.note,
                 })),
-              result: result
-                ? {
-                    state: result.state as
-                      | "satisfied"
-                      | "violated"
-                      | "not_verifiable"
-                      | "not_checked"
-                      | "not_applicable",
-                    reason: result.reason,
-                    assurance: result.assurance,
-                    valueNum: result.value_num,
-                    valueDen: result.value_den,
-                    valueDecimal: result.value_decimal,
-                    unit: result.unit,
-                    ruleVersion: result.rule_version,
-                    certificate: result.certificate as {
-                      comparator: string;
-                      lhs: string;
-                      rhs: string;
-                    } | null,
-                    proof: result.proof as {
-                      status: string;
-                      reason: string | null;
-                      toolchain: string | null;
-                    } | null,
-                    snapshotDigest: result.snapshot_digest,
-                    createdAt: result.created_at as string,
-                  }
-                : null,
+              result: result ? resultView(result) : null,
             };
           }),
       })),
@@ -176,7 +148,7 @@ export const enterInput = createServerFn({ method: "POST" })
     z.object({
       checkId: z.uuid(),
       name: z.string().min(1).max(40),
-      value: z.string().trim().regex(DECIMAL),
+      value: z.string().trim().regex(THRESHOLD_PATTERN),
       unit: z.string().trim().min(1).max(20),
       source: z.enum(["passage", "manual"]),
       fragmentId: z.uuid().optional(),

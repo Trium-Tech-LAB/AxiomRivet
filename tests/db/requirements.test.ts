@@ -5,6 +5,7 @@ import { SimulatedModel } from "@/lib/llm";
 import { proposeRequirements } from "@/lib/requirements/propose.server";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { CCTP_QUANTIFIED_DOCX, EXPECTED_QUANTIFIED } from "../fixtures/requirements";
+import { projectWithAirVelocity } from "./checks-setup";
 import { type Db, newUser, serviceClient } from "./helpers";
 
 const NOT_VALIDATED = "AR001";
@@ -293,5 +294,89 @@ describe("a check references only a validated requirement", () => {
     });
     // Since step 24 a missing role is refused with 42501, whether the row exists or not.
     expect(decided.error?.code).toBe("42501");
+  });
+});
+
+describe("tolerance, sound level and digit grouping (step 31)", () => {
+  it("stores the tolerance on the validated version: zero by default, never on a model proposal", async () => {
+    const { db } = await newUser();
+    const s = await projectWithAirVelocity(db);
+    expect(s.air.origin).toBe("llm");
+    expect(s.air.tolerance).toBeNull();
+    const versionOf = async (id: string) =>
+      (await db.from("requirement_version").select("*").eq("id", id).single()).data;
+    const first = await versionOf(s.validatedVersionId);
+    expect([first?.version, first?.tolerance]).toEqual([1, "0"]);
+
+    const decide = (revisesId: string, tolerance?: string) =>
+      db.rpc("decide_requirement", {
+        p_revises_id: revisesId,
+        p_status: "validated",
+        p_text: s.air.text as string,
+        p_passage: s.air.passage as string,
+        p_quantity_kind: "velocity",
+        p_comparator: "le",
+        p_threshold: "3",
+        p_unit: "m/s",
+        ...(tolerance !== undefined && { p_tolerance: tolerance }),
+      });
+    // The same decision with a zero tolerance, stated or not, inserts nothing.
+    expect((await decide(s.validatedVersionId)).data).toBe(s.validatedVersionId);
+    expect((await decide(s.validatedVersionId, "0")).data).toBe(s.validatedVersionId);
+    // A change of tolerance alone is a new version.
+    const second = await decide(s.validatedVersionId, "0,01");
+    expect(second.error).toBeNull();
+    const stored = await versionOf(second.data as string);
+    expect([stored?.version, stored?.tolerance, stored?.threshold]).toEqual([2, "0,01", "3"]);
+    const view = await db
+      .from("requirement_decision")
+      .select("tolerance")
+      .eq("requirement_id", s.requirementId)
+      .single();
+    expect(view.data?.tolerance).toBe("0,01");
+  });
+
+  it("refuses a tolerance without a threshold, a negative one and a malformed grouping", async () => {
+    const { db } = await newUser();
+    const s = await projectWithAirVelocity(db);
+    const decide = (args: Record<string, string>) =>
+      db.rpc("decide_requirement", {
+        p_revises_id: s.validatedVersionId,
+        p_status: "validated",
+        p_text: s.air.text as string,
+        p_passage: s.air.passage as string,
+        ...(args as { p_threshold?: string; p_tolerance?: string }),
+      });
+    const quantity = { p_quantity_kind: "velocity", p_comparator: "le", p_unit: "m/s" };
+    expect((await decide({ p_tolerance: "0,01" })).error?.code).toBe(CHECK_VIOLATION);
+    expect((await decide({ ...quantity, p_threshold: "3", p_tolerance: "-1" })).error?.code).toBe(
+      CHECK_VIOLATION,
+    );
+    expect((await decide({ ...quantity, p_threshold: "2 00" })).error?.code).toBe(CHECK_VIOLATION);
+    // Digits grouped by three, with a space, a no-break space or a narrow no-break space.
+    const grouped = await decide({ ...quantity, p_threshold: "3 000", p_tolerance: "1 000" });
+    expect(grouped.error).toBeNull();
+  });
+
+  it("validates a sound level in dB(A)", async () => {
+    const { db } = await newUser();
+    const s = await projectWithAirVelocity(db);
+    const validated = await db.rpc("decide_requirement", {
+      p_revises_id: s.validatedVersionId,
+      p_status: "validated",
+      p_text: s.air.text as string,
+      p_passage: s.air.passage as string,
+      p_quantity_kind: "sound_level",
+      p_comparator: "le",
+      p_threshold: "35",
+      p_unit: "dB(A)",
+    });
+    expect(validated.error).toBeNull();
+    const stored = await db
+      .from("requirement_version")
+      .select("quantity_kind, unit, tolerance")
+      .eq("id", validated.data as string)
+      .single();
+    expect(stored.data).toEqual({ quantity_kind: "sound_level", unit: "dB(A)", tolerance: "0" });
   });
 });
