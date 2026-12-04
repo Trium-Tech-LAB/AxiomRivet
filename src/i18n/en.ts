@@ -7,7 +7,6 @@ export const en = {
     tagline: "Response assistant for client review comments",
     motto: "Every requirement, its source.",
   },
-    motto: "Every requirement, its source.",
   language: {
     label: "Language",
   },
@@ -33,7 +32,6 @@ export const en = {
   nav: {
     main: "Project",
     projects: "Projects",
-    main: "Project",
     modelSettings: "Model settings",
     project: "Imports",
     withDesignOffice: "With the design office",
@@ -41,10 +39,6 @@ export const en = {
     groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
   },
   search: {
-    project: "Imports",
-    withDesignOffice: "With the design office",
-    withProjectManager: "With the project manager",
-    groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
     open: "Search",
     title: "Search",
     query: "Search the project's documents",

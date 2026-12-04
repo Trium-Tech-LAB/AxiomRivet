@@ -8,7 +8,6 @@ export const fr: Messages = {
     tagline: "Assistant de réponse aux remarques de visa",
     motto: "Chaque exigence, sa source.",
   },
-    motto: "Chaque exigence, sa source.",
   language: {
     label: "Langue",
   },
@@ -38,11 +37,6 @@ export const fr: Messages = {
     withProjectManager: "Chez le MOE",
     groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     projects: "Projets",
-    main: "Projet",
-    project: "Imports",
-    withDesignOffice: "Chez le BE",
-    withProjectManager: "Chez le MOE",
-    groups: { ours: "À faire chez nous", waiting: "En attente", tools: "Outils" },
     modelSettings: "Réglages du modèle",
   },
   search: {
