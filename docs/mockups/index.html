@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" data-app-theme="light" data-level="essentiel" data-text="normal">
+<html lang="fr" data-app-theme="light" data-text="normal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE  work tool for site people: plain words, one action per screen, calm and dense where it must be
-   IDEA   the drawing title block (cartouche) and the review stamp: ruled cells, index, date, status
-   PICTURE each screen's working thing drawn large: the ranked register, the remark and its cited reply, the check list
-   COLOUR white ground, blue-plan ink #1f4bb8, orange for late, teal for done; amber only for "indicatif"; never green on fire safety
-   TYPE   Geist (the app's own font) in four sizes, tabular figures in columns
-   LAYOUT sidebar + one working column on a laptop; bottom bar and stacked panels on a phone */
-:root{color-scheme:light;--bg:#ffffff;--side:#f3f5f8;--surf:#ffffff;--surf2:#f6f7f9;--ink:#17202c;--mut:#4b5565;--line:#dde2e8;--pri:#1f4bb8;--pri-hov:#173a91;--pri-ink:#ffffff;--pri-soft:#e9effc;--ok:#0d6e4c;--ok-soft:#e4f3ec;--late:#a8430a;--late-soft:#fdf0e4;--warn-ink:#6a4300;--warn-bg:#fff5d6;--warn-line:#e7c260;--fire-bg:#fff2ec;--fire-line:#efb59f;--fire-ink:#86290b;--gray:#5b6472;--gray-soft:#eef0f3;--shadow:0 1px 2px rgba(16,24,40,.06)}
-html[data-app-theme=dark]{color-scheme:dark;--bg:#11151b;--side:#0c1015;--surf:#171c23;--surf2:#1d232c;--ink:#e7ebf1;--mut:#a9b2c0;--line:#2b323c;--pri:#93b1ff;--pri-hov:#b3c8ff;--pri-ink:#0b1430;--pri-soft:#1c2945;--ok:#6fd5aa;--ok-soft:#12302a;--late:#f4a862;--late-soft:#3a2614;--warn-ink:#f5d78f;--warn-bg:#30270f;--warn-line:#6b5520;--fire-bg:#36190f;--fire-line:#7a3a24;--fire-ink:#ffbea6;--gray:#a9b2c0;--gray-soft:#232a34;--shadow:none}
+/* VOICE  quiet work tool, Nod-like: few words, one action per screen, the document always one click away
+   IDEA   the item on the left, the signed piece on the right, open at the cited page with the value marked
+   PICTURE the source viewer: a real-looking page, table or sheet with the passage or cell highlighted
+   COLOUR off-white ground, white surfaces, blue-plan accent #1f4bb8; orange for late; amber only for "indicatif"; never green on fire safety
+   TYPE   Geist in four sizes; tabular figures in columns
+   LAYOUT slim sidebar + one column; split item | viewer on wide screens; viewer as a full sheet on a phone */
+:root{color-scheme:light;--bg:#fafafa;--surf:#ffffff;--ink:#16181d;--mut:#5c6370;--line:#e6e7eb;--hov:#f1f2f4;--pri:#1f4bb8;--pri-h:#173a91;--pri-ink:#fff;--soft:#edf1fb;--ok:#0d6e4c;--ok-s:#e6f3ec;--late:#a8430a;--late-s:#fdf0e4;--ind:#6a4300;--ind-s:#fff5d6;--ind-l:#e7c260;--fire:#86290b;--fire-s:#fff2ec;--fire-l:#efb59f;--paper:#fff;--paper-ink:#23262d;--hl:rgba(255,200,40,.45);--hl-l:#e0a400}
+html[data-app-theme=dark]{color-scheme:dark;--bg:#111317;--surf:#181b20;--ink:#e8eaee;--mut:#a3aab6;--line:#2a2e36;--hov:#20242b;--pri:#93b1ff;--pri-h:#b3c8ff;--pri-ink:#0b1430;--soft:#1c2740;--ok:#6fd5aa;--ok-s:#12302a;--late:#f4a862;--late-s:#3a2614;--ind:#f5d78f;--ind-s:#30270f;--ind-l:#6b5520;--fire:#ffbea6;--fire-s:#36190f;--fire-l:#7a3a24;--paper:#f4f4f2;--paper-ink:#23262d}
 html[data-text=grand]{font-size:18px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -24,641 +24,580 @@ button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{font-weight:400}
 a{color:var(--pri)}
 h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.01em}
-h1{font-size:2rem;font-weight:650;text-wrap:balance}
-h2{font-size:1.25rem;font-weight:620}
-h3{font-size:1rem;font-weight:620}
+h1{font-size:1.75rem;font-weight:650}
+h2{font-size:1.0625rem;font-weight:620}
 p{margin:0}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .mut{color:var(--mut)}
-.small{font-size:.875rem}
-svg.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sm{font-size:.875rem}
+.spacer{flex:1}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 
-/* frame */
-.mock{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px max(16px,2vw);background:var(--gray-soft);color:var(--mut);font-size:.8125rem;border-bottom:1px solid var(--line)}
-.mock b{color:var(--ink);font-weight:600}
-.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100% - 33px);background:linear-gradient(to right,var(--side) 240px,var(--bg) 240px)}
-.side{background:var(--side);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.0625rem;padding:4px 10px 16px}
-.brand svg{width:26px;height:26px}
-.nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500}
-.nav a:hover{background:var(--gray-soft)}
-.nav a[aria-current=page]{background:var(--pri-soft);color:var(--pri);font-weight:620}
-.nav .cnt{margin-left:auto;font-size:.8125rem;background:var(--late-soft);color:var(--late);border-radius:20px;padding:1px 8px;font-weight:600}
-.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:4px;padding-top:12px;border-top:1px solid var(--line)}
-.main{display:flex;flex-direction:column;min-height:100%}
-.top{display:flex;align-items:center;gap:10px;padding:12px max(16px,3vw);border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--bg);position:sticky;top:0;z-index:5}
-.proj{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:0 12px;min-height:44px;background:var(--surf);font-weight:600;cursor:pointer}
-.spacer{flex:1}
-.view{padding:24px max(16px,3vw) 96px;max-width:1240px;width:100%;animation:enter .16s ease-out}
-@keyframes enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.view{animation:none}}
+.mock{padding:4px 16px;font-size:.75rem;color:var(--mut);border-bottom:1px solid var(--line)}
+.app{display:grid;grid-template-columns:212px minmax(0,1fr);height:calc(100% - 26px)}
+.side{padding:16px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;padding:4px 10px 22px}
+.brand svg{width:24px;height:24px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:500;font-size:.9375rem}
+.nav a:hover{background:var(--hov)}
+.nav a[aria-current=page]{background:var(--soft);color:var(--pri);font-weight:600}
+.nav .n{margin-left:auto;font-size:.75rem;font-weight:650;color:var(--late)}
+.side .low{margin-top:auto}
+.main{display:flex;flex-direction:column;min-height:0;background:var(--surf);border-left:1px solid var(--line);border-top:1px solid var(--line);border-top-left-radius:14px}
+.top{display:flex;align-items:center;gap:8px;padding:10px 20px;min-height:58px}
+.view{flex:1;min-height:0;overflow-y:auto;padding:8px clamp(16px,3vw,40px) 40px}
+.view.full{padding:0;overflow:hidden;border-top:1px solid var(--line)}
+.wrap{max-width:860px;margin:0 auto}
 
-/* controls */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
-.btn:hover{background:var(--gray-soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--hov)}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
-.btn.pri:hover{background:var(--pri-hov)}
-.btn.ghost{border-color:transparent;background:transparent}
-.btn.ghost:hover{background:var(--gray-soft)}
-.btn.sm{min-height:36px;padding:0 12px;font-size:.875rem}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surf)}
-.seg button{border:0;background:transparent;min-height:40px;padding:8px 14px;cursor:pointer;font-weight:550}
-.seg button[aria-pressed=true]{background:var(--pri-soft);color:var(--pri)}
-.seg button+button{border-left:1px solid var(--line)}
-label.f{display:flex;flex-direction:column;gap:6px;font-weight:550;font-size:.9375rem}
-input.t,select.t,textarea.t{border:1px solid var(--line);border-radius:8px;background:var(--surf);min-height:44px;padding:8px 12px;font-size:1rem;width:100%}
-textarea.t{min-height:120px;line-height:1.5;resize:vertical}
-.hint{font-weight:400;color:var(--mut);font-size:.875rem}
+.btn.pri:hover{background:var(--pri-h)}
+.btn.gh{border-color:transparent;background:transparent}
+.btn.gh:hover{background:var(--hov)}
+.btn.s{min-height:36px;padding:0 12px;font-size:.875rem;border-radius:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--surf);font-weight:550;font-size:.875rem;cursor:pointer;color:var(--ink);text-decoration:none}
+.pill:hover{background:var(--hov)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--hov);max-width:100%;overflow-x:auto}
+.seg button{flex:none;border:0;background:transparent;min-height:36px;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:550;font-size:.9375rem;color:var(--mut);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--surf);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg .c{font-weight:500;margin-left:5px;color:var(--mut)}
+.q{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surf);color:var(--mut);font-size:.75rem;font-weight:700;cursor:pointer;flex:none;padding:0;vertical-align:middle}
+.q:hover{color:var(--ink);border-color:var(--mut)}
+#tip{position:fixed;z-index:80;max-width:320px;background:var(--ink);color:var(--bg);font-size:.875rem;line-height:1.45;padding:10px 12px;border-radius:10px;display:none}
+#tip.on{display:block}
+label.f,.f{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:550;color:var(--mut)}
+.t{border:1px solid var(--line);border-radius:10px;background:var(--surf);min-height:44px;padding:8px 12px;font-size:1rem;width:100%;color:var(--ink)}
+textarea.t{min-height:104px;line-height:1.5;resize:vertical}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:1px 7px;font-size:.8125rem;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.chip svg.i{width:13px;height:13px}
+.k-todo{background:var(--hov);color:var(--mut)}
+.k-doing{background:var(--soft);color:var(--pri)}
+.k-done{background:var(--ok-s);color:var(--ok)}
+.k-late{background:var(--late-s);color:var(--late)}
+.k-ind{background:var(--ind-s);color:var(--ind);border-color:var(--ind-l)}
+.k-fire{background:var(--fire-s);color:var(--fire);border-color:var(--fire-l)}
+.k-out{color:var(--mut);border-color:var(--line)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0 20px}
+.ph .meta{font-size:.875rem;color:var(--mut);margin-top:4px}
 
-/* blocks */
-.panel{border:1px solid var(--line);border-radius:12px;background:var(--surf);padding:20px}
-.stack{display:flex;flex-direction:column;gap:16px}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
-.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
-.head p{margin-top:6px;color:var(--mut);max-width:62ch}
-.chip{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 8px;font-size:.8125rem;font-weight:600;white-space:nowrap;border:1px solid transparent}
-.c-todo{background:var(--gray-soft);color:var(--gray)}
-.c-doing{background:var(--pri-soft);color:var(--pri)}
-.c-done{background:var(--ok-soft);color:var(--ok)}
-.c-late{background:var(--late-soft);color:var(--late)}
-.c-ind{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
-.c-fire{background:var(--fire-bg);color:var(--fire-ink);border-color:var(--fire-line)}
-.c-out{background:transparent;color:var(--mut);border-color:var(--line)}
-.c-chip svg.i{width:14px;height:14px}
-.chip svg.i{width:14px;height:14px}
-
-/* title block (cartouche) */
-.cart{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:4px;margin-bottom:24px;background:var(--surf)}
-.cart div{padding:8px 12px;border-left:1px solid var(--ink)}
-.cart div:first-child{border-left:0}
-.cart small{display:block;font-size:.75rem;color:var(--mut)}
-.cart b{font-weight:620}
+/* lists */
+.list{border:1px solid var(--line);border-radius:14px;background:var(--surf);overflow:hidden}
+.li{display:flex;align-items:center;gap:14px;padding:14px 16px;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--hov);color:var(--mut);flex:none;font-weight:650}
+.ic.late{background:var(--late-s);color:var(--late)}
+.ic.pri{background:var(--soft);color:var(--pri)}
+.li .tx{flex:1;display:flex;flex-direction:column}
+.li .tx b{font-weight:600}
+.li .tx span{font-size:.875rem;color:var(--mut)}
+.sec{margin:30px 0 10px;display:flex;align-items:center;gap:8px}
+.sec h2{font-size:.9375rem;color:var(--mut);font-weight:600}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--hov);margin:4px 0 8px}
+.ask{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px;background:var(--surf);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.ask input{border:0;outline:0;background:transparent;flex:1;min-height:40px;font-size:1rem;color:var(--ink)}
+.ask:focus-within{border-color:var(--pri)}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
 /* tables */
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surf)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surf)}
 table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:.8125rem;font-weight:600;color:var(--mut);background:var(--surf2)}
-tr:last-child td{border-bottom:0}
+th,td{text-align:left;padding:12px 14px;border-top:1px solid var(--line);vertical-align:middle}
+thead th{border-top:0;font-size:.8125rem;font-weight:550;color:var(--mut)}
 td.r,th.r{text-align:right}
-tbody tr.click{cursor:pointer}
-tbody tr.click:hover{background:var(--surf2)}
-.rank{font-size:1.25rem;font-weight:700;color:var(--mut)}
-.detail{}
-html[data-level=essentiel] .detail{display:none}
+tr.go{cursor:pointer}
+tr.go:hover td{background:var(--hov)}
+.rk{color:var(--mut);font-weight:650}
 
-/* home */
-.now{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-bottom:24px}
-.next{border:2px solid var(--pri);border-radius:12px;padding:22px;background:var(--surf);display:flex;flex-direction:column;gap:12px}
-.next .k{font-size:.875rem;font-weight:600;color:var(--pri)}
-.next h2{font-size:1.5rem}
-.bar{display:flex;height:40px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
-.bar span{display:flex;align-items:center;justify-content:center;font-weight:650;font-size:.9375rem}
-.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
-.legend button{text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--surf);padding:10px 12px;cursor:pointer;min-height:44px}
-.legend button[aria-pressed=true]{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
-.legend b{display:block;font-size:1.5rem;line-height:1.1}
-.alerts{display:flex;flex-direction:column}
-.alert{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
-.alert:first-child{border-top:0;padding-top:0}
-.alert .i{color:var(--late);margin-top:2px}
+/* split: item | viewer */
+.split{display:grid;grid-template-columns:minmax(340px,420px) minmax(0,1fr);height:100%}
+.pane{overflow-y:auto;padding:16px 22px 32px;border-right:1px solid var(--line)}
+.nav2{display:flex;align-items:center;gap:4px}
+.quote{background:var(--hov);border-radius:12px;padding:12px 14px;margin:12px 0 14px}
+.axes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.axes .t{min-height:40px;font-size:.9375rem;padding:6px 8px}
+.cites{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.cite{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 9px;min-height:32px;font-size:.8125rem;font-weight:550;background:var(--surf);cursor:pointer;color:var(--ink);text-align:left}
+.cite b{color:var(--pri)}
+.cite:hover,.cite[aria-pressed=true]{border-color:var(--pri);background:var(--soft)}
+.done{display:flex;gap:8px;align-items:center;color:var(--ok);font-weight:600;margin-top:14px}
+.flag{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--mut);font-size:.8125rem;cursor:pointer;padding:6px 4px;min-height:36px}
+.flag:hover{color:var(--ink)}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 
-/* remarks */
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
-.tabs button{flex:none;border:0;background:transparent;padding:10px 14px;min-height:44px;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pri)}
-.tabs .n{font-weight:500;color:var(--mut);margin-left:4px}
-.split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:20px;align-items:start}
-.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surf)}
-.item{display:flex;flex-direction:column;gap:6px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:14px 16px;cursor:pointer;min-height:44px}
-.item:last-child{border-bottom:0}
-.item:hover{background:var(--surf2)}
-.item[aria-current=true]{background:var(--pri-soft)}
-.item .t1{display:flex;gap:8px;align-items:center;font-size:.8125rem;color:var(--mut)}
-.quote{border-left:0;background:var(--surf2);border-radius:8px;padding:14px 16px}
-.axes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.src{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--surf)}
-.src .meta{display:flex;gap:6px;flex-wrap:wrap;font-size:.8125rem;color:var(--mut)}
-mark{background:var(--warn-bg);color:inherit;padding:0 2px;border-radius:3px}
-.ask{border:1.5px solid var(--pri);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--pri-soft)}
-.fb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.875rem;color:var(--mut)}
-.fb button{border:1px solid var(--line);background:var(--surf);border-radius:6px;min-height:36px;padding:0 10px;cursor:pointer;font-size:.875rem;font-weight:550;color:var(--ink)}
-.fb button:hover{background:var(--gray-soft)}
+/* viewer */
+.viewer{display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.vtabs{display:flex;align-items:flex-end;gap:2px;padding:8px 12px 0;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--surf)}
+.vtabs button{flex:none;border:0;background:transparent;padding:8px 12px;font-size:.8125rem;font-weight:550;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent;min-height:40px}
+.vtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pri)}
+.vbar{display:flex;align-items:center;gap:8px;padding:8px 14px;flex-wrap:wrap;font-size:.875rem;background:var(--surf);border-bottom:1px solid var(--line)}
+.vbar .tl{font-weight:600}
+.ib{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surf);cursor:pointer;color:var(--ink)}
+.ib:hover{background:var(--hov)}
+.vcanvas{flex:1;min-height:0;overflow:auto;padding:16px 18px 40px;display:flex;justify-content:center;align-items:flex-start}
+.sheet{width:560px;flex:none;background:var(--paper);color:var(--paper-ink);border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 24px rgba(0,0,0,.06);padding:44px 52px 60px;font-size:12px;line-height:1.55;position:relative;min-height:640px}
+.sheet .hd{display:flex;justify-content:space-between;font-size:9.5px;color:#6b6f78;border-bottom:1px solid #d7d9de;padding-bottom:6px;margin-bottom:18px}
+.sheet .ft{position:absolute;bottom:18px;left:52px;right:52px;font-size:9.5px;color:#6b6f78;text-align:center}
+.sheet h4{font-size:12.5px;margin:14px 0 6px}
+.sheet p{margin:0 0 8px}
+.sheet table{font-size:11px;margin:8px 0 10px}
+.sheet th,.sheet td{border:1px solid #c9ccd2;padding:4px 6px;vertical-align:top}
+.sheet thead th{background:#eef0f3;color:#23262d;font-size:10.5px;font-weight:600}
+.ln{height:7px;border-radius:2px;background:#e3e5e9;margin:8px 0}
+mark.hl{background:var(--hl);color:inherit;outline:2px solid var(--hl-l);outline-offset:1px;border-radius:2px;padding:0 1px}
+td.hl,tr.hl td{background:var(--hl);box-shadow:inset 0 0 0 2px var(--hl-l)}
+.xl{flex:none;background:#fff;color:#23262d;border:1px solid #cfd3d9;font-size:12px}
+.xl th,.xl td{border:1px solid #dadde2;padding:5px 8px;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.xl thead th,.xl td.rn{background:#f0f2f5;color:#5c6370;font-weight:500;text-align:center}
+.xl td.hl{white-space:normal}
+.vclose{display:none}
 
-/* import */
-.steps{display:flex;gap:0;margin-bottom:24px;counter-reset:s;flex-wrap:wrap}
-.steps li{list-style:none;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 0;color:var(--mut);font-weight:550}
-.steps li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);font-size:.875rem}
-.steps li[data-s=done]{color:var(--ink)}
-.steps li[data-s=done]::before{content:"✓";background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
-.steps li[data-s=cur]{color:var(--pri)}
-.steps li[data-s=cur]::before{border-color:var(--pri);background:var(--pri);color:var(--pri-ink)}
-.drop{border:2px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;background:var(--surf2)}
-.drop svg.i{width:36px;height:36px;color:var(--pri)}
-.map{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:10px;align-items:center}
-.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.stat div{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surf)}
-.stat b{display:block;font-size:1.75rem;line-height:1.1}
-
-/* checks */
-.fire{border:1.5px solid var(--fire-line);background:var(--fire-bg);color:var(--fire-ink);border-radius:12px;padding:16px 18px;display:flex;gap:12px}
-.fire ul{margin:6px 0 0;padding-left:18px}
-.res{border:1px solid var(--line);border-radius:12px;background:var(--surf);padding:16px;display:flex;flex-direction:column;gap:10px}
-.res .vals{display:flex;gap:20px;flex-wrap:wrap}
-.res .vals div small{display:block;font-size:.75rem;color:var(--mut)}
-.res .vals div b{font-size:1.125rem}
-.inv{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--gray-soft)}
-
-/* assistant */
-.chat{display:flex;flex-direction:column;gap:18px;max-width:860px}
-.q{align-self:flex-end;background:var(--pri-soft);border-radius:12px 12px 2px 12px;padding:12px 16px;max-width:80%}
-.a{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--surf);display:flex;flex-direction:column;gap:12px}
-.st{display:flex;flex-direction:column;gap:6px}
-.cite{display:inline-flex;flex-wrap:wrap;gap:4px;font-size:.8125rem}
-.cite span{border:1px solid var(--line);border-radius:6px;padding:1px 7px;background:var(--surf2)}
-.cite span b{font-weight:600}
-.nf{border:1px dashed var(--line);border-radius:8px;padding:10px 14px;color:var(--mut)}
-.versus{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.composer{position:sticky;bottom:0;background:var(--bg);padding:12px 0 16px;border-top:1px solid var(--line);margin-top:20px;display:flex;flex-direction:column;gap:10px;max-width:860px}
-
-/* settings */
-.set{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px}
-.snav{display:flex;flex-direction:column;gap:4px;position:sticky;top:90px;align-self:start}
-.snav a{padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:550}
-.snav a:hover{background:var(--gray-soft)}
-.theme{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px}
-.theme label{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;cursor:pointer}
-.theme label:has(input:checked){border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
-.theme .pv{height:70px;border-radius:8px;border:1px solid #d5dbe3;display:grid;grid-template-columns:30% 1fr;overflow:hidden}
-.pv.l{background:#fff}.pv.l i{background:#f3f5f8}.pv.d{background:#171c23;border-color:#2b323c}.pv.d i{background:#0c1015}
-.pv em{margin:12px;border-radius:4px;display:block;height:10px;background:#1f4bb8}.pv.d em{background:#93b1ff}
-.ok{color:var(--ok);font-weight:600}
-
-/* onboarding */
-.wiz{max-width:760px}
-.kinds{display:flex;flex-direction:column}
-.kinds div{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.check{display:flex;gap:12px;align-items:center;min-height:44px;padding:6px 0;border-top:1px solid var(--line)}
-.check input{width:20px;height:20px;accent-color:var(--pri)}
-
-/* dialogs & toast */
-dialog{border:1px solid var(--line);border-radius:14px;padding:0;max-width:520px;width:calc(100% - 32px);background:var(--surf);color:var(--ink)}
-dialog::backdrop{background:rgba(10,14,20,.45)}
-dialog form{padding:22px;display:flex;flex-direction:column;gap:14px}
+/* forms */
+.card{border:1px solid var(--line);border-radius:14px;background:var(--surf);padding:20px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.drop svg.i{width:30px;height:30px;color:var(--pri)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.big div{background:var(--hov);border-radius:12px;padding:12px 14px}
+.big b{display:block;font-size:1.625rem;line-height:1.1}
+.big span{font-size:.8125rem;color:var(--mut)}
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:center}
+.steps{display:flex;gap:6px;margin-bottom:18px}
+.steps i{height:4px;flex:1;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--pri)}
+.theme{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:10px}
+.theme label{border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;cursor:pointer;font-weight:600;color:var(--ink);position:relative}
+.theme label:has(input:checked){border-color:var(--pri)}
+.theme input{position:absolute;opacity:0}
+.pv{height:56px;border-radius:8px;display:grid;grid-template-columns:28% 1fr;overflow:hidden;border:1px solid #dcdfe4}
+.pv.l{background:#fff}.pv.l i{background:#fafafa}.pv.d{background:#181b20;border-color:#2a2e36}.pv.d i{background:#111317}
+.pv em{margin:10px;height:8px;border-radius:4px;background:#1f4bb8}.pv.d em{background:#93b1ff}
+.fs{display:flex;flex-direction:column;gap:14px}
+.ok{color:var(--ok);font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.firebar{display:flex;gap:10px;align-items:center;background:var(--fire-s);color:var(--fire);border:1px solid var(--fire-l);border-radius:10px;padding:8px 12px;font-size:.875rem;font-weight:550;margin-bottom:10px}
+.res{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 8px;cursor:pointer;color:var(--ink)}
+.res:first-child{border-top:0}
+.res:hover{background:var(--hov)}
+.res[aria-current=true]{background:var(--soft);border-radius:10px}
+.res .r1{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600}
+.res .r2{display:block;font-size:.875rem;color:var(--mut);margin-top:2px}
+.det{margin:4px 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+.vals{display:flex;gap:22px;margin-bottom:10px}
+.vals small{display:block;font-size:.75rem;color:var(--mut)}
+.vals b{font-size:1.125rem}
+.chat{display:flex;flex-direction:column;gap:14px}
+.uq{align-self:flex-end;background:var(--soft);border-radius:14px 14px 4px 14px;padding:10px 14px;max-width:85%}
+.ua{display:flex;flex-direction:column;gap:8px}
+.st{line-height:1.7}
+.nf{border:1px dashed var(--line);border-radius:10px;padding:10px 14px;color:var(--mut)}
+dialog{border:1px solid var(--line);border-radius:16px;padding:0;max-width:440px;width:calc(100% - 32px);background:var(--surf);color:var(--ink)}
+dialog::backdrop{background:rgba(10,12,16,.4)}
+dialog form{padding:20px;display:flex;flex-direction:column;gap:14px}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.opts label{border:1.5px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
-.opts label:has(input:checked){border-color:var(--pri);background:var(--pri-soft)}
+.opts label{border:1.5px solid var(--line);border-radius:10px;padding:10px;text-align:center;cursor:pointer;font-weight:600;position:relative}
+.opts label:has(input:checked){border-color:var(--pri);background:var(--soft);color:var(--pri)}
 .opts input{position:absolute;opacity:0}
-.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:550;z-index:30;max-width:calc(100% - 32px);display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:550;z-index:90;display:none;max-width:calc(100% - 32px)}
 .toast.on{display:block}
 .tabbar{display:none}
 
-@media (max-width:1000px){.split,.now{grid-template-columns:minmax(0,1fr)}.axes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:1000px){
+.split{grid-template-columns:minmax(0,1fr);height:auto}
+.view.full{overflow-y:auto}
+.pane{border-right:0;overflow:visible}
+.viewer{position:fixed;inset:0;z-index:70;display:none}
+.viewer.open{display:flex}
+.vclose{display:inline-flex}
+}
 @media (max-width:820px){
-.app{grid-template-columns:minmax(0,1fr)}
-.side{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:40;transform:translateX(-105%);transition:transform .16s ease-out;box-shadow:0 0 0 100vmax rgba(10,14,20,0)}
-.side.open{transform:none;box-shadow:0 0 0 100vmax rgba(10,14,20,.45)}
-.tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;background:var(--surf);border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom,0)}
-.tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.75rem;font-weight:550;color:var(--mut);text-decoration:none;min-height:58px;justify-content:center;border:0;background:transparent;cursor:pointer}
+.app{grid-template-columns:minmax(0,1fr);height:auto;min-height:calc(100% - 26px)}
+.side{position:fixed;inset:0 auto 0 0;width:min(280px,85vw);z-index:60;background:var(--bg);transform:translateX(-105%);transition:transform .16s ease-out}
+.side.open{transform:none;box-shadow:0 0 0 100vmax rgba(10,12,16,.4)}
+.main{border-left:0;border-radius:0}
+.view,.view.full{overflow:visible;padding-bottom:96px}
+.tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;background:var(--surf);border-top:1px solid var(--line);z-index:40;padding-bottom:env(safe-area-inset-bottom,0)}
+.tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.6875rem;font-weight:550;color:var(--mut);text-decoration:none;min-height:56px;justify-content:center;border:0;background:transparent;cursor:pointer}
 .tabbar [aria-current=page]{color:var(--pri)}
-.tabbar .imp{color:var(--pri)}
-.top .hide-s,.top a.btn.pri{display:none}
-.app{background:var(--bg)}
-#mockScreen{display:none}
-.grid2,.set,.versus{grid-template-columns:minmax(0,1fr)}
-.snav{position:static;flex-direction:row;overflow-x:auto}
-.cart{grid-template-columns:repeat(2,minmax(0,1fr))}
-.cart div{border-left:0;border-top:1px solid var(--ink)}
-.cart div:first-child{grid-column:1/-1;border-top:0}
-.cart div:nth-child(odd):not(:first-child){border-left:1px solid var(--ink)}
-.legend{grid-template-columns:repeat(2,minmax(0,1fr))}
-.stat{grid-template-columns:minmax(0,1fr)}
-.map{grid-template-columns:minmax(0,1fr)}
-.map .arrow{display:none}
-.kinds div{grid-template-columns:minmax(0,1fr)}
-.theme{grid-template-columns:repeat(2,minmax(0,1fr))}
-.composer{bottom:58px}
-h1{font-size:1.625rem}
+.top .hs{display:none}
+.axes,.map{grid-template-columns:minmax(0,1fr)}
+.sheet{width:100%;max-width:560px;padding:28px 22px 52px}
+.sheet .ft{left:22px;right:22px}
 }
 @media (max-width:600px){
 .stk thead{display:none}
-.stk tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}
-.stk td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 14px;text-align:right}
+.stk tr{display:grid;padding:8px 0;border-top:1px solid var(--line)}
+.stk tr:first-child{border-top:0}
+.stk td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 14px;text-align:right}
 .stk td::before{content:attr(data-l);color:var(--mut);font-size:.8125rem;text-align:left}
 .stk td:empty{display:none}
-.axes,.opts{grid-template-columns:minmax(0,1fr)}
+.li{flex-wrap:wrap}
+.li .tx{flex:1 1 calc(100% - 60px)}
+.li>.btn,.li>a.btn{margin-left:50px}
 }
+@media (prefers-reduced-motion:reduce){.side{transition:none}}
 </style>
 </head>
 <body>
-<div class="mock" role="note"><b>Maquette cliquable</b><span>Données fictives. Aucun document réel.</span><span id="mockScreen"></span></div>
+<div class="mock" role="note">Maquette cliquable · données fictives, aucun document réel · <span id="mockScreen"></span></div>
 <div class="app">
-  <nav class="side" id="side" aria-label="Navigation principale">
-    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="var(--pri)"/><path d="M10 22l6-12 6 12M12.5 17h7" stroke="var(--pri-ink)" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>AxiomRivet</div>
-    <div class="nav" id="nav"></div>
-    <div class="foot nav">
-      <a href="#bienvenue" data-r="bienvenue"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau projet</a>
-      <a href="#parametres" data-r="parametres"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Paramètres</a>
-    </div>
-  </nav>
-  <div class="main">
-    <header class="top">
-      <button class="btn ghost" id="menuBtn" aria-label="Ouvrir le menu" style="display:none"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-      <button class="proj" type="button" title="Changer de projet">Projet démo · Bâtiment A <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-      <div class="seg hide-s" role="group" aria-label="Affichage">
-        <button type="button" data-level="essentiel" aria-pressed="true">Essentiel</button>
-        <button type="button" data-level="detaille" aria-pressed="false">Détaillé</button>
-      </div>
-      <span class="spacer"></span>
-      <button class="btn ghost hide-s" type="button" data-act="bug"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 0 1 8 0v1H8zM6 13h12M12 9v11M7 9.5 4 7M17 9.5 20 7M6 17l-3 1M18 17l3 1M8 9h8v6a4 4 0 0 1-8 0z"/></svg>Signaler un problème</button>
-      <a class="btn pri" href="#import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>Importer un retour</a>
-    </header>
-    <main class="view" id="view" tabindex="-1"></main>
-  </div>
+ <nav class="side" id="side" aria-label="Navigation">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="var(--pri)"/><path d="M10 22l6-12 6 12M12.5 17h7" stroke="var(--pri-ink)" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>AxiomRivet</div>
+  <div class="nav" id="nav"></div>
+  <div class="nav low" id="navLow"></div>
+ </nav>
+ <div class="main">
+  <header class="top">
+   <button class="btn gh s" id="menuBtn" type="button" aria-label="Menu" style="display:none"></button>
+   <button class="pill" type="button">Projet démo · lot 07 <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+   <span class="spacer"></span>
+   <button class="btn gh s hs" type="button" data-act="bug" id="bugBtn"></button>
+  </header>
+  <main class="view" id="view" tabindex="-1"></main>
+ </div>
 </div>
-<nav class="tabbar" aria-label="Navigation rapide">
-  <a href="#accueil" data-r="accueil"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</a>
-  <a href="#remarques" data-r="remarques"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Remarques</a>
-  <a href="#import" data-r="import" class="imp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>Importer</a>
-  <a href="#assistant" data-r="assistant"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Assistant</a>
-  <button type="button" data-act="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
-</nav>
+<nav class="tabbar" id="tabbar" aria-label="Navigation rapide"></nav>
 
-<dialog id="dlgFb"><form method="dialog" id="fbForm">
-  <h2>Signaler sur ce résultat</h2>
-  <p class="mut small" id="fbWhat"></p>
-  <div class="opts" role="radiogroup" aria-label="Type de signalement">
-    <label><input type="radio" name="k" value="faux" checked><b>Faux</b><span class="small mut">Le résultat est erroné</span></label>
-    <label><input type="radio" name="k" value="manque"><b>Manqué</b><span class="small mut">Il manque quelque chose</span></label>
-    <label><input type="radio" name="k" value="flou"><b>Pas clair</b><span class="small mut">Je ne comprends pas</span></label>
-  </div>
-  <label class="f" for="fbC">Commentaire <span class="hint">facultatif</span><textarea class="t" id="fbC" rows="3"></textarea></label>
-  <p class="small mut">Reste sur le serveur de votre organisation. Rien n'est envoyé ailleurs.</p>
-  <div class="row" style="justify-content:flex-end"><button class="btn" value="cancel">Annuler</button><button class="btn pri" value="ok" id="fbOk">Envoyer</button></div>
+<dialog id="dlgFb"><form method="dialog">
+ <h2>Signaler ce résultat</h2>
+ <div class="opts" role="radiogroup" aria-label="Problème">
+  <label><input type="radio" name="k" value="faux" checked>Faux</label>
+  <label><input type="radio" name="k" value="manque">Manqué</label>
+  <label><input type="radio" name="k" value="flou">Pas clair</label>
+ </div>
+ <label class="f" for="fbC">Commentaire (facultatif)<textarea class="t" id="fbC" rows="3"></textarea></label>
+ <div class="row" style="justify-content:flex-end"><button class="btn" value="cancel">Annuler</button><button class="btn pri" value="ok" id="fbOk">Envoyer</button></div>
 </form></dialog>
 <dialog id="dlgBug"><form method="dialog">
-  <h2>Signaler un problème</h2>
-  <p class="mut small" id="bugWhere"></p>
-  <label class="f" for="bugC">Que s'est-il passé ?<textarea class="t" id="bugC" rows="4" placeholder="Ex. : le bouton Valider ne répond pas"></textarea></label>
-  <p class="small mut">L'écran, l'action et la version sont joints. Le signalement reste sur votre serveur.</p>
-  <div class="row" style="justify-content:flex-end"><button class="btn" value="cancel">Annuler</button><button class="btn pri" value="ok" id="bugOk">Envoyer</button></div>
+ <h2>Un problème ?</h2>
+ <label class="f" for="bugC">Décrivez-le en une phrase<textarea class="t" id="bugC" rows="3"></textarea></label>
+ <p class="sm mut">L'écran et la version sont joints. Rien ne quitte votre serveur.</p>
+ <div class="row" style="justify-content:flex-end"><button class="btn" value="cancel">Annuler</button><button class="btn pri" value="ok" id="bugOk">Envoyer</button></div>
 </form></dialog>
+<div id="tip" role="tooltip"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 {
-const I={
-home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-up:'<path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+const P={
+today:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+docs:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
 msg:'<path d="M4 5h16v11H9l-5 4z"/>',
-be:'<path d="M4 21V5l8-2v18M12 8h8v13M8 8h.01M8 12h.01M8 16h.01M16 12h.01M16 16h.01M2 21h20"/>',
-chk:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
-ask:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
-gauge:'<path d="M4 19a9 9 0 1 1 16 0"/><path d="M12 13l4-4"/>',
+calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4"/>',
+be:'<path d="M4 21V5l8-2v18M12 8h8v13M2 21h20M8 8h.01M8 12h.01M8 16h.01M16 12h.01M16 16h.01"/>',
+steer:'<path d="M4 19a9 9 0 1 1 16 0"/><path d="M12 13l4-4"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+up:'<path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
 clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 alert:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
-file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
-right:'<path d="M5 12h14M13 6l6 6-6 6"/>',
-lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-noeye:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/>',
-flame:'<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-6 1.5 1.5 2 2.5 2 4 1-1 1.5-4 1-8z"/>',
 check:'<path d="M5 12l5 5 9-10"/>',
-link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-send:'<path d="M4 12l16-8-6 16-2-7z"/>',
+send:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+left:'<path d="M15 6l-6 6 6 6"/>',
+right:'<path d="M9 6l6 6-6 6"/>',
+down:'<path d="M6 9l6 6 6-6"/>',
+minus:'<path d="M5 12h14"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>',
 flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',
-user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+bug:'<path d="M9 7a3 3 0 0 1 6 0v1H9zM8 9h8v6a4 4 0 0 1-8 0zM12 9v10M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2"/>',
+flame:'<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-6 1.5 1.5 2 2.5 2 4 1-1 1.5-4 1-8z"/>',
+menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+doc:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
 };
-const ic=(n,s)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${s?` style="width:${s}px;height:${s}px"`:''}>${I[n]}</svg>`;
-const NAV=[
-['accueil','Accueil','home','Tableau de bord et liste des documents (R10, R39, R41)'],
-['import','Importer un retour','up','Import d\'un retour de visa (R10)'],
-['remarques','Remarques','msg','Remarques triées et réponse citée dans la fiche MOE (R8, R10)'],
-['be','Bureau d\'études','be','BE externe : commandes, paquets d\'entrée, questions, accès limité (R11 à R14)'],
-['verifs','Vérifications','chk','Notes de calcul vérifiées, libellés indicatifs, désenfumage (R5a, R19 à R27)'],
-['assistant','Assistant','ask','Assistant cité (R43)'],
-['pilotage','Pilotage','gauge','FM, interfaces entre lots, alertes (R35 à R41)'],
-['parametres','Paramètres','',''],
-['bienvenue','Nouveau projet','','Premier projet guidé (R32)']];
-const META={parametres:'Thème, modèle IA, utilisateurs et invitations (R1, R31)'};
-const S={rem:'R-07',tab:'rework',home:'all',imp:2,first:false,wiz:1,beTab:'cmd',vTab:'cvc',tested:false,written:{}};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const esc=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const q=t=>`<button type="button" class="q" data-tip="${esc(t)}" aria-label="Aide">?</button>`;
+const NAV=[['aujourdhui',"Aujourd'hui",'today',4],['documents','Documents','docs'],['remarques','Remarques','msg'],['calculs','Calculs','calc'],['be',"Bureau d'études",'be'],['pilotage','Pilotage','steer']];
+const LOW=[['nouveau','Nouveau projet','plus'],['parametres','Paramètres','gear']];
+const META={aujourdhui:"Aujourd'hui · R10, R41",documents:'Documents · R10, R39',import:'Import d\'un retour · R10',remarques:'Remarques et lecteur · R8, R10',calculs:'Calculs et lecteur · R5a, R19 à R27',be:"Bureau d'études · R11 à R14",pilotage:'Pilotage · R35 à R41',assistant:'Assistant et lecteur · R43',parametres:'Paramètres · R1, R31',nouveau:'Premier projet · R32'};
+const S={tab:'rework',ri:0,written:{},home:'all',imp:1,map:false,calc:'cvc',ci:0,be:'todo',pil:'lots',set:'app',wiz:1,tested:false,src:0,zoom:1,page:null,open:false};
 
-/* ---------- fabricated data ---------- */
-const DOCS=[
-{code:'NDC-VEN-01',t:'Note de calcul ventilation',k:'Note de calcul',ind:'B',st:'doing',due:'28/11',late:6,why:'Retour VAO : 6 remarques à reprendre',who:'BE Fluides Exemple'},
-{code:'FT-VCF-02',t:'Fiche technique volets coupe-feu',k:'Fiche technique',ind:'—',st:'todo',due:'01/12',late:3,why:'Échéance dépassée, pas encore envoyé',who:'Camille R.'},
-{code:'PLN-VEN-R1',t:'Plan réseaux aérauliques R+1',k:'Plan',ind:'C',st:'todo',due:'10/12',late:0,why:'Retour VAO : 3 remarques à reprendre',who:'Nadia B.'},
-{code:'FT-CTA-01',t:'Fiche technique CTA double flux',k:'Fiche technique',ind:'—',st:'todo',due:'12/12',late:0,why:'Bloque le lot 05 (alimentation CTA)',who:'Camille R.'},
-{code:'NDC-DSF-01',t:'Note de calcul désenfumage',k:'Note de calcul',ind:'A',st:'doing',due:'15/12',late:0,why:'Commandée au BE, en cours',who:'BE Fluides Exemple'},
-{code:'SYN-VEN',t:'Synoptique ventilation',k:'Schéma',ind:'B',st:'done',due:'14/11',late:0,why:'Visa VSO le 20/11',who:'Nadia B.'},
-{code:'PLN-VEN-RDC',t:'Plan réseaux aérauliques RDC',k:'Plan',ind:'D',st:'done',due:'07/11',late:0,why:'Visa VSO le 18/11',who:'Nadia B.'}];
-const COUNTS={todo:9,doing:6,done:21,late:3};
+/* ---------- source documents (fabricated) ---------- */
+const m=(k,h,t)=>k===h?`<mark class="hl" id="hl">${t}</mark>`:t;
+const cell=(k,h,t,tag='td')=>`<${tag}${k===h?' class="hl" id="hl"':''}>${t}</${tag}>`;
+const lines=n=>Array.from({length:n},(_,i)=>`<div class="ln" style="width:${[96,92,98,88,94,70][i%6]}%"></div>`).join('');
+const DOC={
+cctp:{t:'CCTP lot 07 · CVC',ind:'ind. B',d:'12/03/2026',n:42,pg:{
+ 18:h=>`<h4>4.3 Renouvellement d'air</h4>${lines(3)}<h4>4.3.2 Débits d'air neuf</h4><p>${m('pass',h,'Le débit d\'air neuf de chaque salle d\'enseignement est fixé au tableau 4.3 du présent document.')} Les débits s'entendent hors fuites de réseau.</p><p style="font-weight:600">Tableau 4.3</p><table><thead><tr><th>Local</th><th>Occupants</th><th>Débit d'air neuf</th></tr></thead><tbody><tr><td>Salle 101</td><td>24</td><td>360 m³/h</td></tr><tr><td>Salle 102</td><td>24</td><td>360 m³/h</td></tr><tr><td>Salle 104</td><td>30</td>${cell('t104',h,'450 m³/h')}</tr><tr><td>Salle 105</td><td>30</td><td>450 m³/h</td></tr></tbody></table>${lines(6)}`,
+ 20:h=>`<h4>4.4 Extraction</h4>${lines(2)}<h4>4.4.1 Sanitaires</h4><p>${m('ce02',h,'L\'extraction des sanitaires est assurée par le caisson CE-02 situé en toiture.')} Le caisson est équipé d'un variateur.</p>${lines(10)}`,
+ 24:h=>`<h4>4.6 Acoustique</h4><p>${m('ac',h,'Le niveau de pression acoustique dû aux installations est justifié par le calcul pour chaque type de local.')}</p>${lines(12)}`}},
+fm004:{t:'FM-004 · Débit salle 104',ind:'acceptée',d:'20/10/2026',n:1,pg:{
+ 1:h=>`<h4>Fiche modificative n° 004</h4><p>Objet : débit d'air neuf de la salle 104.</p><p>Motif : effectif porté à 32 occupants.</p><p>${m('fm',h,'Salle 104 : le débit d\'air neuf est porté à 480 m³/h.')}</p><p>Date d'effet : 20/10/2026. Acceptée par le maître d'ouvrage.</p>${lines(8)}`}},
+ndc:{t:'NDC-VEN-01 · Note ventilation',ind:'ind. C',d:'03/12/2026',n:28,pg:{
+ 12:h=>`<h4>5. Débits par local</h4><table><thead><tr><th>Local</th><th>Débit soufflé</th><th>Bouche</th></tr></thead><tbody><tr><td>Salle 101</td><td>360 m³/h</td><td>B-125</td></tr><tr><td>Salle 104</td>${cell('q104',h,'450 m³/h')}<td>B-160</td></tr><tr><td>Salle 105</td><td>450 m³/h</td><td>B-160</td></tr></tbody></table><h4>6. Vitesses</h4><p>Gaine principale R+1 : ${m('v46',h,'v = 4,6 m/s')} (section 500 × 300).</p>${lines(7)}`,
+ 14:h=>`<h4>7. Bilan du niveau R+1</h4><table><tbody><tr><td>Somme des débits soufflés</td>${cell('sum',h,'6 640 m³/h')}</tr><tr><td>Débit nominal CTA-01</td><td>6 200 m³/h</td></tr></tbody></table>${lines(9)}`,
+ 16:h=>`<h4>8. Pertes de charge R+2</h4><p>Réseau le plus défavorisé : ${m('dp',h,'182 Pa')}.</p>${lines(10)}`}},
+dsf:{t:'NDC-DSF-01 · Note désenfumage',ind:'ind. A',d:'01/12/2026',n:16,pg:{
+ 6:h=>`<h4>3. Zones de désenfumage</h4><table><thead><tr><th>Zone</th><th>Extraction</th><th>Ventilateur</th></tr></thead><tbody><tr><td>ZD-1</td><td>8 200 m³/h</td><td>VE-DSF-01</td></tr><tr><td>ZD-2</td>${cell('zd2',h,'9 800 m³/h')}<td>VE-DSF-01</td></tr><tr>${cell('zd4',h,'ZD-4')}<td>7 600 m³/h</td><td>VE-DSF-02</td></tr></tbody></table><p>Classe du ventilateur VE-DSF-01 : ${m('cls',h,'F300 60')}.</p>${lines(7)}`}},
+plan:{t:'Plan réseaux R+1',ind:'ind. C',d:'21/11/2026',n:1,pg:{1:h=>`<svg viewBox="0 0 460 300" style="width:100%;display:block" role="img" aria-label="Plan fictif du R+1"><g fill="none" stroke="#7c818b" stroke-width="2"><rect x="10" y="10" width="440" height="280"/><path d="M10 150h440M150 10v140M300 10v140M200 150v140M330 150v140"/></g><path d="M30 130H430" stroke="#1f4bb8" stroke-width="6" opacity=".5"/><g font-size="11" fill="#23262d" font-family="Geist,sans-serif"><text x="50" y="60">Salle 101</text><text x="195" y="60">Salle 102</text><text x="345" y="60">Salle 103</text><text x="70" y="200">Salle 104</text><text x="235" y="200">Circulation</text><text x="355" y="200">Salle 105</text><text x="160" y="122" fill="#1f4bb8">Gaine principale 500 × 300</text></g>${h==='p104'?'<rect id="hl" x="62" y="218" width="104" height="24" rx="3" fill="rgba(255,200,40,.45)" stroke="#e0a400" stroke-width="2"/>':''}<text x="70" y="234" font-size="11" fill="#23262d" font-family="Geist,sans-serif">S104 · 450 m³/h</text></svg><p style="margin-top:12px;font-size:10px;color:#6b6f78">Cartouche : Projet démo · lot 07 · Plan réseaux R+1 · ind. C · 21/11/2026</p>`}},
+moe:{t:'Fiche de visa MOE',ind:'retour du 02/12',d:'02/12/2026',xl:true}
+};
+const MOE=[[5,'Préciser l\'hypothèse d\'occupation.'],[6,'Joindre le schéma de principe à jour.'],[7,'Le débit d\'air neuf de la salle 104 ne correspond pas au tableau du CCTP.'],[8,'Justifier le niveau sonore des bouches en salle de classe.'],[11,'Préciser la vitesse dans la gaine principale du R+1.'],[12,'Prévoir un caisson d\'extraction supplémentaire en toiture.'],[14,'Indiquer la référence des registres de réglage.'],[15,'Les longueurs du R+2 semblent sous-estimées.']];
+
+/* ---------- items ---------- */
 const REM=[
-{id:'R-07',line:7,doc:'NDC-VEN-01 ind. B',by:'MOE',text:'Le débit d\'air neuf de la salle 104 ne correspond pas au tableau du CCTP. Reprendre la note.',a:'rework',m:'Fondée',c:'Dans le marché',
- reply:'Le débit d\'air neuf de la salle 104 est porté à 480 m³/h dans l\'indice C de la note, comme le fixe la FM-004 acceptée le 20/10/2026, qui modifie le tableau 4.3 du CCTP [1][2].',
- cites:[{p:'CCTP lot 07',ph:'Marché',ind:'ind. B',d:'12/03/2026',loc:'§ 4.3.2, p. 18',txt:'Le débit d\'air neuf de chaque salle d\'enseignement est fixé au <mark>tableau 4.3</mark> du présent document.'},{p:'FM-004',ph:'Modification',ind:'acceptée',d:'20/10/2026',loc:'p. 1',txt:'Salle 104 : le débit d\'air neuf est porté à <mark>480 m³/h</mark>.'}]},
-{id:'R-08',line:8,doc:'NDC-VEN-01 ind. B',by:'MOE',text:'Justifier le niveau sonore des bouches de soufflage en salle de classe.',a:'rework',m:'Fondée',c:'Dans le marché',reply:'Le calcul acoustique des bouches est ajouté en annexe 3 de l\'indice C [1].',cites:[{p:'CCTP lot 07',ph:'Marché',ind:'ind. B',d:'12/03/2026',loc:'§ 4.6, p. 24',txt:'Le niveau de pression acoustique dû aux installations est <mark>justifié par le calcul</mark> pour chaque type de local.'}]},
-{id:'R-11',line:11,doc:'NDC-VEN-01 ind. B',by:'MOE',text:'Préciser la vitesse de l\'air dans la gaine principale du R+1.',a:'reply',m:'Fondée',c:'Dans le marché',reply:'La vitesse dans la gaine principale du R+1 est de 4,6 m/s, page 12 de la note, tableau 5 [1].',cites:[{p:'NDC-VEN-01',ph:'Exécution',ind:'ind. B',d:'14/11/2026',loc:'p. 12, tableau 5',txt:'Gaine principale R+1 : <mark>v = 4,6 m/s</mark>'}]},
-{id:'R-12',line:12,doc:'NDC-VEN-01 ind. B',by:'MOE',text:'Prévoir un caisson d\'extraction supplémentaire en toiture pour les sanitaires.',a:'reply',m:'Partiellement fondée',c:'Possiblement hors marché',reply:'Le CCTP prévoit l\'extraction des sanitaires par le caisson CE-02 [1]. Un caisson supplémentaire n\'y figure pas : nous proposons de le traiter par une fiche modificative.',cites:[{p:'CCTP lot 07',ph:'Marché',ind:'ind. B',d:'12/03/2026',loc:'§ 4.4.1, p. 20',txt:'L\'extraction des sanitaires est assurée par le <mark>caisson CE-02</mark> situé en toiture.'}]},
-{id:'R-14',line:14,doc:'NDC-VEN-01 ind. B',by:'MOE',text:'Indiquer la référence des registres de réglage.',a:'sort',m:'Indéterminé',c:'Indéterminé',reply:'',cites:[]},
-{id:'R-15',line:15,doc:'NDC-VEN-01 ind. B',by:'MOE',text:'Les longueurs de réseau du R+2 semblent sous-estimées.',a:'sort',m:'Indéterminé',c:'Indéterminé',reply:'',cites:[]}];
-const RCOUNT={rework:6,reply:7,sort:5};
+{id:'R-07',a:'rework',line:7,text:'Le débit d\'air neuf de la salle 104 ne correspond pas au tableau du CCTP.',m:'Fondée',c:'Dans le marché',reply:'Le débit de la salle 104 est porté à 480 m³/h dans l\'indice C, comme le fixe la FM-004 [2], qui modifie le tableau 4.3 du CCTP [1].',src:[{d:'cctp',p:18,h:'t104',l:'CCTP · p. 18'},{d:'fm004',p:1,h:'fm',l:'FM-004 · p. 1'}]},
+{id:'R-08',a:'rework',line:8,text:'Justifier le niveau sonore des bouches en salle de classe.',m:'Fondée',c:'Dans le marché',reply:'Le calcul acoustique des bouches est ajouté en annexe 3 de l\'indice C, comme le demande le CCTP [1].',src:[{d:'cctp',p:24,h:'ac',l:'CCTP · p. 24'}]},
+{id:'R-11',a:'reply',line:11,text:'Préciser la vitesse dans la gaine principale du R+1.',m:'Fondée',c:'Dans le marché',reply:'La vitesse dans la gaine principale du R+1 est de 4,6 m/s, page 12 de la note [1].',src:[{d:'ndc',p:12,h:'v46',l:'Note · p. 12'}]},
+{id:'R-12',a:'reply',line:12,text:'Prévoir un caisson d\'extraction supplémentaire en toiture.',m:'Partiellement fondée',c:'Possiblement hors marché',reply:'Le CCTP prévoit l\'extraction des sanitaires par le seul caisson CE-02 [1]. Un caisson supplémentaire sera traité par fiche modificative.',src:[{d:'cctp',p:20,h:'ce02',l:'CCTP · p. 20'}]},
+{id:'R-14',a:'sort',line:14,text:'Indiquer la référence des registres de réglage.',src:[]},
+{id:'R-15',a:'sort',line:15,text:'Les longueurs du R+2 semblent sous-estimées.',src:[]}];
+const RC={rework:6,reply:7,sort:5};
+const CHK={cvc:[
+ {t:'Débit d\'air neuf · salle 104',v:'450 m³/h',o:'≥ 480 m³/h',st:'Non satisfaite',bad:1,a:'Preuve formelle',src:[{d:'ndc',p:12,h:'q104',l:'Note · p. 12'},{d:'fm004',p:1,h:'fm',l:'Exigence · FM-004'}]},
+ {t:'Bilan R+1 · soufflage = CTA',v:'6 640 m³/h',o:'6 200 m³/h ± 5 %',st:'Non satisfaite',bad:1,a:'Preuve formelle',src:[{d:'ndc',p:14,h:'sum',l:'Note · p. 14'}]},
+ {t:'Vitesse · gaine principale R+1',v:'4,6 m/s',o:'≤ 5,0 m/s',st:'Satisfaite',bad:0,a:'Calcul',src:[{d:'ndc',p:12,h:'v46',l:'Note · p. 12'}]},
+ {t:'Pertes de charge · R+2',v:'182 Pa',o:'aucune règle',human:1,src:[{d:'ndc',p:16,h:'dp',l:'Note · p. 16'}]}],
+dsf:[
+ {t:'Extraction · zone ZD-2',v:'9 800 m³/h',o:'10 500 m³/h',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'zd2',l:'Note DSF · p. 6'}]},
+ {t:'Classe · VE-DSF-01',v:'F300 60',o:'F400 120',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'cls',l:'Note DSF · p. 6'}]},
+ {t:'Zone ZD-4 · absente des plans',v:'dans la note',o:'note = plans',fire:1,a:'Calcul',src:[{d:'dsf',p:6,h:'zd4',l:'Note DSF · p. 6'}]}]};
+const ASK=[{d:'cctp',p:18,h:'t104',l:'CCTP · ind. B · 12/03/2026 · p. 18'},{d:'fm004',p:1,h:'fm',l:'FM-004 · acceptée · 20/10/2026'},{d:'plan',p:1,h:'p104',l:'Plan R+1 · ind. C · 21/11/2026'}];
+const DOCS=[
+{c:'NDC-VEN-01',t:'Note de calcul ventilation',st:'doing',due:'28/11',late:6,why:'6 reprises demandées',go:'remarques'},
+{c:'FT-VCF-02',t:'Fiche technique volets coupe-feu',st:'todo',due:'01/12',late:3,why:'Pas encore envoyée'},
+{c:'PLN-VEN-R1',t:'Plan réseaux R+1',st:'todo',due:'10/12',late:0,why:'3 reprises demandées'},
+{c:'FT-CTA-01',t:'Fiche technique CTA',st:'todo',due:'12/12',late:0,why:'Attendue par le lot 05'},
+{c:'NDC-DSF-01',t:'Note de calcul désenfumage',st:'doing',due:'15/12',late:0,why:'Chez le BE'},
+{c:'SYN-VEN',t:'Synoptique ventilation',st:'done',due:'14/11',late:0,why:'VSO le 20/11'}];
 
-/* ---------- helpers ---------- */
-const stChip=s=>({todo:'<span class="chip c-todo">À faire</span>',doing:'<span class="chip c-doing">En cours</span>',done:`<span class="chip c-done">${ic('check')}Validé</span>`}[s]);
-const late=d=>d.late?`<span class="chip c-late">${ic('clock')}${d.late} j de retard</span>`:'';
-const ind='<span class="chip c-ind">Règle non validée : résultat indicatif</span>';
-const fb=w=>`<div class="fb"><span>Ce résultat :</span><button type="button" data-fb="${w}">Faux</button><button type="button" data-fb="${w}">Manqué</button><button type="button" data-fb="${w}">Pas clair</button></div>`;
-const sel=(cur,opts)=>[cur,...opts.filter(o=>o!==cur)].map(o=>`<option>${o}</option>`).join('');
-const head=(t,p,right='')=>`<div class="head"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>${right?`<div class="row">${right}</div>`:''}</div>`;
+/* ---------- viewer ---------- */
+let SRC=[];
+const viewer=()=>{
+ const s=SRC[Math.min(S.src,SRC.length-1)], D=DOC[s.d];
+ const tabs=`<div class="vtabs" role="tablist" aria-label="Sources">${SRC.map((x,i)=>`<button role="tab" type="button" data-src="${i}" aria-selected="${i===S.src}">${x.l}</button>`).join('')}<span class="spacer"></span><button class="btn gh s vclose" type="button" data-act="vclose">${ic('x')}Fermer</button></div>`;
+ const zoom=`<button class="ib" type="button" data-zoom="-1" aria-label="Réduire">${ic('minus')}</button><span class="num">${Math.round(S.zoom*100)} %</span><button class="ib" type="button" data-zoom="1" aria-label="Agrandir">${ic('plus')}</button>`;
+ const open=S.open?' open':'';
+ if(D.xl){
+  return `<section class="viewer${open}" id="viewer" aria-label="Document source">${tabs}<div class="vbar"><span class="tl">${D.t}</span><span class="mut">${D.ind} · Excel</span><span class="spacer"></span>${zoom}</div><div class="vcanvas"><div class="xl" style="zoom:${S.zoom}"><table><thead><tr><th></th><th>A</th><th>D</th><th>F</th><th>G</th></tr><tr><td class="rn">4</td><td>N°</td><td>Observation</td><td>Avis</td><td>Réponse entreprise</td></tr></thead><tbody>${MOE.map(r=>{const rem=REM.find(x=>x.line===r[0]);const w=rem&&S.written[rem.id];const on=r[0]===s.row;return `<tr><td class="rn">${r[0]}</td><td>${r[0]-4}</td><td${on?' class="hl" id="hl"':''}>${r[1]}</td><td>VAO</td><td${on&&w?' class="hl"':''}>${w?rem.reply.replace(/\s*\[\d\]/g,''):''}</td></tr>`}).join('')}</tbody></table></div></div></section>`;
+ }
+ const pg=S.page||s.p, fn=D.pg[pg], body=fn?fn(pg===s.p?s.h:''):lines(24);
+ return `<section class="viewer${open}" id="viewer" aria-label="Document source">${tabs}
+  <div class="vbar"><span class="tl">${D.t}</span><span class="mut">${D.ind} · ${D.d}</span><span class="spacer"></span>
+   <button class="ib" type="button" data-pg="-1" aria-label="Page précédente">${ic('left')}</button><span class="num">p. ${pg} / ${D.n}</span><button class="ib" type="button" data-pg="1" aria-label="Page suivante">${ic('right')}</button>${zoom}</div>
+  <div class="vcanvas"><article class="sheet" style="zoom:${S.zoom}"><div class="hd"><span>Projet démo · ${D.t}</span><span>${D.ind}</span></div>${body}<div class="ft">Page ${pg} / ${D.n}</div></article></div></section>`;
+};
+const cites=src=>`<div class="cites">${src.map((x,i)=>`<button class="cite" type="button" data-src="${i}" aria-pressed="${i===S.src}"><b>[${i+1}]</b>${x.l}</button>`).join('')}</div>`;
+const flag=()=>`<button class="flag" type="button" data-act="fb">${ic('flag')}Signaler</button>`;
 
 /* ---------- views ---------- */
 const V={};
-V.accueil=()=>{
- const tot=COUNTS.todo+COUNTS.doing+COUNTS.done;
- const pct=n=>(n/tot*100).toFixed(1)+'%';
- const f=S.home;
- const rows=DOCS.filter(d=>f==='all'||(f==='late'?d.late:d.st===f));
- return `
- <div class="cart" aria-label="Cartouche du projet"><div><small>Projet</small><b>Projet démo · Bâtiment A</b></div><div><small>Lot</small><b>07 CVC · désenfumage</b></div><div><small>Phase</small><b>Exécution</b></div><div><small>CCTP</small><b>ind. B</b></div><div><small>Aujourd'hui</small><b class="num">04/12/2026</b></div></div>
- <div class="now">
-  <section class="next" aria-labelledby="nxt">
-   <span class="k">À faire en premier</span>
-   <h2 id="nxt">Reprendre la note de calcul ventilation</h2>
-   <p>NDC-VEN-01 ind. B est revenue avec un visa <b>VAO</b> : 6 remarques demandent une reprise du document, 7 une réponse écrite. Elle a <b>6 jours de retard</b>.</p>
-   <div class="row"><a class="btn pri" href="#remarques">${ic('msg')}Traiter les 18 remarques</a><a class="btn" href="#verifs">Voir les vérifications</a></div>
-  </section>
-  <section class="panel" aria-labelledby="al"><h2 id="al" style="margin-bottom:12px">Alertes</h2><div class="alerts">
-   <div class="alert">${ic('clock')}<div><b>3 documents en retard</b><p class="small mut">Le plus ancien : FT-VCF-02, attendu le 01/12.</p></div></div>
-   <div class="alert">${ic('alert')}<div><b>Pièce d'entrée modifiée</b><p class="small mut">Plan archi R+1 passé à l'ind. E depuis la commande CMD-003 au BE.</p></div></div>
-   <div class="alert">${ic('msg')}<div><b>Question du BE sans réponse</b><p class="small mut">Q-07 attend depuis 3 jours.</p></div></div>
-  </div></section>
+V.aujourdhui=()=>`<div class="wrap"><div class="ph"><div><h1>Aujourd'hui</h1><div class="meta">Jeudi 4 décembre · 4 choses à traiter</div></div></div>
+ <div class="list">
+  <div class="li"><span class="ic pri">${ic('msg')}</span><div class="tx"><b>18 remarques à traiter</b><span>NDC-VEN-01 · visa VAO du 02/12</span></div><a class="btn pri" href="#remarques">Traiter</a></div>
+  <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>3 documents en retard</b><span>Le plus ancien : 6 jours</span></div><a class="btn" href="#documents">Voir</a></div>
+  <div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>Pièce modifiée après la commande au BE</b><span>Plans archi R+1 · ind. D → E</span></div><button class="btn" type="button" data-toast="Mise à jour envoyée au BE.">Prévenir le BE</button></div>
+  <div class="li"><span class="ic">${ic('be')}</span><div class="tx"><b>Question du BE</b><span>Q-07 · hauteur sous plafond R+2 · 3 j</span></div><a class="btn" href="#be">Répondre</a></div>
  </div>
- <section aria-labelledby="reg">
-  <div class="head" style="margin-bottom:12px"><div><h2 id="reg">Documents à produire</h2><p>Classés par urgence. La raison du rang est écrite sur chaque ligne.</p></div></div>
-  <div class="bar" role="img" aria-label="${COUNTS.todo} à faire, ${COUNTS.doing} en cours, ${COUNTS.done} validés">
-   <span style="width:${pct(COUNTS.todo)};background:var(--gray-soft);color:var(--gray)">${COUNTS.todo}</span>
-   <span style="width:${pct(COUNTS.doing)};background:var(--pri-soft);color:var(--pri)">${COUNTS.doing}</span>
-   <span style="width:${pct(COUNTS.done)};background:var(--ok-soft);color:var(--ok)">${COUNTS.done}</span>
-  </div>
-  <div class="legend" role="group" aria-label="Filtrer">
-   ${[['all','Tous',tot],['todo','À faire',COUNTS.todo],['doing','En cours',COUNTS.doing],['done','Validés',COUNTS.done],['late','En retard',COUNTS.late]].filter(x=>x[0]!=='all').map(([k,l,n])=>`<button type="button" data-home="${k}" aria-pressed="${f===k}"><b class="num"${k==='late'?' style="color:var(--late)"':''}>${n}</b>${l}</button>`).join('')}
-  </div>
-  <p class="small mut" style="margin:10px 0 12px">${f==='all'?'Exemple : 7 des 36 documents affichés.':`Filtre actif. <button type="button" class="btn ghost sm" data-home="all">Tout afficher</button>`}</p>
-  <div class="tw"><table class="stk"><thead><tr><th class="r">Rang</th><th>Document</th><th>Statut</th><th class="r">Échéance</th><th>Pourquoi ce rang</th><th class="detail">Qui</th></tr></thead><tbody>
-  ${rows.map((d,i)=>`<tr class="click" data-go="${d.st==='done'?'':'remarques'}"><td class="r rank num" data-l="Rang">${d.st==='done'?'—':DOCS.indexOf(d)+1}</td><td data-l="Document"><b>${d.t}</b><div class="small mut">${d.code}${d.ind!=='—'?' · ind. '+d.ind:''} · ${d.k}</div></td><td data-l="Statut"><div class="row" style="gap:6px">${stChip(d.st)}${late(d)}</div></td><td class="r num" data-l="Échéance">${d.due}</td><td data-l="Pourquoi">${d.why}</td><td class="detail" data-l="Qui">${d.who}</td></tr>`).join('')}
-  </tbody></table></div>
- </section>`;
+ <div class="sec"><h2>Documents</h2><span class="spacer"></span><a class="sm" href="#documents">Tout voir</a></div>
+ <div class="bar" role="img" aria-label="9 à faire, 6 en cours, 21 validés"><span style="width:25%;background:#c7ccd4"></span><span style="width:16.7%;background:var(--pri)"></span><span style="width:58.3%;background:var(--ok)"></span></div>
+ <div class="row sm mut"><span><b class="num" style="color:var(--ink)">9</b> à faire</span><span><b class="num" style="color:var(--ink)">6</b> en cours</span><span><b class="num" style="color:var(--ink)">21</b> validés</span><span style="color:var(--late)"><b class="num">3</b> en retard</span></div>
+ <div class="sec"><h2>Demander au projet</h2>${q('Chaque réponse cite la pièce, l\'indice, la date et la page, et ouvre le document. Si rien ne répond : « non trouvé ».')}</div>
+ <form class="ask" data-ask><input aria-label="Question" placeholder="Ex. : quel débit pour la salle 104 ?"><button class="btn pri s" type="submit" aria-label="Demander">${ic('send')}</button></form>
+ <div class="sugg"><a class="pill" href="#assistant">Quelles exigences pour la fiche CTA ?</a><a class="pill" href="#assistant">Quelles FM pour le lot 07 ?</a></div></div>`;
+
+V.documents=()=>{
+ const f=S.home, rows=DOCS.filter(d=>f==='all'||(f==='late'?d.late:d.st===f));
+ const chip=d=>({todo:'<span class="chip k-todo">À faire</span>',doing:'<span class="chip k-doing">En cours</span>',done:`<span class="chip k-done">${ic('check')}Validé</span>`}[d.st])+(d.late?` <span class="chip k-late">${d.late} j de retard</span>`:'');
+ return `<div class="wrap"><div class="ph"><h1>Documents</h1><a class="btn pri" href="#import">${ic('up')}Importer un retour</a></div>
+ <div class="row" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Filtre">${[['all','Tous',36],['todo','À faire',9],['doing','En cours',6],['done','Validés',21],['late','En retard',3]].map(([k,l,n])=>`<button type="button" data-home="${k}" aria-pressed="${f===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div>${q('Classés par urgence : retard, puis reprises demandées, puis échéance.')}</div>
+ <div class="tw"><table class="stk"><thead><tr><th class="r">#</th><th>Document</th><th>Statut</th><th class="r">Échéance</th><th>Raison</th></tr></thead><tbody>
+ ${rows.map(d=>`<tr class="go" data-go="${d.go||''}"><td class="r rk num" data-l="#">${d.st==='done'?'–':DOCS.indexOf(d)+1}</td><td data-l="Document"><span><b style="font-weight:600">${d.t}</b><br><span class="sm mut">${d.c}</span></span></td><td data-l="Statut">${chip(d)}</td><td class="r num" data-l="Échéance">${d.due}</td><td class="mut" data-l="Raison">${d.why}</td></tr>`).join('')}
+ </tbody></table></div><p class="sm mut" style="margin-top:8px">Exemple : ${rows.length} lignes affichées</p></div>`;
 };
 
 V.import=()=>{
- const st=S.imp, steps=['Choisir le fichier','Colonnes','Remarques lues'];
- const bar=`<ol class="steps" style="padding:0;margin:0 0 24px">${steps.map((s,i)=>`<li data-s="${i+1<st?'done':i+1===st?'cur':''}">${s}</li>`).join('')}</ol>`;
- let body='';
- if(st===1) body=`<div class="drop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I.up}</svg><h2>Déposez la fiche de visa ici</h2><p class="mut">Excel (.xlsx), PDF annoté ou sujets BCF (.bcfzip)</p><div class="row" style="justify-content:center"><button class="btn pri" type="button" data-imp="2">Choisir un fichier</button></div><p class="small mut">Exemple : Retour_visa_NDC-VEN-01_indB.xlsx</p></div>`;
- if(st===2 && !S.first) body=`<div class="panel stack"><div class="row">${ic('check')}<div><h2>Colonnes reconnues</h2><p class="mut">Le modèle de colonnes de ce projet a été enregistré le 14/11. Il s'applique tout seul.</p></div></div>
-   <div class="tw"><table><thead><tr><th>Dans AxiomRivet</th><th>Colonne de la fiche</th></tr></thead><tbody>
-   ${[['N° de remarque','A · « N° »'],['Document visé','B · « Document »'],['Émetteur','C · « Émis par »'],['Remarque','D · « Observation »'],['Code visa','F · « Avis »'],['Réponse de l\'entreprise','G · « Réponse entreprise »']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}
-   </tbody></table></div>
-   <div class="row"><button class="btn pri" type="button" data-imp="3">Continuer</button><button class="btn" type="button" data-first="1">Modifier les colonnes</button></div></div>`;
- if(st===2 && S.first) body=`<div class="panel stack"><div><h2>Associez les colonnes, une seule fois</h2><p class="mut">Premier retour de ce projet. Le choix sera enregistré et réutilisé pour les suivants.</p></div>
-   ${[['Remarque','D · Observation'],['N° de remarque','A · N°'],['Document visé','B · Document'],['Code visa','F · Avis'],['Réponse de l\'entreprise','G · Réponse entreprise']].map((r,i)=>`<div class="map"><label class="f" for="m${i}">${r[0]}</label><span class="arrow mut">${ic('right')}</span><select class="t" id="m${i}"><option>${r[1]}</option><option>C · Émis par</option><option>E · Lot</option><option>Aucune</option></select></div>`).join('')}
-   <p class="small mut">Aperçu, ligne 7 : « Le débit d'air neuf de la salle 104 ne correspond pas… »</p>
-   <div class="row"><button class="btn pri" type="button" data-imp="3">Enregistrer et continuer</button><button class="btn ghost" type="button" data-first="0">Revenir au modèle enregistré</button></div></div>`;
- if(st===3) body=`<div class="stack"><div class="stat"><div><small class="mut">Lignes dans le fichier</small><b class="num">19</b></div><div><small class="mut">Remarques lues</small><b class="num">18</b></div><div><small class="mut">Votre temps</small><b class="num">1 min 52 s</b></div></div>
-   <div class="panel" style="border-color:var(--late)"><div class="row">${ic('alert')}<b>1 ligne non lue, affichée ici</b></div><p class="mut" style="margin-top:6px">Ligne 23 : la cellule « Observation » est vide. <button class="btn sm" type="button">Ouvrir la ligne</button> <button class="btn sm ghost" type="button">C'est normal</button></p></div>
-   <div class="panel"><div class="row">${ic('clock')}<div><b>18 propositions en préparation</b><p class="small mut">L'IA propose le tri, le bien-fondé et une réponse citée. Vous pouvez commencer sans attendre.</p></div></div></div>
-   <div class="row"><a class="btn pri" href="#remarques">Voir les remarques</a><button class="btn ghost" type="button" data-imp="1">Importer un autre retour</button></div></div>`;
- return head('Importer un retour de visa','Deux à trois minutes. Les colonnes ne se règlent qu\'une fois par projet.')+bar+`<div style="max-width:780px">${body}</div>`;
+ let b='';
+ if(S.imp===1) b=`<div class="drop">${ic('up')}<h2>Déposer la fiche de visa</h2><p class="sm mut">Excel, PDF annoté ou BCF</p><button class="btn pri" type="button" data-imp="2">Choisir un fichier</button></div>`;
+ if(S.imp===2&&!S.map) b=`<div class="row" style="justify-content:space-between"><span class="ok">${ic('check')}Colonnes : modèle du projet</span><button class="btn gh s" type="button" data-map="1">Modifier</button></div>
+  <div class="big"><div><b class="num">18</b><span>remarques lues</span></div><div><b class="num">19</b><span>lignes du fichier</span></div><div><b class="num">1:52</b><span>min de votre temps</span></div></div>
+  <div class="li" style="border:1px solid var(--late);border-radius:12px"><span class="ic late">${ic('alert')}</span><div class="tx"><b>Ligne 23 non lue</b><span>Observation vide</span></div><button class="btn s" type="button" data-toast="Ligne 23 : cellule « Observation » vide.">Voir</button></div>
+  <p class="sm mut row" style="margin:12px 0;gap:6px">18 propositions en préparation ${q('L\'IA propose le tri, les deux axes et une réponse citée, en arrière-plan. Rien n\'est validé sans vous.')}</p>
+  <a class="btn pri" href="#remarques" style="width:100%">Traiter les remarques</a>`;
+ if(S.imp===2&&S.map) b=`<div class="row" style="gap:6px;margin-bottom:14px"><h2>Colonnes</h2>${q('Réglées une seule fois par projet, puis réutilisées pour chaque retour.')}</div>
+  <div class="map">${[['Remarque','D · Observation'],['N°','A · N°'],['Document','B · Document'],['Avis','F · Avis'],['Réponse','G · Réponse entreprise']].map((r,i)=>`<label for="mp${i}" style="font-weight:550">${r[0]}</label><select class="t" id="mp${i}"><option>${r[1]}</option><option>C · Émis par</option><option>Aucune</option></select>`).join('')}</div>
+  <div class="acts"><button class="btn pri" type="button" data-map="0">Enregistrer</button></div>`;
+ return `<div class="wrap" style="max-width:560px"><div class="ph"><h1>Importer un retour</h1></div><div class="card">${b}</div></div>`;
 };
 
 V.remarques=()=>{
- const list=REM.filter(r=>r.a===S.tab);
- const r=REM.find(x=>x.id===S.rem&&x.a===S.tab)||list[0];
- const tabs=[['rework','Reprise du document'],['reply','Réponse écrite'],['sort','À trier']];
- const done=S.written[r.id];
- const detail=r.a==='sort'?`<div class="panel stack"><div class="quote"><div class="small mut">Fiche MOE · ligne ${r.line} · ${r.doc}</div><p style="margin-top:6px">« ${r.text} »</p></div>
-  <div class="ask"><b>Comment traiter cette remarque ?</b><p class="small">Proposition de l'IA en préparation. Vous pouvez choisir dès maintenant.</p><div class="row"><button class="btn" type="button" data-sort="reply">Une réponse écrite suffit</button><button class="btn" type="button" data-sort="rework">Le document doit être repris</button></div></div>${fb('remarque '+r.id)}</div>`
- :`<div class="panel stack">
-  <div class="quote"><div class="small mut">Fiche MOE · ligne ${r.line} · ${r.doc} · émise par ${r.by}</div><p style="margin-top:6px">« ${r.text} »</p></div>
-  <div class="axes">
-   <label class="f">Bien-fondé technique<select class="t">${sel(r.m,['Fondée','Partiellement fondée','Non fondée','Indéterminé'])}</select><span class="hint">Proposé par l'IA</span></label>
-   <label class="f">Statut contractuel<select class="t">${sel(r.c,['Dans le marché','Possiblement hors marché','Sujette à interprétation','Indéterminé'])}</select>${r.c!=='Dans le marché'?'<span class="chip c-late" style="align-self:flex-start">Hors marché possible</span>':'<span class="hint">Proposé par l\'IA</span>'}</label>
-   <label class="f">Action<select class="t"><option>${r.a==='rework'?'Reprise du document':'Réponse écrite'}</option><option>${r.a==='rework'?'Réponse écrite':'Reprise du document'}</option></select><span class="hint">Proposé par l'IA</span></label>
+ const list=REM.filter(r=>r.a===S.tab), r=list[Math.min(S.ri,list.length-1)];
+ const moe={d:'moe',row:r.line,l:'Fiche MOE · ligne '+r.line};
+ SRC=r.a==='sort'?[moe]:[...r.src,moe];
+ const w=S.written[r.id];
+ const head=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="seg" role="group" aria-label="File">${[['rework','Reprise'],['reply','Réponse'],['sort','À trier']].map(([k,l])=>`<button type="button" data-tab="${k}" aria-pressed="${S.tab===k}">${l}<span class="c num">${RC[k]}</span></button>`).join('')}</div>
+  <div class="nav2"><button class="ib" type="button" data-ri="-1" aria-label="Précédente">${ic('left')}</button><span class="sm num">${S.ri+1} / ${RC[S.tab]}</span><button class="ib" type="button" data-ri="1" aria-label="Suivante">${ic('right')}</button></div></div>`;
+ let body;
+ if(r.a==='sort') body=`<div class="quote"><div class="sm mut">Ligne ${r.line}</div>${r.text}</div><div class="f" style="margin-bottom:8px">Comment la traiter ?</div><div class="acts" style="margin-top:0"><button class="btn" type="button" data-sort="Réponse écrite">Réponse écrite</button><button class="btn" type="button" data-sort="Reprise du document">Reprise du document</button></div><div class="acts">${flag()}</div>`;
+ else body=`<div class="quote"><div class="sm mut">Ligne ${r.line} · NDC-VEN-01 ind. B</div>${r.text}</div>
+  <div class="axes"><label class="f">Bien-fondé<select class="t"><option>${r.m}</option><option>Fondée</option><option>Non fondée</option></select></label><label class="f">Contrat<select class="t"><option>${r.c==='Dans le marché'?'Marché':'Hors marché ?'}</option><option>Marché</option><option>Hors marché ?</option></select></label><label class="f">Action<select class="t"><option>${r.a==='rework'?'Reprise':'Réponse'}</option><option>${r.a==='rework'?'Réponse':'Reprise'}</option></select></label></div>
+  ${r.c!=='Dans le marché'?`<p class="row" style="gap:6px;margin:-2px 0 12px"><span class="chip k-late">Hors marché possible</span>${q('Le CCTP ne prévoit pas cette demande. À traiter en fiche modificative si le MOE la confirme.')}</p>`:''}
+  <label class="f" for="rep">Réponse proposée<textarea class="t" id="rep">${r.reply}</textarea></label>
+  ${cites(SRC.slice(0,-1))}
+  ${w?`<div class="done">${ic('check')}Écrite dans la fiche, ligne ${r.line}</div><div class="acts"><button class="btn pri" type="button" data-ri="1">Suivante</button>${flag()}</div>`:`<div class="acts"><button class="btn pri" type="button" data-write="${r.id}">${ic('check')}Valider et écrire</button><button class="btn gh" type="button" data-ri="1">Passer</button><span class="spacer"></span>${flag()}</div>`}`;
+ return `<div class="split"><section class="pane">${head}${body}</section>${viewer()}</div>`;
+};
+
+V.calculs=()=>{
+ const L=CHK[S.calc], x=L[Math.min(S.ci,L.length-1)];
+ SRC=x.src;
+ const st=y=>y.fire?`<span class="chip k-fire">${ic('alert')}Écart possible</span>`:y.human?'<span class="chip k-todo">À relire</span>':y.bad?`<span class="chip k-late">${ic('alert')}${y.st}</span>`:`<span class="chip k-out">${ic('check')}${y.st}</span>`;
+ const det=y=>`<div class="det"><div class="vals"><div><small>Note</small><b class="num">${y.v}</b></div><div><small>Exigé</small><b class="num">${y.o}</b></div></div>
+  ${y.human?`<div class="row"><span class="sm mut">Relecture : Nadia B., avant le 09/12</span><button class="btn s" type="button" data-toast="Marqué relu.">Marquer relu</button></div>`:`<div class="row" style="gap:6px"><span class="chip k-out">${y.a}</span><span class="chip k-ind">Règle non validée : résultat indicatif</span>${y.fire?'':q('Ce résultat porte sur cette exigence et cet objet seulement. Exigence et valeur validées par Nadia B. le 03/12.')}</div>`}
+  <div class="row" style="margin-top:8px"><button class="btn s" type="button" data-src="0">${ic('eye')}Voir dans la note</button>${flag()}</div></div>`;
+ const fire=S.calc==='dsf'?`<div class="firebar">${ic('flame')}<span>Écarts possibles seulement. Ne remplace ni contrôle technique, ni SSI, ni essais.</span>${q('AxiomRivet compare les valeurs de la note aux exigences validées. Il ne dit jamais qu\'une installation de désenfumage est sûre, suffisante ou approuvée. Aucun écart affiché ne veut pas dire aucun problème : seules les exigences saisies sont vérifiées. Ne remplace ni le concepteur, ni le contrôleur technique, ni le coordonnateur SSI, ni la commission de sécurité, ni les essais de réception.')}</div>`:'';
+ const counts=S.calc==='cvc'?`<span><b class="num" style="color:var(--ink)">15</b> vérifiés</span><span><b class="num" style="color:var(--ink)">9</b> à relire</span><span style="color:var(--late)"><b class="num">2</b> non satisfaites</span>`:`<span><b class="num" style="color:var(--ink)">3</b> écarts possibles</span><span><b class="num" style="color:var(--ink)">11</b> non affichés</span>${q('Règle de sécurité incendie non validée : un résultat sans écart n\'est jamais montré.')}`;
+ return `<div class="split"><section class="pane">
+  <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Métier"><button type="button" data-calc="cvc" aria-pressed="${S.calc==='cvc'}">Ventilation</button><button type="button" data-calc="dsf" aria-pressed="${S.calc==='dsf'}">Désenfumage</button></div><button class="pill" type="button">${S.calc==='cvc'?'NDC-VEN-01 · ind. C':'NDC-DSF-01 · ind. A'}${ic('down')}</button></div>
+  <div class="row sm mut" style="margin:12px 0">${counts}</div>
+  ${fire}
+  <div>${L.map((y,i)=>`<button class="res" type="button" data-ci="${i}" aria-current="${i===S.ci}"><span class="r1"><span>${y.t}</span>${st(y)}</span><span class="r2 num">${y.v} · exigé ${y.o}</span></button>${i===S.ci?det(y):''}`).join('')}</div>
+  <p class="sm mut" style="margin-top:10px">Exemple : ${L.length} résultats affichés</p>
+ </section>${viewer()}</div>`;
+};
+
+V.assistant=()=>{
+ SRC=ASK;
+ const c=i=>`<button class="cite" type="button" data-src="${i}" aria-pressed="${S.src===i}"><b>[${i+1}]</b>${ASK[i].l}</button>`;
+ return `<div class="split"><section class="pane" style="display:flex;flex-direction:column">
+ <div class="chat" style="flex:1">
+  <div class="uq">Quel débit d'air neuf pour la salle 104 ?</div>
+  <div class="ua">
+   <div class="st">Le CCTP fixe 450 m³/h. ${c(0)}</div>
+   <div class="st">La FM-004, acceptée, le porte à 480 m³/h depuis le 20/10/2026. ${c(1)}</div>
+   <div class="st">Le plan R+1 indique encore 450 m³/h : les sources diffèrent. ${c(2)} ${q('AxiomRivet ne tranche pas. Priorité enregistrée pour ce projet : FM acceptée, puis CCTP, puis plans.')}</div>
+   <div>${flag()}</div>
   </div>
-  <label class="f" for="rep">Réponse proposée <span class="hint">Écrite dans la langue de la remarque. Modifiable.</span><textarea class="t" id="rep">${r.reply}</textarea></label>
-  <div class="stack" style="gap:8px"><h3>Sources citées</h3>${r.cites.map((c,i)=>`<div class="src"><div class="meta"><b>[${i+1}]</b><span>${c.ph}</span>·<span>${c.p}</span>·<span>${c.ind}</span>·<span class="num">${c.d}</span>·<span>${c.loc}</span></div><p>« ${c.txt} »</p><a href="#assistant" class="small">${ic('link')}Ouvrir la pièce à cet endroit</a></div>`).join('')}
-   <p class="small mut detail">Chaque passage cité est vérifié mot pour mot par le serveur. Une citation qui ne se retrouve pas dans la pièce est rejetée.</p></div>
-  ${done?`<div class="panel" style="border-color:var(--ok)"><div class="row ok">${ic('check')}Validée par vous et écrite dans la fiche MOE, ligne ${r.line}, colonne G.</div><p class="small mut" style="margin-top:6px">Les autres cellules de la fiche ne changent pas. La version précédente reste consultable.</p></div>`
-  :`<div class="ask"><b>Écrire cette réponse dans la fiche MOE, ligne ${r.line}, colonne « Réponse entreprise » ?</b><p class="small">Rien n'est écrit sans votre validation.</p><div class="row"><button class="btn pri" type="button" data-write="${r.id}">${ic('check')}Valider et écrire</button><button class="btn" type="button" data-skip="1">Plus tard</button></div></div>`}
-  ${fb('proposition '+r.id)}
- </div>`;
- return head('Remarques','NDC-VEN-01 ind. B · retour du 02/12 · 18 remarques',`<a class="btn" href="#import">${ic('up')}Importer un retour</a><button class="btn" type="button" data-toast="Fiche MOE exportée (copie de démonstration).">Télécharger la fiche MOE</button>`)+
- `<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${S.tab===k}">${l}<span class="n num">${RCOUNT[k]}</span></button>`).join('')}</div>
- <div class="split"><div class="list" role="list">${list.map(x=>`<button class="item" type="button" role="listitem" data-rem="${x.id}" aria-current="${x.id===r.id}"><span class="t1"><b>Ligne ${x.line}</b>${S.written[x.id]?`<span class="chip c-done">${ic('check')}Écrite</span>`:x.a==='sort'?'<span class="chip c-todo">À trier</span>':'<span class="chip c-doing">Proposée</span>'}${x.c!=='Dans le marché'&&x.c!=='Indéterminé'?'<span class="chip c-late">Hors marché possible</span>':''}</span><span>${x.text}</span></button>`).join('')}
- <p class="small mut" style="padding:12px 16px">Exemple : ${list.length} remarques affichées sur ${RCOUNT[S.tab]}.</p></div>${detail}</div>`;
+  <div class="uq">Qui a demandé le caisson en toiture ?</div>
+  <div class="ua"><div class="nf"><b>Non trouvé</b> dans les pièces du projet.</div><div>${flag()}</div></div>
+ </div>
+ <form class="ask" data-ask style="margin-top:18px"><input aria-label="Question" placeholder="Demander au projet…"><button class="btn pri s" type="submit" aria-label="Demander">${ic('send')}</button></form>
+ </section>${viewer()}</div>`;
 };
 
 V.be=()=>{
- const t=S.beTab;
- const tabs=[['cmd','Commandes'],['q','Questions'],['dep','Documents déposés']];
- let body='';
- if(t==='cmd') body=`<div class="stack">
-  <div class="panel stack"><div class="row" style="justify-content:space-between"><div><h2>CMD-003 · Note de calcul désenfumage</h2><p class="mut small">Envoyée le 18/11 · réception confirmée par le BE le 19/11 · attendue le 15/12</p></div><span class="chip c-doing">En cours au BE</span></div>
-   <div class="panel" style="border-color:var(--late);background:var(--late-soft)"><div class="row">${ic('alert')}<b>Une pièce d'entrée a changé depuis la commande</b></div><p style="margin:6px 0 10px">Plan archi R+1 : ind. D dans le paquet envoyé, ind. E reçue le 02/12.</p><div class="row"><button class="btn pri" type="button" data-toast="Mise à jour envoyée au BE. Le paquet d'entrée passe en version 2.">Envoyer la mise à jour au BE</button><button class="btn" type="button">Sans effet sur cette commande</button></div></div>
-   <h3>Paquet d'entrée gelé (version 1, 18/11)</h3>
-   <div class="tw"><table class="stk"><thead><tr><th>Pièce</th><th>Indice</th><th>Date</th><th>État</th></tr></thead><tbody>
-   ${[['CCTP lot 07','B','12/03/2026',''],['Plans archi R+1','D','30/09/2026','late'],['Plans archi RDC','D','30/09/2026',''],['Notice de sécurité incendie','A','15/04/2026',''],['FM-004','acceptée','20/10/2026','']].map(p=>`<tr><td data-l="Pièce">${p[0]}</td><td data-l="Indice">${p[1]}</td><td class="num" data-l="Date">${p[2]}</td><td data-l="État">${p[3]?'<span class="chip c-late">Nouvel indice reçu</span>':'<span class="chip c-out">Inchangée</span>'}</td></tr>`).join('')}
-   </tbody></table></div></div>
-  <div class="panel row" style="justify-content:space-between"><div><h3>CMD-002 · Note de calcul ventilation</h3><p class="small mut">Livrée ind. C le 03/12 · vérification automatique faite</p></div><a class="btn" href="#verifs">Voir la vérification</a></div>
-  <button class="btn" type="button" style="align-self:flex-start">Nouvelle commande</button></div>`;
- if(t==='q') body=`<div class="tw"><table class="stk"><thead><tr><th>N°</th><th>Question</th><th>De</th><th>Statut</th></tr></thead><tbody>
-  <tr><td data-l="N°">Q-07</td><td data-l="Question">Quelle hauteur sous plafond retenir dans le couloir du R+2 ?</td><td data-l="De">BE</td><td data-l="Statut"><span class="chip c-late">${ic('clock')}À nous de répondre · 3 j</span></td></tr>
-  <tr><td data-l="N°">Q-06</td><td data-l="Question">Le local CTA a-t-il une prise d'air neuf en façade nord ?</td><td data-l="De">BE</td><td data-l="Statut"><span class="chip c-done">Répondue le 25/11</span></td></tr>
-  <tr><td data-l="N°">Q-05</td><td data-l="Question">Merci de préciser les débits de fuite retenus pour les volets.</td><td data-l="De">Nous</td><td data-l="Statut"><span class="chip c-doing">Au BE · 1 j</span></td></tr>
-  </tbody></table></div>`;
- if(t==='dep') body=`<div class="tw"><table class="stk"><thead><tr><th>Document</th><th>Indice</th><th>Déposé le</th><th>Suite</th></tr></thead><tbody>
-  <tr><td data-l="Document">Note de calcul ventilation</td><td data-l="Indice">C</td><td class="num" data-l="Déposé le">03/12</td><td data-l="Suite"><span class="chip c-doing">Vérification interne</span></td></tr>
-  <tr><td data-l="Document">Note de calcul ventilation</td><td data-l="Indice">B</td><td class="num" data-l="Déposé le">14/11</td><td data-l="Suite"><span class="chip c-out">Envoyée au MOE le 15/11</span></td></tr>
-  </tbody></table></div><p class="small mut" style="margin-top:10px">Le BE n'envoie jamais au MOE : chaque document passe par votre vérification.</p>`;
- return head('BE Fluides Exemple','Bureau d\'études externe · lot 07 · 2 comptes',`<button class="btn" type="button">Inviter une personne du BE</button>`)+
- `<div class="grid2" style="margin-bottom:24px"><div class="panel"><div class="row" style="margin-bottom:8px">${ic('eye')}<h3>Ce que le BE voit</h3></div><p class="mut">Les pièces techniques du lot 07, ses commandes, ses paquets d'entrée, ses propres documents et les remarques que vous lui renvoyez.</p></div>
- <div class="panel"><div class="row" style="margin-bottom:8px">${ic('noeye')}<h3>Ce que le BE ne voit pas</h3></div><p class="mut">CCAP, DPGF et prix, autres lots, échanges avec le MOE, vos notes internes.</p></div></div>
- <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" type="button" data-be="${k}" aria-selected="${t===k}">${l}</button>`).join('')}</div>${body}`;
+ const t=S.be;
+ const body={todo:`<div class="list">
+   <div class="li"><span class="ic late">${ic('alert')}</span><div class="tx"><b>CMD-003 · pièce modifiée</b><span>Plans archi R+1 · ind. D → E</span></div><button class="btn pri" type="button" data-toast="Mise à jour envoyée au BE.">Prévenir le BE</button></div>
+   <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>Q-07 · hauteur sous plafond R+2</b><span>Attend notre réponse · 3 j</span></div><button class="btn" type="button">Répondre</button></div>
+   <div class="li"><span class="ic pri">${ic('calc')}</span><div class="tx"><b>Note ventilation ind. C déposée</b><span>Vérifiée · 2 non satisfaites</span></div><a class="btn" href="#calculs">Voir</a></div></div>`,
+  cmd:`<div class="list">
+   <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>CMD-003 · Note désenfumage</b><span>Attendue le 15/12 · paquet d'entrée gelé le 18/11</span></div><span class="chip k-late">1 pièce modifiée</span></div>
+   <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>CMD-002 · Note ventilation</b><span>Livrée ind. C le 03/12</span></div><span class="chip k-done">${ic('check')}Livrée</span></div></div>`,
+  q:`<div class="list">
+   <div class="li"><div class="tx"><b>Q-07 · Hauteur sous plafond du couloir R+2 ?</b><span>Du BE · 01/12</span></div><span class="chip k-late">À nous · 3 j</span></div>
+   <div class="li"><div class="tx"><b>Q-06 · Prise d'air neuf en façade nord ?</b><span>Du BE · 22/11</span></div><span class="chip k-done">Répondue</span></div>
+   <div class="li"><div class="tx"><b>Q-05 · Débits de fuite des volets ?</b><span>De nous · 03/12</span></div><span class="chip k-doing">Au BE · 1 j</span></div></div>`}[t];
+ return `<div class="wrap"><div class="ph"><div><h1>BE Fluides Exemple</h1><div class="meta row" style="gap:6px">Lot 07 · accès limité ${q('Voit : pièces techniques du lot 07, ses commandes, ses documents, les remarques renvoyées. Ne voit pas : CCAP, DPGF et prix, autres lots, échanges avec le MOE. Le BE n\'envoie jamais au MOE directement.')}</div></div><button class="btn pri" type="button">${ic('plus')}Nouvelle commande</button></div>
+ <div class="seg" role="group" aria-label="Vue" style="margin-bottom:14px">${[['todo','À traiter',3],['cmd','Commandes',2],['q','Questions',3]].map(([k,l,n])=>`<button type="button" data-be="${k}" aria-pressed="${t===k}">${l}<span class="c num">${n}</span></button>`).join('')}</div>${body}</div>`;
 };
 
-V.verifs=()=>{
- const cvc=`<div class="stack">
-  <div class="panel"><div class="row" style="justify-content:space-between"><div><h2>NDC-VEN-01 ind. C · déposée par le BE le 03/12</h2><p class="mut small">24 calculs repérés dans la note</p></div></div>
-   <div class="inv" style="margin:14px 0 8px" role="img" aria-label="15 vérifiés par le moteur, 9 à relire par une personne"><span style="width:62.5%;background:var(--pri)"></span><span style="width:37.5%;background:var(--late)"></span></div>
-   <div class="row small"><span><b class="num">15</b> vérifiés par le moteur (9 avec preuve Lean)</span><span><b class="num">9</b> non vérifiés par le moteur : relecture humaine</span><span><b class="num">3</b> exigences non satisfaites</span></div></div>
-  ${[
-   {r:'Débit d\'air neuf, salle 104',o:'≥ 480 m³/h (FM-004)',v:'450 m³/h',st:'Non satisfaite',a:'Preuve formelle (Lean)',bad:1},
-   {r:'Somme des débits soufflés R+1 = débit de la CTA',o:'6 200 m³/h ± 5 %',v:'6 640 m³/h',st:'Non satisfaite',a:'Preuve formelle (Lean)',bad:1},
-   {r:'Vitesse dans la gaine principale R+1',o:'≤ 5,0 m/s',v:'4,6 m/s',st:'Satisfaite',a:'Calcul',bad:0}
-  ].map((x,i)=>`<article class="res"><div class="row" style="justify-content:space-between"><h3>${x.r}</h3><span class="chip ${x.bad?'c-late':'c-out'}">${x.bad?ic('alert'):''}${x.st}</span></div>
-   <div class="vals"><div><small>Valeur de la note</small><b class="num">${x.v}</b></div><div><small>Exigence validée</small><b class="num">${x.o}</b></div><div class="detail"><small>Source</small><b>CCTP § 4.3.2 · p. 12 de la note</b></div></div>
-   <div class="row" style="gap:6px"><span class="chip c-out">Assurance : ${x.a}</span>${ind}</div>
-   <p class="small mut">Ce résultat porte sur cette exigence et cet objet seulement. <span class="detail">Exigence et valeur validées par Nadia B. le 03/12.</span></p>${fb('vérification '+(i+1))}</article>`).join('')}
-  <article class="res"><div class="row" style="justify-content:space-between"><h3>Pertes de charge du réseau R+2</h3><span class="chip c-todo">Non vérifié par le moteur</span></div><p class="mut">À relire par une personne. Assigné à Nadia B., avant le 09/12.</p><div class="row"><button class="btn sm" type="button">Marquer comme relu</button></div>${fb('relecture R+2')}</article>
-  <p class="small mut">Exemple : 4 résultats affichés sur 24.</p></div>`;
- const dsf=`<div class="stack">
-  <div class="fire" role="note">${ic('flame',22)}<div><b>Désenfumage : sécurité des personnes</b><ul><li>AxiomRivet compare les valeurs de la note aux exigences validées et liste des écarts possibles. Il ne dit jamais qu'une installation est sûre, suffisante ou approuvée.</li><li>Aucun écart affiché ne veut pas dire aucun problème : seules les exigences saisies sont vérifiées.</li><li>Ne remplace ni le concepteur, ni le contrôleur technique, ni le coordonnateur SSI, ni la commission de sécurité, ni les essais de réception.</li></ul></div></div>
-  <div class="panel"><h2>NDC-DSF-01 ind. A · règles de désenfumage non validées</h2><p class="mut" style="margin-top:6px">Tant qu'une personne compétente en sécurité incendie n'a pas validé ces règles, seuls les écarts possibles sont montrés.</p></div>
-  ${[
-   {r:'Débit d\'extraction, zone ZD-2 (couloir R+1)',v:'9 800 m³/h',o:'10 500 m³/h'},
-   {r:'Classe du ventilateur VE-DSF-01',v:'F300 60',o:'F400 120'},
-   {r:'Zone ZD-4 : absente des plans, présente dans la note',v:'1 zone',o:'Rapprochement note / plans / nomenclature'}
-  ].map((x,i)=>`<article class="res"><div class="row" style="justify-content:space-between"><h3>${x.r}</h3><span class="chip c-fire">${ic('alert')}Écart possible</span></div>
-   <div class="vals"><div><small>Valeur de la note</small><b class="num">${x.v}</b></div><div><small>Exigence ou référence</small><b class="num">${x.o}</b></div></div>
-   <div class="row" style="gap:6px"><span class="chip c-out">Assurance : Calcul</span>${ind}</div>${fb('désenfumage '+(i+1))}</article>`).join('')}
-  <div class="panel" style="border-style:dashed"><b>11 résultats non affichés</b><p class="mut small" style="margin-top:4px">Règle de sécurité incendie non validée : un résultat qui ne trouve pas d'écart n'est jamais montré.</p></div></div>`;
- return head('Vérifications des notes de calcul','Chaque calcul de la note est vérifié par le moteur, ou marqué pour une relecture humaine.',`<button class="btn" type="button">Vérifier une autre note</button>`)+
- `<div class="tabs" role="tablist"><button role="tab" type="button" data-v="cvc" aria-selected="${S.vTab==='cvc'}">Ventilation</button><button role="tab" type="button" data-v="dsf" aria-selected="${S.vTab==='dsf'}">Désenfumage</button></div>${S.vTab==='cvc'?cvc:dsf}`;
+V.pilotage=()=>{
+ const t=S.pil;
+ const body={lots:`<div class="tw"><table class="stk"><thead><tr><th>Lot</th><th class="r">En retard</th><th class="r">Remarques</th><th class="r">FM</th><th class="r">Interfaces</th><th class="r">Calculs BE vérifiés</th></tr></thead><tbody>
+  ${[['07 CVC · désenfumage',3,18,1,2,'15 / 24'],['05 Électricité',1,4,0,1,'–'],['08 Plomberie',0,2,0,0,'–']].map(l=>`<tr><td data-l="Lot"><b style="font-weight:600">${l[0]}</b></td><td class="r num" data-l="En retard"${l[1]?' style="color:var(--late);font-weight:650"':''}>${l[1]}</td><td class="r num" data-l="Remarques">${l[2]}</td><td class="r num" data-l="FM">${l[3]}</td><td class="r num" data-l="Interfaces">${l[4]}</td><td class="r num" data-l="Calculs BE">${l[5]}</td></tr>`).join('')}</tbody></table></div>`,
+  fm:`<div class="row" style="margin-bottom:10px"><label class="sm mut" for="dt">Marché à la date du</label><input class="t" id="dt" type="date" value="2026-12-04" style="width:auto;min-height:36px"></div><div class="list">
+   <div class="li"><div class="tx"><b>FM-004 · Débit salle 104</b><span>Effet le 20/10/2026</span></div><span class="chip k-done">Acceptée</span></div>
+   <div class="li"><div class="tx"><b>FM-006 · Caisson supplémentaire</b><span>Au MOE depuis le 28/11</span></div><span class="chip k-doing">Proposée</span></div>
+   <div class="li"><div class="tx"><b>FM-005 · Grilles R+2</b><span>Le 12/11</span></div><span class="chip k-out">Refusée</span></div></div>`,
+  itf:`<div class="list">
+   <div class="li"><span class="ic late">${ic('clock')}</span><div class="tx"><b>Alimentation CTA toiture</b><span>Lot 05 → 07 · attendue le 02/12</span></div><button class="btn" type="button" data-toast="Relance préparée pour le lot 05.">Relancer</button></div>
+   <div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>Asservissements désenfumage</b><span>Lot 07 → 05 · pour le 12/12</span></div><span class="chip k-todo">À fournir</span></div>
+   <div class="li"><span class="ic">${ic('check')}</span><div class="tx"><b>Trémies R+2</b><span>Lot 07 → 02 · le 20/11</span></div><span class="chip k-done">Fournie</span></div></div>`}[t];
+ return `<div class="wrap"><div class="ph"><h1>Pilotage</h1></div><div class="seg" role="group" aria-label="Vue" style="margin-bottom:14px">${[['lots','Lots'],['fm','Fiches modificatives'],['itf','Interfaces']].map(([k,l])=>`<button type="button" data-pil="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>${body}</div>`;
 };
 
-V.assistant=()=>`${head('Assistant du projet','Chaque phrase cite sa source : phase, pièce, indice, date. Sinon : non trouvé.')}
- <div class="chat">
-  <div class="q">Quel débit d'air neuf pour la salle 104, et a-t-il changé ?</div>
-  <div class="a">
-   <div class="st"><p>Le CCTP fixe le débit d'air neuf de chaque salle d'enseignement dans son tableau 4.3, à 450 m³/h pour la salle 104.</p><span class="cite"><span><b>Marché</b></span><span>CCTP lot 07</span><span>ind. B</span><span class="num">12/03/2026</span><span>§ 4.3.2, p. 18</span></span></div>
-   <div class="st"><p>La fiche modificative FM-004, acceptée, porte ce débit à 480 m³/h à partir du 20/10/2026.</p><span class="cite"><span><b>Modification</b></span><span>FM-004</span><span>acceptée</span><span class="num">20/10/2026</span><span>p. 1</span></span></div>
-   <div class="st"><p>Deux sources donnent des valeurs différentes. AxiomRivet ne tranche pas :</p>
-    <div class="versus"><div class="src"><div class="meta"><b>Exécution</b>· Plan réseaux R+1 · ind. C · 21/11/2026</div><p>« Salle 104 : <mark>450 m³/h</mark> »</p></div><div class="src"><div class="meta"><b>Modification</b>· FM-004 · 20/10/2026</div><p>« porté à <mark>480 m³/h</mark> »</p></div></div>
-    <p class="small mut">Ordre de priorité enregistré pour ce projet : FM acceptée, puis CCTP, puis plans.</p></div>
-   ${fb('réponse assistant 1')}
-  </div>
-  <div class="q">Qui a demandé le caisson d'extraction en toiture des sanitaires ?</div>
-  <div class="a"><div class="nf"><b>Non trouvé</b> dans les pièces du projet indexées (marché, exécution, visas, comptes rendus de chantier).</div>${fb('réponse assistant 2')}</div>
- </div>
- <div class="composer">
-  <div class="row" style="gap:8px"><button class="btn sm" type="button">Quelles exigences s'appliquent à ce document ?</button><button class="btn sm" type="button">Quelles FM concernent le lot 07 ?</button></div>
-  <div class="row" style="flex-wrap:nowrap"><label for="qq" class="sr" style="position:absolute;left:-9999px">Votre question</label><input class="t" id="qq" placeholder="Posez une question sur le projet"><button class="btn pri" type="button" aria-label="Envoyer" data-toast="Maquette : la question n'est pas envoyée.">${ic('send')}</button></div>
-  <div class="row small mut detail"><span>Phases : toutes</span><span>À la date du : aujourd'hui</span></div>
- </div>`;
-
-V.pilotage=()=>`${head('Pilotage','Ce qui est en retard, ce qui change, ce que les autres lots attendent.')}
- <section style="margin-bottom:28px"><h2 style="margin-bottom:12px">Par lot</h2><div class="tw"><table class="stk"><thead><tr><th>Lot</th><th class="r">Documents en retard</th><th class="r">Remarques ouvertes</th><th class="r">FM en attente</th><th class="r">Interfaces ouvertes</th><th class="detail">Calculs du BE vérifiés</th></tr></thead><tbody>
-  ${[['07 CVC · désenfumage',3,18,1,2,'15 / 24'],['05 Électricité',1,4,0,1,'—'],['08 Plomberie',0,2,0,0,'—']].map(l=>`<tr><td data-l="Lot"><b>${l[0]}</b></td><td class="r num" data-l="En retard">${l[1]?`<span style="color:var(--late);font-weight:650">${l[1]}</span>`:'0'}</td><td class="r num" data-l="Remarques">${l[2]}</td><td class="r num" data-l="FM">${l[3]}</td><td class="r num" data-l="Interfaces">${l[4]}</td><td class="detail num" data-l="BE vérifié">${l[5]}</td></tr>`).join('')}
- </tbody></table></div></section>
- <div class="grid2">
- <section><h2 style="margin-bottom:12px">Fiches modificatives</h2><div class="tw"><table class="stk"><thead><tr><th>FM</th><th>Objet</th><th>Statut</th></tr></thead><tbody>
-  <tr><td data-l="FM">FM-004</td><td data-l="Objet">Débit d'air neuf salle 104</td><td data-l="Statut"><span class="chip c-done">Acceptée · effet 20/10</span></td></tr>
-  <tr><td data-l="FM">FM-006</td><td data-l="Objet">Caisson d'extraction supplémentaire</td><td data-l="Statut"><span class="chip c-doing">Proposée · au MOE</span></td></tr>
-  <tr><td data-l="FM">FM-005</td><td data-l="Objet">Déplacement des grilles R+2</td><td data-l="Statut"><span class="chip c-out">Refusée le 12/11</span></td></tr>
- </tbody></table></div><p class="small mut" style="margin-top:8px">Voir le marché tel qu'il était à une date : <input class="t" type="date" value="2026-10-01" style="width:auto;display:inline-block;min-height:36px" aria-label="Date"></p></section>
- <section><h2 style="margin-bottom:12px">Interfaces entre lots</h2><div class="tw"><table class="stk"><thead><tr><th>Quoi</th><th>Entre</th><th class="r">Pour le</th></tr></thead><tbody>
-  <tr><td data-l="Quoi">Alimentation électrique de la CTA en toiture<div><span class="chip c-late">${ic('clock')}En retard</span></div></td><td data-l="Entre">05 → 07</td><td class="r num" data-l="Pour le">02/12</td></tr>
-  <tr><td data-l="Quoi">Liste des asservissements désenfumage<div><span class="chip c-todo">À fournir</span></div></td><td data-l="Entre">07 → 05</td><td class="r num" data-l="Pour le">12/12</td></tr>
-  <tr><td data-l="Quoi">Réservations des trémies R+2<div><span class="chip c-done">Fournie</span></div></td><td data-l="Entre">07 → 02</td><td class="r num" data-l="Pour le">20/11</td></tr>
- </tbody></table></div></section></div>
- <section class="panel" style="margin-top:28px"><h2 style="margin-bottom:12px">Alertes</h2><div class="alerts">
-  <div class="alert">${ic('clock')}<div><b>NDC-VEN-01 : 6 jours de retard</b><p class="small mut">Délai de visa constaté sur ce projet : 9 jours en moyenne. Dernière date d'envoi utile pour la réception : 11/12.</p></div></div>
-  <div class="alert">${ic('alert')}<div><b>Interface 05 → 07 en retard</b><p class="small mut">Bloque la fiche technique CTA. Relancer le lot 05 ?</p></div></div>
-  <div class="alert">${ic('msg')}<div><b>Résumé du jour par courriel</b><p class="small mut">Des nombres et des liens, jamais le contenu des documents.</p></div></div>
- </div></section>`;
-
-V.parametres=()=>`${head('Paramètres','')}
- <div class="set"><nav class="snav" aria-label="Sections"><a href="#s-app" data-anchor>Apparence</a><a href="#s-ia" data-anchor>Modèle IA</a><a href="#s-users" data-anchor>Utilisateurs</a></nav>
- <div class="stack" style="gap:28px">
-  <section class="panel stack" id="s-app"><h2>Apparence</h2>
-   <fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="f" style="font-weight:600;margin-bottom:8px">Thème</legend>
-    <div class="theme"><label><input type="radio" name="th" value="light" ${document.documentElement.dataset.appTheme==='light'?'checked':''}><span class="pv l" aria-hidden="true"><i></i><em></em></span><b>Clair</b><span class="hint">Par défaut</span></label>
-    <label><input type="radio" name="th" value="dark" ${document.documentElement.dataset.appTheme==='dark'?'checked':''}><span class="pv d" aria-hidden="true"><i></i><em></em></span><b>Sombre</b><span class="hint">Pour les bureaux peu éclairés</span></label></div></fieldset>
-   <div class="row"><span class="f" style="font-weight:600">Taille du texte</span><div class="seg" role="group" aria-label="Taille du texte"><button type="button" data-text="normal" aria-pressed="${document.documentElement.dataset.text==='normal'}">Normale</button><button type="button" data-text="grand" aria-pressed="${document.documentElement.dataset.text==='grand'}">Grande</button></div></div>
-   <label class="f" style="max-width:280px">Langue de l'interface<select class="t"><option>Français</option><option>English</option></select></label>
-  </section>
-  <section class="panel stack" id="s-ia"><div><h2>Modèle IA</h2><p class="mut" style="margin-top:6px">Tout fournisseur compatible OpenAI. Le contenu des documents ne part que vers lui.</p></div>
-   <div class="grid2"><label class="f" for="u">Adresse de l'API<input class="t" id="u" value="https://api.fournisseur-exemple.test/v1"></label><label class="f" for="k">Clé<input class="t" id="k" type="password" value="sk-exemple-0000000000"><span class="hint">Stockée chiffrée sur le serveur, jamais réaffichée.</span></label></div>
-   <label class="f" for="mdl" style="max-width:420px">Modèle par défaut<input class="t" id="mdl" value="modele-rapide-exemple"></label>
-   <div class="row"><button class="btn" type="button" data-test="1">Tester la connexion</button>${S.tested?`<span class="ok">${ic('check')} Réponse en 1,2 s. Modèle trouvé. Sortie structurée acceptée.</span>`:''}</div>
-   <h3>Modèle par tâche</h3>
-   <div class="tw"><table class="stk"><thead><tr><th>Tâche</th><th>Modèle</th></tr></thead><tbody>
-   ${['Tri et réponse aux remarques','Inventaire des notes de calcul','Comparaison des fiches techniques','Assistant du projet'].map((t,i)=>`<tr><td data-l="Tâche">${t}</td><td data-l="Modèle"><select class="t" aria-label="Modèle pour ${t}" style="min-height:40px"><option>Par défaut</option><option${i===3?' selected':''}>modele-precis-exemple</option></select></td></tr>`).join('')}
-   </tbody></table></div>
-   <label class="row small" style="gap:10px"><input type="checkbox" checked style="width:20px;height:20px;accent-color:var(--pri)">Demander au fournisseur de ne rien conserver (si proposé)</label>
-  </section>
-  <section class="panel stack" id="s-users"><h2>Utilisateurs et invitations</h2>
-   <div class="tw"><table class="stk"><thead><tr><th>Nom</th><th>Rôle</th><th>Lots</th><th class="detail">Double authentification</th></tr></thead><tbody>
-   ${[['Camille R.','Administrateur','Tous','Activée'],['Nadia B.','Rédactrice','07','Activée'],['Léo M.','Valideur des règles','07','Activée'],['Paul D. · BE Fluides Exemple','BE externe','07, pièces techniques','En attente']].map(u=>`<tr><td data-l="Nom">${u[0]}</td><td data-l="Rôle">${u[1]}</td><td data-l="Lots">${u[2]}</td><td class="detail" data-l="2FA">${u[3]}</td></tr>`).join('')}
-   </tbody></table></div>
-   <h3>Inviter</h3>
-   <div class="grid2"><label class="f" for="em">Adresse e-mail<input class="t" id="em" type="email" placeholder="prenom.nom@exemple.fr"></label><label class="f" for="ro">Rôle<select class="t" id="ro"><option>Rédacteur</option><option>Lecture seule</option><option>Valideur des règles</option><option>BE externe</option><option>Administrateur</option></select></label></div>
-   <div><button class="btn pri" type="button" data-toast="Invitation préparée (maquette : rien n'est envoyé).">Envoyer l'invitation</button></div>
-  </section>
- </div></div>`;
-
-V.bienvenue=()=>{
- const w=S.wiz, steps=['Le projet','Pièces du marché','Documents à produire','Équipe'];
- const bar=`<ol class="steps" style="padding:0;margin:0 0 24px">${steps.map((s,i)=>`<li data-s="${i+1<w?'done':i+1===w?'cur':''}">${s}</li>`).join('')}</ol>`;
- let b='';
- if(w===1) b=`<div class="panel stack"><label class="f" for="pn">Nom du projet<input class="t" id="pn" value="Projet démo · Bâtiment A"></label><div class="grid2"><label class="f" for="lt">Votre lot<input class="t" id="lt" value="07"></label><label class="f" for="tr">Métier<select class="t" id="tr"><option>CVC et désenfumage</option></select><span class="hint">Les autres métiers arrivent ensuite.</span></label></div><label class="f" for="ph">Phase actuelle<select class="t" id="ph"><option>Exécution</option><option>Préparation</option><option>Réception</option></select></label></div>`;
- if(w===2) b=`<div class="stack"><div class="drop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I.up}</svg><h2>Déposez les pièces signées du marché</h2><p class="mut">CCTP, CCAP, DPGF, plans, notices… en une fois. AxiomRivet reconnaît leur nature ; vous corrigez si besoin.</p></div>
-  <div class="panel kinds"><h3 style="margin-bottom:6px">Reconnues</h3>${[['CCTP_lot07_indB.pdf','CCTP','12/03/2026'],['DPGF_lot07.xlsx','DPGF','12/03/2026'],['CCAP.pdf','CCAP','05/03/2026'],['Plans_archi_R1_indD.pdf','Plan','30/09/2026']].map(f=>`<div><span>${ic('file')} ${f[0]}</span><select class="t" aria-label="Nature de ${f[0]}"><option>${f[1]}</option><option>Autre pièce</option></select><input class="t" aria-label="Date de ${f[0]}" value="${f[2]}"></div>`).join('')}</div></div>`;
- if(w===3) b=`<div class="panel"><p class="mut" style="margin-bottom:8px">Liste type pour un lot CVC et désenfumage. Décochez ce qui ne vous concerne pas, ajoutez le reste plus tard.</p>${['Notes de calcul ventilation','Note de calcul désenfumage','Plans de réseaux par niveau','Synoptiques','Fiches techniques des équipements','Carnets de détails','Procès-verbaux d\'essais'].map((t,i)=>`<label class="check"><input type="checkbox" ${i<6?'checked':''}>${t}</label>`).join('')}</div>`;
- if(w===4) b=`<div class="panel stack"><p class="mut">Invitez vos collègues maintenant ou plus tard. Le BE externe s'invite depuis son écran.</p><div class="grid2"><label class="f" for="ie">Adresse e-mail<input class="t" id="ie" type="email" placeholder="prenom.nom@exemple.fr"></label><label class="f" for="ir">Rôle<select class="t" id="ir"><option>Rédacteur</option><option>Lecture seule</option></select></label></div></div>`;
- return `<div class="wiz">${head('Votre premier projet',`Étape ${w} sur 4 · environ 5 minutes`,`<button class="btn ghost" type="button" data-toast="Le projet de démonstration est ouvert." data-go-to="accueil">Essayer le projet de démonstration</button>`)}${bar}${b}
- <div class="row" style="margin-top:20px">${w>1?`<button class="btn" type="button" data-wiz="${w-1}">Retour</button>`:''}${w<4?`<button class="btn pri" type="button" data-wiz="${w+1}">Continuer</button>`:`<a class="btn pri" href="#accueil">Ouvrir le projet</a>`}${w===4?'<a class="btn ghost" href="#accueil">Passer</a>':''}</div></div>`;
+V.parametres=()=>{
+ const t=S.set, R=document.documentElement;
+ const body={app:`<div class="fs"><div><div class="f" style="margin-bottom:6px">Thème</div><div class="theme"><label><input type="radio" name="th" value="light" ${R.dataset.appTheme==='light'?'checked':''}><span class="pv l" aria-hidden="true"><i></i><em></em></span>Clair</label><label><input type="radio" name="th" value="dark" ${R.dataset.appTheme==='dark'?'checked':''}><span class="pv d" aria-hidden="true"><i></i><em></em></span>Sombre</label></div></div>
+   <div><div class="f" style="margin-bottom:6px">Taille du texte</div><div class="seg" role="group" aria-label="Taille du texte"><button type="button" data-text="normal" aria-pressed="${R.dataset.text==='normal'}">Normale</button><button type="button" data-text="grand" aria-pressed="${R.dataset.text==='grand'}">Grande</button></div></div>
+   <label class="f" style="max-width:240px">Langue<select class="t"><option>Français</option><option>English</option></select></label></div>`,
+  ia:`<div class="fs"><label class="f" for="u"><span class="row" style="gap:6px">Adresse de l'API ${q('Tout fournisseur compatible OpenAI. Le contenu des documents ne part que vers lui.')}</span><input class="t" id="u" value="https://api.fournisseur-exemple.test/v1"></label>
+   <label class="f" for="k">Clé<input class="t" id="k" type="password" value="sk-exemple-000000"></label>
+   <label class="f" for="mdl">Modèle<input class="t" id="mdl" value="modele-rapide-exemple"></label>
+   <div class="row"><button class="btn" type="button" data-test="1">Tester</button>${S.tested?`<span class="ok">${ic('check')}Connecté · 1,2 s</span>`:''}</div>
+   <details><summary style="cursor:pointer;font-weight:600;min-height:36px">Modèle par tâche</summary><div class="tw" style="margin-top:10px"><table class="stk"><tbody>${['Remarques','Notes de calcul','Fiches techniques','Assistant'].map((x,i)=>`<tr><td data-l="Tâche">${x}</td><td data-l="Modèle"><select class="t" aria-label="Modèle ${x}" style="min-height:38px"><option>Par défaut</option><option${i===3?' selected':''}>modele-precis-exemple</option></select></td></tr>`).join('')}</tbody></table></div></details>
+   <label class="row sm" style="gap:8px"><input type="checkbox" checked style="width:18px;height:18px;accent-color:var(--pri)">Aucune conservation chez le fournisseur</label></div>`,
+  users:`<div class="list">${[['Camille R.','Administratrice'],['Nadia B.','Rédactrice · lot 07'],['Léo M.','Valideur des règles'],['Paul D.','BE externe · lot 07']].map(u=>`<div class="li"><span class="ic">${u[0][0]}</span><div class="tx"><b>${u[0]}</b><span>${u[1]}</span></div></div>`).join('')}</div>
+   <div class="row" style="margin-top:14px;align-items:flex-end"><label class="f" for="em" style="flex:2 1 200px">E-mail<input class="t" id="em" type="email" placeholder="prenom.nom@exemple.fr"></label><label class="f" for="ro" style="flex:1 1 140px">Rôle<select class="t" id="ro"><option>Rédacteur</option><option>Lecture seule</option><option>Valideur des règles</option><option>BE externe</option><option>Administrateur</option></select></label><button class="btn pri" type="button" data-toast="Invitation prête (maquette : rien n'est envoyé).">Inviter</button></div>`}[t];
+ return `<div class="wrap" style="max-width:640px"><div class="ph"><h1>Paramètres</h1></div><div class="seg" role="group" aria-label="Section" style="margin-bottom:18px">${[['app','Apparence'],['ia','Modèle IA'],['users','Utilisateurs']].map(([k,l])=>`<button type="button" data-set="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>${body}</div>`;
 };
 
-/* ---------- router ---------- */
-const view=document.getElementById('view');
-const nav=document.getElementById('nav');
-nav.innerHTML=NAV.filter(n=>n[2]).map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}${n[0]==='accueil'?'<span class="cnt num">3</span>':''}</a>`).join('');
-const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)};
-const cur=()=>{const r=location.hash.slice(1);return V[r]?r:'accueil'};
-const render=()=>{
- const r=cur();
- view.innerHTML=V[r]();
+V.nouveau=()=>{
+ const w=S.wiz;
+ const b={1:`<h2>Le projet</h2><label class="f" for="pn">Nom<input class="t" id="pn" value="Projet démo"></label><div class="map"><label class="f" for="lt">Lot<input class="t" id="lt" value="07"></label><label class="f" for="tr">Métier<select class="t" id="tr"><option>CVC · désenfumage</option></select></label></div>`,
+  2:`<div class="row" style="gap:6px"><h2>Les pièces du marché</h2>${q('CCTP, CCAP, DPGF, plans… La nature et la date sont reconnues ; corrigez si besoin.')}</div><div class="drop" style="padding:24px">${ic('up')}<button class="btn" type="button">Choisir les fichiers</button></div><div class="list">${[['CCTP lot 07','CCTP · 12/03/2026'],['DPGF lot 07','DPGF · 12/03/2026'],['Plans archi R+1','Plan · ind. D']].map(f=>`<div class="li"><span class="ic">${ic('doc')}</span><div class="tx"><b>${f[0]}</b><span>${f[1]}</span></div><span class="ok">${ic('check')}</span></div>`).join('')}</div>`,
+  3:`<h2>Les documents à produire</h2><div class="list">${['Notes de calcul ventilation','Note de calcul désenfumage','Plans de réseaux','Fiches techniques','Synoptiques'].map((x,i)=>`<label class="li" style="cursor:pointer" for="dk${i}"><input id="dk${i}" type="checkbox" checked style="width:20px;height:20px;accent-color:var(--pri)"><span class="tx">${x}</span></label>`).join('')}</div>`,
+  4:`<h2>L'équipe</h2><label class="f" for="ie">E-mail<input class="t" id="ie" type="email" placeholder="prenom.nom@exemple.fr"></label>`}[w];
+ return `<div class="wrap" style="max-width:520px"><div class="ph"><h1>Nouveau projet</h1><a class="btn gh s" href="#aujourdhui">Voir la démo</a></div><div class="steps" role="img" aria-label="Étape ${w} sur 4">${[1,2,3,4].map(i=>`<i class="${i<=w?'on':''}"></i>`).join('')}</div><div class="card fs">${b}</div>
+ <div class="acts">${w>1?`<button class="btn" type="button" data-wiz="${w-1}">Retour</button>`:''}<span class="spacer"></span>${w<4?`<button class="btn pri" type="button" data-wiz="${w+1}">Continuer</button>`:`<a class="btn pri" href="#aujourdhui">Ouvrir le projet</a>`}</div></div>`;
+};
+
+/* ---------- shell ---------- */
+const root=document.documentElement, view=document.getElementById('view');
+const FULL=['remarques','calculs','assistant'];
+document.getElementById('nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}${n[3]?`<span class="n num">${n[3]}</span>`:''}</a>`).join('');
+document.getElementById('navLow').innerHTML=LOW.map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}</a>`).join('');
+document.getElementById('tabbar').innerHTML=[['aujourdhui',"Aujourd'hui",'today'],['documents','Documents','docs'],['remarques','Remarques','msg'],['calculs','Calculs','calc']].map(n=>`<a href="#${n[0]}" data-r="${n[0]}">${ic(n[2])}${n[1]}</a>`).join('')+`<button type="button" data-act="menu">${ic('menu')}Menu</button>`;
+document.getElementById('bugBtn').innerHTML=ic('bug')+'Un problème ?';
+const mb=document.getElementById('menuBtn');mb.innerHTML=ic('menu');
+const tip=document.getElementById('tip');
+const hideTip=()=>tip.classList.remove('on');
+const showTip=b=>{tip.textContent=b.dataset.tip;const w=Math.min(320,innerWidth-24);tip.style.maxWidth=w+'px';tip.classList.add('on');const r=b.getBoundingClientRect();const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(12,r.left+11-tw/2),innerWidth-tw-12)+'px';const th=tip.offsetHeight;tip.style.top=(r.bottom+8+th>innerHeight-12?r.top-th-8:r.bottom+8)+'px'};
+const cur=()=>{const r=location.hash.slice(1);return V[r]?r:'aujourdhui'};
+const draw=()=>{const r=cur();view.classList.toggle('full',FULL.includes(r));view.innerHTML=V[r]();const h=view.querySelector('.vcanvas #hl');if(h)h.scrollIntoView({block:'center',inline:'nearest'})};
+const render=()=>{const r=cur();S.src=0;S.page=null;S.open=false;draw();view.scrollTop=0;scrollTo(0,0);
  document.querySelectorAll('[data-r]').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- const n=NAV.find(x=>x[0]===r);
- document.getElementById('mockScreen').textContent='Écran : '+(n?n[1]:r)+' · '+(n&&n[3]?n[3]:META[r]||'');
- document.getElementById('side').classList.remove('open');
-};
-const rerender=()=>{const y=scrollY;view.innerHTML=V[cur()]();scrollTo(0,y)};
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#s-'))return;render();scrollTo(0,0)});
+ document.getElementById('mockScreen').textContent=META[r]||'';document.getElementById('side').classList.remove('open');hideTip()};
+addEventListener('hashchange',render);
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
+const save=(k,v)=>{try{localStorage.setItem('ar-mock2-'+k,v)}catch(e){}};
+try{const a=localStorage.getItem('ar-mock2-theme');if(a)root.dataset.appTheme=a;const b=localStorage.getItem('ar-mock2-text');if(b)root.dataset.text=b}catch(e){}
+const step=d=>{const l=REM.filter(r=>r.a===S.tab).length;S.ri=Math.max(0,Math.min(l-1,S.ri+d));S.src=0;S.page=null;S.open=false};
 
-/* ---------- theme & level (persist only as a convenience) ---------- */
-const root=document.documentElement;
-const save=(k,v)=>{try{localStorage.setItem('ar-mock-'+k,v)}catch(e){}};
-try{const t=localStorage.getItem('ar-mock-theme');if(t)root.dataset.appTheme=t;const x=localStorage.getItem('ar-mock-text');if(x)root.dataset.text=x;const l=localStorage.getItem('ar-mock-level');if(l)root.dataset.level=l}catch(e){}
-const syncLevel=()=>document.querySelectorAll('[data-level]').forEach(b=>{if(b.tagName==='BUTTON')b.setAttribute('aria-pressed',b.dataset.level===root.dataset.level)});
-syncLevel();
-
-let fbTarget='';
+document.addEventListener('mouseover',e=>{const b=e.target.closest('.q');if(b&&matchMedia('(hover:hover)').matches)showTip(b)});
+document.addEventListener('mouseout',e=>{if(e.target.closest('.q'))hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();if(S.open){S.open=false;draw()}}});
+document.addEventListener('submit',e=>{if(e.target.matches('[data-ask]')){e.preventDefault();location.hash='assistant'}});
 document.addEventListener('click',e=>{
- const el=e.target.closest('button,a,tr');if(!el)return;
+ const el=e.target.closest('button,a,tr.go');if(!el){hideTip();return}
  const d=el.dataset;
- if(d.level&&el.tagName==='BUTTON'){root.dataset.level=d.level;save('level',d.level);syncLevel();return}
- if(d.text){root.dataset.text=d.text;save('text',d.text);rerender();return}
+ if(el.classList.contains('q')){e.preventDefault();if(tip.classList.contains('on')&&tip.textContent===d.tip)hideTip();else showTip(el);return}
+ hideTip();
  if(d.act==='menu'){document.getElementById('side').classList.toggle('open');return}
- if(d.act==='bug'){document.getElementById('bugWhere').textContent='Écran : '+document.getElementById('mockScreen').textContent.replace('Écran : ','')+' · version 1.0 (maquette)';document.getElementById('dlgBug').showModal();return}
- if(d.fb){fbTarget=d.fb;document.getElementById('fbWhat').textContent='Sur : '+d.fb+'. Choix pré-rempli : '+el.textContent+'.';const map={Faux:'faux','Manqué':'manque','Pas clair':'flou'};document.querySelector(`#fbForm input[value="${map[el.textContent]}"]`).checked=true;document.getElementById('dlgFb').showModal();return}
- if(d.home){S.home=d.home;rerender();return}
- if(d.go!==undefined&&el.tagName==='TR'){if(d.go)location.hash=d.go;return}
- if(d.imp){S.imp=+d.imp;rerender();return}
- if(d.first){S.first=d.first==='1';rerender();return}
- if(d.tab){S.tab=d.tab;S.rem='';rerender();return}
- if(d.rem){S.rem=d.rem;rerender();return}
- if(d.write){S.written[d.write]=1;rerender();toast('Réponse écrite dans la fiche MOE.');return}
- if(d.skip){toast('Gardée en proposition.');return}
- if(d.sort){toast(d.sort==='reply'?'Classée : réponse écrite.':'Classée : reprise du document.');return}
- if(d.be){S.beTab=d.be;rerender();return}
- if(d.v){S.vTab=d.v;rerender();return}
- if(d.wiz){S.wiz=+d.wiz;rerender();scrollTo(0,0);return}
- if(d.test){S.tested=true;rerender();return}
- if(d.goTo){location.hash=d.goTo}
+ if(d.act==='bug'){document.getElementById('dlgBug').showModal();return}
+ if(d.act==='fb'){document.getElementById('dlgFb').showModal();return}
+ if(d.act==='vclose'){S.open=false;draw();return}
+ if(d.src!==undefined){S.src=+d.src;S.page=null;S.open=true;draw();return}
+ if(d.pg){const s=SRC[S.src],D=DOC[s.d];S.page=Math.max(1,Math.min(D.n,(S.page||s.p)+(+d.pg)));draw();return}
+ if(d.zoom){S.zoom=Math.max(.7,Math.min(1.6,+(S.zoom+(+d.zoom)*.15).toFixed(2)));draw();return}
+ if(d.tab){S.tab=d.tab;S.ri=0;S.src=0;S.page=null;draw();return}
+ if(d.ri){step(+d.ri);draw();return}
+ if(d.write){S.written[d.write]=1;S.src=SRC.length-1;S.page=null;draw();toast('Réponse écrite dans la fiche MOE.');return}
+ if(d.sort){toast('Classée : '+d.sort.toLowerCase()+'.');return}
+ if(d.calc){S.calc=d.calc;S.ci=0;S.src=0;S.page=null;draw();return}
+ if(d.ci){S.ci=+d.ci;S.src=0;S.page=null;draw();return}
+ if(d.home){S.home=d.home;draw();return}
+ if(el.tagName==='TR'){if(d.go)location.hash=d.go;return}
+ if(d.imp){S.imp=+d.imp;draw();return}
+ if(d.map){S.map=d.map==='1';draw();return}
+ if(d.be){S.be=d.be;draw();return}
+ if(d.pil){S.pil=d.pil;draw();return}
+ if(d.set){S.set=d.set;draw();return}
+ if(d.text){root.dataset.text=d.text;save('text',d.text);draw();return}
+ if(d.test){S.tested=true;draw();return}
+ if(d.wiz){S.wiz=+d.wiz;draw();return}
  if(d.toast){toast(d.toast);return}
- if(d.anchor!==undefined){e.preventDefault();document.querySelector(el.getAttribute('href')).scrollIntoView({behavior:'smooth',block:'start'});return}
 });
 document.addEventListener('change',e=>{if(e.target.name==='th'){root.dataset.appTheme=e.target.value;save('theme',e.target.value)}});
-document.getElementById('fbOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci. Signalement enregistré sur votre serveur.');document.getElementById('fbC').value=''},0));
-document.getElementById('bugOk').addEventListener('click',()=>setTimeout(()=>{toast('Problème signalé. Merci.');document.getElementById('bugC').value=''},0));
-const mq=matchMedia('(max-width:820px)');const mb=document.getElementById('menuBtn');const syncMb=()=>{mb.style.display=mq.matches?'inline-flex':'none'};mq.addEventListener('change',syncMb);syncMb();
+document.getElementById('fbOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci, signalement enregistré.');document.getElementById('fbC').value=''},0));
+document.getElementById('bugOk').addEventListener('click',()=>setTimeout(()=>{toast('Merci, problème signalé.');document.getElementById('bugC').value=''},0));
+const mq=matchMedia('(max-width:820px)');const sm=()=>{mb.style.display=mq.matches?'inline-flex':'none'};mq.addEventListener('change',sm);sm();
 mb.addEventListener('click',()=>document.getElementById('side').classList.add('open'));
 document.getElementById('side').addEventListener('click',e=>{if(e.target.id==='side')e.currentTarget.classList.remove('open')});
+addEventListener('scroll',hideTip,true);
 render();
 }
 </script>
