@@ -77,9 +77,12 @@ suggest that:
   a required one, nothing more;
 - it models fire or smoke behaviour (no fire safety engineering, no CFD).
 
-Every screen of those packages carries this statement from the catalogs, and every export of
-their checks repeats it. Until a competent fire safety person has validated a rule of these
-packages, it shows only possible gaps and never a result that finds none (continuous
+Every screen of those packages carries a one-line statement from the catalogs, with the full
+statement one action away (help); every export of their checks repeats it in full (maintainer,
+2026-12-04). The one line passes the banned-words list, for example "Écarts possibles
+seulement, jamais un avis de sécurité." / "Possible gaps only, never a safety opinion."
+Until a competent fire safety person has validated a rule of these packages, it shows only
+possible gaps and never a result that finds none (continuous
 improvement, below), whatever the result of the bench.
 
 ## Continuous improvement (maintainer, 2026-12-04)
@@ -155,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 80 steps below (R1 to R78, with R5a and R5b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 87 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -167,7 +170,7 @@ gate, if it has one, has run.
 | Release | Name | Steps | Gate to ship |
 |---|---|---|---|
 | 0.5 | Shared server | R1 to R5b | — (M0 runs here; it gates publication) |
-| 0.6 | Contract baseline | R6 to R10 | — |
+| 0.6 | Contract baseline | R6 to R10, with R8a | — |
 | 0.7 | External design office | R11 to R16 | `expert` review of the access model |
 | 0.8 | Calculation checks | R17 to R22 | automatic benches pass; rules ship `not_validated` |
 | 0.9 | HVAC and smoke control | R23 to R30 | smoke control shows possible gaps only until validated |
@@ -222,7 +225,8 @@ tool, each side seeing only what it should.
 work packages and their own documents; the design office deposits its revisions, the
 contractor sends remarks back and follows the replies; orders with a frozen package of input
 pieces, acknowledged by the design office, with an alert when an input changes; questions and
-answers traced between parties; execution documents, review returns and site meeting minutes
+answers traced between parties; the documents linked to each deliverable, flagged when a new
+index or a remark may affect them; execution documents, review returns and site meeting minutes
 indexed and searchable by phase; pieces in English.
 **Human gates**: the `expert` review of the access model before it ships.
 **User gain**: what was asked of the design office, with which inputs, when, and what it
@@ -239,7 +243,9 @@ a regulation, a standard and the contract, shown with its sources; the inventory
 (PDF, Word, Excel), each calculation checked by the engine and proved by Lean where possible,
 or marked "not checked by the engine" and reviewed by a person; generic rules for ratios,
 balances, recomputed results and class comparisons; equipment tags read on drawings and
-reconciled with schedules; a datasheet compared with the contract before it is sent.
+reconciled with schedules; a datasheet compared with the contract before it is sent; links
+between documents suggested from shared tags, values and references; an equipment list linked to
+its datasheets, with clickable tags on schematics and drawings.
 **Human gates**: the deployer's own texts. Rule kinds and datasheet comparisons ship
 `not_validated` once their automatic benches pass; a practitioner reviews them later on
 feedback and audit. The drawing-tag reading is measured on real drawings.
@@ -281,7 +287,10 @@ the guided first project and the one-command install are ready for other organis
 **Goal**: follow the works: what changed in the contract, what is late, what is waiting on whom.
 **Features**: change orders with their status and the contract read as it stood at any date;
 which value applies now also after change orders, with the applicable edition of each standard;
-remark follow-up with assignee, due date and status recorded by a person; the interface
+remark follow-up with assignee, due date and status recorded by a person; remarks followed
+across indices (new remarks on unchanged passages, remarks raised again after the design office
+reworked them) and recurring remarks turned into a checklist; the design office's declared hours
+as a trend; the interface
 register between work packages and trades; the document ranking completed with what blocks
 others and the latest date to send; review delays and reply times calibrated on the project's
 own history; the steering view per work package with alerts and the design office's check
@@ -368,6 +377,7 @@ releases ship in this order, each after its own measurement.
 |---|---|---|---|---|
 | **Phase 0** | **Prerequisites and the first measurement** | | | |
 | R1 | Deployment on a shared server | v2 29 | — | VPS, SSH key, domain name |
+| R1a | Model provider settings | new | — | — |
 | R2 | Second factor (TOTP) | v2 30 | R1 | — |
 | R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | ships `not_validated`; practitioner review later |
 | R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder `Barbonymous` (given): LICENSE and NOTICE read "Copyright 2026 Barbonymous"; before any public push |
@@ -377,11 +387,13 @@ releases ship in this order, each after its own measurement.
 | **Phase 1** | **Core A: verification and the external design office** | | | |
 | R6 | Schema: work packages with their trade, piece kinds, effective dates | 40, trade added | — | a real project's practice described (pieces, codes) |
 | R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
-| R8 | Contract baseline import (every piece kind, DPGF) and wording | 42, first half | R6 | — |
+| R8 | Contract baseline import (every piece kind, DPGF, bulk intake with classification) and wording | 42, first half, extended | R6 | — |
 | R9 | Search screen | 42, second half | R8 | — |
+| R8a | Source viewer | new | R8 | — |
 | R10 | Document register: statuses, code mapping, remarks sorted into reply or rework, ranking criteria 1, 4 and 5 | 41, first half, extended | R6 | a real document list and review codes |
 | R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
 | R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
+| R12a | Linked documents and their impacts | new | R10, R12 | — |
 | R13 | Orders and input packages | 58 | R10, R11 | — |
 | R14 | Traced questions between parties | 59 | R13 | — |
 | R15 | Execution documents, review returns and site minutes, indexed by phase | 44 | R9, R10 | — |
@@ -392,6 +404,8 @@ releases ship in this order, each after its own measurement.
 | R20 | Generic rule kinds: ratios, balances, recomputed results, classification match | 61 items 2 to 4, and new | R19 | practitioner per rule |
 | R21 | Equipment tags on drawings | 73 | R10, R15, R19 | `CLAUDE.md` scope change; feasibility (see R21) |
 | R22 | Datasheet compared with the contract | 63 | R15, R16, R20 | bench first; practitioner sample |
+| R22a | Suggested links between documents | new | R12a, R19, R21 | bench first |
+| R22b | Equipment list linked to datasheets and drawings | new | R8a, R12a, R21, R22 | — |
 | **Phase 2** | **Trade package 1: HVAC and smoke control (CVCD)** | | | |
 | R23 | CVCD dictionary | new | R10, R20 | HVAC practitioner |
 | R24 | Ventilation rules | 61 applied, and new | R23 | HVAC practitioner |
@@ -410,6 +424,8 @@ releases ship in this order, each after its own measurement.
 | R35 | Change orders and the baseline in force at a date | 45 | R8 | — |
 | R36 | Precedence and applicable edition, change-order side | 68 second half, 67 edition | R18, R35 | — |
 | R37 | Remark follow-up | 47 | R6 | — |
+| R37a | Remarks across indices: new ones and re-raised ones | new | R10, R12, R37 | — |
+| R37b | Recurring remarks and the checklist before sending | new | R9, R37 | — |
 | R38 | Interface register, across trades | 48 | R8 | — |
 | R39 | Register ranking criteria 2 and 3 | 41, second half | R10, R38 | — |
 | R40 | Calibration of durations | 49 | R35, R37, R38, R39 | answers to D8 |
@@ -456,13 +472,35 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 80 steps (R5a and R5b were added for continuous improvement). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 87 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
 but no package is released before its measurement.
 
 ## New and changed steps
+
+### R1a — Model provider settings (new, maintainer, 2026-12-04)
+
+The operator chooses the model provider in the tool's settings, not only in environment
+variables: any API speaking the OpenAI-compatible chat protocol (a hosted provider, or a server on
+the operator's own network such as Ollama, vLLM or LM Studio), given by its base URL, its key and
+a model name, with an optional model per task (a default, and an override for the assistant and
+the datasheet comparison). Only an account the operator names as a deployment administrator sees
+the screen. The key is stored encrypted on the server with a key from the server's environment,
+never sent back to the browser (the screen shows only whether one is set), and every change is
+an inserted row in the audit trail, without the key. A "test connection" button makes one
+minimal call and shows the answer's status, never its content. A call counter per task is shown,
+and an optional monthly cap on calls refuses further calls once reached. The screen says that
+"OpenAI-compatible" differs between providers (structured output, JSON mode), so a change of
+provider or model is followed by `pnpm eval` before use; the environment variables stay the
+fallback when no setting is saved.
+
+**Done when**: a saved provider is used by the next model call (test with a local stub server);
+the key never appears in any response to the browser, in a log or in the audit trail (test); an
+account that is not a deployment administrator can neither read nor change the settings
+(database test); the cap refuses the call after the limit (test); every string is in both
+catalogs.
 
 ### R5 — Measurement M0 on a real closed project (new)
 
@@ -529,6 +567,46 @@ inventory hints and the rules offer. Bitemporal reading (D1) is stored as decide
 offer the effective date X, and the recording date T is read only in the audit trail, to keep
 the screens usable by anyone (D9).
 
+### R8 — Contract baseline import, with bulk intake (42, first half, extended)
+
+Step 42's import, plus a bulk intake (maintainer, 2026-12-04): the user drops all the contract
+pieces at once (several files, a folder or a `.zip`), never one CCTP at a time. Each file is
+classified by piece kind (CCAP, CCTP, DPGF or BPU, drawing, schedule, technical note, annex,
+other), work package, index and date, from its file name, its title block and its first pages;
+rules first, the model only proposes what they leave open, within the budget. One screen lists
+every file with its proposal; a person confirms, corrects one by one or for a selection, and
+nothing enters the baseline before that. Two files with the same content are shown as duplicates
+and one is kept; two indices of the same piece are shown together, the latest proposed as the one
+in force and the other kept as superseded. A file that cannot be read or classified is listed as
+such and counted, never dropped. A `.zip` is unpacked on the server with limits on size, file
+count and path (no path outside its folder), and nothing in it is executed.
+
+**Done when** (added to step 42's): on a fabricated set of about fifteen pieces dropped as one
+`.zip`, every file appears on the confirmation screen with a proposed kind, the rules alone
+classify the files whose name or title block states their kind (test), a duplicate and two
+indices of one drawing are shown as such (test), an unreadable file and a file of unknown kind
+are listed and counted (test), nothing is in the baseline before confirmation (database test), and
+a `.zip` with a path escaping its folder or above the limits is refused (test); from the drop to
+the confirmed baseline takes at most three user actions for a set the rules fully classify (E2E).
+
+### R8a — Source viewer (new, maintainer, 2026-12-04)
+
+Validating a value without seeing the document is hard (maintainer, 2026-12-04). One split view,
+the source beside the item being decided, used by every screen that shows a citation: remarks
+and their proposals, requirements, the inventory of a calculation note (R19), check results and
+their input values, search hits (R9), the design office's deposits (R12) and the assistant
+(R43). A PDF with native text opens on the cited page, with page navigation, zoom and find, and
+the cited passage highlighted as a box over its words, however short (a value such as "4,6 m/s"
+or a table cell); an `.xlsx` opens as a grid at the cited sheet with the cited cell or row
+highlighted, never executing a formula; a `.docx` shows the fragment's text with the passage
+marked. The viewer reads the stored file through the same row-level security as the rest; it
+shows only what the account may read. Every string from the catalogs.
+
+**Done when**: a cited value of fewer than 12 characters is highlighted on a fabricated PDF note
+(test); an `.xlsx` citation opens at its sheet and cell (test); every citation and every check
+result of the existing screens opens the viewer at its place (E2E, both languages); an account
+without access to the document gets nothing from the viewer (database test).
+
 ### R10 — Document register, with remarks sorted at intake (41, first half, extended)
 
 Step 41 without ranking criteria 2 and 3 (they come with R39), plus a sort at intake
@@ -544,6 +622,24 @@ Import time (maintainer, 2026-12-04): importing a review return and mapping its 
 at most two to three minutes of the user's time, and the mapping is set once per project and
 reused for every later return of that project. The model's proposals run after the import, in
 the background, and are not counted in those minutes; the screen says how many are pending.
+
+Lifecycle of a deliverable (maintainer, 2026-12-04, see `docs/mockups/README.md`): each index
+(A, B, C...) of a register entry goes through drafting (design office), verification of
+calculation and principle (our checker), approval (our approver, not the checker; step 24 of
+v2), deposit on the project manager's GED, visa (project manager), and the sort of its remarks
+(us). The GED stays outside the tool: a person marks the index deposited, with its date, and the
+visa is imported (step 41). The holder of an index and its step are derived from these inserted
+rows, never typed, and every list of deliverables shows them. The sort at intake above is that
+last step: `rework` remarks are the accepted ones, sent to the design office for the next index
+(through R12 once the design office has its own access; until then a person records the next
+index), and `reply_only` remarks get a written reply in the project manager's sheet (R7). A visa
+without remarks ends the cycle of the entry.
+
+**Done when** (lifecycle): on a fabricated entry taken through indices A and B, each step's holder
+and the deposit date are read from the recorded rows and match the expected sequence design
+office, us, us, project manager, us, design office, us (test); an index cannot be marked deposited
+before its approval, nor approved by its checker (database test); every deliverable list shows
+the index, its holder and its step, and filters by holder (E2E, both languages).
 
 **Done when** (added to step 41's): on fixtures, every remark of an imported return is
 `reply_only`, `rework` or `to_sort`, a proposal never sets an action without a person's
@@ -567,7 +663,47 @@ step 24 of v2, within its scope), and nothing else. The contractor reviews those
 the client reviews the contractor's: remarks with threads, replies and review codes, reusing
 the remark chains of v1 in the other direction. **Done when** the journey deposit → remarks →
 reply → new revision passes, and the design office cannot deposit outside its entries (database
-test).
+test). The remarks of the project manager accepted at the sort of R10 (`rework`) are sent to the
+design office as one package on the entry, which opens its next index; the design office sees
+those remarks and their citations, never the `reply_only` ones nor our internal comments
+(database test).
+
+Declared hours (maintainer, 2026-12-04): when the design office deposits an index, it states the
+hours spent on it, for the design office as a company, never per employee. The figure is its own
+statement under a fixed price: an indicator, never proof, shown with its basis ("declared by the
+design office"), and only if the order of R13 makes it a clause (the design office may refuse it;
+then the field is not offered). No amount, ever (D3). **Done when**: a deposit records declared
+hours only when its order carries the clause (database test), and no screen or export shows an
+amount or an hourly rate (test).
+
+### R12a — Linked documents and their impacts (new, maintainer, 2026-12-04)
+
+A calculation note drives other deliverables: a ventilation note sizes the airflow schematic,
+the drawings of the same zones and the datasheets of the equipment it selects. The register
+records typed links between entries, as inserted rows with author and date: `sizes`,
+`represents`, `specifies_equipment_of`, `refers_to`. Links come from a person, or from a
+template per deliverable type that proposes the usual ones (a calculation note proposes its
+schematic, drawings, datasheets and the as-built index of R45) for a person to confirm; R22a
+adds suggestions later.
+- **A new index.** When an index of an entry is deposited (R10, R12), every entry linked to it
+  is flagged "to check after A index B", with the link and the reason; the flag is cleared by a
+  person (checked, or a new index started), never by the tool, and nothing is changed
+  automatically.
+- **A remark.** At the sort of a remark (R10), the entries linked to the remarked one are listed
+  as possible impacts; a person keeps or drops each, and the kept ones go with the remark in the
+  package sent to the design office (R12).
+- **Screens.** A "Linked documents" entry in the menu shows the links of a chosen entry, and each
+  deliverable page has a links panel with the open flags. The interface register (R38) reuses
+  these links when an entry concerns two work packages, rather than a second mechanism.
+Templates and manual links are as reliable as the people who confirm them; the flags are
+"possible", never "required".
+
+**Done when**: on a fabricated project, a calculation note linked to a schematic and two
+drawings flags all three when its index B is deposited, and none of them is modified (test); a
+remark on the note lists the three as possible impacts, and the ones kept travel with the
+package to the design office, which sees only entries in its scope (database test); a link or a
+flag exists only with a person's action (database test); the menu entry and the panel work in
+both languages (E2E).
 
 ### R13 and R14 — Orders and questions (58, 59), without their hidden dependencies
 
@@ -575,6 +711,11 @@ Built before e-mails, calibration and steering: the invitation is a link to copy
 R31 replaces it later), due dates are entered by a human (R40 calibrates them later), the alert
 "inputs changed since the order" covers new revisions now and accepted change orders once R35
 exists, and the counts of R14 appear on the party's screen until R41 shows them in steering.
+
+**Done when** (added to steps 58 and 59's): the order journey passes with the invitation link
+copied by hand, no e-mail sent; a due date entered by a human is stored with its source
+`manual`; a new revision of a piece of a package raises the alert on both sides (test); the
+counts of open and overdue questions on the party's screen equal their lists (test).
 
 ### R20 — Generic rule kinds (61 items 2 to 4, and classification match)
 
@@ -584,6 +725,15 @@ a damper or fan, or a protection index of an enclosure) against a required class
 order between classes that a human validates per scale. All rational or integer comparisons:
 Lean templates as for step 61. Each kind ships `not_validated` (R5a) until a practitioner
 reviews it.
+
+**Done when** (step 61's, amended): `ratio_min`, `ratio_max`, `sum_balance`,
+`stated_result_consistency` and `classification_match` pass their cargo tests; each has a Lean
+template, a worked example `proved` and one `refuted`, a certificate altered by one unit
+rejected, and a differential test against Lean on seeded random inputs, boundary included; a
+class absent from the validated scale, or a scale not validated by a human, gives
+`not_verifiable` (test); every result of these kinds carries `not_validated` and its label
+(test); a fabricated note item of kind 5 shows "not checked by the engine" with a human review
+required.
 
 ### R21 — Equipment tags on drawings (73)
 
@@ -600,11 +750,84 @@ one real review cycle per participant on that organisation's own deployment, tim
 import with its mapping (target: two to three minutes) and the written replies, never the
 rework of the document (see R5); only durations and stopping points are recorded.
 
+**Done when** (built part, automatic): the E2E first-run journey on the demonstration project
+passes in both languages; the test protocol is written in `docs/MEASUREMENT-v3.md` before any
+session. **Gate, human** (publication only): the test is run with at least two site users, each
+on one real cycle, and its durations and stopping points are recorded from their sessions; until
+then `docs/BUILD-STATUS.md` shows R32 as "built, gate pending".
+
+Appearance, in the settings of each person (maintainer, 2026-12-04), as specified in
+`docs/mockups/README.md`: brand colours night blue `#111827`, sky blue `#38BDF8` and slate white
+`#F1F5F9`, with the maintainer's logo (night-blue "A" on light themes, the original on dark).
+Brand blue is the default accent. A per-person accent picker offers six presets: Bleu (fill
+`#38BDF8` with `#111827` text, accent text `#0369A1`), Bruyère, Ciel, Sauge, Pétrole, and Graphite et
+citron vert. Each preset overrides four tokens (button fill, hover, accent text, soft tint) in both
+themes, and the choice is stored per person like the theme. The coloured part of the logo
+follows the chosen accent; its "A" stays night blue on light themes. Tagline: "Chaque exigence,
+sa source." No preset may resemble the orange reserved for late items or the red of smoke
+control gaps.
+
+**Done when** (appearance): each preset gives every accent text at least 4.5:1 on its backgrounds
+in both themes (test); the logo's coloured part takes the chosen accent (test); the chosen
+accent and theme survive a new session of the same person and
+do not change another person's screens (E2E); no preset is within the palette validator's
+distance of the late-item orange or the smoke control red (test).
+
+### R37a — Remarks across indices (new, maintainer, 2026-12-04)
+
+Two questions the maintainer asks of each return, answered as candidates a person confirms,
+never as findings:
+- **A new remark on an unchanged passage.** Each remark of the project manager on index N is
+  matched with those of index N-1 (the chains of v1 already link a remark to its earlier
+  occurrence); a remark with no earlier occurrence is new. It is a candidate "new remark on a
+  passage not modified since the previous index" when the passage it points to did not change
+  between the two indices. The wording stays factual (no judgement of the project manager, banned
+  words respected); a person confirms or rejects each candidate, and only confirmed ones are
+  counted.
+- **A remark raised again after rework.** A remark accepted at the sort (`rework`, R10), sent to
+  the design office (R12) and raised again by the project manager on the next index is counted
+  as re-raised; re-raises are counted per remark, per design office and per theme (R37b).
+
+Reliability, stated on the screen: the location of a remark is reliable when the project manager
+annotates the PDF (page and area of the annotation) and only partial when the remark is a line of
+a sheet that names a page or a section in its text; a remark without a location is never a
+candidate. The comparison between indices is made on the text layer, page by page and paragraph
+by paragraph: reliable on notes and specifications with native text, unreliable after a
+re-layout (many false "modified"), and not done on drawings, which are listed as not compared.
+
+**Done when**: on fabricated indices A and B with planted remarks, a new remark on an unchanged
+paragraph is proposed, one on a modified paragraph is not, a remark without a location is never
+proposed (test); nothing is counted before a person confirms it (database test); a remark sent to
+the design office and raised again on index B is counted once as re-raised, per remark, design
+office and theme (test); no string of these screens holds a banned word (test).
+
+### R37b — Recurring remarks and the checklist before sending (new, maintainer, 2026-12-04)
+
+Remarks of the project manager that come back from one deliverable or project to the next are
+grouped by similarity (full text, and the vectors of R9 when hybrid search is on), within the
+projects the user may read; the tool proposes groups, a person confirms, names or splits each
+one, and only confirmed groups are counted. The screen shows the most frequent confirmed themes
+per work package and per project manager. A confirmed theme can become an item of an internal
+checklist that the checker of R10 ticks before an index is approved and deposited, so that the
+point is handled before the project manager raises it. The validated replies of R47 attach to
+the same themes when they land.
+
+**Done when**: on fabricated remarks of two projects, the planted similar remarks are proposed as
+one group and a dissimilar one is not (test); no group is counted before confirmation (database
+test); a theme turned into a checklist item appears at verification and its ticking is recorded
+with its author (test); a user sees no remark of a project they may not read (database test).
+
 ### R41 — Steering, with check coverage (50, extended)
 
 Step 50, plus per party and per work package: calculation notes received, items inventoried,
 items checked by the engine, items reviewed by a human, items pending. Counts only, each opening
-its list; never a percentage presented as a quality of the design office.
+its list; never a percentage presented as a quality of the design office. Where the design office
+declares hours (R12), their trend per index and per deliverable type is shown beside the number
+of indices and of remarks, labelled as declared, never as an amount.
+
+**Done when** (added to step 50's): per party and per work package, each of the five coverage
+counts equals the list it opens (test), and no coverage figure is shown as a ratio or a
+percentage (test).
 
 ### R43 — Assistant, with "which requirements apply to this document?" (46, extended)
 
@@ -632,6 +855,45 @@ Limits (step 46's, updated): drawings are read only around annotations, scanned 
 refused, no calculation, at most 8 passages per question, and pieces in a language other than
 French or English are not covered (English comes with R16).
 
+### R22a — Suggested links between documents (new, maintainer, 2026-12-04)
+
+Suggestions for R12a, each a proposal a person confirms or rejects, with the evidence shown:
+- **References**: an entry whose text cites another entry's number or title. Reliable when the
+  project numbers its documents in a fixed pattern; weak otherwise.
+- **Shared values**: a value of the inventory of a note (R19), such as a flow or a power, found
+  with its unit on a datasheet or a schedule. Fair on notes and datasheets with native text; a
+  rounded or converted value is missed.
+- **Shared equipment tags**: a tag of a note or a schedule found on a drawing (R21). Only as
+  reliable as R21, which may not read tags on real drawings (feasibility warning of R21); when it
+  cannot, this source is off and said so.
+The model may rank the suggestions, within the budget; it never creates a link.
+
+**Done when**: on fabricated documents with planted references, values and tags, the bench of
+`evals/` (thresholds written first) finds the planted links with their evidence, proposes no
+link without evidence (test), and no suggestion becomes a link without a person (database
+test).
+
+### R22b — Equipment list (new, maintainer, 2026-12-04)
+
+One line per piece of equipment of a work package: its tag (for example "CTA-01"), designation,
+work package, the datasheet linked to it with its index and visa status (R10, R22), and its open
+remarks. Lines are inserted rows, created by a person or proposed from schedules, notes (R19)
+and drawings (R21) for a person to confirm.
+- **Clickable schematics and drawings.** When a PDF has a text layer, the tags found in it are
+  made clickable in the viewer of R8a; a click opens the equipment line and its datasheet beside
+  the drawing. A scanned drawing, or tags drawn as lines rather than text, cannot be read (as on
+  the real sample, see R21): the screen says so, and a person can place the tags by hand once per
+  index, or read the list beside the drawing.
+- **Updates are flags.** A remark, or a new index of a datasheet, a schematic or a note that
+  touches a piece of equipment (through the links of R12a or its tag), marks its line "to
+  update", with the reason; a person updates or clears it. The tool never changes the list.
+
+**Done when**: on a fabricated schematic with tags in its text layer, each tag opens its line and
+its datasheet (E2E, both languages); on a fabricated scanned drawing, the screen says the tags
+cannot be read and a tag placed by hand opens its line (E2E); a new datasheet index and a remark
+on the note each mark the right lines "to update" with their reason, and no line changes without
+a person (database test).
+
 ## Trade package 1 — HVAC and smoke control (CVCD)
 
 Texts the deployer may import (R17), named as references to be confirmed by the practitioner:
@@ -652,6 +914,11 @@ air flow and air balance notes, pressure-drop notes, acoustic notes, smoke contr
 drawings, execution drawings and diagrams, air handling unit and fan datasheets, balancing
 reports, acceptance test reports.
 
+**Done when**: the quantity kinds exist in the engine with their units and dimensions (cargo
+test, one conversion per unit); the templates, deliverables and inventory hints are offered for
+a work package of trade `hvac` or `smoke_control` and for no other (test); no template carries a
+value (test); every label is in both catalogs.
+
 **R24 — Ventilation rules.**
 - Flows against requirements: the flow of a room per occupant or per area against the
   validated minimum (ratio, R20).
@@ -664,6 +931,11 @@ reports, acceptance test reports.
 - Balancing: each measured flow of a balancing report against its design flow within the
   tolerance the contract sets (threshold with tolerance, R3).
 All rational: Lean as for v2.
+
+**Done when**: on a fabricated HVAC note, each of the five checks above has a worked example
+`satisfied` and one `violated`, proved by Lean, run through the inventory of R19; the minimum
+velocity and the balancing tolerance use the amendments of R3 (test); every result carries
+`not_validated` and its label, on screen and in the export, in both languages (test).
 
 **R25 — Pressure drops and fan duty (70).** Section losses as linear loss times length,
 fittings as coefficient times dynamic pressure, the sum on the index circuit against the fan's
@@ -687,8 +959,21 @@ room corrections are logarithmic: gate.
 All rational or integer: Lean. The section "Fire safety: what the tool must never claim" applies
 in full; the reconciliation with the fire safety system's correspondence table comes with R61.
 
+**Done when**: on a fabricated smoke control note with planted gaps, each check above flags its
+planted gap, proved by Lean where the rule supports it; a check that finds no gap is never shown
+as satisfied while the rule is `not_validated`, and is counted "not shown: fire safety rule not
+validated" (test); the reconciliation lists each planted missing or extra fan and device with
+its source and its count equals its list (test); the one-line fire safety statement is on
+every screen of the package with the full statement one action away, and the full statement is
+in every export, in both languages (test).
+
 **R28 — Datasheets.** Air handling units, fans, smoke dampers, fire dampers, grilles: stated
 flow, pressure, sound power, class and power against the requirements of the baseline (R22).
+
+**Done when**: on fabricated datasheets of an air handling unit, a fan and a smoke damper with
+planted gaps, the bench of R22 finds every planted gap with two valid citations, drops every pair
+without them, and shows its results `not_validated`; a smoke damper pair follows the fire safety
+exception (test).
 
 **R29 — Heat losses and loads (71).** Placed last in the package because the maintainer named
 ventilation and smoke control; heating and cooling may move to the piping package if the
@@ -698,6 +983,11 @@ maintainer prefers.
 the items a practitioner lists (recall and precision), items covered by a rule, gaps flagged
 and confirmed or rejected by the practitioner, time to check a note with and without the tool.
 Thresholds written before the run.
+
+**Done when** (built part, automatic): the audit command of R5b draws the CVCD sample and the
+thresholds are written in `evals/` before any run (test on fabricated notes). **Gate, human**:
+the figures on real CVCD notes, counts only, are in `docs/MEASUREMENT-v3.md` from a reviewer's
+recorded verdicts; until then the step is "built, gate pending".
 
 ## Trade package 2 — Electrical power (CFO)
 
