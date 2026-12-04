@@ -576,6 +576,11 @@ R31 replaces it later), due dates are entered by a human (R40 calibrates them la
 "inputs changed since the order" covers new revisions now and accepted change orders once R35
 exists, and the counts of R14 appear on the party's screen until R41 shows them in steering.
 
+**Done when** (added to steps 58 and 59's): the order journey passes with the invitation link
+copied by hand, no e-mail sent; a due date entered by a human is stored with its source
+`manual`; a new revision of a piece of a package raises the alert on both sides (test); the
+counts of open and overdue questions on the party's screen equal their lists (test).
+
 ### R20 — Generic rule kinds (61 items 2 to 4, and classification match)
 
 The ratios, balances and recomputed results of step 61, which every trade reuses, plus
@@ -584,6 +589,15 @@ a damper or fan, or a protection index of an enclosure) against a required class
 order between classes that a human validates per scale. All rational or integer comparisons:
 Lean templates as for step 61. Each kind ships `not_validated` (R5a) until a practitioner
 reviews it.
+
+**Done when** (step 61's, amended): `ratio_min`, `ratio_max`, `sum_balance`,
+`stated_result_consistency` and `classification_match` pass their cargo tests; each has a Lean
+template, a worked example `proved` and one `refuted`, a certificate altered by one unit
+rejected, and a differential test against Lean on seeded random inputs, boundary included; a
+class absent from the validated scale, or a scale not validated by a human, gives
+`not_verifiable` (test); every result of these kinds carries `not_validated` and its label
+(test); a fabricated note item of kind 5 shows "not checked by the engine" with a human review
+required.
 
 ### R21 — Equipment tags on drawings (73)
 
@@ -600,11 +614,21 @@ one real review cycle per participant on that organisation's own deployment, tim
 import with its mapping (target: two to three minutes) and the written replies, never the
 rework of the document (see R5); only durations and stopping points are recorded.
 
+**Done when** (built part, automatic): the E2E first-run journey on the demonstration project
+passes in both languages; the test protocol is written in `docs/MEASUREMENT-v3.md` before any
+session. **Gate, human** (publication only): the test is run with at least two site users, each
+on one real cycle, and its durations and stopping points are recorded from their sessions; until
+then `docs/BUILD-STATUS.md` shows R32 as "built, gate pending".
+
 ### R41 — Steering, with check coverage (50, extended)
 
 Step 50, plus per party and per work package: calculation notes received, items inventoried,
 items checked by the engine, items reviewed by a human, items pending. Counts only, each opening
 its list; never a percentage presented as a quality of the design office.
+
+**Done when** (added to step 50's): per party and per work package, each of the five coverage
+counts equals the list it opens (test), and no coverage figure is shown as a ratio or a
+percentage (test).
 
 ### R43 — Assistant, with "which requirements apply to this document?" (46, extended)
 
@@ -652,6 +676,11 @@ air flow and air balance notes, pressure-drop notes, acoustic notes, smoke contr
 drawings, execution drawings and diagrams, air handling unit and fan datasheets, balancing
 reports, acceptance test reports.
 
+**Done when**: the quantity kinds exist in the engine with their units and dimensions (cargo
+test, one conversion per unit); the templates, deliverables and inventory hints are offered for
+a work package of trade `hvac` or `smoke_control` and for no other (test); no template carries a
+value (test); every label is in both catalogs.
+
 **R24 — Ventilation rules.**
 - Flows against requirements: the flow of a room per occupant or per area against the
   validated minimum (ratio, R20).
@@ -664,6 +693,11 @@ reports, acceptance test reports.
 - Balancing: each measured flow of a balancing report against its design flow within the
   tolerance the contract sets (threshold with tolerance, R3).
 All rational: Lean as for v2.
+
+**Done when**: on a fabricated HVAC note, each of the five checks above has a worked example
+`satisfied` and one `violated`, proved by Lean, run through the inventory of R19; the minimum
+velocity and the balancing tolerance use the amendments of R3 (test); every result carries
+`not_validated` and its label, on screen and in the export, in both languages (test).
 
 **R25 — Pressure drops and fan duty (70).** Section losses as linear loss times length,
 fittings as coefficient times dynamic pressure, the sum on the index circuit against the fan's
@@ -687,8 +721,20 @@ room corrections are logarithmic: gate.
 All rational or integer: Lean. The section "Fire safety: what the tool must never claim" applies
 in full; the reconciliation with the fire safety system's correspondence table comes with R61.
 
+**Done when**: on a fabricated smoke control note with planted gaps, each check above flags its
+planted gap, proved by Lean where the rule supports it; a check that finds no gap is never shown
+as satisfied while the rule is `not_validated`, and is counted "not shown: fire safety rule not
+validated" (test); the reconciliation lists each planted missing or extra fan and device with
+its source and its count equals its list (test); the fire safety statement is on every screen
+and export of the package, in both languages (test).
+
 **R28 — Datasheets.** Air handling units, fans, smoke dampers, fire dampers, grilles: stated
 flow, pressure, sound power, class and power against the requirements of the baseline (R22).
+
+**Done when**: on fabricated datasheets of an air handling unit, a fan and a smoke damper with
+planted gaps, the bench of R22 finds every planted gap with two valid citations, drops every pair
+without them, and shows its results `not_validated`; a smoke damper pair follows the fire safety
+exception (test).
 
 **R29 — Heat losses and loads (71).** Placed last in the package because the maintainer named
 ventilation and smoke control; heating and cooling may move to the piping package if the
@@ -698,6 +744,11 @@ maintainer prefers.
 the items a practitioner lists (recall and precision), items covered by a rule, gaps flagged
 and confirmed or rejected by the practitioner, time to check a note with and without the tool.
 Thresholds written before the run.
+
+**Done when** (built part, automatic): the audit command of R5b draws the CVCD sample and the
+thresholds are written in `evals/` before any run (test on fabricated notes). **Gate, human**:
+the figures on real CVCD notes, counts only, are in `docs/MEASUREMENT-v3.md` from a reviewer's
+recorded verdicts; until then the step is "built, gate pending".
 
 ## Trade package 2 — Electrical power (CFO)
 
