@@ -1,0 +1,123 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireUser } from "../supabase.server";
+
+export const TRADES = [
+  "hvac",
+  "smoke_control",
+  "electrical_power",
+  "low_current",
+  "sprinkler",
+  "piping",
+  "other",
+] as const;
+export type Trade = (typeof TRADES)[number];
+
+const day = z.iso.date();
+// Every effective date, as recorded now: the latest row of each piece.
+const ALL_DATES = "9999-12-31";
+
+const outcome = (error: { code?: string } | null) =>
+  !error
+    ? { ok: true as const }
+    : {
+        ok: false as const,
+        error:
+          error.code === "42501"
+            ? ("forbidden" as const)
+            : error.code === "23505"
+              ? ("duplicate" as const)
+              : ("invalid" as const),
+      };
+
+/**
+ * Work packages and the contract pieces, each with its effective date and whether it is in force
+ * at the effective date `on`, as recorded now. The recording date stays in the audit trail.
+ */
+export const getContract = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid(), on: day }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const [roles, workPackages, pieces, current, atDate] = await Promise.all([
+      supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      supabase
+        .from("work_package")
+        .select("id, code, name, trade")
+        .eq("project_id", data.projectId)
+        .order("code"),
+      supabase
+        .from("document")
+        .select(
+          "id, file_name, piece_kind, piece_kind_label, document_work_package(work_package_id)",
+        )
+        .eq("project_id", data.projectId)
+        .eq("phase", "contract")
+        .order("imported_at"),
+      supabase.rpc("baseline_in_force", {
+        p_project_id: data.projectId,
+        p_effective_on: ALL_DATES,
+      }),
+      supabase.rpc("baseline_in_force", { p_project_id: data.projectId, p_effective_on: data.on }),
+    ]);
+    for (const r of [roles, workPackages, pieces, current, atDate])
+      if (r.error) throw new Error(r.error.message);
+    const effective = new Map((current.data ?? []).map((r) => [r.document_id, r.effective_on]));
+    const inForce = new Set((atDate.data ?? []).map((r) => r.document_id));
+    return {
+      canEdit: (roles.data ?? []).some((r) => r === "administrator" || r === "change_manager"),
+      workPackages: workPackages.data ?? [],
+      pieces: (pieces.data ?? []).map((d) => ({
+        id: d.id,
+        fileName: d.file_name,
+        kind: d.piece_kind,
+        kindLabel: d.piece_kind_label,
+        effectiveOn: effective.get(d.id) ?? null,
+        inForce: inForce.has(d.id),
+        workPackageIds: d.document_work_package.map((l) => l.work_package_id),
+      })),
+    };
+  });
+
+export const createWorkPackageFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      code: z.string().trim().min(1).max(50),
+      name: z.string().trim().min(1).max(200),
+      trade: z.enum(TRADES),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("create_work_package", {
+      p_project_id: data.projectId,
+      p_code: data.code,
+      p_name: data.name,
+      p_trade: data.trade,
+    });
+    return outcome(error);
+  });
+
+export const linkWorkPackageFn = createServerFn({ method: "POST" })
+  .validator(z.object({ documentId: z.uuid(), workPackageId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("link_document_work_package", {
+      p_document_id: data.documentId,
+      p_work_package_id: data.workPackageId,
+    });
+    return outcome(error);
+  });
+
+/** A corrected effective date: a new baseline row, never an update. */
+export const setEffectiveDateFn = createServerFn({ method: "POST" })
+  .validator(z.object({ documentId: z.uuid(), effectiveOn: day }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_baseline_entry", {
+      p_document_id: data.documentId,
+      p_in_baseline: true,
+      p_effective_on: data.effectiveOn,
+    });
+    return outcome(error);
+  });
