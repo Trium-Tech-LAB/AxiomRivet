@@ -174,7 +174,7 @@ gate, if it has one, has run.
 | 1.0 | Ready for use (internal) | R31 to R34 | clean install from one command; the demonstration passes |
 | 1.1 | Steering | R35 to R42 | — |
 | 1.2 | Assistant and coordination | R43 to R48 | assistant bench |
-| Publication | Public repository | none (after 1.2) | M0 done and stated; user test on a real cycle; cleaned history in a new public repository; licence report current |
+| Publication | Public repository, research preview | none (after 1.2) | M0 done and stated; user test on a real cycle; cleaned history in a new public repository; licence report current; "research preview" shown in README, app and release notes |
 | 1.3 | Electrical power (CFO) | R49 to R56 | M-CFO |
 | 1.4 | Low-current systems (CFA) | R57 to R63 | M-CFA |
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
@@ -311,6 +311,11 @@ addresses replaced by the GitHub no-reply address) and published into a **new** 
 repository, leaving this one untouched (maintainer, 2026-12-04). Only the maintainer creates
 that repository and pushes to it (`CLAUDE.md`); the build prepares the cleaned copy and its
 checks, with his explicit OK.
+**Label**: once public, the tool is a **research preview** (maintainer, 2026-12-04). "Research
+preview" appears in the README, in the application on every screen (a banner or footer, from
+the catalogs, in every locale) and in the release notes. It adds to the "not validated,
+indicative result" labels and the fire safety statements, never replaces them, and changes no
+gate: M0, the user test and every invariant still apply.
 **User gain**: any organisation can install the tool, read its measured limits, and
 contribute.
 
