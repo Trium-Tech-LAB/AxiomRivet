@@ -40,15 +40,17 @@ Every step of PLAN-v3 is kept; none is dropped. The correspondence is at the end
      its Lean feasibility (table below);
    - the datasheet comparison (R22) and the equipment tags (R21) applied to the trade's
      equipment;
-   - a practitioner of **that** trade, who validates each rule before it is enabled;
+   - a practitioner of **that** trade, who reviews each rule on its feedback and sampled audit
+     and moves it to `validated` (continuous improvement, below);
    - a measurement on real notes of that trade (counts only, `pnpm measure`).
 3. **No normative value in the repository.** Thresholds, coefficients and tables come from the
    texts each deployment imports (R17) or from the contract, validated by a human. The texts
    named below are references, never content; a reference must be confirmed by the trade's
    practitioner before a rule relies on it.
-4. **Measure before extending.** M0 measures the existing tool on a real closed project; each
-   trade ends with its own measurement. A trade whose rules are not validated by a practitioner
-   ships with those rules disabled, as v2 already does.
+4. **Measure, then keep measuring.** M0 measures the existing tool on a real closed project
+   before 1.0 is tagged; each trade ends with its first sampled audit. A rule not yet validated
+   by a practitioner ships labelled "not validated, indicative result", and its feedback and
+   audits drive its fixes (continuous improvement, below).
 5. **Lean where it can be written.** A rule whose inequality can be written in rationals (sums,
    products, cross-multiplication, squares, common powers) gets a Lean template and the
    assurance `formal_proof`. A logarithm, an exponential or a non-integer exponent cannot be
@@ -76,12 +78,84 @@ suggest that:
 - it models fire or smoke behaviour (no fire safety engineering, no CFD).
 
 Every screen of those packages carries this statement from the catalogs, and every export of
-their checks repeats it. The checks of these packages stay disabled until a practitioner of fire
-safety has validated each rule, whatever the result of the bench.
+their checks repeats it. Until a competent fire safety person has validated a rule of these
+packages, it shows only possible gaps and never a result that finds none (continuous
+improvement, below), whatever the result of the bench.
+
+## Continuous improvement (maintainer, 2026-12-04)
+
+The maintainer chose continuous improvement over blocking validations: a practitioner's review
+no longer keeps a rule or a model-based feature away from users. Each ships with a visible
+validation status; users report problems on each result; the reports drive fixes as they come;
+a competent person reviews later, on the reports and on a sampled audit, and only that review
+moves a rule to `validated`. Smoke control and every fire safety rule are the exception below.
+R5a and R5b build this first, so that every later step uses it. This amends every place in
+PLAN-v2 (step 31), PLAN-v3 (steps 61 and 63) and the PRD (out of scope, item 3) that holds a
+rule or a comparison back until a practitioner's validation.
+
+**Statuses.** Each rule version and each model-based feature (assessment and requirement
+proposals, calculation-note inventory, datasheet comparison, interface proposals, the
+assistant, calibrated durations) has a status recorded as inserted rows: `not_validated` (the
+default), `validated`, `withdrawn`. A result from anything `not_validated` carries, on screen and
+in every export, the label "Rule not validated: indicative result" (French catalog: "Règle non
+validée : résultat indicatif") next to its assurance level. `validated` is written only by an
+authenticated person holding the validator role, with their name, the scope reviewed and the
+basis (feedback reviewed, audit results); the tool records who declared the validation, it
+cannot check that person's competence.
+
+**Fire safety exception.** While a smoke control rule (R27), or any later fire safety rule, is
+not validated by a competent fire safety person, it shows only possible gaps ("possible gap,
+rule not validated"); a result that finds no gap is never displayed as satisfied, it is counted
+as "not shown: fire safety rule not validated". The statements of the section above stay on
+every screen and export. Feedback volume never validates a fire safety rule.
+
+**Feedback.** Every result (a check, a proposal, an assistant answer, a datasheet pair, a
+calibrated date) has a button with three choices, `wrong`, `missed` and `unclear`, and an
+optional comment; every screen has a bug button (screen, action, comment, version). Feedback is
+stored in the deployment's own database, insert-only, readable by the project's administrators
+and the operator; nothing is sent anywhere (no telemetry). Each confirmed report becomes a
+fabricated regression test. A report may hold client content in its comment, so feedback leaves
+a deployment only as counts and categories by default, and a comment only after an
+administrator has reviewed it; no issue or commit quotes a real document.
+
+**What feedback cannot catch.** Said on the help screens and in every MEASUREMENT document:
+
+- **silent misses**: a gap that a rule or the model did not flag is seen by nobody, so nobody
+  reports it; feedback measures false alarms far better than misses;
+- **automation bias**: an indicative result still steers people, and a result nobody reported
+  is not a correct result;
+- **uneven reporting**: few people report, and those who do are not a sample;
+- **no validation by silence**: "no complaint" never moves a rule to `validated`;
+- **fire safety**: no amount of feedback lets the tool promise anything about a life-safety
+  system.
+
+**Sampled audit.** Because of the first point, feedback is paired with a periodic audit (R5b):
+at each release, and at least once a quarter on a deployment in use, a random sample of results
+of each enabled rule and feature, including the results that found no gap and the assistant's
+"not found", is reviewed by a competent person, who marks each item agreed, wrong or missed.
+The audit estimates the miss rate with its interval; it is the only source of that figure.
+Benches on fabricated documents with planted errors keep running in CI against regressions.
+
+**Each human gate of R1 to R48, reviewed:**
+
+| Gate | Before | Now | Why |
+|---|---|---|---|
+| Practitioner validation of R3, R20, R24 to R26, R29 | Rule disabled until validated | **Continuous**: shipped `not_validated`, feedback, audit, then `validated` by a practitioner | A wrong result is visible and reportable; the label and the audit cover the rest |
+| Maintainer's acceptance of `calculation` assurance (R25, R26) | Rule held back | **Continuous**: shipped with assurance `calculation` shown; acceptance recorded later | The assurance level is on every result |
+| Smoke control validation (R27) | Disabled until a fire safety practitioner validates | **Partly continuous**: shipped showing only possible gaps; `validated` only after a competent person's review | Life safety: no positive statement without that review |
+| Practitioner sample of datasheet comparisons (R22, R28) | Nothing shown before the sample | **Continuous**, once the automatic bench with planted gaps passes; the sample becomes part of the audit | The bench needs no person; field misses go to the audit |
+| M-CVCD (R30) | Blocks 0.9 | **Continuous**: becomes the first sampled audit of the CVCD rules, recorded when done | It is a sample review either way |
+| M0 (R5) | Blocks R8 onwards | **Stays a measurement**, which feedback cannot replace (nothing compares with the work done without the tool); it no longer blocks the build and must be done before 1.0 is tagged | Building on an unmeasured core value is a risk the maintainer accepts; claiming it is not |
+| User test (R32) | Blocks 1.0 | **Stays a gate for the 1.0 tag**; after it, continuous through the bug button and the time per review read from the timestamps already recorded in the deployment | People who give up do not report |
+| D8 answer and defaults K, M (R40) | Input before building | **Continuous**: ships with the proposed durations and K = 10, M = 5; human overrides and `wrong` reports correct it | Calibration already corrects itself by design |
+| Assistant bench (R43) | Before anything is shown | **Stays, automatic**: the bench runs in CI without a person; real use is then continuous | No wrong citation shown as valid is enforced by the server (invariant 2) |
+| Real document practice (R10) | Input before building | **Continuous**: built on fabricated fixtures, code mapping per project, adjusted from reports | Each project maps its own codes anyway |
+| Access model (R11), invariants 1, 2 and 7 | `expert` review and server checks | **Stay gates**, automatic | A leak found by a report is already a breach |
+| Merges, history rewrite, visibility, licence declaration (R17) | Maintainer or operator | **Stay human** | Decisions and legal acts, not quality questions |
 
 ## Releases
 
-The 78 steps below ship in twelve releases. Every step belongs to exactly one release. Releases
+The 80 steps below (R1 to R78, with R5a and R5b) ship in twelve releases. Every step belongs to exactly one release. Releases
 before 1.0 run on the maintainer's own deployment while the repository is private; 1.0 is the
 first public release (the licence of R4 and the history check come before any public push).
 Each release is tagged with notes and a database migration that keeps the data of the previous
@@ -91,12 +165,12 @@ gate, if it has one, has run.
 
 | Release | Name | Steps | Gate to ship |
 |---|---|---|---|
-| 0.5 | Shared server | R1 to R5 | M0 decision recorded |
+| 0.5 | Shared server | R1 to R5b | — (M0 runs here; it gates the 1.0 tag) |
 | 0.6 | Contract baseline | R6 to R10 | — |
 | 0.7 | External design office | R11 to R16 | `expert` review of the access model |
-| 0.8 | Calculation checks | R17 to R22 | each rule kind validated by a practitioner before it is enabled |
-| 0.9 | HVAC and smoke control | R23 to R30 | M-CVCD |
-| 1.0 | First public release | R31 to R34 | user test on a real cycle; clean install from one command |
+| 0.8 | Calculation checks | R17 to R22 | automatic benches pass; rules ship `not_validated` |
+| 0.9 | HVAC and smoke control | R23 to R30 | smoke control shows possible gaps only until validated |
+| 1.0 | First public release | R31 to R34 | M0 done; user test on a real cycle; clean install from one command |
 | 1.1 | Steering | R35 to R42 | — |
 | 1.2 | Assistant and coordination | R43 to R48 | assistant bench |
 | 1.3 | Electrical power (CFO) | R49 to R56 | M-CFO |
@@ -104,7 +178,7 @@ gate, if it has one, has run.
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
 | 1.6 | Piping | R71 to R78 | M-piping |
 
-### 0.5 — Shared server (R1 to R5)
+### 0.5 — Shared server (R1 to R5b)
 
 **Goal**: the tool as it exists today, used by a team on one secured server, and a first
 answer to "does it save time on a real project?".
@@ -112,12 +186,13 @@ answer to "does it save time on a real project?".
 second factor at sign-in, backups and restore, audit anchors kept off the server; a tolerance
 on each requirement, minimum velocities, sound levels in dB(A), numbers written with spaces;
 Apache-2.0 licence, contribution and security files; the measurement M0 on a real closed
-project.
-**Human gates**: a VPS with SSH access and a domain name; a practitioner's validation of the
-amended rules; a closed project, a practitioner's annotations and one timed review cycle; the
-copyright holder's name.
-**User gain**: several people work on the same projects from their browser, safely; the
-maintainer knows whether the core value holds before more is built.
+project; a validation status on every rule and model-based feature, "not validated, indicative
+result" labels, a feedback button on every result and a bug button on every screen, and the
+sampled audit.
+**Human gates**: a VPS with SSH access and a domain name; a closed project, a practitioner's
+annotations and one timed review cycle (before 1.0 is tagged); the copyright holder's name.
+**User gain**: several people work on the same projects from their browser, safely; every
+problem a user sees can be reported in one click and feeds the next fix.
 
 ### 0.6 — Contract baseline (R6 to R10)
 
@@ -160,9 +235,9 @@ a regulation, a standard and the contract, shown with its sources; the inventory
 or marked "not checked by the engine" and reviewed by a person; generic rules for ratios,
 balances, recomputed results and class comparisons; equipment tags read on drawings and
 reconciled with schedules; a datasheet compared with the contract before it is sent.
-**Human gates**: the deployer's own texts; a practitioner validates each rule kind before it is
-enabled; a practitioner judges a sample of datasheet comparisons before they are shown; the
-drawing-tag reading measured on real drawings.
+**Human gates**: the deployer's own texts. Rule kinds and datasheet comparisons ship
+`not_validated` once their automatic benches pass; a practitioner reviews them later on
+feedback and audit. The drawing-tag reading is measured on real drawings.
 **User gain**: no calculation note leaves internal checking with an unexamined item;
 transcription and arithmetic errors caught before the client sees them.
 
@@ -176,8 +251,10 @@ duty; acoustics; smoke control per zone (extraction and make-up flows, velocitie
 pressure differentials, classes of fans and dampers, reconciliation of zones, fans and devices
 between note, schedules and drawings); datasheets of air handling units, fans and dampers; heat
 losses and loads; the measurement on real HVAC notes.
-**Human gates**: an HVAC practitioner and a fire safety practitioner validate each rule; real
-HVAC notes for M-CVCD; the maintainer confirms where heat losses and loads belong.
+**Human gates**: none blocks the release: HVAC rules ship `not_validated`, smoke control shows
+possible gaps only until a competent fire safety person validates it. Real HVAC notes and a
+practitioner for the first sampled audit (R30); the maintainer confirms where heat losses and
+loads belong.
 **User gain**: an HVAC calculation note, from the design office or in-house, checked rule by
 rule, with the limits of the check stated on every fire safety screen.
 
@@ -268,9 +345,11 @@ releases ship in this order, each after its own measurement.
 | **Phase 0** | **Prerequisites and the first measurement** | | | |
 | R1 | Deployment on a shared server | v2 29 | — | VPS, SSH key, domain name |
 | R2 | Second factor (TOTP) | v2 30 | R1 | — |
-| R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | practitioner validation before the rules are enabled |
+| R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | ships `not_validated`; practitioner review later |
 | R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder name; before any public push |
-| R5 | Measurement M0 on a real closed project | new | — (the tool as on `main`) | a closed project, a practitioner's annotations, one timed review cycle |
+| R5 | Measurement M0 on a real closed project | new | — (the tool as on `main`) | a closed project, a practitioner's annotations, one timed review cycle; before the 1.0 tag |
+| R5a | Validation status, indicative results and feedback | new | — | — |
+| R5b | Sampled audit of results | new | R5a | a competent reviewer at each audit |
 | **Phase 1** | **Core A: verification and the external design office** | | | |
 | R6 | Schema: work packages with their trade, piece kinds, effective dates | 40, trade added | — | a real project's practice described (pieces, codes) |
 | R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
@@ -353,7 +432,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 78 steps. The order puts value first where it is proven: phase 0 measures, phase 1
+That is 80 steps (R5a and R5b were added for continuous improvement). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first public release ships one complete trade rather
 than five half trades. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -374,8 +453,40 @@ real closed project, through `pnpm measure`, counts and durations only:
   stated, items a v2 rule covers, gaps found and confirmed by the practitioner.
 
 **Done when** the three figures are in `docs/MEASUREMENT-v3.md` with their limits, and the
-maintainer records the decision: continue, change angle, or stop. Nothing in phase 1 beyond R6
-and R7 starts before that decision.
+maintainer records the decision: continue, change angle, or stop. Since the move to continuous
+improvement (2026-12-04), M0 no longer blocks the build; it must be done before 1.0 is tagged,
+and until it is, `docs/MEASUREMENT-v3.md` and the release notes say that the core value is not
+measured on real documents.
+
+### R5a — Validation status, indicative results and feedback (new)
+
+What the section "Continuous improvement" describes: statuses for rule versions and model-based
+features, the labels, the fire safety exception, the feedback and bug buttons, the feedback
+screen for administrators and its export. Statuses and feedback are insert-only and in the
+audit trail (step 25 of v2); every string from the catalogs.
+
+**Done when**: a result of a `not_validated` rule shows its label next to its assurance level on
+screen and in every export, in both languages (test); writing `validated` without an
+authenticated person holding the validator role, a scope and a basis is refused by the
+database (test); a fire safety rule not validated never displays a result that finds no gap
+(test); feedback and bug reports are stored, readable only by the project's administrators and
+the operator, and the server makes no outbound call when one is sent (test); the default export
+of feedback holds counts and categories only, and a comment is exported only once an
+administrator has marked it reviewed (test); the E2E journey report → triage → regression test
+written passes in both languages.
+
+### R5b — Sampled audit of results (new)
+
+A command draws, with a recorded seed, a random sample of the results of each enabled rule and
+feature over a period, stratified so that results with no gap and "not found" answers are
+included; a reviewer marks each item agreed, wrong or missed; the counts, the estimated miss
+rate and its interval go to the release's MEASUREMENT document. Sample sizes and the
+stratification are set with the `expert` subagent before the first audit (`CLAUDE.md`, case 4).
+No item, passage or name leaves the deployment: counts only.
+
+**Done when**: on a fabricated project with planted misses, the sample includes no-gap results,
+the reviewer's screen records each verdict, and the estimate matches a hand computation (test);
+the same seed draws the same sample (test); the audit report holds counts only (test).
 
 ### R6 — Schema, with the trade (40, extended)
 
@@ -416,7 +527,8 @@ The ratios, balances and recomputed results of step 61, which every trade reuses
 `classification_match`: a stated class (for example a fire-resistance or temperature class of
 a damper or fan, or a protection index of an enclosure) against a required class, through an
 order between classes that a human validates per scale. All rational or integer comparisons:
-Lean templates as for step 61. Each kind is enabled only after a practitioner's validation.
+Lean templates as for step 61. Each kind ships `not_validated` (R5a) until a practitioner
+reviews it.
 
 ### R21 — Equipment tags on drawings (73)
 
@@ -633,9 +745,9 @@ diameters: gate. The stated thickness against a required minimum is a threshold:
 
 | Gate | When | What it decides |
 |---|---|---|
-| M0 (R5) | before phase 1 beyond R6 and R7 | continue, change angle or stop (the PRD's stop criterion, made testable) |
-| M-CVCD (R30) | before release 1.0 | which CVCD rules are shown; the inventory's precision on real notes |
-| M-CFO, M-CFA, M-sprinkler, M-piping | at the end of each package | whether the package's rules are enabled by default |
+| M0 (R5) | before 1.0 is tagged | continue, change angle or stop (the PRD's stop criterion, made testable) |
+| M-CVCD (R30) | first sampled audit of 0.9 | the inventory's precision and the rules' miss rate on real notes; which rules a practitioner moves to `validated` |
+| M-CFO, M-CFA, M-sprinkler, M-piping | first sampled audit of each package | the same, per trade |
 
 Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
 only, and records counts, ratios and durations, never a passage, a name or a file name.
@@ -646,7 +758,8 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
   (today written for HVAC contractors).
 - One real closed project for M0, a practitioner's annotations and one timed cycle.
 - One practitioner **per trade** (HVAC, fire safety, electrical, low-current, sprinkler,
-  piping), each validating the rules of their trade before they are enabled. One person may
+  piping), each reviewing the rules of their trade on feedback and audits to move them to
+  `validated`. One person may
   cover several trades only if that is their practice.
 - Real calculation notes of each trade for its measurement, kept in `corpus/`.
 - The texts each deployment relies on (R17), under its own licence; the sprinkler rule book and
@@ -678,5 +791,5 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
 | | | | 72 | R26 |
 | | | | 73 | R21 |
 
-New steps: R5, R12, R23, R27, R30, R49 to R54, R56 to R61, R63 to R68, R70, R71, R74, R75, R77,
+New steps: R5, R5a, R5b, R12, R23, R27, R30, R49 to R54, R56 to R61, R63 to R68, R70, R71, R74, R75, R77,
 and the measurement in R78.

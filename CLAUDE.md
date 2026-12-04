@@ -72,7 +72,7 @@ workflow, change impact, an audit trail and a dashboard, then Qdrant as a derive
 a reference deployment on a server an organisation shares among its people, and a second
 factor in Supabase Auth. Its table of deviations from the reference report is binding.
 
-Versions 0.5 to 1.2 add exactly steps R1 to R48 of `docs/ROADMAP.md`. In particular they name:
+Versions 0.5 to 1.2 add exactly steps R1 to R48 of `docs/ROADMAP.md`, with R5a and R5b. In particular they name:
 the rules of R3 (tolerance, minimum velocity, dB(A), digit grouping), the generic rule kinds of
 R20 (`ratio_min`, `ratio_max`, `sum_balance`, `stated_result_consistency`,
 `classification_match`), and the HVAC and smoke control rules of R24 to R27 and R29; bitemporal
@@ -84,9 +84,17 @@ standards imported per deployment (R17). Electrical power, low-current, sprinkle
 Rules for building them:
 
 - **Never fake a gate.** A practitioner's validation, a user test, a real-data measurement or a
-  maintainer's decision is recorded only from that person's own answer. A rule waiting for its
-  validation is built, tested and left disabled; a measurement waiting for its data is left
-  pending and said so. Continue with the next step that does not depend on it.
+  maintainer's decision is recorded only from that person's own answer. Continue with the next
+  step that does not depend on it; a measurement waiting for its data is left pending and said
+  so.
+- **Continuous improvement** (maintainer, 2026-12-04; section of the same name in
+  `docs/ROADMAP.md`): a rule or a model-based feature that no practitioner has validated ships
+  with the status `not_validated` and the label "not validated, indicative result" on every
+  result and export, a feedback button on every result and a sampled audit. Only a person's
+  recorded review moves it to `validated`; feedback volume or silence never does. A fire safety
+  rule (smoke control first) that is not validated shows only possible gaps, never a result that
+  finds none. Feedback stays in the deployment's database; a comment leaves it only after an
+  administrator's review, and no issue or commit quotes it.
 - **No merge into `main` without the maintainer's explicit OK**, given for that merge. Work goes
   on branches and draft pull requests, pushed without asking.
 - **No history rewrite** (filter-repo, force-push on a shared branch) without the maintainer's
@@ -131,7 +139,8 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
    specification passage) is exempt.
    **The one exception is a check result (v2)**: `satisfied` or `violated` may be stated for one
    validated requirement on one object, when a human validated the requirement and every input
-   value, the rule engine computed it, and the assurance level is shown beside it. The model never
+   value, the rule engine computed it, and the assurance level and the rule's validation status
+   (`not_validated` or `validated`) are shown beside it. The model never
    produces such a result. Results are never aggregated into a statement on a document, a
    revision or a project, and the banned words stay banned everywhere.
 2. **Every proposal cites its sources**: identifiers of existing fragments, belonging to the

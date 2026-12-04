@@ -1,14 +1,16 @@
 # Autonomy readiness — can versions 0.5 to 1.2 be built unattended?
 
-**Status: proposed (2026-12-04).** Docs only; builds nothing. It answers one question from the
+**Status: proposed (2026-12-04), revised the same day for continuous improvement** (section of
+that name in [ROADMAP.md](ROADMAP.md)). Docs only; builds nothing. It answers one question from the
 maintainer: can steps R1 to R48 of [ROADMAP.md](ROADMAP.md) be built continuously and fully
 autonomously, stopping before 1.3?
 
-**Short answer: no, not fully, and nothing in this plan pretends otherwise.** 38 of the 48
-steps can reach their "Done when" without anyone. The rest need either an input that the
-maintainer can give once, up front, or a person by nature (a practitioner, site users, a merge
-approval). The build can run without stopping only if the up-front inputs below are given and
-if the build continues around the human gates instead of waiting at each one. It never fakes a
+**Short answer: almost, but not fully, and nothing in this plan pretends otherwise.** With
+continuous improvement, 43 of the 50 steps (R1 to R48, with R5a and R5b) can reach their "Done
+when" without anyone, and no practitioner review blocks the build any more. What remains: three
+inputs to give once (the server, the copyright holder, a model budget), human reviews that run
+beside the build without blocking it (M0, the sampled audits), and two things only people can
+do before 1.0 is tagged (M0, the user test), plus one merge OK per release. It never fakes a
 gate: a step whose gate is pending is reported as "built, gate pending", never as done.
 
 ## Verdicts
@@ -25,14 +27,16 @@ gate is not repeated per step.
 |---|---|---|---|
 | R1 | Shared server | Input | A VPS (fresh Linux, SSH key access from the Mac, sudo), a domain name with its DNS record, the place where audit anchors are written off the server |
 | R2 | Second factor | Auto | After R1 |
-| R3 | Rule amendments | Auto | Built and tested; enabling the amended rules for users waits on a practitioner (Human, outside the step) |
+| R3 | Rule amendments | Auto | Ships `not_validated`; a practitioner's review comes later, on feedback and audit |
 | R4 | Licence, CONTRIBUTING, SECURITY | Input + Human | Input: the copyright holder's name. Human: the OK for the history rewrite of personal e-mail addresses, needed only before the first public push |
-| R5 | Measurement M0 | Human | A real closed project, a practitioner's annotated references, one review cycle timed by the person doing it, real calculation notes for the replay, then the maintainer's decision (continue, change angle, stop) |
+| R5 | Measurement M0 | Human, not blocking | A real closed project, a practitioner's annotated references, one review cycle timed by the person doing it, real calculation notes for the replay, then the maintainer's decision; needed before the 1.0 tag, no longer before R8 |
+| R5a | Validation status, indicative results, feedback | Auto | — |
+| R5b | Sampled audit | Auto, review Human, not blocking | Drawing and scoring the sample is automatic; a competent person reviews each audit when it runs |
 | R6 | Schema with trades | Auto | `expert` review by subagent |
 | R7 | Replies in the project manager's sheet | Auto | Fabricated templates |
 | R8 | Contract baseline import | Auto | `pnpm eval` on the fictional set, on the Mac |
 | R9 | Search screen | Auto | — |
-| R10 | Document register | Input | A description (not the documents) of a real project's document list and review codes and what each code means; without it the step is built on fabricated fixtures and may need rework |
+| R10 | Document register | Auto | Built on fabricated fixtures; each project maps its own codes; a description of a real project's practice helps but no longer blocks |
 | R11 | Access model | Auto | `expert` design and review by subagent; the maintainer should still read the policy summary at the 0.7 merge |
 | R12 | Design office deposits and remarks | Auto | — |
 | R13 | Orders and input packages | Auto | — |
@@ -42,17 +46,17 @@ gate is not repeated per step.
 | R17 | Standards imported per deployment | Auto | Fabricated texts only. Importing the maintainer's own standards and recording the `licensed_text` declaration on his deployment is an operator act (Human, outside the step) |
 | R18 | Precedence, contract side | Auto | — |
 | R19 | Calculation-note inventory and checks | Auto | Fabricated notes; real model calls on the Mac |
-| R20 | Generic rule kinds | Auto | Built, tested, proved, **left disabled**; enabling each kind waits on a practitioner (Human) |
+| R20 | Generic rule kinds | Auto | Built, tested, proved, shipped `not_validated` |
 | R21 | Equipment tags on drawings | Auto | Feasibility measured on the real drawings already on the Mac, counts only |
-| R22 | Datasheet compared with the contract | Human | Built and benched automatically; its "Done when" needs a practitioner's judgment of a sample before anything is shown |
+| R22 | Datasheet compared with the contract | Auto | Shown `not_validated` once its automatic bench with planted gaps passes; the practitioner's sample becomes part of the audit |
 | R23 | CVCD dictionary | Auto | Drafted from public knowledge, no normative value; validated with the rules of R24 to R29 |
-| R24 | Ventilation rules | Auto | Built, proved, **left disabled**; HVAC practitioner to enable (Human) |
-| R25 | Pressure drops and fan duty | Auto | Same; the Colebrook part also needs the maintainer's acceptance of `calculation` assurance (Human) |
+| R24 | Ventilation rules | Auto | Built, proved, shipped `not_validated` |
+| R25 | Pressure drops and fan duty | Auto | Same; the Colebrook part ships with assurance `calculation` shown, the maintainer's acceptance recorded later |
 | R26 | Acoustics | Auto | Same; logarithmic parts need the same acceptance |
-| R27 | Smoke control | Auto | Built, proved, **left disabled**; a fire safety practitioner to enable (Human) |
-| R28 | CVCD datasheets | Auto | Hidden while R22's gate is pending |
-| R29 | Heat losses and loads | Input | The maintainer's choice: in this package or moved to piping |
-| R30 | Measurement M-CVCD | Human | Real CVCD calculation notes placed in `corpus/` on the Mac (Input), and a practitioner who confirms or rejects each flag (Human) |
+| R27 | Smoke control | Auto | Built, proved, shipped showing **possible gaps only** until a competent fire safety person validates it |
+| R28 | CVCD datasheets | Auto | Same as R22 |
+| R29 | Heat losses and loads | Auto | Kept in the CVCD package unless the maintainer moves it |
+| R30 | Measurement M-CVCD | Auto, review Human, not blocking | Becomes the first sampled audit of CVCD: scripts automatic; real CVCD notes in `corpus/` and a reviewer when it runs |
 | R31 | Invitation and reset e-mails | Auto | Tested with the local mail catcher; the server's SMTP settings are an operator input for production |
 | R32 | Guided first project and user test | Human | Two or three site users, each running one real review cycle, timed |
 | R33 | Installation in one command | Auto | Clean Linux machines for the install and restore tests: Lima virtual machines on the Mac |
@@ -62,7 +66,7 @@ gate is not repeated per step.
 | R37 | Remark follow-up | Auto | — |
 | R38 | Interface register | Auto | — |
 | R39 | Ranking criteria 2 and 3 | Auto | — |
-| R40 | Calibration of durations | Input | The answer to D8: are the six proposed durations the right ones, and are K = 10 and M = 5 acceptable defaults |
+| R40 | Calibration of durations | Auto | Ships with the six proposed durations and K = 10, M = 5; overrides and reports correct them |
 | R41 | Steering view and alerts | Auto | — |
 | R42 | Daily digest | Auto | Local mail catcher |
 | R43 | Question-and-answer assistant | Input | A model budget for the bench's real calls (the API key already on the Mac and a spending cap the maintainer sets) |
@@ -72,31 +76,25 @@ gate is not repeated per step.
 | R47 | Library of validated replies | Auto | — |
 | R48 | Steering demonstrator | Auto | — |
 
-Count: 38 Auto, 5 Input (R1, R10, R29, R40, R43), 1 Input and Human (R4), 4 Human by nature
-(R5, R22, R30, R32). On top of these verdicts: the practitioner validations that enable the
-rules of R3, R20, R24 to R27 and R29 (built and tested autonomously, enabled only by a person),
-and one merge OK per release. "Auto" is about reaching "Done when"; it does not make a rule
-usable without its validation.
+Count over 50 steps: 43 Auto, 2 Auto with a human review that runs beside the build (R5b, R30),
+2 Input (R1, R43), 1 Input and Human (R4), 2 Human (R5 and R32, both before the 1.0 tag only). On top: one merge OK per release, and the
+practitioner reviews that move rules from `not_validated` to `validated`, which no longer block
+anything. "Auto" means reaching "Done when"; it never means a rule is validated.
 
 Before any of this, the steps this roadmap added or changed need "Done when" criteria that are
 not yet written: R20 (`classification_match`), R23, R24, R27, R28, R30, and the changes to R13,
 R32 and R41. Writing them is the first task of the build (Auto), in a docs pull request the
 maintainer merges.
 
-## The M0 gate decides how far the build runs unattended
+## M0 no longer stops the build, and the risk that remains
 
-[ROADMAP.md](ROADMAP.md) says that nothing beyond R6 and R7 starts before the M0 decision. M0
-needs people (a practitioner's annotations, a timed review cycle) and real calculation notes.
-So, as written, **an unattended build stops after R7** until M0 is done. Two honest options,
-for the maintainer to choose:
-
-1. **Keep the gate** (recommended by the review that created it): provide the M0 inputs first.
-   The build runs R1 to R7 while M0 is being measured, then continues.
-2. **Waive the gate explicitly**: the maintainer records, in this file and in ROADMAP.md, that
-   R8 to R48 may be built before M0, accepting the risk that M0 later shows the core value does
-   not hold. M0 is then still run, as soon as its inputs exist, before 1.0 ships.
-
-The build does not choose between them.
+With continuous improvement, [ROADMAP.md](ROADMAP.md) moves M0 from "before R8" to "before the
+1.0 tag". The build therefore runs through to 1.2 without waiting for it. What this costs: the
+weeks of build happen before anyone knows whether the core value holds on real documents
+(the only real figures today are a 38 % proxy for the right reference and no measured human
+time). Feedback cannot answer that question, because nothing in it compares with the work done
+without the tool. So M0 still has to be run, by people, and its result is stated in the 1.0
+release notes whatever it is. Running it early remains the cheaper choice.
 
 ## Where each kind of work runs
 
@@ -124,12 +122,11 @@ files, so that a side step never blocks the main stream:
 | Main stream | Side stream, in parallel |
 |---|---|
 | Write the missing "Done when" criteria | R4 dependency licence report (without the rewrite) |
-| R1, R2 (as soon as the VPS exists), R3 | R33 install script, once R1's layout is known |
+| R1, R2 (as soon as the VPS exists), R3, R5a, R5b | R33 install script, once R1's layout is known |
 | R6, R7 | R16 English pieces |
-| — wait for the M0 decision, or the waiver — | R31 e-mails |
-| R8, R9, R10, R11 to R15 | R17, R18 standards |
+| R8, R9, R10, R11 to R15 | R17, R18 standards; R31 e-mails |
 | R19, R20, R21, R22 | — |
-| R23 to R29 | R30 measurement scripts, ready for the notes |
+| R23 to R29 | R30 audit scripts, ready for the notes |
 | R32 guided first project (the user test waits), R34 | — |
 | R35 to R43 | R44 to R47 after R41 |
 | R48 | — |
@@ -142,16 +139,16 @@ There is only one Mac: its database and end-to-end runs are serialized (one loca
 | Checkpoint | Blocks | What the build does meanwhile |
 |---|---|---|
 | VPS and domain (R1) | R1, R2, the server half of R31 and R33 | Continues with R3, R6, R7 and the rest, none of which needs the server |
-| M0 decision (R5) | R8 onwards, unless waived | R1 to R4, R6, R7, R16, R31 side work; then stops |
-| Practitioner for rules | Enabling R3, R20, R24 to R27, R29 | Builds and proves every rule, leaves it disabled, lists it as "built, validation pending" |
-| Practitioner sample (R22) | Showing datasheet comparisons (R22, R28) | Builds them hidden behind a disabled setting |
-| Real CVCD notes and practitioner (R30) | Shipping 0.9 | Builds 1.0 to 1.2 on top; 0.9 stays untagged |
-| Site users (R32) | Shipping 1.0 | Builds 1.1 and 1.2; 1.0 stays untagged |
+| M0 (R5) | The 1.0 tag only | Everything; 1.0 is built, merged with the OK, and stays untagged until M0 is done |
+| Practitioner reviews | Nothing | Rules ship `not_validated`; a review moves them to `validated` whenever it happens |
+| Fire safety review (R27) | Showing no-gap results of smoke control | Shows possible gaps only, as designed |
+| Real CVCD notes and a reviewer (R30) | Nothing | The first audit runs when they exist; its result goes into the 0.9 measurement |
+| Site users (R32) | The 1.0 tag | Builds 1.1 and 1.2; 1.0 stays untagged |
 | Merge OK per release | `main` | Next release on a branch stacked on the previous one; at most two releases waiting, then the build pauses so that review stays possible |
 | History rewrite OK and the repository made public | The public 1.0 | Nothing: only the maintainer changes visibility |
 
-**Merging is not shipping.** A release may be merged into `main` with its gates pending, rules
-disabled and measurements marked "pending"; it is tagged and announced only when its gates pass.
+**Merging is not shipping.** A release may be merged into `main` with its measurements marked
+"pending" and its rules `not_validated`; it is tagged and announced only when its gates pass.
 
 ## Never fake a gate
 
@@ -159,9 +156,10 @@ The build continues around a pending gate only by these rules:
 
 - No practitioner answer, user test result, measurement or maintainer decision is written by
   the build. The model is never used as a stand-in practitioner or user.
-- A rule waiting for validation is disabled in the database and says so on screen; no check
-  result from it is shown to users.
-- A measurement run on fabricated data is never named M0, M-CVCD or a user test.
+- A rule waiting for validation is `not_validated` in the database and labelled on every result
+  and export; a fire safety rule in that state shows possible gaps only. Feedback never sets
+  `validated`.
+- A measurement run on fabricated data is never named M0, M-CVCD, an audit or a user test.
 - `docs/BUILD-STATUS.md` (created by the first build step) lists every step R1 to R48 with its
   state: to do, in progress, built, built with gate pending (and which gate), done. A step is
   "done" only when every "Done when" item is demonstrated.
@@ -194,24 +192,59 @@ So that the build does not stop on an input, the maintainer gives, once:
    with the GitHub no-reply address; the date of the history rewrite (before the public push).
 5. **Mac**: kept on and awake; Remote Control allowed for the project's commands; the model API
    key present, with a spending cap for evaluations and benches.
-6. **M0**: the closed project to use, its calculation notes in `corpus/`, who annotates, when
-   the timed cycle happens; or the explicit waiver of the gate.
-7. **R10**: a short description of a real project's document list and review codes.
-8. **R29 and R40**: where heat losses and loads go; the answer to D8 and the defaults K and M.
-9. **R30**: real CVCD calculation notes in `corpus/`.
-10. **People**: who is the HVAC practitioner, who validates smoke control (fire safety), and the
-    two or three site users for R32, with rough dates. Whether the maintainer counts as the
-    HVAC practitioner is his call, recorded as such.
-11. **Merges**: one OK per release (eight up to 1.2), and whether at most two releases may wait
+6. **Merges**: one OK per release (eight up to 1.2), and whether at most two releases may wait
     stacked.
+
+Needed later, not to start (they no longer stop the build):
+
+7. **M0**, before the 1.0 tag: the closed project to use, its calculation notes in `corpus/`, who
+   annotates, when the timed cycle happens.
+8. **Audits**: real CVCD notes in `corpus/`, and who reviews the samples; for smoke control, a
+   competent fire safety person.
+9. **The user test**, before the 1.0 tag: two or three site users.
+10. **Optional corrections**: a real project's document practice (R10), where heat losses and
+    loads go (R29), the answer to D8 (R40). Defaults apply until then.
 
 ## Human gates that remain whatever is given up front
 
-- The M0 annotations, the timed review cycle and the decision that follows.
-- Each practitioner validation that enables a rule, and the practitioner's sample of R22.
-- The practitioner's confirmation of the flags of M-CVCD.
-- The user test with site users.
+- The M0 annotations, the timed review cycle and the decision that follows (before the 1.0 tag).
+- The review of each sampled audit, and the review that moves a rule to `validated`; for smoke
+  control, by a competent fire safety person.
+- The user test with site users (before the 1.0 tag).
 - The maintainer's OK for each merge into `main`, for the history rewrite, and making the
   repository public.
 - The operator's own acts on the maintainer's deployment: importing standards and recording the
   licence declaration.
+
+## What continuous improvement does not remove
+
+- Silent misses: a gap the tool did not flag is reported by nobody. Only the sampled audit
+  estimates them; until an audit has run, the miss rate is unknown and the screens say so.
+- No validation by silence: a rule nobody complained about is still `not_validated`.
+- Fire safety: no feedback and no audit lets the tool promise anything about a smoke control
+  installation; the statements of [ROADMAP.md](ROADMAP.md) stay on every screen.
+- Feedback can hold client content: it stays in the deployment, and only counts and reviewed
+  comments leave it.
+
+## Estimated duration
+
+An estimate, not a measurement. Basis: by commit dates, steps 1 to 28 (v0 to v2) were committed
+between 2026-12-01 and 2026-12-04, about seven steps a day, with the maintainer present. Steps R1
+to R48 are larger on average (row-level security across parties, the bitemporal baseline,
+`expert` reviews before each merge, new Lean templates), and every database, Lean and end-to-end
+run is serialized on one Mac. Assuming half that pace, three to four steps a day:
+
+| Part | Steps | Build days |
+|---|---|---|
+| 0.5 (with R5a, R5b) | 7 | 2 to 3, once the VPS exists |
+| 0.6 to 0.8 | 17 | 5 to 6 |
+| 0.9 | 8 | 2 to 3 |
+| 1.0 | 4 | 1 to 2 |
+| 1.1 and 1.2 | 14 | 4 to 5 |
+| **Total** | **50** | **14 to 19** |
+
+Calendar time: **about three to five weeks**, if the up-front inputs are given at the start,
+the Mac stays available, and each release's merge is answered within a day. Continuous
+improvement takes practitioner reviews off the critical path; what stays on it is the VPS (for
+0.5 only), the merges, and, for the 1.0 tag alone, M0 and the user test. The real pace is
+tracked in `docs/BUILD-STATUS.md`, and this estimate is revised after 0.6.
