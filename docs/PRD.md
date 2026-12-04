@@ -255,6 +255,11 @@ it.
   `to_do`, `in_progress`, `validated` (the client's review code, mapped per project by a human,
   says accepted), and `late` when the planned date has passed. A human may record a status with a
   reason. This is the first indicator of the steering view.
+- The documents to do are ranked so that the most important are planned first: pinned by a human,
+  then latest submission date (needed-by date minus the client's review delay and a resubmission
+  margin), then the documents and interfaces waiting on it, then open remarks on its latest
+  revision. A deterministic sort, each row showing the criterion that placed it; never a score,
+  never ranked by the model.
 - Per remark: work package, assignee (a project member), due date (from a mapped column of the
   review sheet, or a delay from the return date entered by a human; the project chooses its
   default, any item can have its own date, the source is shown), and a follow-up status
