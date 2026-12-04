@@ -20,6 +20,7 @@ with the maintainer's OK.
 | R6 | Schema with trades | to do | |
 | R7 | Replies in the project manager's sheet | to do | |
 | R8 | Contract baseline import | to do | |
+| R8a | Source viewer | to do | Added by the maintainer, 2026-12-04 |
 | R9 | Search screen | to do | |
 | R10 | Document register | to do | |
 | R11 | Access model | to do | |

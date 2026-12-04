@@ -167,7 +167,7 @@ gate, if it has one, has run.
 | Release | Name | Steps | Gate to ship |
 |---|---|---|---|
 | 0.5 | Shared server | R1 to R5b | — (M0 runs here; it gates publication) |
-| 0.6 | Contract baseline | R6 to R10 | — |
+| 0.6 | Contract baseline | R6 to R10, with R8a | — |
 | 0.7 | External design office | R11 to R16 | `expert` review of the access model |
 | 0.8 | Calculation checks | R17 to R22 | automatic benches pass; rules ship `not_validated` |
 | 0.9 | HVAC and smoke control | R23 to R30 | smoke control shows possible gaps only until validated |
@@ -380,6 +380,7 @@ releases ship in this order, each after its own measurement.
 | R7 | Replies written into the project manager's review sheet | 43 | R6 | — |
 | R8 | Contract baseline import (every piece kind, DPGF) and wording | 42, first half | R6 | — |
 | R9 | Search screen | 42, second half | R8 | — |
+| R8a | Source viewer | new | R8 | — |
 | R10 | Document register: statuses, code mapping, remarks sorted into reply or rework, ranking criteria 1, 4 and 5 | 41, first half, extended | R6 | a real document list and review codes |
 | R11 | One access model: parties and work-package scopes | 57, and the policy design of 56 | R6, R10; its tests cover R9 | — |
 | R12 | The design office's own revisions, and the contractor's remarks back to it | new | R11 | — |
@@ -551,6 +552,24 @@ trade selects the dictionary (R23, R49, R57, R64, R71) that the register templat
 inventory hints and the rules offer. Bitemporal reading (D1) is stored as decided; screens
 offer the effective date X, and the recording date T is read only in the audit trail, to keep
 the screens usable by anyone (D9).
+
+### R8a — Source viewer (new, maintainer, 2026-12-04)
+
+Validating a value without seeing the document is hard (maintainer, 2026-12-04). One split view,
+the source beside the item being decided, used by every screen that shows a citation: remarks
+and their proposals, requirements, the inventory of a calculation note (R19), check results and
+their input values, search hits (R9), the design office's deposits (R12) and the assistant
+(R43). A PDF with native text opens on the cited page, with page navigation, zoom and find, and
+the cited passage highlighted as a box over its words, however short (a value such as "4,6 m/s"
+or a table cell); an `.xlsx` opens as a grid at the cited sheet with the cited cell or row
+highlighted, never executing a formula; a `.docx` shows the fragment's text with the passage
+marked. The viewer reads the stored file through the same row-level security as the rest; it
+shows only what the account may read. Every string from the catalogs.
+
+**Done when**: a cited value of fewer than 12 characters is highlighted on a fabricated PDF note
+(test); an `.xlsx` citation opens at its sheet and cell (test); every citation and every check
+result of the existing screens opens the viewer at its place (E2E, both languages); an account
+without access to the document gets nothing from the viewer (database test).
 
 ### R10 — Document register, with remarks sorted at intake (41, first half, extended)
 
