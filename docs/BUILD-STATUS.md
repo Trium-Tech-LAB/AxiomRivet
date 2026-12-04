@@ -37,6 +37,7 @@ with the maintainer's OK.
 | R21 | Equipment tags on drawings | to do | |
 | R22 | Datasheet compared with the contract | to do | |
 | R22a | Suggested links between documents | to do | Added by the maintainer, 2026-12-04 |
+| R22b | Equipment list | to do | Added by the maintainer, 2026-12-04 |
 | R23 | CVCD dictionary | to do | |
 | R24 | Ventilation rules | to do | |
 | R25 | Pressure drops and fan duty | to do | |

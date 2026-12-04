@@ -158,7 +158,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 86 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R22a, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 87 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -244,7 +244,8 @@ a regulation, a standard and the contract, shown with its sources; the inventory
 or marked "not checked by the engine" and reviewed by a person; generic rules for ratios,
 balances, recomputed results and class comparisons; equipment tags read on drawings and
 reconciled with schedules; a datasheet compared with the contract before it is sent; links
-between documents suggested from shared tags, values and references.
+between documents suggested from shared tags, values and references; an equipment list linked to
+its datasheets, with clickable tags on schematics and drawings.
 **Human gates**: the deployer's own texts. Rule kinds and datasheet comparisons ship
 `not_validated` once their automatic benches pass; a practitioner reviews them later on
 feedback and audit. The drawing-tag reading is measured on real drawings.
@@ -404,6 +405,7 @@ releases ship in this order, each after its own measurement.
 | R21 | Equipment tags on drawings | 73 | R10, R15, R19 | `CLAUDE.md` scope change; feasibility (see R21) |
 | R22 | Datasheet compared with the contract | 63 | R15, R16, R20 | bench first; practitioner sample |
 | R22a | Suggested links between documents | new | R12a, R19, R21 | bench first |
+| R22b | Equipment list linked to datasheets and drawings | new | R8a, R12a, R21, R22 | — |
 | **Phase 2** | **Trade package 1: HVAC and smoke control (CVCD)** | | | |
 | R23 | CVCD dictionary | new | R10, R20 | HVAC practitioner |
 | R24 | Ventilation rules | 61 applied, and new | R23 | HVAC practitioner |
@@ -470,7 +472,7 @@ releases ship in this order, each after its own measurement.
 | R77 | Insulation thickness | new | R71 | logarithm gate |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 86 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R22a, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 87 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -870,6 +872,27 @@ The model may rank the suggestions, within the budget; it never creates a link.
 `evals/` (thresholds written first) finds the planted links with their evidence, proposes no
 link without evidence (test), and no suggestion becomes a link without a person (database
 test).
+
+### R22b — Equipment list (new, maintainer, 2026-12-04)
+
+One line per piece of equipment of a work package: its tag (for example "CTA-01"), designation,
+work package, the datasheet linked to it with its index and visa status (R10, R22), and its open
+remarks. Lines are inserted rows, created by a person or proposed from schedules, notes (R19)
+and drawings (R21) for a person to confirm.
+- **Clickable schematics and drawings.** When a PDF has a text layer, the tags found in it are
+  made clickable in the viewer of R8a; a click opens the equipment line and its datasheet beside
+  the drawing. A scanned drawing, or tags drawn as lines rather than text, cannot be read (as on
+  the real sample, see R21): the screen says so, and a person can place the tags by hand once per
+  index, or read the list beside the drawing.
+- **Updates are flags.** A remark, or a new index of a datasheet, a schematic or a note that
+  touches a piece of equipment (through the links of R12a or its tag), marks its line "to
+  update", with the reason; a person updates or clears it. The tool never changes the list.
+
+**Done when**: on a fabricated schematic with tags in its text layer, each tag opens its line and
+its datasheet (E2E, both languages); on a fabricated scanned drawing, the screen says the tags
+cannot be read and a tag placed by hand opens its line (E2E); a new datasheet index and a remark
+on the note each mark the right lines "to update" with their reason, and no line changes without
+a person (database test).
 
 ## Trade package 1 — HVAC and smoke control (CVCD)
 
