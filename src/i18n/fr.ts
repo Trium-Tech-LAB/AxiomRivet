@@ -384,6 +384,7 @@ export const fr: Messages = {
     columns: {
       reply: "Réponse",
       status: "Bien-fondé technique",
+      contractStatus: "Statut contractuel",
       reference: "Référence",
       date: "Date",
       author: "Auteur",

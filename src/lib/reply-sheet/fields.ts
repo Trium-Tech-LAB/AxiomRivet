@@ -1,7 +1,18 @@
 import { z } from "zod";
 
-/** The columns the contractor fills in the project manager's sheet; only the reply is required. */
-export const REPLY_FIELDS = ["reply", "status", "reference", "date", "author"] as const;
+/**
+ * The columns the contractor fills in the project manager's sheet; only the reply is required. The
+ * status column takes technical merit and the contract status column the second axis, never merged
+ * (invariant 4).
+ */
+export const REPLY_FIELDS = [
+  "reply",
+  "status",
+  "contractStatus",
+  "reference",
+  "date",
+  "author",
+] as const;
 export type ReplyField = (typeof REPLY_FIELDS)[number];
 
 const mapped = z.object({
@@ -14,6 +25,7 @@ export const templateColumnsSchema = z
   .object({
     reply: mapped,
     status: mapped.optional(),
+    contractStatus: mapped.optional(),
     reference: mapped.optional(),
     date: mapped.optional(),
     author: mapped.optional(),

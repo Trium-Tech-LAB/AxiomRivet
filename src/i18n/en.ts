@@ -381,6 +381,7 @@ export const en = {
     columns: {
       reply: "Reply",
       status: "Technical merit",
+      contractStatus: "Contract status",
       reference: "Reference",
       date: "Date",
       author: "Author",
