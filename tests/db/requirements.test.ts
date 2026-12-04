@@ -354,8 +354,30 @@ describe("tolerance, sound level and digit grouping (step 31)", () => {
     );
     expect((await decide({ ...quantity, p_threshold: "2 00" })).error?.code).toBe(CHECK_VIOLATION);
     // Digits grouped by three, with a space, a no-break space or a narrow no-break space.
-    const grouped = await decide({ ...quantity, p_threshold: "3 000", p_tolerance: "1 000" });
+    const grouped = await decide({ ...quantity, p_threshold: "3\u202f000", p_tolerance: "1 000" });
     expect(grouped.error).toBeNull();
+  });
+
+  it("refuses, on a minimum, a tolerance that brings the bound to zero (expert review)", async () => {
+    const decide = async (tolerance: string) => {
+      const { db } = await newUser();
+      const s = await projectWithAirVelocity(db);
+      return db.rpc("decide_requirement", {
+        p_revises_id: s.validatedVersionId,
+        p_status: "validated",
+        p_text: s.air.text as string,
+        p_passage: s.air.passage as string,
+        p_quantity_kind: "velocity",
+        p_comparator: "ge",
+        p_threshold: "1,5",
+        p_unit: "m/s",
+        p_tolerance: tolerance,
+      });
+    };
+    expect((await decide("1,5")).error?.code).toBe(CHECK_VIOLATION);
+    expect((await decide("2")).error?.code).toBe(CHECK_VIOLATION);
+    expect((await decide("0,5")).error).toBeNull();
+    expect((await decide("0")).error).toBeNull();
   });
 
   it("validates a sound level in dB(A)", async () => {
