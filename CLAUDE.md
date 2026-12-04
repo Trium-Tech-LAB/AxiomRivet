@@ -40,8 +40,9 @@ specification and a flag on requests that fall outside the contract. A human val
   browser's `Accept-Language`, falling back to `en`.
 - **Stored values are locale-neutral**: enums are English identifiers, their labels live in the
   catalogs. Never store a translated label.
-- **Document language is not the interface locale.** v0 handles French source documents only
-  (full-text configuration `french`, French fixtures). The proposed reply is written in the
+- **Document language is not the interface locale.** Each source document is French or English
+  (`document.language`, detected at import and correctable by a person, R16); search uses that
+  document's full-text configuration. The proposed reply is written in the
   language of the comment, whatever the interface locale. Exports use the locale active at export
   time. Domain terms without an English equivalent keep their French acronym (CCTP); use the
   glossary of the PRD for identifiers.
@@ -117,7 +118,7 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
 - **TanStack Start + strict TypeScript + Tailwind v4 + shadcn/ui**, pnpm, Biome, Vitest, Playwright.
 - **Supabase, local in development** (`supabase start`), self-hosted on the organisation's
   server for the shared deployment (step 29 of v2): Postgres, Auth, Storage. Search uses **Postgres
-  full-text search** (`tsvector`, configuration `french`). No pgvector until the evaluation shows
+  full-text search** (`tsvector`, configuration `french` or `english` per document). No pgvector until the evaluation shows
   insufficient recall.
 - **Deviation 1 — no Cloudflare**: the tool runs on the user's machine, or on a server that the
   organisation deploying it controls and that its people share (from v2), so client documents

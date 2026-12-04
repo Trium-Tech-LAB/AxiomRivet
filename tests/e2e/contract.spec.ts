@@ -62,7 +62,9 @@ for (const locale of ["en", "fr"] as const) {
       piece.getByRole("cell", { name: t("pieceKinds.cctp"), exact: true }),
     ).toBeVisible();
     await expect(piece.getByText(t("contract.common"))).toBeVisible();
-    await piece.getByRole("combobox").selectOption({ label: "DES" });
+    await piece
+      .getByRole("combobox", { name: `${t("contract.link")} ${CCTP_QUANTIFIED_DOCX.file}` })
+      .selectOption({ label: "DES" });
     await piece.getByRole("button", { name: t("contract.linkConfirm") }).click();
     await expect(piece.getByText("DES", { exact: true })).toBeVisible();
 
