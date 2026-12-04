@@ -12,8 +12,8 @@ with the maintainer's OK.
 | R1 | Deployment on a shared server | to do | |
 | R1a | Model provider settings | to do | Added by the maintainer, 2026-12-04 |
 | R2 | Second factor (TOTP) | to do | |
-| R3 | Rule amendments | to do | |
-| R4 | Licence, CONTRIBUTING, SECURITY | to do | |
+| R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
+| R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (one package states no licence, open). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | to do | Gate, human: before publication |
 | R5a | Validation status and feedback | to do | |
 | R5b | Sampled audit | to do | |
