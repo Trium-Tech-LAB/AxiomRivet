@@ -12,6 +12,7 @@ import { readCodeCell } from "../comments/mapping.server";
 import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
+import { noExchange, readExchanges } from "../office/office.server";
 import { cleanText } from "../text";
 import {
   type Holder,
@@ -49,6 +50,7 @@ const toRow = (s: StateRow): RegisterRow => ({
   pinnedPosition: s.pinned_position,
   pinReason: s.pin_reason,
   openRework: s.open_rework ?? 0,
+  returnDocumentId: s.return_document_id,
 });
 
 export async function readRegister(supabase: Client, projectId: string) {
@@ -93,9 +95,11 @@ export async function readEntry(supabase: Client, entryId: string) {
   ]);
   for (const r of [events, remarks, sorts]) if (r?.error) throw new Error(r.error.message);
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
+  const exchange = (await readExchanges(supabase, [entryId], true)).get(entryId) ?? noExchange();
   return {
     row: toRow(state.data),
     events: events.data ?? [],
+    exchange,
     remarks: (remarks?.data ?? []).map((r) => ({
       id: r.id,
       text: r.original_text,
