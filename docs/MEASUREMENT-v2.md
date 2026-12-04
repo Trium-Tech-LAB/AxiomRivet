@@ -1,9 +1,10 @@
-# Measurement v2 — checked rules, roles and audit (steps 20 to 27)
+# Measurement v2 — checked rules, roles and audit (steps 20 to 28)
 
 v2 is one end-to-end case on fabricated documents ([PLAN-v2.md](PLAN-v2.md)). This document says
 what that case demonstrates, how, and what it does not measure. Every figure below was produced by
-a command run on 2026-12-03 on the maintainer's machine (macOS, arm64); none comes from a real
-document.
+a command run on the maintainer's machine (macOS, arm64), on 2026-12-03 for steps 20 to 27, on
+2026-12-04 for step 28; only the step 28 search comparison ran on real documents, and it prints
+counts only.
 
 ## What is demonstrated on fabricated data
 
@@ -121,7 +122,7 @@ fed by `Xenova/multilingual-e5-small` run on this machine and pinned by revision
 the unchanged cap of 8; every vector hit read back from Postgres under row-level security; a
 fallback to full text, reported on the review screen, when Qdrant is down, the model is missing,
 or the index misses fragments of the project; `pnpm search:reindex` rebuilds the index from
-Postgres. `SEARCH_MODE` selects the search; the default is `full_text` until the measure below.
+Postgres. `SEARCH_MODE` selects the search; the default stays `full_text` (measure below).
 
 ### Method (expert review)
 
@@ -164,9 +165,44 @@ from Postgres; invariants 2 and 7 are unchanged; full-text mode returns exactly 
 | 6 | Low: McNemar overflows beyond 1023 pairs | Fixed and tested |
 | 6 | Low: import waits for embedding; a duplicate re-import does not re-index; the only repair is a global rebuild; the fallback is not stored with the assessment; orphan points could hide missing ones | Dismissed for this step: fragments are never deleted, the notice and `pnpm search:status` show the state, and storing the search mode on the assessment would change the schema for an option that is off by default |
 
-### Result
+### Result (maintainer's machine, 2026-12-04, 0 model call)
 
-Not measured yet: the real corpus is on the maintainer's machine only.
+Pins recorded by `pnpm search:setup --record` (Qdrant archives checked against GitHub's
+published digests, model files against the Hub's object ids): Qdrant 1.20.3 running,
+`Xenova/multilingual-e5-small` revision `761b726d`, model digest `sha256:32ac7c50c434...`,
+dimension 384. The index was rebuilt from Postgres (25 703 fragments, 1 817 s) before the runs;
+both projects are the latest import of each set, as in MEASUREMENT-v1. `pnpm check`,
+`pnpm test` (691 tests, cargo 39) and `pnpm e2e` (13) pass with no skipped test.
+
+| Figure | Contract set | Drawings set |
+|---|---|---|
+| In scope / excluded | 201 / 1 unpaired | 0 / 69 unpaired (0 of 17 annotated documents paired) |
+| Candidates containing the pinned page, full text | 174 / 201 (86.6 %, [81.2–90.6]) | undefined |
+| Same, hybrid | 171 / 201 (85.1 %, [79.5–89.3]) | undefined |
+| Paired: both / full text only / hybrid only / neither | 167 / 7 / 4 / 23 | 0 / 0 / 0 / 0 |
+| Exact one-sided McNemar p | 0.887 | undefined |
+| Without the top document: full text only / hybrid only | 4 / 1 | – |
+| First pinned rank among both: hybrid better / equal / worse | 44 / 75 / 48 | – |
+| Overlap (not evidence of quality): identical lists, mean shared of 8 | 0 / 202, 4.88 | 0 / 69, 4.07 |
+| Hybrid repeated gives the same list | 202 / 202 | 69 / 69 |
+| Drawing words stored (used in the query) | 40 / 202 | 40 / 69 |
+| Fragments longer than the model's 512 tokens (truncated) | 331 / 948 | 331 / 948 (same specifications) |
+
+**Decision: hybrid does not pass, so it stays an option, off** (`SEARCH_MODE=full_text` by
+default). It loses 7 comments and gains 4 on the contract set; the drawings set contributes no
+evidence. The full-text figure, 174 / 201, differs from the 171 / 201 of step 10 because the query
+now holds the stored drawing words, as the assessment's does; the 40 stored readings of each set
+are those of the 40-comment sample of step 16.
+
+What this does not show: that vectors are useless. The proxy favours lexical search (the query
+holds text of the target page), and a third of the fragments are longer than the model reads,
+so their vectors describe only their beginning. Splitting fragments for the index, or another
+model, would be a new configuration to tune on the fictional set first, then measured once on the
+real corpus; neither is part of step 28.
+
+Costs observed: a full rebuild embeds every fragment on the CPU, about 70 ms each (30 minutes
+here, mostly duplicate imports of the two sets); fragments created by `pnpm test` are not indexed,
+so `pnpm search:status` shows more fragments than points.
 
 ## What is not measured on real documents
 

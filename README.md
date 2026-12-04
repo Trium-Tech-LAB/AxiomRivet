@@ -82,9 +82,9 @@ downloaded at run time. Qdrant must listen on a loopback address of the machine 
 server (`QDRANT_URL`, default `http://127.0.0.1:6333`); any other address is refused. On a machine
 shared by several accounts, set `QDRANT_API_KEY` for both `pnpm search:qdrant` and the server: any
 local account can otherwise read the vectors of every project. Its storage, `.local/qdrant/`, is
-readable by the running account only. `pnpm test` needs Qdrant running (`pnpm search:qdrant`). Whether hybrid
-is the default is decided by the measure recorded in
-[docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
+readable by the running account only. `pnpm test` needs Qdrant running (`pnpm search:qdrant`).
+Hybrid is off by default: on the real contract set it found the pinned page for 171 of 201 remarks against 174
+for full text ([docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md)).
 
 ### LLM provider
 
