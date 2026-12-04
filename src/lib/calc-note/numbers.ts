@@ -1,0 +1,298 @@
+// Numbers and units as a calculation note writes them (R19). Pure functions, no I/O.
+
+import { foldUnit, type QuantityKind, UNIT_KINDS } from "../requirements/values";
+
+/**
+ * Units read after a number, as written, longest first so that "m³/h" wins over "m". Each is
+ * stored folded (`foldUnit`); the quantity kind is the engine's when the engine converts the unit
+ * (`UNIT_KINDS`), else null: the value is still listed, a rule cannot read it yet.
+ */
+const WRITTEN_UNITS = [
+  // Volume flows, also per person or per area (ratios of R20).
+  "m³/h/pers",
+  "m3/h/pers",
+  "m³/h.pers",
+  "m3/h.pers",
+  "m³/(h.pers)",
+  "m3/(h.pers)",
+  "m³/h/m²",
+  "m3/h/m2",
+  "m³/h.m²",
+  "m3/h.m2",
+  "m³/h",
+  "m3/h",
+  "m³/s",
+  "m3/s",
+  "l/s",
+  "L/s",
+  "l/h",
+  "L/h",
+  "vol/h",
+  // Velocity, pressure, linear pressure drop.
+  "m/s",
+  "Pa/m",
+  "kPa",
+  "mbar",
+  "bar",
+  "Pa",
+  // Power, power per area, energy.
+  "W/m²",
+  "W/m2",
+  "kWh",
+  "kW",
+  "MW",
+  "W",
+  // Sound.
+  "dB(A)",
+  "dBA",
+  "dB",
+  // Lengths and areas.
+  "mm²",
+  "mm2",
+  "cm²",
+  "cm2",
+  "m²",
+  "m2",
+  "mm",
+  "cm",
+  "m",
+  // Temperatures, ratios.
+  "°C",
+  "K",
+  "%",
+] as const;
+
+/** Spellings folded to the one the engine reads. */
+const ALIASES: Record<string, string> = {
+  dba: "db(a)",
+  "m3/(h.pers)": "m3/h/pers",
+  "m3/h.pers": "m3/h/pers",
+  "m3/h.m2": "m3/h/m2",
+};
+
+/** A unit as written to its stored form and the engine's quantity kind, if any. */
+export function canonicalUnit(written: string): { unit: string; kind: QuantityKind | null } {
+  const folded = foldUnit(written);
+  const unit = ALIASES[folded] ?? folded;
+  return { unit, kind: UNIT_KINDS[unit] ?? null };
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+const UNIT_ALTERNATION = WRITTEN_UNITS.map(escapeRegExp).join("|");
+/** A unit ends where no letter, digit or superscript follows ("m" must not read "mois"). */
+const UNIT_END = "(?![\\p{L}\\p{N}²³])";
+
+/** A whole cell or text that is only a unit, optionally in brackets: "m³/h", "(Pa)", "[kW]". */
+const UNIT_ONLY = new RegExp(`^[([]?\\s*(${UNIT_ALTERNATION})\\s*[)\\]]?$`, "u");
+/** A unit stated in a label or a column header: "Débit (m³/h)", "Pression [Pa]", "en kW". */
+const UNIT_IN_LABEL = new RegExp(
+  `(?:\\(\\s*(${UNIT_ALTERNATION})\\s*\\)|\\[\\s*(${UNIT_ALTERNATION})\\s*\\]|\\ben\\s+(${UNIT_ALTERNATION})${UNIT_END}\\s*$)`,
+  "u",
+);
+
+export function unitOnly(text: string): string | null {
+  return UNIT_ONLY.exec(text.trim())?.[1] ?? null;
+}
+
+export function unitInLabel(text: string): string | null {
+  const m = UNIT_IN_LABEL.exec(text);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? null) : null;
+}
+
+/**
+ * A number as written: an optional sign, digits ungrouped or grouped by three with a space, a
+ * no-break space or a narrow no-break space ("12 500"), then an optional decimal part. In English,
+ * a comma also groups ("12,500") and only a point is decimal. Not preceded by a letter, a digit or
+ * a separator, so the "400" of "F400" or the "01" of "CTA01" is no number.
+ */
+const NUMBER_FR = "(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)?";
+const NUMBER_EN = "(?:\\d{1,3}(?:[ \\u00a0\\u202f,]\\d{3})+|\\d+)(?:\\.\\d+)?";
+const SIGN = "[-\\u2212]?";
+const NOT_AFTER = "(?<![\\p{L}\\p{N}.,_/\\-\\u2212])";
+
+export type NoteLanguage = "fr" | "en";
+
+const numberSource = (language: NoteLanguage) => (language === "en" ? NUMBER_EN : NUMBER_FR);
+
+/** A number then a unit: "2 000 m³/h", "12,5 kW", "-20 Pa". */
+const buildValueWithUnit = (language: NoteLanguage) =>
+  new RegExp(
+    `${NOT_AFTER}(${SIGN}${numberSource(language)})[ \\u00a0\\u202f]?(${UNIT_ALTERNATION})${UNIT_END}`,
+    "gu",
+  );
+
+/** A unit in a label then a number: "Débit (m³/h) : 450". */
+const buildLabelThenValue = (language: NoteLanguage) =>
+  new RegExp(
+    `(?:\\(\\s*(${UNIT_ALTERNATION})\\s*\\)|\\[\\s*(${UNIT_ALTERNATION})\\s*\\])\\s*[:=]\\s*(${SIGN}${numberSource(language)})(?![\\p{L}\\p{N}²³])`,
+    "gu",
+  );
+
+/** A cell that is only a number. */
+const buildBareNumber = (language: NoteLanguage) =>
+  new RegExp(`^(${SIGN}${numberSource(language)})$`, "u");
+
+/** Compiled once per language; `matchAll` and `exec` without the g flag keep no state here. */
+const PATTERNS = Object.fromEntries(
+  (["fr", "en"] as const).map((language) => [
+    language,
+    {
+      valueWithUnit: buildValueWithUnit(language),
+      labelThenValue: buildLabelThenValue(language),
+      bareNumber: buildBareNumber(language),
+    },
+  ]),
+) as Record<NoteLanguage, { valueWithUnit: RegExp; labelThenValue: RegExp; bareNumber: RegExp }>;
+
+export type NumberReading = {
+  /** Ungrouped, point as decimal mark, "-" as sign: "2000", "12.5", "-20". */
+  value: string;
+  /**
+   * True when the only separator is a comma or a point followed by exactly three digits
+   * ("1,200", "1.200"): a decimal mark in French, a digit group in English. A person decides.
+   */
+  ambiguous: boolean;
+};
+
+/** Digits the engine reads at most, before and after the decimal mark (THRESHOLD_PATTERN). */
+const MAX_DIGITS = 12;
+
+/** A number as written to its value, or null when it has more digits than the engine reads. */
+export function readNumber(written: string, language: NoteLanguage = "fr"): NumberReading | null {
+  const negative = /^[-−]/.test(written);
+  let body = written.replace(/^[-−]/, "").replace(/[   ]/g, "");
+  if (language === "en") body = body.replace(/,(?=\d{3}(?!\d))/g, "");
+  const ambiguous = /^\d{1,3}[.,]\d{3}$/.test(written.replace(/^[-−]/, ""));
+  const [integer = "", fraction] = body.replace(",", ".").split(".");
+  if (!/^\d+$/.test(integer) || (fraction !== undefined && !/^\d+$/.test(fraction))) return null;
+  const trimmed = integer.replace(/^0+(?=\d)/, "");
+  if (trimmed.length > MAX_DIGITS || (fraction?.length ?? 0) > MAX_DIGITS) return null;
+  const value = `${negative ? "-" : ""}${trimmed}${fraction !== undefined ? `.${fraction}` : ""}`;
+  return { value, ambiguous };
+}
+
+/**
+ * A number stored in a workbook, as text: its shortest form when the engine reads it, else
+ * rounded to 12 decimals (`rounded`), or null when it is not finite or too large.
+ */
+export function storedNumber(n: number): { text: string; rounded: boolean } | null {
+  if (!Number.isFinite(n)) return null;
+  const plain = String(n);
+  if (!/e/i.test(plain)) {
+    const [integer = "", fraction = ""] = plain.replace("-", "").split(".");
+    if (integer.length > MAX_DIGITS) return null;
+    if (fraction.length <= MAX_DIGITS) return { text: plain, rounded: false };
+  }
+  if (Math.abs(n) >= 10 ** MAX_DIGITS) return null;
+  const fixed = n.toFixed(MAX_DIGITS).replace(/\.?0+$/, "");
+  return { text: fixed === "-0" ? "0" : fixed, rounded: true };
+}
+
+/** Moves the decimal point of a value written as `readNumber` gives it, two places right. */
+export function percentOf(value: string): string {
+  const negative = value.startsWith("-");
+  const [integer = "0", fraction = ""] = value.replace("-", "").split(".");
+  const digits = `${integer}${fraction.padEnd(2, "0")}`;
+  const point = integer.length + 2;
+  const whole = digits.slice(0, point).replace(/^0+(?=\d)/, "");
+  const rest = digits.slice(point).replace(/0+$/, "");
+  return `${negative && /[1-9]/.test(digits) ? "-" : ""}${whole}${rest ? `.${rest}` : ""}`;
+}
+
+export type InlineMatch = {
+  /** Offset of the passage in the text, and the passage: what is written, number and unit. */
+  offset: number;
+  passage: string;
+  number: string;
+  unitWritten: string;
+  /** Where the unit comes from: right after the number, or the label before it. */
+  unitSource: "inline" | "label";
+};
+
+/** Every number with a unit in a text, in order, overlapping matches dropped. */
+export function inlineValues(text: string, language: NoteLanguage = "fr"): InlineMatch[] {
+  const found: InlineMatch[] = [];
+  for (const m of text.matchAll(PATTERNS[language].valueWithUnit)) {
+    const [passage, number = "", unitWritten = ""] = m;
+    found.push({ offset: m.index, passage, number, unitWritten, unitSource: "inline" });
+  }
+  for (const m of text.matchAll(PATTERNS[language].labelThenValue)) {
+    const number = m[3] ?? "";
+    const unitWritten = m[1] ?? m[2] ?? "";
+    const offset = m.index + m[0].length - number.length;
+    found.push({ offset, passage: number, number, unitWritten, unitSource: "label" });
+  }
+  found.sort((a, b) => a.offset - b.offset);
+  const kept: InlineMatch[] = [];
+  for (const match of found) {
+    const last = kept.at(-1);
+    if (last && match.offset < last.offset + last.passage.length) continue;
+    kept.push(match);
+  }
+  return kept;
+}
+
+/** The number of a cell that holds only a number, or null. */
+export function bareNumberOf(text: string, language: NoteLanguage = "fr"): string | null {
+  return PATTERNS[language].bareNumber.exec(text.trim())?.[1] ?? null;
+}
+
+/**
+ * Fire resistance and smoke fan classes, as written: "EI 120", "EI 60 (ve ho i↔o) S", "E600 120",
+ * "F400 120". Read for the classification match of R20; the passage is the whole class.
+ */
+const CLASS =
+  /(?<![\p{L}\p{N}])(?:(?:R?EI|EW|E)\s?(?:15|20|30|45|60|90|120|180|240|360)(?:\s?S)?|E\s?600\s?(?:30|60|90|120)|F\s?(?:200|300|400|600|842)\s?(?:30|60|90|120))(?![\p{L}\p{N}])/gu;
+
+export function classesIn(text: string): { offset: number; passage: string; value: string }[] {
+  return [...text.matchAll(CLASS)].map((m) => ({
+    offset: m.index,
+    passage: m[0],
+    value: m[0].replace(/\s+/g, " "),
+  }));
+}
+
+/**
+ * Candidate equipment or zone tags: two to five capitals, an optional space or hyphen, one to
+ * three digits and an optional letter ("CTA 01", "VE-12", "ZD 1"). Prefixes of standards,
+ * classes and pipe sizes are not tags. Only candidates: a person confirms them.
+ */
+const TAG = /(?<![\p{L}\p{N}])([A-Z]{2,5})[ -]?(\d{1,3}[A-Z]?)(?![\p{L}\p{N}])/gu;
+const NOT_TAGS = new Set([
+  "NF",
+  "EN",
+  "ISO",
+  "DTU",
+  "DN",
+  "PN",
+  "IP",
+  "CE",
+  "EI",
+  "REI",
+  "EW",
+  "CR",
+  "PV",
+  "ERP",
+  "IGH",
+  "CCTP",
+  "CCAP",
+  "DPGF",
+  "RT",
+  "RE",
+  "HT",
+  "TTC",
+  "LOT",
+  "ART",
+  "IND",
+  "PAGE",
+]);
+
+export function tagsIn(text: string): string[] {
+  const tags: string[] = [];
+  for (const m of text.matchAll(TAG)) {
+    const [whole, prefix = ""] = m;
+    if (NOT_TAGS.has(prefix)) continue;
+    if (!tags.includes(whole)) tags.push(whole);
+  }
+  return tags;
+}

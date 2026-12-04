@@ -47,24 +47,44 @@ export async function splitSpecification(bytes: Uint8Array): Promise<FragmentDra
 
 type Line = { text: string; page: number | null };
 
+/** A pdf.js text run: its string, and where it is drawn, in PDF points. */
+export type TextItem = { str: string; transform: number[]; width: number };
+/** A kept line of a PDF page, with the runs it was joined from, left to right. */
+export type PdfLine = { text: string; page: number; runs: TextItem[] };
+
 /** Native-text PDF: sections from numbered headings, else one fragment per page. */
 export async function splitPdf(bytes: Uint8Array): Promise<FragmentDraft[]> {
+  return splitPdfLines((await readPdfLines(bytes)).lines);
+}
+
+/**
+ * The lines of a native-text PDF, running header and footer dropped, with the number of pages.
+ * Refuses a PDF without a text layer.
+ */
+export async function readPdfLines(
+  bytes: Uint8Array,
+): Promise<{ lines: PdfLine[]; pageCount: number }> {
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const pages: Line[][] = [];
+  const pages: PdfLine[][] = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent();
-    const pageLines: Line[] = [];
-    for (const raw of toLines(content.items)) {
+    const pageLines: PdfLine[] = [];
+    for (const row of toRows(content.items)) {
       // A line made of control characters only would become an empty fragment.
-      const text = cleanText(raw).trim();
-      if (text) pageLines.push({ text, page: pageNumber });
+      const text = cleanText(row.text).trim();
+      if (text) pageLines.push({ text, page: pageNumber, runs: row.items });
     }
     pages.push(pageLines);
   }
   const lines = dropRunningLines(pages);
   const visible = lines.reduce((n, line) => n + line.text.replace(/\s/g, "").length, 0);
   if (visible < MIN_PDF_TEXT) throw new ImportError("pdfWithoutText");
+  return { lines, pageCount: pdf.numPages };
+}
+
+/** The fragments of the lines of a PDF: every line ends in exactly one fragment, in order. */
+export function splitPdfLines(lines: PdfLine[]): FragmentDraft[] {
   return splitNumbered(lines) ?? splitPerPage(lines);
 }
 
@@ -77,8 +97,8 @@ const EDGE_LINES = 2;
  * Drops the running header and footer: a line in the top or bottom zone whose shape repeats on at
  * least three pages and half of them. A numbered heading is never dropped.
  */
-function dropRunningLines(pages: Line[][]): Line[] {
-  const isEdge = (page: Line[], i: number) => i < EDGE_LINES || i >= page.length - EDGE_LINES;
+function dropRunningLines<L extends Line>(pages: L[][]): L[] {
+  const isEdge = (page: L[], i: number) => i < EDGE_LINES || i >= page.length - EDGE_LINES;
   const seen = new Map<string, number>();
   for (const page of pages) {
     const shapes = new Set(page.filter((_, i) => isEdge(page, i)).map((l) => shape(l.text)));
@@ -93,10 +113,11 @@ function dropRunningLines(pages: Line[][]): Line[] {
   );
 }
 
-type TextItem = { str: string; transform: number[]; width: number };
-
-/** Groups pdf.js text items into lines by baseline, top to bottom, left to right. */
-function toLines(items: unknown[]): string[] {
+/**
+ * Groups pdf.js text items into lines by baseline, top to bottom, left to right. Each line keeps
+ * its items; its text joins them with a space where they do not touch, spacing collapsed.
+ */
+function toRows(items: unknown[]): { text: string; items: TextItem[] }[] {
   const rows = new Map<number, TextItem[]>();
   for (const item of items as TextItem[]) {
     if (typeof item.str !== "string" || item.str.length === 0) continue;
@@ -109,22 +130,31 @@ function toLines(items: unknown[]): string[] {
     .sort(([a], [b]) => b - a)
     .map(([, row]) => {
       row.sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0));
-      let text = "";
-      let end = Number.NEGATIVE_INFINITY;
-      for (const item of row) {
-        const x = item.transform[4] ?? 0;
-        if (text && x - end > 1 && !text.endsWith(" ") && !item.str.startsWith(" ")) text += " ";
-        text += item.str;
-        end = x + item.width;
-      }
-      return text.replace(/\s+/g, " ").trim();
+      return { text: joinRuns(row), items: row };
     })
-    .filter((text) => text.length > 0);
+    .filter((row) => row.text.length > 0);
+}
+
+/** The text of runs of one line, as a line of a fragment writes them. */
+export function joinRuns(runs: readonly TextItem[]): string {
+  let text = "";
+  let end = Number.NEGATIVE_INFINITY;
+  for (const item of runs) {
+    const x = item.transform[4] ?? 0;
+    if (text && x - end > 1 && !text.endsWith(" ") && !item.str.startsWith(" ")) text += " ";
+    text += item.str;
+    end = x + item.width;
+  }
+  return text.replace(/\s+/g, " ").trim();
 }
 
 /** Word .docx: heading styles, else numbered headings in the text, else capped blocks. */
 export async function splitDocx(bytes: Uint8Array): Promise<FragmentDraft[]> {
-  const paragraphs = await readDocxParagraphs(bytes);
+  return splitDocxParagraphs(await readDocxParagraphs(bytes));
+}
+
+/** The fragments of the paragraphs of a .docx: every paragraph ends in exactly one, in order. */
+export function splitDocxParagraphs(paragraphs: DocxParagraph[]): FragmentDraft[] {
   if (paragraphs.some((p) => p.level !== null)) return splitByStyles(paragraphs);
   const lines = paragraphs
     .map((p) => ({ text: cleanText(p.text).trim(), page: null }))
@@ -132,30 +162,35 @@ export async function splitDocx(bytes: Uint8Array): Promise<FragmentDraft[]> {
   return splitNumbered(lines) ?? splitBlocks(lines);
 }
 
-// Present at runtime but missing from mammoth's type definitions.
-const { transforms } = mammoth as unknown as {
-  transforms: { getDescendantsOfType(node: MammothNode, type: string): MammothNode[] };
-};
+/**
+ * Where a paragraph sits in a table: the table's number in the document, the row's number in the
+ * table, and the first grid column of its cell with the number of columns the cell spans (all
+ * from 0). A cell merged down from the row above occupies its columns in the rows it covers.
+ */
+export type TableCellRef = { table: number; row: number; column: number; span: number };
 
-type DocxParagraph = { text: string; level: number | null };
+/** A non-empty paragraph of a .docx: its text, its heading level, and its table cell if any. */
+export type DocxParagraph = { text: string; level: number | null; cell: TableCellRef | null };
 
 type MammothNode = {
   type: string;
   value?: string;
   styleId?: string | null;
   styleName?: string | null;
+  colSpan?: number;
+  rowSpan?: number;
   children?: MammothNode[];
 };
 
-async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
+export async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
   requireZipWithinLimits(bytes);
-  let paragraphs: MammothNode[] = [];
+  const paragraphs: { node: MammothNode; cell: TableCellRef | null }[] = [];
   try {
     await mammoth.convertToHtml(
       { buffer: Buffer.from(bytes) },
       {
         transformDocument: (document: MammothNode) => {
-          paragraphs = transforms.getDescendantsOfType(document, "paragraph");
+          collectParagraphs(document, null, paragraphs, { tables: 0 });
           return document;
         },
       },
@@ -164,11 +199,50 @@ async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
     throw new ImportError("unsupportedFormat");
   }
   return paragraphs
-    .map((paragraph) => ({
-      text: cleanText(textOf(paragraph)).replace(/\s+/g, " ").trim(),
-      level: headingLevel(paragraph),
+    .map(({ node, cell }) => ({
+      text: cleanText(textOf(node)).replace(/\s+/g, " ").trim(),
+      level: headingLevel(node),
+      cell,
     }))
     .filter((p) => p.text.length > 0);
+}
+
+/** Paragraphs in document order (depth first), each with the table cell that holds it. */
+function collectParagraphs(
+  node: MammothNode,
+  cell: TableCellRef | null,
+  out: { node: MammothNode; cell: TableCellRef | null }[],
+  counter: { tables: number },
+) {
+  if (node.type === "paragraph") {
+    out.push({ node, cell });
+    return;
+  }
+  if (node.type !== "table") {
+    for (const child of node.children ?? []) collectParagraphs(child, cell, out, counter);
+    return;
+  }
+  const table = counter.tables++;
+  // Columns covered by a cell merged down from an earlier row: column to the last row it covers.
+  const covered = new Map<number, number>();
+  (node.children ?? []).forEach((row, rowIndex) => {
+    let column = 0;
+    for (const child of row.children ?? []) {
+      if (child.type !== "tableCell") {
+        collectParagraphs(child, cell, out, counter);
+        continue;
+      }
+      while ((covered.get(column) ?? -1) >= rowIndex) column++;
+      const span = Math.max(1, child.colSpan ?? 1);
+      const rowSpan = Math.max(1, child.rowSpan ?? 1);
+      if (rowSpan > 1)
+        for (let c = column; c < column + span; c++) covered.set(c, rowIndex + rowSpan - 1);
+      const ref = { table, row: rowIndex, column, span };
+      for (const grandchild of child.children ?? [])
+        collectParagraphs(grandchild, ref, out, counter);
+      column += span;
+    }
+  });
 }
 
 function textOf(node: MammothNode): string {

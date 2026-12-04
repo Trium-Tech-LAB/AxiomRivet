@@ -144,6 +144,8 @@ export const en = {
     errors: {
       pdfWithoutText:
         "This PDF has no text layer (scanned document?). Text recognition is not supported: export the document as a PDF with text, or as .docx.",
+      drawingNotRead:
+        "Drawing and model files (DWG, DXF, IFC) are not read. Ask for the document as a PDF with text, or as .xlsx or .docx.",
       legacyWordFormat:
         "Legacy Word or Excel format (.doc, .xls) is not supported. Save the file as .docx or .xlsx and import it again.",
       unsupportedFormat: "This file format is not supported here.",
