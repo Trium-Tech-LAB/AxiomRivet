@@ -532,6 +532,7 @@ describe("assessProject", () => {
       undetermined: 1,
       skippedHuman: 0,
       remaining: 0,
+      searchFallback: 0,
     });
     // The unmatched comment has no candidate fragment: it costs no model call.
     expect(model.prompts).toHaveLength(1);
@@ -545,6 +546,7 @@ describe("assessProject", () => {
       undetermined: 1,
       skippedHuman: 1,
       remaining: 0,
+      searchFallback: 0,
     });
     expect(await countAssessments(db, matching)).toBe(2);
     expect(await countAssessments(db, reviewed)).toBe(1);
@@ -691,6 +693,7 @@ describe("a model error does not stop the run", () => {
       undetermined: 1,
       skippedHuman: 0,
       remaining: 0,
+      searchFallback: 0,
     });
     expect(failing.prompts).toHaveLength(3);
     await expectUndetermined(db, first, "modelError");
@@ -704,6 +707,7 @@ describe("a model error does not stop the run", () => {
       undetermined: 0,
       skippedHuman: 0,
       remaining: 0,
+      searchFallback: 0,
     });
     expect(working.prompts).toHaveLength(1);
     expect((await current(db, first)).row.undetermined_reason).toBeNull();
@@ -1114,6 +1118,7 @@ describe("one comment cannot block the assessment of a project", () => {
       undetermined: 0,
       skippedHuman: 0,
       remaining: 0,
+      searchFallback: 0,
     });
     expect((await current(db, first)).citations).toEqual([{ fragment_id: fragmentId, passage }]);
     for (const id of [second, third])
@@ -1132,6 +1137,7 @@ describe("one comment cannot block the assessment of a project", () => {
       undetermined: 1,
       skippedHuman: 0,
       remaining: 0,
+      searchFallback: 0,
     });
     await expectUndetermined(db, first, "rejectedByDatabase");
     for (const id of [second, third])
