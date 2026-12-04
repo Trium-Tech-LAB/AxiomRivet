@@ -57,25 +57,31 @@ drawing is read.
 v2 adds exactly what `docs/PLAN-v2.md` describes: a requirements register, a Rust rule engine
 (`engine/`), a Lean 4 checker (`lean/`), checks on validated values, roles and the three-stage
 workflow, change impact, an audit trail and a dashboard, then Qdrant as a derived search index,
-Keycloak for identity only, and a Tauri desktop shell. Its table of deviations from the
-reference report is binding.
+a reference deployment on a server an organisation shares among its people, and a second
+factor in Supabase Auth. Its table of deviations from the reference report is binding.
 
 A Rust back end, Temporal, Docling-Graph, autonomous agents, reading
 DWG/Revit/IFC drawings and models (BCF topics are imported, the IFC model they point to is not
-read), OCR of scanned specifications, any OCR or vision service outside the user's machine,
-rules other than those a plan step names, rules or Lean text loaded from a document or a model,
-bitemporal history, ABAC, multi-tenancy, document-management connectors, Cloudflare deployment.
+read), OCR of scanned specifications, any OCR or vision service outside the machine that runs
+the tool, rules other than those a plan step names, rules or Lean text loaded from a document or
+a model, bitemporal history, ABAC, multi-tenancy (one server serves one organisation),
+document-management connectors, Cloudflare deployment, shipping Keycloak or any other identity
+provider beside Supabase Auth (deferred, see `docs/PLAN-v2.md`; an operator may federate a
+directory through Supabase Auth's OpenID Connect or SAML support), a desktop shell (Tauri,
+Electron).
 
 ## Stack
 
 Reference stack of the maintainer's `stack-greenfield` skill, with three deliberate deviations:
 
 - **TanStack Start + strict TypeScript + Tailwind v4 + shadcn/ui**, pnpm, Biome, Vitest, Playwright.
-- **Supabase, local only** (`supabase start`): Postgres, Auth, Storage. Search uses **Postgres
+- **Supabase, local in development** (`supabase start`), self-hosted on the organisation's
+  server for the shared deployment (step 29 of v2): Postgres, Auth, Storage. Search uses **Postgres
   full-text search** (`tsvector`, configuration `french`). No pgvector until the evaluation shows
   insufficient recall.
-- **Deviation 1 — no Cloudflare in v0**: the tool runs on the user's machine, so client documents
-  only leave it towards the authorised LLM provider.
+- **Deviation 1 — no Cloudflare**: the tool runs on the user's machine, or on a server that the
+  organisation deploying it controls and that its people share (from v2), so client documents
+  only leave it towards the LLM provider that organisation configures.
 - **Deviation 2 — no Motion**: no animation is needed.
 - **Deviation 3 — a single LLM adapter** (`src/lib/llm.ts`), bounded calls with structured output
   validated by Zod. No agent framework. Load the `claude-api` skill before writing or changing
@@ -119,7 +125,11 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   ratios and durations leave the tool: never a file name, a remark, a passage or a drawing
   excerpt, neither in the repository nor in the conversation.
 - No content is sent to any external service other than the configured LLM provider. Embeddings
-  are computed on the user's machine; Qdrant and Keycloak run on it, bound to localhost.
+  are computed on the machine that runs the tool; Qdrant runs on it, bound to the loopback
+  interface, never exposed outside it, and requires an API key (`QDRANT_API_KEY`) as soon as
+  several accounts share that machine.
+- The maintainer's corpus never goes on a shared or test server, the step 29 server included. Whether an organisation's own documents may go on its server is that organisation's
+  decision; `docs/DEPLOY.md` explains it to the operator.
 - No telemetry or analytics in v0.
 
 ## Model split
