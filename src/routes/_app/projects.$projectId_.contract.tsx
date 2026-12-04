@@ -293,6 +293,14 @@ function PieceRow({
   const [language, setLanguageDraft] = useState(piece.language);
   // A link is never removed (R11 scope), so choosing a package asks for a second click.
   const [chosen, setChosen] = useState("");
+  // The external parties that would read the piece once linked, waiting for a confirmation.
+  const [readers, setReaders] = useState<{ workPackageId: string; names: string[] } | null>(null);
+  const linkTo = async (workPackageId: string, confirmExternal: boolean) => {
+    setReaders(null);
+    const done = await link({ data: { documentId: piece.id, workPackageId, confirmExternal } });
+    if ("readers" in done) setReaders({ workPackageId, names: done.readers });
+    else await run(Promise.resolve(done));
+  };
   const run = async (result: Promise<Outcome>) => {
     const done = await result;
     onOutcome(done);
@@ -404,13 +412,31 @@ function PieceRow({
               variant="outline"
               onClick={() => {
                 setChosen("");
-                void run(link({ data: { documentId: piece.id, workPackageId: chosen } }));
+                void linkTo(chosen, false);
               }}
             >
               {t("contract.linkConfirm")}
             </Button>
           )}
         </div>
+        {readers && (
+          <div role="status" className="mt-2 flex flex-col gap-2 rounded-lg bg-muted p-2 text-sm">
+            <span>
+              {t("contract.exposure", { parties: readers.names.join(", ") })}{" "}
+              <span className="font-medium">
+                {piece.kind && t(`pieceKinds.${piece.kind}`)} {piece.fileName}
+              </span>
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => void linkTo(readers.workPackageId, true)}>
+                {t("contract.exposureConfirm")}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setReaders(null)}>
+                {t("contract.exposureCancel")}
+              </Button>
+            </div>
+          </div>
+        )}
       </td>
     </tr>
   );

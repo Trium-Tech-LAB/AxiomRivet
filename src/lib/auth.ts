@@ -92,6 +92,22 @@ export const authenticate = createServerFn({ method: "POST" })
     return { error: error ? "invalidCredentials" : null };
   });
 
+/**
+ * Opens an account from the invitation link an administrator copied: the token proves the e-mail,
+ * the person chooses a password, then enrols a second factor like everyone else.
+ */
+export const acceptInvitation = createServerFn({ method: "POST" })
+  .validator(
+    z.object({ tokenHash: z.string().min(1).max(200), password: credentials.shape.password }),
+  )
+  .handler(async ({ data }): Promise<{ error: "invitationInvalid" | null }> => {
+    const supabase = getSupabase();
+    const verified = await supabase.auth.verifyOtp({ token_hash: data.tokenHash, type: "invite" });
+    if (verified.error) return { error: "invitationInvalid" };
+    const { error } = await supabase.auth.updateUser({ password: data.password });
+    return { error: error ? "invitationInvalid" : null };
+  });
+
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
   await getSupabase().auth.signOut();
   throw redirect({ to: "/login" });
