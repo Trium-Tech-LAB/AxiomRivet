@@ -71,6 +71,10 @@ const bubblewrap: Sandbox = {
       "--tmpfs",
       "/tmp",
       ...(options.writable ?? []).flatMap((dir) => ["--bind", dir, dir]),
+      // The working directory stays visible (read-only) even under the private /tmp.
+      ...(options.cwd && !options.writable?.includes(options.cwd)
+        ? ["--ro-bind", options.cwd, options.cwd]
+        : []),
       "--unshare-all",
       "--die-with-parent",
       "--new-session",

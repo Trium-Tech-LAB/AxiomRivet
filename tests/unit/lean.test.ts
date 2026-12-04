@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -18,7 +26,7 @@ import {
   printedAxioms,
   runTemplate,
 } from "@/lib/checks/lean.server";
-import { networkDenied, runSandboxed } from "@/lib/checks/sandbox.server";
+import { networkDenied, runSandboxed, SANDBOX } from "@/lib/checks/sandbox.server";
 
 const duct = (area: string): EngineRequest => ({
   rule: "duct_air_velocity_max",
@@ -192,7 +200,9 @@ describe("formal check in Lean 4", () => {
         env: {},
         writable: [],
       });
-      expect(run.code).not.toBe(0);
+      // macOS refuses the write; bubblewrap lets it land in a private /tmp that vanishes with it.
+      if (SANDBOX?.kind === "bwrap") expect(existsSync(target)).toBe(false);
+      else expect(run.code).not.toBe(0);
     }
   });
 
