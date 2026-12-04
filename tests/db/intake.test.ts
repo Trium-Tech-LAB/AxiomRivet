@@ -378,6 +378,55 @@ describe("bulk intake", () => {
     expect(documents.data).toEqual([]);
   });
 
+  it("drops an impossible date the model proposes instead of failing the drop", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const model = new (class extends SimulatedModel {
+      override async classifyPiece(): Promise<PieceClassification> {
+        return { kind: "technical_note", work_package: "", index: "", date: "2026-02-30" };
+      }
+    })();
+    const staged = await stageIntakeFiles(db, model, projectId, [
+      { path: "etude.docx", bytes: await docx(["Etude acoustique des locaux (fictive)."]) },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [row] = await stagedRows(db, projectId);
+    expect([row?.kind, row?.dated_on]).toEqual(["technical_note", null]);
+  });
+
+  it("truncates a long path inside an archive instead of failing the drop", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const long = `${"n".repeat(1100)}.pdf`;
+    const staged = await stageIntakeFiles(db, null, projectId, [
+      { path: "a.zip", bytes: zipSync({ [long]: strToU8("x") }) },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [row] = await stagedRows(db, projectId);
+    expect(row?.path).toBe(`a.zip/${long}`.slice(0, 1000));
+  });
+
+  it("bounds the preview of a workbook instead of failing the drop", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    // Every cell is 100 quotes, which JSON doubles: the full preview would be about 500 kB.
+    const wb = new ExcelJS.Workbook();
+    for (let s = 0; s < 10; s++) {
+      const sheet = wb.addWorksheet(`S${s}`);
+      for (let r = 1; r <= 20; r++)
+        sheet.getRow(r).values = Array.from({ length: 12 }, () => '"'.repeat(100));
+    }
+    const staged = await stageIntakeFiles(db, null, projectId, [
+      { path: "DPGF.xlsx", bytes: new Uint8Array(await wb.xlsx.writeBuffer()) },
+    ]);
+    expect(staged.ok).toBe(true);
+    const [row] = await stagedRows(db, projectId);
+    const sheets = row?.sheets as { name: string; rows: string[][] }[];
+    expect(sheets[0]?.name).toBe("S0");
+    expect(sheets[0]?.rows).toHaveLength(20);
+    expect(JSON.stringify(sheets).length).toBeLessThanOrEqual(200_000);
+  });
+
   it("reads staged files for members only, stages for the owner only", async () => {
     const owner = await newUser();
     const stranger = await newUser();
