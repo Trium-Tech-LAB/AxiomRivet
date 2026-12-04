@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { useT } from "@/i18n";
 import {
   getCurrentUser,
   type SecondFactorErrorCode,
+  signOut,
   startEnrolment,
   verifySecondFactor,
 } from "@/lib/auth";
@@ -34,6 +36,7 @@ function SecondFactor() {
   const { enrolled } = Route.useLoaderData();
   const enrol = useServerFn(startEnrolment);
   const verify = useServerFn(verifySecondFactor);
+  const doSignOut = useServerFn(signOut);
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [error, setError] = useState<SecondFactorErrorCode | null>(null);
   const [pending, setPending] = useState(false);
@@ -56,7 +59,13 @@ function SecondFactor() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-6 py-16">
+    <div className="relative mx-auto max-w-md px-6 py-16">
+      <div className="absolute top-4 right-4 flex items-center gap-2">
+        <LanguageSwitcher />
+        <Button variant="ghost" size="sm" onClick={() => void doSignOut()}>
+          {t("auth.signOut")}
+        </Button>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>

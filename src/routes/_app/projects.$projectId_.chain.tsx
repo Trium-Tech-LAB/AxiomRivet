@@ -52,7 +52,7 @@ function ChainScreen() {
   );
 
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-10">
+    <section className="mx-auto flex max-w-6xl flex-col gap-10 px-6 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Link

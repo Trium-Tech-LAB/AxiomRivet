@@ -10,6 +10,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
+import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, QUANTITY_KINDS } from "./requirements/values";
 
@@ -37,7 +38,24 @@ export type CandidateFragment = {
   article: string | null;
   page: number | null;
   text: string;
+  /** Kind of the contract piece the fragment belongs to (cctp, ccap, dpgf...). */
+  pieceKind?: string | null;
+  /** A DPGF row: its sheet and row number. */
+  sheet?: string | null;
+  rowNumber?: number | null;
 };
+
+/**
+ * R8 bulk intake: the kind of one contract file the rules left open, with what else the model reads
+ * in it. "unknown" when it cannot tell; "other" is never proposed, it needs a person's label.
+ */
+export const pieceClassificationSchema = z.object({
+  kind: z.enum([...PIECE_KINDS.filter((k) => k !== "other"), "unknown"]),
+  work_package: z.string().max(50),
+  index: z.string().max(10),
+  date: z.string().max(10),
+});
+export type PieceClassification = z.infer<typeof pieceClassificationSchema>;
 
 /** Tokens one call consumed, as the provider reports them. */
 export type TokenUsage = { inputTokens: number; outputTokens: number };
@@ -91,9 +109,16 @@ const MAX_TOKENS = 16000;
 const PING_MAX_TOKENS = 16;
 const PING_PROMPT = "Reply with OK.";
 
-/** A model client of the adapter: both tasks, and the minimal call of the settings screen (R1a). */
+/** What the bulk intake needs from a model (R8). */
+export interface ClassificationModel {
+  readonly model: string;
+  classifyPiece(prompt: Prompt): Promise<PieceClassification & { usage?: TokenUsage }>;
+}
+
+/** A model client of the adapter: every task, and the minimal call of the settings screen (R1a). */
 export type ModelClient = AssessmentModel &
-  RequirementModel & {
+  RequirementModel &
+  ClassificationModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -130,6 +155,10 @@ export class AnthropicModel implements ModelClient {
 
   async proposeRequirement(prompt: Prompt): Promise<RequirementAnswer> {
     return this.call(prompt, requirementProposalSchema);
+  }
+
+  async classifyPiece(prompt: Prompt) {
+    return this.call(prompt, pieceClassificationSchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -180,7 +209,7 @@ export class AnthropicModel implements ModelClient {
  * evaluation run without a provider; its answers measure the pipeline, not a model.
  */
 export class SimulatedModel implements ModelClient {
-  readonly model = "simulated";
+  readonly model: string = "simulated";
 
   async ping(): Promise<void> {}
 
@@ -191,6 +220,11 @@ export class SimulatedModel implements ModelClient {
     return simulatedRequirement(fragment.text);
   }
 
+  /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
+  async classifyPiece(): Promise<PieceClassification> {
+    return { kind: "unknown", work_package: "", index: "", date: "" };
+  }
+
   async assess(_prompt: Prompt, candidates: CandidateFragment[]): Promise<LlmAssessment> {
     const best = candidates[0];
     if (!best) {
@@ -199,17 +233,17 @@ export class SimulatedModel implements ModelClient {
         contract_status: "undetermined",
         citations: [],
         proposed_reply: "",
-        missing_information: "No specification passage matches this comment.",
+        missing_information: "No passage of the contract documents matches this comment.",
       };
     }
     const lines = best.text.split("\n");
     const passage = (lines.length > 1 ? lines[1] : lines[0]) ?? best.text;
-    const where = best.article ?? best.sectionPath.at(-1) ?? "";
+    const where = best.article ?? best.sectionPath.at(-1);
     return {
       technical_merit: "justified",
       contract_status: "in_scope",
       citations: [{ fragment_id: best.id, passage }],
-      proposed_reply: `Voir CCTP ${where} : "${passage}"`,
+      proposed_reply: where ? `Voir ${where} : "${passage}"` : `Voir "${passage}"`,
       missing_information: "",
     };
   }
@@ -248,6 +282,11 @@ export class MeteredModel implements ModelClient {
   ): Promise<RequirementAnswer> {
     await this.before();
     return this.inner.proposeRequirement(...args);
+  }
+
+  async classifyPiece(...args: Parameters<ModelClient["classifyPiece"]>) {
+    await this.before();
+    return this.inner.classifyPiece(...args);
   }
 
   async ping(): Promise<void> {
@@ -357,6 +396,14 @@ export class OpenAiCompatibleModel implements ModelClient {
       prompt,
       requirementProposalSchema,
       schemaInstruction(requirementProposalSchema),
+    );
+  }
+
+  async classifyPiece(prompt: Prompt) {
+    return this.call(
+      prompt,
+      pieceClassificationSchema,
+      schemaInstruction(pieceClassificationSchema),
     );
   }
 

@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { PieceKind } from "@/components/project/piece";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,9 +46,8 @@ function AuditPage() {
   const t = useT();
   const { project, audits } = Route.useLoaderData();
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
       <div>
-        <p className="text-sm text-muted-foreground">{project.name}</p>
         <h1 className="text-2xl font-semibold tracking-tight">{t("sampledAudit.title")}</h1>
       </div>
       {!audits.allowed ? (
@@ -312,10 +313,25 @@ function ItemCard({ item }: { item: Item }) {
             </>
           )}
           <dt className="text-muted-foreground">{t("sampledAudit.passage")}</dt>
-          <dd>
+          <dd className="flex items-start gap-2">
             <q>{item.requirement.passage}</q>
+            {item.requirement.fragmentId && (
+              <SourceButton
+                source={{
+                  fragmentId: item.requirement.fragmentId,
+                  passage: item.requirement.passage,
+                }}
+              />
+            )}
           </dd>
         </dl>
+      )}
+      {item.classification && (
+        <p>
+          <span className="font-medium">{item.classification.file} · </span>
+          <PieceKind kind={item.classification.kind} label={item.classification.kindLabel} />{" "}
+          <SourceButton source={{ intakeFileId: item.classification.id }} />
+        </p>
       )}
       {indicative && (
         <p className="text-xs text-muted-foreground" data-testid="audit-indicative">

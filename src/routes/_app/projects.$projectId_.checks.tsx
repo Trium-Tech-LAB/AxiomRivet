@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,9 +81,8 @@ function ChecksPage() {
   const stateNow = new Map(asOf.checks.map((c) => [c.check_id, c]));
   const { act, pending, errorAlert } = useAction();
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
       <div>
-        <p className="text-sm text-muted-foreground">{project.name}</p>
         <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("checks.intro")}</p>
@@ -228,10 +228,20 @@ function CheckCard({
               ({t("checks.version", { version: check.requirement.version })})
             </span>
           </p>
-          <blockquote className="mt-1 border-l-2 pl-3 text-muted-foreground">
-            {check.requirement.article && <span className="mr-2">{check.requirement.article}</span>}
-            {check.requirement.passage}
-          </blockquote>
+          <div className="mt-1 flex items-start gap-2">
+            <blockquote className="border-l-2 pl-3 text-muted-foreground">
+              {check.requirement.article && (
+                <span className="mr-2">{check.requirement.article}</span>
+              )}
+              {check.requirement.passage}
+            </blockquote>
+            <SourceButton
+              source={{
+                fragmentId: check.requirement.fragmentId,
+                passage: check.requirement.passage,
+              }}
+            />
+          </div>
         </div>
       )}
       <h4 className="text-sm font-semibold">{t("checks.values")}</h4>
@@ -256,6 +266,19 @@ function CheckCard({
                       {input.passage && ` « ${input.passage} »`}
                       {input.note && ` — ${input.note}`}
                     </span>
+                    {input.fragmentId ? (
+                      <SourceButton
+                        source={{ fragmentId: input.fragmentId, passage: input.passage ?? "" }}
+                      />
+                    ) : input.documentId ? (
+                      <SourceButton
+                        source={{
+                          documentId: input.documentId,
+                          page: input.page ?? undefined,
+                          rect: input.rect ?? undefined,
+                        }}
+                      />
+                    ) : null}
                     {input.status === "proposed" && (
                       <>
                         <Button

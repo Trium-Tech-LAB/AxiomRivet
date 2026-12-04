@@ -340,7 +340,7 @@ describe("response sheet export", () => {
       [
         "Original comment",
         "Location",
-        "Specification article",
+        "Article",
         "Page",
         "Cited passage",
         "Technical merit",
@@ -382,7 +382,7 @@ describe("response sheet export", () => {
     expect(french.rows[0]).toEqual([
       "Remarque d'origine",
       "Localisation",
-      "Article du CCTP",
+      "Article",
       "Page",
       "Passage cit\u00e9",
       "Bien-fond\u00e9 technique",

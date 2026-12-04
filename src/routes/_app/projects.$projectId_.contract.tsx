@@ -1,0 +1,379 @@
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp } from "lucide-react";
+import { useState } from "react";
+import { SourceButton } from "@/components/source/SourceViewer";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n";
+import {
+  createWorkPackageFn,
+  getContract,
+  linkWorkPackageFn,
+  type PieceKind,
+  recordPrecedenceFn,
+  setEffectiveDateFn,
+  TRADES,
+  type Trade,
+} from "@/lib/contract/contract";
+import { getProject } from "@/lib/projects";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const today = () => new Date().toISOString().slice(0, 10);
+
+export const Route = createFileRoute("/_app/projects/$projectId_/contract")({
+  validateSearch: (search: Record<string, unknown>): { on?: string } =>
+    typeof search.on === "string" && DATE.test(search.on) ? { on: search.on } : {},
+  loaderDeps: ({ search }) => ({ on: search.on }),
+  loader: async ({ params, deps }) => {
+    const data = { projectId: params.projectId };
+    const [project, contract] = await Promise.all([
+      getProject({ data }),
+      getContract({ data: { ...data, on: deps.on ?? today() } }),
+    ]);
+    return { project, contract };
+  },
+  component: ContractPage,
+});
+
+type Contract = Awaited<ReturnType<typeof getContract>>;
+type Outcome = Awaited<ReturnType<typeof createWorkPackageFn>>;
+const select = "h-9 rounded-md border bg-background px-2 text-sm";
+
+function ContractPage() {
+  const t = useT();
+  const { project, contract } = Route.useLoaderData();
+  const { on } = Route.useSearch();
+  const navigate = useNavigate();
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  return (
+    <section className="mx-auto flex max-w-5xl flex-col gap-8 px-6 pt-2 pb-10">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("contract.title")}</h1>
+      </div>
+      {outcome && !outcome.ok && (
+        <Alert variant="destructive" role="status">
+          <AlertDescription>{t(`contract.errors.${outcome.error}`)}</AlertDescription>
+        </Alert>
+      )}
+      <WorkPackages projectId={project.id} contract={contract} onOutcome={setOutcome} />
+      <section aria-labelledby="pieces-title" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="pieces-title" className="text-lg font-semibold">
+            {t("contract.pieces")}
+          </h2>
+          <div className="flex items-center gap-2 text-sm">
+            <Label htmlFor="contract-on">{t("contract.inForceOn")}</Label>
+            <Input
+              id="contract-on"
+              type="date"
+              className="w-auto"
+              value={on ?? today()}
+              onChange={(event) =>
+                DATE.test(event.target.value) &&
+                navigate({
+                  to: "/projects/$projectId/contract",
+                  params: { projectId: project.id },
+                  search: { on: event.target.value },
+                })
+              }
+            />
+          </div>
+        </div>
+        {contract.pieces.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("contract.noPiece")}</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="py-2 pr-4 font-medium">{t("contract.file")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.kind")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.effectiveOn")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.inForce")}</th>
+                <th className="py-2 font-medium">{t("contract.workPackages")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contract.pieces.map((piece) => (
+                <PieceRow key={piece.id} piece={piece} contract={contract} onOutcome={setOutcome} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      <Precedence projectId={project.id} contract={contract} onOutcome={setOutcome} />
+    </section>
+  );
+}
+
+/** The order of precedence between piece kinds, recorded by a person: a new row each time. */
+function Precedence({
+  projectId,
+  contract,
+  onOutcome,
+}: {
+  projectId: string;
+  contract: Contract;
+  onOutcome: (o: Outcome) => void;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const record = useServerFn(recordPrecedenceFn);
+  const current = contract.precedence ?? [];
+  const present = contract.pieces.flatMap((p) => (p.kind ? [p.kind as PieceKind] : []));
+  const initial = [...new Set([...current, ...present])] as PieceKind[];
+  const [order, setOrder] = useState(initial);
+  const changed = contract.precedence === null || order.join() !== current.join();
+  const up = (i: number) =>
+    setOrder(
+      order.map((k, j) => (j === i - 1 ? order[i] : j === i ? order[i - 1] : k) as PieceKind),
+    );
+  return (
+    <section aria-labelledby="precedence-title" className="flex flex-col gap-3">
+      <h2 id="precedence-title" className="text-lg font-semibold">
+        {t("contract.precedence")}
+      </h2>
+      {order.length === 0 || (!contract.canEdit && contract.precedence === null) ? (
+        <p className="text-sm text-muted-foreground">{t("contract.precedenceNone")}</p>
+      ) : (
+        <ol className="flex flex-col gap-1 text-sm">
+          {order.map((kind, i) => (
+            <li key={kind} className="flex items-center gap-2">
+              <span className="w-5 tabular-nums text-muted-foreground">{i + 1}</span>
+              {t(`pieceKinds.${kind}`)}
+              {contract.canEdit && i > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t("contract.moveUp", { kind: t(`pieceKinds.${kind}`) })}
+                  onClick={() => up(i)}
+                >
+                  <ArrowUp aria-hidden="true" />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {contract.canEdit && order.length > 0 && changed && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          onClick={async () => {
+            const done = await record({ data: { projectId, kinds: order } });
+            onOutcome(done);
+            if (done.ok) await router.invalidate();
+          }}
+        >
+          {t("contract.recordPrecedence")}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function WorkPackages({
+  projectId,
+  contract,
+  onOutcome,
+}: {
+  projectId: string;
+  contract: Contract;
+  onOutcome: (o: Outcome) => void;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const create = useServerFn(createWorkPackageFn);
+  const [pending, setPending] = useState(false);
+  return (
+    <section aria-labelledby="wp-title" className="flex flex-col gap-3">
+      <h2 id="wp-title" className="text-lg font-semibold">
+        {t("contract.workPackages")}
+      </h2>
+      {contract.workPackages.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("contract.noWorkPackage")}</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="py-2 pr-4 font-medium">{t("contract.code")}</th>
+              <th className="py-2 pr-4 font-medium">{t("contract.name")}</th>
+              <th className="py-2 font-medium">{t("contract.trade")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {contract.workPackages.map((wp) => (
+              <tr key={wp.id} className="border-t">
+                <td className="py-2 pr-4 font-medium">{wp.code}</td>
+                <td className="py-2 pr-4">{wp.name}</td>
+                <td className="py-2">{t(`trades.${wp.trade}`)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {contract.canEdit && (
+        <form
+          aria-label={t("contract.addWorkPackage")}
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const values = new FormData(form);
+            setPending(true);
+            try {
+              const result = await create({
+                data: {
+                  projectId,
+                  code: String(values.get("code")),
+                  name: String(values.get("name")),
+                  trade: String(values.get("trade")) as Trade,
+                },
+              });
+              onOutcome(result);
+              if (result.ok) {
+                form.reset();
+                await router.invalidate();
+              }
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="wp-code">{t("contract.code")}</Label>
+            <Input id="wp-code" name="code" required maxLength={50} className="w-32" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="wp-name">{t("contract.name")}</Label>
+            <Input id="wp-name" name="name" required maxLength={200} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="wp-trade">{t("contract.trade")}</Label>
+            <select id="wp-trade" name="trade" className={select} defaultValue="hvac">
+              {TRADES.map((trade) => (
+                <option key={trade} value={trade}>
+                  {t(`trades.${trade}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" disabled={pending}>
+            {t("contract.add")}
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function PieceRow({
+  piece,
+  contract,
+  onOutcome,
+}: {
+  piece: Contract["pieces"][number];
+  contract: Contract;
+  onOutcome: (o: Outcome) => void;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const link = useServerFn(linkWorkPackageFn);
+  const setDate = useServerFn(setEffectiveDateFn);
+  const [date, setDraft] = useState(piece.effectiveOn ?? "");
+  // A link is never removed (R11 scope), so choosing a package asks for a second click.
+  const [chosen, setChosen] = useState("");
+  const run = async (result: Promise<Outcome>) => {
+    const done = await result;
+    onOutcome(done);
+    if (done.ok) await router.invalidate();
+  };
+  const linked = contract.workPackages.filter((wp) => piece.workPackageIds.includes(wp.id));
+  const unlinked = contract.workPackages.filter((wp) => !piece.workPackageIds.includes(wp.id));
+  return (
+    <tr className="border-t align-middle">
+      <td className="py-2 pr-4">
+        <span className="flex items-center gap-2">
+          {piece.fileName}
+          <SourceButton source={{ documentId: piece.id }} />
+        </span>
+      </td>
+      <td className="py-2 pr-4">
+        {piece.kind === "other" ? piece.kindLabel : piece.kind && t(`pieceKinds.${piece.kind}`)}
+      </td>
+      <td className="py-2 pr-4">
+        {contract.canEdit && piece.effectiveOn ? (
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (DATE.test(date))
+                void run(setDate({ data: { documentId: piece.id, effectiveOn: date } }));
+            }}
+          >
+            <Input
+              type="date"
+              aria-label={`${t("contract.effectiveOn")} ${piece.fileName}`}
+              className="w-auto"
+              value={date}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            {date !== (piece.effectiveOn ?? "") && (
+              <Button type="submit" size="sm" variant="outline">
+                {t("contract.save")}
+              </Button>
+            )}
+          </form>
+        ) : (
+          (piece.effectiveOn ?? "–")
+        )}
+      </td>
+      <td className="py-2 pr-4">{piece.inForce ? t("contract.yes") : t("contract.no")}</td>
+      <td className="py-2">
+        <div className="flex flex-wrap items-center gap-1">
+          {linked.length === 0 ? (
+            <span className="text-muted-foreground">{t("contract.common")}</span>
+          ) : (
+            linked.map((wp) => (
+              <Badge key={wp.id} variant="secondary">
+                {wp.code}
+              </Badge>
+            ))
+          )}
+          {contract.canEdit && unlinked.length > 0 && (
+            <select
+              aria-label={`${t("contract.link")} ${piece.fileName}`}
+              className={select}
+              value={chosen}
+              onChange={(event) => setChosen(event.target.value)}
+            >
+              <option value="">{t("contract.link")}</option>
+              {unlinked.map((wp) => (
+                <option key={wp.id} value={wp.id}>
+                  {wp.code}
+                </option>
+              ))}
+            </select>
+          )}
+          {chosen && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setChosen("");
+                void run(link({ data: { documentId: piece.id, workPackageId: chosen } }));
+              }}
+            >
+              {t("contract.linkConfirm")}
+            </Button>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}

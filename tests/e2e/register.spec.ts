@@ -1,0 +1,275 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import ExcelJS from "exceljs";
+import { translatePlural } from "../../src/i18n";
+import { en, type Messages } from "../../src/i18n/en";
+import { fr } from "../../src/i18n/fr";
+import type { Database } from "../../src/lib/database.types";
+import { supabasePublishableKey, supabaseUrl } from "../../src/lib/supabase-config";
+import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const client = () =>
+  createClient<Database>(supabaseUrl, supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+/** An account of the database, signed in outside the browser. */
+async function account(
+  email = `e2e-${randomUUID()}@example.test`,
+  password = `pw-${randomUUID()}`,
+) {
+  const db = client();
+  const signed = await db.auth.signUp({ email, password });
+  if (signed.error) {
+    const again = await db.auth.signInWithPassword({ email, password });
+    if (again.error) throw again.error;
+  }
+  return { db, email, password };
+}
+
+async function start(page: Page, locale: "en" | "fr", c: Messages) {
+  const email = `e2e-${randomUUID()}@example.test`;
+  const password = `pw-${randomUUID()}`;
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByLabel(en.language.label)).toBeEnabled();
+  await page.getByLabel(en.language.label).selectOption(locale);
+  await expect(page.getByLabel(c.language.label)).toBeEnabled();
+  await page.getByLabel(c.auth.email).fill(email);
+  await page.getByLabel(c.auth.password).fill(password);
+  await page.getByRole("button", { name: c.auth.signUp }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
+  await page.getByLabel(c.projects.name).fill(`E2E ${randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: c.projects.create }).click();
+  await expect(page.getByRole("link", { name: c.register.open })).toBeVisible();
+  const projectId = /projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const owner = await account(email, password);
+  return { projectId, owner };
+}
+
+for (const [locale, c] of [
+  ["en", en],
+  ["fr", fr],
+] as const) {
+  test(`register: list, codes, lifecycle, sort at intake and a second return in two actions (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const { projectId, owner } = await start(page, locale, c);
+    // A checker and an approver of ours, acting from their own accounts.
+    const [checker, approver] = await Promise.all([account(), account()]);
+    for (const [who, role] of [
+      [checker, "checker"],
+      [approver, "approver"],
+    ] as const) {
+      const granted = await owner.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: who.email,
+        p_role: role,
+      });
+      expect(granted.error).toBeNull();
+    }
+    for (const [code, trade] of [
+      ["CVC", "hvac"],
+      ["DES", "smoke_control"],
+    ] as const)
+      await owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: code,
+        p_name: code,
+        p_trade: trade,
+      });
+    const entryId = async (code: string) =>
+      (await owner.db.from("register_entry").select("id").eq("code", code).single()).data?.id ?? "";
+    const by = async (who: typeof checker, code: string, kind: "verified" | "approved") =>
+      expect(
+        (await who.db.rpc("record_index_event", { p_entry_id: await entryId(code), p_kind: kind }))
+          .error,
+      ).toBeNull();
+
+    await page.getByRole("link", { name: c.register.open }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.register.title);
+    await expect(page.getByText(c.register.empty)).toBeVisible();
+
+    // Import the list, columns mapped.
+    await page.getByRole("link", { name: c.register.list.open }).click();
+    await page.getByLabel(c.register.list.file).setInputFiles({
+      name: "liste.xlsx",
+      mimeType: XLSX,
+      buffer: Buffer.from(await buildList()),
+    });
+    await page
+      .getByLabel(c.register.list.workPackage)
+      .selectOption(REGISTER_LIST.columns.workPackage);
+    await page.getByLabel(c.register.list.plannedOn).selectOption(REGISTER_LIST.columns.plannedOn);
+    await page.getByRole("button", { name: c.register.list.import }).click();
+    await expect(page.getByTestId("list-created")).toHaveText("5");
+    await expect(page.getByTestId("list-skipped")).toHaveText("2");
+    await expect(page.getByTestId("list-source-rows")).toHaveText(
+      String(REGISTER_LIST.rows.length),
+    );
+
+    // Map the project's review codes.
+    await page.getByRole("link", { name: c.register.codes.open }).click();
+    for (const code of ["VSO", "VAO"]) {
+      await page.getByLabel(c.register.codes.code, { exact: true }).fill(code);
+      await page.getByRole("button", { name: c.register.codes.add }).click();
+      await expect(page.getByLabel(code, { exact: true })).toBeVisible();
+    }
+    await page.getByLabel("VAO", { exact: true }).selectOption("resubmit");
+    await expect(page.getByLabel("VAO", { exact: true })).toHaveValue("resubmit");
+
+    // Counts per work package, each opening its list.
+    const counts = page.getByRole("table", { name: c.register.countsLabel });
+    await expect(counts.getByRole("row")).toHaveCount(3);
+    const cvcToDo = counts.getByRole("row", { name: /^CVC/ }).getByRole("link").first();
+    await expect(cvcToDo).toHaveText("3");
+    await cvcToDo.click();
+    const list = page.getByRole("table", { name: c.register.listLabel });
+    await expect(list.locator("tbody tr")).toHaveCount(3);
+    await page.getByRole("link", { name: new RegExp(c.register.clearFilter) }).click();
+    await expect(list.locator("tbody tr")).toHaveCount(5);
+
+    const row = (code: string) => page.getByTestId(`entry-${code}`);
+    const expectRow = async (code: string, index: string, holder: string, step: string) => {
+      await expect(row(code).getByTestId("index")).toContainText(index);
+      await expect(row(code).getByTestId("holder")).toHaveText(holder);
+      await expect(row(code).getByTestId("step")).toHaveText(step);
+    };
+    await expectRow("CVC-NDC-002", "", c.register.holders.design_office, c.register.steps.drafting);
+    // The ranked list says what placed each row.
+    await expect(row("CVC-PLN-001").getByTestId("placed-by")).toHaveText(
+      c.register.criteria.c5.replace("{value}", "2025-01-15"),
+    );
+
+    // Index A of the calculation note: received, verified, approved, deposited.
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.recordIndex }).click();
+    await expectRow("CVC-NDC-002", "A", c.register.holders.us, c.register.steps.verification);
+    await by(checker, "CVC-NDC-002", "verified");
+    await by(approver, "CVC-NDC-002", "approved");
+    await page.reload();
+    await expectRow("CVC-NDC-002", "A", c.register.holders.us, c.register.steps.deposit);
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.deposit }).click();
+    await expectRow("CVC-NDC-002", "A", c.register.holders.project_manager, c.register.steps.visa);
+
+    // Holder filter: only the project manager's.
+    const holderFilter = (label: string) =>
+      page
+        .getByRole("group", { name: c.register.holderFilter })
+        .getByRole("link", { name: new RegExp(`^${label}`) });
+    await holderFilter(c.register.holders.project_manager).click();
+    await expect(list.locator("tbody tr")).toHaveCount(1);
+    await holderFilter(c.register.holders.design_office).click();
+    await expect(list.locator("tbody tr")).toHaveCount(4);
+    for (const holder of await list.getByTestId("holder").allTextContents())
+      expect(holder).toBe(c.register.holders.design_office);
+    await holderFilter(c.register.allHolders).click();
+
+    // First return: the mapping is set once, with the cell of the review code.
+    await row("CVC-NDC-002")
+      .getByLabel(c.register.actions.returnFile)
+      .setInputFiles({
+        name: "visa-A.xlsx",
+        mimeType: XLSX,
+        buffer: Buffer.from(
+          await buildReturn("VAO", ["Justifier le débit de soufflage.", "Reprendre la note."]),
+        ),
+      });
+    await expect(
+      row("CVC-NDC-002").getByLabel(c.comments.columns.comment, { exact: true }),
+    ).toHaveValue(RETURN_SHEET.commentColumn);
+    await row("CVC-NDC-002").getByLabel(c.comments.codeCell).fill(RETURN_SHEET.codeCell);
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.import }).click();
+    const detail = page.getByRole("region", { name: c.register.detailLabel });
+    await expect(detail.getByTestId("remark")).toHaveCount(2);
+    await expect(detail.getByTestId("sort")).toHaveText([
+      c.register.sort.to_sort,
+      c.register.sort.to_sort,
+    ]);
+    await expectRow("CVC-NDC-002", "A", c.register.holders.us, c.register.steps.sort);
+    await expect(row("CVC-NDC-002").getByTestId("status")).toHaveText(
+      c.register.statuses.in_progress,
+    );
+
+    // The sort at intake: one reply, one rework (a selection).
+    await detail
+      .getByTestId("remark")
+      .filter({ hasText: "Justifier" })
+      .getByRole("button", { name: c.register.sort.reply_only })
+      .click();
+    await detail
+      .getByLabel(c.register.sort.select.replace("{remark}", "Reprendre la note."))
+      .check();
+    await detail.getByRole("button", { name: c.register.sort.rework, exact: true }).first().click();
+    await expect(detail.getByTestId("sort")).toHaveText([
+      c.register.sort.reply_only,
+      c.register.sort.rework,
+    ]);
+    await expectRow(
+      "CVC-NDC-002",
+      "A",
+      c.register.holders.design_office,
+      c.register.steps.drafting,
+    );
+    await expect(row("CVC-NDC-002").getByTestId("placed-by")).toHaveText(
+      c.register.criteria.c4.replace("{value}", "1"),
+    );
+    // One rework remark open: first of the ranked list.
+    await expect(list.locator("tbody tr").first()).toHaveAttribute(
+      "data-testid",
+      "entry-CVC-NDC-002",
+    );
+
+    // Index B, through to the visa.
+    await expect(row("CVC-NDC-002").getByLabel(c.register.actions.index)).toHaveValue("B");
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.recordIndex }).click();
+    await expectRow("CVC-NDC-002", "B", c.register.holders.us, c.register.steps.verification);
+    await by(checker, "CVC-NDC-002", "verified");
+    await by(approver, "CVC-NDC-002", "approved");
+    await page.reload();
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.deposit }).click();
+    await expectRow("CVC-NDC-002", "B", c.register.holders.project_manager, c.register.steps.visa);
+
+    // Second return of the project: file choice, then Import. No mapping screen.
+    await row("CVC-NDC-002")
+      .getByLabel(c.register.actions.returnFile)
+      .setInputFiles({
+        name: "visa-B.xlsx",
+        mimeType: XLSX,
+        buffer: Buffer.from(await buildReturn("VSO", ["Débit de soufflage justifié."])),
+      });
+    await expect(
+      row("CVC-NDC-002").getByLabel(c.comments.columns.comment, { exact: true }),
+    ).toHaveCount(0);
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.import }).click();
+    await expect(detail.getByTestId("remark")).toHaveCount(1);
+    await expect(detail.getByTestId("remark")).toContainText("Débit de soufflage justifié.");
+    // Code VSO read from its cell and mapped to accepted: the document is validated.
+    await expect(row("CVC-NDC-002").getByTestId("status")).toHaveText(
+      c.register.statuses.validated,
+    );
+    await expect(
+      row("CVC-NDC-002").getByRole("link", {
+        name: translatePlural(locale, "register.actions.sort", 1),
+      }),
+    ).toBeVisible();
+
+    // Export: one sheet, in ranked order.
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: c.register.export.button }).click();
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(await (await download).path());
+    const sheet = workbook.worksheets[0];
+    expect(workbook.worksheets).toHaveLength(1);
+    expect(sheet?.getCell("A1").value).toBe(c.register.columns.rank);
+    const shown = (await list
+      .locator("tbody tr")
+      .evaluateAll((rows) =>
+        rows.map((r) => r.getAttribute("data-testid")?.replace("entry-", "")),
+      )) as string[];
+    const exported = [2, 3, 4, 5, 6].map((r) => String(sheet?.getCell(`B${r}`).value));
+    expect(exported).toEqual(shown);
+  });
+}

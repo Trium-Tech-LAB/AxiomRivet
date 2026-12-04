@@ -1,5 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
+import { Hint } from "@/components/Hint";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,8 +74,6 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
       <h2 id={`${id}-title`} className="text-lg font-semibold">
         {t("chains.title")}
       </h2>
-      <p className="text-sm text-muted-foreground">{t("chains.intro")}</p>
-      <p className="text-sm text-muted-foreground">{t("chains.final")}</p>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -97,7 +96,10 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-pattern`}>{t("chains.pattern")}</Label>
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${id}-pattern`}>{t("chains.pattern")}</Label>
+            <Hint id={`${id}-pattern-help`}>{t("chains.patternHelp")}</Hint>
+          </div>
           <Input
             id={`${id}-pattern`}
             value={pattern}
@@ -107,9 +109,6 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
             spellCheck={false}
             className="font-mono"
           />
-          <p id={`${id}-pattern-help`} className="text-sm text-muted-foreground">
-            {t("chains.patternHelp")}
-          </p>
           {compiled && !compiled.ok && (
             <p role="alert" className="text-sm text-destructive">
               {t(`chains.patternErrors.${compiled.error}`)}
