@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ExportButton } from "@/components/ExportButton";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
+import { ReplySheetPanel } from "@/components/project/ReplySheetPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
 import { buttonVariants } from "@/components/ui/button";
 import { MembersPanel } from "@/components/workflow/WorkflowPanel";
@@ -10,28 +11,39 @@ import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
 import { listWorkPackages } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
+import { getReplyTemplate } from "@/lib/reply-sheet/functions";
 import { listSpecifications } from "@/lib/specification/import";
 import { getWorkflow } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, specifications, commentSources, chains, workPackages] = await Promise.all([
-      getProject({ data }),
-      listSpecifications({ data }),
-      listCommentSources({ data }),
-      listChains({ data }),
-      listWorkPackages({ data }),
-    ]);
+    const [project, specifications, commentSources, chains, workPackages, replyTemplate] =
+      await Promise.all([
+        getProject({ data }),
+        listSpecifications({ data }),
+        listCommentSources({ data }),
+        listChains({ data }),
+        listWorkPackages({ data }),
+        getReplyTemplate({ data }),
+      ]);
     const workflow = await getWorkflow({ data });
-    return { project, specifications, commentSources, chains, workPackages, workflow };
+    return {
+      project,
+      specifications,
+      commentSources,
+      chains,
+      workPackages,
+      replyTemplate,
+      workflow,
+    };
   },
   component: ProjectPage,
 });
 
 function ProjectPage() {
   const t = useT();
-  const { project, specifications, commentSources, chains, workPackages, workflow } =
+  const { project, specifications, commentSources, chains, workPackages, replyTemplate, workflow } =
     Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
@@ -102,6 +114,11 @@ function ProjectPage() {
         workPackages={workPackages}
       />
       <CommentsPanel projectId={project.id} sources={commentSources} />
+      <ReplySheetPanel
+        projectId={project.id}
+        template={replyTemplate}
+        reviewSheets={commentSources.filter((s) => s.type === "review_sheet")}
+      />
       <ChainsPanel projectId={project.id} chains={chains} />
       <MembersPanel projectId={project.id} workflow={workflow} />
     </section>
