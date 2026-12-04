@@ -61,6 +61,7 @@ for (const locale of ["en", "fr"] as const) {
     ).toBeVisible();
     await expect(piece.getByText(t("contract.common"))).toBeVisible();
     await piece.getByRole("combobox").selectOption({ label: "DES" });
+    await piece.getByRole("button", { name: t("contract.linkConfirm") }).click();
     await expect(piece.getByText("DES", { exact: true })).toBeVisible();
 
     // Not in force yesterday; a corrected effective date brings it in.
