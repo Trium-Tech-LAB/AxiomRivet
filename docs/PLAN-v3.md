@@ -1,9 +1,11 @@
 # Development plan v3 — contract baseline and project steering (outline, proposed)
 
-**Status: proposed, not approved.** The maintainer has settled decisions D1 to D12 below; the
-plan as a whole still awaits approval. Build nothing from it until the maintainer approves it and
-`CLAUDE.md` names v3; until then the exclusion list of `CLAUDE.md` applies as it stands. The
-requirements are in the v3 section of [PRD.md](PRD.md).
+**Status: approved through [ROADMAP.md](ROADMAP.md) up to version 1.2** (maintainer,
+2026-12-04). The build order, the step numbers (R1 to R48) and the changes to these steps are in
+[ROADMAP.md](ROADMAP.md); each step's text below stays the specification, amended there. Steps
+that map only to versions 1.3 and later (part of 61 and 70, and 69) are not approved. The
+decisions D1 to D12 below are settled. The requirements are in the v3 section of
+[PRD.md](PRD.md).
 
 v3 follows two corrections of the maintainer (2026-12-04): the contract reference is the contract
 baseline (every piece the works were signed on, amended later by change orders), not the CCTP;
