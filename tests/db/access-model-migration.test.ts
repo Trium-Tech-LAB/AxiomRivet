@@ -270,7 +270,9 @@ describe("the catalog (design test 2)", () => {
         'record_assessment', 'save_model_settings', 'model_settings_status',
         'record_account_action', 'can_reissue_link', 'require_entry_office',
         'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
-        'send_rework_package', 'decide_index_remark_link'])
+        'send_rework_package', 'decide_index_remark_link', 'send_order', 'record_piece_revision',
+        'require_order_party', 'acknowledge_order', 'decide_hours_clause', 'order_input_changes',
+        'party_reads_document', 'piece_revised', 'hours_clause_accepted'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -336,6 +338,15 @@ describe("the catalog (design test 2)", () => {
         "reply_index_remark",
         "return_index",
         "send_rework_package",
+      ],
+      // R13: our role and every work package, or an account of the order's party; the alert reads
+      // the caller's level and party.
+      orders: [
+        "acknowledge_order",
+        "decide_hours_clause",
+        "order_input_changes",
+        "record_piece_revision",
+        "send_order",
       ],
       // Membership, ownership or the readable subject row.
       member: [
