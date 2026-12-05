@@ -63,7 +63,7 @@ for (const [locale, c] of [
     await expect(page.getByRole("status").filter({ hasText: c.replySheet.saved })).toBeVisible();
 
     // One reply validated by a person.
-    await page.getByRole("link", { name: c.review.open }).click();
+    await page.getByRole("link", { name: c.review.open, exact: true }).click();
     const remarks = Object.values(TEMPLATE.remarks);
     await page
       .getByRole("button", {
@@ -83,7 +83,7 @@ for (const [locale, c] of [
     );
 
     // Export into the sheet.
-    await page.getByRole("link", { name: c.nav.project }).click();
+    await page.getByRole("link", { name: c.nav.project, exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: c.replySheet.fill.replace("{file}", FILE) }).click();
     const file = await (await download).path();
