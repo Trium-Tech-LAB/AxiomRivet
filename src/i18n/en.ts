@@ -1750,7 +1750,7 @@ export const en = {
     nothingFound: "Nothing found: no characteristic and no requirement were matched.",
     modelError: "The model did not answer: nothing is shown. Try again later.",
     hidden:
-      "{count} rows are not shown: smoke control is fire safety and this comparison is not validated.",
+      "{count} rows are not shown: this datasheet is fire safety equipment and this comparison is not validated.",
     pairs: "Characteristics and requirements",
     noCharacteristic: "Requirements no characteristic answers",
     noRequirement: "Characteristics no requirement concerns",
@@ -1768,6 +1768,22 @@ export const en = {
       submit: "Create the check",
       noDeliverable: "No deliverable to attach a check to.",
       done: "Check created, with the value proposed for a person to validate.",
+    },
+    fireSafety: {
+      reasons: {
+        package:
+          "Fire safety: this datasheet belongs to the smoke control work package. Only possible gaps are shown until the comparison is validated.",
+        person:
+          "Fire safety equipment, as marked by a person: only possible gaps are shown until the comparison is validated.",
+        term: "Fire safety equipment: the datasheet names a fire or smoke damper. Only possible gaps are shown until the comparison is validated. A person can mark it otherwise.",
+        none: "Not fire safety equipment: no damper term was found in this datasheet, or a person marked it so.",
+      },
+      marking: "Fire or smoke damper?",
+      choices: {
+        auto: "Read from the datasheet",
+        yes: "Yes, fire safety equipment",
+        no: "No",
+      },
     },
     errors: {
       forbidden: "Your role does not allow this.",

@@ -17,6 +17,7 @@ import { PIPELINE_MODES, pipelineFile } from "../../evals/lib/datasheet/pipeline
 import { type GateId, reportLines, score, valueWritten } from "../../evals/lib/datasheet/score.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../../evals/lib/norm.ts";
 import { displayedRows } from "../../src/lib/datasheet/compare.ts";
+import { fireSafetyReason, namesDamper } from "../../src/lib/datasheet/fire-safety.ts";
 import { detectLanguage } from "../../src/lib/specification/language.ts";
 import { DS_PIECES, DS_REQUIREMENTS } from "../fixtures/datasheets.ts";
 
@@ -288,23 +289,53 @@ describe("datasheet bench: scorer", () => {
 
 describe("datasheet bench: fire safety exception (R28)", () => {
   const rows = [{ flag: "gap" as const }, { flag: "within" as const }, { flag: null }];
-  it("hides a value within its bound in a smoke control comparison not validated, and counts it", () => {
-    const smokePackages = new Set(["des"]);
-    expect(displayedRows(rows, { indicative: true, workPackageId: "des", smokePackages })).toEqual({
+  it("hides a value within its bound in a fire safety comparison not validated, and counts it", () => {
+    expect(displayedRows(rows, { indicative: true, fireSafety: true })).toEqual({
       shown: [rows[0], rows[2]],
       hidden: 1,
     });
-    // No package, in a project that has a smoke control one: read as smoke control.
-    expect(
-      displayedRows(rows, { indicative: true, workPackageId: null, smokePackages }).hidden,
-    ).toBe(1);
-    // Another package, or a validated comparison: everything is shown.
+    // Not fire safety, or a validated comparison: everything is shown.
     for (const scope of [
-      { indicative: true, workPackageId: "cvc", smokePackages },
-      { indicative: false, workPackageId: "des", smokePackages },
-      { indicative: true, workPackageId: null, smokePackages: new Set<string>() },
+      { indicative: true, fireSafety: false },
+      { indicative: false, fireSafety: true },
     ])
       expect(displayedRows(rows, scope)).toEqual({ shown: rows, hidden: 0 });
+  });
+
+  it("reads a datasheet as fire safety by its package, a person's marking, else a damper term", () => {
+    const smokePackages = new Set(["des"]);
+    const base = { smokePackages, marked: null, text: "Grille de soufflage" };
+    expect(fireSafetyReason({ ...base, workPackageId: "des" })).toBe("package");
+    // No package, in a project that has a smoke control one: read as smoke control.
+    expect(fireSafetyReason({ ...base, workPackageId: null })).toBe("package");
+    // The smoke control package decides whatever a person marked.
+    expect(fireSafetyReason({ ...base, workPackageId: "des", marked: false })).toBe("package");
+    expect(fireSafetyReason({ ...base, workPackageId: "cvc" })).toBeNull();
+    expect(fireSafetyReason({ ...base, workPackageId: "cvc", marked: true })).toBe("person");
+    const damper = { ...base, workPackageId: "cvc", text: "Clapet coupe-feu circulaire CF-120" };
+    expect(fireSafetyReason(damper)).toBe("term");
+    expect(fireSafetyReason({ ...damper, marked: false })).toBeNull();
+    expect(
+      fireSafetyReason({ ...base, workPackageId: null, smokePackages: new Set<string>() }),
+    ).toBeNull();
+  });
+
+  it("names a damper in French or English, accents and punctuation folded", () => {
+    for (const text of [
+      "CLAPET COUPE-FEU",
+      "clapet coupe feu",
+      "Clapet de désenfumage",
+      "VOLET DE DÉSENFUMAGE",
+      "Fire damper",
+      "Fire/smoke damper",
+      "fire and smoke damper",
+      "Clapets coupe-feux",
+      "volets de désenfumage",
+      "smoke dampers",
+    ])
+      expect(namesDamper(text), text).toBe(true);
+    for (const text of ["Grille de soufflage", "Clapet anti-retour", "Damper motor", "feu"])
+      expect(namesDamper(text), text).toBe(false);
   });
 
   for (const mode of ["oracle_reader", "simulated"] as const)

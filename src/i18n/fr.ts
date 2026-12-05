@@ -1780,7 +1780,7 @@ export const fr: Messages = {
     nothingFound: "Rien trouvé : aucune caractéristique ni exigence mise en regard.",
     modelError: "Le modèle n'a pas répondu : rien n'est affiché. Réessayez plus tard.",
     hidden:
-      "{count} lignes ne sont pas affichées : le désenfumage relève de la sécurité incendie et cette comparaison n'est pas validée.",
+      "{count} lignes ne sont pas affichées : cette fiche est un équipement de sécurité incendie et cette comparaison n'est pas validée.",
     pairs: "Caractéristiques et exigences",
     noCharacteristic: "Exigences sans caractéristique en regard",
     noRequirement: "Caractéristiques qu'aucune exigence ne concerne",
@@ -1798,6 +1798,22 @@ export const fr: Messages = {
       submit: "Créer la vérification",
       noDeliverable: "Aucun livrable auquel rattacher une vérification.",
       done: "Vérification créée, avec la valeur proposée pour validation par une personne.",
+    },
+    fireSafety: {
+      reasons: {
+        package:
+          "Sécurité incendie : cette fiche appartient au lot désenfumage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
+        person:
+          "Équipement de sécurité incendie, marqué ainsi par une personne : seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
+        term: "Équipement de sécurité incendie : la fiche nomme un clapet coupe-feu ou de désenfumage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée. Une personne peut la marquer autrement.",
+        none: "Pas un équipement de sécurité incendie : aucun terme de clapet trouvé dans cette fiche, ou une personne l'a marquée ainsi.",
+      },
+      marking: "Clapet coupe-feu ou de désenfumage ?",
+      choices: {
+        auto: "Lu dans la fiche",
+        yes: "Oui, équipement de sécurité incendie",
+        no: "Non",
+      },
     },
     errors: {
       forbidden: "Votre rôle ne le permet pas.",

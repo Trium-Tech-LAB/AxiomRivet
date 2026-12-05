@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { pairToCheck, runComparison } from "@/lib/datasheet/compare.server";
+import { fireSafetyOf, pairToCheck, runComparison } from "@/lib/datasheet/compare.server";
 import { SimulatedModel } from "@/lib/llm";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { DS_REQUIREMENTS } from "../fixtures/datasheets";
@@ -343,5 +343,73 @@ describe("datasheet comparison (R22)", () => {
       expect((await pairToCheck(t.owner.db, unquantified.id, deliverable, "x")).error).toEqual({
         code: "AR001",
       });
+  });
+});
+
+describe("fire and smoke dampers outside smoke control (R28)", () => {
+  it("reads a damper datasheet of any package as fire safety, unless a person marks it otherwise", async () => {
+    // The smoke damper's datasheet, filed under the HVAC package this time.
+    const damper = await datasheet(
+      t.owner.db,
+      t.projectId,
+      "FT-CVC-VDS-02",
+      t.wp.CVC,
+      "datasheet-vds-01.docx",
+    );
+    const entryOf = async (document: string) =>
+      (
+        await must(
+          t.owner.db.from("document").select("register_entry_id").eq("id", document).single(),
+        )
+      ).register_entry_id as string;
+    const reasons = async () => {
+      const read = await fireSafetyOf(t.owner.db, t.projectId, [damper, t.docs.cta, t.docs.ved]);
+      return [damper, t.docs.cta, t.docs.ved].map((d) => read.get(d)?.reason ?? null);
+    };
+    expect(await reasons()).toEqual(["term", null, "package"]);
+
+    const mark = (db: Db, entry: string, equipment: boolean | null) =>
+      db.rpc("set_fire_safety_equipment", {
+        p_entry_id: entry,
+        p_equipment: equipment as boolean,
+      });
+    const damperEntry = await entryOf(damper);
+    const ctaEntry = await entryOf(t.docs.cta);
+    // A design office marks nothing, nor does a limited account outside its packages.
+    expect((await mark(t.office.db, damperEntry, false)).error?.code).toBe("42501");
+    expect((await mark(t.limited.db, damperEntry, false)).error).not.toBeNull();
+    // A person decides either way; null gives the datasheet back to the reading of its terms.
+    expect((await mark(t.owner.db, damperEntry, false)).error).toBeNull();
+    expect((await mark(t.owner.db, ctaEntry, true)).error).toBeNull();
+    expect(await reasons()).toEqual([null, "person", "package"]);
+    // The smoke control package decides whatever a person marks.
+    expect((await mark(t.owner.db, await entryOf(t.docs.ved), false)).error).toBeNull();
+    expect((await mark(t.owner.db, damperEntry, null)).error).toBeNull();
+    expect(await reasons()).toEqual(["term", "person", "package"]);
+    // Only a datasheet is marked.
+    const note = await must(
+      t.owner.db
+        .from("register_entry")
+        .insert({ project_id: t.projectId, code: "NDC-CVC-09", title: "Note", kind: "calculation_note" })
+        .select("id")
+        .single(),
+    );
+    expect((await mark(t.owner.db, note.id, true)).error).not.toBeNull();
+
+    // Every marking kept, in the audit chain; never changed or removed; the office reads none.
+    const rows = await must(
+      t.owner.db.from("datasheet_fire_safety").select("id, equipment").eq("entry_id", damperEntry),
+    );
+    expect(rows.map((r) => r.equipment).sort()).toEqual([false, null].sort());
+    const first = rows[0]?.id as string;
+    const service = serviceClient();
+    expect(
+      (await service.from("datasheet_fire_safety").update({ equipment: true }).eq("id", first))
+        .error,
+    ).not.toBeNull();
+    expect(
+      (await service.from("datasheet_fire_safety").delete().eq("id", first)).error,
+    ).not.toBeNull();
+    expect(await must(t.office.db.from("datasheet_fire_safety").select("id"))).toEqual([]);
   });
 });

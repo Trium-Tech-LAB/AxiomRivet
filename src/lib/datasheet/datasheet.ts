@@ -7,7 +7,7 @@ import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { outcome, type ProjectRole } from "../workflow/workflow";
 import { displayedRows } from "./compare";
-import { NotADatasheet, pairToCheck, runComparison, smokePackages } from "./compare.server";
+import { fireSafetyOf, NotADatasheet, pairToCheck, runComparison } from "./compare.server";
 
 /** The roles that work on documents, as record_datasheet_comparison requires them. */
 export const WRITERS: ProjectRole[] = ["producer", "change_manager", "checker", "approver"];
@@ -21,7 +21,7 @@ export const getDatasheets = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), documentId: z.uuid().optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [roles, entries, validated, smoke, deliverables] = await Promise.all([
+    const [roles, entries, validated, deliverables] = await Promise.all([
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
       supabase
         .from("register_entry")
@@ -30,7 +30,6 @@ export const getDatasheets = createServerFn({ method: "GET" })
         .eq("kind", "datasheet")
         .order("code"),
       validatedFeatures(supabase),
-      smokePackages(supabase, data.projectId),
       supabase
         .from("deliverable")
         .select("id, title, work_package_id")
@@ -92,12 +91,15 @@ export const getDatasheets = createServerFn({ method: "GET" })
     const indicative = comparison
       ? featureIndicative(validated, "datasheet_comparison", comparison.prompt_version)
       : true;
-    // R28: a value within its bound in a smoke control comparison is counted, not shown. Read on
-    // the recorded flag, before staleness clears it, so a stale row found within stays hidden.
+    // R28: a value within its bound in a fire safety datasheet (a smoke control package, or a fire
+    // or smoke damper in any package) is counted, not shown. Read on the recorded flag, before
+    // staleness clears it, so a stale row found within stays hidden.
+    const fireSafety = document
+      ? ((await fireSafetyOf(supabase, data.projectId, [document.id])).get(document.id) ?? null)
+      : null;
     const { shown, hidden } = displayedRows(rows, {
       indicative,
-      workPackageId: comparison?.work_package_id ?? null,
-      smokePackages: smoke,
+      fireSafety: Boolean(fireSafety?.reason),
     });
     const current = shown.map((r) => {
       const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
@@ -112,14 +114,34 @@ export const getDatasheets = createServerFn({ method: "GET" })
         (d) => d.work_package_id === (document?.entry.work_package_id ?? null),
       ),
       comparison: comparison ? { ...comparison, indicative, hidden, rows: current } : null,
-      // Fire safety statement (R27): a datasheet of a smoke control package, or of no package in a
-      // project that has one, as displayedRows reads it.
-      fireSafety: document
-        ? document.entry.work_package_id
-          ? smoke.has(document.entry.work_package_id)
-          : smoke.size > 0
-        : false,
+      // Fire safety statement (R27) and why this datasheet follows it (R28), as displayedRows reads
+      // it; the marking a person recorded, if any.
+      fireSafety: fireSafety
+        ? {
+            reason: fireSafety.reason,
+            marking: fireSafety.marking
+              ? { equipment: fireSafety.marking.equipment, at: fireSafety.marking.created_at }
+              : null,
+          }
+        : null,
     };
+  });
+
+/**
+ * R28: a person of ours marks a datasheet as fire safety equipment (true), as not (false), or
+ * gives it back to the automatic reading of damper terms (null). The database checks the role
+ * and the scope; an external party marks nothing.
+ */
+export const markFireSafety = createServerFn({ method: "POST" })
+  .validator(z.object({ entryId: z.uuid(), equipment: z.boolean().nullable() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_fire_safety_equipment", {
+      p_entry_id: data.entryId,
+      // null gives the entry back to the automatic reading.
+      p_equipment: data.equipment as boolean,
+    });
+    return outcome(error);
   });
 
 export const runDatasheetComparison = createServerFn({ method: "POST" })
