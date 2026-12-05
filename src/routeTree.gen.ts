@@ -26,6 +26,7 @@ import { Route as AppProjectsProjectIdDashboardRouteImport } from './routes/_app
 import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/projects.$projectId_.feedback'
 import { Route as AppProjectsProjectIdOfficeRouteImport } from './routes/_app/projects.$projectId_.office'
 import { Route as AppProjectsProjectIdPartiesRouteImport } from './routes/_app/projects.$projectId_.parties'
+import { Route as AppProjectsProjectIdRefusalsRouteImport } from './routes/_app/projects.$projectId_.refusals'
 import { Route as AppProjectsProjectIdRegisterRouteImport } from './routes/_app/projects.$projectId_.register'
 import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_app/projects.$projectId_.requirements'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
@@ -123,6 +124,12 @@ const AppProjectsProjectIdPartiesRoute =
     path: '/projects/$projectId/parties',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdRefusalsRoute =
+  AppProjectsProjectIdRefusalsRouteImport.update({
+    id: '/projects/$projectId_/refusals',
+    path: '/projects/$projectId/refusals',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdRegisterRoute =
   AppProjectsProjectIdRegisterRouteImport.update({
     id: '/projects/$projectId_/register',
@@ -165,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
   '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
+  '/projects/$projectId/refusals': typeof AppProjectsProjectIdRefusalsRoute
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
@@ -187,6 +195,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
   '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
+  '/projects/$projectId/refusals': typeof AppProjectsProjectIdRefusalsRoute
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
@@ -211,6 +220,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/_app/projects/$projectId_/office': typeof AppProjectsProjectIdOfficeRoute
   '/_app/projects/$projectId_/parties': typeof AppProjectsProjectIdPartiesRoute
+  '/_app/projects/$projectId_/refusals': typeof AppProjectsProjectIdRefusalsRoute
   '/_app/projects/$projectId_/register': typeof AppProjectsProjectIdRegisterRoute
   '/_app/projects/$projectId_/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/feedback'
     | '/projects/$projectId/office'
     | '/projects/$projectId/parties'
+    | '/projects/$projectId/refusals'
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/feedback'
     | '/projects/$projectId/office'
     | '/projects/$projectId/parties'
+    | '/projects/$projectId/refusals'
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
@@ -280,6 +292,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/feedback'
     | '/_app/projects/$projectId_/office'
     | '/_app/projects/$projectId_/parties'
+    | '/_app/projects/$projectId_/refusals'
     | '/_app/projects/$projectId_/register'
     | '/_app/projects/$projectId_/requirements'
     | '/_app/projects/$projectId_/review'
@@ -415,6 +428,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdPartiesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/refusals': {
+      id: '/_app/projects/$projectId_/refusals'
+      path: '/projects/$projectId/refusals'
+      fullPath: '/projects/$projectId/refusals'
+      preLoaderRoute: typeof AppProjectsProjectIdRefusalsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/register': {
       id: '/_app/projects/$projectId_/register'
       path: '/projects/$projectId/register'
@@ -459,6 +479,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdFeedbackRoute: typeof AppProjectsProjectIdFeedbackRoute
   AppProjectsProjectIdOfficeRoute: typeof AppProjectsProjectIdOfficeRoute
   AppProjectsProjectIdPartiesRoute: typeof AppProjectsProjectIdPartiesRoute
+  AppProjectsProjectIdRefusalsRoute: typeof AppProjectsProjectIdRefusalsRoute
   AppProjectsProjectIdRegisterRoute: typeof AppProjectsProjectIdRegisterRoute
   AppProjectsProjectIdRequirementsRoute: typeof AppProjectsProjectIdRequirementsRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
@@ -478,6 +499,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdFeedbackRoute: AppProjectsProjectIdFeedbackRoute,
   AppProjectsProjectIdOfficeRoute: AppProjectsProjectIdOfficeRoute,
   AppProjectsProjectIdPartiesRoute: AppProjectsProjectIdPartiesRoute,
+  AppProjectsProjectIdRefusalsRoute: AppProjectsProjectIdRefusalsRoute,
   AppProjectsProjectIdRegisterRoute: AppProjectsProjectIdRegisterRoute,
   AppProjectsProjectIdRequirementsRoute: AppProjectsProjectIdRequirementsRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,

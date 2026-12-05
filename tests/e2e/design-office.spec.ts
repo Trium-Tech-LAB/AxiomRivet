@@ -104,6 +104,9 @@ for (const [locale, c] of [
     // Typed before hydration, a controlled field would be emptied by it.
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("index-file")).toContainText("note-a.pdf");
+    await page
+      .getByLabel(c.refusals.columns.cause)
+      .selectOption({ label: c.refusals.causes.calculation_to_redo });
     await page.getByLabel(c.register.actions.reason).fill("Bilan des débits");
     await page
       .getByLabel(c.register.office.remarks)
@@ -117,6 +120,15 @@ for (const [locale, c] of [
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.office.title);
     await expect(card.getByTestId("return")).toContainText("Bilan des débits");
+    await expect(card.getByTestId("cause")).toHaveText(c.refusals.causes.calculation_to_redo);
+    // R12b: the office reads its return, with its cause, in the register of refusals.
+    await page.getByRole("link", { name: c.refusals.open }).click();
+    await expect(page.getByTestId("refusal")).toHaveCount(1);
+    await expect(page.getByTestId("refusal-cause")).toHaveText(
+      c.refusals.causes.calculation_to_redo,
+    );
+    await page.getByRole("link", { name: c.refusals.show }).click();
+    await page.waitForLoadState("networkidle");
     const remark = card.getByTestId("remark").first();
     await remark.getByLabel(c.office.reply).fill("Ajouté en page 4.");
     await remark.getByRole("button", { name: c.office.send }).click();
