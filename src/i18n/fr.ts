@@ -57,6 +57,32 @@ export const fr: Messages = {
     signIn: "Se connecter",
     signUp: "Créer un compte",
     signOut: "Se déconnecter",
+    forgot: "Mot de passe oublié ?",
+    join: {
+      title: "Rejoindre un projet",
+      intro:
+        "Vous êtes invité à un projet. Si cette adresse a déjà un compte, saisissez son mot de passe ; sinon, choisissez-en un. Vous passez ensuite le second facteur, comme pour tout compte.",
+      password: "Mot de passe",
+      open: "Continuer",
+      secondFactor: "Continuer avec le second facteur",
+      signedInAs: "Connecté en tant que {email}.",
+      accept: "Accepter l'invitation",
+    },
+    reset: {
+      title: "Réinitialiser votre mot de passe",
+      intro:
+        "Saisissez l'adresse e-mail de votre compte. Si un compte a cette adresse, un lien pour choisir un nouveau mot de passe lui est envoyé.",
+      send: "Envoyer le lien",
+      sent: "Si un compte a cette adresse, un e-mail avec un lien lui a été envoyé. Le lien est valable une heure.",
+      off: "Ce serveur n'envoie pas d'e-mail : demandez un nouveau mot de passe à son exploitant.",
+      newTitle: "Choisir un nouveau mot de passe",
+      newIntro:
+        "Si votre compte a un second facteur, saisissez le code affiché par votre application d'authentification : le mot de passe ne change qu'une fois le code vérifié.",
+      password: "Nouveau mot de passe",
+      code: "Code à six chiffres, si votre compte a un second facteur",
+      save: "Enregistrer le mot de passe",
+      back: "Retour à la connexion",
+    },
     invitation: {
       title: "Ouvrir votre compte",
       intro:
@@ -70,6 +96,12 @@ export const fr: Messages = {
         "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",
       invalidCredentials: "E-mail ou mot de passe incorrect.",
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
+      passwordWrong: "Ce mot de passe ne correspond pas au compte de cette adresse.",
+      joinInvalid:
+        "Cette invitation n'est pas valable : elle a été utilisée, retirée ou a expiré, ou elle a été envoyée à une autre adresse que celle du compte connecté ici. Demandez-en une nouvelle.",
+      alreadyMember: "Ce compte appartient déjà à ce projet.",
+      linkInvalid: "Ce lien n'est plus valable. Demandez-en un nouveau.",
+      codeRequired: "Ce compte a un second facteur : saisissez son code à six chiffres.",
     },
   },
   secondFactor: {
@@ -1838,7 +1870,10 @@ export const fr: Messages = {
     packages: "Lots",
     allPackages: "Tous les lots",
     noPackage: "Aucun lot",
-    add: "Ajouter le compte",
+    add: "Inviter",
+    role: "Rôle",
+    noRole: "Aucun rôle",
+    mailLanguage: "Langue du message",
     save: "Enregistrer",
     review: "Voir ce qu'il lira",
     changePackages: "Lots",
@@ -1858,10 +1893,18 @@ export const fr: Messages = {
     link: {
       title: "Lien d'invitation",
       intro:
-        "Transmettez ce lien à la personne par un canal sûr : il ouvre le compte une fois. Aucun e-mail n'est envoyé.",
+        "Ce serveur n'envoie pas d'e-mail : transmettez ce lien à la personne par un canal sûr. Il sert une fois, expire dans sept jours et ne donne accès qu'une fois accepté.",
+      failed:
+        "L'e-mail n'a pas pu être envoyé : transmettez plutôt ce lien à la personne par un canal sûr.",
       copy: "Copier",
       copied: "Copié",
-      existing: "Ce compte existe déjà : il se connecte comme d'habitude.",
+      sent: "Invitation envoyée à {email}. Elle ne donne accès qu'une fois acceptée et expire dans sept jours.",
+    },
+    pending: {
+      title: "Invités, pas encore acceptés",
+      expires: "Expire le {date}",
+      expired: "Expirée",
+      withdraw: "Retirer",
     },
     errors: {
       forbidden: "Seul un administrateur du projet qui accède à tous les lots peut le faire.",
@@ -2127,6 +2170,16 @@ export const fr: Messages = {
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
       callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+    },
+  },
+  mail: {
+    invitation: {
+      subject: "Invitation à un projet sur AxiomRivet",
+      body: "Bonjour,\n\n{inviter} vous invite à rejoindre un projet sur AxiomRivet.\n\nOuvrez ce lien pour accepter l'invitation :\n{link}\n\nLe lien sert une fois et expire le {expires}. Si vous n'attendiez pas cette invitation, ignorez cet e-mail.\n",
+    },
+    reset: {
+      subject: "Réinitialiser votre mot de passe AxiomRivet",
+      body: "Bonjour,\n\nQuelqu'un a demandé à réinitialiser le mot de passe du compte AxiomRivet de cette adresse. Ouvrez ce lien pour en choisir un nouveau :\n{link}\n\nLe lien sert une fois et est valable une heure. Si vous ne l'avez pas demandé, ignorez cet e-mail : votre mot de passe ne change pas.\n",
     },
   },
 };

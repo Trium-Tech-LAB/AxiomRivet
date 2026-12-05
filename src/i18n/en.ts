@@ -56,6 +56,32 @@ export const en = {
     signIn: "Sign in",
     signUp: "Create an account",
     signOut: "Sign out",
+    forgot: "Forgot your password?",
+    join: {
+      title: "Join a project",
+      intro:
+        "You are invited to a project. If this address already has an account, enter its password; otherwise choose one. You then pass the second factor, like every account.",
+      password: "Password",
+      open: "Continue",
+      secondFactor: "Continue with the second factor",
+      signedInAs: "Signed in as {email}.",
+      accept: "Accept the invitation",
+    },
+    reset: {
+      title: "Reset your password",
+      intro:
+        "Enter the e-mail address of your account. If an account has it, a link to choose a new password is sent to it.",
+      send: "Send the link",
+      sent: "If an account has this address, an e-mail with a link has been sent to it. The link lasts an hour.",
+      off: "This server sends no e-mail: ask its operator for a new password.",
+      newTitle: "Choose a new password",
+      newIntro:
+        "If your account has a second factor, enter the code your authenticator app shows: the password changes only once the code is verified.",
+      password: "New password",
+      code: "Six-digit code, if your account has a second factor",
+      save: "Set the password",
+      back: "Back to sign-in",
+    },
     invitation: {
       title: "Open your account",
       intro: "Choose a password. You will then add a second factor, like every account.",
@@ -68,6 +94,12 @@ export const en = {
         "This password was refused. Choose another one and submit again on this page.",
       invalidCredentials: "Wrong e-mail or password.",
       signUpFailed: "The account could not be created. It may already exist.",
+      passwordWrong: "This password does not match the account of this address.",
+      joinInvalid:
+        "This invitation is not valid: it was used, withdrawn or has expired, or it was sent to another address than the account signed in here. Ask for a new one.",
+      alreadyMember: "This account already belongs to this project.",
+      linkInvalid: "This link is no longer valid. Ask for a new one.",
+      codeRequired: "This account has a second factor: enter its six-digit code.",
     },
   },
   secondFactor: {
@@ -1808,7 +1840,10 @@ export const en = {
     packages: "Work packages",
     allPackages: "All work packages",
     noPackage: "No work package",
-    add: "Add the account",
+    add: "Invite",
+    role: "Role",
+    noRole: "No role",
+    mailLanguage: "Language of the message",
     save: "Save",
     review: "See what it will read",
     changePackages: "Work packages",
@@ -1828,10 +1863,18 @@ export const en = {
     link: {
       title: "Invitation link",
       intro:
-        "Give this link to the person through a channel you trust: it opens the account once. No e-mail is sent.",
+        "This server sends no e-mail: give this link to the person through a channel you trust. It can be used once, expires in seven days and gives access only once accepted.",
+      failed:
+        "The e-mail could not be sent: give this link to the person through a channel you trust instead.",
       copy: "Copy",
       copied: "Copied",
-      existing: "This account already exists: it signs in as usual.",
+      sent: "Invitation sent to {email}. It gives access only once accepted and expires in seven days.",
+    },
+    pending: {
+      title: "Invited, not accepted yet",
+      expires: "Expires {date}",
+      expired: "Expired",
+      withdraw: "Withdraw",
     },
     errors: {
       forbidden:
@@ -2093,6 +2136,16 @@ export const en = {
       invalid: "Refused.",
       noProvider: "No model provider is configured.",
       callCap: "The monthly call cap of the model is reached.",
+    },
+  },
+  mail: {
+    invitation: {
+      subject: "Invitation to a project on AxiomRivet",
+      body: "Hello,\n\n{inviter} invites you to join a project on AxiomRivet.\n\nOpen this link to accept the invitation:\n{link}\n\nThe link can be used once and expires on {expires}. If you did not expect this invitation, ignore this e-mail.\n",
+    },
+    reset: {
+      subject: "Reset your AxiomRivet password",
+      body: "Hello,\n\nSomeone asked to reset the password of the AxiomRivet account of this address. Open this link to choose a new one:\n{link}\n\nThe link can be used once and lasts an hour. If you did not ask for it, ignore this e-mail: your password does not change.\n",
     },
   },
 };
