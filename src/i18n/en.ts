@@ -509,7 +509,7 @@ export const en = {
     intro:
       "Two questions asked of each return, answered as proposals that a person confirms or rejects. Only what a person confirmed is counted.",
     reliability:
-      "How far to rely on it: an annotation on the PDF (page and area) locates a remark reliably; a line of a sheet that names a single page or section in its text locates it only partially (printed page numbers may differ from the pages of the file); a remark without a single location (none, several, a range, or a place in another piece such as the CCTP) is never proposed. Indices are compared on their text layer, page by page and paragraph by paragraph: reliable on notes and specifications with native text, unreliable after a re-layout (many passages then read as modified), and not done on drawings.",
+      "How far to rely on it: an annotation on the PDF (page and area) locates a remark reliably; a line of a sheet that names a single page or section in its text locates it only partially (printed page numbers may differ from the pages of the file); a remark without a single location (none, several, a range, or a place in another piece, such as a contract piece or a drawing) is never proposed. Indices are compared on their text layer, page by page and paragraph by paragraph: reliable on notes and written pieces with native text, unreliable after a re-layout (many passages then read as modified), and not done on drawings.",
     notInternal: "This screen is for the accounts of the contractor's organisation.",
     counts: {
       newOnUnchanged: "New remarks on an unchanged passage, confirmed: {count}",
