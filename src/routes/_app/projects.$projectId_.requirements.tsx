@@ -78,10 +78,14 @@ function RequirementsPage() {
   const [proposal, setProposal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
+  // Reset during render, not in an effect: a keystroke handled between the render that selects
+  // another requirement and the effect would write the previous one's passage back into the draft.
+  const [draftOfVersion, setDraftOfVersion] = useState(selected?.versionId);
+  if (selected?.versionId !== draftOfVersion) {
+    setDraftOfVersion(selected?.versionId);
     setDraft(selected ? draftOf(selected) : null);
     setError(null);
-  }, [selected]);
+  }
 
   const move = useCallback(
     (step: number) => setIndex((i) => Math.max(0, Math.min(requirements.length - 1, i + step))),
