@@ -13,14 +13,13 @@ import {
   getDatasheets,
   makeCheckFromPair,
   runDatasheetComparison,
+  WRITERS,
 } from "@/lib/datasheet/datasheet";
-import type { ProjectRole } from "@/lib/workflow/workflow";
 
 // R22: a datasheet of the register next to the requirements of the contract baseline in force.
 // The model proposes the rows, the server checks their citations and computes the flags; a
 // person decides each one. Not validated: labelled as an indicative result, with feedback.
 
-const WRITERS: ProjectRole[] = ["producer", "change_manager", "checker", "approver"];
 const ERRORS = ["forbidden", "notValidated", "noProvider", "callCap"] as const;
 
 export const Route = createFileRoute("/_app/projects/$projectId_/datasheets")({
@@ -190,6 +189,7 @@ function RowCard({
   const quantified = row.kind === "pair" && row.value !== null && row.flag !== "to_compare";
   return (
     <li className="flex flex-col gap-2 rounded-md border p-3 text-sm" data-testid="datasheet-row">
+      {row.stale && <p className="text-muted-foreground">{t("datasheets.stale")}</p>}
       {row.flag && (
         <div>
           <Badge variant={row.flag === "gap" ? "destructive" : "outline"}>

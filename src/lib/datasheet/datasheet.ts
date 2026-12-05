@@ -8,6 +8,9 @@ import { featureIndicative, validatedFeatures } from "../validation/features";
 import { outcome, type ProjectRole } from "../workflow/workflow";
 import { NotADatasheet, pairToCheck, runComparison, smokePackages } from "./compare.server";
 
+/** The roles that work on documents, as record_datasheet_comparison requires them. */
+export const WRITERS: ProjectRole[] = ["producer", "change_manager", "checker", "approver"];
+
 const must = <T>(r: { data: T; error: { message: string } | null }): NonNullable<T> => {
   if (r.error) throw new Error(r.error.message);
   return (r.data ?? []) as NonNullable<T>;
@@ -66,19 +69,39 @@ export const getDatasheets = createServerFn({ method: "GET" })
       ? must(
           await supabase
             .from("datasheet_row")
-            .select("id, kind, passage, value, unit, requirement_passage, flag")
+            .select(
+              "id, kind, passage, value, unit, requirement_id, requirement_version_id, requirement_passage, flag",
+            )
             .eq("comparison_id", comparison.id)
             .order("ordinal"),
         )
       : [];
+    // A row whose requirement has been decided again since the comparison is stale: its flag is
+    // no longer shown, and the screen asks for a new comparison.
+    const requirementIds = [...new Set(rows.flatMap((r) => r.requirement_id ?? []))];
+    const decisions = requirementIds.length
+      ? must(
+          await supabase
+            .from("requirement_decision")
+            .select("id, status")
+            .in("requirement_id", requirementIds),
+        )
+      : [];
+    const inForce = new Set(decisions.filter((d) => d.status === "validated").map((d) => d.id));
+    const current = rows.map((r) => {
+      const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
+      return { ...r, stale, flag: stale ? null : r.flag };
+    });
     // R28: smoke control is fire safety; while the comparison is not validated, a value found
-    // within its bound is not shown, only counted.
+    // within its bound is not shown, only counted. As the check guard reads it: a smoke control
+    // package, or no package in a project that has one.
     const indicative = comparison
       ? featureIndicative(validated, "datasheet_comparison", comparison.prompt_version)
       : true;
     const fireSafety =
-      indicative && !!comparison?.work_package_id && smoke.has(comparison.work_package_id);
-    const shown = fireSafety ? rows.filter((r) => r.flag !== "within") : rows;
+      indicative &&
+      (comparison?.work_package_id ? smoke.has(comparison.work_package_id) : smoke.size > 0);
+    const shown = fireSafety ? current.filter((r) => r.flag !== "within") : current;
     return {
       roles: must(roles) as ProjectRole[],
       documents,
@@ -97,6 +120,17 @@ export const runDatasheetComparison = createServerFn({ method: "POST" })
   .validator(z.object({ documentId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    // The role first: a refused caller spends no model call.
+    const { data: document } = await supabase
+      .from("document")
+      .select("project_id")
+      .eq("id", data.documentId)
+      .maybeSingle();
+    const roles = document
+      ? must(await supabase.rpc("my_roles", { p_project_id: document.project_id }))
+      : [];
+    if (!roles.some((r) => (WRITERS as string[]).includes(r)))
+      return { ok: false as const, error: "forbidden" as const };
     let model: ModelClient;
     try {
       model = await resolveModel("datasheet_comparison");

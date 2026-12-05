@@ -162,7 +162,8 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   const requirement = byId(must(requirements));
   const intake = byId(must(intakes));
   const datasheet = byId(must(datasheetRows));
-  // R28: a value within its bound in a smoke control package is not shown while not validated.
+  // R28: a value within its bound is not shown while not validated, in a smoke control package
+  // or with no package in a project that has one (as the check guard reads it).
   const [smoke, comparisons] = await Promise.all([
     smokePackages(db, projectId),
     db
@@ -172,7 +173,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   ]);
   const smokeComparisons = new Set(
     must(comparisons)
-      .filter((c) => c.work_package_id && smoke.has(c.work_package_id))
+      .filter((c) => (c.work_package_id ? smoke.has(c.work_package_id) : smoke.size > 0))
       .map((c) => c.id),
   );
   const object = byId(must(objects));

@@ -15,50 +15,83 @@ const must = <T>(r: { data: T; error: { message: string } | null }): NonNullable
   return r.data;
 };
 
+// PostgREST returns at most a page of rows: every read below goes page by page.
+const PAGE = 1000;
+async function readAll<T>(
+  page: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = must(await page(from, from + PAGE - 1));
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+  }
+}
+
 /** The register of the project as the caller reads it, each requirement with its decisions. */
 async function readRegister(db: Db, projectId: string): Promise<RegisterRequirement[]> {
   const [requirements, versions] = await Promise.all([
-    db.from("requirement").select("id, work_package_id").eq("project_id", projectId),
-    db
-      .from("requirement_version")
-      .select(
-        "id, requirement_id, status, text, passage, fragment_id, quantity_kind, comparator, threshold, unit, tolerance",
-      )
-      .eq("project_id", projectId)
-      .order("seq"),
+    readAll((from, to) =>
+      db
+        .from("requirement")
+        .select("id, work_package_id")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      db
+        .from("requirement_version")
+        .select(
+          "id, requirement_id, status, text, passage, fragment_id, quantity_kind, comparator, threshold, unit, tolerance",
+        )
+        .eq("project_id", projectId)
+        .order("seq")
+        .range(from, to),
+    ),
   ]);
-  const fragmentIds = [
-    ...new Set(must(versions).flatMap((v) => (v.fragment_id ? [v.fragment_id] : []))),
-  ];
-  const fragments = fragmentIds.length
-    ? must(await db.from("fragment").select("id, document_id, phase").in("id", fragmentIds))
-    : [];
+  const fragmentIds = [...new Set(versions.flatMap((v) => (v.fragment_id ? [v.fragment_id] : [])))];
+  const fragments = [];
+  // A few hundred ids per request keep the URL short.
+  for (let i = 0; i < fragmentIds.length; i += 200)
+    fragments.push(
+      ...must(
+        await db
+          .from("fragment")
+          .select("id, document_id, phase")
+          .in("id", fragmentIds.slice(i, i + 200)),
+      ),
+    );
   // Only a fragment of a contract piece: a change order is not in the baseline before R35.
   const documentOf = new Map(
     fragments.filter((f) => f.phase === "contract").map((f) => [f.id, f.document_id]),
   );
-  return must(requirements).map((r) => ({
+  const byRequirement = new Map<string, typeof versions>();
+  for (const v of versions)
+    byRequirement.set(v.requirement_id, [...(byRequirement.get(v.requirement_id) ?? []), v]);
+  return requirements.map((r) => ({
     id: r.id,
     workPackageId: r.work_package_id,
-    versions: must(versions)
-      .filter((v) => v.requirement_id === r.id)
-      .map((v) => ({
-        id: v.id,
-        status: v.status,
-        text: v.text,
-        passage: v.passage,
-        documentId: (v.fragment_id && documentOf.get(v.fragment_id)) || null,
-        quantity:
-          v.quantity_kind && v.comparator && v.threshold && v.unit
-            ? {
-                kind: v.quantity_kind,
-                comparator: v.comparator,
-                threshold: v.threshold,
-                unit: v.unit,
-                tolerance: v.tolerance,
-              }
-            : null,
-      })),
+    versions: (byRequirement.get(r.id) ?? []).map((v) => ({
+      id: v.id,
+      status: v.status,
+      text: v.text,
+      passage: v.passage,
+      documentId: (v.fragment_id && documentOf.get(v.fragment_id)) || null,
+      quantity:
+        v.quantity_kind && v.comparator && v.threshold && v.unit
+          ? {
+              kind: v.quantity_kind,
+              comparator: v.comparator,
+              threshold: v.threshold,
+              unit: v.unit,
+              tolerance: v.tolerance,
+            }
+          : null,
+    })),
   }));
 }
 
@@ -81,11 +114,18 @@ export async function runComparison(db: Db, model: ModelClient, documentId: stri
   if (!document || !entry || entry.kind !== "datasheet") throw new NotADatasheet(documentId);
 
   const [fragments, baseline, register] = await Promise.all([
-    db.from("fragment").select("id, text").eq("document_id", documentId).order("ordinal"),
+    readAll((from, to) =>
+      db
+        .from("fragment")
+        .select("id, text")
+        .eq("document_id", documentId)
+        .order("ordinal")
+        .range(from, to),
+    ),
     db.rpc("baseline_in_force", { p_project_id: document.project_id }),
     readRegister(db, document.project_id),
   ]);
-  const text = must(fragments);
+  const text = fragments;
   const requirements = selectRequirements(register, {
     inBaseline: new Set(must(baseline).map((b) => b.document_id)),
     workPackageId: entry.work_package_id,
