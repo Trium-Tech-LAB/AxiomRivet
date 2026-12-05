@@ -115,7 +115,7 @@ async function moveTo(page: Page, text: string) {
 }
 
 async function openReview(page: Page) {
-  await page.getByRole("link", { name: en.review.open }).click();
+  await page.getByRole("link", { name: en.review.open, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: en.review.title })).toBeVisible();
 }
 
@@ -244,7 +244,7 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 
   // Export with the keyboard: focus the button, press Enter.
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: en.export.button }).focus();
+  await page.getByRole("main").getByRole("button", { name: en.export.button }).focus();
   await page.keyboard.press("Enter");
   const file = await (await download).path();
   expect(await page.evaluate(() => (window as unknown as { mouseDowns: number }).mouseDowns)).toBe(
@@ -297,11 +297,11 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 /** Everything the review screen says in one language, taken from that language's catalog. */
 async function expectReviewIn(page: Page, c: Messages) {
   await expect(page.getByRole("heading", { level: 1, name: c.review.title })).toBeVisible();
-  await expect(page.getByRole("link", { name: c.nav.project })).toBeVisible();
+  await expect(page.getByRole("link", { name: c.nav.project, exact: true })).toBeVisible();
   // The shortcuts sit behind the "?", which stays as the previous call left it.
   await expect(page.getByLabel(c.help)).toBeVisible();
   await expect(page.locator("#shortcuts")).toHaveText(c.review.shortcuts);
-  await expect(page.getByRole("button", { name: c.export.button })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: c.export.button })).toBeVisible();
   const filter = page.getByRole("combobox", { name: c.review.filter });
   await expect(filter.locator("option")).toHaveText(Object.values(c.review.filters));
   await expect(page.getByRole("navigation", { name: c.review.listLabel })).toBeVisible();
@@ -430,7 +430,7 @@ test("a held key decides once, and quick presses never mix the replies of two co
   await expect(itemOf(page, z.text)).toContainText(en.review.status.validated);
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: en.export.button }).focus();
+  await page.getByRole("main").getByRole("button", { name: en.export.button }).focus();
   await page.keyboard.press("Enter");
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(await (await download).path());

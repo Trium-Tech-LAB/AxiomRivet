@@ -1570,6 +1570,9 @@ export const fr: Messages = {
       title: "Colonne du titre",
       workPackage: "Colonne du lot",
       plannedOn: "Colonne de la date prévue",
+      kindColumn: "Colonne du type",
+      kindColumnHelp:
+        "Si elle est choisie, le type de chaque ligne y est lu (plan, note de calcul, fiche technique...). Une ligne dont le type n’est pas reconnu est ignorée et listée.",
       import: "Importer la liste",
       sourceRows: "Lignes du fichier",
       created: "Documents créés",
@@ -1581,6 +1584,7 @@ export const fr: Messages = {
         duplicate: "code déjà au registre",
         unknownWorkPackage: "lot inconnu",
         invalidDate: "date illisible",
+        unknownKind: "type non reconnu",
       },
     },
     codes: {

@@ -239,6 +239,7 @@ refuses any Supabase URL that is not `127.0.0.1`, `localhost` or `::1`.
 pnpm measure <project id> [--rows current|legacy|<run id>]               # report, 0 LLM call
 pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]   # run, then report
 pnpm measure <project id> --search-compare                                # step 28, 0 LLM call
+pnpm measure <project id> --contract-counts                               # R34, 0 LLM call
 ```
 
 - **Row sets.** `current`: the LLM rows of `current_assessment`. `legacy`: the untagged LLM rows
@@ -289,6 +290,16 @@ Figures (n is the number of comments with a row in the set; "run 1" is the first
 | `agreement` | `axisAgreement` over the rows of each comment ordered by `seq`, never the current assessment; a comment with fewer rows than the maximum is `incomplete` and left out; a `modelError` row counts as an undetermined run; all and determined, both axes and each, plus `runs 1-2 only` (the v0 definition) |
 | `stable_and_determined` | comments whose rows all give the same value other than `undetermined`: per axis, on at least one axis, on both / comments with all their rows |
 | `legacy_on_sample` | the first untagged LLM row of the comments of the set, when there is one: the four count figures (determined on one axis, on both, citing, citation on a pinned page) and `same axes as run 1: k/K` |
+
+### Contract baseline and citations (`--contract-counts`, R34)
+
+A report of its own (no `--rows`, no `--repeat`, no model call), the real-sample half of step 54
+of `docs/PLAN-v3.md`. Counts only: the pieces of the baseline in force today by piece kind; the
+project's comments, those with a current assessment (whoever wrote it), those whose current
+assessment cites at least one fragment, and of these the ones that cite no fragment of a CCTP
+(`cited_outside_cctp`: a reply that rests on another piece, or on a fragment that is not a
+piece). The interface items of step 54 are printed as not built until R40 exists. Pure counting
+in `lib/contract-counts.ts`, tested in `tests/unit/contract-counts.test.ts`.
 
 ### Full text against hybrid (`--search-compare`, step 28)
 
