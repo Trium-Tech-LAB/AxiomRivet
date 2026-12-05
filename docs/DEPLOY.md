@@ -140,8 +140,20 @@ what it no longer covers. Before declaring, answer these questions from the lice
 4. **May an external party read them?** A design office is a separate organisation; most
    licences do not extend to it. If not, leave external reading off.
 5. **What happens when the licence ends?** Switch back to `reference_only`: standards' fragments
-   are no longer read, and new imports keep references only. Files already stored stay in the
-   storage bucket until removed by the operator, who must then delete them there.
+   and stored files are no longer read by anyone, their passages are no longer shown nor
+   exported, no requirement or check value may cite them anew, and new imports keep references
+   only. What stays in the database and the bucket until the operator removes it: the stored
+   files, the fragments, and the passages already copied into requirement versions and check
+   values (the insert-only history keeps them). Delete the files in the storage bucket; ask a
+   database administrator for the rest if the licence requires it.
+
+External reading needs a declaration that covers an external party in either mode.
+
+Dropping a folder on the import screen sends the first characters of each file the rules cannot
+classify to the model. A file whose name or first line starts with a standard's reference (NF,
+EN, ISO, IEC, DTU followed by a number) is set aside for the *Regulations and standards* screen
+and not sent; any other standard is protected only by the kind a person declares when importing
+it. Keep standards out of the folders you drop.
 
 Keep the texts themselves in `standards/` on the machine that imports them, never in the
 repository: like `corpus/` it is ignored by git, and `pnpm standards:fingerprint` lets the
