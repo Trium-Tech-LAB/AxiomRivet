@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Archive,
   Ban,
   BookCheck,
   BotMessageSquare,
@@ -156,6 +157,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     <>
       <Group>
         {link("/projects/$projectId/register", "register.open", FileText)}
+        {link("/projects/$projectId/as-built", "asBuilt.open", Archive)}
         {link("/projects/$projectId/links", "links.open", Link2)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/change-orders", "changeOrders.open", FilePen)}
