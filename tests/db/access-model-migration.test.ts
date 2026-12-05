@@ -281,7 +281,7 @@ describe("the catalog (design test 2)", () => {
         'record_precedence',
         'can_read_note', 'require_note_checker', 'propose_note_item',
         'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
-        'note_items', 'set_tag_pattern', 'record_tag_reading'])
+        'note_items', 'set_tag_pattern', 'record_tag_reading', 'record_smoke_zone'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -388,6 +388,8 @@ describe("the catalog (design test 2)", () => {
       // R21: an administrator or change manager with every package sets the pattern; a producer or
       // checker of ours records a reading of a drawing within its scope.
       tags: ["record_tag_reading", "set_tag_pattern"],
+      // R27: one of ours with a producer or checker role and the note's scope.
+      smoke: ["record_smoke_zone"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",
