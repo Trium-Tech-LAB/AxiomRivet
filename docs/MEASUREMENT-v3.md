@@ -142,3 +142,53 @@ What it will need:
   differences the comparison missed on each datasheet reviewed;
 - the result recorded here as counts and rates only (no file name, passage or value of a real
   document), and the feature moved to `validated` only by that person's recorded review.
+
+## R22a — Suggested links between documents
+
+### On fabricated data (done, not evidence about real documents)
+
+The bench of [evals/SUGGESTIONS.md](../evals/SUGGESTIONS.md), designed and committed with its
+thresholds before the suggestion code: ten fabricated documents of one fictional project (two
+calculation notes, three datasheets, an equipment schedule, a method statement, three drawings),
+eight planted links carrying 14 pieces of evidence over the three sources (references, shared
+values, equipment tags), and 15 decoys (the note's own code, longer codes, a rounded, a converted
+and a range-bound value, the number with another unit or inside a longer one, an ambiguous
+grouping, a proposed and a rejected note item, a value on a method statement, a title too short to
+search, a tag on no drawing, a drawing with no tag). Run with
+`pnpm eval:suggestions`, offline, and in CI through `tests/unit/suggestions-bench.test.ts`. No
+model is called: suggestions are computed by `src/lib/links/suggest.ts` and ranked without one.
+
+| Scenario (2026-12-05) | Mode | Gates G1 to G4 | F1 planted links with all their evidence | F2 planted evidence shown |
+|---|---|---|---|---|
+| `tags_on` | oracle, code | pass | 8/8 | 14/14 |
+| `tags_unread` (R21 read no tag: the source is off and says so) | oracle, code | pass | 6/6 | 8/8 |
+| `tags_switched_off` (a person switched the source off) | oracle, code | pass | 6/6 | 8/8 |
+| `decided` (one suggestion rejected, one pair already linked) | oracle, code | pass | 6/6 | 10/10 |
+
+Gate G2 is "no link proposed without evidence, no decoy": none in any scenario. 8/8 has a Wilson
+lower bound of 68 %: the bench shows the code finds what was planted in documents written to be
+found, nothing more. The database tests (`tests/db/link-suggestions.test.ts`) show that reading
+suggestions writes nothing, that a rejection writes no link and keeps the suggestion gone for the
+same evidence, that a suggestion becomes a link only through `create_entry_link` by a person
+(origin `suggestion`), and what each account reads (R11). The screen is shown in English and French
+by `tests/e2e/link-suggestions.spec.ts`.
+
+The computation, focused on the entry on screen, took about 0.2 s on a fabricated project of 1,000
+entries, 4,000 fragments and 1,000 validated note items (about 2.5 s on the first call of a fresh
+process); the database reads around it were not measured at that size.
+
+### On real documents (not done)
+
+No real document has been run. The suggestions ship with the label "not validated, indicative
+result". What a measurement will need:
+
+- a real project the organisation may process, on its own deployment (never the maintainer's
+  corpus on a shared server), with its register, the current index of its documents imported, the
+  inventory of its notes validated (R19) and its drawings read by R21;
+- the links a practitioner of the trade establishes by hand on a sample of entries, without seeing
+  the suggestions, as the reference;
+- then the suggestions on the same entries, counted against that reference: links found, evidence
+  shown and correct, suggestions without a link in the reference, per source; the share of drawings
+  on which R21 read tags, since the tag source depends on it;
+- the result recorded here as counts and rates only (no file name, code, title, passage or value of
+  a real document).
