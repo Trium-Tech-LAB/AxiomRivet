@@ -1186,7 +1186,8 @@ export const fr: Messages = {
     reasons: {
       more_demanding:
         "La valeur la plus exigeante s'applique : le marché n'abaisse jamais une réglementation ou une norme obligatoire, et il prévaut là où il est plus exigeant.",
-      equal_values: "Valeurs égales : la réglementation est retenue d'abord, puis le marché.",
+      equal_values:
+        "Valeurs égales : l'exigence de la réglementation s'applique d'abord, puis celle du marché.",
       only_applicable: "La seule exigence de ce groupe qui s'applique.",
       none_applicable: "Aucune exigence de ce groupe ne s'applique.",
       edition_not_in_force:
@@ -1205,6 +1206,8 @@ export const fr: Messages = {
     choose: "Exigence qui s'applique",
     why: "Pourquoi",
     recordHuman: "Enregistrer la décision",
+    decideOtherwise: "Décider autrement, avec une raison",
+    overridden: "Une personne a décidé autrement que la proposition de la règle.",
     recorded: "Enregistré.",
     errors: {
       forbidden:
@@ -1212,7 +1215,7 @@ export const fr: Messages = {
       invalidGroup:
         "Refusé : regroupez au moins deux exigences, au plus une du marché tel que signé et au moins une d'un texte réglementaire ou d'une norme.",
       refused:
-        "Refusé : la règle décide ce cas, ou le choix n'est pas une exigence qui s'applique.",
+        "Refusé : choisissez une exigence qui s'applique, et dites pourquoi quand la règle ne décide pas.",
     },
   },
   referenceSettings: {

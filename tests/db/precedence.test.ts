@@ -198,6 +198,18 @@ describe("the rule of precedence (maintainer, 2026-12-04)", () => {
     expect(decision.decided_by).toBe(owner.userId);
     // The same decision on the same members is not recorded twice.
     expect(ok(await record(groupId))).toBe(decisionId);
+    // A person may decide otherwise, saying why; the rule's proposal is kept beside it.
+    const overrideId = ok(
+      await record(groupId, standard.requirementId, "The fabricated duct is outside the CCTP."),
+    );
+    const override = ok(
+      await owner.db.from("precedence_decision").select("*").eq("id", overrideId).single(),
+    );
+    expect([override.basis, override.reason_code, override.applies_version_id]).toEqual([
+      "human",
+      "more_demanding",
+      standard.versionId,
+    ]);
   });
 
   it("applies 5 m/s of a regulation against 6 m/s of the CCTP", async () => {
@@ -221,7 +233,13 @@ describe("the rule of precedence (maintainer, 2026-12-04)", () => {
       threshold: "6",
     });
     // A longer code that merely starts with the reference is no citation of it.
-    await piece(owner.db, projectId, "cctp", [], "See FAB-STD-03011 for the fabricated fittings.");
+    await piece(
+      owner.db,
+      projectId,
+      "cctp",
+      [],
+      "See FAB-STD-03011, FAB-STD-0301.2 and FAB-STD-0301_B for the fabricated fittings.",
+    );
     const standard = await reference(projectId, "voluntary_standard", "FAB-STD-0301", {
       threshold: "5",
     });
@@ -369,6 +387,30 @@ describe("the rule of precedence (maintainer, 2026-12-04)", () => {
   });
 });
 
+it("leaves to a person a text not in force, even when it is the only one that applies", async () => {
+  const projectId = await newProject();
+  const cctp = await contract(projectId, "Air velocity is at most 6 m/s.", { threshold: "6" });
+  const withdrawn = await reference(
+    projectId,
+    "regulation",
+    "FAB-REG-1001",
+    { threshold: "5" },
+    {
+      withdrawnOn: "2025-01-01",
+    },
+  );
+  done(
+    await owner.db.rpc("record_baseline_entry", {
+      p_document_id: cctp.documentId,
+      p_in_baseline: false,
+      p_effective_on: null as unknown as string,
+      p_reason: "Fabricated withdrawal from the baseline.",
+    }),
+  );
+  const groupId = ok(await group(projectId, [cctp.requirementId, withdrawn.requirementId]));
+  expect(await outcome(groupId)).toEqual({ applies: null, reason: "edition_not_in_force" });
+});
+
 describe("a change of what applies", () => {
   it("turns the checks that used the other value to_revalidate", async () => {
     const projectId = await newProject();
@@ -398,9 +440,11 @@ describe("a change of what applies", () => {
     ).filter((f) => f.cause_id === first);
     expect(flags).toEqual([{ check_id: onContract.checkId, cause: "precedence", cause_id: first }]);
 
+    // Re-running the check set aside does not clear it.
+    await runCheck(owner.db, serviceClient(), owner.userId, onContract.checkId);
+    expect((await state(onContract.checkId))?.state).toBe("to_revalidate");
+
     // The contract becomes 4 m/s: it applies now, and the check on the regulation is flagged.
-    for (const c of [onContract, onRegulation])
-      await runCheck(owner.db, serviceClient(), owner.userId, c.checkId);
     const current = ok(
       await owner.db
         .from("current_requirement")
@@ -409,11 +453,15 @@ describe("a change of what applies", () => {
         .single(),
     );
     await validate(current.id as string, current.passage as string, { threshold: "4" });
-    await runCheck(owner.db, serviceClient(), owner.userId, onContract.checkId);
     expect((await state(onRegulation.checkId))?.state).toBe("satisfied");
     const second = ok(await record(groupId));
     expect(second).not.toBe(first);
     expect((await state(onRegulation.checkId))?.state).toBe("to_revalidate");
+    // Re-run, a check on the requirement that applies is cleared; one on the requirement set
+    // aside stays to_revalidate, since it still computes against the value that does not apply.
+    for (const c of [onContract, onRegulation])
+      await runCheck(owner.db, serviceClient(), owner.userId, c.checkId);
     expect((await state(onContract.checkId))?.state).toBe("satisfied");
+    expect((await state(onRegulation.checkId))?.state).toBe("to_revalidate");
   });
 });

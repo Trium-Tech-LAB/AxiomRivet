@@ -1167,7 +1167,8 @@ export const en = {
     reasons: {
       more_demanding:
         "The more demanding value applies: a regulation or mandatory standard is never lowered by the contract, and the contract prevails where it is more demanding.",
-      equal_values: "Equal values: the regulation is shown first, then the contract.",
+      equal_values:
+        "Equal values: the requirement of the regulation applies first, then that of the contract.",
       only_applicable: "The only requirement of this group that applies.",
       none_applicable: "No requirement of this group applies.",
       edition_not_in_force: "A reference text is not in force today: a person decides.",
@@ -1185,6 +1186,8 @@ export const en = {
     choose: "Requirement that applies",
     why: "Why",
     recordHuman: "Record the decision",
+    decideOtherwise: "Decide otherwise, with a reason",
+    overridden: "A person decided otherwise than the rule's proposal.",
     recorded: "Recorded.",
     errors: {
       forbidden:
@@ -1192,7 +1195,7 @@ export const en = {
       invalidGroup:
         "Refused: group at least two requirements, at most one from the contract as signed and at least one from a regulation or standard.",
       refused:
-        "Refused: the rule decides this one, or the choice is not a requirement that applies.",
+        "Refused: choose a requirement that applies, and say why when the rule does not decide.",
     },
   },
   referenceSettings: {

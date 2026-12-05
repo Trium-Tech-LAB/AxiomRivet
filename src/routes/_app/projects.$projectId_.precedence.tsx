@@ -301,21 +301,35 @@ function GroupCard({ group }: { group: Group }) {
                 })}
           </p>
         )}
+        {decision?.basis === "human" &&
+          group.ruled &&
+          decision.appliesRequirementId !== group.ruled && (
+            <p data-testid="precedence-overridden">{t("precedence.overridden")}</p>
+          )}
         {decision?.stale && (
           <p className="text-destructive" data-testid="precedence-stale">
             {t("precedence.stale")}
           </p>
         )}
-        {(!decision || decision.stale) && group.reason !== "none_applicable" && (
-          <Record group={group} />
-        )}
+        {group.ruled && (!decision || decision.stale) && <Record group={group} rule />}
+        {group.reason !== "none_applicable" &&
+          (group.ruled ? (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                {t("precedence.decideOtherwise")}
+              </summary>
+              <Record group={group} rule={false} />
+            </details>
+          ) : (
+            (!decision || decision.stale) && <Record group={group} rule={false} />
+          ))}
       </div>
     </li>
   );
 }
 
 /** Records the rule's choice, or a person's choice among what applies, with their reason. */
-function Record({ group }: { group: Group }) {
+function Record({ group, rule }: { group: Group; rule: boolean }) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
@@ -331,7 +345,7 @@ function Record({ group }: { group: Group }) {
     setMessage(null);
     try {
       const result = await record({
-        data: group.ruled
+        data: rule
           ? { groupId: group.id, requirementId: null, reason: null }
           : {
               groupId: group.id,
@@ -351,7 +365,7 @@ function Record({ group }: { group: Group }) {
   const id = (name: string) => `${group.id}-${name}`;
   return (
     <form className="mt-2 flex flex-col gap-2" onSubmit={onSubmit}>
-      {!group.ruled && (
+      {!rule && (
         <>
           <div className="flex flex-col gap-1">
             <Label htmlFor={id("applies")}>{t("precedence.choose")}</Label>
@@ -386,7 +400,7 @@ function Record({ group }: { group: Group }) {
       )}
       <div>
         <Button type="submit" size="sm" disabled={pending || !hydrated}>
-          {t(group.ruled ? "precedence.record" : "precedence.recordHuman")}
+          {t(rule ? "precedence.record" : "precedence.recordHuman")}
         </Button>
       </div>
     </form>

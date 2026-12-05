@@ -157,9 +157,10 @@ export const listPrecedence = createServerFn({ method: "GET" })
                 reason: latest.reason,
                 decidedBy: emailOf.get(latest.decided_by) ?? null,
                 decidedAt: latest.decided_at,
-                // The members, a citation or the rule's choice changed since: record again.
+                // The members, a citation, the reason or the rule's choice changed since.
                 stale:
                   !sameMembers(latest.members as Compared[], proposal) ||
+                  latest.reason_code !== (proposal[0]?.reason_code ?? "none_applicable") ||
                   (latest.basis === "rule" && latest.applies_requirement_id !== ruled),
               }
             : null,
