@@ -100,6 +100,10 @@ function do1Expected(): Record<string, string[]> {
     "piece_revision",
     "precedence_order",
     "precedence_rank",
+    // R14: the questions with its party and their answers and closings; this fixture asks none
+    // (questions.test.ts).
+    "question",
+    "question_event",
     "project_member",
     "register_entry_party",
     "register_pin",

@@ -272,7 +272,8 @@ describe("the catalog (design test 2)", () => {
         'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
         'send_rework_package', 'decide_index_remark_link', 'send_order', 'record_piece_revision',
         'require_order_party', 'acknowledge_order', 'decide_hours_clause', 'order_input_changes',
-        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal'])
+        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal',
+        'question_side_on', 'ask_question', 'answer_question', 'close_question'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -350,6 +351,8 @@ describe("the catalog (design test 2)", () => {
         "record_piece_revision",
         "send_order",
       ],
+      // R14: an account of the question's party, or one of ours with every work package and a role.
+      questions: ["answer_question", "ask_question", "close_question"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",
