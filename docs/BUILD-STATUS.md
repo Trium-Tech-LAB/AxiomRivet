@@ -49,7 +49,7 @@ with the maintainer's OK.
 | R30 | Measurement M-CVCD | to do | Gate, human: real notes and a reviewer |
 | R31 | Invitation and reset e-mails | to do | No SMTP given: copy-link invitations |
 | R32 | Guided first project, user test | to do | Gate, human: user test before publication |
-| R33 | Installation in one command | to do | |
+| R33 | Installation in one command | built | Images built on the server from pinned inputs (expert choice in the pull request); demo project, status page, "research preview" label (E2E). Demonstrated on clean Docker servers in the cloud: one command with the demo, second run identical, tampered pin stops it, backup then restore on a second server with the same audit head; AppArmor run on an Ubuntu 26.04 VM. Fixed on the way: drawing OCR on a server (renderer missing from the production build, Tesseract not installed) and `axr restore` on a fresh server. macOS evaluation demonstrated with colima (docs/DEPLOY.md), after fixing the AppArmor profile in Docker's virtual machine, a port already taken, `axr` outside /opt and the selftest without `ss`; Docker Desktop not tested. Not yet on the shared server |
 | R34 | Demonstrator and MEASUREMENT-v3 | to do | |
 | R35 | Change orders, baseline at a date | to do | |
 | R36 | Precedence, change-order side | to do | |

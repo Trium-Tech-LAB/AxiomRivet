@@ -28,9 +28,9 @@ https://{$AXR_SITE_NAME}:{$AXR_HTTPS_PORT} {
 		method GET HEAD
 	}
 	handle @signed_download {
-		reverse_proxy 127.0.0.1:{$AXR_SUPABASE_PORT}
+		reverse_proxy {$AXR_SUPABASE_UPSTREAM}
 	}
 	handle {
-		reverse_proxy 127.0.0.1:{$AXR_APP_PORT}
+		reverse_proxy {$AXR_APP_UPSTREAM}
 	}
 }

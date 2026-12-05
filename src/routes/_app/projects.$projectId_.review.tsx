@@ -246,7 +246,7 @@ function ReviewScreen() {
   }
 
   return (
-    <div className="review flex h-[calc(100vh-4rem)] flex-col">
+    <div className="review flex h-[calc(100vh-4rem-var(--preview-h))] flex-col">
       <div className="flex flex-wrap items-center gap-4 border-b px-6 pb-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
         <label className="flex items-center gap-2 text-sm">

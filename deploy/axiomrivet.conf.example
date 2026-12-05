@@ -17,8 +17,15 @@ AXR_PUBLIC_URL=https://localhost:8443
 # Loopback ports of the parts behind the proxy. Change them if another service uses one.
 AXR_APP_PORT=8310
 AXR_SUPABASE_PORT=8311
-# Qdrant listens on this port and the next one (gRPC).
-AXR_QDRANT_PORT=8333
+
+# Limits of the application container, its checks included (Lean takes up to 2 GB per check).
+# Sized for a shared server of 4 CPUs and 8 GB.
+#AXR_APP_MEMORY=4g
+#AXR_APP_CPUS=2
+
+# Only behind a proxy that re-signs TLS: its root certificate (a PEM file), given to the image's
+# build as a secret and never stored in it.
+#AXR_BUILD_CA=/etc/axiomrivet/build-ca.crt
 
 # Data, backups and how many daily backups are kept.
 AXR_DATA=/var/lib/axiomrivet
