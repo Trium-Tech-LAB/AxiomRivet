@@ -549,6 +549,10 @@ export const fr: Messages = {
       delay: "Délai compté depuis le {from}",
     },
     noDue: "Pas d'échéance",
+    delayNoReturn: "Délai après le retour : le retour n'a pas de date",
+    sheetTextOnly: "Reprise de la fiche, non lue comme une date",
+    exportNotRecorded: "Non enregistré",
+    exportRecorded: "{who}, {date} : {source}",
     late: "En retard",
     sheetSaid: "La fiche indique : {text}",
     workPackage: "Lot de la remarque",
@@ -705,6 +709,7 @@ export const fr: Messages = {
       dueOn: "Échéance",
       dueSource: "Source de l'échéance",
       followUp: "Statut de suivi",
+      followUpRecorded: "Statut enregistré par, le, source",
     },
     status: {
       validated: "Validée",

@@ -494,3 +494,16 @@ edition's (an edition changing kind is not modelled).
   which date formats they use, or how long the follow-up takes a person. Nothing is measured.
 - Whether the default delay matches the contracts' terms: each project sets it.
 
+### Expert adversarial review, handled
+
+The trust boundary held: no follow-up row without a signed-in person, no read by a design office,
+no verdict word. Must-fix: a delay was counted from the import date when the return had none and
+labelled as from the return (now no due date, with the reason shown); the export stated "open"
+for a remark nobody recorded (now "not recorded", with who recorded a status, when and from what).
+Should-fix: a formula's date read as a date; the sheet's text shown whenever it differs from the
+date read (a month-first sheet is visible); an assignee must also read the remark's document; a
+work package code matched twice stops there; a text due date exports with its source; an answered
+remark is no longer late; the policies use the set predicates; service-role refusals tested for
+every act. Left open: an assignment that a later change of package or scope makes stale is not
+flagged.
+

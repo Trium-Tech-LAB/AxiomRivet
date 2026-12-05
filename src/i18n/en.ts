@@ -543,6 +543,10 @@ export const en = {
       delay: "Delay counted from {from}",
     },
     noDue: "No due date",
+    delayNoReturn: "Delay after the return: the return has no date",
+    sheetTextOnly: "From the review sheet, not read as a date",
+    exportNotRecorded: "Not recorded",
+    exportRecorded: "{who}, {date}: {source}",
     late: "Late",
     sheetSaid: "The sheet says: {text}",
     workPackage: "Work package of the remark",
@@ -699,6 +703,7 @@ export const en = {
       dueOn: "Due date",
       dueSource: "Due date source",
       followUp: "Follow-up status",
+      followUpRecorded: "Status recorded by, on, from",
     },
     status: {
       validated: "Validated",

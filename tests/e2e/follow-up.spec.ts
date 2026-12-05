@@ -133,8 +133,9 @@ for (const [locale, c] of [
     await expect(rule.getByTestId("due-rule")).toHaveText(
       t("followUp.rule.current.delay", { days: 10 }),
     );
-    await expect(first.getByTestId("follow-due")).toContainText(
-      t("followUp.dueSource.delay", { from: new Date().toISOString().slice(0, 10) }),
+    // An imported sheet is no return with a date: the delay gives no date, and says why.
+    await expect(first.getByTestId("follow-due")).toHaveText(
+      `${c.followUp.noDue} · ${c.followUp.delayNoReturn}`,
     );
     await expect(second.getByTestId("follow-due")).toContainText(c.followUp.dueSource.manual);
 
@@ -187,10 +188,18 @@ for (const [locale, c] of [
     expect(one[at("workPackage")]).toBe("CVC");
     expect(one[at("assignee")]).toBe(owner.email);
     expect(one[at("followUp")]).toBe(c.followUp.status.closed);
+    expect(one[at("followUpRecorded")]).toBe(
+      t("followUp.exportRecorded", {
+        who: owner.email,
+        date: new Date().toISOString().slice(0, 10),
+        source: `${c.followUp.sources.review_code}, VSO`,
+      }),
+    );
     const two = rowOf(SECOND);
     expect(two[at("workPackage")]).toBe("DES");
     expect(two[at("dueOn")]).toBe("2026-04-30");
     expect(two[at("dueSource")]).toBe(c.followUp.dueSource.manual);
-    expect(two[at("followUp")]).toBe(c.followUp.status.open);
+    // No status recorded: the sheet says so rather than "open".
+    expect(two[at("followUp")]).toBe(c.followUp.exportNotRecorded);
   });
 }

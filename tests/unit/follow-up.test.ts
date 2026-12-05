@@ -39,8 +39,10 @@ describe("follow-up statuses", () => {
     expect(disagrees("closed", null)).toBe(false);
   });
 
-  it("is late once the due date passed, unless closed", () => {
+  it("is late once the due date passed while it waits on us (open or reopened)", () => {
     expect(isLate("2026-01-10", "open", "2026-01-11")).toBe(true);
+    expect(isLate("2026-01-10", "reopened", "2026-01-11")).toBe(true);
+    expect(isLate("2026-01-10", "answered", "2026-01-11")).toBe(false);
     expect(isLate("2026-01-11", "open", "2026-01-11")).toBe(false);
     expect(isLate("2026-01-10", "closed", "2026-01-11")).toBe(false);
     expect(isLate(null, "open", "2026-01-11")).toBe(false);

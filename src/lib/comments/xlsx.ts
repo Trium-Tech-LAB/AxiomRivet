@@ -54,6 +54,8 @@ function rawCellText(cell: Cell): string | null {
       .trim();
   if ("formula" in value || "sharedFormula" in value) {
     const result = (value as { result?: unknown }).result;
+    // A date computed by a formula (a due date "=B2+10") reads like a date cell.
+    if (result instanceof Date) return result.toISOString().slice(0, 10);
     if (result && typeof result === "object" && "error" in result) return null;
     return result === undefined || result === null ? "" : String(result).trim();
   }

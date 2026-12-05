@@ -4543,7 +4543,7 @@ isOneToOne: false
 { Args: { "p_evidence": (string)[],"p_from_entry_id": string,"p_to_entry_id": string }; Returns: string
                            },
 "remark_assignable":
-{ Args: { "p_project_id": string,"p_user_id": string,"p_work_package_id": string }; Returns: boolean
+{ Args: { "p_document_id": string,"p_project_id": string,"p_user_id": string,"p_work_package_id": string }; Returns: boolean
                            },
 "remark_follow_up":
 { Args: { "p_project_id": string }; Returns: {

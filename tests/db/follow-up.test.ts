@@ -66,6 +66,12 @@ describe("a follow-up status is a person's act (R37)", () => {
     expect(code(await status(service, p.comment.id, "closed", "note", { note: "x" }))).toBe(
       PERMISSION_DENIED,
     );
+    for (const call of [
+      service.rpc("assign_remark", { p_comment_id: p.comment.id, p_assignee_id: p.owner.userId }),
+      service.rpc("set_remark_due", { p_comment_id: p.comment.id, p_due_on: "2026-01-01" }),
+      service.rpc("set_remark_due_rule", { p_project_id: p.projectId, p_basis: "sheet" }),
+    ])
+      expect(code(await call)).toBe(PERMISSION_DENIED);
     expect(code(await p.owner.db.from("remark_status").insert(row))).toBe(PERMISSION_DENIED);
     expect(
       code(
@@ -210,6 +216,33 @@ describe("due dates and their source (R37, decision D5)", () => {
     // Back to the project's default.
     ok(await p.owner.db.rpc("set_remark_due", { p_comment_id: id }));
     expect((await follow(p.owner.db, id))?.due_source).toBe("delay");
+    // A return without a date: the delay gives no due date and says so (no date is made up).
+    const plain = ok(
+      await p.owner.db.rpc("import_comments", {
+        p_project_id: p.projectId,
+        p_type: "review_sheet",
+        p_file_name: "visa-undated.xlsx",
+        p_sha256: digest(),
+        p_storage_path: `${p.projectId}/${digest()}`,
+        p_source_entry_count: 1,
+        p_skipped_entries: [],
+        p_comments: [
+          {
+            ordinal: 0,
+            anchor: { kind: "cell", sheet: "Visa", cell: "C2" },
+            original_text: "Remarque sans date de retour.",
+          },
+        ],
+      }),
+    );
+    const undated = ok(
+      await p.owner.db.from("comment").select("id").eq("document_id", plain).single(),
+    ).id;
+    expect(await follow(p.owner.db, undated)).toMatchObject({
+      due_on: null,
+      due_source: "delay",
+      due_from: null,
+    });
     ok(await rule(p.owner.db, "sheet"));
     expect(await follow(p.owner.db, id)).toMatchObject({ due_on: null, due_source: null });
   });

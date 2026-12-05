@@ -27,6 +27,7 @@ const COLUMNS = [
   { key: "dueOn", width: 12 },
   { key: "dueSource", width: 24 },
   { key: "followUp", width: 16 },
+  { key: "followUpRecorded", width: 40 },
 ] as const;
 
 const anchorLabel = (locale: Locale, anchor: Anchor) =>
@@ -148,21 +149,48 @@ function followColumns(
 ) {
   if (!row) return {};
   const source = row.due_source as "manual" | "sheet" | "delay" | null;
+  const recorded = row.status_at !== null;
+  const statusSource = row.status_source as
+    | "review_code"
+    | "written_acceptance"
+    | "meeting_minutes"
+    | "note"
+    | null;
   return {
     workPackage: row.work_package_id
       ? (codeOf.get(row.work_package_id) ?? "")
       : (row.mapped_work_package ?? ""),
     assignee: row.assignee_id ? (emailOf.get(row.assignee_id) ?? "") : "",
-    dueOn: row.due_on ?? row.mapped_due_text ?? "",
-    dueSource: source
-      ? translate(locale, `followUp.dueSource.${source}`, {
-          from: row.due_from ?? "",
-        })
-      : "",
-    followUp: translate(
-      locale,
-      `followUp.status.${row.status as "open" | "answered" | "closed" | "reopened"}`,
-    ),
+    dueOn: row.due_on ?? (source === null ? (row.mapped_due_text ?? "") : ""),
+    dueSource:
+      source === "delay" && !row.due_from
+        ? translate(locale, "followUp.delayNoReturn")
+        : source
+          ? translate(locale, `followUp.dueSource.${source}`, { from: row.due_from ?? "" })
+          : row.mapped_due_text
+            ? translate(locale, "followUp.sheetTextOnly")
+            : "",
+    // Only a status a person recorded is stated; none recorded says so.
+    followUp: recorded
+      ? translate(
+          locale,
+          `followUp.status.${row.status as "open" | "answered" | "closed" | "reopened"}`,
+        )
+      : translate(locale, "followUp.exportNotRecorded"),
+    followUpRecorded:
+      recorded && statusSource
+        ? translate(locale, "followUp.exportRecorded", {
+            who: row.status_by ? (emailOf.get(row.status_by) ?? "") : "",
+            date: (row.status_at ?? "").slice(0, 10),
+            source: [
+              translate(locale, `followUp.sources.${statusSource}`),
+              row.status_review_code ?? "",
+              row.status_note ?? "",
+            ]
+              .filter(Boolean)
+              .join(", "),
+          })
+        : "",
   };
 }
 

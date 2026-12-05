@@ -366,11 +366,14 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
             {remark.dueSource && (
               <span className="text-muted-foreground">
                 {" · "}
-                {t(`followUp.dueSource.${remark.dueSource}`, { from: remark.dueFrom ?? "" })}
+                {remark.dueSource === "delay" && !remark.dueFrom
+                  ? t("followUp.delayNoReturn")
+                  : t(`followUp.dueSource.${remark.dueSource}`, { from: remark.dueFrom ?? "" })}
               </span>
             )}
           </p>
-          {remark.dueSource !== "sheet" && remark.mappedDueText && (
+          {/* What the sheet wrote, whenever it is not the date shown as written (31/01 or 01/31). */}
+          {remark.mappedDueText && remark.mappedDueText !== remark.dueOn && (
             <span className="text-xs text-muted-foreground">
               {t("followUp.sheetSaid", { text: remark.mappedDueText })}
             </span>

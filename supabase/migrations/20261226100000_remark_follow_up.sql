@@ -93,15 +93,17 @@ $function$;
 create function public.work_package_named(p_project_id uuid, p_text text)
 returns uuid
 language sql stable security invoker set search_path = '' as $$
-  select coalesce(
-    (select case when count(*) = 1 then min(w.id::text)::uuid end
-     from public.work_package w
-     where w.project_id = p_project_id
-       and lower(btrim(w.code)) = lower(btrim(p_text))),
-    (select case when count(*) = 1 then min(w.id::text)::uuid end
-     from public.work_package w
-     where w.project_id = p_project_id
-       and lower(btrim(w.name)) = lower(btrim(p_text))))
+  with codes as (
+    select count(*) as n, min(w.id::text)::uuid as id from public.work_package w
+    where w.project_id = p_project_id and lower(btrim(w.code)) = lower(btrim(p_text))
+  ),
+  names as (
+    select count(*) as n, min(w.id::text)::uuid as id from public.work_package w
+    where w.project_id = p_project_id and lower(btrim(w.name)) = lower(btrim(p_text))
+  )
+  -- Codes first: several codes that differ only by case name none, the names are not tried.
+  select case when codes.n = 1 then codes.id when codes.n = 0 and names.n = 1 then names.id end
+  from codes, names
   where nullif(btrim(p_text), '') is not null;
 $$;
 revoke execute on function public.work_package_named from public, anon;
@@ -224,15 +226,19 @@ $$;
 -- Read by the project's internal accounts that read the remark (its RLS applies to the subquery);
 -- an external design office reads none of it.
 create policy remark_due_rule_select on public.remark_due_rule for select to authenticated
-  using (public.access_level(project_id) in ('full', 'limited'));
+  using (project_id in (select public.full_projects())
+    or project_id in (select public.limited_projects()));
 create policy remark_due_select on public.remark_due for select to authenticated
-  using (public.access_level(project_id) in ('full', 'limited')
+  using ((project_id in (select public.full_projects())
+      or project_id in (select public.limited_projects()))
     and exists (select 1 from public.comment c where c.id = comment_id));
 create policy remark_assignment_select on public.remark_assignment for select to authenticated
-  using (public.access_level(project_id) in ('full', 'limited')
+  using ((project_id in (select public.full_projects())
+      or project_id in (select public.limited_projects()))
     and exists (select 1 from public.comment c where c.id = comment_id));
 create policy remark_status_select on public.remark_status for select to authenticated
-  using (public.access_level(project_id) in ('full', 'limited')
+  using ((project_id in (select public.full_projects())
+      or project_id in (select public.limited_projects()))
     and exists (select 1 from public.comment c where c.id = comment_id));
 
 -- 3. Who records ------------------------------------------------------------------------------
@@ -272,11 +278,12 @@ $$;
 revoke execute on function public.require_remark_follower from public, anon, authenticated;
 
 /**
- * Whether a person may follow a remark of a work package: the project's owner, or an internal
- * account not revoked that reads every package or that package (a remark without one: any).
+ * Whether a person may follow a remark: the project's owner, or an internal account not revoked
+ * that reads every package, or the remark's package (a remark without one: any) and its document.
  */
-create function public.remark_assignable(p_project_id uuid, p_user_id uuid, p_work_package_id uuid)
-returns boolean
+create function public.remark_assignable(
+  p_project_id uuid, p_user_id uuid, p_work_package_id uuid, p_document_id uuid
+) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
       select 1 from public.project p where p.id = p_project_id and p.owner_id = p_user_id)
@@ -284,10 +291,20 @@ language sql stable security definer set search_path = '' as $$
       select 1 from public.party_member m join public.party y on y.id = m.party_id
       where m.project_id = p_project_id and m.user_id = p_user_id and m.revoked_at is null
         and y.kind = 'internal'
-        and (m.scope_all or p_work_package_id is null or exists (
-          select 1 from public.member_work_package w
-          where w.project_id = p_project_id and w.user_id = p_user_id
-            and w.work_package_id = p_work_package_id)));
+        and (m.scope_all or (
+          (p_work_package_id is null or exists (
+            select 1 from public.member_work_package w
+            where w.project_id = p_project_id and w.user_id = p_user_id
+              and w.work_package_id = p_work_package_id))
+          -- As can_read_document for a limited account: a document of no package, or of one of
+          -- its packages.
+          and (not exists (
+              select 1 from public.document_work_package l where l.document_id = p_document_id)
+            or exists (
+              select 1 from public.document_work_package l
+              join public.member_work_package w on w.work_package_id = l.work_package_id
+                and w.project_id = p_project_id and w.user_id = p_user_id
+              where l.document_id = p_document_id)))));
 $$;
 revoke execute on function public.remark_assignable from public, anon, authenticated;
 
@@ -304,8 +321,10 @@ declare
 begin
   perform public.require_aal2();
   v_project := public.require_remark_follower(p_comment_id);
-  if p_assignee_id is not null and not public.remark_assignable(v_project, p_assignee_id,
-      (select c.work_package_id from public.comment c where c.id = p_comment_id)) then
+  if p_assignee_id is not null and not (
+    select public.remark_assignable(v_project, p_assignee_id, c.work_package_id, c.document_id)
+    from public.comment c where c.id = p_comment_id
+  ) then
     raise exception 'a remark is assigned to an internal account that reads it'
       using errcode = 'check_violation';
   end if;
@@ -440,7 +459,7 @@ grant execute on function public.assign_remark, public.set_remark_due,
  * The follow-up of each remark of a project the caller reads (RLS applies): work package, latest
  * assignee, due date with its source, latest status with its source. Due date: the remark's own,
  * else the project's default: the date mapped from the sheet, or the delay counted from the
- * return date (the date its import recorded when the return has none).
+ * return date a person entered; a return without a date gives no due date (its source says so).
  */
 create function public.remark_follow_up(p_project_id uuid)
 returns table (
@@ -456,9 +475,8 @@ language sql stable security invoker set search_path = '' as $$
   ),
   remarks as (
     select c.id, c.work_package_id, c.mapped_work_package, c.mapped_due_text, c.mapped_due_on,
-      coalesce(rr.returned_on, (d.imported_at at time zone 'utc')::date) as returned_on
+      rr.returned_on
     from public.comment c
-    join public.document d on d.id = c.document_id
     left join public.review_return rr on rr.document_id = c.document_id
     where c.project_id = p_project_id
       and public.access_level(p_project_id) in ('full', 'limited')

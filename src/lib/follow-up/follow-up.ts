@@ -38,9 +38,12 @@ export function nextFollowStatuses(current: FollowStatus, recorded: boolean): Fo
 export const disagrees = (status: FollowStatus, thread: ThreadSignal | null) =>
   status === "closed" && thread === "raised_again";
 
-/** A due date passed while the remark is not closed. Dates are compared as written (UTC). */
+/**
+ * A due date passed while the remark waits on us (open or reopened): an answered remark waits on
+ * the reviewer. Dates are compared as written, today in UTC.
+ */
 export const isLate = (dueOn: string | null, status: FollowStatus, today: string) =>
-  dueOn !== null && status !== "closed" && dueOn < today;
+  dueOn !== null && (status === "open" || status === "reopened") && dueOn < today;
 
 const outcome = (error: { code?: string } | null) =>
   !error
