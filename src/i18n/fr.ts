@@ -57,6 +57,32 @@ export const fr: Messages = {
     signIn: "Se connecter",
     signUp: "Créer un compte",
     signOut: "Se déconnecter",
+    forgot: "Mot de passe oublié ?",
+    join: {
+      title: "Rejoindre un projet",
+      intro:
+        "Vous êtes invité à un projet. Si cette adresse a déjà un compte, saisissez son mot de passe ; sinon, choisissez-en un. Vous passez ensuite le second facteur, comme pour tout compte.",
+      password: "Mot de passe",
+      open: "Continuer",
+      secondFactor: "Continuer avec le second facteur",
+      signedInAs: "Connecté en tant que {email}.",
+      accept: "Accepter l'invitation",
+    },
+    reset: {
+      title: "Réinitialiser votre mot de passe",
+      intro:
+        "Saisissez l'adresse e-mail de votre compte. Si un compte a cette adresse, un lien pour choisir un nouveau mot de passe lui est envoyé.",
+      send: "Envoyer le lien",
+      sent: "Si un compte a cette adresse, un e-mail avec un lien lui a été envoyé. Le lien est valable une heure.",
+      off: "Ce serveur n'envoie pas d'e-mail : demandez un nouveau mot de passe à son exploitant.",
+      newTitle: "Choisir un nouveau mot de passe",
+      newIntro:
+        "Si votre compte a un second facteur, saisissez le code affiché par votre application d'authentification : le mot de passe ne change qu'une fois le code vérifié.",
+      password: "Nouveau mot de passe",
+      code: "Code à six chiffres, si votre compte a un second facteur",
+      save: "Enregistrer le mot de passe",
+      back: "Retour à la connexion",
+    },
     invitation: {
       title: "Ouvrir votre compte",
       intro:
@@ -70,6 +96,12 @@ export const fr: Messages = {
         "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",
       invalidCredentials: "E-mail ou mot de passe incorrect.",
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
+      passwordWrong: "Ce mot de passe ne correspond pas au compte de cette adresse.",
+      joinInvalid:
+        "Cette invitation n'est pas valable : elle a été utilisée, retirée ou a expiré, ou elle a été envoyée à une autre adresse que celle du compte connecté ici. Demandez-en une nouvelle.",
+      alreadyMember: "Ce compte appartient déjà à ce projet.",
+      linkInvalid: "Ce lien n'est plus valable. Demandez-en un nouveau.",
+      codeRequired: "Ce compte a un second facteur : saisissez son code à six chiffres.",
     },
   },
   secondFactor: {
@@ -1895,7 +1927,10 @@ export const fr: Messages = {
     packages: "Lots",
     allPackages: "Tous les lots",
     noPackage: "Aucun lot",
-    add: "Ajouter le compte",
+    add: "Inviter",
+    role: "Rôle",
+    noRole: "Aucun rôle",
+    mailLanguage: "Langue du message",
     save: "Enregistrer",
     review: "Voir ce qu'il lira",
     changePackages: "Lots",
@@ -1915,16 +1950,25 @@ export const fr: Messages = {
     link: {
       title: "Lien d'invitation",
       intro:
-        "Transmettez ce lien à la personne par un canal sûr : il ouvre le compte une fois. Aucun e-mail n'est envoyé.",
+        "Ce serveur n'envoie pas d'e-mail : transmettez ce lien à la personne par un canal sûr. Il sert une fois, expire dans sept jours et ne donne accès qu'une fois accepté.",
+      failed:
+        "L'e-mail n'a pas pu être envoyé : transmettez plutôt ce lien à la personne par un canal sûr.",
       copy: "Copier",
       copied: "Copié",
-      existing: "Ce compte existe déjà : il se connecte comme d'habitude.",
+      sent: "Invitation envoyée à {email}. Elle ne donne accès qu'une fois acceptée et expire dans sept jours.",
+    },
+    pending: {
+      title: "Invités, pas encore acceptés",
+      expires: "Expire le {date}",
+      expired: "Expirée",
+      withdraw: "Retirer",
     },
     errors: {
       forbidden: "Seul un administrateur du projet qui accède à tous les lots peut le faire.",
       partyRule:
         "Refusé : un compte appartient à un seul intervenant du projet, et un compte externe à une liste de lots.",
       staleList: "Ce que ce compte lirait a changé : revoyez la liste.",
+      tooMany: "Trop d'invitations dans la dernière heure : réessayez plus tard.",
       notPending: "Ce compte est déjà ouvert : il se connecte comme d'habitude.",
       operatorOnly:
         "Seul l'exploitant du serveur peut donner un nouveau lien à ce compte : il a un rôle, possède un projet, a un droit sur le déploiement, appartient à un autre projet ou n'a pas été invité depuis cet écran.",
@@ -2022,6 +2066,79 @@ export const fr: Messages = {
       invalid: "Refusé : vérifiez le motif.",
     },
   },
+  smoke: {
+    open: "Zones de désenfumage",
+    title: "Zones de désenfumage : ventilateurs et dispositifs actionnés de sécurité",
+    intro:
+      "Chaque zone de désenfumage d'une note de désenfumage, avec les ventilateurs et les dispositifs actionnés de sécurité que la note lui donne, telle qu'une personne l'a saisie depuis un passage de la note, confrontée aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans des zones. Chaque élément manquant ou en trop est listé avec sa source, pour qu'une personne tranche ; l'outil ne tranche rien. Seuls les zones et éléments saisis sont recherchés, et un élément en trop n'est recherché que sous un préfixe de repère qu'utilisent les éléments saisis.",
+    indicative: "Non validé, résultat indicatif",
+    earlierZones:
+      "{count} zones ont été saisies sur un indice antérieur d'une note et ne sont pas rapprochées : saisissez-les à nouveau sur l'indice en cours.",
+    external: "Les zones de désenfumage ne sont lues que par les comptes de l'entreprise.",
+    noNote:
+      "Aucune note de désenfumage : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot de désenfumage.",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun élément n'est recherché.",
+    drawingsOff:
+      "Plans des zones : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; ce rapprochement s'appuie donc sur les bordereaux et DPGF seulement : aucun élément n'est dit manquant sur les plans ou en trop. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans des zones : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot de désenfumage ; aucun élément n'est donc dit manquant sur ces plans ou en trop.",
+    drawingsOn: "Activer les plans des zones pour cette vue",
+    drawingsBack: "Désactiver les plans des zones",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    zones: {
+      title: "Zones des notes",
+      none: "Aucune zone saisie.",
+      fans: "Ventilateurs",
+      devices: "Dispositifs actionnés de sécurité",
+      withdraw: "Retirer la zone {zone}",
+    },
+    form: {
+      title: "Saisir une zone",
+      intro:
+        "Saisissez chaque zone telle que la note la donne ; saisir à nouveau une zone du même nom la remplace. Les repères sont séparés par des virgules.",
+      note: "Note",
+      zone: "Zone",
+      fans: "Ventilateurs (repères)",
+      devices: "Dispositifs actionnés de sécurité (repères)",
+      fragment: "Passage de la note",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer la zone",
+    },
+    kinds: { fan: "Ventilateur", device: "Dispositif actionné de sécurité" },
+    counts: {
+      title: "Décompte",
+      items:
+        "{zones} zones, {items} éléments, dont {notSought} non lus par le motif de repère (listés)",
+      schedules:
+        "Bordereaux et DPGF : {sought} éléments recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawings:
+        "Plans des zones : {sought} éléments recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans de zone lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      schedulesMissing: "Absents des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, dans aucune zone",
+      drawingsMissing: "Absents des plans des zones",
+      drawingsExtra: "Sur les plans des zones, dans aucune zone",
+      notSought: "Non lus par le motif de repère",
+      notRead: "Plans de zone non lus",
+      unreadable: "Pages de plans de zone non lues",
+      empty: "Rien de listé.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage de la note, ou le document n'est pas une note de désenfumage.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
+      invalid:
+        "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
+    },
+  },
   equipment: {
     open: "Liste des équipements",
     title: "Liste des équipements",
@@ -2116,8 +2233,6 @@ export const fr: Messages = {
     notProves: "Ce que cela ne montre pas",
     notProvesText:
       "Que la méthode, les hypothèses ou les logiciels du bureau d'études sont justes. Seules les règles qu'une étape du plan nomme sont appliquées : pertes de charge, bilans thermiques, dimensionnement ou acoustique au-delà demandent de nouvelles règles, chacune validée par un praticien. Un élément qu'aucune règle ne couvre est revu par une personne, jamais par le moteur.",
-    fireSafety:
-      "Éléments de sécurité incendie : écarts possibles seulement, jamais un avis de sécurité.",
     indicative: "Non validée, résultat indicatif",
     none: "Aucune note de calcul pour l'instant. Importez-en une comme document d'exécution d'une entrée du registre de type note de calcul (page du projet).",
     producer: "Produite par {name}",
@@ -2184,6 +2299,16 @@ export const fr: Messages = {
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
       callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+    },
+  },
+  mail: {
+    invitation: {
+      subject: "Invitation à un projet sur AxiomRivet",
+      body: "Bonjour,\n\n{inviter} vous invite à rejoindre un projet sur AxiomRivet.\n\nOuvrez ce lien pour accepter l'invitation :\n{link}\n\nLe lien sert une fois et expire le {expires}. Si vous n'attendiez pas cette invitation, ignorez cet e-mail.\n",
+    },
+    reset: {
+      subject: "Réinitialiser votre mot de passe AxiomRivet",
+      body: "Bonjour,\n\nQuelqu'un a demandé à réinitialiser le mot de passe du compte AxiomRivet de cette adresse. Ouvrez ce lien pour en choisir un nouveau :\n{link}\n\nLe lien sert une fois et est valable une heure. Si vous ne l'avez pas demandé, ignorez cet e-mail : votre mot de passe ne change pas.\n",
     },
   },
 };

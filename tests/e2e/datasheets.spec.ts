@@ -151,6 +151,12 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, credentials);
     await page.goto(`/projects/${projectId}/datasheets`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    // R27: the one-line fire safety statement, the full statement one action away.
+    const statement = page.getByTestId("fire-safety");
+    await expect(statement).toContainText(t("checks.fireSafetyLine"));
+    await expect(statement.getByText(t("validation.fireSafety"))).toBeHidden();
+    await statement.getByText(t("checks.fireSafetyMore")).click();
+    await expect(statement.getByText(t("validation.fireSafety"))).toBeVisible();
     await page.getByRole("button", { name: t("datasheets.run") }).click();
     const comparison = page.getByTestId("datasheet-comparison");
     await expect(comparison.getByTestId("datasheet-indicative")).toContainText(

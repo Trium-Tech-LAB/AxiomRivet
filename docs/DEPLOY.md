@@ -90,7 +90,7 @@ Files on the server:
 | `/opt/axiomrivet/app` | the checkout of this repository | root: root runs `deploy/` and hands `compose.yml`, the Caddyfiles, the security profiles and the migrations to Docker and Postgres; `install.sh` keeps it root's |
 | `/etc/axiomrivet/axiomrivet.conf` | ports, site name, data paths, limits; no secret | root, 644 |
 | `/etc/axiomrivet/stack.env` | Postgres password, JWT secret, the two API keys | root, 600 |
-| `/etc/axiomrivet/app.env` | service key, publishable key, Qdrant key, LLM key | root, 600 |
+| `/etc/axiomrivet/app.env` | service key, publishable key, Qdrant key, LLM key, SMTP URL | root, 600 |
 | `/etc/apparmor.d/axiomrivet-app` | the application container's AppArmor profile, where AppArmor is on | root, 644 |
 | `/var/lib/axiomrivet` | database, Storage files, Qdrant, Caddy's certificates | `axiomrivet` and the containers |
 | `/var/backups/axiomrivet` | daily backups | root, 700 |
@@ -229,13 +229,11 @@ have an SSH account; for a team, the [domain option](#the-domain-option) is usua
 
 ### Accounts and directory federation
 
-Sign-up is disabled (`GOTRUE_DISABLE_SIGNUP=true`): an administrator creates each account with
-`sudo axr user-add EMAIL`, which prints a generated password once, to hand over through another
-channel. No e-mail server is configured, so no e-mail is sent; an operator who wants invitation
-and password-reset e-mails sets the `GOTRUE_SMTP_*` variables of Supabase Auth in
-`deploy/compose.yml`, and must then give Auth a route out: Auth sits on the internal network,
-which reaches no mail server. Add `default` to the `networks` of the `auth` service (it then
-reaches anything the server reaches), or run a relay inside the internal network.
+Sign-up is disabled (`GOTRUE_DISABLE_SIGNUP=true`): an administrator creates the first account
+with `sudo axr user-add EMAIL`, which prints a generated password once, to hand over through
+another channel. Every later account comes from an invitation (below). Supabase Auth itself sends
+no e-mail: invitations and password resets are sent by the application, see
+[Invitation and password-reset e-mails](#invitation-and-password-reset-e-mails).
 
 Directory federation is an option of Supabase Auth, **untested in this deployment**: OpenID
 Connect providers (for example Azure AD / Entra ID, through `GOTRUE_EXTERNAL_AZURE_*`, or Keycloak)
@@ -255,16 +253,22 @@ creates projects: on a fresh deployment, the first account an operator creates w
 `sudo axr user-add` is internal and creates the first project. A deployment right (validator,
 deployment administrator) is refused to an external account.
 
-A project administrator adds an account to a party from that screen. A new e-mail gets an account
-and an **invitation link** to copy and hand over through a channel the administrator trusts (no
-e-mail is sent, see above); the link opens the account once, the person chooses a password and
-then enrols the second factor. The link lasts an hour (`GOTRUE_MAILER_OTP_EXP` in `deploy/compose.yml`); the same
-screen issues a new one for an account of the project that has not finished opening, unless
-another project also holds it. An account that has not opened its invitation joins no second
-project. Sign-up stays disabled in this deployment; the local development configuration
-(`supabase/config.jsonc`) keeps it on because the test helpers sign accounts up. **Adding an account
-to a design office cannot be undone in the application**: the account stays external on the whole
-deployment (no project, no role, no deployment right), so check the e-mail before confirming.
+A project administrator invites an address to a party from that screen, with its work packages
+and, for our own accounts, at most one role (R31). **The invitation grants nothing until it is
+accepted**: the person opens the link, chooses a password (an address that already has an account
+signs in with its own), passes the second factor, then accepts, and only then joins the party
+with its packages and role. The link is random (32 bytes), used once, and expires after
+**seven days**; the database keeps only its SHA-256. A new invitation of the same address to the
+project withdraws the earlier one, and an administrator withdraws a pending one from the same
+screen. The screen's answer is the same whether the address already has an account or not. With
+e-mail on, only the invited mailbox receives the link; with e-mail off, or if sending fails, the
+administrator gets the link to copy and hands it over through a channel they trust. Accounts
+invited before R31 by a copied Supabase link, which have not finished opening, can still get a
+new link from the screen. **Adding an account to a design office cannot be undone in the
+application**: the account stays external on the whole deployment (no project, no role, no
+deployment right), so check the e-mail before confirming. Sign-up stays disabled in this
+deployment; the local development configuration (`supabase/config.jsonc`) keeps it on because the
+test helpers sign accounts up.
 
 Before an external account gets access, and before a piece is linked to a work package an external
 account holds, the screen lists what the party will read, by kind, and waits for a confirmation. A
@@ -308,6 +312,43 @@ reads nothing.
 Revoking an account or removing a work package from its list takes effect at its next request.
 A **download link already issued stays valid for up to one hour** after that (signed Storage
 links last an hour): someone who copied it can still fetch that one file until it expires.
+
+### Invitation and password-reset e-mails
+
+**Operator choice; default: off.** The application sends two e-mails through the operator's own
+SMTP server, never through a third-party service: the invitation (R31) and the password reset. It
+sends them only when all three of these are set:
+
+| Variable | Where | Example |
+|---|---|---|
+| `AXR_SMTP_URL` | `/etc/axiomrivet/app.env` (it holds the SMTP password) | `smtps://user:password@smtp.example.org:465` |
+| `AXR_MAIL_FROM` | `/etc/axiomrivet/app.env` (a bare address: the file takes no spaces) | `noreply@example.org` |
+| `AXR_PUBLIC_URL` | `/etc/axiomrivet/axiomrivet.conf`, already set for the proxy | `https://axiomrivet.example.org` |
+
+`AXR_SMTP_URL` is a nodemailer connection URL: `smtps://` for implicit TLS (port 465),
+`smtp://` with STARTTLS on port 587; characters such as `@` or `/` in the user or password are
+percent-encoded. Every link in an e-mail starts from `AXR_PUBLIC_URL`, never from the address a
+request came in on, so a forged `Host` header cannot redirect a link. The application container
+is on the `default` network, which reaches the server's own routes: the SMTP server must be
+reachable from the server, on its port. Then `sudo axr up`.
+
+- **What an e-mail holds.** Plain text in the language the administrator chose for the person
+  (invitation) or the language of the page that asked (reset): who invites, the link and its
+  expiry. No project name, no document, remark, passage or file name.
+- **Invitation.** As described in
+  [Parties, invitations and what a design office reads](#parties-invitations-and-what-a-design-office-reads).
+  If sending fails, the administrator is told and gets the link to copy instead.
+- **Password reset.** "Forgot your password?" on the sign-in page asks for an address. The
+  answer is the same whether an account has it or not, and the e-mail goes out after the answer,
+  so neither the answer nor its timing tells. Supabase Auth issues the link (one hour, used once);
+  one e-mail per address per minute at most. **A reset never replaces the second factor**: an
+  account with a second factor gives its code before the new password is saved.
+- **E-mail off.** Invitations give a link to copy; the reset page tells the person to ask the
+  server's operator, who sets a new password through the Auth admin API with the service key
+  (no `axr` command does it yet) and hands it over through another channel.
+- Known limits: the per-minute reset limit is held in the application's memory (one application
+  process, as deployed here); the link of a reset opens a first-level session in that browser
+  until the code is given, as signing in with the password alone does.
 
 ### Second factor
 

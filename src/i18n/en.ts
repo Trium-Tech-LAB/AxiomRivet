@@ -56,6 +56,32 @@ export const en = {
     signIn: "Sign in",
     signUp: "Create an account",
     signOut: "Sign out",
+    forgot: "Forgot your password?",
+    join: {
+      title: "Join a project",
+      intro:
+        "You are invited to a project. If this address already has an account, enter its password; otherwise choose one. You then pass the second factor, like every account.",
+      password: "Password",
+      open: "Continue",
+      secondFactor: "Continue with the second factor",
+      signedInAs: "Signed in as {email}.",
+      accept: "Accept the invitation",
+    },
+    reset: {
+      title: "Reset your password",
+      intro:
+        "Enter the e-mail address of your account. If an account has it, a link to choose a new password is sent to it.",
+      send: "Send the link",
+      sent: "If an account has this address, an e-mail with a link has been sent to it. The link lasts an hour.",
+      off: "This server sends no e-mail: ask its operator for a new password.",
+      newTitle: "Choose a new password",
+      newIntro:
+        "If your account has a second factor, enter the code your authenticator app shows: the password changes only once the code is verified.",
+      password: "New password",
+      code: "Six-digit code, if your account has a second factor",
+      save: "Set the password",
+      back: "Back to sign-in",
+    },
     invitation: {
       title: "Open your account",
       intro: "Choose a password. You will then add a second factor, like every account.",
@@ -68,6 +94,12 @@ export const en = {
         "This password was refused. Choose another one and submit again on this page.",
       invalidCredentials: "Wrong e-mail or password.",
       signUpFailed: "The account could not be created. It may already exist.",
+      passwordWrong: "This password does not match the account of this address.",
+      joinInvalid:
+        "This invitation is not valid: it was used, withdrawn or has expired, or it was sent to another address than the account signed in here. Ask for a new one.",
+      alreadyMember: "This account already belongs to this project.",
+      linkInvalid: "This link is no longer valid. Ask for a new one.",
+      codeRequired: "This account has a second factor: enter its six-digit code.",
     },
   },
   secondFactor: {
@@ -1864,7 +1896,10 @@ export const en = {
     packages: "Work packages",
     allPackages: "All work packages",
     noPackage: "No work package",
-    add: "Add the account",
+    add: "Invite",
+    role: "Role",
+    noRole: "No role",
+    mailLanguage: "Language of the message",
     save: "Save",
     review: "See what it will read",
     changePackages: "Work packages",
@@ -1884,10 +1919,18 @@ export const en = {
     link: {
       title: "Invitation link",
       intro:
-        "Give this link to the person through a channel you trust: it opens the account once. No e-mail is sent.",
+        "This server sends no e-mail: give this link to the person through a channel you trust. It can be used once, expires in seven days and gives access only once accepted.",
+      failed:
+        "The e-mail could not be sent: give this link to the person through a channel you trust instead.",
       copy: "Copy",
       copied: "Copied",
-      existing: "This account already exists: it signs in as usual.",
+      sent: "Invitation sent to {email}. It gives access only once accepted and expires in seven days.",
+    },
+    pending: {
+      title: "Invited, not accepted yet",
+      expires: "Expires {date}",
+      expired: "Expired",
+      withdraw: "Withdraw",
     },
     errors: {
       forbidden:
@@ -1895,6 +1938,7 @@ export const en = {
       partyRule:
         "Refused: an account belongs to one party of a project, and an external account to a list of work packages.",
       staleList: "What this account would read has changed: look at the list again.",
+      tooMany: "Too many invitations in the last hour: try again later.",
       notPending: "This account has finished opening: it signs in as usual.",
       operatorOnly:
         "Only the server's operator can give this account a new link: it holds a role, owns a project, has a deployment right, belongs to another project or was not invited from this screen.",
@@ -1992,6 +2036,79 @@ export const en = {
       invalid: "Refused: check the pattern.",
     },
   },
+  smoke: {
+    open: "Smoke zones",
+    title: "Smoke zones: fans and operated safety devices",
+    intro:
+      "Each smoke zone of a smoke control note, with the fans and operated safety devices the note gives it, as a person entered it from a passage of the note, set against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the zone drawings. Each missing or extra item is listed with its source for a person to resolve; the tool resolves nothing. Only the zones and items entered are looked for, and an extra item is looked for only under a tag prefix the entered items use.",
+    indicative: "Not validated, indicative result",
+    earlierZones:
+      "{count} zones were entered on an earlier index of a note and are not reconciled: enter them again on the current index.",
+    external: "Smoke zones are read by the contractor's own accounts only.",
+    noNote:
+      "No smoke control note: import one as an execution document of a register entry of kind calculation note in a smoke control work package.",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no item is looked for.",
+    drawingsOff:
+      "Zone drawings: off. The tag reading of drawings is not measured on real drawings, so this reconciliation relies on the schedules and the bills only: no item is said missing from the drawings or extra on them. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Zone drawings: switched on, not compared. The tag reading has read no tag on the drawings of a smoke control work package, so no item is said missing from them or extra on them.",
+    drawingsOn: "Switch the zone drawings on for this view",
+    drawingsBack: "Switch the zone drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    zones: {
+      title: "Zones of the notes",
+      none: "No zone entered yet.",
+      fans: "Fans",
+      devices: "Operated safety devices",
+      withdraw: "Withdraw zone {zone}",
+    },
+    form: {
+      title: "Enter a zone",
+      intro:
+        "Enter each zone as the note gives it; entering a zone of the same name again replaces it. Tags are separated by commas.",
+      note: "Note",
+      zone: "Zone",
+      fans: "Fans (tags)",
+      devices: "Operated safety devices (tags)",
+      fragment: "Passage of the note",
+      passage: "Cited text (exact)",
+      save: "Save the zone",
+    },
+    kinds: { fan: "Fan", device: "Operated safety device" },
+    counts: {
+      title: "Counts",
+      items:
+        "{zones} zones, {items} items, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} items looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Zone drawings: {sought} items looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} zone drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      schedulesMissing: "Missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, in no zone",
+      drawingsMissing: "Missing from the zone drawings",
+      drawingsExtra: "On the zone drawings, in no zone",
+      notSought: "Not read by the tag pattern",
+      notRead: "Zone drawings not read",
+      unreadable: "Pages of zone drawings not read",
+      empty: "Nothing listed.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the note, or the document is not a smoke control note.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the note's work packages, enters zones.",
+      invalid:
+        "Refused: each tag is written as a prefix and a number (such as VED-11), once, a zone names at least one item, and no tag is both a fan and a device.",
+    },
+  },
   equipment: {
     open: "Equipment list",
     title: "Equipment list",
@@ -2085,7 +2202,6 @@ export const en = {
     notProves: "What this does not show",
     notProvesText:
       "That the design office's method, assumptions or software are right. Only the rules a plan step names are applied: pressure drops, heat loads, sizing or acoustics beyond them need new rules, each validated by a practitioner. An item no rule covers is reviewed by a person, never by the engine.",
-    fireSafety: "Fire safety items: possible gaps only, never a safety opinion.",
     indicative: "Not validated, indicative result",
     none: "No calculation note yet. Import one as an execution document of a register entry of kind calculation note (project page).",
     producer: "Produced by {name}",
@@ -2149,6 +2265,16 @@ export const en = {
       invalid: "Refused.",
       noProvider: "No model provider is configured.",
       callCap: "The monthly call cap of the model is reached.",
+    },
+  },
+  mail: {
+    invitation: {
+      subject: "Invitation to a project on AxiomRivet",
+      body: "Hello,\n\n{inviter} invites you to join a project on AxiomRivet.\n\nOpen this link to accept the invitation:\n{link}\n\nThe link can be used once and expires on {expires}. If you did not expect this invitation, ignore this e-mail.\n",
+    },
+    reset: {
+      subject: "Reset your AxiomRivet password",
+      body: "Hello,\n\nSomeone asked to reset the password of the AxiomRivet account of this address. Open this link to choose a new one:\n{link}\n\nThe link can be used once and lasts an hour. If you did not ask for it, ignore this e-mail: your password does not change.\n",
     },
   },
 };

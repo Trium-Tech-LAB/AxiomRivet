@@ -1,5 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -85,9 +86,8 @@ function NotesPage() {
           <p className="text-muted-foreground">{t("notes.notProvesText")}</p>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t("notes.fireSafety")} {t("notes.noVerdict")}
-      </p>
+      <FireSafetyStatement />
+      <p className="text-sm text-muted-foreground">{t("notes.noVerdict")}</p>
       {data.notes.length === 0 && <p className="text-sm">{t("notes.none")}</p>}
       {data.notes.map((note) => (
         <NoteCard key={note.document_id} note={note} data={data} />

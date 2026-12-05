@@ -1,5 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,8 @@ function TagsPage() {
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("tags.title")}</h1>
+      {/* R27: the drawings of a smoke control package are read here too. */}
+      {data.workPackages.some((w) => w.trade === "smoke_control") && <FireSafetyStatement />}
       <p className="max-w-3xl text-sm text-muted-foreground">{t("tags.intro")}</p>
       <p data-testid="tags-indicative" className="text-sm font-medium">
         {t("tags.indicative")}

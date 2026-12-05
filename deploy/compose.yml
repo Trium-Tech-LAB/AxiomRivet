@@ -208,6 +208,8 @@ services:
       QDRANT_URL: http://127.0.0.1:6333
       SEARCH_MODEL_DIR: /opt/axiomrivet/models
       QDRANT_DIR: /nonexistent
+      # Links in e-mails start from it (R31); AXR_SMTP_URL and AXR_MAIL_FROM are in app.env.
+      AXR_PUBLIC_URL: ${AXR_PUBLIC_URL}
     ports:
       - 127.0.0.1:${AXR_APP_PORT:?}:3000
     healthcheck:

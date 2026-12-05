@@ -278,11 +278,13 @@ describe("the catalog (design test 2)", () => {
         'question_side_on', 'question_side_in_scope', 'ask_question', 'answer_question',
         'close_question', 'create_entry_link', 'withdraw_entry_link', 'clear_entry_flag',
         'decide_remark_impact', 'precedence_proposal', 'create_precedence_group',
-        'record_precedence',
+        'record_precedence', 'create_invitation', 'project_invitations', 'withdraw_invitation',
+        'accept_invitation',
         'can_read_note', 'require_note_checker', 'propose_note_item',
         'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
-        'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion'])
+        'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
+        'record_smoke_zone'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -337,6 +339,7 @@ describe("the catalog (design test 2)", () => {
       party: [
         "add_party_member",
         "assign_register_entry",
+        "create_invitation",
         "create_party",
         "link_exposure",
         "party_members",
@@ -344,9 +347,13 @@ describe("the catalog (design test 2)", () => {
         "rename_party",
         "restore_party_member",
         "revoke_party_member",
+        "project_invitations",
         "set_member_scope",
         "share_document",
+        "withdraw_invitation",
       ],
+      // R31: the signed-in account, at aal2, under the invited address, with the token.
+      invitation: ["accept_invitation"],
       // R12: the design office's account on its own entry, or our role and the entry's scope.
       office: [
         "decide_index_remark_link",
@@ -391,6 +398,8 @@ describe("the catalog (design test 2)", () => {
       // R21: an administrator or change manager with every package sets the pattern; a producer or
       // checker of ours records a reading of a drawing within its scope.
       tags: ["record_tag_reading", "set_tag_pattern"],
+      // R27: one of ours with a producer or checker role and the note's scope.
+      smoke: ["record_smoke_zone"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // Membership, ownership or the readable subject row.

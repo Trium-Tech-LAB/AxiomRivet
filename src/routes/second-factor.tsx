@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
 import {
   getCurrentUser,
+  invitationToken,
   type SecondFactorErrorCode,
   signOut,
   startEnrolment,
@@ -17,10 +18,18 @@ import {
 } from "@/lib/auth";
 
 export const Route = createFileRoute("/second-factor")({
-  beforeLoad: async () => {
+  // R31: from an invitation, back to it afterwards; only a token, never a free path.
+  validateSearch: (search: Record<string, unknown>): { invitation?: string } =>
+    invitationToken.safeParse(search.invitation).success
+      ? { invitation: search.invitation as string }
+      : {},
+  beforeLoad: async ({ search }) => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
-    if (user.aal2) throw redirect({ to: "/projects" });
+    if (user.aal2)
+      throw search.invitation
+        ? redirect({ to: "/join", search: { token: search.invitation } })
+        : redirect({ to: "/projects" });
     return { enrolled: user.enrolled };
   },
   loader: ({ context }) => ({ enrolled: context.enrolled }),
@@ -34,6 +43,7 @@ function SecondFactor() {
   const t = useT();
   const router = useRouter();
   const { enrolled } = Route.useLoaderData();
+  const { invitation } = Route.useSearch();
   const enrol = useServerFn(startEnrolment);
   const verify = useServerFn(verifySecondFactor);
   const doSignOut = useServerFn(signOut);
@@ -55,7 +65,10 @@ function SecondFactor() {
     const result = await verify({ data: { code, factorId: enrolment?.factorId } });
     setPending(false);
     setError(result.error);
-    if (!result.error) await router.navigate({ to: "/projects" });
+    if (!result.error)
+      await (invitation
+        ? router.navigate({ to: "/join", search: { token: invitation } })
+        : router.navigate({ to: "/projects" }));
   }
 
   return (

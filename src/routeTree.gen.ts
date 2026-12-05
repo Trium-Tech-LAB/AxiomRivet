@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SecondFactorRouteImport } from './routes/second-factor'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
@@ -42,6 +44,7 @@ import { Route as AppProjectsProjectIdRegisterRouteImport } from './routes/_app/
 import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_app/projects.$projectId_.requirements'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
+import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,9 +61,19 @@ const InviteRoute = InviteRouteImport.update({
   path: '/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetRoute = ResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SecondFactorRoute = SecondFactorRouteImport.update({
@@ -229,6 +242,12 @@ const AppProjectsProjectIdSearchRoute =
     path: '/projects/$projectId/search',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSmokeRoute =
+  AppProjectsProjectIdSmokeRouteImport.update({
+    id: '/projects/$projectId_/smoke',
+    path: '/projects/$projectId/smoke',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdTagsRoute =
   AppProjectsProjectIdTagsRouteImport.update({
     id: '/projects/$projectId_/tags',
@@ -239,7 +258,9 @@ const AppProjectsProjectIdTagsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
@@ -269,12 +290,15 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
+  '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
@@ -304,6 +328,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
+  '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
 }
 export interface FileRoutesById {
@@ -311,7 +336,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/settings/accounts': typeof AppSettingsAccountsRoute
@@ -341,6 +368,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
+  '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
 }
 export interface FileRouteTypes {
@@ -348,7 +376,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/invite'
+    | '/join'
     | '/login'
+    | '/reset'
     | '/second-factor'
     | '/projects/$projectId'
     | '/settings/accounts'
@@ -378,12 +408,15 @@ export interface FileRouteTypes {
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
+    | '/projects/$projectId/smoke'
     | '/projects/$projectId/tags'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/invite'
+    | '/join'
     | '/login'
+    | '/reset'
     | '/second-factor'
     | '/projects/$projectId'
     | '/settings/accounts'
@@ -413,13 +446,16 @@ export interface FileRouteTypes {
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
+    | '/projects/$projectId/smoke'
     | '/projects/$projectId/tags'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/invite'
+    | '/join'
     | '/login'
+    | '/reset'
     | '/second-factor'
     | '/_app/projects/$projectId'
     | '/_app/settings/accounts'
@@ -449,6 +485,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/requirements'
     | '/_app/projects/$projectId_/review'
     | '/_app/projects/$projectId_/search'
+    | '/_app/projects/$projectId_/smoke'
     | '/_app/projects/$projectId_/tags'
   fileRoutesById: FileRoutesById
 }
@@ -456,7 +493,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   InviteRoute: typeof InviteRoute
+  JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
+  ResetRoute: typeof ResetRoute
   SecondFactorRoute: typeof SecondFactorRoute
 }
 
@@ -483,11 +522,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset': {
+      id: '/reset'
+      path: '/reset'
+      fullPath: '/reset'
+      preLoaderRoute: typeof ResetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/second-factor': {
@@ -693,6 +746,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSearchRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/smoke': {
+      id: '/_app/projects/$projectId_/smoke'
+      path: '/projects/$projectId/smoke'
+      fullPath: '/projects/$projectId/smoke'
+      preLoaderRoute: typeof AppProjectsProjectIdSmokeRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/tags': {
       id: '/_app/projects/$projectId_/tags'
       path: '/projects/$projectId/tags'
@@ -732,6 +792,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdRequirementsRoute: typeof AppProjectsProjectIdRequirementsRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
+  AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
 }
 
@@ -764,6 +825,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRequirementsRoute: AppProjectsProjectIdRequirementsRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
+  AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
 }
 
@@ -773,7 +835,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   InviteRoute: InviteRoute,
+  JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
+  ResetRoute: ResetRoute,
   SecondFactorRoute: SecondFactorRoute,
 }
 export const routeTree = rootRouteImport

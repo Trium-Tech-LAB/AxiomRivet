@@ -128,3 +128,7 @@ des Aulnes", work packages CVC and DES.
 - `suggest-pln-cvc-101.pdf`, `suggest-pln-cvc-102.pdf`, `suggest-pln-des-201.pdf`: one A3 page each, tags on the text layer (none on the second) and a FreeText reviewer's note (the third cites a note's code).
 
 - R28: `datasheet-cta-04.docx` (air handling unit), `datasheet-vex-05.docx` (fan), `datasheet-vds-01.docx` (smoke damper, smoke control package) and `datasheet-grs-01.docx` (grille), French, invented manufacturers and models, classes under invented references `FAB-STD-...`; planted differing values, missing characteristics and characteristics without a requirement, and values within their bound (the smoke damper's is hidden by the fire safety exception).
+
+## Smoke control (R27)
+
+- `note-desenfumage-des.docx`: a French smoke control note of the fictional work package DES, under the invented reference `FAB-STD-930`. Three zones (ZD-1, ZD-2, stair ES-1) with their fans and operated safety devices, and the values each smoke control check reads, with a planted gap and a value without gap for each (extraction flow, make-up air against extraction, velocity at an opening, fan class, damper class, pressure differential). Class labels (`TF-n`, `VK-x`) and every value are invented. The DPGF, the works schedule and the drawing reading the reconciliation is set against are texts and tags in `smoke.ts`; ground truth in `SMOKE_NOTE.expected`.

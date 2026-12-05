@@ -102,6 +102,8 @@ function do1Expected(): Record<string, string[]> {
     "index_remark_link",
     "index_remark_reply",
     "intake_file",
+    // R31: read through no policy at all (no grant), only by its functions.
+    "invitation",
     // R17: reference texts and the deployment's licence; this fixture holds none.
     "licence_declaration",
     // R22a: rejected suggestions, read as R12a's links (link-suggestions.test.ts).
@@ -163,6 +165,8 @@ function do1Expected(): Record<string, string[]> {
     "sampled_audit_item",
     "sampled_audit_stratum",
     "sampled_audit_verdict",
+    // R27: smoke zones, read by our accounts only (smoke-control.test.ts).
+    "smoke_zone",
     "submission",
     // R21: equipment tags, read by our accounts only (tags.test.ts).
     "tag_occurrence",
