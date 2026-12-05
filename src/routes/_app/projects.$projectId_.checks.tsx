@@ -293,7 +293,11 @@ function CheckCard({
   const { act, pending, errorAlert } = useAction();
   const result = check.result;
   return (
-    <article aria-label={check.objectLabel} className="flex flex-col gap-3 rounded-md border p-4">
+    <article
+      id={`item-${check.id}`}
+      aria-label={check.objectLabel}
+      className="flex flex-col gap-3 rounded-md border p-4"
+    >
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-medium">{check.objectLabel}</h3>
         <span className="text-sm text-muted-foreground">{t(`checks.rules.${check.rule}`)}</span>

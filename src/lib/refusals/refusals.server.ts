@@ -2,14 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { type Locale, translate } from "../../i18n";
 import type { Database } from "../database.types";
+import { all, allIn } from "../tags/tags.server";
 import type { RefusalCause, RefusalKind, RefusalRow } from "./list";
 
 type Client = SupabaseClient<Database>;
-
-const must = <T>(result: { data: T | null; error: { message: string } | null }) => {
-  if (result.error) throw new Error(result.error.message);
-  return result.data ?? ([] as T);
-};
 
 /**
  * The refusals in force of a project, latest first, read with the caller's own session: the
@@ -17,40 +13,61 @@ const must = <T>(result: { data: T | null; error: { message: string } | null }) 
  * A withdrawn refusal is no longer listed; its rows stay in the database.
  */
 export async function readRefusals(supabase: Client, projectId: string): Promise<RefusalRow[]> {
-  const rows = must(
-    await supabase
-      .from("refusal")
-      .select(
-        "id, kind, cause, note, entry_id, comment_id, document_code, index_label, work_package_id, party_id, created_at, refusal_withdrawal(id)",
-      )
-      .eq("project_id", projectId)
-      .order("seq", { ascending: false }),
+  // Paged: PostgREST returns at most max_rows per request.
+  const rows = (
+    await all((from, to) =>
+      supabase
+        .from("refusal")
+        .select(
+          "id, kind, cause, note, entry_id, comment_id, document_code, index_label, work_package_id, party_id, created_at, refusal_withdrawal(id)",
+        )
+        .eq("project_id", projectId)
+        .order("seq", { ascending: false })
+        .range(from, to),
+    )
   ).filter((r) => r.refusal_withdrawal.length === 0);
   const entryIds = [...new Set(rows.flatMap((r) => (r.entry_id ? [r.entry_id] : [])))];
   const commentIds = rows.flatMap((r) => (r.comment_id ? [r.comment_id] : []));
   const [entries, comments, fragments] = await Promise.all([
-    entryIds.length
-      ? supabase.from("register_entry").select("id, title").in("id", entryIds)
-      : { data: [], error: null },
-    commentIds.length
-      ? supabase.from("comment").select("id, original_text, document_id").in("id", commentIds)
-      : { data: [], error: null },
-    commentIds.length
-      ? supabase.from("fragment").select("id, comment_id").in("comment_id", commentIds)
-      : { data: [], error: null },
+    allIn(entryIds, (chunk, from, to) =>
+      supabase
+        .from("register_entry")
+        .select("id, title, kind")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
+    allIn(commentIds, (chunk, from, to) =>
+      supabase
+        .from("comment")
+        .select("id, original_text, document_id")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
+    allIn(commentIds, (chunk, from, to) =>
+      supabase
+        .from("fragment")
+        .select("id, comment_id")
+        .in("comment_id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  const titleOf = new Map(must(entries).map((e) => [e.id, e.title]));
-  const commentOf = new Map(must(comments).map((c) => [c.id, c]));
-  const fragmentOf = new Map(must(fragments).map((f) => [f.comment_id, f.id]));
+  const entryOf = new Map(entries.map((e) => [e.id, e]));
+  const commentOf = new Map(comments.map((c) => [c.id, c]));
+  const fragmentOf = new Map(fragments.map((f) => [f.comment_id, f.id]));
   return rows.map((r) => {
     const comment = r.comment_id ? commentOf.get(r.comment_id) : undefined;
+    const entry = r.entry_id ? entryOf.get(r.entry_id) : undefined;
     return {
       id: r.id,
       kind: r.kind as RefusalKind,
       cause: r.cause as RefusalCause,
       note: r.note,
       entryId: r.entry_id,
-      title: r.entry_id ? (titleOf.get(r.entry_id) ?? null) : null,
+      title: entry?.title ?? null,
+      entryKind: (entry?.kind ?? null) as RefusalRow["entryKind"],
       documentCode: r.document_code,
       index: r.index_label,
       workPackageId: r.work_package_id,

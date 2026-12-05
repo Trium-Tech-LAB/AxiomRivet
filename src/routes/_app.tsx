@@ -14,6 +14,7 @@ import {
   Calculator,
   ChevronDown,
   ClipboardCheck,
+  Compass,
   Fan,
   FilePen,
   FileSearch,
@@ -180,6 +181,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
       </Group>
       <Group label="nav.groups.tools">
         {link("/projects/$projectId/search", "search.open", Search)}
+        {link("/projects/$projectId/steering", "steering.open", Compass)}
         {link("/projects/$projectId/dashboard", "dashboard.open", Gauge)}
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/feedback", "feedbackAdmin.open", Flag)}

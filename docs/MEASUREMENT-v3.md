@@ -722,3 +722,40 @@ feedback button (no model writes them).
   not calibrated: their only end dates are recording timestamps.
 - Nothing alerts yet on a proposal or an awaiting return (R41).
 
+## R41 — Steering view and alerts (plan v3 step 50, extended)
+
+### What this shows, on fabricated documents
+
+- Every figure is the length of the list it opens, per work package, for items of no package
+  and in total (`tests/unit/steering.test.ts`, `tests/db/steering.test.ts`): the lists are built
+  once and the screen counts them, so a figure cannot differ from its list. An item of two
+  packages is counted under each and once in the total.
+- Each alert of the fixture appears with its cause and disappears when the cause goes: a late
+  document once validated, an overdue remark once answered, an out-of-scope flag once a change
+  order is linked (in the database), and the eight kinds in the unit fixture.
+- A limited account's figures, alerts and coverage rows hold only lines of its own packages or
+  of no package; a design office reads no steering (database test).
+- The five coverage counts per party and work package equal their lists, and the pending count
+  of each note equals the notes screen's own (database test).
+- Each refusal count equals the length of the refusals screen's list for the filter it opens
+  (unit test, same filter function).
+- No verdict word and no percent sign on the screen in either language (E2E), no ratio word in
+  the steering catalog (unit test).
+
+### What this does not show
+
+- Whether the figures help anyone steer a job: no site user has used the screen (R52's test).
+- Cost on a large project: the view reads the register, the follow-up (one chain view per
+  revision chain), the interface register and one retroactivity query per change order on every
+  load; measured only on test fixtures.
+- Hours are those declared by a design office and are only added up, never checked.
+- Known limits for an account limited to some work packages, inherited from the policies of
+  earlier steps and left as they are: a remark linked to a change order filed only under a
+  package it does not read shows as having no change order (it is told of no link it may not
+  read); a check made stale by such a change order is not counted as to revalidate for it (R35
+  reads a change order the reader does not read as not in force), while the coverage of the
+  same note, computed for every reader, can show the item pending.
+- A retroactive change order stays in the alerts for as long as it lists decisions recorded on
+  a baseline now known to differ, which is for good unless the change order is withdrawn or its
+  date corrected: no acknowledgement ends it yet (to decide by the maintainer).
+

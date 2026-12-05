@@ -275,6 +275,7 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
   };
   return (
     <li
+      id={`item-${remark.id}`}
       aria-label={remark.text.slice(0, 80)}
       data-testid="follow-remark"
       className="flex flex-col gap-3 rounded-md border p-4 text-sm"

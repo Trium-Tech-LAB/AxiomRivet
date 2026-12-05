@@ -4053,6 +4053,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"steering_setting": {
+                  Row: {
+                    "decided_at": string,"decided_by": string,"due_soon_days": number,"id": string,"out_of_scope_days": number,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "decided_at"?: string,"decided_by"?: string,"due_soon_days": number,"id"?: string,"out_of_scope_days": number,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "decided_at"?: string,"decided_by"?: string,"due_soon_days"?: number,"id"?: string,"out_of_scope_days"?: number,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "steering_setting_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"submission": {
                   Row: {
                     "created_at": string,"document_code": string,"id": string,"project_id": string,"revision": string,"work_package_id": string | null
@@ -5988,6 +6008,9 @@ isOneToOne: false
                            },
 "set_remark_due_rule":
 { Args: { "p_basis": Database["public"]['Enums']["remark_due_basis"],"p_delay_days"?: number,"p_project_id": string }; Returns: string
+                           },
+"set_steering_setting":
+{ Args: { "p_due_soon_days": number,"p_out_of_scope_days": number,"p_project_id": string }; Returns: string
                            },
 "set_tag_pattern":
 { Args: { "p_digits_max": number,"p_digits_min": number,"p_prefixes": (string)[],"p_project_id": string,"p_separators": (string)[],"p_suffix_letters": number }; Returns: string
