@@ -33,7 +33,7 @@ export const getRegister = createServerFn({ method: "GET" })
       readRegister(supabase, data.projectId),
       supabase
         .from("work_package")
-        .select("id, code")
+        .select("id, code, trade")
         .eq("project_id", data.projectId)
         .order("code"),
       supabase.rpc("my_roles", { p_project_id: data.projectId }),

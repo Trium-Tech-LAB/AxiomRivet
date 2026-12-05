@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
+import type { Trade } from "../contract/contract";
 import { REQUIREMENT_PHASES } from "../contract/kinds";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
@@ -32,6 +33,11 @@ export type RequirementRow = {
   indicative: boolean;
   /** A class requirement: the required label and the scale of each component (R20). */
   requiredClass: { required: string[]; scales: string[][] } | null;
+  /**
+   * The trades whose dictionary templates are offered (R23): the requirement's work package's, or
+   * every package's of the project for a requirement common to it.
+   */
+  trades: Trade[];
   createdAt: string;
 };
 
@@ -39,7 +45,7 @@ export const listRequirements = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [fragments, current, refusedScans, validated, clauses] = await Promise.all([
+    const [fragments, current, refusedScans, validated, clauses, packages] = await Promise.all([
       supabase
         .from("fragment")
         .select(
@@ -63,7 +69,10 @@ export const listRequirements = createServerFn({ method: "GET" })
         .from("reference_clause")
         .select("id, clause, document(reference_code)")
         .eq("project_id", data.projectId),
+      supabase.from("work_package").select("id, trade").eq("project_id", data.projectId),
     ]);
+    if (packages.error) throw new Error(packages.error.message);
+    const tradeOf = new Map(packages.data.map((w) => [w.id, w.trade]));
     if (clauses.error) throw new Error(clauses.error.message);
     const clauseOf = new Map(
       clauses.data.map((c) => [
@@ -77,7 +86,7 @@ export const listRequirements = createServerFn({ method: "GET" })
     const requirementIds = (current.data ?? []).map((v) => v.requirement_id as string);
     const owners = await supabase
       .from("requirement")
-      .select("id, fragment_id")
+      .select("id, fragment_id, work_package_id")
       .in(
         "id",
         requirementIds.length > 0 ? requirementIds : ["00000000-0000-0000-0000-000000000000"],
@@ -95,6 +104,12 @@ export const listRequirements = createServerFn({ method: "GET" })
       ]),
     );
     const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
+    const tradesOf = new Map(
+      owners.data.map((r) => {
+        const own = r.work_package_id ? tradeOf.get(r.work_package_id) : undefined;
+        return [r.id, own ? [own] : [...new Set(tradeOf.values())]];
+      }),
+    );
     // A passage whose fragment the caller does not read is not shown (a standard's outside
     // licensed_text, R17).
     const cited = await readFragments(
@@ -117,6 +132,7 @@ export const listRequirements = createServerFn({ method: "GET" })
       tolerance: v.tolerance,
       unit: v.unit,
       requiredClass: classOf.get(v.id as string) ?? null,
+      trades: tradesOf.get(v.requirement_id as string) ?? [],
       origin: v.origin as RequirementRow["origin"],
       indicative:
         v.origin === "llm" &&

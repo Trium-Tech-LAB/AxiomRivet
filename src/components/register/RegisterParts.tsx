@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
+import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, returnIndex, sendRework } from "@/lib/office/office";
 import { CAUSES } from "@/lib/refusals/list";
@@ -112,7 +113,12 @@ export function AddEntryForm({
   const create = useServerFn(createEntry);
   const { run, error, pending } = useAction();
   const [form, setForm] = useState({ code: "", title: "", kind: "drawing", wp: "", planned: "" });
-  const field = (name: keyof typeof form, label: MessageKey, input: React.ReactNode) => (
+  const hydrated = useHydrated();
+  // R23: the deliverables usually expected of the chosen package's trade, as templates.
+  const templates = dictionaryOf([
+    workPackages.find((w) => w.id === form.wp)?.trade ?? null,
+  ]).deliverables;
+  const field = (name: string, label: MessageKey, input: React.ReactNode) => (
     <div className="flex flex-col gap-1">
       <Label htmlFor={`${id}-${name}`}>{t(label)}</Label>
       {input}
@@ -191,6 +197,30 @@ export function AddEntryForm({
           ))}
         </select>,
       )}
+      {templates.length > 0 &&
+        field(
+          "template",
+          "dictionary.template",
+          <select
+            id={`${id}-template`}
+            key={form.wp}
+            disabled={!hydrated}
+            className={selectClass}
+            defaultValue=""
+            onChange={(e) => {
+              const x = templates.find((y) => y.id === e.target.value);
+              if (x)
+                setForm({ ...form, title: t(`dictionary.deliverables.${x.id}`), kind: x.kind });
+            }}
+          >
+            <option value="">{t("dictionary.noTemplate")}</option>
+            {templates.map((x) => (
+              <option key={x.id} value={x.id}>
+                {t(`dictionary.deliverables.${x.id}`)}
+              </option>
+            ))}
+          </select>,
+        )}
       {field(
         "planned",
         "register.columns.plannedOn",
@@ -201,7 +231,7 @@ export function AddEntryForm({
           onChange={(e) => setForm({ ...form, planned: e.target.value })}
         />,
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {t("register.add.submit")}
       </Button>
       <div className="basis-full">
