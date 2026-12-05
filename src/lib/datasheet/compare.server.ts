@@ -168,18 +168,21 @@ async function smokePackages(db: Db, projectId: string): Promise<Set<string>> {
 
 export type FireSafety = {
   reason: FireSafetyReason | null;
-  /** The latest person's marking of the datasheet's entry, if any. */
+  /** The latest person's marking of this datasheet document, if any. */
   marking: { equipment: boolean | null; author_id: string; created_at: string } | null;
 };
 
-/** R28: whether each datasheet document follows the fire safety exception, and why. */
+/**
+ * R28: whether each datasheet document follows the fire safety exception, and why. A document
+ * this cannot read is left out of the map: callers read a missing one as fire safety (fail closed).
+ */
 export async function fireSafetyOf(
   db: Db,
   projectId: string,
   documentIds: string[],
 ): Promise<Map<string, FireSafety>> {
   if (documentIds.length === 0) return new Map();
-  const [smoke, documents, fragments] = await Promise.all([
+  const [smoke, documents, fragments, markings] = await Promise.all([
     smokePackages(db, projectId),
     db.from("document").select("id, file_name, register_entry_id").in("id", documentIds),
     readAll((from, to) =>
@@ -191,25 +194,29 @@ export async function fireSafetyOf(
         .order("ordinal")
         .range(from, to),
     ),
+    readAll((from, to) =>
+      db
+        .from("datasheet_fire_safety")
+        .select("document_id, equipment, author_id, created_at")
+        .in("document_id", documentIds)
+        .order("seq", { ascending: false })
+        .range(from, to),
+    ),
   ]);
   const entryIds = [...new Set(must(documents).flatMap((d) => d.register_entry_id ?? []))];
-  const [entries, markings] = await Promise.all([
-    db.from("register_entry").select("id, title, work_package_id").in("id", entryIds),
-    db
-      .from("datasheet_fire_safety")
-      .select("entry_id, equipment, author_id, created_at")
-      .in("entry_id", entryIds)
-      .order("seq", { ascending: false }),
-  ]);
-  const entryOf = new Map(must(entries).map((e) => [e.id, e]));
+  const entries = must(
+    await db.from("register_entry").select("id, title, work_package_id").in("id", entryIds),
+  );
+  const entryOf = new Map(entries.map((e) => [e.id, e]));
   const markingOf = new Map<string, FireSafety["marking"]>();
-  for (const m of must(markings)) if (!markingOf.has(m.entry_id)) markingOf.set(m.entry_id, m);
+  for (const m of markings) if (!markingOf.has(m.document_id)) markingOf.set(m.document_id, m);
   const textOf = new Map<string, string[]>();
-  for (const f of fragments) textOf.set(f.document_id, [...(textOf.get(f.document_id) ?? []), f.text]);
+  for (const f of fragments)
+    textOf.set(f.document_id, [...(textOf.get(f.document_id) ?? []), f.text]);
   return new Map(
     must(documents).map((d) => {
       const entry = d.register_entry_id ? entryOf.get(d.register_entry_id) : undefined;
-      const marking = (entry && markingOf.get(entry.id)) || null;
+      const marking = markingOf.get(d.id) ?? null;
       const reason = fireSafetyReason({
         workPackageId: entry?.work_package_id ?? null,
         smokePackages: smoke,
@@ -220,6 +227,12 @@ export async function fireSafetyOf(
     }),
   );
 }
+
+/** Whether a document follows the fire safety exception; one this could not read does (fail closed). */
+export const isFireSafety = (map: Map<string, FireSafety>, documentId: string) => {
+  const read = map.get(documentId);
+  return read ? read.reason !== null : true;
+};
 
 /**
  * A person turns a quantified pair into a check of the requirement on a deliverable (steps 20
@@ -251,7 +264,7 @@ export async function pairToCheck(
   const created = await db.rpc("create_check", {
     p_deliverable_id: deliverableId,
     p_requirement_id: row.requirement_id,
-    p_rule: fireSafety.get(comparison.document_id)?.reason ? "smoke_threshold" : "threshold",
+    p_rule: isFireSafety(fireSafety, comparison.document_id) ? "smoke_threshold" : "threshold",
     p_object_label: objectLabel,
   });
   if (created.error) return { error: created.error };

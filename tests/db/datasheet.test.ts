@@ -1,6 +1,9 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fireSafetyOf, pairToCheck, runComparison } from "@/lib/datasheet/compare.server";
+import { importExecutionFile } from "@/lib/execution/import.server";
 import { SimulatedModel } from "@/lib/llm";
+import { createAudit, readAudits } from "@/lib/sampled-audit/sampled-audit.server";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { DS_REQUIREMENTS } from "../fixtures/datasheets";
 import { addExternal, ok } from "./access-setup";
@@ -356,51 +359,36 @@ describe("fire and smoke dampers outside smoke control (R28)", () => {
       t.wp.CVC,
       "datasheet-vds-01.docx",
     );
-    const entryOf = async (document: string) =>
-      (
-        await must(
-          t.owner.db.from("document").select("register_entry_id").eq("id", document).single(),
-        )
-      ).register_entry_id as string;
     const reasons = async () => {
       const read = await fireSafetyOf(t.owner.db, t.projectId, [damper, t.docs.cta, t.docs.ved]);
       return [damper, t.docs.cta, t.docs.ved].map((d) => read.get(d)?.reason ?? null);
     };
     expect(await reasons()).toEqual(["term", null, "package"]);
 
-    const mark = (db: Db, entry: string, equipment: boolean | null) =>
+    const mark = (db: Db, document: string, equipment: boolean | null) =>
       db.rpc("set_fire_safety_equipment", {
-        p_entry_id: entry,
+        p_document_id: document,
         p_equipment: equipment as boolean,
       });
-    const damperEntry = await entryOf(damper);
-    const ctaEntry = await entryOf(t.docs.cta);
     // A design office marks nothing, nor does a limited account outside its packages.
-    expect((await mark(t.office.db, damperEntry, false)).error?.code).toBe("42501");
-    expect((await mark(t.limited.db, damperEntry, false)).error).not.toBeNull();
+    expect((await mark(t.office.db, damper, false)).error?.code).toBe("42501");
+    expect((await mark(t.limited.db, damper, false)).error).not.toBeNull();
     // A person decides either way; null gives the datasheet back to the reading of its terms.
-    expect((await mark(t.owner.db, damperEntry, false)).error).toBeNull();
-    expect((await mark(t.owner.db, ctaEntry, true)).error).toBeNull();
+    expect((await mark(t.owner.db, damper, false)).error).toBeNull();
+    expect((await mark(t.owner.db, t.docs.cta, true)).error).toBeNull();
     expect(await reasons()).toEqual([null, "person", "package"]);
     // The smoke control package decides whatever a person marks.
-    expect((await mark(t.owner.db, await entryOf(t.docs.ved), false)).error).toBeNull();
-    expect((await mark(t.owner.db, damperEntry, null)).error).toBeNull();
+    expect((await mark(t.owner.db, t.docs.ved, false)).error).toBeNull();
+    expect((await mark(t.owner.db, damper, null)).error).toBeNull();
     expect(await reasons()).toEqual(["term", "person", "package"]);
-    // Only a datasheet is marked.
-    const note = await must(
-      t.owner.db
-        .from("register_entry")
-        .insert({ project_id: t.projectId, code: "NDC-CVC-09", title: "Note", kind: "calculation_note" })
-        .select("id")
-        .single(),
-    );
-    expect((await mark(t.owner.db, note.id, true)).error).not.toBeNull();
+    // Only a datasheet document is marked.
+    expect((await mark(t.owner.db, t.docs.cctp, true)).error).not.toBeNull();
 
     // Every marking kept, in the audit chain; never changed or removed; the office reads none.
     const rows = await must(
-      t.owner.db.from("datasheet_fire_safety").select("id, equipment").eq("entry_id", damperEntry),
+      t.owner.db.from("datasheet_fire_safety").select("id, equipment").eq("document_id", damper),
     );
-    expect(rows.map((r) => r.equipment).sort()).toEqual([false, null].sort());
+    expect(rows.map((r) => String(r.equipment)).sort()).toEqual(["false", "null"]);
     const first = rows[0]?.id as string;
     const service = serviceClient();
     expect(
@@ -411,5 +399,137 @@ describe("fire and smoke dampers outside smoke control (R28)", () => {
       (await service.from("datasheet_fire_safety").delete().eq("id", first)).error,
     ).not.toBeNull();
     expect(await must(t.office.db.from("datasheet_fire_safety").select("id"))).toEqual([]);
+  });
+
+  it("keeps a damper's marking to the index it was made on (review S3)", async () => {
+    const entry = await must(
+      t.owner.db
+        .from("register_entry")
+        .insert({
+          project_id: t.projectId,
+          code: "FT-CVC-VDS-03",
+          title: "FT-CVC-VDS-03",
+          kind: "datasheet",
+          work_package_id: t.wp.CVC,
+        })
+        .select("id")
+        .single(),
+    );
+    // Each index its own bytes (the same file would be the same document): the damper's datasheet
+    // with its project tag changed in the text.
+    const variant = (index: string) => {
+      const files = unzipSync(file("datasheet-vds-01.docx").bytes);
+      const xml = strFromU8(files["word/document.xml"] as Uint8Array);
+      // A paragraph of its own at the end of the body, so the text differs whatever the runs are.
+      files["word/document.xml"] = strToU8(
+        xml.replace("</w:body>", `<w:p><w:r><w:t>Indice ${index}.</w:t></w:r></w:p></w:body>`),
+      );
+      return { name: `datasheet-vds-03${index}.docx`, type: "", bytes: zipSync(files) };
+    };
+    const importIndex = async (index: string) => {
+      await must(
+        t.owner.db.rpc("record_index_event", {
+          p_entry_id: entry.id,
+          p_kind: "drafted",
+          p_index: index,
+        }),
+      );
+      const imported = await importExecutionFile(t.owner.db, t.projectId, variant(index), {
+        entryId: entry.id,
+        index,
+      });
+      if (!imported.ok) throw new Error(imported.error);
+      return imported.documentId;
+    };
+    const a = await importIndex("A");
+    // Index A is returned at its verification; index B is drafted.
+    const checker = await newUser();
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: checker.email,
+        p_role: "checker",
+      }),
+    );
+    await must(
+      checker.db.rpc("record_index_event", {
+        p_entry_id: entry.id,
+        p_kind: "verification_returned",
+        p_index: "A",
+        p_reason: "Reprendre la fiche.",
+      }),
+    );
+    expect(
+      (await t.owner.db.rpc("set_fire_safety_equipment", { p_document_id: a, p_equipment: false }))
+        .error,
+    ).toBeNull();
+    const b = await importIndex("B");
+    expect(b).not.toBe(a);
+    const read = await fireSafetyOf(t.owner.db, t.projectId, [a, b]);
+    expect([read.get(a)?.reason ?? null, read.get(b)?.reason ?? null]).toEqual([null, "term"]);
+  });
+
+  it("makes a damper pair a smoke control check, and keeps its value within out of the audit", async () => {
+    // A project of its own, so that the audit draws every row of the damper's comparison.
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Damper in HVAC" }).select("id").single(),
+    );
+    const cvc = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CVC",
+        p_name: "CVC",
+        p_trade: "hvac",
+      }),
+    );
+    const cctp = await importSpecificationFile(owner.db, projectId, file("datasheet-cctp.docx"));
+    if (!cctp.ok) throw new Error(cctp.error);
+    for (const key of ["R31", "R32", "R33", "R34"])
+      await writeRequirement(owner.db, cctp.documentId, key, { CVC: cvc, DES: cvc });
+    const damper = await datasheet(
+      owner.db,
+      projectId,
+      "FT-CVC-VDS-01",
+      cvc,
+      "datasheet-vds-01.docx",
+    );
+    expect((await runComparison(owner.db, new SimulatedModel(), damper)).error).toBeNull();
+    const { rows } = await rowsOf(owner.db, damper);
+    const within = rows.find((r) => r.flag === "within");
+    const pair = rows.find((r) => r.kind === "pair" && r.value !== null);
+    if (!within || !pair) throw new Error("no within row or quantified pair");
+
+    const deliverable = await must(
+      owner.db.rpc("create_deliverable", {
+        p_project_id: projectId,
+        p_title: "Note VDS",
+        p_work_package_id: cvc,
+      }),
+    );
+    const made = await pairToCheck(owner.db, pair.id, deliverable, "VDS-01");
+    expect(made.error).toBeNull();
+    const check = await must(
+      owner.db
+        .from("rule_check")
+        .select("rule")
+        .eq("id", made.checkId as string)
+        .single(),
+    );
+    expect(check.rule).toBe("smoke_threshold");
+
+    const audit = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+      sizes: { finding: 100, no_gap: 100, not_found: 100, other: 100 },
+    });
+    if (!audit.ok) throw new Error(JSON.stringify(audit));
+    const read = await readAudits(owner.db, projectId, audit.id);
+    if (!read.allowed || !read.audit) throw new Error("no audit");
+    const drawn = read.audit.items.filter((i) => i.kind === "datasheet_row");
+    const item = drawn.find((i) => i.datasheet?.passage === within.passage);
+    expect(item?.datasheet?.flag).toBe("not_shown");
+    expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
   });
 });

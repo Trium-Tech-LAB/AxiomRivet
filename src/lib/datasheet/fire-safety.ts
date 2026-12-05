@@ -5,27 +5,34 @@
 
 export type FireSafetyReason = "package" | "person" | "term";
 
-// Folded as fold() writes them: lower case, no accent, punctuation as a single space, singular.
+// Damper wordings, folded as fold() writes them (review M2): with or without "de", the French
+// abbreviations of a fire damper, and in English "fire" or "smoke" up to two words before
+// "damper" (fire/smoke damper, fire-resisting damper, smoke control damper, smoke extract damper).
 const DAMPER_TERMS = [
   "coupe feu",
+  "pare flamme",
+  "clapet cf",
+  "ccf",
+  "clapet desenfumage",
   "clapet de desenfumage",
+  "volet desenfumage",
   "volet de desenfumage",
-  "fire damper",
-  // Also "fire/smoke damper" and "fire and smoke damper".
-  "smoke damper",
 ];
+const ENGLISH_DAMPER = / (?:fire|smoke)(?: [a-z0-9]+){0,2} damper /;
 
 /**
- * Lower case, no accent, punctuation as a single space, and each word without a plural ending
- * ("clapets", "volets", "dampers", "coupe-feux"): a missed damper would show what fire safety
- * hides, so the reading leans towards finding one.
+ * Lower case, compatibility forms and accents folded (ligatures such as "ﬁ" included), punctuation
+ * as a single space, and each word without a plural ending ("clapets", "volets", "dampers",
+ * "coupe-feux"): a missed damper would show what fire safety hides, so the reading leans towards
+ * finding one.
  */
 const fold = (text: string) =>
   ` ${text
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
     .split(" ")
     .map((word) => (word.length > 3 ? word.replace(/[sx]$/, "") : word))
     .join(" ")} `;
@@ -33,7 +40,7 @@ const fold = (text: string) =>
 /** Whether a text names a fire or smoke damper, in French or English. */
 export function namesDamper(text: string): boolean {
   const folded = fold(text);
-  return DAMPER_TERMS.some((term) => folded.includes(fold(term)));
+  return DAMPER_TERMS.some((term) => folded.includes(fold(term))) || ENGLISH_DAMPER.test(folded);
 }
 
 /** Why a datasheet follows the fire safety exception, or null when it does not. */

@@ -111,7 +111,7 @@ for (const locale of ["en", "fr"] as const) {
 
 // R28 (Done when): a smoke damper of the smoke control package shows possible gaps only; its value
 // within its requirement is counted as not shown, never displayed (fire safety exception).
-async function seedSmokeDamper() {
+async function seedSmokeDamper(packageOfDamper: "CVC" | "DES" = "DES") {
   const { db, email, password, secret } = await newUser();
   const project = await db
     .from("project")
@@ -136,9 +136,17 @@ async function seedSmokeDamper() {
   }
   const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp.docx"));
   if (!cctp.ok) throw new Error(cctp.error);
+  // In the HVAC package, the damper's requirements are written in that package too.
+  const into = packageOfDamper === "CVC" ? { CVC: wp.CVC, DES: wp.CVC } : wp;
   for (const key of ["R31", "R32", "R33", "R34"])
-    await writeRequirement(db, cctp.documentId, key, wp);
-  await datasheet(db, projectId, "FT-DES-VDS-01", wp.DES, "datasheet-vds-01.docx");
+    await writeRequirement(db, cctp.documentId, key, into);
+  await datasheet(
+    db,
+    projectId,
+    `FT-${packageOfDamper}-VDS-01`,
+    wp[packageOfDamper],
+    "datasheet-vds-01.docx",
+  );
   return { credentials: { email, password, secret }, projectId };
 }
 
@@ -173,5 +181,51 @@ for (const locale of ["en", "fr"] as const) {
     await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
       0,
     );
+  });
+}
+
+// R28, maintainer's decision (2026-12-05): a fire or smoke damper in an HVAC package follows the
+// fire safety exception too, read from its terms; a person may mark it otherwise, and back.
+for (const locale of ["en", "fr"] as const) {
+  test(`damper datasheet of an HVAC package shows possible gaps only, unless marked otherwise (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedSmokeDamper("CVC");
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}/datasheets`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    await expect(page.getByRole("button", { name: t("datasheets.run") })).toBeEnabled();
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.term"),
+    );
+    await expect(page.getByTestId("fire-safety")).toContainText(t("checks.fireSafetyLine"));
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+
+    // A person marks it as no damper: the value within its bound is shown, labelled to confirm.
+    const marking = page.getByLabel(t("datasheets.fireSafety.marking"));
+    await marking.selectOption({ label: t("datasheets.fireSafety.choices.no") });
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.none"),
+    );
+    await expect(page.getByTestId("fire-safety")).toHaveCount(0);
+    await expect(comparison.getByRole("note")).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      1,
+    );
+
+    // Given back to the reading of its terms: possible gaps only again.
+    await marking.selectOption({ label: t("datasheets.fireSafety.choices.auto") });
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.term"),
+    );
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
   });
 }

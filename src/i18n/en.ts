@@ -1842,6 +1842,8 @@ export const en = {
       },
     },
     errors: {
+      smokeRuleConflict:
+        "This requirement already has checks of the other kind: a fire safety check and an ordinary one cannot share a requirement. Make the check from the checks screen, or ask who set up the other one.",
       forbidden: "Your role does not allow this.",
       notValidated: "The requirement is no longer validated.",
       noProvider: "No model is configured.",

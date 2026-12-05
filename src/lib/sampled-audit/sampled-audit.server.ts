@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
-import { fireSafetyOf } from "../datasheet/compare.server";
+import { fireSafetyOf, isFireSafety } from "../datasheet/compare.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
 type Db = SupabaseClient<Database>;
@@ -170,13 +170,11 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .select("id, document_id")
       .in("id", [...new Set(must(datasheetRows).map((d) => d.comparison_id))]),
   );
-  const fireSafety = await fireSafetyOf(
-    db,
-    projectId,
-    [...new Set(comparisons.map((c) => c.document_id))],
-  );
+  const fireSafety = await fireSafetyOf(db, projectId, [
+    ...new Set(comparisons.map((c) => c.document_id)),
+  ]);
   const smokeComparisons = new Set(
-    comparisons.filter((c) => fireSafety.get(c.document_id)?.reason).map((c) => c.id),
+    comparisons.filter((c) => isFireSafety(fireSafety, c.document_id)).map((c) => c.id),
   );
   const object = byId(must(objects));
   const comment = byId(must(comments));
@@ -237,7 +235,8 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
                 flag:
                   d.flag === "within" &&
                   smokeComparisons.has(d.comparison_id) &&
-                  !validated.has(`${i.subject_kind}/${i.subject_key}/${i.subject_version}`)
+                  // Only the fire safety version of the feature lifts it (review M1).
+                  !validated.has(`feature/datasheet_comparison_fire_safety/${i.subject_version}`)
                     ? ("not_shown" as const)
                     : d.flag,
                 passage: d.passage,

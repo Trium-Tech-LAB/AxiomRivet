@@ -419,6 +419,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"datasheet_fire_safety": {
+                  Row: {
+                    "author_id": string,"created_at": string,"document_id": string,"entry_id": string,"equipment": boolean | null,"id": string,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"created_at"?: string,"document_id": string,"entry_id": string,"equipment"?: boolean | null,"id"?: string,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"entry_id"?: string,"equipment"?: boolean | null,"id"?: string,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "datasheet_fire_safety_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "datasheet_fire_safety_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "datasheet_fire_safety_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "datasheet_fire_safety_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"datasheet_row": {
                   Row: {
                     "comparison_id": string,"flag": Database["public"]['Enums']["datasheet_flag"] | null,"fragment_id": string | null,"id": string,"kind": Database["public"]['Enums']["datasheet_row_kind"],"ordinal": number,"passage": string | null,"project_id": string,"requirement_id": string | null,"requirement_passage": string | null,"requirement_version_id": string | null,"unit": string | null,"value": string | null
@@ -3939,6 +3977,9 @@ isOneToOne: false
 "intake_expired_objects":
 { Args: { "p_older_than"?: string }; Returns: string[]
                            },
+"invited_external":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "is_celsius":
 { Args: { "p_unit": string }; Returns: boolean
                            },
@@ -4349,6 +4390,9 @@ isOneToOne: false
                            },
 "set_document_language":
 { Args: { "p_document_id": string,"p_language": Database["public"]['Enums']["document_language"] }; Returns: undefined
+                           },
+"set_fire_safety_equipment":
+{ Args: { "p_document_id": string,"p_equipment": boolean }; Returns: string
                            },
 "set_member_scope":
 { Args: { "p_confirmed_ids"?: (string)[],"p_project_id": string,"p_user_id": string,"p_work_package_ids": (string)[] }; Returns: undefined

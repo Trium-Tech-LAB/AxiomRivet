@@ -7,7 +7,13 @@ import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { outcome, type ProjectRole } from "../workflow/workflow";
 import { displayedRows } from "./compare";
-import { fireSafetyOf, NotADatasheet, pairToCheck, runComparison } from "./compare.server";
+import {
+  fireSafetyOf,
+  isFireSafety,
+  NotADatasheet,
+  pairToCheck,
+  runComparison,
+} from "./compare.server";
 
 /** The roles that work on documents, as record_datasheet_comparison requires them. */
 export const WRITERS: ProjectRole[] = ["producer", "change_manager", "checker", "approver"];
@@ -94,12 +100,23 @@ export const getDatasheets = createServerFn({ method: "GET" })
     // R28: a value within its bound in a fire safety datasheet (a smoke control package, or a fire
     // or smoke damper in any package) is counted, not shown. Read on the recorded flag, before
     // staleness clears it, so a stale row found within stays hidden.
-    const fireSafety = document
-      ? ((await fireSafetyOf(supabase, data.projectId, [document.id])).get(document.id) ?? null)
-      : null;
+    const read = document ? await fireSafetyOf(supabase, data.projectId, [document.id]) : null;
+    const fireSafety = document && read ? (read.get(document.id) ?? null) : null;
+    const fire = document && read ? isFireSafety(read, document.id) : false;
+    // A fire safety datasheet's comparison is its own feature: only a validator with the fire
+    // safety right lifts the exception, by validating datasheet_comparison_fire_safety (review M1).
+    const shownIndicative = comparison
+      ? fire
+        ? featureIndicative(
+            validated,
+            "datasheet_comparison_fire_safety",
+            comparison.prompt_version,
+          )
+        : indicative
+      : true;
     const { shown, hidden } = displayedRows(rows, {
-      indicative,
-      fireSafety: Boolean(fireSafety?.reason),
+      indicative: shownIndicative,
+      fireSafety: fire,
     });
     const current = shown.map((r) => {
       const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
@@ -128,16 +145,16 @@ export const getDatasheets = createServerFn({ method: "GET" })
   });
 
 /**
- * R28: a person of ours marks a datasheet as fire safety equipment (true), as not (false), or
+ * R28: a person of ours marks a datasheet document (one index) as fire safety equipment (true), as not (false), or
  * gives it back to the automatic reading of damper terms (null). The database checks the role
  * and the scope; an external party marks nothing.
  */
 export const markFireSafety = createServerFn({ method: "POST" })
-  .validator(z.object({ entryId: z.uuid(), equipment: z.boolean().nullable() }))
+  .validator(z.object({ documentId: z.uuid(), equipment: z.boolean().nullable() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("set_fire_safety_equipment", {
-      p_entry_id: data.entryId,
+      p_document_id: data.documentId,
       // null gives the entry back to the automatic reading.
       p_equipment: data.equipment as boolean,
     });
@@ -187,5 +204,9 @@ export const makeCheckFromPair = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const result = await pairToCheck(supabase, data.rowId, data.deliverableId, data.objectLabel);
+    // The smoke control guard (check_violation): the requirement already has checks with the other
+    // kind of rule, so a fire safety pair and an ordinary one cannot share it (review S4).
+    if (result.error?.code === "23514")
+      return { ok: false as const, error: "smokeRuleConflict" as const };
     return outcome(result.error);
   });

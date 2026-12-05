@@ -22,7 +22,7 @@ import {
 // The model proposes the rows, the server checks their citations and computes the flags; a
 // person decides each one. Not validated: labelled as an indicative result, with feedback.
 
-const ERRORS = ["forbidden", "notValidated", "noProvider", "callCap"] as const;
+const ERRORS = ["forbidden", "notValidated", "noProvider", "callCap", "smokeRuleConflict"] as const;
 
 export const Route = createFileRoute("/_app/projects/$projectId_/datasheets")({
   validateSearch: z.object({ document: z.uuid().optional() }),
@@ -106,7 +106,7 @@ function Datasheets() {
       )}
       {document && fireSafety && (
         <FireSafetyMarking
-          entryId={document.entry.id}
+          documentId={document.id}
           fireSafety={fireSafety}
           canWrite={canWrite}
           onError={setError}
@@ -312,12 +312,12 @@ function RowCard({
  * the datasheet.
  */
 function FireSafetyMarking({
-  entryId,
+  documentId,
   fireSafety,
   canWrite,
   onError,
 }: {
-  entryId: string;
+  documentId: string;
   fireSafety: NonNullable<Data["fireSafety"]>;
   canWrite: boolean;
   onError: (error: string | null) => void;
@@ -354,7 +354,7 @@ function FireSafetyMarking({
               onError(null);
               try {
                 const result = await mark({
-                  data: { entryId, equipment: next === "auto" ? null : next === "yes" },
+                  data: { documentId, equipment: next === "auto" ? null : next === "yes" },
                 });
                 if (!result.ok) onError(result.error);
                 await router.invalidate();

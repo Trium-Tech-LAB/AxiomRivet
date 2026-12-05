@@ -332,6 +332,18 @@ describe("datasheet bench: fire safety exception (R28)", () => {
       "Clapets coupe-feux",
       "volets de désenfumage",
       "smoke dampers",
+      // Review M2: without "de", French abbreviations, other English wordings, a ligature.
+      "volet désenfumage",
+      "clapet désenfumage",
+      "Clapet CF 2h",
+      "CCF rectangulaire",
+      "clapet pare-flammes",
+      "Smoke control damper",
+      "smoke extract damper",
+      "smoke exhaust damper",
+      "fire-resisting damper",
+      "fire rated damper",
+      "\uFB01re damper",
     ])
       expect(namesDamper(text), text).toBe(true);
     for (const text of ["Grille de soufflage", "Clapet anti-retour", "Damper motor", "feu"])

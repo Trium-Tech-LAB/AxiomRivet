@@ -8,6 +8,7 @@ import {
   type RegisterRequirement,
   selectRequirements,
 } from "../../../src/lib/datasheet/compare.ts";
+import { fireSafetyReason } from "../../../src/lib/datasheet/fire-safety.ts";
 import { DATASHEET_PROMPT_VERSION } from "../../../src/lib/datasheet/prompt.ts";
 import type { DatasheetInput } from "../../../src/lib/datasheet/values.ts";
 import {
@@ -182,16 +183,22 @@ export async function pipelineFile(
       requirements,
     });
     // What the screen shows: nothing is validated in the bench (R5a), so every comparison is
-    // indicative and the fire safety exception applies to the smoke control package (R28).
+    // indicative and the fire safety exception applies as the screen reads it (R28): the smoke
+    // control package, or a fire or smoke damper named in the datasheet; nobody marks in the bench.
     const indicative = featureIndicative(
       new Set(),
       "datasheet_comparison",
       DATASHEET_PROMPT_VERSION,
     );
-    const { shown, hidden } = displayedRows(result.rows, {
-      indicative,
+    const fireSafety = fireSafetyReason({
       workPackageId: piece.entry?.workPackage ?? null,
       smokePackages: SMOKE_PACKAGES,
+      marked: null,
+      text: [piece.entry?.title ?? "", piece.file, ...own.map((f) => f.text)].join("\n"),
+    });
+    const { shown, hidden } = displayedRows(result.rows, {
+      indicative,
+      fireSafety: fireSafety !== null,
     });
     comparisons.push({
       datasheet,

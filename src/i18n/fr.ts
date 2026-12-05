@@ -1873,6 +1873,8 @@ export const fr: Messages = {
       },
     },
     errors: {
+      smokeRuleConflict:
+        "Cette exigence a déjà des vérifications de l'autre sorte : une vérification de sécurité incendie et une vérification ordinaire ne peuvent pas partager une exigence. Créez la vérification depuis l'écran Vérifier, ou voyez avec qui a créé l'autre.",
       forbidden: "Votre rôle ne le permet pas.",
       notValidated: "L'exigence n'est plus validée.",
       noProvider: "Aucun modèle n'est configuré.",
