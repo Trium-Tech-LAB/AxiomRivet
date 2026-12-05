@@ -101,6 +101,9 @@ function do1Expected(): Record<string, string[]> {
     "model_call",
     "model_settings",
     "model_settings_secret",
+    // R19: a note's inventory; a design office reads its own notes' items through note_items only.
+    "note_item",
+    "note_item_outcome",
     // R13: the orders to its party, their packages, acknowledgements and clause decisions; this
     // fixture sends none (orders.test.ts). A piece's revision: never read by an external party.
     "party_order",
@@ -111,6 +114,10 @@ function do1Expected(): Record<string, string[]> {
     "piece_revision",
     "precedence_order",
     "precedence_rank",
+    // R18: precedence between reference texts and the contract, read by full internal accounts only.
+    "precedence_decision",
+    "precedence_group",
+    "precedence_member",
     // R14: the questions with its party and their answers and closings; this fixture asks none
     // (questions.test.ts).
     "question",

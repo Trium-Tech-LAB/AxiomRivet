@@ -477,17 +477,23 @@ isOneToOne: false
                   ]
                 },"deliverable": {
                   Row: {
-                    "created_at": string,"created_by": string,"id": string,"project_id": string,"title": string,"work_package_id": string | null
+                    "created_at": string,"created_by": string,"id": string,"note_document_id": string | null,"project_id": string,"title": string,"work_package_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id": string,"title": string,"work_package_id"?: string | null
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"note_document_id"?: string | null,"project_id": string,"title": string,"work_package_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id"?: string,"title"?: string,"work_package_id"?: string | null
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"note_document_id"?: string | null,"project_id"?: string,"title"?: string,"work_package_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "deliverable_note_document_id_project_id_fkey"
+      columns: ["note_document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "deliverable_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -1175,6 +1181,76 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"note_item": {
+                  Row: {
+                    "anchor": Json | null,"author_id": string,"created_at": string,"document_id": string,"fragment_id": string,"id": string,"inputs": (string)[],"item_id": string,"model": string | null,"origin": string,"passage": string,"project_id": string,"prompt_version": string | null,"quantity": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"unit": string | null,"value": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anchor"?: Json | null,"author_id": string,"created_at"?: string,"document_id": string,"fragment_id": string,"id"?: string,"inputs"?: (string)[],"item_id"?: string,"model"?: string | null,"origin": string,"passage": string,"project_id": string,"prompt_version"?: string | null,"quantity": string,"revises_id"?: string | null,"seq"?: never,"status": Database["public"]['Enums']["requirement_status"],"unit"?: string | null,"value": string
+                  }
+                  Update: {
+                    "anchor"?: Json | null,"author_id"?: string,"created_at"?: string,"document_id"?: string,"fragment_id"?: string,"id"?: string,"inputs"?: (string)[],"item_id"?: string,"model"?: string | null,"origin"?: string,"passage"?: string,"project_id"?: string,"prompt_version"?: string | null,"quantity"?: string,"revises_id"?: string | null,"seq"?: never,"status"?: Database["public"]['Enums']["requirement_status"],"unit"?: string | null,"value"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_item_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_item_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_item_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "note_item_revises_id_project_id_fkey"
+      columns: ["revises_id","project_id"]
+isOneToOne: false
+      referencedRelation: "note_item"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"note_item_outcome": {
+                  Row: {
+                    "author_id": string,"check_id": string | null,"created_at": string,"document_id": string,"id": string,"input_name": string | null,"item_id": string,"kind": Database["public"]['Enums']["note_item_outcome_kind"],"project_id": string,"reason": string | null,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"check_id"?: string | null,"created_at"?: string,"document_id": string,"id"?: string,"input_name"?: string | null,"item_id": string,"kind": Database["public"]['Enums']["note_item_outcome_kind"],"project_id": string,"reason"?: string | null,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"check_id"?: string | null,"created_at"?: string,"document_id"?: string,"id"?: string,"input_name"?: string | null,"item_id"?: string,"kind"?: Database["public"]['Enums']["note_item_outcome_kind"],"project_id"?: string,"reason"?: string | null,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_item_outcome_check_id_project_id_fkey"
+      columns: ["check_id","project_id"]
+isOneToOne: false
+      referencedRelation: "rule_check"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_item_outcome_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_item_outcome_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"party": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"kind": Database["public"]['Enums']["party_kind"],"name": string | null,"project_id": string
@@ -1398,6 +1474,108 @@ isOneToOne: false
       columns: ["revised_by_document_id","project_id"]
 isOneToOne: false
       referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"precedence_decision": {
+                  Row: {
+                    "applies_requirement_id": string,"applies_version_id": string,"basis": Database["public"]['Enums']["precedence_basis"],"decided_at": string,"decided_by": string,"group_id": string,"id": string,"members": NonNullable<Json>,"project_id": string,"reason": string | null,"reason_code": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applies_requirement_id": string,"applies_version_id": string,"basis": Database["public"]['Enums']["precedence_basis"],"decided_at"?: string,"decided_by": string,"group_id": string,"id"?: string,"members": NonNullable<Json>,"project_id": string,"reason"?: string | null,"reason_code": string,"seq"?: never
+                  }
+                  Update: {
+                    "applies_requirement_id"?: string,"applies_version_id"?: string,"basis"?: Database["public"]['Enums']["precedence_basis"],"decided_at"?: string,"decided_by"?: string,"group_id"?: string,"id"?: string,"members"?: NonNullable<Json>,"project_id"?: string,"reason"?: string | null,"reason_code"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "precedence_decision_applies_version_id_project_id_fkey"
+      columns: ["applies_version_id","project_id"]
+isOneToOne: false
+      referencedRelation: "current_requirement"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_decision_applies_version_id_project_id_fkey"
+      columns: ["applies_version_id","project_id"]
+isOneToOne: false
+      referencedRelation: "requirement_decision"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_decision_applies_version_id_project_id_fkey"
+      columns: ["applies_version_id","project_id"]
+isOneToOne: false
+      referencedRelation: "requirement_version"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_decision_group_id_applies_requirement_id_fkey"
+      columns: ["group_id","applies_requirement_id"]
+isOneToOne: false
+      referencedRelation: "precedence_member"
+      referencedColumns: ["group_id","requirement_id"]
+    },{
+      foreignKeyName: "precedence_decision_group_id_project_id_fkey"
+      columns: ["group_id","project_id"]
+isOneToOne: false
+      referencedRelation: "precedence_group"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_decision_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"precedence_group": {
+                  Row: {
+                    "created_at": string,"created_by": string,"id": string,"project_id": string,"seq": number,"subject": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"id"?: string,"project_id": string,"seq"?: never,"subject": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"project_id"?: string,"seq"?: never,"subject"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "precedence_group_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"precedence_member": {
+                  Row: {
+                    "group_id": string,"project_id": string,"requirement_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "group_id": string,"project_id": string,"requirement_id": string
+                  }
+                  Update: {
+                    "group_id"?: string,"project_id"?: string,"requirement_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "precedence_member_group_id_project_id_fkey"
+      columns: ["group_id","project_id"]
+isOneToOne: false
+      referencedRelation: "precedence_group"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "precedence_member_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "precedence_member_requirement_id_project_id_fkey"
+      columns: ["requirement_id","project_id"]
+isOneToOne: false
+      referencedRelation: "requirement"
       referencedColumns: ["id","project_id"]
     }
                   ]
@@ -3142,6 +3320,9 @@ isOneToOne: false
 "can_read_intake":
 { Args: { "p_project_id": string,"p_work_package_ids": (string)[] }; Returns: boolean
                            },
+"can_read_note":
+{ Args: { "p_document_id": string }; Returns: boolean
+                           },
 "can_read_object":
 { Args: { "p_name": string }; Returns: boolean
                            },
@@ -3164,6 +3345,9 @@ isOneToOne: false
               "assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"deliverable_id": string,"indicative": boolean,"object_label": string,"requirement_version_id": string,"result_at": string,"result_id": string,"revalidation_reason": string,"rule": Database["public"]['Enums']["check_rule"],"rule_version": number,"state": string,"unit": string,"value_decimal": string,"value_den": string,"value_num": string
             }[]
                            },
+"cites_reference":
+{ Args: { "p_reference": string,"p_text": string }; Returns: boolean
+                           },
 "claim_totp_code":
 { Args: { "p_code": string,"p_factor_id": string }; Returns: boolean
                            },
@@ -3185,8 +3369,14 @@ isOneToOne: false
 "create_entry_link":
 { Args: { "p_from_entry_id": string,"p_kind": Database["public"]['Enums']["entry_link_kind"],"p_origin"?: Database["public"]['Enums']["entry_link_origin"],"p_to_entry_id": string }; Returns: string
                            },
+"create_note_check":
+{ Args: { "p_input_name"?: string,"p_item_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
+                           },
 "create_party":
 { Args: { "p_name": string,"p_project_id": string }; Returns: string
+                           },
+"create_precedence_group":
+{ Args: { "p_project_id": string,"p_requirement_ids": (string)[],"p_subject": string }; Returns: string
                            },
 "create_sampled_audit":
 { Args: { "p_period_end"?: string,"p_period_start"?: string,"p_project_id": string,"p_seed"?: number,"p_sizes"?: Json }; Returns: string
@@ -3212,6 +3402,12 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"datasheet_flag_of":
+{ Args: { "p_unit": string,"p_value": string,"p_version_id": string }; Returns: Database["public"]['Enums']["datasheet_flag"]
+                           },
+"datasheet_unit":
+{ Args: { "p_unit": string }; Returns: Record<string, unknown>
+                           },
 "decide_check_input":
 { Args: { "p_revises_id": string,"p_status": Database["public"]['Enums']["requirement_status"] }; Returns: string
                            },
@@ -3226,6 +3422,9 @@ isOneToOne: false
                            },
 "decide_not_applicable":
 { Args: { "p_check_id": string,"p_reason": string }; Returns: string
+                           },
+"decide_note_item":
+{ Args: { "p_passage"?: string,"p_quantity"?: string,"p_revises_id": string,"p_status": Database["public"]['Enums']["requirement_status"],"p_unit"?: string,"p_value"?: string }; Returns: string
                            },
 "decide_remark_impact":
 { Args: { "p_comment_id": string,"p_kept": boolean,"p_link_id": string }; Returns: string
@@ -3353,6 +3552,9 @@ isOneToOne: false
 "is_member":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
+"is_note_pending":
+{ Args: { "p_state": string }; Returns: boolean
+                           },
 "is_reference_kind":
 { Args: { "p_kind": Database["public"]['Enums']["piece_kind"] }; Returns: boolean
                            },
@@ -3426,6 +3628,24 @@ isOneToOne: false
 "no_gap_hidden":
 { Args: { "p_rule": Database["public"]['Enums']["check_rule"],"p_rule_version": number }; Returns: boolean
                            },
+"note_item_states":
+{ Args: { "p_document_id": string }; Returns: {
+              "check_id": string,"item_id": string,"outcome_id": string,"result_id": string,"row_id": string,"state": string
+            }[]
+                           },
+"note_items":
+{ Args: { "p_document_id": string }; Returns: {
+              "anchor": Json,"assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"decided_by": string,"fragment_id": string,"indicative": boolean,"inputs": (string)[],"item_id": string,"model": string,"object_label": string,"origin": string,"outcome": Database["public"]['Enums']["note_item_outcome_kind"],"passage": string,"quantity": string,"reason": string,"result_state": string,"row_id": string,"rule": Database["public"]['Enums']["check_rule"],"seq": number,"state": string,"status": Database["public"]['Enums']["requirement_status"],"unit": string,"value": string
+            }[]
+                           },
+"note_list":
+{ Args: { "p_project_id": string }; Returns: {
+              "checked": number,"code": string,"document_id": string,"entry_id": string,"file_name": string,"imported_at": string,"index_label": string,"items": number,"not_applicable": number,"pending": number,"producer": string,"rejected": number,"reviewed": number,"title": string
+            }[]
+                           },
+"note_superseded":
+{ Args: { "p_document_id": string }; Returns: boolean
+                           },
 "order_input_changes":
 { Args: { "p_project_id": string }; Returns: {
               "document_id": string,"file_name": string,"order_id": string,"revised_at": string
@@ -3453,6 +3673,11 @@ isOneToOne: false
 "piece_revised":
 { Args: { "p_document_id": string }; Returns: boolean
                            },
+"precedence_proposal":
+{ Args: { "p_group_id": string }; Returns: {
+              "applicable": boolean,"applies": boolean,"citing_fragment_id": string,"document_id": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"reason_code": string,"requirement_id": string,"version_id": string
+            }[]
+                           },
 "prepare_check_run":
 { Args: { "p_check_id": string }; Returns: Json
                            },
@@ -3466,6 +3691,9 @@ isOneToOne: false
                            },
 "propose_clause_requirement":
 { Args: { "p_clause_id": string,"p_comparator"?: Database["public"]['Enums']["comparator"],"p_quantity_kind"?: Database["public"]['Enums']["quantity_kind"],"p_text": string,"p_threshold"?: string,"p_unit"?: string }; Returns: string
+                           },
+"propose_note_item":
+{ Args: { "p_anchor"?: Json,"p_document_id": string,"p_fragment_id": string,"p_inputs": (string)[],"p_model"?: string,"p_origin"?: string,"p_passage": string,"p_prompt_version"?: string,"p_quantity": string,"p_unit": string,"p_value": string }; Returns: string
                            },
 "propose_requirement":
 { Args: { "p_comparator"?: Database["public"]['Enums']["comparator"],"p_fragment_id": string,"p_model"?: string,"p_origin": Database["public"]['Enums']["assessment_origin"],"p_passage": string,"p_prompt_version"?: string,"p_quantity_kind"?: Database["public"]['Enums']["quantity_kind"],"p_text": string,"p_threshold"?: string,"p_unit"?: string }; Returns: string
@@ -3506,8 +3734,14 @@ isOneToOne: false
 "record_model_call":
 { Args: { "p_model": string,"p_task": Database["public"]['Enums']["model_task"] }; Returns: undefined
                            },
+"record_note_item_outcome":
+{ Args: { "p_item_id": string,"p_kind": Database["public"]['Enums']["note_item_outcome_kind"],"p_reason"?: string }; Returns: string
+                           },
 "record_piece_revision":
 { Args: { "p_document_id": string,"p_revised_by_document_id": string }; Returns: string
+                           },
+"record_precedence":
+{ Args: { "p_group_id": string,"p_reason"?: string,"p_requirement_id"?: string }; Returns: string
                            },
 "record_precedence_order":
 { Args: { "p_citation_fragment_id"?: string,"p_citation_passage"?: string,"p_note"?: string,"p_project_id": string,"p_ranks": Json }; Returns: string
@@ -3561,6 +3795,12 @@ isOneToOne: false
                            },
 "require_full_access":
 { Args: { "p_project_id": string }; Returns: undefined
+                           },
+"require_note_checker":
+{ Args: { "p_document_id": string }; Returns: string
+                           },
+"require_note_settled":
+{ Args: { "p_document_id": string }; Returns: undefined
                            },
 "require_order_party":
 { Args: { "p_order_id": string }; Returns: {
@@ -3727,6 +3967,34 @@ isOneToOne: false
 "utf8_sha256":
 { Args: { "p_text": string }; Returns: string
                            },
+"validated_note_item":
+{ Args: { "p_item_id": string }; Returns: {
+              "anchor": Json | null,
+"author_id": string,
+"created_at": string,
+"document_id": string,
+"fragment_id": string,
+"id": string,
+"inputs": (string)[],
+"item_id": string,
+"model": string | null,
+"origin": string,
+"passage": string,
+"project_id": string,
+"prompt_version": string | null,
+"quantity": string,
+"revises_id": string | null,
+"seq": number,
+"status": Database["public"]['Enums']["requirement_status"],
+"unit": string | null,
+"value": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "note_item"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "validated_requirement_version":
 { Args: { "p_requirement_id": string }; Returns: string
                            },
@@ -3741,7 +4009,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_action_kind": "disable"|"reset_factor","assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","audit_stratum": "finding"|"no_gap"|"not_found"|"other","audit_verdict": "agreed"|"wrong"|"missed","baseline_origin": "human"|"migration","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold"|"ratio_min"|"ratio_max"|"sum_balance"|"supply_extract_overpressure"|"supply_extract_underpressure"|"fan_pressure_vs_network"|"installed_power_vs_load"|"stated_duct_velocity"|"coil_power_consistency"|"water_flow_consistency"|"heat_recovery_efficiency"|"classification_match"|"smoke_threshold"|"smoke_ratio_min"|"smoke_ratio_max"|"smoke_opening_velocity"|"smoke_class_match","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","clause_decision": "accepted"|"refused","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","datasheet_flag": "gap"|"within"|"to_compare","datasheet_outcome": "compared"|"nothing_found"|"model_error","datasheet_row_kind": "pair"|"no_requirement"|"no_characteristic","document_language": "french"|"english","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet"|"execution_document"|"site_minutes","due_source": "manual","entry_flag_outcome": "checked"|"new_index_started","entry_link_kind": "sizes"|"represents"|"specifies_equipment_of"|"refers_to","entry_link_origin": "manual"|"template","feedback_category": "wrong"|"missed"|"unclear","fragment_phase": "contract"|"change_order"|"execution"|"review"|"site_meeting"|"reference","grant_action": "grant"|"revoke","index_event_kind": "drafted"|"verified"|"verification_returned"|"approved"|"approval_returned"|"deposited","intake_origin": "rule"|"model","link_decision": "confirmed"|"rejected","model_task": "default"|"assistant"|"datasheet_comparison","ocr_zone_origin": "callout"|"rectangle","order_format": "pdf_text_layer"|"xlsx"|"docx"|"dwg","party_kind": "internal"|"external_design_office","piece_kind": "cctp"|"ccap"|"dpgf"|"drawing"|"schedule"|"technical_note"|"meeting_minutes"|"change_order"|"document_list"|"other"|"regulation"|"mandatory_standard"|"voluntary_standard","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power"|"sound_level"|"ratio"|"flow_per_occupant"|"flow_per_area"|"air_change_rate"|"power_per_area"|"pressure_per_length","question_side": "contractor"|"party","question_status": "open"|"answered"|"closed","reference_mode": "reference_only"|"licensed_text","refusal_cause": "incomplete"|"calculation_to_redo"|"contract_requirement_not_taken_up"|"remark_not_taken_up"|"inconsistent_with_other_document"|"presentation"|"outside_contract"|"already_answered"|"contradicted_by_contract_piece"|"technical_basis_missing"|"request_unclear"|"other","refusal_kind": "index_returned"|"remark_not_accepted","register_kind": "drawing"|"calculation_note"|"datasheet"|"method_statement"|"other","register_status": "to_do"|"in_progress"|"validated","remark_action": "reply_only"|"rework","remark_sort_origin": "model"|"human","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","result_kind": "check_result"|"assessment"|"requirement_version"|"intake_file"|"datasheet_row","review_meaning": "accepted"|"resubmit"|"refused","share_action": "share"|"withdraw","subject_kind": "rule"|"feature","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","trade": "hvac"|"smoke_control"|"electrical_power"|"low_current"|"sprinkler"|"piping"|"other","triage_decision": "confirmed"|"rejected"|"duplicate","unvalidated_reply": "empty"|"marked","validation_status": "not_validated"|"validated"|"withdrawn","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned"
+            "account_action_kind": "disable"|"reset_factor","assessment_origin": "llm"|"human","assessment_status": "proposed"|"validated"|"rejected","assurance_level": "calculation"|"formal_proof","audit_stratum": "finding"|"no_gap"|"not_found"|"other","audit_verdict": "agreed"|"wrong"|"missed","baseline_origin": "human"|"migration","check_rule": "duct_air_velocity_max"|"pipe_water_velocity_max"|"threshold"|"ratio_min"|"ratio_max"|"sum_balance"|"supply_extract_overpressure"|"supply_extract_underpressure"|"fan_pressure_vs_network"|"installed_power_vs_load"|"stated_duct_velocity"|"coil_power_consistency"|"water_flow_consistency"|"heat_recovery_efficiency"|"classification_match"|"smoke_threshold"|"smoke_ratio_min"|"smoke_ratio_max"|"smoke_opening_velocity"|"smoke_class_match","check_state": "satisfied"|"violated"|"not_verifiable"|"not_checked"|"not_applicable","clause_decision": "accepted"|"refused","comparator": "le"|"lt"|"ge"|"gt","contract_status": "in_scope"|"potentially_out_of_scope"|"disputed"|"undetermined","datasheet_flag": "gap"|"within"|"to_compare","datasheet_outcome": "compared"|"nothing_found"|"model_error","datasheet_row_kind": "pair"|"no_requirement"|"no_characteristic","document_language": "french"|"english","document_type": "specification"|"review_sheet"|"annotated_pdf"|"bcf"|"reply_sheet"|"execution_document"|"site_minutes","due_source": "manual","entry_flag_outcome": "checked"|"new_index_started","entry_link_kind": "sizes"|"represents"|"specifies_equipment_of"|"refers_to","entry_link_origin": "manual"|"template","feedback_category": "wrong"|"missed"|"unclear","fragment_phase": "contract"|"change_order"|"execution"|"review"|"site_meeting"|"reference","grant_action": "grant"|"revoke","index_event_kind": "drafted"|"verified"|"verification_returned"|"approved"|"approval_returned"|"deposited","intake_origin": "rule"|"model","link_decision": "confirmed"|"rejected","model_task": "default"|"assistant"|"datasheet_comparison","note_item_outcome_kind": "check"|"not_checked"|"reviewed"|"not_applicable","ocr_zone_origin": "callout"|"rectangle","order_format": "pdf_text_layer"|"xlsx"|"docx"|"dwg","party_kind": "internal"|"external_design_office","piece_kind": "cctp"|"ccap"|"dpgf"|"drawing"|"schedule"|"technical_note"|"meeting_minutes"|"change_order"|"document_list"|"other"|"regulation"|"mandatory_standard"|"voluntary_standard","precedence_basis": "rule"|"human","project_role": "change_manager"|"producer"|"checker"|"approver"|"compliance_officer"|"management"|"administrator","quantity_kind": "length"|"area"|"volume_flow"|"velocity"|"pressure"|"power"|"sound_level"|"ratio"|"flow_per_occupant"|"flow_per_area"|"air_change_rate"|"power_per_area"|"pressure_per_length","question_side": "contractor"|"party","question_status": "open"|"answered"|"closed","reference_mode": "reference_only"|"licensed_text","refusal_cause": "incomplete"|"calculation_to_redo"|"contract_requirement_not_taken_up"|"remark_not_taken_up"|"inconsistent_with_other_document"|"presentation"|"outside_contract"|"already_answered"|"contradicted_by_contract_piece"|"technical_basis_missing"|"request_unclear"|"other","refusal_kind": "index_returned"|"remark_not_accepted","register_kind": "drawing"|"calculation_note"|"datasheet"|"method_statement"|"other","register_status": "to_do"|"in_progress"|"validated","remark_action": "reply_only"|"rework","remark_sort_origin": "model"|"human","reply_link_decision": "attached"|"confirmed"|"rejected","reply_link_method": "reference"|"similarity","requirement_status": "proposed"|"validated"|"rejected","result_kind": "check_result"|"assessment"|"requirement_version"|"intake_file"|"datasheet_row","review_meaning": "accepted"|"resubmit"|"refused","share_action": "share"|"withdraw","subject_kind": "rule"|"feature","technical_merit": "justified"|"partially_justified"|"unjustified"|"undetermined","trade": "hvac"|"smoke_control"|"electrical_power"|"low_current"|"sprinkler"|"piping"|"other","triage_decision": "confirmed"|"rejected"|"duplicate","unvalidated_reply": "empty"|"marked","validation_status": "not_validated"|"validated"|"withdrawn","value_source": "passage"|"drawing_zone"|"manual","workflow_stage": "checking"|"approval"|"approved"|"returned"
           }
           CompositeTypes: {
             "dashboard_item": {
@@ -3859,7 +4127,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_action_kind": ["disable", "reset_factor"],"assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"assurance_level": ["calculation", "formal_proof"],"audit_stratum": ["finding", "no_gap", "not_found", "other"],"audit_verdict": ["agreed", "wrong", "missed"],"baseline_origin": ["human", "migration"],"check_rule": ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold", "ratio_min", "ratio_max", "sum_balance", "supply_extract_overpressure", "supply_extract_underpressure", "fan_pressure_vs_network", "installed_power_vs_load", "stated_duct_velocity", "coil_power_consistency", "water_flow_consistency", "heat_recovery_efficiency", "classification_match", "smoke_threshold", "smoke_ratio_min", "smoke_ratio_max", "smoke_opening_velocity", "smoke_class_match"],"check_state": ["satisfied", "violated", "not_verifiable", "not_checked", "not_applicable"],"clause_decision": ["accepted", "refused"],"comparator": ["le", "lt", "ge", "gt"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"datasheet_flag": ["gap", "within", "to_compare"],"datasheet_outcome": ["compared", "nothing_found", "model_error"],"datasheet_row_kind": ["pair", "no_requirement", "no_characteristic"],"document_language": ["french", "english"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet", "execution_document", "site_minutes"],"due_source": ["manual"],"entry_flag_outcome": ["checked", "new_index_started"],"entry_link_kind": ["sizes", "represents", "specifies_equipment_of", "refers_to"],"entry_link_origin": ["manual", "template"],"feedback_category": ["wrong", "missed", "unclear"],"fragment_phase": ["contract", "change_order", "execution", "review", "site_meeting", "reference"],"grant_action": ["grant", "revoke"],"index_event_kind": ["drafted", "verified", "verification_returned", "approved", "approval_returned", "deposited"],"intake_origin": ["rule", "model"],"link_decision": ["confirmed", "rejected"],"model_task": ["default", "assistant", "datasheet_comparison"],"ocr_zone_origin": ["callout", "rectangle"],"order_format": ["pdf_text_layer", "xlsx", "docx", "dwg"],"party_kind": ["internal", "external_design_office"],"piece_kind": ["cctp", "ccap", "dpgf", "drawing", "schedule", "technical_note", "meeting_minutes", "change_order", "document_list", "other", "regulation", "mandatory_standard", "voluntary_standard"],"project_role": ["change_manager", "producer", "checker", "approver", "compliance_officer", "management", "administrator"],"quantity_kind": ["length", "area", "volume_flow", "velocity", "pressure", "power", "sound_level", "ratio", "flow_per_occupant", "flow_per_area", "air_change_rate", "power_per_area", "pressure_per_length"],"question_side": ["contractor", "party"],"question_status": ["open", "answered", "closed"],"reference_mode": ["reference_only", "licensed_text"],"refusal_cause": ["incomplete", "calculation_to_redo", "contract_requirement_not_taken_up", "remark_not_taken_up", "inconsistent_with_other_document", "presentation", "outside_contract", "already_answered", "contradicted_by_contract_piece", "technical_basis_missing", "request_unclear", "other"],"refusal_kind": ["index_returned", "remark_not_accepted"],"register_kind": ["drawing", "calculation_note", "datasheet", "method_statement", "other"],"register_status": ["to_do", "in_progress", "validated"],"remark_action": ["reply_only", "rework"],"remark_sort_origin": ["model", "human"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"requirement_status": ["proposed", "validated", "rejected"],"result_kind": ["check_result", "assessment", "requirement_version", "intake_file", "datasheet_row"],"review_meaning": ["accepted", "resubmit", "refused"],"share_action": ["share", "withdraw"],"subject_kind": ["rule", "feature"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"],"trade": ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler", "piping", "other"],"triage_decision": ["confirmed", "rejected", "duplicate"],"unvalidated_reply": ["empty", "marked"],"validation_status": ["not_validated", "validated", "withdrawn"],"value_source": ["passage", "drawing_zone", "manual"],"workflow_stage": ["checking", "approval", "approved", "returned"]
+            "account_action_kind": ["disable", "reset_factor"],"assessment_origin": ["llm", "human"],"assessment_status": ["proposed", "validated", "rejected"],"assurance_level": ["calculation", "formal_proof"],"audit_stratum": ["finding", "no_gap", "not_found", "other"],"audit_verdict": ["agreed", "wrong", "missed"],"baseline_origin": ["human", "migration"],"check_rule": ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold", "ratio_min", "ratio_max", "sum_balance", "supply_extract_overpressure", "supply_extract_underpressure", "fan_pressure_vs_network", "installed_power_vs_load", "stated_duct_velocity", "coil_power_consistency", "water_flow_consistency", "heat_recovery_efficiency", "classification_match", "smoke_threshold", "smoke_ratio_min", "smoke_ratio_max", "smoke_opening_velocity", "smoke_class_match"],"check_state": ["satisfied", "violated", "not_verifiable", "not_checked", "not_applicable"],"clause_decision": ["accepted", "refused"],"comparator": ["le", "lt", "ge", "gt"],"contract_status": ["in_scope", "potentially_out_of_scope", "disputed", "undetermined"],"datasheet_flag": ["gap", "within", "to_compare"],"datasheet_outcome": ["compared", "nothing_found", "model_error"],"datasheet_row_kind": ["pair", "no_requirement", "no_characteristic"],"document_language": ["french", "english"],"document_type": ["specification", "review_sheet", "annotated_pdf", "bcf", "reply_sheet", "execution_document", "site_minutes"],"due_source": ["manual"],"entry_flag_outcome": ["checked", "new_index_started"],"entry_link_kind": ["sizes", "represents", "specifies_equipment_of", "refers_to"],"entry_link_origin": ["manual", "template"],"feedback_category": ["wrong", "missed", "unclear"],"fragment_phase": ["contract", "change_order", "execution", "review", "site_meeting", "reference"],"grant_action": ["grant", "revoke"],"index_event_kind": ["drafted", "verified", "verification_returned", "approved", "approval_returned", "deposited"],"intake_origin": ["rule", "model"],"link_decision": ["confirmed", "rejected"],"model_task": ["default", "assistant", "datasheet_comparison"],"note_item_outcome_kind": ["check", "not_checked", "reviewed", "not_applicable"],"ocr_zone_origin": ["callout", "rectangle"],"order_format": ["pdf_text_layer", "xlsx", "docx", "dwg"],"party_kind": ["internal", "external_design_office"],"piece_kind": ["cctp", "ccap", "dpgf", "drawing", "schedule", "technical_note", "meeting_minutes", "change_order", "document_list", "other", "regulation", "mandatory_standard", "voluntary_standard"],"precedence_basis": ["rule", "human"],"project_role": ["change_manager", "producer", "checker", "approver", "compliance_officer", "management", "administrator"],"quantity_kind": ["length", "area", "volume_flow", "velocity", "pressure", "power", "sound_level", "ratio", "flow_per_occupant", "flow_per_area", "air_change_rate", "power_per_area", "pressure_per_length"],"question_side": ["contractor", "party"],"question_status": ["open", "answered", "closed"],"reference_mode": ["reference_only", "licensed_text"],"refusal_cause": ["incomplete", "calculation_to_redo", "contract_requirement_not_taken_up", "remark_not_taken_up", "inconsistent_with_other_document", "presentation", "outside_contract", "already_answered", "contradicted_by_contract_piece", "technical_basis_missing", "request_unclear", "other"],"refusal_kind": ["index_returned", "remark_not_accepted"],"register_kind": ["drawing", "calculation_note", "datasheet", "method_statement", "other"],"register_status": ["to_do", "in_progress", "validated"],"remark_action": ["reply_only", "rework"],"remark_sort_origin": ["model", "human"],"reply_link_decision": ["attached", "confirmed", "rejected"],"reply_link_method": ["reference", "similarity"],"requirement_status": ["proposed", "validated", "rejected"],"result_kind": ["check_result", "assessment", "requirement_version", "intake_file", "datasheet_row"],"review_meaning": ["accepted", "resubmit", "refused"],"share_action": ["share", "withdraw"],"subject_kind": ["rule", "feature"],"technical_merit": ["justified", "partially_justified", "unjustified", "undetermined"],"trade": ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler", "piping", "other"],"triage_decision": ["confirmed", "rejected", "duplicate"],"unvalidated_reply": ["empty", "marked"],"validation_status": ["not_validated", "validated", "withdrawn"],"value_source": ["passage", "drawing_zone", "manual"],"workflow_stage": ["checking", "approval", "approved", "returned"]
           }
         }
 } as const

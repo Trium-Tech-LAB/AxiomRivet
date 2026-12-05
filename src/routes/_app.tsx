@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Ban,
   BookCheck,
+  Calculator,
   ChevronDown,
   ClipboardCheck,
   FileSearch,
@@ -11,6 +12,7 @@ import {
   FolderUp,
   Gauge,
   Landmark,
+  Layers,
   LayoutGrid,
   Library,
   Link2,
@@ -110,6 +112,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     return (
       <Group>
         {link("/projects/$projectId/office", "register.open", FileText)}
+        {link("/projects/$projectId/notes", "notes.open", Calculator)}
         {link("/projects/$projectId/questions", "questions.open", MessageCircleQuestionMark)}
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
@@ -126,10 +129,12 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
         {link("/projects/$projectId/datasheets", "datasheets.open", FileSearch)}
         {link("/projects/$projectId/references", "references.open", Library)}
+        {link("/projects/$projectId/precedence", "precedence.open", Layers)}
         {link("/projects/$projectId", "nav.project", FolderUp, true)}
       </Group>
       <Group label="nav.groups.ours">
         {link("/projects/$projectId/checks", "checks.open", ClipboardCheck)}
+        {link("/projects/$projectId/notes", "notes.open", Calculator)}
         {link("/projects/$projectId/review", "review.open", MessageSquare)}
       </Group>
       <Group label="nav.groups.waiting">

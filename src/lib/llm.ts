@@ -9,6 +9,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
+import { simulatedNoteInventory } from "./calc-note/simulated";
 import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedComparison } from "./datasheet/simulated";
 import type { DatasheetInput } from "./datasheet/values";
@@ -18,7 +19,7 @@ import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 export { CONTRACT_STATUS, TECHNICAL_MERIT };
 
 /** Bounds on what one call may return. */
-export const OUTPUT_LIMITS = { citations: 6, replyChars: 4000, missingChars: 2000 };
+export const OUTPUT_LIMITS = { citations: 6, replyChars: 4000, missingChars: 2000, noteItems: 30 };
 
 export const llmAssessmentSchema = z.object({
   technical_merit: z.enum(TECHNICAL_MERIT),
@@ -93,6 +94,41 @@ export interface RequirementModel {
   proposeRequirement(prompt: Prompt, fragment: CandidateFragment): Promise<RequirementAnswer>;
 }
 
+/** R19: the calculations one fragment of a calculation note states, each with its citation. */
+export const noteInventorySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        quantity: z.string().max(200),
+        value: z.string().max(40),
+        unit: z.string().max(20),
+        passage: z.string().max(2000),
+        inputs: z.array(z.string().max(100)).max(20),
+      }),
+    )
+    .max(OUTPUT_LIMITS.noteItems),
+});
+export type NoteInventory = z.infer<typeof noteInventorySchema>;
+export type NoteInventoryAnswer = NoteInventory & { usage?: TokenUsage };
+
+/** A value the note's reader found in the fragment: a hint for the model, never an item. */
+export type NoteCandidate = {
+  passage: string;
+  value: string;
+  unit: string | null;
+  label: string | null;
+};
+
+/** What the inventory of a note needs from a model. */
+export interface InventoryModel {
+  readonly model: string;
+  proposeNoteItems(
+    prompt: Prompt,
+    fragment: CandidateFragment,
+    candidates: NoteCandidate[],
+  ): Promise<NoteInventoryAnswer>;
+}
+
 /** The usage of a call, or nothing when a count is missing or is not a non-negative integer. */
 function tokenUsage(input: unknown, output: unknown): { usage: TokenUsage } | undefined {
   const valid = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
@@ -154,7 +190,8 @@ export interface ClassificationModel {
 export type ModelClient = AssessmentModel &
   RequirementModel &
   ClassificationModel &
-  DatasheetModel & {
+  DatasheetModel &
+  InventoryModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -199,6 +236,10 @@ export class AnthropicModel implements ModelClient {
 
   async compareDatasheet(prompt: Prompt): Promise<DatasheetAnswer> {
     return this.call(prompt, datasheetComparisonSchema);
+  }
+
+  async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
+    return this.call(prompt, noteInventorySchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -262,6 +303,15 @@ export class SimulatedModel implements ModelClient {
 
   async compareDatasheet(_prompt: Prompt, input: DatasheetInput): Promise<DatasheetProposal> {
     return simulatedComparison(input);
+  }
+
+  /** The reader's values of the fragment, as items: it measures the pipeline, not a model. */
+  async proposeNoteItems(
+    _prompt: Prompt,
+    _fragment: CandidateFragment,
+    candidates: NoteCandidate[],
+  ): Promise<NoteInventory> {
+    return simulatedNoteInventory(candidates);
   }
 
   /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
@@ -340,6 +390,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.compareDatasheet(...args);
   }
 
+  async proposeNoteItems(
+    ...args: Parameters<ModelClient["proposeNoteItems"]>
+  ): Promise<NoteInventoryAnswer> {
+    await this.before();
+    return this.inner.proposeNoteItems(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -381,8 +438,14 @@ export const OPENROUTER_PROVIDER_POLICY = { zdr: true, data_collection: "deny" }
 export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-/** The three calls of a model client; each may run at its own effort (evals/MODELS.md). */
-export const LLM_TASKS = ["assessment", "requirement", "classification", "datasheet"] as const;
+/** The calls of a model client; each may run at its own effort (evals/MODELS.md). */
+export const LLM_TASKS = [
+  "assessment",
+  "requirement",
+  "classification",
+  "datasheet",
+  "inventory",
+] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
@@ -497,6 +560,15 @@ export class OpenAiCompatibleModel implements ModelClient {
       datasheetComparisonSchema,
       schemaInstruction(datasheetComparisonSchema),
       "datasheet",
+    );
+  }
+
+  async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
+    return this.call(
+      prompt,
+      noteInventorySchema,
+      schemaInstruction(noteInventorySchema),
+      "inventory",
     );
   }
 
