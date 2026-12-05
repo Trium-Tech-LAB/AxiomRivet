@@ -799,7 +799,19 @@ export const fr: Messages = {
       manual: "Saisie pour cette remarque",
       sheet: "Reprise de la fiche de remarques",
       delay: "Délai compté depuis le {from}",
+      calibrated: "Délai de réponse du projet ({days} j) compté depuis le {from}",
+      frozen:
+        "{origin} : {days} j comptés depuis le {from}, gardée jusqu'à ce qu'une personne la change",
     },
+    dueOrigin: {
+      exported: "Communiquée par un export",
+      confirmed: "Confirmée par une personne",
+      accepted: "Proposition acceptée par une personne",
+    },
+    proposal:
+      "L'historique donne maintenant le {date} ({days} j depuis le {from}) : proposé, non appliqué.",
+    acceptProposal: "Accepter la date proposée",
+    confirmDue: "Confirmer cette date comme communiquée",
     noDue: "Pas d'échéance",
     delayNoReturn: "Délai après le retour : le retour n'a pas de date",
     sheetTextOnly: "Reprise de la fiche, non lue comme une date",
@@ -830,17 +842,24 @@ export const fr: Messages = {
         "La date due d'une remarque sans date saisie : celle de la fiche de remarques, ou un délai compté depuis la date du retour (souvent fixé par le CCAP).",
       sheet: "La date de la fiche de remarques",
       delay: "Un délai après la date du retour",
+      calibrated: "Le délai de réponse calibré sur l'historique du projet",
       days: "Jours",
+      fallbackDays: "Jours quand l'historique est trop court",
       save: "Enregistrer le défaut",
       current: {
         sheet: "Actuellement : la date de la fiche de remarques.",
         delay: "Actuellement : {days} jours après la date du retour.",
+        calibrated:
+          "Actuellement : le délai de réponse calibré après la date du retour ({days} jours quand l'historique est trop court).",
+        calibratedNoFallback:
+          "Actuellement : le délai de réponse calibré après la date du retour (pas de date quand l'historique est trop court).",
       },
     },
     errors: {
       forbidden: "Votre compte ne peut pas enregistrer cela pour cette remarque.",
       refused:
         "Refusé : ce statut ne suit pas le statut actuel, sa source manque, ou le compte ne lit pas cette remarque.",
+      stale: "Cette date n'est plus celle proposée : la page montre la proposition actuelle.",
       invalid: "L'enregistrement n'a pas abouti.",
     },
   },
@@ -1970,13 +1989,15 @@ export const fr: Messages = {
     criteria: {
       c1: "Épinglé : {value}",
       c2: "En attente de ce document : {value}",
-      c3: "À envoyer au plus tard le {value} (besoin le {needed}, moins {review} j de visa et {margin} j de marge)",
-      c3Missing: "Non saisi : {durations}.",
+      c3: "À envoyer au plus tard le {value} (besoin le {needed}, moins {review} j de visa, {reviewLevel}, et {margin} j de marge, {marginLevel})",
+      c3Missing: "Sans valeur : {durations}.",
       c4: "Remarques à reprendre : {value}",
       c5: "Date, code : {value}",
     },
     durations: {
       client_review: "délai de visa",
+      reply_time: "délai de réponse à un retour",
+      review_cycles: "cycles de visa",
       resubmission_margin: "marge de reprise",
     },
     kinds: {
@@ -2113,13 +2134,78 @@ export const fr: Messages = {
       withdrawReason: "Motif du retrait",
     },
     durations_: {
-      title: "Délais pour la date limite d'envoi",
+      title: "Valeurs saisies pour tout le projet",
       intro:
-        "Jours calendaires, les mêmes pour tout le projet. La date limite d'envoi d'un document est sa date de besoin moins les deux.",
+        "Jours calendaires. Elles s'appliquent quand l'historique est trop court. Citez mot pour mot le passage du marché pour le référencer.",
       client_review: "Délai de visa (jours)",
       resubmission_margin: "Marge de reprise (jours)",
+      passage: "Passage du marché (facultatif)",
+      cited: "fixé par le marché : « {passage} »",
       notEntered: "non saisi",
       save: "Enregistrer",
+    },
+    calibration: {
+      title: "Délais calibrés sur l'historique du projet",
+      indicative: "Non validé, résultat indicatif",
+      computedAt: "calculé le {at}",
+      intro:
+        "Par lot et par type de document : la médiane des {k} dernières observations terminées, comptées sur les dates enregistrées au registre. En dessous de {m}, le même type sur tout le projet, puis la valeur saisie, puis aucune. La valeur fixée par une personne l'emporte toujours.",
+      workPackage: "Lot",
+      common: "Commun au marché (sans lot)",
+      kind: "Type",
+      noValue: "aucune",
+      days: "{value} j",
+      cycles: { one: "{count} cycle", other: "{count} cycles" },
+      levels: {
+        entry: "ce document",
+        override: "fixée par une personne",
+        scope: "calibrée sur ce lot et ce type",
+        kind: "calibrée sur ce type, tout le projet",
+        computed: "calculée depuis les valeurs calibrées",
+        entered: "saisie",
+        contract: "fixée par le marché",
+        none: "sans valeur",
+      },
+      basis: {
+        override: "Fixée par une personne : {reason}. Valeur calibrée : {calibrated}.",
+        scope:
+          "Médiane des {n} dernières des {total} observations terminées de ce lot et de ce type (fenêtre {k}).",
+        kind: "Moins de {m} observations terminées ici ({scope}) : médiane des {n} dernières des {total} de ce type sur tout le projet.",
+        computed: "({cycles} cycles - 1) x ({review} j de visa + {reply} j de réponse).",
+        entered:
+          "Moins de {m} observations terminées ({scope}) pour ce type sur le projet : la valeur saisie.",
+        contract:
+          "Moins de {m} observations terminées ({scope}) pour ce type sur le projet : la valeur fixée par le marché, « {passage} ».",
+        none: "Moins de {m} observations terminées ({scope}) pour ce type sur le projet, et aucune valeur saisie.",
+        open: {
+          one: "{count} cycle encore ouvert est compté à sa durée écoulée.",
+          other: "{count} cycles encore ouverts sont comptés à leur durée écoulée.",
+        },
+        excluded: {
+          one: "{count} observation finie avant son début est écartée.",
+          other: "{count} observations finies avant leur début sont écartées.",
+        },
+      },
+      showObservations: "Voir les observations",
+      noObservations: "Aucune observation que vous lisez.",
+      observation: "du {start} au {end} : {value}",
+      openObservation: "depuis le {start}, encore ouvert : {value} pour l'instant",
+      excludedOne: "écartée",
+      hiddenObservations: {
+        one: "{count} autre observation terminée est dans un lot que vous ne lisez pas.",
+        other: "{count} autres observations terminées sont dans des lots que vous ne lisez pas.",
+      },
+      overrideDays: "Valeur (jours)",
+      overrideCycles: "Valeur (cycles)",
+      reason: "Motif",
+      override: "Fixer cette valeur",
+      withdrawOverride: "Retirer la valeur fixée",
+      windowK: "Fenêtre K (observations)",
+      minimumM: "Minimum M",
+      saveWindow: "Enregistrer K et M",
+      entryTitle: "Délais de ce document",
+      entryOverride: "Fixer une valeur pour ce document",
+      duration: "Délai",
     },
     export: { button: "Exporter", sheet: "Registre", fileName: "registre-documents" },
     errors: {
@@ -2139,6 +2225,9 @@ export const fr: Messages = {
       prerequisiteCycle: "Refusé : ce document attend déjà celui-ci, directement ou par d'autres.",
       prerequisiteItemNotValidated: "Seul un élément d'interface validé peut attendre un document.",
       prerequisiteWithdrawn: "Ce préalable est déjà retiré.",
+      citationNotFound:
+        "Ce passage ne figure mot pour mot dans aucune pièce du marché que vous lisez.",
+      citationAmbiguous: "Ce passage figure à plusieurs endroits du marché : citez-en davantage.",
     },
     office: {
       send: "Envoyer à {office}",

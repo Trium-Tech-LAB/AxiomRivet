@@ -13,7 +13,7 @@ import {
   importIndexReturn,
   importRegisterList,
   listMappingSchema,
-  readDurations,
+  readCalibration,
   readEntry,
   readRegister,
 } from "./register.server";
@@ -30,9 +30,10 @@ export const getRegister = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), entryId: z.uuid().optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [rows, packages, roles, codes, entry, assigned, sent, parties, durations, level] =
+    const calibrationRead = readCalibration(supabase, data.projectId);
+    const [rows, packages, roles, codes, entry, assigned, sent, parties, calibration, level] =
       await Promise.all([
-        readRegister(supabase, data.projectId),
+        readRegister(supabase, data.projectId, calibrationRead),
         supabase
           .from("work_package")
           .select("id, code, trade")
@@ -59,7 +60,7 @@ export const getRegister = createServerFn({ method: "GET" })
           .select("id, kind, name")
           .eq("project_id", data.projectId)
           .order("created_at"),
-        readDurations(supabase, data.projectId),
+        calibrationRead,
         supabase.rpc("access_level", { p_project_id: data.projectId }),
       ]);
     for (const r of [packages, roles, codes, assigned, sent, parties, level])
@@ -96,7 +97,7 @@ export const getRegister = createServerFn({ method: "GET" })
       codes: [...meanings].map(([code, meaning]) => ({ code, meaning })),
       entry,
       offices,
-      durations,
+      calibration,
       fullAccess: level.data === "full",
       // R39 panels: internal accounts only (an external office reads none of it).
       internal: level.data === "full" || level.data === "limited",

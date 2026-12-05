@@ -11,7 +11,9 @@ export function placedLabel(t: Translate, placed: Placed) {
     value: placed.on,
     needed: placed.neededOn,
     review: placed.reviewDays,
+    reviewLevel: t(`register.calibration.levels.${placed.reviewLevel}`),
     margin: placed.marginDays,
+    marginLevel: t(`register.calibration.levels.${placed.marginLevel}`),
   });
   return placed.missing.length === 0
     ? text

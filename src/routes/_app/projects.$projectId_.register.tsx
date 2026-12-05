@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus, Tags, Upload } from "lucide-react";
 import { z } from "zod";
 import { PARTY_ICON, partyColor } from "@/components/Party";
+import { CalibrationPanel } from "@/components/register/Calibration";
 import { HolderChip, Track } from "@/components/register/Lifecycle";
 import {
   AddEntryForm,
@@ -11,7 +12,7 @@ import {
   ListImport,
   RowAction,
 } from "@/components/register/RegisterParts";
-import { DurationsPanel, SteeringPanel } from "@/components/register/Steering";
+import { SteeringPanel } from "@/components/register/Steering";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getEntryLinks } from "@/lib/links/links";
@@ -100,10 +101,11 @@ function RegisterScreen() {
       {search.panel === "list" && <ListImport projectId={project.id} />}
       {search.panel === "codes" && <CodesPanel projectId={project.id} codes={register.codes} />}
       {register.internal && (
-        <DurationsPanel
+        <CalibrationPanel
           projectId={project.id}
-          durations={register.durations}
-          canWrite={
+          calibration={register.calibration}
+          workPackages={workPackages}
+          canManage={
             register.fullAccess &&
             (roles.includes("change_manager") || roles.includes("administrator"))
           }
@@ -299,6 +301,7 @@ function RegisterScreen() {
       )}
       {register.entry && register.internal && (
         <SteeringPanel
+          projectId={project.id}
           entry={register.entry}
           rows={rows}
           canWrite={roles.includes("change_manager")}

@@ -1,18 +1,14 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { EntryDurations } from "@/components/register/Calibration";
 import { Refusal, useAction } from "@/components/register/RegisterParts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
-import { DURATIONS, type Durations, NEEDS, type RegisterRow } from "@/lib/register/rank";
+import { NEEDS, type RegisterRow } from "@/lib/register/rank";
 import type { getRegister } from "@/lib/register/register";
-import {
-  addPrerequisite,
-  setNeededBy,
-  setProjectDuration,
-  withdrawPrerequisite,
-} from "@/lib/register/steering";
+import { addPrerequisite, setNeededBy, withdrawPrerequisite } from "@/lib/register/steering";
 
 // R39: the needed-by date of a document, what waits on it, and the project's delays (decision
 // D7, criteria 2 and 3).
@@ -24,11 +20,13 @@ type End = Entry["prerequisites"]["waitsOn"][number];
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 export function SteeringPanel({
+  projectId,
   entry,
   rows,
   canWrite,
   today,
 }: {
+  projectId: string;
   entry: Entry;
   rows: RegisterRow[];
   canWrite: boolean;
@@ -75,6 +73,7 @@ export function SteeringPanel({
           {latest.on < today && ` · ${t("register.steering.past")}`}
         </div>
       )}
+      <EntryDurations projectId={projectId} entry={entry} canWrite={canWrite} />
       {canWrite && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -261,66 +260,3 @@ function EndLine({ end, canWrite }: { end: End; canWrite: boolean }) {
 }
 
 /** The project's review delay and resubmission margin: read by all, set by a full account. */
-export function DurationsPanel({
-  projectId,
-  durations,
-  canWrite,
-}: {
-  projectId: string;
-  durations: Durations;
-  canWrite: boolean;
-}) {
-  const t = useT();
-  const id = useId();
-  const save = useServerFn(setProjectDuration);
-  const { run, error, pending } = useAction();
-  const [values, setValues] = useState<Record<string, string>>(
-    Object.fromEntries(DURATIONS.map((d) => [d, durations[d]?.toString() ?? ""])),
-  );
-  return (
-    <details className="rounded-md border p-3 text-sm" data-testid="durations">
-      <summary className="w-fit cursor-pointer font-medium">
-        {t("register.durations_.title")}
-        <span className="ml-2 font-normal text-muted-foreground">
-          {DURATIONS.map(
-            (d) =>
-              `${t(`register.durations.${d}`)}: ${durations[d] ?? t("register.durations_.notEntered")}`,
-          ).join(" · ")}
-        </span>
-      </summary>
-      <p className="mt-2 text-xs text-muted-foreground">{t("register.durations_.intro")}</p>
-      {canWrite && (
-        <form
-          className="mt-2 flex flex-wrap items-end gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            for (const d of DURATIONS) {
-              const days = values[d] === "" ? null : Number(values[d]);
-              if (days === (durations[d] ?? null)) continue;
-              if (!(await run(() => save({ data: { projectId, duration: d, days } })))) return;
-            }
-          }}
-        >
-          {DURATIONS.map((d) => (
-            <div key={d} className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-${d}`}>{t(`register.durations_.${d}`)}</Label>
-              <Input
-                id={`${id}-${d}`}
-                type="number"
-                min={0}
-                max={365}
-                className="w-28"
-                value={values[d] ?? ""}
-                onChange={(e) => setValues({ ...values, [d]: e.target.value })}
-              />
-            </div>
-          ))}
-          <Button variant="outline" size="sm" disabled={pending}>
-            {t("register.durations_.save")}
-          </Button>
-        </form>
-      )}
-      <Refusal error={error} />
-    </details>
-  );
-}

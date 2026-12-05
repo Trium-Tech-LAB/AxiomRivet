@@ -14,7 +14,10 @@ export const STATUS_SOURCES = [
   "note",
 ] as const;
 export type StatusSource = (typeof STATUS_SOURCES)[number];
-export const DUE_SOURCES = ["manual", "sheet", "delay"] as const;
+export const DUE_SOURCES = ["manual", "sheet", "delay", "calibrated", "frozen"] as const;
+/** How a frozen due date came to be (R40): communicated by an export, confirmed, or accepted. */
+export const DUE_ORIGINS = ["exported", "confirmed", "accepted"] as const;
+export type DueOrigin = (typeof DUE_ORIGINS)[number];
 export type DueSource = (typeof DUE_SOURCES)[number];
 
 /** The statuses a person may record next, as the database enforces them. */
@@ -55,7 +58,9 @@ const outcome = (error: { code?: string } | null) =>
             ? ("forbidden" as const)
             : error.code === "23514"
               ? ("refused" as const)
-              : ("invalid" as const),
+              : error.code === "AR111"
+                ? ("stale" as const)
+                : ("invalid" as const),
       };
 
 /**
@@ -163,6 +168,11 @@ export const getFollowUp = createServerFn({ method: "GET" })
             dueOn: r.due_on,
             dueSource: r.due_source as DueSource | null,
             dueFrom: r.due_from,
+            dueDays: r.due_days,
+            dueOrigin: r.due_origin as DueOrigin | "entered" | null,
+            // R40: a frozen date the rule would now move, proposed beside it.
+            proposedOn: r.proposed_on,
+            proposedDays: r.proposed_days,
             status,
             recorded: r.status_at !== null,
             statusSource: r.status_source as StatusSource | null,
@@ -205,7 +215,7 @@ export const setDueRuleFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       projectId: z.uuid(),
-      basis: z.enum(["sheet", "delay"]),
+      basis: z.enum(["sheet", "delay", "calibrated"]),
       delayDays: z.number().int().min(1).max(365).nullable(),
     }),
   )
@@ -214,7 +224,7 @@ export const setDueRuleFn = createServerFn({ method: "POST" })
     const { error } = await supabase.rpc("set_remark_due_rule", {
       p_project_id: data.projectId,
       p_basis: data.basis,
-      ...(data.basis === "delay" && data.delayDays && { p_delay_days: data.delayDays }),
+      ...(data.basis !== "sheet" && data.delayDays && { p_delay_days: data.delayDays }),
     });
     return outcome(error);
   });
@@ -251,6 +261,27 @@ export const setRemarkWorkPackageFn = createServerFn({ method: "POST" })
       p_table: "comment",
       p_row_id: data.commentId,
       p_work_package_id: data.workPackageId,
+    });
+    return outcome(error);
+  });
+
+/** R40: a person confirms a date counted by the rule as communicated: it no longer moves. */
+export const confirmRemarkDueFn = createServerFn({ method: "POST" })
+  .validator(z.object({ commentId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("confirm_remark_due", { p_comment_id: data.commentId });
+    return outcome(error);
+  });
+
+/** R40: a person accepts the date proposed beside a frozen one, as it was shown to them. */
+export const acceptDueProposalFn = createServerFn({ method: "POST" })
+  .validator(z.object({ commentId: z.uuid(), expectedOn: z.iso.date() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("accept_due_proposal", {
+      p_comment_id: data.commentId,
+      p_expected_on: data.expectedOn,
     });
     return outcome(error);
   });

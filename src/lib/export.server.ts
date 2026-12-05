@@ -58,8 +58,25 @@ export async function buildResponseSheet(
     .order("ordinal");
   if (result.error) throw new Error(result.error.message);
   const validated = await validatedFeatures(supabase);
+  // R40, no silent change: the due dates the project's rule counts are communicated by this
+  // export, so they are frozen first (an inserted row each); a later recalibration proposes a new
+  // date beside them instead of moving them. Only internal accounts read (and freeze) them.
+  const counted = await supabase.rpc("remark_follow_up", { p_project_id: projectId });
+  if (counted.error) throw new Error(counted.error.message);
+  const toFreeze = (counted.data ?? [])
+    .filter((f) => f.due_on && (f.due_source === "delay" || f.due_source === "calibrated"))
+    .map((f) => f.comment_id);
+  if (toFreeze.length > 0) {
+    const frozen = await supabase.rpc("freeze_exported_due", {
+      p_project_id: projectId,
+      p_comment_ids: toFreeze,
+    });
+    if (frozen.error) throw new Error(frozen.error.message);
+  }
   const [followUp, workPackages, members] = await Promise.all([
-    supabase.rpc("remark_follow_up", { p_project_id: projectId }),
+    toFreeze.length > 0
+      ? supabase.rpc("remark_follow_up", { p_project_id: projectId })
+      : Promise.resolve(counted),
     supabase.from("work_package").select("id, code").eq("project_id", projectId),
     supabase.rpc("project_members", { p_project_id: projectId }),
   ]);
@@ -148,7 +165,7 @@ function followColumns(
   emailOf: Map<string, string | null>,
 ) {
   if (!row) return {};
-  const source = row.due_source as "manual" | "sheet" | "delay" | null;
+  const source = row.due_source as "manual" | "sheet" | "delay" | "calibrated" | "frozen" | null;
   const recorded = row.status_at !== null;
   const statusSource = row.status_source as
     | "review_code"
@@ -163,10 +180,24 @@ function followColumns(
     assignee: row.assignee_id ? (emailOf.get(row.assignee_id) ?? "") : "",
     dueOn: row.due_on ?? (source === null ? (row.mapped_due_text ?? "") : ""),
     dueSource:
-      source === "delay" && !row.due_from
+      (source === "delay" || source === "calibrated") && !row.due_from
         ? translate(locale, "followUp.delayNoReturn")
         : source
-          ? translate(locale, `followUp.dueSource.${source}`, { from: row.due_from ?? "" })
+          ? translate(locale, `followUp.dueSource.${source}`, {
+              from: row.due_from ?? "",
+              days: row.due_days ?? 0,
+              origin: translate(
+                locale,
+                `followUp.dueOrigin.${(row.due_origin ?? "exported") as "exported" | "confirmed" | "accepted"}`,
+              ),
+            }) +
+            (row.proposed_on
+              ? ` ${translate(locale, "followUp.proposal", {
+                  date: row.proposed_on,
+                  days: row.proposed_days ?? 0,
+                  from: row.due_from ?? "",
+                })}`
+              : "")
           : row.mapped_due_text
             ? translate(locale, "followUp.sheetTextOnly")
             : "",

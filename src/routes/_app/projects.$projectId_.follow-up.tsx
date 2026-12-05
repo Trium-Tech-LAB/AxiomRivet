@@ -8,7 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
 import {
+  acceptDueProposalFn,
   assignRemarkFn,
+  confirmRemarkDueFn,
+  type DueOrigin,
   disagrees,
   FOLLOW_STATUSES,
   type FollowStatus,
@@ -30,7 +33,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/follow-up")({
 
 type Data = Awaited<ReturnType<typeof getFollowUp>>;
 type Remark = Data["remarks"][number];
-type Refusal = "forbidden" | "refused" | "invalid";
+type Refusal = "forbidden" | "refused" | "stale" | "invalid";
 const select = "h-9 rounded-md border bg-background px-2 text-sm";
 
 /** Runs a server action, shows its refusal, reloads the page data on success. */
@@ -171,7 +174,7 @@ function DueRule({ projectId, rule }: { projectId: string; rule: Data["rule"] })
   const t = useT();
   const id = useId();
   const { act, busy, errorAlert } = useAction();
-  const [basis, setBasis] = useState<"sheet" | "delay">(rule.basis);
+  const [basis, setBasis] = useState<"sheet" | "delay" | "calibrated">(rule.basis);
   const [days, setDays] = useState(String(rule.delayDays ?? 14));
   return (
     <section
@@ -183,11 +186,15 @@ function DueRule({ projectId, rule }: { projectId: string; rule: Data["rule"] })
       <p data-testid="due-rule">
         {rule.basis === "delay"
           ? t("followUp.rule.current.delay", { days: rule.delayDays ?? 0 })
-          : t("followUp.rule.current.sheet")}
+          : rule.basis === "calibrated"
+            ? rule.delayDays
+              ? t("followUp.rule.current.calibrated", { days: rule.delayDays })
+              : t("followUp.rule.current.calibratedNoFallback")
+            : t("followUp.rule.current.sheet")}
       </p>
       {errorAlert}
       <div className="flex flex-wrap items-end gap-3">
-        {(["sheet", "delay"] as const).map((b) => (
+        {(["sheet", "delay", "calibrated"] as const).map((b) => (
           <label key={b} className="flex h-9 items-center gap-2">
             <input
               type="radio"
@@ -198,9 +205,11 @@ function DueRule({ projectId, rule }: { projectId: string; rule: Data["rule"] })
             {t(`followUp.rule.${b}`)}
           </label>
         ))}
-        {basis === "delay" && (
+        {basis !== "sheet" && (
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-days`}>{t("followUp.rule.days")}</Label>
+            <Label htmlFor={`${id}-days`}>
+              {basis === "calibrated" ? t("followUp.rule.fallbackDays") : t("followUp.rule.days")}
+            </Label>
             <Input
               id={`${id}-days`}
               type="number"
@@ -222,7 +231,7 @@ function DueRule({ projectId, rule }: { projectId: string; rule: Data["rule"] })
                 data: {
                   projectId,
                   basis,
-                  delayDays: basis === "delay" ? Number(days) || null : null,
+                  delayDays: basis !== "sheet" ? Number(days) || null : null,
                 },
               }),
             )
@@ -366,12 +375,54 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
             {remark.dueSource && (
               <span className="text-muted-foreground">
                 {" · "}
-                {remark.dueSource === "delay" && !remark.dueFrom
-                  ? t("followUp.delayNoReturn")
-                  : t(`followUp.dueSource.${remark.dueSource}`, { from: remark.dueFrom ?? "" })}
+                {dueSourceText(t, remark)}
               </span>
             )}
           </p>
+          {remark.proposedOn && (
+            <div className="flex flex-wrap items-center gap-2" data-testid="due-proposal">
+              <span>
+                {t("followUp.proposal", {
+                  date: remark.proposedOn,
+                  days: remark.proposedDays ?? 0,
+                  from: remark.dueFrom ?? "",
+                })}
+              </span>
+              {data.canFollow && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() =>
+                      acceptDueProposalFn({
+                        data: { commentId: remark.id, expectedOn: remark.proposedOn as string },
+                      }),
+                    )
+                  }
+                >
+                  {t("followUp.acceptProposal")}
+                </Button>
+              )}
+            </div>
+          )}
+          {data.canFollow &&
+            remark.dueOn &&
+            (remark.dueSource === "delay" || remark.dueSource === "calibrated") && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="w-fit"
+                disabled={busy}
+                onClick={() =>
+                  void act(() => confirmRemarkDueFn({ data: { commentId: remark.id } }))
+                }
+              >
+                {t("followUp.confirmDue")}
+              </Button>
+            )}
           {/* What the sheet wrote, whenever it is not the date shown as written (31/01 or 01/31). */}
           {remark.mappedDueText && remark.mappedDueText !== remark.dueOn && (
             <span className="text-xs text-muted-foreground">
@@ -559,5 +610,24 @@ function StatusForm({
         {t("followUp.record")}
       </Button>
     </fieldset>
+  );
+}
+
+/** Where a due date comes from, in words; a frozen date names how it was communicated. */
+function dueSourceText(t: ReturnType<typeof useT>, remark: Remark) {
+  if ((remark.dueSource === "delay" || remark.dueSource === "calibrated") && !remark.dueFrom)
+    return t("followUp.delayNoReturn");
+  if (remark.dueSource === "frozen")
+    return t("followUp.dueSource.frozen", {
+      origin: t(`followUp.dueOrigin.${(remark.dueOrigin ?? "exported") as DueOrigin}`),
+      from: remark.dueFrom ?? "",
+      days: remark.dueDays ?? 0,
+    });
+  return t(
+    `followUp.dueSource.${remark.dueSource as "manual" | "sheet" | "delay" | "calibrated"}`,
+    {
+      from: remark.dueFrom ?? "",
+      days: remark.dueDays ?? 0,
+    },
   );
 }

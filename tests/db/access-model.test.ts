@@ -132,6 +132,9 @@ function do1Expected(): Record<string, string[]> {
     "register_prerequisite",
     "register_prerequisite_in_force",
     "register_prerequisite_withdrawal",
+    // R40: the calibration's settings and the overrides of people.
+    "calibration_setting",
+    "duration_override",
     // R31: read through no policy at all (no grant), only by its functions.
     "invitation",
     // R17: reference texts and the deployment's licence; this fixture holds none.
