@@ -508,6 +508,79 @@ export const fr: Messages = {
     nextMatch: "Occurrence suivante",
     unavailable: "Source indisponible.",
   },
+  across: {
+    open: "Remarques d'un indice à l'autre",
+    title: "Remarques d'un indice à l'autre",
+    intro:
+      "Deux questions posées à chaque retour, auxquelles l'outil répond par des propositions qu'une personne confirme ou rejette. Seul ce qu'une personne a confirmé est compté.",
+    reliability:
+      "Jusqu'où s'y fier : une annotation sur le PDF (page et zone) situe une remarque de façon fiable ; une ligne de fiche qui cite une seule page ou section dans son texte ne la situe que partiellement (la numérotation imprimée peut différer des pages du fichier) ; une remarque sans emplacement unique (aucun, plusieurs, une plage, ou un endroit d'une autre pièce, comme une pièce du marché ou un plan) n'est jamais proposée. Les indices sont comparés sur leur couche texte, page par page et paragraphe par paragraphe : fiable sur les notes et pièces écrites au texte natif, peu fiable après une remise en page (beaucoup de passages lus alors comme modifiés), et non fait sur les plans.",
+    notInternal: "Cet écran est réservé aux comptes de l'organisation de l'entreprise.",
+    counts: {
+      newOnUnchanged: "Remarques nouvelles sur un passage inchangé, confirmées : {count}",
+      reRaised: "Remarques relevées à nouveau après reprise : {count}",
+    },
+    novelty: {
+      heading: "Remarques nouvelles sur un passage inchangé depuis l'indice précédent",
+      explain:
+        "Une remarque sans occurrence antérieure dans le retour précédent, qui pointe un passage dont le texte se lit de la même façon dans les deux indices.",
+      returnHeading: "{code} : indice {from} vers indice {to}",
+      returnFirst: "{code} : indice {to}",
+      notCompared: {
+        drawing: "Un plan : non comparé.",
+        firstIndex: "Premier indice retourné : rien à comparer.",
+        noText:
+          "Le texte de l'un des deux indices n'est pas importé. Importez chaque indice comme document d'exécution de cette entrée pour les comparer.",
+        noEntry: "Aucune entrée du registre ne porte ce code : non comparé.",
+      },
+      notProposed:
+        "Non proposées : {earlier} avec une occurrence antérieure, {otherDocument} sur un autre document, {noLocation} sans emplacement unique, {modified} sur un passage modifié, {absent} sur un passage absent de l'indice, {noText} sur une page sans texte.",
+      passage: "Passage comparé, tel qu'il se lit à l'indice {to}",
+      noLongerProposed: {
+        heading: "Confirmées auparavant, plus proposées",
+        explain:
+          "Une personne a confirmé ces remarques ; la comparaison ne les propose plus (reliées à une occurrence antérieure, ou texte importé à nouveau). Rejetez-en une pour la retirer du compte.",
+        item: "{code}, indice {to}",
+      },
+      none: "Aucune proposition pour ce retour.",
+      location: {
+        annotation: "Page {page}, annotation sur le PDF",
+        page: "Page {page}, citée dans la remarque",
+        section: "Section {article}, citée dans la remarque",
+      },
+      reliability: {
+        reliable: "Emplacement fiable",
+        partial: "Emplacement partiel",
+      },
+      state: {
+        proposed: "Proposée",
+        confirmed: "Confirmée",
+        rejected: "Rejetée",
+      },
+      confirm: "Confirmer",
+      reject: "Rejeter",
+    },
+    reRaised: {
+      heading: "Remarques relevées à nouveau après reprise",
+      explain:
+        "Une remarque acceptée au tri pour reprise, envoyée au bureau d'études, et reliée par une personne à une remarque du retour suivant. Chaque remarque est comptée une fois.",
+      perParty: "Par bureau d'études",
+      noParty: "Aucun bureau d'études enregistré",
+      none: "Aucune remarque relevée à nouveau.",
+      columns: {
+        remark: "Remarque",
+        document: "Document",
+        designOffice: "Bureau d'études",
+        raisedAs: "Relevée à nouveau comme",
+        sentAt: "Envoyée le",
+      },
+    },
+    errors: {
+      forbidden: "Votre compte ne peut pas enregistrer cette décision.",
+      refused: "Cette remarque n'est plus proposée ; rechargez la page.",
+      invalid: "La décision n'a pas pu être enregistrée.",
+    },
+  },
   followUp: {
     open: "Suivi des remarques",
     title: "Suivi des remarques",

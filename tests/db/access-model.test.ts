@@ -153,6 +153,8 @@ function do1Expected(): Record<string, string[]> {
     "remark_due",
     "remark_due_rule",
     "remark_impact",
+    // R37a: a person's decision on a remark proposed as new on an unchanged passage.
+    "remark_novelty",
     "remark_sort",
     "remark_status",
     "reply",

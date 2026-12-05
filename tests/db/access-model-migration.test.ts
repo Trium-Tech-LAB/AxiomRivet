@@ -422,6 +422,8 @@ describe("the catalog (design test 2)", () => {
       // scope; the project's default due date, an administrator or change manager with every
       // package. Every act needs a signed-in person (trigger require_person_act).
       followUp: ["assign_remark", "record_remark_status", "set_remark_due", "set_remark_due_rule"],
+      // R37a: the same accounts, on a remark of a return of an entry that is not a drawing.
+      novelty: ["decide_remark_novelty"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",
