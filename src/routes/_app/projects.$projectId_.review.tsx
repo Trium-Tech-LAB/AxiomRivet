@@ -93,6 +93,7 @@ function ReviewScreen() {
     reply: "",
     copied: [],
     dropped: 0,
+    copiedFrom: undefined,
   });
   useEffect(() => {
     setDraft({
@@ -102,6 +103,7 @@ function ReviewScreen() {
       reply: assessment?.proposed_reply ?? "",
       copied: [],
       dropped: 0,
+      copiedFrom: undefined,
     });
     setCitationIndex(0);
   }, [assessment]);
@@ -110,7 +112,7 @@ function ReviewScreen() {
     (draft.merit !== assessment.technical_merit ||
       draft.status !== assessment.contract_status ||
       draft.reply !== assessment.proposed_reply ||
-      draft.copied.length > 0);
+      draft.copiedFrom !== undefined);
 
   const move = useCallback(
     (step: number) => {
@@ -132,14 +134,14 @@ function ReviewScreen() {
             status: draft.status,
             reply: draft.reply,
             edited,
-            copied: draft.copied,
+            copiedFrom: draft.copiedFrom,
           }
         : {
             merit: assessment.technical_merit,
             status: assessment.contract_status,
             reply: assessment.proposed_reply,
             edited: false,
-            copied: [],
+            copiedFrom: undefined,
           };
       setPending(true);
       setError(null);
@@ -152,7 +154,7 @@ function ReviewScreen() {
             technicalMerit: decision.merit as (typeof TECHNICAL_MERIT)[number],
             contractStatus: decision.status as (typeof CONTRACT_STATUS)[number],
             proposedReply: decision.reply,
-            copiedCitations: decision.copied,
+            copiedFrom: decision.copiedFrom,
           },
         });
         await router.invalidate();
@@ -586,10 +588,9 @@ function ReviewScreen() {
                   ...d,
                   assessmentId: assessment.id,
                   reply: r.reply,
-                  copied: r.citations
-                    .filter((c) => c.sameProject)
-                    .map(({ fragmentId, passage }) => ({ fragmentId, passage })),
-                  dropped: r.citations.filter((c) => !c.sameProject).length,
+                  copied: r.citations,
+                  dropped: r.otherProject,
+                  copiedFrom: r.assessmentId,
                 }))
               }
             />
@@ -609,6 +610,8 @@ type Draft = {
   copied: { fragmentId: string; passage: string }[];
   /** Citations of the copied reply left out: of another project. */
   dropped: number;
+  /** The validated reply copied; the server reads its citations again. */
+  copiedFrom: string | undefined;
 };
 
 /**
@@ -633,13 +636,13 @@ function Library({
   const [replies, setReplies] = useState<LibraryReply[] | null>(null);
   useEffect(() => {
     let live = true;
-    load({ data: { commentId, projectId } })
+    load({ data: { commentId } })
       .then((r) => live && setReplies(r))
       .catch(() => live && setReplies([]));
     return () => {
       live = false;
     };
-  }, [commentId, projectId, load]);
+  }, [commentId, load]);
   if (!replies || replies.length === 0) return null;
   return (
     <section aria-labelledby="library-title" className="mt-6 flex flex-col gap-2 text-sm">

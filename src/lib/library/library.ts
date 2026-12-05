@@ -14,7 +14,11 @@ export type LibraryReply = {
   matched: number;
   /** The confirmed theme of the source remark (R37b), when it has one. */
   theme: string | null;
-  citations: { fragmentId: string; passage: string; sameProject: boolean }[];
+  assessmentId: string;
+  /** Its citations of the reviewed remark's project, which a copy carries over. */
+  citations: { fragmentId: string; passage: string }[];
+  /** How many of its citations are of another project: never sent, never carried over. */
+  otherProject: number;
 };
 
 /**
@@ -23,9 +27,18 @@ export type LibraryReply = {
  * caller.
  */
 export const getSimilarReplies = createServerFn({ method: "GET" })
-  .validator(z.object({ commentId: z.uuid(), projectId: z.uuid() }))
+  .validator(z.object({ commentId: z.uuid() }))
   .handler(async ({ data }): Promise<LibraryReply[]> => {
     const { supabase } = await requireUser();
+    // The project of the reviewed remark, read as the caller, never taken from the browser.
+    const remark = await supabase
+      .from("comment")
+      .select("project_id")
+      .eq("id", data.commentId)
+      .maybeSingle();
+    if (remark.error) throw new Error(remark.error.message);
+    if (!remark.data) return [];
+    const projectId = remark.data.project_id;
     const found = await supabase.rpc("similar_validated_replies", {
       p_comment_id: data.commentId,
       p_limit: 5,
@@ -75,12 +88,12 @@ export const getSimilarReplies = createServerFn({ method: "GET" })
       decidedAt: r.decided_at,
       matched: r.matched,
       theme: nameOf.get(themeOf.get(r.comment_id) ?? "") ?? null,
+      assessmentId: r.assessment_id,
       citations: citations
-        .filter((c) => c.assessment_id === r.assessment_id)
-        .map((c) => ({
-          fragmentId: c.fragment_id,
-          passage: c.passage,
-          sameProject: c.project_id === data.projectId,
-        })),
+        .filter((c) => c.assessment_id === r.assessment_id && c.project_id === projectId)
+        .map((c) => ({ fragmentId: c.fragment_id, passage: c.passage })),
+      otherProject: citations.filter(
+        (c) => c.assessment_id === r.assessment_id && c.project_id !== projectId,
+      ).length,
     }));
   });

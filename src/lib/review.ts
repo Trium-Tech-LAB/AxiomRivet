@@ -129,11 +129,8 @@ const decisionSchema = z.object({
   technicalMerit: z.enum(["justified", "partially_justified", "unjustified", "undetermined"]),
   contractStatus: z.enum(["in_scope", "potentially_out_of_scope", "disputed", "undetermined"]),
   proposedReply: z.string().max(8000),
-  /** R47: the citations of a validated reply copied from the library, added to the revised ones. */
-  copiedCitations: z
-    .array(z.object({ fragmentId: z.uuid(), passage: z.string().min(1).max(4000) }))
-    .max(20)
-    .default([]),
+  /** R47: the validated reply copied from the library; its citations of this project are added. */
+  copiedFrom: z.uuid().optional(),
 });
 
 /**
@@ -161,7 +158,7 @@ export const decide = createServerFn({ method: "POST" })
       ...(await copiedCitations(
         supabase,
         revised.data.project_id,
-        data.copiedCitations,
+        data.action === "reject" ? undefined : data.copiedFrom,
         citations,
       )),
     );
