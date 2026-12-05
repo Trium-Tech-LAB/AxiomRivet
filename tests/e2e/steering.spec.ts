@@ -81,6 +81,15 @@ for (const [locale, c] of [
     await page.getByTestId("figure-documents_to_do-all").click();
     await expect(list.getByRole("listitem")).toHaveCount(3);
 
+    // R44: the alerts of every package side by side, each count opening its list.
+    await expect(page.getByTestId(`alert-count-late_document-${cvc}`)).toHaveText("1");
+    await expect(page.getByTestId(`alert-count-late_document-${smoke}`)).toHaveText("0");
+    await expect(page.getByTestId("alert-count-late_document-all")).toHaveText("1");
+    await page.getByTestId(`alert-count-late_document-${smoke}`).click();
+    await expect(page).toHaveURL(/alert=late_document/);
+    await expect(page.locator('[data-testid="alert"]')).toHaveCount(0);
+    await page.getByTestId(`alert-count-late_document-${cvc}`).click();
+
     // The alert of the late document opens it in the register.
     const alert = page.locator('[data-testid="alert"][data-alert="late_document"]');
     await expect(alert).toHaveCount(1);

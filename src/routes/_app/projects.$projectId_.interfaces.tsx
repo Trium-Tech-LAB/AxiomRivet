@@ -23,6 +23,7 @@ import type {
   InterfaceItem,
   InterfaceRegister,
 } from "@/lib/interfaces/interfaces.server";
+import { cellOf, type Pair } from "@/lib/interfaces/matrix";
 import { addPrerequisite, type SteeringError } from "@/lib/register/steering";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/interfaces")({
@@ -31,12 +32,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/interfaces")({
 });
 
 type Register = InterfaceRegister & { canWrite: boolean };
-type Pair = [string, string];
-
 const STATES = ["to_agree", "agreed", "done", "disputed"] as const;
-
-const inPair = (item: InterfaceItem, [a, b]: Pair) =>
-  (item.sideA === a && item.sideB === b) || (item.sideA === b && item.sideB === a);
 
 function InterfacesPage() {
   const t = useT();
@@ -126,13 +122,17 @@ function Matrix({
   const label = (id: string) => data.packages.find((p) => p.id === id)?.code ?? "";
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{t("interfaces.matrix.heading")}</h2>
+      <h2 className="text-lg font-semibold">
+        {t(data.coordinator ? "interfaces.matrix.headingAll" : "interfaces.matrix.heading")}
+      </h2>
       <p className="text-sm text-muted-foreground">{t("interfaces.matrix.explain")}</p>
       <div className="overflow-x-auto">
         <table className="text-sm" data-testid="interfaces-matrix">
           <thead>
             <tr>
-              <th className="p-2 text-left font-medium">{t("interfaces.matrix.ours")}</th>
+              <th className="p-2 text-left font-medium">
+                {t(data.coordinator ? "interfaces.matrix.packages" : "interfaces.matrix.ours")}
+              </th>
               {data.packages.map((p) => (
                 <th key={p.id} scope="col" className="p-2 font-medium" title={p.name}>
                   {p.code}
@@ -157,10 +157,7 @@ function Matrix({
                         -
                       </td>
                     );
-                  const items = data.items.filter((i) => inPair(i, [row, col.id]));
-                  const validated = items.filter((i) => i.review === "validated").length;
-                  const proposed = items.filter((i) => i.review === "proposed").length;
-                  const flagged = items.filter((i) => i.flag).length;
+                  const { validated, proposed, flagged } = cellOf(data.items, [row, col.id]);
                   const selected = pair?.[0] === row && pair[1] === col.id;
                   return (
                     <td key={col.id} className="p-1 text-center">
@@ -197,8 +194,7 @@ function Matrix({
 function Cell({ data, pair }: { data: Register; pair: Pair }) {
   const t = useT();
   const code = (id: string) => data.packages.find((p) => p.id === id)?.code ?? "";
-  const items = data.items.filter((i) => inPair(i, pair) && i.review !== "rejected");
-  const rejected = data.items.filter((i) => inPair(i, pair) && i.review === "rejected").length;
+  const { listed: items, rejected } = cellOf(data.items, pair);
   const links = data.entryLinks.filter(
     (l) =>
       (l.fromPackage === pair[0] && l.toPackage === pair[1]) ||

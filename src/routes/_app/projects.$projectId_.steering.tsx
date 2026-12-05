@@ -11,6 +11,7 @@ import { QUESTION_FILTERS } from "@/lib/questions/state";
 import type { RefusalFilter } from "@/lib/refusals/list";
 import {
   ALERTS,
+  type AlertKind,
   COVERAGE,
   type Column,
   type CoverageFigure,
@@ -26,7 +27,14 @@ import {
 import { getSteering, setSteeringSettingFn } from "@/lib/steering/steering";
 import { cn } from "@/lib/utils";
 
-type Search = { figure?: Figure; wp?: string; coverage?: CoverageFigure; row?: string };
+type Search = {
+  figure?: Figure;
+  wp?: string;
+  coverage?: CoverageFigure;
+  row?: string;
+  alert?: AlertKind;
+  awp?: string;
+};
 const TOTAL = "all";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/steering")({
@@ -36,6 +44,9 @@ export const Route = createFileRoute("/_app/projects/$projectId_/steering")({
       : {}),
     ...(COVERAGE.includes(search.coverage as CoverageFigure) && typeof search.row === "string"
       ? { coverage: search.coverage as CoverageFigure, row: search.row }
+      : {}),
+    ...(ALERTS.includes(search.alert as AlertKind) && typeof search.awp === "string"
+      ? { alert: search.alert as AlertKind, awp: search.awp }
       : {}),
   }),
   loader: ({ params }) => getSteering({ data: { projectId: params.projectId } }),
@@ -141,11 +152,37 @@ function SteeringPage() {
   );
 }
 
+/** The columns of a table per work package: each package, the lines of none, the total. */
+function useColumns(data: Data) {
+  const t = useT();
+  return [
+    ...data.packages.map((p) => ({
+      key: p.id,
+      column: p.id as Column | typeof TOTAL,
+      label: p.code,
+    })),
+    { key: NO_PACKAGE, column: null as Column | typeof TOTAL, label: t("steering.noPackage") },
+    { key: TOTAL, column: TOTAL as Column | typeof TOTAL, label: t("steering.total") },
+  ];
+}
+
+/**
+ * R44 (step 56): the alerts of every work package side by side, each count the length of the
+ * list it opens; below, that list, or every alert when no cell is open.
+ */
 function Alerts({ data }: { data: Data }) {
   const t = useT();
   const { projectId } = Route.useParams();
+  const { alert, awp } = Route.useSearch();
+  const columns = useColumns(data);
   const codeOf = (ids: string[]) =>
     ids.map((id) => data.packages.find((p) => p.id === id)?.code ?? "").filter(Boolean);
+  const listOf = (kind: AlertKind, column: Column | typeof TOTAL) => {
+    const ofKind = data.alerts.filter((a) => a.alert === kind);
+    return column === TOTAL ? ofKind : itemsIn(ofKind, column);
+  };
+  const open = columns.find((c) => c.key === awp);
+  const shown = alert && open ? listOf(alert, open.column) : data.alerts;
   return (
     <section aria-labelledby="steering-alerts" className="flex flex-col gap-2">
       <h2 id="steering-alerts" className="text-lg font-semibold">
@@ -154,32 +191,82 @@ function Alerts({ data }: { data: Data }) {
       {data.alerts.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("steering.alerts.none")}</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border text-sm">
-          {ALERTS.flatMap((kind) =>
-            data.alerts
-              .filter((a) => a.alert === kind)
-              .map((a) => (
-                <li
-                  key={`${kind}-${a.id}`}
-                  className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2"
-                  data-testid="alert"
-                  data-alert={kind}
-                >
-                  <span className="font-semibold">{t(`steering.alerts.kinds.${kind}`)}</span>
-                  <ItemLink item={a} projectId={projectId}>
-                    {a.label}
-                  </ItemLink>
-                  {a.on && <span className="text-muted-foreground tabular-nums">{a.on}</span>}
-                  {codeOf(a.workPackageIds).map((c) => (
-                    <Badge key={c} variant="outline">
-                      {c}
-                    </Badge>
+        <>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm" aria-label={t("steering.alerts.perPackage")}>
+              <thead className="bg-muted text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2.5 font-semibold">{t("steering.alerts.kind")}</th>
+                  {columns.map((c) => (
+                    <th key={c.key} className="px-3 py-2.5 text-right font-semibold">
+                      {c.label}
+                    </th>
                   ))}
-                  {a.detail && <span className="text-muted-foreground">{a.detail}</span>}
-                </li>
-              )),
+                </tr>
+              </thead>
+              <tbody>
+                {ALERTS.filter((kind) => data.alerts.some((a) => a.alert === kind)).map((kind) => (
+                  <tr key={kind} className="border-t">
+                    <th scope="row" className="px-3 py-2 text-left font-normal">
+                      {t(`steering.alerts.kinds.${kind}`)}
+                    </th>
+                    {columns.map((c) => (
+                      <td key={c.key} className="px-3 py-2 text-right tabular-nums">
+                        <Link
+                          to="/projects/$projectId/steering"
+                          params={{ projectId }}
+                          search={{ alert: kind, awp: c.key }}
+                          className={cn(
+                            "hover:underline",
+                            alert === kind && awp === c.key && "font-semibold",
+                          )}
+                          data-testid={`alert-count-${kind}-${c.key}`}
+                        >
+                          {listOf(kind, c.column).length}
+                        </Link>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {alert && open && (
+            <h3 className="font-semibold">
+              {t(`steering.alerts.kinds.${alert}`)} · {open.label}
+            </h3>
           )}
-        </ul>
+          {shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("steering.empty")}</p>
+          ) : (
+            <ul className="flex flex-col divide-y rounded-xl border text-sm">
+              {ALERTS.flatMap((kind) =>
+                shown
+                  .filter((a) => a.alert === kind)
+                  .map((a) => (
+                    <li
+                      key={`${kind}-${a.id}`}
+                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2"
+                      data-testid="alert"
+                      data-alert={kind}
+                    >
+                      <span className="font-semibold">{t(`steering.alerts.kinds.${kind}`)}</span>
+                      <ItemLink item={a} projectId={projectId}>
+                        {a.label}
+                      </ItemLink>
+                      {a.on && <span className="text-muted-foreground tabular-nums">{a.on}</span>}
+                      {codeOf(a.workPackageIds).map((c) => (
+                        <Badge key={c} variant="outline">
+                          {c}
+                        </Badge>
+                      ))}
+                      {a.detail && <span className="text-muted-foreground">{a.detail}</span>}
+                    </li>
+                  )),
+              )}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );
@@ -190,11 +277,7 @@ function Figures({ data }: { data: Data }) {
   const figureLabel = useFigureLabel();
   const { projectId } = Route.useParams();
   const { figure, wp } = Route.useSearch();
-  const columns: { key: string; column: Column | typeof TOTAL; label: string }[] = [
-    ...data.packages.map((p) => ({ key: p.id, column: p.id, label: p.code })),
-    { key: NO_PACKAGE, column: null, label: t("steering.noPackage") },
-    { key: TOTAL, column: TOTAL, label: t("steering.total") },
-  ];
+  const columns = useColumns(data);
   const listOf = (f: Figure, column: Column | typeof TOTAL) =>
     column === TOTAL ? data.lists[f] : itemsIn(data.lists[f], column);
   const open = columns.find((c) => c.key === wp);

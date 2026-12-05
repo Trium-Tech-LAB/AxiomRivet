@@ -40,6 +40,10 @@ for (const [locale, c] of [
     await page.goto(`/projects/${p.projectId}/interfaces`);
     await expect(page.getByLabel(c.language.label)).toBeEnabled();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.interfaces.title);
+    // R44: an account reading every package coordinates them all.
+    await expect(
+      page.getByRole("heading", { level: 2, name: c.interfaces.matrix.headingAll }),
+    ).toBeVisible();
     const main = page.getByRole("main");
 
     // The model (simulated) reads the two passages; nothing is validated.
