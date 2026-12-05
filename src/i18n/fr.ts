@@ -8,6 +8,38 @@ export const fr: Messages = {
     tagline: "Assistant de réponse aux remarques de visa",
     motto: "Chaque exigence, sa source.",
   },
+  preview: {
+    label: "Préversion de recherche",
+    detail:
+      "Résultats indicatifs, chaque ligne est décidée par une personne. Pas encore mesuré sur des chantiers réels.",
+  },
+  status: {
+    title: "État de ce déploiement",
+    intro:
+      "Chaque partie est vérifiée en l'utilisant maintenant : le moteur de règles et Lean tranchent une vérification fixe et fictive dans leur bac à sable, et les fichiers du modèle sont comparés à leurs empreintes épinglées.",
+    forbidden: "Seul un administrateur du déploiement voit cette page.",
+    part: "Partie",
+    state: "État",
+    version: "Version",
+    detail: "Détail",
+    ok: "En état",
+    failed: "En défaut",
+    pinned: "épinglée",
+    checkedAt: "Vérifié à {time}",
+    allHealthy: "Toutes les parties sont en état.",
+    someFailed: "Des parties sont en défaut : lancez sudo axr status sur le serveur.",
+    parts: {
+      application: "Application",
+      database: "Base de données",
+      auth: "Comptes et connexion",
+      storage: "Stockage des fichiers",
+      qdrant: "Index de recherche (Qdrant)",
+      model: "Modèle d'embeddings",
+      sandbox: "Bac à sable des vérifications",
+      engine: "Moteur de règles",
+      lean: "Vérificateur Lean",
+    },
+  },
   language: {
     label: "Langue",
   },
@@ -85,6 +117,7 @@ export const fr: Messages = {
     parties: "Intervenants et accès",
     modelSettings: "Réglages du modèle",
     accounts: "Comptes",
+    status: "État",
   },
   search: {
     open: "Rechercher",

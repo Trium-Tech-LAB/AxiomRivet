@@ -3,8 +3,8 @@
 # per check and exits 1 if any fails. Reads the secrets to test with them; prints none.
 set -uo pipefail
 
-APP=/opt/axiomrivet/app
-ETC=/etc/axiomrivet
+APP=${AXR_APP:-/opt/axiomrivet/app}
+ETC=${AXR_ETC:-/etc/axiomrivet}
 set -a
 # shellcheck source=/dev/null
 . "$ETC/axiomrivet.conf"
@@ -13,6 +13,9 @@ set -a
 # shellcheck source=/dev/null
 . "$ETC/app.env"
 set +a
+export AXR_APP="$APP" AXR_ETC="$ETC"
+# The installed command on a server; the checkout's own for an evaluation.
+axr() { "$APP/deploy/axr" "$@"; }
 
 failed=0
 pass() { echo "ok    $*"; }
@@ -27,7 +30,8 @@ check() {
 }
 
 gateway="http://127.0.0.1:$AXR_SUPABASE_PORT"
-qdrant="http://127.0.0.1:$AXR_QDRANT_PORT"
+# Commands inside the application container, as its account (axr pnpm, axr compose).
+in_app() { axr compose exec -T "$@"; }
 site="https://$AXR_SITE_NAME:$AXR_HTTPS_PORT"
 root_ca="$AXR_DATA/caddy/caddy/pki/authorities/local/root.crt"
 curl_site() {
@@ -50,7 +54,7 @@ check "HTTPS: $site/login answers 200 with a verified certificate" \
 	test "$(curl_site -o /dev/null -w '%{http_code}' "$site/login")" = 200
 
 # 2. Only loopback listeners for every port of the deployment (unless a domain is configured).
-for port in "$AXR_HTTPS_PORT" "$AXR_APP_PORT" "$AXR_SUPABASE_PORT" "$AXR_QDRANT_PORT" $((AXR_QDRANT_PORT + 1)); do
+for port in "$AXR_HTTPS_PORT" "$AXR_APP_PORT" "$AXR_SUPABASE_PORT"; do
 	addresses=$(ss -Htln "sport = :$port" | awk '{print $4}' | sed 's/:[0-9]*$//' | sort -u | tr '\n' ' ')
 	if [ "$port" = "$AXR_HTTPS_PORT" ] && [ "$AXR_HTTPS_BIND" != 127.0.0.1 ]; then
 		check "port $port listens on $AXR_HTTPS_BIND (domain option)" test -n "$addresses"
@@ -75,20 +79,37 @@ check "Auth admin endpoint not reachable through HTTPS" \
 check "PostgREST not reachable through HTTPS" \
 	bash -c '! grep -q swagger <<<"$1"' _ "$(curl_site "$site/rest/v1/")"
 
-# 5. Qdrant refuses a request without its key.
-check "Qdrant without the API key refused ($(status "$qdrant/collections"))" \
-	bash -c 'case "$1" in 401 | 403) true ;; *) false ;; esac' _ "$(status "$qdrant/collections")"
+# 5. Qdrant: on the application's loopback only, refused without its key.
+qdrant_status() { in_app app curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" http://127.0.0.1:6333/collections; }
+check "Qdrant publishes no port on the host" test -z "$(docker ps --filter label=com.docker.compose.service=qdrant --format '{{.Ports}}')"
+own=$(in_app app sh -c 'curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$(hostname -i | cut -d" " -f1):6333/"' || true)
+check "Qdrant does not answer on the application's network address ($own)" test "$own" = 000
+code=$(qdrant_status)
+check "Qdrant without the API key refused ($code)" \
+	bash -c 'case "$1" in 401 | 403) true ;; *) false ;; esac' _ "$code"
 check "Qdrant with the API key answers" \
-	test "$(status -H "api-key: $QDRANT_API_KEY" "$qdrant/collections")" = 200
+	test "$(in_app -e QDRANT_API_KEY app sh -c 'curl -s -o /dev/null -w "%{http_code}" --max-time 10 -H "api-key: $QDRANT_API_KEY" http://127.0.0.1:6333/collections')" = 200
 
-# 6. No key or secret in what the browser downloads.
-leaked=$(grep -rlF -e "$SERVICE_ROLE_KEY" -e "$JWT_SECRET" -e "$ANON_KEY" -e "$QDRANT_API_KEY" \
-	"$APP/dist/client" 2>/dev/null || true)
+# 6. No key or secret in what the browser downloads (the build inside the image).
+leaked=$(SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" JWT_SECRET="$JWT_SECRET" ANON_KEY="$ANON_KEY" \
+	in_app -e SERVICE_ROLE_KEY -e JWT_SECRET -e ANON_KEY -e QDRANT_API_KEY app sh -c \
+	'grep -rlF -e "$SERVICE_ROLE_KEY" -e "$JWT_SECRET" -e "$ANON_KEY" -e "$QDRANT_API_KEY" /app/dist/client' || true)
 check "no key or secret in the client bundle" test -z "$leaked"
 
+# 6b. The application container: never root, no capability, never privileged, read-only.
+app_id=$(axr compose ps -q app)
+check "application runs as uid $(in_app app id -u), not root" test "$(in_app app id -u)" != 0
+check "application container has no capability, is not privileged and its root is read-only" \
+	test "$(docker inspect -f '{{.HostConfig.Privileged}} {{.HostConfig.CapDrop}} {{.HostConfig.CapAdd}} {{.HostConfig.ReadonlyRootfs}}' "$app_id")" = "false [ALL] [] true"
+check "application has no Docker socket" test "$(in_app app sh -c 'test -e /var/run/docker.sock && echo yes || echo no')" = no
+
 # 7. The rule engine and Lean run confined: no network, no write outside their directory.
-check "engine and Lean tests in bubblewrap: network refused, writes confined, refusal without sandbox" \
-	axr pnpm -s exec vitest run tests/unit/sandbox.test.ts tests/unit/engine.test.ts tests/unit/lean.test.ts
+check "engine and Lean tests in bubblewrap in the container: network refused, writes confined, refusal without sandbox" \
+	axr pnpm -s exec vitest run --configLoader runner --project main \
+	tests/unit/sandbox.test.ts tests/unit/engine.test.ts tests/unit/lean.test.ts
+
+# 8. Every part answers, at its pinned version (the status page's checks).
+check "status: every part healthy at its pinned version" axr pnpm -s status
 
 [ "$failed" = 0 ] && echo "selftest: all checks passed" || echo "selftest: some checks FAILED"
 exit "$failed"
