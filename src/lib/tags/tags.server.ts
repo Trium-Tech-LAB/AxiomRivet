@@ -14,7 +14,7 @@ export const LISTING_KINDS = ["schedule", "dpgf"] as const;
 
 const PAGE = 1000;
 /** Every row of a query, page by page (the API returns 1,000 rows at most). */
-async function all<T>(
+export async function all<T>(
   page: (
     from: number,
     to: number,
@@ -32,7 +32,7 @@ async function all<T>(
 /** Ids per request in an `in` filter: the list travels in the URL. */
 const CHUNK = 100;
 /** Every row of a query filtered on `ids`, chunk by chunk. */
-async function allIn<T>(
+export async function allIn<T>(
   ids: string[],
   page: (
     chunk: string[],
@@ -131,7 +131,11 @@ export async function recordTagReading(
 }
 
 /** Where each tag of the pattern is listed: rows of schedules and bills in force, note items. */
-async function listings(db: Client, projectId: string, pattern: TagPattern): Promise<Listing[]> {
+export async function listings(
+  db: Client,
+  projectId: string,
+  pattern: TagPattern,
+): Promise<Listing[]> {
   const regex = tagRegex(pattern);
   const tagsOf = (text: string) => [...new Set(findTags(text, pattern, regex).map((m) => m.tag))];
   const inForce = await db.rpc("baseline_in_force", { p_project_id: projectId });
@@ -167,7 +171,7 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
     all((from, to) =>
       db
         .from("note_item")
-        .select("item_id, seq, status, quantity, passage, inputs, fragment_id, document_id")
+        .select("id, item_id, seq, status, quantity, passage, inputs, fragment_id, document_id")
         .eq("project_id", projectId)
         .order("seq")
         .range(from, to),
@@ -204,6 +208,7 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
       out.push({
         tag,
         source: "note",
+        noteItemId: i.id,
         documentId: i.document_id,
         label: n?.label ?? "",
         page: null,

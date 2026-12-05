@@ -88,6 +88,12 @@ function do1Expected(): Record<string, string[]> {
     "entry_flag_clearance",
     "entry_link",
     "entry_link_withdrawal",
+    // R22b: the equipment list, read by our accounts only (equipment.test.ts).
+    "equipment",
+    "equipment_flag",
+    "equipment_flag_clearance",
+    "equipment_line",
+    "equipment_placement",
     "feedback",
     "feedback_triage",
     // R12: rows of the entries its party produces; this fixture has none (design-office.test.ts).

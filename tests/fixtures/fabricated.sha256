@@ -60,3 +60,5 @@ f5ce3b26ab5febe06b3001b9c15a0e9956c76960fc3ce101179e6b9fc3f1cd5a  tests/fixtures
 e48767c93495c1f68f507f5edac62fd5e6ece7c0a91cb274c27bd8bf228b4329  tests/fixtures/files/datasheet-pac-03-en.docx
 f3f2627871c7e7fdd648ff4caeab9cb107b08e3be44efbbcee3acc17198ac576  tests/fixtures/files/datasheet-ved-01.docx
 3110a085a910125ff9e67acb467ed6104345f4799c0ed6b18219dca85d7f0430  tests/fixtures/files/datasheet-vex-02.docx
+2ce2d2d669ad7dcdd569bea7d91cca6592de200f85cb7db26841dae9fcdae615  tests/fixtures/files/schema-reperes-cvc.pdf
+351a396cb6ea01cc3075ee402000b849aba00840f1a07685c510795a95f38922  tests/fixtures/files/plan-scan-cvc.pdf

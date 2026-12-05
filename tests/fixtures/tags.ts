@@ -47,6 +47,34 @@ export const TAGS_FIXTURE = {
   },
 } as const;
 
+/**
+ * R22b: a one-page airflow schematic whose tags are in its text layer, each with its lower-left
+ * corner. CTA-01 is also listed in the DES work package; DSF-01 is on no line of the list.
+ */
+export const SCHEMATIC_FIXTURE = {
+  file: "schema-reperes-cvc.pdf",
+  title: "Schéma de principe ventilation - Résidence des Tilleuls - indice A (fixture)",
+  tags: [
+    { tag: "CTA-01", at: [200, 600], label: "Centrale de traitement d'air" },
+    { tag: "VEX-02", at: [650, 600], label: "Ventilateur d'extraction" },
+    { tag: "DSF-01", at: [650, 300], label: "Ventilateur de désenfumage" },
+  ],
+} as const;
+
+/**
+ * R22b: a scanned drawing. Page 1 is a scan (one raster image, no text layer) with tags drawn into
+ * it; page 2 is its transmittal slip, with text, as a drawing must have some text to be imported.
+ */
+export const SCANNED_FIXTURE = {
+  file: "plan-scan-cvc.pdf",
+  title: "Plan CVC niveau 2 scanné - Résidence des Tilleuls (fixture)",
+  slip: "Bordereau d'envoi - Plan CVC niveau 2 scanné - indice A (fixture)",
+  scanned: [
+    { text: "CTA-01", at: [250, 600] },
+    { text: "VEX-02", at: [700, 600] },
+  ],
+} as const;
+
 /** A grayscale PNG of `width` x `height` pixels, white, with `text` stroked in black. */
 function scanPng(width: number, height: number, labels: { text: string; at: number[]; cap: number }[]) {
   const pixels = new Uint8Array(width * height).fill(255);
@@ -159,4 +187,35 @@ export async function genTags(
 
   pdf.addPage(A3_LANDSCAPE);
   write(f.file, await pdf.save({ useObjectStreams: false }));
+
+  // R22b: the schematic, text layer only.
+  const schematic = await deps.newPdf(SCHEMATIC_FIXTURE.title);
+  const sFont = await schematic.embedFont(StandardFonts.Helvetica);
+  const sheet = schematic.addPage(A3_LANDSCAPE);
+  sheet.drawText(SCHEMATIC_FIXTURE.title, { x: 56, y: A3_LANDSCAPE[1] - 60, size: 18, font: sFont });
+  for (const { tag, at, label } of SCHEMATIC_FIXTURE.tags) {
+    sheet.drawRectangle({ x: at[0] - 10, y: at[1] - 40, width: 180, height: 80, borderWidth: 1 });
+    sheet.drawText(tag, { x: at[0], y: at[1], size: 14, font: sFont });
+    sheet.drawText(label, { x: at[0], y: at[1] - 20, size: 9, font: sFont });
+  }
+  sheet.drawLine({ start: { x: 370, y: 600 }, end: { x: 640, y: 600 }, thickness: 2 });
+  write(SCHEMATIC_FIXTURE.file, await schematic.save({ useObjectStreams: false }));
+
+  // R22b: the scanned drawing and its transmittal slip.
+  const scanned = await deps.newPdf(SCANNED_FIXTURE.title);
+  const slipFont = await scanned.embedFont(StandardFonts.Helvetica);
+  const scannedPng = await scanned.embedPng(
+    scanPng(
+      w,
+      h,
+      SCANNED_FIXTURE.scanned.map((s) => ({ text: s.text, at: toPx(s.at), cap })),
+    ),
+  );
+  scanned
+    .addPage(A3_LANDSCAPE)
+    .drawImage(scannedPng, { x: 0, y: 0, width: A3_LANDSCAPE[0], height: A3_LANDSCAPE[1] });
+  scanned
+    .addPage([595.28, 841.89])
+    .drawText(SCANNED_FIXTURE.slip, { x: 56, y: 760, size: 11, font: slipFont });
+  write(SCANNED_FIXTURE.file, await scanned.save({ useObjectStreams: false }));
 }
