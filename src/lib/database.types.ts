@@ -2665,6 +2665,90 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"tag_occurrence": {
+                  Row: {
+                    "confidence": number | null,"document_id": string,"found": string,"id": string,"page": number,"project_id": string,"reading_id": string,"rect": (number)[],"source": string,"tag": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "confidence"?: number | null,"document_id": string,"found": string,"id"?: string,"page": number,"project_id": string,"reading_id": string,"rect": (number)[],"source": string,"tag": string
+                  }
+                  Update: {
+                    "confidence"?: number | null,"document_id"?: string,"found"?: string,"id"?: string,"page"?: number,"project_id"?: string,"reading_id"?: string,"rect"?: (number)[],"source"?: string,"tag"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tag_occurrence_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "tag_occurrence_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tag_occurrence_reading_id_project_id_fkey"
+      columns: ["reading_id","project_id"]
+isOneToOne: false
+      referencedRelation: "tag_reading"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"tag_pattern": {
+                  Row: {
+                    "created_at": string,"created_by": string,"digits_max": number,"digits_min": number,"id": string,"prefixes": (string)[],"project_id": string,"separators": (string)[],"seq": number,"suffix_letters": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string,"digits_max": number,"digits_min": number,"id"?: string,"prefixes": (string)[],"project_id": string,"separators": (string)[],"seq"?: never,"suffix_letters": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"digits_max"?: number,"digits_min"?: number,"id"?: string,"prefixes"?: (string)[],"project_id"?: string,"separators"?: (string)[],"seq"?: never,"suffix_letters"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tag_pattern_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tag_reading": {
+                  Row: {
+                    "author_id": string,"created_at": string,"document_id": string,"engine": string,"id": string,"mode": string,"occurrence_count": number,"page_count": number,"pages": NonNullable<Json>,"pattern_id": string,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"document_id": string,"engine": string,"id"?: string,"mode": string,"occurrence_count": number,"page_count": number,"pages": NonNullable<Json>,"pattern_id": string,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"engine"?: string,"id"?: string,"mode"?: string,"occurrence_count"?: number,"page_count"?: number,"pages"?: NonNullable<Json>,"pattern_id"?: string,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tag_reading_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "tag_reading_pattern_id_project_id_fkey"
+      columns: ["pattern_id","project_id"]
+isOneToOne: false
+      referencedRelation: "tag_pattern"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "tag_reading_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"thread_link": {
                   Row: {
                     "author_id": string,"created_at": string,"decision": Database["public"]['Enums']["link_decision"],"evidence": NonNullable<Json>,"from_comment_id": string,"id": string,"project_id": string,"score": number | null,"seq": number,"to_comment_id": string
@@ -3643,6 +3727,9 @@ isOneToOne: false
 "record_sampled_audit_verdict":
 { Args: { "p_item_id": string,"p_verdict": Database["public"]['Enums']["audit_verdict"] }; Returns: string
                            },
+"record_tag_reading":
+{ Args: { "p_document_id": string,"p_engine": string,"p_mode": string,"p_occurrences": Json,"p_pages": Json,"p_pattern_id": string }; Returns: string
+                           },
 "reference_settings":
 { Args: Record<PropertyKey, never>; Returns: {
               "external_party_reads": boolean,"mode": Database["public"]['Enums']["reference_mode"],"model_passages": boolean
@@ -3825,6 +3912,9 @@ isOneToOne: false
 "set_reference_settings":
 { Args: { "p_external_party_reads": boolean,"p_mode": Database["public"]['Enums']["reference_mode"],"p_model_passages": boolean,"p_operator_name": string }; Returns: string
                            },
+"set_tag_pattern":
+{ Args: { "p_digits_max": number,"p_digits_min": number,"p_prefixes": (string)[],"p_project_id": string,"p_separators": (string)[],"p_suffix_letters": number }; Returns: string
+                           },
 "set_work_package":
 { Args: { "p_row_id": string,"p_table": string,"p_work_package_id": string }; Returns: undefined
                            },
@@ -3851,6 +3941,9 @@ isOneToOne: false
                            },
 "submit_revision":
 { Args: { "p_deliverable_id": string,"p_label": string }; Returns: string
+                           },
+"tag_prefixes_valid":
+{ Args: { "p_prefixes": (string)[] }; Returns: boolean
                            },
 "triage_feedback":
 { Args: { "p_comment_reviewed"?: boolean,"p_decision": Database["public"]['Enums']["triage_decision"],"p_feedback_id": string,"p_regression_test"?: string }; Returns: string
