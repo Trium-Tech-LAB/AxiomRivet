@@ -85,6 +85,7 @@ export const fr: Messages = {
     parties: "Intervenants et accès",
     modelSettings: "Réglages du modèle",
     accounts: "Comptes",
+    referenceSettings: "Réglages des normes",
   },
   search: {
     open: "Rechercher",
@@ -112,6 +113,7 @@ export const fr: Messages = {
       execution: "Exécution",
       review: "Retours de visa",
       site_meeting: "Réunions de chantier",
+      reference: "Réglementation et normes",
     },
     deposited: "déposé le {date}",
     returned: "retourné le {date}",
@@ -956,6 +958,105 @@ export const fr: Messages = {
     change_order: "Avenant",
     document_list: "Liste des documents",
     other: "Autre",
+    regulation: "Réglementation",
+    mandatory_standard: "Norme d'application obligatoire",
+    voluntary_standard: "Norme d'application volontaire",
+  },
+  references: {
+    open: "Réglementation et normes",
+    title: "Réglementation et normes",
+    intro:
+      "Les textes réglementaires et les normes que ce déploiement importe lui-même : aucun n'est livré avec l'outil. Chaque texte est importé avec sa référence, ses dates et ses numéros de clause, saisis ou confirmés par une personne ; ses exigences en sont ensuite tirées et validées comme les autres.",
+    referenceOnly:
+      "Ce déploiement ne conserve des normes que leurs références : ni le fichier ni le texte d'une norme ne sont gardés, seulement sa référence, ses dates et ses numéros de clause. Saisissez chaque exigence depuis votre propre exemplaire sous licence, en citant sa clause. Un texte réglementaire publié par l'État est gardé avec son texte.",
+    licensedText:
+      "Ce déploiement conserve le texte des normes sous la licence déclarée par son exploitant. Elles sont montrées à ses utilisateurs et recherchées comme toute pièce.",
+    modelOn: "Des passages de normes peuvent être envoyés au fournisseur du modèle configuré.",
+    modelOff: "Aucun passage de norme n'est envoyé au fournisseur du modèle.",
+    import: "Importer un texte de référence",
+    file: "Fichier (.md, ou PDF avec texte)",
+    kind: "Nature",
+    reference: "Référence",
+    referenceHint: "Telle qu'écrite sur le texte.",
+    textTitle: "Titre",
+    editionOn: "Date d'édition",
+    inForceOn: "Date d'entrée en vigueur",
+    withdrawnOn: "Date d'annulation",
+    submit: "Importer",
+    importing: "Import en cours\u2026",
+    imported: "{reference} importé : {clauses} clauses, {fragments} fragments.",
+    importedReferencesOnly:
+      "{reference} enregistré en références seules : {clauses} clauses gardées ; ni le fichier ni son texte n'ont été conservés.",
+    duplicate: "Ce fichier a déjà été importé.",
+    list: "Textes de référence",
+    empty: "Aucun texte de référence pour l'instant.",
+    stored: "Texte conservé",
+    referencesOnly: "Références seules",
+    clauses: { one: "{count} clause", other: "{count} clauses" },
+    dates: "Édition : {edition} \u00b7 en vigueur : {inForce} \u00b7 annulée : {withdrawn}",
+    noDate: "\u2013",
+    type: "Saisir une exigence",
+    clause: "Clause",
+    passage: "Passage, copié du texte",
+    citeClauseHint:
+      "Aucun texte n'est gardé : l'exigence cite la clause, saisie depuis votre exemplaire sous licence.",
+    requirementText: "Exigence, avec ses conditions",
+    typeSubmit: "Proposer",
+    typed: "Exigence proposée : validez-la sur l'écran Exigences.",
+    citesClause:
+      "Cite la clause {clause} de {reference}, saisie depuis un exemplaire sous licence.",
+    errors: {
+      referenceOnly:
+        "Le déploiement ne conserve des normes que leurs références : importez de nouveau le fichier pour en garder les clauses.",
+      forbidden:
+        "Seul un administrateur ou un gestionnaire des modifications qui lit tous les lots importe ici.",
+      typeForbidden:
+        "Seul un gestionnaire des modifications, un approbateur ou un responsable réglementaire propose une exigence.",
+      passageNotInFragment: "Ce passage n'est pas copié à l'identique du texte de cette clause.",
+    },
+  },
+  referenceSettings: {
+    title: "Réglementation et normes",
+    intro:
+      "Que ce déploiement puisse détenir des normes, pour combien de personnes, et qu'un extrait puisse être envoyé au fournisseur du modèle, relève de la licence et de la décision de l'exploitant. L'outil ne vérifie aucune licence : il enregistre la déclaration ci-dessous, avec son nom et sa date, dans la piste d'audit, et refuse une option que la dernière déclaration ne couvre pas.",
+    forbidden: "Seul un administrateur du déploiement règle ces options.",
+    inForce: "En vigueur",
+    mode: "Mode",
+    modes: {
+      reference_only: "Références seules : ni le fichier ni le texte d'une norme ne sont conservés",
+      licensed_text:
+        "Textes sous licence : les normes sont conservées et montrées, selon la licence déclarée",
+    },
+    modelPassages: "Des passages de normes peuvent être envoyés au fournisseur du modèle",
+    externalPartyReads: "Un intervenant extérieur lit les textes de référence partagés avec lui",
+    on: "activé",
+    off: "désactivé",
+    operatorName: "Votre nom, enregistré avec le changement",
+    save: "Enregistrer les réglages",
+    saved: "Réglages enregistrés dans la piste d'audit.",
+    lastChange: "Dernier changement par {name} le {date}.",
+    errors: {
+      forbidden: "Seul un administrateur du déploiement règle ces options.",
+      notDeclared:
+        "Refusé : la dernière déclaration de licence ne couvre pas cette option. Enregistrez d'abord une déclaration.",
+    },
+    declaration: {
+      title: "Déclaration de licence",
+      intro:
+        "Indiquez, en tant qu'exploitant, la licence sur laquelle repose le déploiement. La déclaration est conservée ; une déclaration ultérieure la remplace et peut couvrir moins.",
+      none: "Aucune licence déclarée : le déploiement ne conserve que des références.",
+      latest: "Dernière : {holder}, licence {reference}, déclarée par {name} le {date}.",
+      holder: "Titulaire de la licence",
+      licenceReference: "Référence de la licence",
+      scope: "Ce qu'elle couvre, dans les termes de la licence",
+      coversSharedStorage:
+        "Conserver les textes sur ce serveur partagé et les montrer à ses utilisateurs",
+      coversModelProvider: "Envoyer des extraits au fournisseur du modèle configuré",
+      coversExternalParty: "Les montrer à un bureau d'études extérieur",
+      declaredByName: "Déclarée par (nom)",
+      save: "Enregistrer la déclaration",
+      saved: "Déclaration enregistrée dans la piste d'audit.",
+    },
   },
   modelSettings: {
     title: "Fournisseur du modèle",

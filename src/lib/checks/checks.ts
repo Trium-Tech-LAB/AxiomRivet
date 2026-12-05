@@ -19,49 +19,53 @@ export const listChecks = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [deliverables, checks, inputs, results, decisions, fragments] = await Promise.all([
-      supabase
-        .from("deliverable")
-        .select("id, title, created_at")
-        .eq("project_id", data.projectId)
-        .order("created_at"),
-      supabase
-        .from("rule_check")
-        .select("id, deliverable_id, requirement_id, rule, object_label, created_at")
-        .eq("project_id", data.projectId)
-        .not("deliverable_id", "is", null)
-        .order("created_at"),
-      supabase.from("current_check_input").select("*").eq("project_id", data.projectId),
-      supabase
-        .from("displayed_check_result")
-        .select("*")
-        .eq("project_id", data.projectId)
-        .eq("is_current", true),
-      supabase.from("requirement_decision").select("*").eq("project_id", data.projectId),
-      supabase
-        .from("fragment")
-        .select("id, article, text")
-        .eq("project_id", data.projectId)
-        .order("document_id")
-        .order("ordinal"),
-    ]);
-    for (const r of [deliverables, checks, inputs, results, decisions, fragments])
+    const [deliverables, checks, inputs, results, decisions, fragments, clauses] =
+      await Promise.all([
+        supabase
+          .from("deliverable")
+          .select("id, title, created_at")
+          .eq("project_id", data.projectId)
+          .order("created_at"),
+        supabase
+          .from("rule_check")
+          .select("id, deliverable_id, requirement_id, rule, object_label, created_at")
+          .eq("project_id", data.projectId)
+          .not("deliverable_id", "is", null)
+          .order("created_at"),
+        supabase.from("current_check_input").select("*").eq("project_id", data.projectId),
+        supabase
+          .from("displayed_check_result")
+          .select("*")
+          .eq("project_id", data.projectId)
+          .eq("is_current", true),
+        supabase.from("requirement_decision").select("*").eq("project_id", data.projectId),
+        supabase
+          .from("fragment")
+          .select("id, article, text")
+          .eq("project_id", data.projectId)
+          .order("document_id")
+          .order("ordinal"),
+        supabase.from("reference_clause").select("id, clause").eq("project_id", data.projectId),
+      ]);
+    for (const r of [deliverables, checks, inputs, results, decisions, fragments, clauses])
       if (r.error) throw new Error(r.error.message);
+    // A requirement typed from a clause of a standard cites the clause, not a passage (R17).
+    const clauseOf = new Map((clauses.data ?? []).map((c) => [c.id, c.clause]));
     const fragmentOf = new Map((fragments.data ?? []).map((f) => [f.id, f]));
     const decisionOf = new Map((decisions.data ?? []).map((d) => [d.requirement_id as string, d]));
     const requirementView = (requirementId: string) => {
       const d = decisionOf.get(requirementId);
       if (!d) return null;
       if (d.status !== "validated") return null;
-      const fragment = fragmentOf.get(d.fragment_id as string);
+      const fragment = d.fragment_id ? fragmentOf.get(d.fragment_id) : undefined;
       return {
         id: requirementId,
         versionId: d.id as string,
         version: d.version as number,
         text: d.text as string,
-        passage: d.passage as string,
-        fragmentId: d.fragment_id as string,
-        article: fragment?.article ?? null,
+        passage: d.passage,
+        fragmentId: d.fragment_id,
+        article: fragment?.article ?? (d.clause_id ? (clauseOf.get(d.clause_id) ?? null) : null),
         quantityKind: d.quantity_kind,
         comparator: d.comparator,
         threshold: d.threshold,
