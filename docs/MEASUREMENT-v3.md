@@ -803,7 +803,12 @@ feedback button (no model writes them).
   (`tests/db/assistant.test.ts`).
 - The database refuses an exchange citing a passage not sent, not exact, shorter than 20
   letters and digits, of a source that does not apply at its date, or written for another
-  person; nothing is updated or deleted.
+  person; it writes the labels shown beside each citation itself and refuses a difference
+  between citations that are not kept, of one document, or with an order of precedence other
+  than the recorded one; nothing is updated or deleted.
+- An execution document is a source only at the current deposited index of its register entry:
+  a drafted index is never used, and a later deposit without a file hides the earlier index
+  (database test).
 
 ### What this does not show
 
