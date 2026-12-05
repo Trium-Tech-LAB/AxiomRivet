@@ -110,6 +110,7 @@ export const en = {
     parties: "Parties and access",
     modelSettings: "Model settings",
     accounts: "Accounts",
+    referenceSettings: "Standards settings",
     status: "Status",
     project: "Imports",
     withDesignOffice: "With the design office",
@@ -142,6 +143,7 @@ export const en = {
       execution: "Execution",
       review: "Review returns",
       site_meeting: "Site meetings",
+      reference: "Regulations and standards",
     },
     deposited: "deposited {date}",
     returned: "returned {date}",
@@ -209,6 +211,8 @@ export const en = {
   },
   import: {
     errors: {
+      referenceText:
+        "This looks like a standard: import it on the Regulations and standards screen. It was not sent to the model.",
       pdfWithoutText:
         "This PDF has no text layer (scanned document?). Text recognition is not supported: export the document as a PDF with text, or as .docx.",
       drawingNotRead:
@@ -1069,6 +1073,102 @@ export const en = {
     change_order: "Change order",
     document_list: "Document list",
     other: "Other",
+    regulation: "Regulation",
+    mandatory_standard: "Mandatory standard",
+    voluntary_standard: "Voluntary standard",
+  },
+  references: {
+    open: "Regulations and standards",
+    title: "Regulations and standards",
+    intro:
+      "Regulations and standards this deployment imports itself: none is shipped with the tool. Each text is imported with its reference, its dates and its clause numbers, entered or confirmed by a person; requirements are then taken from it and validated like any other.",
+    referenceOnly:
+      "This deployment holds standards as references only: a standard's file and words are not kept, only its reference, dates and clause numbers. Type each requirement from your own licensed copy, citing its clause. A regulation published by the State is kept with its text.",
+    licensedText:
+      "This deployment holds the texts of standards under the licence its operator declared. They are shown to its people and searched like any piece.",
+    modelOn: "Passages of standards may go to the configured model provider.",
+    modelOff: "No passage of a standard goes to the model provider.",
+    import: "Import a reference text",
+    file: "File (.md, or PDF with text)",
+    kind: "Kind",
+    reference: "Reference",
+    referenceHint: "As written on the text.",
+    textTitle: "Title",
+    editionOn: "Edition date",
+    inForceOn: "Date in force",
+    withdrawnOn: "Date withdrawn",
+    submit: "Import",
+    importing: "Importing\u2026",
+    imported: "{reference} imported: {clauses} clauses, {fragments} fragments.",
+    importedReferencesOnly:
+      "{reference} recorded as references only: {clauses} clauses kept; the file and its words were not stored.",
+    duplicate: "This file was already imported.",
+    list: "Reference texts",
+    empty: "No reference text yet.",
+    stored: "Text kept",
+    referencesOnly: "References only",
+    clauses: { one: "{count} clause", other: "{count} clauses" },
+    dates: "Edition: {edition} \u00b7 in force: {inForce} \u00b7 withdrawn: {withdrawn}",
+    noDate: "\u2013",
+    type: "Type a requirement",
+    clause: "Clause",
+    passage: "Passage, copied from the text",
+    citeClauseHint:
+      "No text is kept: the requirement cites the clause, typed from your licensed copy.",
+    requirementText: "Requirement, with its conditions",
+    typeSubmit: "Propose",
+    typed: "Requirement proposed: validate it on the Requirements screen.",
+    citesClause: "Cites clause {clause} of {reference}, typed from a licensed copy.",
+    errors: {
+      referenceOnly:
+        "The deployment holds standards as references only: import the file again to keep its clauses.",
+      forbidden:
+        "Only an administrator or a change manager who reads every work package imports here.",
+      typeForbidden:
+        "Only a change manager, an approver or a regulatory officer proposes a requirement.",
+      passageNotInFragment: "This passage is not copied exactly from the text of that clause.",
+    },
+  },
+  referenceSettings: {
+    title: "Regulations and standards",
+    intro:
+      "Whether this deployment may hold standards, for how many people, and whether any excerpt may reach the model provider, is the operator's licence and the operator's decision. The tool does not check any licence: it records the declaration below, with its name and date, in the audit trail, and refuses an option the latest declaration does not cover.",
+    forbidden: "Only a deployment administrator sets these options.",
+    inForce: "In force",
+    mode: "Mode",
+    modes: {
+      reference_only: "References only: a standard's file and words are not stored",
+      licensed_text: "Licensed texts: standards are stored and shown, under the declared licence",
+    },
+    modelPassages: "Passages of standards may go to the model provider",
+    externalPartyReads: "An external party reads the reference texts shared with it",
+    on: "on",
+    off: "off",
+    operatorName: "Your name, recorded with the change",
+    save: "Save the settings",
+    saved: "Settings recorded in the audit trail.",
+    lastChange: "Last change by {name} on {date}.",
+    errors: {
+      forbidden: "Only a deployment administrator sets these options.",
+      notDeclared:
+        "Refused: the latest licence declaration does not cover this option. Record a declaration first.",
+    },
+    declaration: {
+      title: "Licence declaration",
+      intro:
+        "State the licence the deployment relies on, as the operator. The declaration is kept; a later one replaces it and may cover less.",
+      none: "No licence declared: the deployment holds references only.",
+      latest: "Latest: {holder}, licence {reference}, declared by {name} on {date}.",
+      holder: "Licence holder",
+      licenceReference: "Licence reference",
+      scope: "What it covers, in the licence's terms",
+      coversSharedStorage: "Storing the texts on this shared server and showing them to its people",
+      coversModelProvider: "Sending excerpts to the configured model provider",
+      coversExternalParty: "Showing them to an external design office",
+      declaredByName: "Declared by (name)",
+      save: "Record the declaration",
+      saved: "Declaration recorded in the audit trail.",
+    },
   },
   modelSettings: {
     title: "Model provider",

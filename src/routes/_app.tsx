@@ -11,12 +11,14 @@ import {
   Gauge,
   Landmark,
   LayoutGrid,
+  Library,
   Link2,
   ListChecks,
   LogOut,
   type LucideIcon,
   MessageCircleQuestionMark,
   MessageSquare,
+  Scale,
   Search,
   Send,
   Settings,
@@ -121,6 +123,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/links", "links.open", Link2)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
+        {link("/projects/$projectId/references", "references.open", Library)}
         {link("/projects/$projectId", "nav.project", FolderUp, true)}
       </Group>
       <Group label="nav.groups.ours">
@@ -206,6 +209,12 @@ function AppLayout() {
             <Link to="/settings/model" className={item}>
               <Settings aria-hidden />
               {t("nav.modelSettings")}
+            </Link>
+          )}
+          {deploymentAdmin && (
+            <Link to="/settings/references" className={item}>
+              <Scale aria-hidden />
+              {t("nav.referenceSettings")}
             </Link>
           )}
           {deploymentAdmin && (

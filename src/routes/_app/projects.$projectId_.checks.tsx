@@ -328,12 +328,14 @@ function CheckCard({
               )}
               {check.requirement.passage}
             </blockquote>
-            <SourceButton
-              source={{
-                fragmentId: check.requirement.fragmentId,
-                passage: check.requirement.passage,
-              }}
-            />
+            {check.requirement.fragmentId && (
+              <SourceButton
+                source={{
+                  fragmentId: check.requirement.fragmentId,
+                  passage: check.requirement.passage ?? undefined,
+                }}
+              />
+            )}
           </div>
         </div>
       )}

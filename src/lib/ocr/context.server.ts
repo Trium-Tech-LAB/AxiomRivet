@@ -50,7 +50,7 @@ export async function drawingContext(
     .eq("id", comment.document_id)
     .single();
   if (document.error) throw new Error(document.error.message);
-  if (document.data.type !== "annotated_pdf") return null;
+  if (document.data.type !== "annotated_pdf" || !document.data.storage_path) return null;
   const file = await supabase.storage.from("documents").download(document.data.storage_path);
   if (file.error || !file.data) return null;
 

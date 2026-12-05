@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ChevronDown,
@@ -519,11 +520,14 @@ export function useOpenSource() {
 export function SourceButton({ source, className }: { source: Source; className?: string }) {
   const t = useT();
   const open = useOpenSource();
+  // A click before hydration would be lost: the viewer opens only once the page is interactive.
+  const hydrated = useHydrated();
   return (
     <Button
       type="button"
       variant="outline"
       size="icon"
+      disabled={!hydrated}
       className={`size-7 shrink-0 ${className ?? ""}`}
       aria-label={t("source.open")}
       title={t("source.open")}

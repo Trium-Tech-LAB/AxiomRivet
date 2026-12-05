@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
-import { CONTRACT_PHASES } from "../contract/kinds";
+import { REQUIREMENT_PHASES } from "../contract/kinds";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
+import { heldPassage, readFragments } from "../reference/held";
 import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
@@ -11,12 +12,15 @@ import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "./values";
 
 export type RequirementRow = {
   requirementId: string;
-  fragmentId: string;
+  /** Null for a requirement typed from a clause of a standard held as references only (R17). */
+  fragmentId: string | null;
+  /** The clause it cites instead of a passage, with its text's reference. */
+  clause: { reference: string; clause: string } | null;
   versionId: string;
   status: "proposed" | "validated" | "rejected";
   version: number | null;
   text: string;
-  passage: string;
+  passage: string | null;
   quantityKind: (typeof QUANTITY_KINDS)[number] | null;
   comparator: (typeof COMPARATORS)[number] | null;
   threshold: string | null;
@@ -35,14 +39,14 @@ export const listRequirements = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [fragments, current, refusedScans, validated] = await Promise.all([
+    const [fragments, current, refusedScans, validated, clauses] = await Promise.all([
       supabase
         .from("fragment")
         .select(
           "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
         )
         .eq("project_id", data.projectId)
-        .in("phase", CONTRACT_PHASES)
+        .in("phase", REQUIREMENT_PHASES)
         .order("document_id")
         .order("ordinal"),
       // Read as of a date: the latest row of each requirement inserted by then.
@@ -55,7 +59,18 @@ export const listRequirements = createServerFn({ method: "GET" })
         .eq("project_id", data.projectId)
         .eq("outcome", "citation"),
       validatedFeatures(supabase),
+      supabase
+        .from("reference_clause")
+        .select("id, clause, document(reference_code)")
+        .eq("project_id", data.projectId),
     ]);
+    if (clauses.error) throw new Error(clauses.error.message);
+    const clauseOf = new Map(
+      clauses.data.map((c) => [
+        c.id,
+        { reference: c.document.reference_code ?? "", clause: c.clause },
+      ]),
+    );
     if (refusedScans.error) throw new Error(refusedScans.error.message);
     if (fragments.error) throw new Error(fragments.error.message);
     if (current.error) throw new Error(current.error.message);
@@ -80,15 +95,22 @@ export const listRequirements = createServerFn({ method: "GET" })
       ]),
     );
     const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
+    // A passage whose fragment the caller does not read is not shown (a standard's outside
+    // licensed_text, R17).
+    const cited = await readFragments(
+      supabase,
+      (current.data ?? []).map((v) => v.fragment_id as string | null),
+    );
     const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
       requirementId: v.requirement_id as string,
       fragmentId:
-        (v.fragment_id as string | null) ?? fragmentOf.get(v.requirement_id as string) ?? "",
+        (v.fragment_id as string | null) ?? fragmentOf.get(v.requirement_id as string) ?? null,
+      clause: v.clause_id ? (clauseOf.get(v.clause_id) ?? null) : null,
       versionId: v.id as string,
       status: v.status as RequirementRow["status"],
       version: v.version,
       text: v.text as string,
-      passage: v.passage as string,
+      passage: heldPassage(cited, v.fragment_id as string | null, v.passage),
       quantityKind: v.quantity_kind,
       comparator: v.comparator,
       threshold: v.threshold,
@@ -104,8 +126,8 @@ export const listRequirements = createServerFn({ method: "GET" })
     const order = new Map(fragments.data.map((f, i) => [f.id, i]));
     requirements.sort(
       (a, b) =>
-        (order.get(a.fragmentId) ?? 0) - (order.get(b.fragmentId) ?? 0) ||
-        a.createdAt.localeCompare(b.createdAt),
+        (order.get(a.fragmentId ?? "") ?? order.size) -
+          (order.get(b.fragmentId ?? "") ?? order.size) || a.createdAt.localeCompare(b.createdAt),
     );
     const count = (s: RequirementRow["status"]) =>
       requirements.filter((r) => r.status === s).length;
@@ -165,7 +187,8 @@ export const decideRequirement = createServerFn({ method: "POST" })
       versionId: z.uuid(),
       status: z.enum(["validated", "rejected"]),
       text: z.string().trim().min(1).max(2000),
-      passage: z.string().min(1).max(4000),
+      // Null for a requirement that cites a clause instead of a passage (R17).
+      passage: z.string().min(1).max(4000).nullable(),
       quantity: quantitySchema.nullable(),
     }),
   )
@@ -175,7 +198,8 @@ export const decideRequirement = createServerFn({ method: "POST" })
       p_revises_id: data.versionId,
       p_status: data.status,
       p_text: data.text,
-      p_passage: data.passage.normalize("NFC"),
+      // A clause requirement passes no passage: the database keeps the clause (R17).
+      p_passage: data.passage?.normalize("NFC") as string,
       ...(data.quantity && {
         p_quantity_kind: data.quantity.kind,
         p_comparator: data.quantity.comparator,

@@ -6,6 +6,8 @@ import { readChainView } from "./chains/view.server";
 import { inputLabel, isSmokeRule, resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
+import { heldPassage, readFragments } from "./reference/held";
+import { readReferenceSettings } from "./reference/settings.server";
 import { featureIndicative, validatedFeatures } from "./validation/features";
 
 const COLUMNS = [
@@ -188,7 +190,7 @@ async function addChecksSheet(
   projectId: string,
   locale: Locale,
 ) {
-  const [checks, inputs, results, decisions, fragments, deliverables] = await Promise.all([
+  const [checks, inputs, results, decisions, deliverables, clauses, settings] = await Promise.all([
     supabase
       .from("rule_check")
       .select("id, deliverable_id, requirement_id, rule, object_label")
@@ -202,10 +204,11 @@ async function addChecksSheet(
       .eq("project_id", projectId)
       .eq("is_current", true),
     supabase.from("requirement_decision").select("*").eq("project_id", projectId),
-    supabase.from("fragment").select("id, article").eq("project_id", projectId),
     supabase.from("deliverable").select("id, title").eq("project_id", projectId),
+    supabase.from("reference_clause").select("id, clause").eq("project_id", projectId),
+    readReferenceSettings(supabase),
   ]);
-  for (const r of [checks, inputs, results, decisions, fragments, deliverables])
+  for (const r of [checks, inputs, results, decisions, deliverables, clauses])
     if (r.error) throw new Error(r.error.message);
   if ((checks.data ?? []).length === 0) return;
   const t = (key: MessageKey) => translate(locale, key);
@@ -218,7 +221,7 @@ async function addChecksSheet(
     width,
   }));
   const titleOf = new Map((deliverables.data ?? []).map((d) => [d.id, d.title]));
-  const articleOf = new Map((fragments.data ?? []).map((f) => [f.id, f.article]));
+  const clauseOf = new Map((clauses.data ?? []).map((c) => [c.id, c.clause]));
   for (const check of checks.data ?? []) {
     const result = (results.data ?? []).find((r) => r.check_id === check.id);
     // The requirement version the result used; the current validated one before any run.
@@ -244,12 +247,16 @@ async function addChecksSheet(
             .maybeSingle()
         ).data
       : null;
-    const values = (inputs.data ?? [])
-      .filter((i) => i.check_id === check.id)
-      .map(
-        (i) =>
-          `${inputLabel((key, vars) => translate(locale, key, vars), i.name as string)}: ${i.label ?? `${i.value} ${i.unit}`} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${i.passage ? ` "${i.passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`,
-      );
+    const checkInputs = (inputs.data ?? []).filter((i) => i.check_id === check.id);
+    // Only the fragments cited here, read as the caller: a missing one withholds its passage (R17).
+    const fragments = await readFragments(supabase, [
+      requirement?.fragment_id,
+      ...checkInputs.map((i) => i.fragment_id),
+    ]);
+    const values = checkInputs.map((i) => {
+      const passage = heldPassage(fragments, i.fragment_id, i.passage, settings);
+      return `${inputLabel((key, vars) => translate(locale, key, vars), i.name as string)}: ${i.label ?? `${i.value} ${i.unit}`} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${passage ? ` "${passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`;
+    });
     sheet.addRow({
       deliverable: titleOf.get(check.deliverable_id ?? "") ?? "",
       object: check.object_label ?? "",
@@ -264,8 +271,12 @@ async function addChecksSheet(
       ]
         .filter(Boolean)
         .join("\n"),
-      article: requirement?.fragment_id ? (articleOf.get(requirement.fragment_id) ?? "") : "",
-      passage: requirement?.passage ?? "",
+      article: requirement?.fragment_id
+        ? (fragments.get(requirement.fragment_id)?.article ?? "")
+        : (clauseOf.get(requirement?.clause_id ?? "") ?? ""),
+      // A passage of a standard leaves only while the model switch is on, as for a prompt (R17).
+      passage:
+        heldPassage(fragments, requirement?.fragment_id, requirement?.passage, settings) ?? "",
       rule: translate(locale, `checks.rules.${check.rule}`),
       inputs: values.join("\n"),
       value: result?.value_num

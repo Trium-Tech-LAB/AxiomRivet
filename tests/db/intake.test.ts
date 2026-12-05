@@ -5,6 +5,7 @@ import ExcelJS from "exceljs";
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
+import type { PieceKind } from "@/lib/contract/kinds";
 import { INTAKE_LIMITS } from "@/lib/intake/archive";
 import { planIntake } from "@/lib/intake/classify";
 import { confirmIntake } from "@/lib/intake/confirm.server";
@@ -173,7 +174,7 @@ describe("bulk intake", () => {
         path: r.path,
         sha256: r.sha256,
         readError: r.read_error,
-        kind: r.kind as Exclude<typeof r.kind, "change_order">,
+        kind: r.kind as PieceKind | null,
         index: r.piece_index,
         datedOn: r.dated_on,
       })),
@@ -204,7 +205,7 @@ describe("bulk intake", () => {
       .filter((r) => r.kind && !states.get(r.id)?.duplicateOf && !states.get(r.id)?.problem)
       .map((r) => ({
         id: r.id,
-        kind: r.kind as Exclude<NonNullable<typeof r.kind>, "change_order">,
+        kind: r.kind as PieceKind,
         kindLabel: r.kind_label,
         workPackageIds: r.work_package_ids,
         supersededBy: states.get(r.id)?.supersededBy ?? null,

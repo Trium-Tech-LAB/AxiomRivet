@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { heldPassage, readFragments } from "../reference/held";
 import { THRESHOLD_PATTERN } from "../requirements/values";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
@@ -20,42 +21,52 @@ export const listChecks = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [deliverables, checks, inputs, results, decisions, fragments, classes, packages] =
-      await Promise.all([
-        supabase
-          .from("deliverable")
-          .select("id, title, work_package_id, created_at")
-          .eq("project_id", data.projectId)
-          .order("created_at"),
-        supabase
-          .from("rule_check")
-          .select("id, deliverable_id, requirement_id, rule, object_label, created_at")
-          .eq("project_id", data.projectId)
-          .not("deliverable_id", "is", null)
-          .order("created_at"),
-        supabase.from("current_check_input").select("*").eq("project_id", data.projectId),
-        supabase
-          .from("displayed_check_result")
-          .select("*")
-          .eq("project_id", data.projectId)
-          .eq("is_current", true),
-        supabase.from("requirement_decision").select("*").eq("project_id", data.projectId),
-        supabase
-          .from("fragment")
-          .select("id, article, text")
-          .eq("project_id", data.projectId)
-          .order("document_id")
-          .order("ordinal"),
-        supabase
-          .from("requirement_class")
-          .select("requirement_version_id, required, scales")
-          .eq("project_id", data.projectId),
-        supabase
-          .from("work_package")
-          .select("id, code, name, trade")
-          .eq("project_id", data.projectId)
-          .order("code"),
-      ]);
+    const [
+      deliverables,
+      checks,
+      inputs,
+      results,
+      decisions,
+      fragments,
+      clauses,
+      classes,
+      packages,
+    ] = await Promise.all([
+      supabase
+        .from("deliverable")
+        .select("id, title, work_package_id, created_at")
+        .eq("project_id", data.projectId)
+        .order("created_at"),
+      supabase
+        .from("rule_check")
+        .select("id, deliverable_id, requirement_id, rule, object_label, created_at")
+        .eq("project_id", data.projectId)
+        .not("deliverable_id", "is", null)
+        .order("created_at"),
+      supabase.from("current_check_input").select("*").eq("project_id", data.projectId),
+      supabase
+        .from("displayed_check_result")
+        .select("*")
+        .eq("project_id", data.projectId)
+        .eq("is_current", true),
+      supabase.from("requirement_decision").select("*").eq("project_id", data.projectId),
+      supabase
+        .from("fragment")
+        .select("id, article, text")
+        .eq("project_id", data.projectId)
+        .order("document_id")
+        .order("ordinal"),
+      supabase.from("reference_clause").select("id, clause").eq("project_id", data.projectId),
+      supabase
+        .from("requirement_class")
+        .select("requirement_version_id, required, scales")
+        .eq("project_id", data.projectId),
+      supabase
+        .from("work_package")
+        .select("id, code, name, trade")
+        .eq("project_id", data.projectId)
+        .order("code"),
+    ]);
     for (const r of [
       deliverables,
       checks,
@@ -63,6 +74,7 @@ export const listChecks = createServerFn({ method: "GET" })
       results,
       decisions,
       fragments,
+      clauses,
       classes,
       packages,
     ])
@@ -73,24 +85,31 @@ export const listChecks = createServerFn({ method: "GET" })
         { required: k.required, scales: k.scales as string[][] },
       ]),
     );
+    // A requirement typed from a clause of a standard cites the clause, not a passage (R17).
+    const clauseOf = new Map((clauses.data ?? []).map((c) => [c.id, c.clause]));
     const tradeOf = new Map((packages.data ?? []).map((w) => [w.id, w.trade]));
     const smokePackage = (id: string | null | undefined) =>
       !!id && tradeOf.get(id) === "smoke_control";
-    const fragmentOf = new Map((fragments.data ?? []).map((f) => [f.id, f]));
+    // The fragments cited, read as the caller: a passage whose fragment is not read is not shown
+    // (a standard's outside licensed_text, R17), however many fragments the project holds.
+    const fragmentOf = await readFragments(supabase, [
+      ...(decisions.data ?? []).map((d) => d.fragment_id),
+      ...(inputs.data ?? []).map((i) => i.fragment_id),
+    ]);
     const decisionOf = new Map((decisions.data ?? []).map((d) => [d.requirement_id as string, d]));
     const requirementView = (requirementId: string) => {
       const d = decisionOf.get(requirementId);
       if (!d) return null;
       if (d.status !== "validated") return null;
-      const fragment = fragmentOf.get(d.fragment_id as string);
+      const fragment = d.fragment_id ? fragmentOf.get(d.fragment_id) : undefined;
       return {
         id: requirementId,
         versionId: d.id as string,
         version: d.version as number,
         text: d.text as string,
-        passage: d.passage as string,
-        fragmentId: d.fragment_id as string,
-        article: fragment?.article ?? null,
+        passage: heldPassage(fragmentOf, d.fragment_id, d.passage),
+        fragmentId: d.fragment_id,
+        article: fragment?.article ?? (d.clause_id ? (clauseOf.get(d.clause_id) ?? null) : null),
         quantityKind: d.quantity_kind,
         comparator: d.comparator,
         threshold: d.threshold,
@@ -135,7 +154,7 @@ export const listChecks = createServerFn({ method: "GET" })
                   label: i.label,
                   status: i.status as "proposed" | "validated" | "rejected",
                   source: i.source as "passage" | "drawing_zone" | "manual",
-                  passage: i.passage,
+                  passage: heldPassage(fragmentOf, i.fragment_id, i.passage),
                   fragmentId: i.fragment_id,
                   documentId: i.document_id,
                   rect: i.rect as number[] | null,

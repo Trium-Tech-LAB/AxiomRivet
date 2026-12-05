@@ -28,8 +28,18 @@ describe("invariant 1: no banned verdict word in what the tool writes", () => {
     const texts = [
       SYSTEM_PROMPT,
       buildPrompt("Commentaire", []).system,
-      buildRequirementPrompt({ text: "Fragment", article: "2.1", sectionPath: [] }).system,
-      buildRequirementPrompt({ text: "Fragment", article: "2.1", sectionPath: [] }).user,
+      buildRequirementPrompt({
+        text: "Fragment",
+        article: "2.1",
+        sectionPath: [],
+        pieceKind: "cctp",
+      }).system,
+      buildRequirementPrompt({
+        text: "Fragment",
+        article: "2.1",
+        sectionPath: [],
+        pieceKind: "cctp",
+      }).user,
       OPENAI_SCHEMA_INSTRUCTION,
       schemaInstruction(requirementProposalSchema),
     ];

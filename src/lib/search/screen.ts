@@ -11,6 +11,7 @@ export const PHASES = [
   "execution",
   "review",
   "site_meeting",
+  "reference",
 ] as const satisfies readonly Database["public"]["Enums"]["fragment_phase"][];
 
 export const searchSchema = z.object({

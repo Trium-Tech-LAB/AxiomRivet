@@ -39,6 +39,8 @@ export const listSpecifications = createServerFn({ method: "GET" })
       )
       .eq("project_id", data.projectId)
       .eq("type", "specification")
+      // Regulations and standards have their own screen (R17).
+      .neq("phase", "reference")
       .order("imported_at")
       .order("ordinal", { referencedTable: "fragment" });
     if (result.error) throw new Error(result.error.message);
