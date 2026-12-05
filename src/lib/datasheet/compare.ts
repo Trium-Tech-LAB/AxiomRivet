@@ -112,13 +112,41 @@ export function ambiguousValue(language: DocumentLanguage, value: string): boole
   return language === "english" ? value.includes(",") : /\.\d{3}(?!\d)/.test(value);
 }
 
-/** The value and unit when both are read without doubt from the passage, else null. */
-function readValue(language: DocumentLanguage, passage: string, value: string, unit: string) {
+const SPACE = "[ \\u00a0\\u202f]";
+// A sign, a multiplier, a bound, a range or a foreign grouping just before the value changes what
+// it states ("-50 Pa", "2 x 500 W", "≤ 70 dB(A)", "200 à 500 m³/h", "1'500 m³/h").
+const MISREAD_BEFORE =
+  /(?:[-\u2013\u2212'\u2019\u00d7/<>\u2264\u2265~\u2248\u00b1]|(?:^|[\s(\d])x|(?:^|[\s(])(?:à|a|to|et|and|entre|between|max|min)\.?)\s*$/iu;
+
+/**
+ * The value and unit when both are read without doubt from the passage, else null. The value
+ * returned is the slice of the passage, with its own spaces, so that the database finds it there.
+ */
+export function readValue(
+  language: DocumentLanguage,
+  passage: string,
+  value: string,
+  unit: string,
+): { value: string; unit: string } | null {
   const v = value.trim();
   const u = unit.trim();
   if (!v || !u || !(foldUnit(u) in UNIT_KINDS)) return null;
   if (!THRESHOLD_PATTERN.test(v) || ambiguousValue(language, v)) return null;
-  return thresholdWritten(passage, v, u) ? { value: v, unit: u } : null;
+  if (!thresholdWritten(passage, v, u)) return null;
+  const digits = v.replace(/\./g, "\\.").replace(GROUP_SEPARATORS, SPACE);
+  const candidates = new RegExp(`(?<![\\d.,]|\\d${SPACE})${digits}(?![\\d.,]\\d)`, "gu");
+  for (const m of passage.matchAll(candidates)) {
+    const after = passage
+      .slice(m.index + m[0].length)
+      .normalize("NFKC")
+      .toLowerCase();
+    const unitNext = after.replace(/^\s*/, "").startsWith(foldUnit(u));
+    const rest = after.replace(/^\s*/, "").slice(foldUnit(u).length);
+    if (!unitNext || /^[\p{L}\p{N}/]/u.test(rest)) continue;
+    // The value next to its unit is read only when nothing before it changes its meaning.
+    return MISREAD_BEFORE.test(passage.slice(0, m.index)) ? null : { value: m[0], unit: u };
+  }
+  return null;
 }
 
 // Factors to the base unit of each dimension, as fractions, so that a bound is compared exactly.

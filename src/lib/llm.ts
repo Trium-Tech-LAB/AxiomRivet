@@ -133,7 +133,7 @@ export const datasheetComparisonSchema = z.object({
           .nullable(),
       }),
     )
-    .max(80),
+    .max(120),
 });
 export type DatasheetProposal = z.infer<typeof datasheetComparisonSchema>;
 export type DatasheetAnswer = DatasheetProposal & { usage?: TokenUsage };

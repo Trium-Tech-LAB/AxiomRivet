@@ -226,3 +226,26 @@ describe("selectRequirements", () => {
     expect(selectRequirements(many, scope)).toHaveLength(MAX_REQUIREMENTS);
   });
 });
+
+describe("readValue", () => {
+  it("returns the value as written, no-break spaces included", async () => {
+    const { readValue } = await import("../../src/lib/datasheet/compare");
+    const passage = "Débit nominal du ventilateur : 2 000 m³/h sous 180 Pa.";
+    expect(readValue("french", passage, "2 000", "m³/h")).toEqual({ value: "2 000", unit: "m³/h" });
+    expect(readValue("french", passage, "180", "Pa")).toEqual({ value: "180", unit: "Pa" });
+    expect(readValue("french", passage, "000", "m³/h")).toBeNull();
+  });
+
+  it("leaves a value to a person when a sign, a factor, a bound or a range comes before it", async () => {
+    const { readValue } = await import("../../src/lib/datasheet/compare");
+    const cases: [string, string, string][] = [
+      ["Dépression de fonctionnement en régime établi : -50 Pa.", "50", "Pa"],
+      ["Moteurs de ventilation de la centrale : 2 x 500 W.", "500", "W"],
+      ["Plage de débit de soufflage réglable : 200 à 500 m³/h.", "500", "m³/h"],
+      ["Débit de soufflage nominal de la centrale : 1'500 m³/h.", "500", "m³/h"],
+      ["Niveau de puissance acoustique au refoulement ≤ 70 dB(A).", "70", "dB(A)"],
+    ];
+    for (const [passage, value, unit] of cases)
+      expect(readValue("french", passage, value, unit), passage).toBeNull();
+  });
+});
