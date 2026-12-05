@@ -151,5 +151,37 @@ for (const locale of ["en", "fr"] as const) {
     await expect(
       mixed.locator('[data-testid="precedence-member"][data-applies="true"]'),
     ).toContainText(DECREE);
+
+    // R36: the standard's edition is not recorded yet; a person records the proposed one, the
+    // edition in force on the effective date of the CCTP that cites it.
+    const standardMember = velocity
+      .getByTestId("precedence-member")
+      .filter({ hasText: "FAB-STD-0102" });
+    await expect(standardMember.getByTestId("precedence-edition")).toHaveText(
+      t("precedence.editionNotRecorded"),
+    );
+    await page.getByRole("link", { name: t("references.open") }).click();
+    await expect(page.getByLabel(t("language.label")).first()).toBeEnabled();
+    const edition = page.getByRole("listitem", { name: "FAB-STD-0102", exact: true });
+    const label = "2024-01-01 (FAB-STD-0102.md)";
+    await expect(edition.getByTestId("edition-proposal")).toContainText(
+      t("references.editions.proposed", { edition: label }),
+    );
+    await expect(edition.getByTestId("edition-recorded")).toHaveText(
+      t("references.editions.notRecorded"),
+    );
+    await edition.getByRole("button", { name: t("references.editions.recordProposal") }).click();
+    await expect(edition.getByTestId("edition-recorded")).toHaveText(
+      t("references.editions.recorded", { edition: label }),
+    );
+    await page.getByRole("link", { name: t("precedence.open") }).click();
+    await expect(
+      page
+        .getByTestId("precedence-group")
+        .filter({ hasText: "Main duct, air velocity" })
+        .getByTestId("precedence-member")
+        .filter({ hasText: "FAB-STD-0102" })
+        .getByTestId("precedence-edition"),
+    ).toHaveText(t("precedence.editionRecorded"));
   });
 }

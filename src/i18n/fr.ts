@@ -1309,6 +1309,31 @@ export const fr: Messages = {
     voluntary_standard: "Norme d'application volontaire",
   },
   references: {
+    editions: {
+      title: "Édition applicable",
+      intro:
+        "Une norme volontaire s'applique dans l'édition en vigueur à la date d'effet de la pièce du marché qui la cite ; une réglementation ou une norme rendue obligatoire dans l'édition en vigueur aujourd'hui. L'outil la propose et dit pourquoi ; une personne l'enregistre. La date qu'un marché rend applicable dépend de son type (travaux privés ou publics) : choisissez une autre édition, avec votre motif, quand elle diffère.",
+      proposed: "Proposée : {edition}.",
+      bases: {
+        cited_piece_date: "En vigueur le {date}, date d'effet de {piece}, qui la cite.",
+        in_force_today: "En vigueur aujourd'hui.",
+        not_cited: "Aucune pièce du marché en vigueur ne la cite : aucune édition ne s'applique.",
+        human: "Choisie par une personne.",
+      },
+      recorded: "Enregistrée : {edition}.",
+      recordedHuman: "Enregistrée par une personne : {edition}. Motif : {reason}",
+      notRecorded: "Non enregistrée : la comparaison prend une édition en vigueur aujourd'hui.",
+      recordProposal: "Enregistrer l'édition proposée",
+      other: "Autre édition de {reference}",
+      chooseOther: "Autre édition",
+      reason: "Pourquoi cette édition",
+      recordOther: "Enregistrer cette édition",
+      errors: {
+        forbidden:
+          "Seul un gestionnaire des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistre l'édition.",
+        reasonNeeded: "Refusé : une autre édition que la proposition demande un motif.",
+      },
+    },
     open: "Réglementation et normes",
     title: "Réglementation et normes",
     intro:
@@ -1365,7 +1390,7 @@ export const fr: Messages = {
     open: "Primauté",
     title: "Primauté entre réglementation, normes et marché",
     intro:
-      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : une du marché tel que signé, et celles de la réglementation ou des normes. L'outil propose la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
+      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : une du marché (pièce signée, ou fiche modificative en vigueur qui remplace sa valeur), et celles de la réglementation ou des normes. L'outil propose la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
     create: "Regrouper des exigences",
     subject: "Objet et grandeur",
     subjectHint: "Par exemple : gaine de soufflage de la zone 2, vitesse d'air.",
@@ -1386,6 +1411,8 @@ export const fr: Messages = {
     contractSource: "{kind}, article {article}",
     referenceSource: "{reference}, clause {clause}, édition {edition}",
     noEdition: "non renseignée",
+    editionRecorded: "édition enregistrée",
+    editionNotRecorded: "édition non enregistrée",
     withheld: "Passage non affiché selon les réglages du déploiement pour les normes.",
     applicable: "Applicable",
     appliesBadge: "S'applique",
@@ -1393,6 +1420,7 @@ export const fr: Messages = {
       notValidated: "Non applicable : non validée",
       notCited: "Non applicable : citée par aucune pièce de la base contractuelle en vigueur",
       outOfBaseline: "Non applicable : sa pièce n'est pas dans la base contractuelle en vigueur",
+      otherEdition: "Non applicable : une autre édition de cette référence a été enregistrée",
     },
     citedBy: "Citée par {kind}, article {article}",
     proposal: "Proposition",
@@ -1426,7 +1454,7 @@ export const fr: Messages = {
       forbidden:
         "Seuls un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistrent une primauté.",
       invalidGroup:
-        "Refusé : regroupez au moins deux exigences, au plus une du marché tel que signé et au moins une d'un texte réglementaire ou d'une norme.",
+        "Refusé : regroupez au moins deux exigences, au plus une du marché (pièce signée ou fiche modificative) et au moins une d'un texte réglementaire ou d'une norme.",
       refused:
         "Refusé : choisissez une exigence qui s'applique, et dites pourquoi quand la règle ne décide pas.",
     },

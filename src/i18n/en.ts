@@ -1288,6 +1288,31 @@ export const en = {
     voluntary_standard: "Voluntary standard",
   },
   references: {
+    editions: {
+      title: "Edition that applies",
+      intro:
+        "A voluntary standard applies at the edition in force on the effective date of the contract piece that cites it; a regulation or a mandatory standard at the edition in force today. The tool proposes it and says why; a person records it. Which date a contract makes applicable depends on its type (private or public works): choose another edition, with your reason, when it differs.",
+      proposed: "Proposed: {edition}.",
+      bases: {
+        cited_piece_date: "In force on {date}, effective date of {piece}, which cites it.",
+        in_force_today: "In force today.",
+        not_cited: "No piece of the contract in force cites it: no edition applies.",
+        human: "Chosen by a person.",
+      },
+      recorded: "Recorded: {edition}.",
+      recordedHuman: "Recorded by a person: {edition}. Reason: {reason}",
+      notRecorded: "Not recorded: the comparison uses an edition in force today.",
+      recordProposal: "Record the proposed edition",
+      other: "Another edition of {reference}",
+      chooseOther: "Another edition",
+      reason: "Why this edition",
+      recordOther: "Record this edition",
+      errors: {
+        forbidden:
+          "Only a change manager, an approver or a regulatory officer who reads every work package records the edition.",
+        reasonNeeded: "Refused: another edition than the proposal needs a reason.",
+      },
+    },
     open: "Regulations and standards",
     title: "Regulations and standards",
     intro:
@@ -1343,7 +1368,7 @@ export const en = {
     open: "Precedence",
     title: "Precedence between regulations, standards and the contract",
     intro:
-      "Group the requirements that set a value for the same quantity on the same object: one from the contract as signed, and those of regulations or standards. The tool proposes which value applies (regulation first, the contract where its value is more demanding) and a person records it. It is a proposal decided by a person, never a statement about the works.",
+      "Group the requirements that set a value for the same quantity on the same object: one from the contract (a signed piece, or a change order in force replacing its value), and those of regulations or standards. The tool proposes which value applies (regulation first, the contract where its value is more demanding) and a person records it. It is a proposal decided by a person, never a statement about the works.",
     create: "Group requirements",
     subject: "Object and quantity",
     subjectHint: "For example: supply duct of zone 2, air velocity.",
@@ -1364,6 +1389,8 @@ export const en = {
     contractSource: "{kind}, article {article}",
     referenceSource: "{reference}, clause {clause}, edition {edition}",
     noEdition: "not given",
+    editionRecorded: "edition recorded",
+    editionNotRecorded: "edition not recorded",
     withheld: "Passage withheld under the deployment's settings for standards.",
     applicable: "Applicable",
     appliesBadge: "Applies",
@@ -1371,6 +1398,7 @@ export const en = {
       notValidated: "Not applicable: not validated",
       notCited: "Not applicable: cited by no piece of the baseline in force",
       outOfBaseline: "Not applicable: its piece is not in the baseline in force",
+      otherEdition: "Not applicable: another edition of this reference was recorded",
     },
     citedBy: "Cited by {kind}, article {article}",
     proposal: "Proposal",
@@ -1403,7 +1431,7 @@ export const en = {
       forbidden:
         "Only a change manager, an approver or a regulatory officer who reads every work package records a precedence.",
       invalidGroup:
-        "Refused: group at least two requirements, at most one from the contract as signed and at least one from a regulation or standard.",
+        "Refused: group at least two requirements, at most one from the contract (a signed piece or a change order) and at least one from a regulation or standard.",
       refused:
         "Refused: choose a requirement that applies, and say why when the rule does not decide.",
     },

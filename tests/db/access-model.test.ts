@@ -142,6 +142,8 @@ function do1Expected(): Record<string, string[]> {
     "question_event",
     "project_member",
     "reference_clause",
+    // R36: the edition of a reference recorded for a project, read by full internal accounts.
+    "reference_edition",
     "reference_setting",
     "register_entry_party",
     "register_pin",

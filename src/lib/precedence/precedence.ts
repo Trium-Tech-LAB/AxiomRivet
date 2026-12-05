@@ -45,35 +45,38 @@ export const listPrecedence = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [groups, decisions, requirements, versions, documents, members] = await Promise.all([
-      supabase
-        .from("precedence_group")
-        .select("id, subject, created_at, precedence_member(requirement_id)")
-        .eq("project_id", data.projectId)
-        .order("seq"),
-      supabase
-        .from("precedence_decision")
-        .select("*")
-        .eq("project_id", data.projectId)
-        .order("seq", { ascending: false }),
-      supabase
-        .from("requirement")
-        .select("id, fragment_id, fragment(document_id), reference_clause(clause, document_id)")
-        .eq("project_id", data.projectId),
-      supabase
-        .from("current_requirement")
-        .select(
-          "id, requirement_id, status, version, text, passage, fragment_id, quantity_kind, comparator, threshold, unit, tolerance",
-        )
-        .eq("project_id", data.projectId),
-      supabase
-        .from("document")
-        .select("id, phase, piece_kind, piece_kind_label, reference_code, edition_on")
-        .eq("project_id", data.projectId)
-        .in("phase", ["contract", "reference"]),
-      supabase.rpc("project_members", { p_project_id: data.projectId }),
-    ]);
-    for (const r of [groups, decisions, requirements, versions, documents, members])
+    const [groups, decisions, requirements, versions, documents, members, editions] =
+      await Promise.all([
+        supabase
+          .from("precedence_group")
+          .select("id, subject, created_at, precedence_member(requirement_id)")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        supabase
+          .from("precedence_decision")
+          .select("*")
+          .eq("project_id", data.projectId)
+          .order("seq", { ascending: false }),
+        supabase
+          .from("requirement")
+          .select("id, fragment_id, fragment(document_id), reference_clause(clause, document_id)")
+          .eq("project_id", data.projectId),
+        // The decision that applies (R35): a change order in force replaces the signed value.
+        supabase
+          .from("requirement_decision")
+          .select(
+            "id, requirement_id, status, version, text, passage, fragment_id, quantity_kind, comparator, threshold, unit, tolerance",
+          )
+          .eq("project_id", data.projectId),
+        supabase
+          .from("document")
+          .select("id, phase, piece_kind, piece_kind_label, reference_code, edition_on")
+          .eq("project_id", data.projectId)
+          .in("phase", ["contract", "change_order", "reference"]),
+        supabase.rpc("project_members", { p_project_id: data.projectId }),
+        supabase.rpc("edition_proposal", { p_project_id: data.projectId }),
+      ]);
+    for (const r of [groups, decisions, requirements, versions, documents, members, editions])
       if (r.error) throw new Error(r.error.message);
     const proposals = new Map(
       await Promise.all(
@@ -92,6 +95,10 @@ export const listPrecedence = createServerFn({ method: "GET" })
     const documentOf = new Map((documents.data ?? []).map((d) => [d.id, d]));
     const versionOf = new Map((versions.data ?? []).map((v) => [v.requirement_id as string, v]));
     const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
+    // The edition of each reference a person recorded (R36), if any.
+    const recordedEdition = new Map(
+      (editions.data ?? []).map((e) => [e.reference_code, e.recorded_document_id]),
+    );
 
     /** A requirement as shown: its current version, value and source. */
     const shown = (requirementId: string, documentId: string | null) => {
@@ -121,6 +128,15 @@ export const listPrecedence = createServerFn({ method: "GET" })
           kindLabel: document?.piece_kind_label ?? null,
           reference: document?.reference_code ?? null,
           editionOn: document?.edition_on ?? null,
+          // Whether a person recorded the edition of this reference, and if it is this one.
+          edition:
+            document?.phase === "reference" && document.reference_code
+              ? recordedEdition.get(document.reference_code)
+                ? recordedEdition.get(document.reference_code) === document.id
+                  ? ("recorded" as const)
+                  : ("other" as const)
+                : ("notRecorded" as const)
+              : null,
           clause: r?.reference_clause?.clause ?? null,
           article: r?.fragment_id ? (read.get(r.fragment_id)?.article ?? null) : null,
         },

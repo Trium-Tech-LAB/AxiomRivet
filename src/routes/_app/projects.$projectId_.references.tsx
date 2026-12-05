@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import { getProject } from "@/lib/projects";
+import { listEditions, recordEditionFn } from "@/lib/reference/editions";
 import { REFERENCE_KINDS } from "@/lib/reference/kinds";
 import {
   importReference,
@@ -22,11 +23,12 @@ import { COMPARATORS, type Comparator, QUANTITY_KINDS } from "@/lib/requirements
 export const Route = createFileRoute("/_app/projects/$projectId_/references")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, references] = await Promise.all([
+    const [project, references, editions] = await Promise.all([
       getProject({ data }),
       listReferences({ data }),
+      listEditions({ data }),
     ]);
-    return { project, references };
+    return { project, references, editions };
   },
   component: ReferencesPage,
 });
@@ -37,7 +39,7 @@ const select = "h-9 rounded-md border bg-background px-2 text-sm";
 /** R17: the regulations and standards a deployment imports, and requirements typed from them. */
 function ReferencesPage() {
   const t = useT();
-  const { project, references } = Route.useLoaderData();
+  const { project, references, editions } = Route.useLoaderData();
   const { settings, texts } = references;
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-8 px-6 pt-2 pb-10">
@@ -71,7 +73,150 @@ function ReferencesPage() {
           ))}
         </ul>
       </section>
+      {editions.length > 0 && <Editions projectId={project.id} editions={editions} />}
     </section>
+  );
+}
+
+type Edition = Awaited<ReturnType<typeof listEditions>>[number];
+
+/**
+ * R36 (step 67): the edition of each reference that applies, proposed with its basis and recorded
+ * by a person; another edition only with a reason.
+ */
+function Editions({ projectId, editions }: { projectId: string; editions: Edition[] }) {
+  const t = useT();
+  return (
+    <section aria-labelledby="editions-title" className="flex flex-col gap-3">
+      <h2 id="editions-title" className="text-lg font-semibold">
+        {t("references.editions.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("references.editions.intro")}</p>
+      <ul className="flex flex-col gap-3">
+        {editions.map((e) => (
+          <EditionRow key={e.reference} projectId={projectId} edition={e} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function EditionRow({ projectId, edition }: { projectId: string; edition: Edition }) {
+  const t = useT();
+  const router = useRouter();
+  const record = useServerFn(recordEditionFn);
+  const [other, setOther] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<"forbidden" | "reasonNeeded" | null>(null);
+  const editionLabel = (d: { editionOn: string | null; fileName: string } | null) =>
+    d ? `${d.editionOn ?? t("precedence.noEdition")} (${d.fileName})` : "–";
+  const run = async (documentId: string, withReason: string | null) => {
+    const done = await record({
+      data: { projectId, reference: edition.reference, documentId, reason: withReason },
+    });
+    setError(done.ok ? null : done.error);
+    if (done.ok) {
+      setOther("");
+      setReason("");
+      await router.invalidate();
+    }
+  };
+  const proposedRecorded =
+    edition.recorded &&
+    edition.proposed &&
+    edition.recorded.documentId === edition.proposed.documentId &&
+    edition.recorded.basis !== "human";
+  return (
+    <li
+      aria-label={edition.reference}
+      data-testid="edition"
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{edition.reference}</span>
+        <Badge variant="outline">
+          <PieceKind kind={edition.kind} />
+        </Badge>
+      </div>
+      <p data-testid="edition-proposal">
+        {t("references.editions.proposed", { edition: editionLabel(edition.proposed) })}{" "}
+        <span className="text-muted-foreground">
+          {t(`references.editions.bases.${edition.basis}`, {
+            piece: edition.basisPiece?.fileName ?? "",
+            date: edition.basisOn ?? "",
+          })}
+        </span>
+      </p>
+      <p data-testid="edition-recorded">
+        {edition.recorded
+          ? t(
+              edition.recorded.basis === "human"
+                ? "references.editions.recordedHuman"
+                : "references.editions.recorded",
+              {
+                edition: editionLabel(
+                  edition.recorded.documentId
+                    ? {
+                        editionOn: edition.recorded.editionOn ?? null,
+                        fileName: edition.recorded.fileName ?? "",
+                      }
+                    : null,
+                ),
+                reason: edition.recorded.reason ?? "",
+              },
+            )
+          : t("references.editions.notRecorded")}
+      </p>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {t(`references.editions.errors.${error}`)}
+        </p>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        {edition.proposed && !proposedRecorded && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => edition.proposed && void run(edition.proposed.documentId, null)}
+          >
+            {t("references.editions.recordProposal")}
+          </Button>
+        )}
+        <select
+          aria-label={t("references.editions.other", { reference: edition.reference })}
+          className={select}
+          value={other}
+          onChange={(event) => setOther(event.target.value)}
+        >
+          <option value="">{t("references.editions.chooseOther")}</option>
+          {edition.editions.map((d) => (
+            <option key={d.documentId} value={d.documentId}>
+              {editionLabel(d)}
+            </option>
+          ))}
+        </select>
+        {other && (
+          <>
+            <Input
+              aria-label={t("references.editions.reason")}
+              placeholder={t("references.editions.reason")}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              className="w-72"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!reason.trim()}
+              onClick={() => void run(other, reason.trim())}
+            >
+              {t("references.editions.recordOther")}
+            </Button>
+          </>
+        )}
+      </div>
+    </li>
   );
 }
 

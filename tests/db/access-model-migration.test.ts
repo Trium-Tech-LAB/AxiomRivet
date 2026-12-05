@@ -284,7 +284,7 @@ describe("the catalog (design test 2)", () => {
         'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
         'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
-        'record_smoke_zone'])
+        'record_smoke_zone', 'edition_proposal', 'record_reference_edition'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -375,7 +375,14 @@ describe("the catalog (design test 2)", () => {
       // R14: an account of the question's party, or one of ours with every work package and a role.
       questions: ["answer_question", "ask_question", "close_question"],
       // R18: one of our roles with every work package; the proposal reads full accounts' groups only.
-      precedence: ["create_precedence_group", "precedence_proposal", "record_precedence"],
+      // R36: the applicable edition of a reference, proposed and recorded the same way.
+      precedence: [
+        "create_precedence_group",
+        "edition_proposal",
+        "precedence_proposal",
+        "record_precedence",
+        "record_reference_edition",
+      ],
       // R12a: our role and the scope of the entries at both ends of the link; R22a: a rejected
       // suggestion, by one of ours.
       links: [
