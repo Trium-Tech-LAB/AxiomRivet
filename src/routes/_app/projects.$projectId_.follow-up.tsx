@@ -376,6 +376,9 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
               <span className="text-muted-foreground">
                 {" · "}
                 {dueSourceText(t, remark)}
+                {data.calibrationIndicative &&
+                  (remark.dueSource === "calibrated" || remark.proposedOn) &&
+                  ` · ${t("register.calibration.indicative")}`}
               </span>
             )}
           </p>
@@ -385,7 +388,7 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
                 {t("followUp.proposal", {
                   date: remark.proposedOn,
                   days: remark.proposedDays ?? 0,
-                  from: remark.dueFrom ?? "",
+                  from: remark.proposedFrom ?? "",
                 })}
               </span>
               {data.canFollow && (

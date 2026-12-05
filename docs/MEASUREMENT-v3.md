@@ -702,9 +702,22 @@ feedback button (no model writes them).
   confirmed by a person), stays unchanged when the history moves; the new date is proposed
   beside it, an outdated acceptance is refused, and the person's acceptance is an inserted row.
 
+- Cost: on a synthetic project of 30 packages, 2000 entries and 6000 deposits with their
+  returns, the values of every scope are computed in about 0.4 s (one pass over the history,
+  every scope's window at once), on the development machine.
+- A limited account gets the scopes of its own packages and the common one (the same values as
+  everyone), never another package's override or its reason; a cited passage only when it reads
+  the cited piece (the days always).
+
 ### What this does not show
 
 - Whether the calibrated delays predict anything: no real history was measured (M0 not done).
+- With few completed observations and several long open cycles, the value can be an open
+  cycle's elapsed time, which grows by a day each day: unfrozen dates then drift and a frozen
+  date gets a new proposal each day. Bounded by M; watched once real histories exist.
+- A history entered after the fact gives returns dated before their deposits (a deposit date
+  cannot precede its approval's recording): such observations are left out and counted, so a
+  back-filled project calibrates on little until new indices are deposited.
 - The remark closing, interface agreement and change order decision durations of D8's list are
   not calibrated: their only end dates are recording timestamps.
 - Nothing alerts yet on a proposal or an awaiting return (R41).

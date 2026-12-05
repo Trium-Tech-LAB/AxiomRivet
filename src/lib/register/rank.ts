@@ -62,14 +62,19 @@ export type LatestSubmission = {
   reviewLevel: Level;
   marginLevel: Level;
   missing: Duration[];
+  /** A calibrated value (feature not validated) counts in the date: said beside it. */
+  indicative: boolean;
 };
 
 /** The two values the latest date to send uses, for one entry. */
 export type Durations = Partial<Record<Duration, Applied>>;
 
+const CALIBRATED_LEVELS: readonly Level[] = ["scope", "kind", "computed"];
+
 export function latestSubmission(
   neededOn: string | null,
   durations: Durations,
+  calibrationValidated = false,
 ): LatestSubmission | null {
   if (!neededOn) return null;
   const missing = DURATIONS.filter((d) => durations[d]?.value == null);
@@ -86,6 +91,11 @@ export function latestSubmission(
     reviewLevel: durations.client_review?.level ?? "none",
     marginLevel: durations.resubmission_margin?.level ?? "none",
     missing,
+    indicative:
+      !calibrationValidated &&
+      [durations.client_review?.level, durations.resubmission_margin?.level].some(
+        (l) => l !== undefined && CALIBRATED_LEVELS.includes(l),
+      ),
   };
 }
 

@@ -63,6 +63,8 @@ describe("ranking criteria 2 and 3 (R39)", () => {
       reviewLevel: "scope",
       marginLevel: "entered",
       missing: [],
+      // The review delay is calibrated and the feature not validated.
+      indicative: true,
     });
     expect(
       latestSubmission("2025-03-22", { client_review: { value: 14, level: "entered" } }),

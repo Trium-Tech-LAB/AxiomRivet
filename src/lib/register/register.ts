@@ -45,7 +45,7 @@ export const getRegister = createServerFn({ method: "GET" })
           .select("code, meaning")
           .eq("project_id", data.projectId)
           .order("seq"),
-        data.entryId ? readEntry(supabase, data.entryId) : null,
+        data.entryId ? readEntry(supabase, data.entryId, calibrationRead) : null,
         supabase
           .from("register_entry_party")
           .select("entry_id, party(kind, name)")

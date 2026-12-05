@@ -4720,17 +4720,11 @@ isOneToOne: false
                   ]
                 },"project_duration_current": {
                   Row: {
-                    "citation_fragment_id": string | null,"citation_passage": string | null,"days": number | null,"decided_at": string,"decided_by": string,"duration": Database["public"]['Enums']["project_duration"],"id": string,"project_id": string,"source": Database["public"]['Enums']["project_duration_source"]
+                    "days": number | null,"decided_at": string,"decided_by": string,"duration": Database["public"]['Enums']["project_duration"],"id": string,"project_id": string,"source": Database["public"]['Enums']["project_duration_source"]
                   }
                   ComputedFields: never
                   Relationships: [
                     {
-      foreignKeyName: "project_duration_value_citation_fragment_id_fkey"
-      columns: ["citation_fragment_id"]
-isOneToOne: false
-      referencedRelation: "fragment"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "project_duration_value_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -5069,9 +5063,9 @@ isOneToOne: false
 "blocking_results":
 { Args: { "p_revision_id": string }; Returns: string[]
                            },
-"calibrate_window":
+"calibrate_scopes":
 { Args: { "p_k": number,"p_m": number,"p_obs": (Database["public"]['CompositeTypes']["duration_observation"])[] }; Returns: {
-              "excluded": number,"n": number,"open_counted": number,"total": number,"value": number
+              "duration": Database["public"]['Enums']["project_duration"],"excluded": number,"kind": Database["public"]['Enums']["register_kind"],"n": number,"open_counted": number,"total": number,"value": number,"wide": boolean,"work_package_id": string
             }[]
                            },
 "can_read_document":
@@ -5281,6 +5275,11 @@ isOneToOne: false
 "duration_observations":
 { Args: { "p_all_packages"?: boolean,"p_duration": Database["public"]['Enums']["project_duration"],"p_kind": Database["public"]['Enums']["register_kind"],"p_project_id": string,"p_today"?: string,"p_work_package_id"?: string }; Returns: {
               "code": string,"completed": boolean,"end_on": string,"entry_id": string,"excluded": boolean,"start_on": string,"value": number
+            }[]
+                           },
+"duration_resolution":
+{ Args: { "p_every_package": boolean,"p_project_id": string,"p_today": string }; Returns: {
+              "calibrated_level": string,"calibrated_value": number,"components": Json,"duration": Database["public"]['Enums']["project_duration"],"entered_at": string,"entered_by": string,"entered_days": number,"entered_fragment_id": string,"entered_passage": string,"entered_source": string,"excluded": number,"kind": Database["public"]['Enums']["register_kind"],"kind_n": number,"kind_total": number,"level": string,"minimum_m": number,"n": number,"open_counted": number,"override_at": string,"override_by": string,"override_id": string,"override_reason": string,"total": number,"value": number,"window_k": number,"work_package_id": string
             }[]
                            },
 "edition_on_date":
@@ -5729,7 +5728,7 @@ isOneToOne: false
                            },
 "remark_follow_up":
 { Args: { "p_project_id": string }; Returns: {
-              "assignee_id": string,"comment_id": string,"due_days": number,"due_from": string,"due_on": string,"due_origin": string,"due_source": string,"mapped_due_text": string,"mapped_work_package": string,"proposed_days": number,"proposed_on": string,"status": string,"status_at": string,"status_by": string,"status_document_id": string,"status_note": string,"status_review_code": string,"status_source": string,"work_package_id": string
+              "assignee_id": string,"comment_id": string,"due_days": number,"due_from": string,"due_on": string,"due_origin": string,"due_source": string,"mapped_due_text": string,"mapped_work_package": string,"proposed_days": number,"proposed_from": string,"proposed_on": string,"status": string,"status_at": string,"status_by": string,"status_document_id": string,"status_note": string,"status_review_code": string,"status_source": string,"work_package_id": string
             }[]
                            },
 "remark_rule_due":

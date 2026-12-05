@@ -65,7 +65,7 @@ function history(entryId: string, entryCode: string, wp: string, cycles: Cycle[]
 
 const resolved = async (db: Db) =>
   must(db.rpc("resolved_durations", { p_project_id: p.projectId, p_today: TODAY }));
-const valueOf = (
+const scopeRow = (
   rows: Awaited<ReturnType<typeof resolved>>,
   wp: string | null,
   kind: string,
@@ -140,7 +140,7 @@ describe("R40 durations calibrated on the project's history", () => {
     // A drawings, review: completed 10, 10, 12, 12, 14, 14, 16, 20 (8, window 10); the open A6
     // (42 days, above the median 14, started after the window's first start) is added once:
     // element 4 of nine is 14.
-    expect(valueOf(rows, wp.A, "drawing", "client_review")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "client_review")).toMatchObject({
       value: 14,
       level: "scope",
       n: 8,
@@ -150,26 +150,26 @@ describe("R40 durations calibrated on the project's history", () => {
       minimum_m: 5,
     });
     // Cycles: 1, 1, 2, 2, 2: element 2 is 2.
-    expect(valueOf(rows, wp.A, "drawing", "review_cycles")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "review_cycles")).toMatchObject({
       value: 2,
       level: "scope",
       total: 5,
     });
     // Replies: 5, 7, 8, three below M = 5, in package A and over the project: no value yet.
-    expect(valueOf(rows, wp.A, "drawing", "reply_time")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "reply_time")).toMatchObject({
       value: null,
       level: "none",
       total: 3,
       kind_total: 3,
     });
     // Margin: the reply has no value, nothing entered: none.
-    expect(valueOf(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({
       value: null,
       level: "none",
     });
     // Package B datasheets: 4 below M; the kind over the project, 15, 18, 21, 25, 30, 40:
     // element 3 is 25, said as the fallback.
-    expect(valueOf(rows, wp.B, "datasheet", "client_review")).toMatchObject({
+    expect(scopeRow(rows, wp.B, "datasheet", "client_review")).toMatchObject({
       value: 25,
       level: "kind",
       total: 4,
@@ -177,13 +177,18 @@ describe("R40 durations calibrated on the project's history", () => {
       kind_total: 6,
     });
     // Package C drawings: none of its own, the drawings of the project.
-    expect(valueOf(rows, wp.C, "drawing", "client_review")).toMatchObject({
+    expect(scopeRow(rows, wp.C, "drawing", "client_review")).toMatchObject({
       value: 14,
       level: "kind",
       total: 0,
     });
-    // Every internal reader gets the same values; an external office none.
-    expect(await resolved(p.limited.db)).toEqual(rows);
+    // A limited account (package A) gets the same values for its package and the common one,
+    // and no other package's scopes; an external office nothing.
+    const limitedRows = await resolved(p.limited.db);
+    expect(limitedRows).toEqual(
+      rows.filter((r) => r.work_package_id === wp.A || r.work_package_id === null),
+    );
+    expect(limitedRows.length).toBeGreaterThan(0);
     expect(await resolved(p.do1.db)).toEqual([]);
   });
 
@@ -207,19 +212,19 @@ describe("R40 durations calibrated on the project's history", () => {
     const rows = await resolved(p.owner.db);
     // Window: the 3 latest ends, A4 B (10, 03-15), A5 (12, 03-13), A4 A (20, 02-25): median 12;
     // A6 (42 > 12, started 03-20) is added: 10, 12, 20, 42, element 2 is 20.
-    expect(valueOf(rows, wp.A, "drawing", "client_review")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "client_review")).toMatchObject({
       value: 20,
       n: 3,
       open_counted: 1,
     });
     // Replies now reach M = 3: 5, 7, 8, element 1 is 7. Cycles: the 3 latest ends are A4 (2),
     // A5 (1), A3 (1): element 1 is 1, so the margin is (1 - 1) x (20 + 7) = 0.
-    expect(valueOf(rows, wp.A, "drawing", "reply_time")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "reply_time")).toMatchObject({
       value: 7,
       level: "scope",
     });
-    expect(valueOf(rows, wp.A, "drawing", "review_cycles")).toMatchObject({ value: 1 });
-    expect(valueOf(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "review_cycles")).toMatchObject({ value: 1 });
+    expect(scopeRow(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({
       value: 0,
       level: "computed",
       components: { cycles: 1, review: 20, reply: 7 },
@@ -273,18 +278,18 @@ describe("R40 durations calibrated on the project's history", () => {
     );
     let rows = await resolved(p.owner.db);
     // No method statement anywhere: the value the contract sets, with its passage.
-    expect(valueOf(rows, wp.A, "method_statement", "client_review")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "method_statement", "client_review")).toMatchObject({
       value: 21,
       level: "entered",
       entered_source: "contract",
       entered_passage: "dispose de 21 jours",
     });
     // The reply now falls back to the rule's 10 days; the margin is (2 - 1) x (14 + 10).
-    expect(valueOf(rows, wp.A, "drawing", "reply_time")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "reply_time")).toMatchObject({
       value: 10,
       level: "entered",
     });
-    expect(valueOf(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({
       value: 24,
       level: "computed",
     });
@@ -305,15 +310,15 @@ describe("R40 durations calibrated on the project's history", () => {
     );
     expect(row).toMatchObject({ decided_by: p.owner.userId, reason: "Client closed in August" });
     rows = await resolved(p.owner.db);
-    expect(valueOf(rows, wp.A, "drawing", "client_review")).toMatchObject({
+    expect(scopeRow(rows, wp.A, "drawing", "client_review")).toMatchObject({
       value: 28,
       level: "override",
       calibrated_value: 14,
       override_reason: "Client closed in August",
     });
-    expect(valueOf(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({ value: 38 });
+    expect(scopeRow(rows, wp.A, "drawing", "resubmission_margin")).toMatchObject({ value: 38 });
     // Package B is untouched; a limited account may not set a project scope.
-    expect(valueOf(rows, wp.B, "drawing", "client_review")).toMatchObject({ value: 14 });
+    expect(scopeRow(rows, wp.B, "drawing", "client_review")).toMatchObject({ value: 14 });
     expect(
       code(
         await p.limited.db.rpc("set_duration_override", {
@@ -323,6 +328,58 @@ describe("R40 durations calibrated on the project's history", () => {
           p_reason: "x",
           p_work_package_id: wp.A,
         }),
+      ),
+    ).toBe("42501");
+    // A limited account (package A) never reads another package's override, nor its reason.
+    await must(
+      p.owner.db.rpc("set_duration_override", {
+        p_project_id: p.projectId,
+        p_duration: "client_review",
+        p_value: 35,
+        p_reason: "Package B reviewed by the fire officer",
+        p_work_package_id: wp.B,
+        p_kind: "drawing",
+      }),
+    );
+    expect(
+      scopeRow(await resolved(p.owner.db), wp.B, "drawing", "client_review"),
+    ).toMatchObject({ value: 35, override_reason: "Package B reviewed by the fire officer" });
+    expect(
+      (await resolved(p.limited.db)).some(
+        (r) => r.override_reason === "Package B reviewed by the fire officer",
+      ),
+    ).toBe(false);
+    // A passage cited from a piece of package B only: its reader gets the days, not the passage.
+    await piece(
+      p.owner.db,
+      p.projectId,
+      "ccap",
+      [wp.B],
+      "Une marge de reprise de 7 jours est prevue au lot B.",
+    );
+    const fragmentB = ownerSql(`select f.id from public.fragment f
+      where f.project_id = '${p.projectId}' and f.text like '%marge de reprise de 7 jours%'`);
+    await must(
+      p.owner.db.rpc("set_project_duration", {
+        p_project_id: p.projectId,
+        p_duration: "resubmission_margin",
+        p_days: 7,
+        p_fragment_id: fragmentB,
+        p_passage: "marge de reprise de 7 jours",
+      }),
+    );
+    expect(
+      scopeRow(await resolved(p.owner.db), null, "drawing", "resubmission_margin"),
+    ).toMatchObject({ entered_days: 7, entered_passage: "marge de reprise de 7 jours" });
+    expect(
+      scopeRow(await resolved(p.limited.db), null, "drawing", "resubmission_margin"),
+    ).toMatchObject({ entered_days: 7, entered_source: "contract", entered_passage: null });
+    expect(
+      code(
+        await p.limited.db
+          .from("project_duration_value")
+          .select("citation_passage")
+          .eq("project_id", p.projectId),
       ),
     ).toBe("42501");
     // Withdrawn: back to the calibrated value.
@@ -336,7 +393,7 @@ describe("R40 durations calibrated on the project's history", () => {
         p_kind: "drawing",
       }),
     );
-    expect(valueOf(await resolved(p.owner.db), wp.A, "drawing", "client_review")).toMatchObject({
+    expect(scopeRow(await resolved(p.owner.db), wp.A, "drawing", "client_review")).toMatchObject({
       value: 14,
       level: "scope",
     });
@@ -490,6 +547,7 @@ describe("R40 durations calibrated on the project's history", () => {
         due_origin: origin,
         proposed_on: "2026-02-17",
         proposed_days: 14,
+        proposed_from: "2026-02-03",
       });
     // Accepting a date that is no longer the proposal is refused; the shown one is recorded.
     expect(

@@ -1991,6 +1991,7 @@ export const fr: Messages = {
       c2: "En attente de ce document : {value}",
       c3: "À envoyer au plus tard le {value} (besoin le {needed}, moins {review} j de visa, {reviewLevel}, et {margin} j de marge, {marginLevel})",
       c3Missing: "Sans valeur : {durations}.",
+      c3Indicative: "Délais calibrés : non validé, résultat indicatif.",
       c4: "Remarques à reprendre : {value}",
       c5: "Date, code : {value}",
     },

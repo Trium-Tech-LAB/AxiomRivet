@@ -110,14 +110,12 @@ create trigger project_duration_value_contract_source before insert
   on public.project_duration_value
   for each row execute function public.contract_source_only('citation_fragment_id');
 
-drop view public.project_duration_current;
-create view public.project_duration_current with (security_invoker = true) as
-select distinct on (d.project_id, d.duration) d.id, d.project_id, d.duration, d.days, d.source,
-  d.citation_fragment_id, d.citation_passage, d.decided_by, d.decided_at
-from public.project_duration_value d
-order by d.project_id, d.duration, d.seq desc;
-revoke all on public.project_duration_current from anon, authenticated;
-grant select on public.project_duration_current to authenticated;
+-- The cited passage may come from a piece a limited account does not read: the two citation
+-- columns are read only through resolved_durations, which checks the cited piece for its reader.
+-- R39's view keeps its columns.
+revoke select on public.project_duration_value from authenticated;
+grant select (id, seq, project_id, duration, days, source, decided_by, decided_at)
+  on public.project_duration_value to authenticated;
 
 do $$
 declare
@@ -188,27 +186,45 @@ language sql stable security definer set search_path = '' as $$
     where ev.project_id = p_project_id and ev.kind = 'deposited'
     order by ev.entry_id, ev.index_label, ev.seq desc
   ),
-  d as (
-    select dp.entry_id, dp.index_label, dp.occurred_on, dp.seq, e.work_package_id, e.kind,
+  -- The project's states once (the view is costly per row).
+  states as materialized (
+    select st.entry_id,
+      coalesce(st.recorded_status, st.derived_status)::text = 'validated' as validated
+    from public.register_entry_state st where st.project_id = p_project_id
+  ),
+  d0 as (
+    select dp.entry_id, dp.occurred_on, dp.seq, e.work_package_id, e.kind,
       rr.id as return_id, rr.returned_on,
       public.review_code_meaning_of(p_project_id, rr.review_code)::text as meaning,
-      (select min(x.seq) from deposits x where x.entry_id = dp.entry_id and x.seq > dp.seq)
-        as next_seq,
-      coalesce(coalesce(st.recorded_status, st.derived_status)::text = 'validated', false)
-        as validated
+      coalesce(st.validated, false) as validated
     from deposits dp
-    join public.register_entry e on e.id = dp.entry_id
+    join public.register_entry e on e.id = dp.entry_id and e.project_id = p_project_id
     left join public.submission s on s.project_id = p_project_id and s.document_code = e.code
       and s.revision = dp.index_label
     left join public.review_return rr on rr.submission_id = s.id
-    left join public.register_entry_state st on st.entry_id = dp.entry_id
+    left join states st on st.entry_id = dp.entry_id
+  ),
+  d as (
+    select d0.*,
+      lead(d0.seq) over w as next_seq,
+      lead(d0.occurred_on) over w as next_on,
+      -- The first accepted return, by deposit order.
+      min(d0.seq) filter (where d0.meaning = 'accepted')
+        over (partition by d0.entry_id) as accepted_seq,
+      last_value(d0.meaning) over (w rows between unbounded preceding and unbounded following)
+        as last_meaning
+    from d0
+    window w as (partition by d0.entry_id order by d0.seq)
   ),
   entries as (
     select d.entry_id, d.work_package_id, d.kind, bool_or(d.validated) as validated,
       min(d.occurred_on) as first_on,
-      -- The first accepted return, by deposit order.
-      (select min(x.seq) from d x where x.entry_id = d.entry_id and x.meaning = 'accepted')
-        as accepted_seq
+      count(*)::integer as deposits,
+      count(*) filter (where d.seq <= coalesce(d.accepted_seq, d.seq))::integer
+        as up_to_accepted,
+      max(coalesce(d.returned_on, d.occurred_on))
+        filter (where d.seq <= coalesce(d.accepted_seq, d.seq)) as up_to_accepted_on,
+      min(d.last_meaning) as last_meaning
     from d group by d.entry_id, d.work_package_id, d.kind
   )
   -- 1. The client's review delay.
@@ -222,10 +238,9 @@ language sql stable security definer set search_path = '' as $$
     and d.occurred_on <= p_today
   union all
   -- 2. The time to reply to a return: to the next index's deposit.
-  select 'reply_time', d.work_package_id, d.kind, d.returned_on, nx.occurred_on,
-    nx.occurred_on - d.returned_on, true, nx.occurred_on < d.returned_on, d.entry_id
-  from d join deposits nx on nx.entry_id = d.entry_id and nx.seq = d.next_seq
-  where d.returned_on is not null
+  select 'reply_time', d.work_package_id, d.kind, d.returned_on, d.next_on,
+    d.next_on - d.returned_on, true, d.next_on < d.returned_on, d.entry_id
+  from d where d.returned_on is not null and d.next_seq is not null
   union all
   select 'reply_time', d.work_package_id, d.kind, d.returned_on, null,
     p_today - d.returned_on, false, false, d.entry_id
@@ -234,19 +249,13 @@ language sql stable security definer set search_path = '' as $$
   union all
   -- 3. Review cycles: indices deposited up to the first accepted return (all of them when the
   -- entry was validated without one, by a person's recorded status).
-  select 'review_cycles', en.work_package_id, en.kind, en.first_on,
-    (select max(coalesce(x.returned_on, x.occurred_on)) from d x where x.entry_id = en.entry_id
-      and x.seq <= coalesce(en.accepted_seq, x.seq)),
-    (select count(*)::integer from d x where x.entry_id = en.entry_id
-      and x.seq <= coalesce(en.accepted_seq, x.seq)),
-    true, false, en.entry_id
+  select 'review_cycles', en.work_package_id, en.kind, en.first_on, en.up_to_accepted_on,
+    en.up_to_accepted, true, false, en.entry_id
   from entries en where en.validated
   union all
   -- Open: the indices so far, plus the one a refused or resubmit return calls for.
   select 'review_cycles', en.work_package_id, en.kind, en.first_on, null,
-    (select count(*)::integer from d x where x.entry_id = en.entry_id)
-      + case when (select x.meaning from d x where x.entry_id = en.entry_id
-          order by x.seq desc limit 1) in ('resubmit', 'refused') then 1 else 0 end,
+    en.deposits + case when en.last_meaning in ('resubmit', 'refused') then 1 else 0 end,
     false, false, en.entry_id
   from entries en where not en.validated;
 $$;
@@ -259,36 +268,57 @@ language sql immutable set search_path = '' as $$
 $$;
 
 /**
- * The statistic over one scope's observations: value (null below M completed), the window size,
- * the completed count, the open cycles counted.
+ * The statistic of every scope at once: per duration and kind, each work package (wide = false,
+ * null: the entries common to the contract) and the whole project (wide = true). The value is null
+ * below M completed observations; n is the window size, total the completed count, open_counted
+ * the open cycles added, excluded the observations left out.
  */
-create function public.calibrate_window(
+create function public.calibrate_scopes(
   p_obs public.duration_observation[], p_k integer, p_m integer
-) returns table (value integer, n integer, total integer, open_counted integer, excluded integer)
+) returns table (
+  duration public.project_duration, work_package_id uuid, kind public.register_kind,
+  wide boolean, value integer, n integer, total integer, open_counted integer, excluded integer
+)
 language sql immutable set search_path = '' as $$
   with o as (select * from unnest(p_obs)),
-  done as (select * from o where o.completed and not o.excluded),
-  w as (
-    select * from done order by done.end_on desc, done.start_on desc, done.source_id asc
-    limit p_k
+  g as (
+    select o.*, false as wide, o.work_package_id as scope_wp from o
+    union all
+    select o.*, true, null::uuid from o
   ),
-  m0 as (
-    select public.upper_median(array(select w.value from w)) as v,
-      (select min(w.start_on) from w) as first
+  ranked as (
+    select g.*,
+      case when g.completed and not g.excluded then row_number() over (
+        partition by g.duration, g.wide, g.scope_wp, g.kind, (g.completed and not g.excluded)
+        order by g.end_on desc, g.start_on desc, g.source_id asc) end as rn
+    from g
   ),
+  stats as (
+    select r.duration, r.wide, r.scope_wp, r.kind,
+      count(*) filter (where r.completed and not r.excluded) as total,
+      count(*) filter (where r.rn <= p_k) as n,
+      count(*) filter (where r.excluded) as excluded,
+      array_agg(r.value order by r.value) filter (where r.rn <= p_k) as win,
+      min(r.start_on) filter (where r.rn <= p_k) as first
+    from ranked r group by r.duration, r.wide, r.scope_wp, r.kind
+  ),
+  med as (select s.*, s.win[cardinality(s.win) / 2 + 1] as m0 from stats s),
   added as (
-    select o.value from o, m0
-    where not o.completed and o.value > m0.v and o.start_on >= m0.first
-  ),
-  enough as (select (select count(*) from done) >= p_m as ok)
-  select
-    case when (select ok from enough) then
-      public.upper_median(array(select w.value from w union all select a.value from added a))
-    end,
-    (select count(*)::integer from w),
-    (select count(*)::integer from done),
-    case when (select ok from enough) then (select count(*)::integer from added) else 0 end,
-    (select count(*)::integer from o where o.excluded);
+    select m.duration, m.wide, m.scope_wp, m.kind, array_agg(r.value) as vals
+    from med m
+    join ranked r on r.duration = m.duration and r.wide = m.wide
+      and r.scope_wp is not distinct from m.scope_wp and r.kind = m.kind
+    where not r.completed and r.value > m.m0 and r.start_on >= m.first
+    group by m.duration, m.wide, m.scope_wp, m.kind
+  )
+  select m.duration, m.scope_wp, m.kind, m.wide,
+    case when m.total >= p_m then public.upper_median(m.win || coalesce(a.vals, '{}')) end,
+    m.n::integer, m.total::integer,
+    case when m.total >= p_m then coalesce(cardinality(a.vals), 0) else 0 end,
+    m.excluded::integer
+  from med m
+  left join added a on a.duration = m.duration and a.wide = m.wide
+    and a.scope_wp is not distinct from m.scope_wp and a.kind = m.kind;
 $$;
 
 -- 3. Resolution -------------------------------------------------------------------------------
@@ -302,9 +332,14 @@ $$;
 /**
  * Per duration (the three calibrated ones and the resubmission margin), work package (null: the
  * entries common to the contract) and document kind: the value in force, its level (override,
- * scope, kind, computed, entered, none) and everything its basis shows. Internal accounts only.
+ * scope, kind, computed, entered, none) and everything its basis shows. Internal accounts only;
+ * the values are computed over every row, the same for every reader, but a limited account gets
+ * only the scopes of its own packages (and the common one), and a cited passage only when it
+ * reads the cited piece.
  */
-create function public.resolved_durations(p_project_id uuid, p_today date default null)
+create function public.duration_resolution(
+  p_project_id uuid, p_today date, p_every_package boolean
+)
 returns table (
   duration public.project_duration, work_package_id uuid, kind public.register_kind,
   value integer, level text, n integer, total integer, open_counted integer, excluded integer,
@@ -317,169 +352,176 @@ returns table (
 )
 language plpgsql stable security definer set search_path = '' as $$
 declare
+  v_access text := coalesce(public.access_level(p_project_id), 'external');
   v_today date := coalesce(p_today, public.paris_today());
-  v_obs public.duration_observation[];
-  v_k integer := 10;
-  v_m integer := 5;
+  v_k integer;
+  v_m integer;
+  v_stats jsonb;
+  v_entered jsonb;
+  v_overrides jsonb;
   v_packages uuid[];
   v_kind public.register_kind;
   v_wp uuid;
   v_d public.project_duration;
-  v_scope record;
-  v_wide record;
-  -- The entered value and the override in force of the scope (scalars: a record left unassigned
-  -- cannot be read).
-  e_days integer; e_source text; e_by uuid; e_at timestamptz; e_fragment uuid; e_passage text;
-  o_id uuid; o_value integer; o_reason text; o_by uuid; o_at timestamptz;
-  v_found jsonb := '{}';
+  v_scope jsonb;
+  v_wide jsonb;
+  v_e jsonb;
+  v_o jsonb;
+  v_found jsonb;
   v_cycles integer;
   v_review integer;
   v_reply integer;
 begin
   perform public.require_aal2();
-  if coalesce(public.access_level(p_project_id), 'external') not in ('full', 'limited') then
+  if v_access not in ('full', 'limited') then
     return;
   end if;
   select s.window_k, s.minimum_m into v_k, v_m from public.calibration_setting s
   where s.project_id = p_project_id order by s.seq desc limit 1;
   v_k := coalesce(v_k, 10);
   v_m := coalesce(v_m, 5);
-  v_obs := array(select o from public.duration_observation_rows(p_project_id, v_today) o);
-  v_packages := array(select w.id from public.work_package w where w.project_id = p_project_id
+  -- Every scope's statistic in one pass, keyed duration|wide|package|kind.
+  select coalesce(jsonb_object_agg(
+      c.duration || '|' || c.wide || '|' || coalesce(c.work_package_id::text, '') || '|'
+        || c.kind, to_jsonb(c)), '{}')
+  into v_stats
+  from public.calibrate_scopes(
+    array(select o from public.duration_observation_rows(p_project_id, v_today) o), v_k, v_m) c;
+  -- The values entered, read once: the review delay and the margin (with a citation only for a
+  -- reader of the cited piece), the reply delay of the remark rule.
+  select coalesce(jsonb_object_agg(x.duration, to_jsonb(x)), '{}') into v_entered
+  from (
+    select distinct on (d.duration) d.duration, d.days, d.source::text as source, d.decided_by,
+      d.decided_at,
+      case when public.can_read_document(f.document_id) then d.citation_fragment_id end
+        as fragment_id,
+      case when public.can_read_document(f.document_id) then d.citation_passage end as passage
+    from public.project_duration_value d
+    left join public.fragment f on f.id = d.citation_fragment_id
+    where d.project_id = p_project_id
+    order by d.duration, d.seq desc
+  ) x
+  where x.days is not null;
+  select v_entered || coalesce((
+    select jsonb_build_object('reply_time', jsonb_build_object('days', r.delay_days,
+      'source', 'entered', 'decided_by', r.decided_by, 'decided_at', r.decided_at))
+    from public.remark_due_rule r
+    where r.project_id = p_project_id order by r.seq desc limit 1
+  ), '{}') into v_entered;
+  if (v_entered -> 'reply_time' ->> 'days') is null then
+    v_entered := v_entered - 'reply_time';
+  end if;
+  -- The overrides in force of every scope (a withdrawn one is no override), read once.
+  select coalesce(jsonb_agg(to_jsonb(o)), '[]') into v_overrides
+  from (
+    select distinct on (x.duration, x.work_package_id, x.kind) x.id, x.duration,
+      x.work_package_id, x.kind, x.value, x.reason, x.decided_by, x.decided_at
+    from public.duration_override x
+    where x.project_id = p_project_id and x.entry_id is null
+    order by x.duration, x.work_package_id, x.kind, x.seq desc
+  ) o
+  where o.value is not null;
+  v_packages := array(
+    select w.id from public.work_package w
+    where w.project_id = p_project_id
+      and (v_access = 'full' or p_every_package
+        or w.id = any (public.my_work_packages(p_project_id)))
     order by w.code, w.id) || array[null::uuid];
   foreach v_wp in array v_packages loop
     foreach v_kind in array enum_range(null::public.register_kind) loop
-      foreach v_d in array array['client_review', 'reply_time',
-        'review_cycles']::public.project_duration[] loop
-        select * into v_scope from public.calibrate_window(array(
-          select o from unnest(v_obs) o where o.duration = v_d
-            and o.work_package_id is not distinct from v_wp and o.kind = v_kind), v_k, v_m);
-        select * into v_wide from public.calibrate_window(array(
-          select o from unnest(v_obs) o where o.duration = v_d and o.kind = v_kind), v_k, v_m);
-        e_days := null; e_source := null; e_by := null; e_at := null; e_fragment := null;
-        e_passage := null;
-        if v_d = 'client_review' then
-          select c.days, c.source::text, c.decided_by, c.decided_at, c.citation_fragment_id,
-            c.citation_passage
-          into e_days, e_source, e_by, e_at, e_fragment, e_passage
-          from public.project_duration_current c
-          where c.project_id = p_project_id and c.duration = v_d and c.days is not null;
-        elsif v_d = 'reply_time' then
-          select r.delay_days, 'entered', r.decided_by, r.decided_at
-          into e_days, e_source, e_by, e_at
-          from public.remark_due_rule r
-          where r.project_id = p_project_id order by r.seq desc limit 1;
-          if e_days is null then
-            e_source := null; e_by := null; e_at := null;
-          end if;
-        end if;
-        o_id := null; o_value := null; o_reason := null; o_by := null; o_at := null;
-        select o.id, o.value, o.reason, o.decided_by, o.decided_at
-        into o_id, o_value, o_reason, o_by, o_at
-        from (
-          select distinct on (x.work_package_id, x.kind) x.*
-          from public.duration_override x
-          where x.project_id = p_project_id and x.duration = v_d and x.entry_id is null
-            and (x.work_package_id is null or x.work_package_id is not distinct from v_wp)
-            and (x.kind is null or x.kind = v_kind)
-          order by x.work_package_id, x.kind, x.seq desc
-        ) o
-        where o.value is not null
-        order by (o.work_package_id is not null) desc, (o.kind is not null) desc
+      v_found := '{}';
+      foreach v_d in array array['client_review', 'reply_time', 'review_cycles',
+        'resubmission_margin']::public.project_duration[] loop
+        -- The override of the narrowest scope that applies: package and kind, package, kind,
+        -- then the whole project.
+        v_o := null;
+        select t.x into v_o from jsonb_array_elements(v_overrides) as t(x)
+        where t.x ->> 'duration' = v_d::text
+          and (t.x ->> 'work_package_id' is null or (t.x ->> 'work_package_id')::uuid = v_wp)
+          and (t.x ->> 'kind' is null or t.x ->> 'kind' = v_kind::text)
+        order by (t.x ->> 'work_package_id' is not null) desc, (t.x ->> 'kind' is not null) desc
         limit 1;
+        v_e := v_entered -> v_d::text;
         duration := v_d;
         work_package_id := v_wp;
         kind := v_kind;
-        n := v_scope.n;
-        total := v_scope.total;
-        excluded := v_scope.excluded;
-        kind_n := v_wide.n;
-        kind_total := v_wide.total;
         window_k := v_k;
         minimum_m := v_m;
-        calibrated_value := coalesce(v_scope.value, v_wide.value);
-        calibrated_level := case when v_scope.value is not null then 'scope'
-          when v_wide.value is not null then 'kind' end;
-        open_counted := case when v_scope.value is not null then v_scope.open_counted
-          else v_wide.open_counted end;
-        entered_days := e_days;
-        entered_source := e_source;
-        entered_by := e_by;
-        entered_at := e_at;
-        entered_fragment_id := e_fragment;
-        entered_passage := e_passage;
-        override_id := o_id;
-        override_reason := o_reason;
-        override_by := o_by;
-        override_at := o_at;
-        components := null;
-        value := coalesce(o_value, calibrated_value, e_days);
-        level := case when o_id is not null then 'override'
+        entered_days := (v_e ->> 'days')::integer;
+        entered_source := v_e ->> 'source';
+        entered_by := (v_e ->> 'decided_by')::uuid;
+        entered_at := (v_e ->> 'decided_at')::timestamptz;
+        entered_fragment_id := (v_e ->> 'fragment_id')::uuid;
+        entered_passage := v_e ->> 'passage';
+        override_id := (v_o ->> 'id')::uuid;
+        override_reason := v_o ->> 'reason';
+        override_by := (v_o ->> 'decided_by')::uuid;
+        override_at := (v_o ->> 'decided_at')::timestamptz;
+        if v_d <> 'resubmission_margin' then
+          v_scope := v_stats -> (v_d || '|false|' || coalesce(v_wp::text, '') || '|' || v_kind);
+          v_wide := v_stats -> (v_d || '|true||' || v_kind);
+          n := coalesce((v_scope ->> 'n')::integer, 0);
+          total := coalesce((v_scope ->> 'total')::integer, 0);
+          kind_n := coalesce((v_wide ->> 'n')::integer, 0);
+          kind_total := coalesce((v_wide ->> 'total')::integer, 0);
+          calibrated_value := coalesce((v_scope ->> 'value')::integer,
+            (v_wide ->> 'value')::integer);
+          calibrated_level := case when v_scope ->> 'value' is not null then 'scope'
+            when v_wide ->> 'value' is not null then 'kind' end;
+          -- The counts of the level that gave the value.
+          open_counted := coalesce(case when calibrated_level = 'kind'
+            then (v_wide ->> 'open_counted')::integer
+            else (v_scope ->> 'open_counted')::integer end, 0);
+          excluded := coalesce(case when calibrated_level = 'kind'
+            then (v_wide ->> 'excluded')::integer
+            else (v_scope ->> 'excluded')::integer end, 0);
+          components := null;
+        else
+          -- The resubmission margin of the ranking: (cycles - 1) x (review + reply) of this
+          -- scope when the three resolve.
+          v_cycles := (v_found ->> 'review_cycles')::integer;
+          v_review := (v_found ->> 'client_review')::integer;
+          v_reply := (v_found ->> 'reply_time')::integer;
+          n := null; total := null; open_counted := null; excluded := null;
+          kind_n := null; kind_total := null;
+          calibrated_value := case when v_cycles is not null and v_review is not null
+            and v_reply is not null then greatest(v_cycles - 1, 0) * (v_review + v_reply) end;
+          calibrated_level := case when calibrated_value is not null then 'computed' end;
+          components := case when calibrated_value is not null then jsonb_build_object(
+            'cycles', v_cycles, 'review', v_review, 'reply', v_reply) end;
+        end if;
+        value := coalesce((v_o ->> 'value')::integer, calibrated_value, entered_days);
+        level := case when override_id is not null then 'override'
           when calibrated_level is not null then calibrated_level
-          when e_days is not null then 'entered' else 'none' end;
+          when entered_days is not null then 'entered' else 'none' end;
         v_found := v_found || jsonb_build_object(v_d::text, value);
         return next;
       end loop;
-      -- The resubmission margin of the ranking: an override, else (cycles - 1) x (review +
-      -- reply) of this scope when the cycles are calibrated (or overridden) and both day terms
-      -- resolve, else the entered value.
-      v_cycles := (v_found ->> 'review_cycles')::integer;
-      v_review := (v_found ->> 'client_review')::integer;
-      v_reply := (v_found ->> 'reply_time')::integer;
-      o_id := null; o_value := null; o_reason := null; o_by := null; o_at := null;
-      select o.id, o.value, o.reason, o.decided_by, o.decided_at
-      into o_id, o_value, o_reason, o_by, o_at
-      from (
-        select distinct on (x.work_package_id, x.kind) x.*
-        from public.duration_override x
-        where x.project_id = p_project_id and x.duration = 'resubmission_margin'
-          and x.entry_id is null
-          and (x.work_package_id is null or x.work_package_id is not distinct from v_wp)
-          and (x.kind is null or x.kind = v_kind)
-        order by x.work_package_id, x.kind, x.seq desc
-      ) o
-      where o.value is not null
-      order by (o.work_package_id is not null) desc, (o.kind is not null) desc
-      limit 1;
-      e_days := null; e_source := null; e_by := null; e_at := null; e_fragment := null;
-      e_passage := null;
-      select c.days, c.source::text, c.decided_by, c.decided_at, c.citation_fragment_id,
-        c.citation_passage
-      into e_days, e_source, e_by, e_at, e_fragment, e_passage
-      from public.project_duration_current c
-      where c.project_id = p_project_id and c.duration = 'resubmission_margin'
-        and c.days is not null;
-      duration := 'resubmission_margin';
-      work_package_id := v_wp;
-      kind := v_kind;
-      n := null; total := null; open_counted := null; excluded := null;
-      kind_n := null; kind_total := null;
-      window_k := v_k;
-      minimum_m := v_m;
-      calibrated_value := case when v_cycles is not null and v_review is not null
-        and v_reply is not null then greatest(v_cycles - 1, 0) * (v_review + v_reply) end;
-      calibrated_level := case when calibrated_value is not null then 'computed' end;
-      components := case when calibrated_value is not null then jsonb_build_object(
-        'cycles', v_cycles, 'review', v_review, 'reply', v_reply) end;
-      entered_days := e_days;
-      entered_source := e_source;
-      entered_by := e_by;
-      entered_at := e_at;
-      entered_fragment_id := e_fragment;
-      entered_passage := e_passage;
-      override_id := o_id;
-      override_reason := o_reason;
-      override_by := o_by;
-      override_at := o_at;
-      value := coalesce(o_value, calibrated_value, e_days);
-      level := case when o_id is not null then 'override'
-        when calibrated_value is not null then 'computed'
-        when e_days is not null then 'entered' else 'none' end;
-      v_found := '{}';
-      return next;
     end loop;
   end loop;
 end;
+$$;
+revoke execute on function public.duration_resolution from public, anon, authenticated;
+
+/**
+ * The durations as a reader sees them: every scope for a full account, its own packages' and the
+ * common one for a limited account, nothing for an external one. (Remark due dates count with
+ * every package, through duration_resolution, so that a date is the same for every reader.)
+ */
+create function public.resolved_durations(p_project_id uuid, p_today date default null)
+returns table (
+  duration public.project_duration, work_package_id uuid, kind public.register_kind,
+  value integer, level text, n integer, total integer, open_counted integer, excluded integer,
+  kind_n integer, kind_total integer, window_k integer, minimum_m integer,
+  calibrated_value integer, calibrated_level text,
+  entered_days integer, entered_source text, entered_by uuid, entered_at timestamptz,
+  entered_fragment_id uuid, entered_passage text,
+  override_id uuid, override_reason text, override_by uuid, override_at timestamptz,
+  components jsonb
+)
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select * from public.duration_resolution(p_project_id, p_today, false);
 $$;
 
 /**
@@ -672,12 +714,15 @@ language sql stable security definer set search_path = '' as $$
     where r.project_id = p_project_id order by r.seq desc limit 1
   ),
   reply as (
-    select d.work_package_id, d.kind, d.value from public.resolved_durations(p_project_id,
-      p_today) d
+    select d.work_package_id, d.kind, d.value
+    from public.duration_resolution(p_project_id, p_today, true) d
     where d.duration = 'reply_time' and (select basis from rule) = 'calibrated'
   ),
   remarks as (
-    select c.id, c.work_package_id, c.mapped_due_on, rr.returned_on, e.kind
+    -- The scope of the reviewed entry (its observations are counted there), else the remark's.
+    select c.id, case when e.id is not null then e.work_package_id else c.work_package_id end
+        as work_package_id,
+      c.mapped_due_on, rr.returned_on, e.kind
     from public.comment c
     left join public.review_return rr on rr.document_id = c.document_id
     left join public.submission s on s.id = rr.submission_id
@@ -723,7 +768,7 @@ returns table (
   assignee_id uuid, due_on date, due_source text, due_from date, status text,
   status_source text, status_review_code text, status_document_id uuid, status_note text,
   status_by uuid, status_at timestamptz,
-  due_origin text, due_days integer, proposed_on date, proposed_days integer
+  due_origin text, due_days integer, proposed_on date, proposed_days integer, proposed_from date
 )
 language sql stable security invoker set search_path = '' as $$
   with rule_due as (
@@ -748,15 +793,11 @@ language sql stable security invoker set search_path = '' as $$
     case when own.id is not null and own.due_on is not null then own.origin::text end,
     case when own.id is not null and own.due_on is not null then own.basis_days
       else r.basis_days end,
-    -- A frozen date the rule would now move: the new date, proposed beside it.
-    case when own.origin in ('exported', 'confirmed', 'accepted') and own.due_on is not null
-        and r.due_on is not null and r.due_on <> own.due_on
-        and coalesce(s.status::text, 'open') in ('open', 'reopened')
-      then r.due_on end,
-    case when own.origin in ('exported', 'confirmed', 'accepted') and own.due_on is not null
-        and r.due_on is not null and r.due_on <> own.due_on
-        and coalesce(s.status::text, 'open') in ('open', 'reopened')
-      then r.basis_days end
+    -- A frozen date a counting rule would now move, while the remark waits on us: the new date,
+    -- proposed beside it, with what it counts from.
+    case when p.proposed then r.due_on end,
+    case when p.proposed then r.basis_days end,
+    case when p.proposed then r.basis_from end
   from remarks c
   left join rule_due r on r.comment_id = c.id
   left join lateral (
@@ -768,7 +809,13 @@ language sql stable security invoker set search_path = '' as $$
   ) a on true
   left join lateral (
     select x.* from public.remark_status x where x.comment_id = c.id order by x.seq desc limit 1
-  ) s on true;
+  ) s on true
+  cross join lateral (
+    select own.origin in ('exported', 'confirmed', 'accepted') and own.due_on is not null
+      and r.source in ('delay', 'calibrated') and r.due_on is not null
+      and r.due_on <> own.due_on
+      and coalesce(s.status::text, 'open') in ('open', 'reopened') as proposed
+  ) p;
 $$;
 revoke execute on function public.remark_follow_up from public, anon;
 grant execute on function public.remark_follow_up to authenticated;
@@ -851,8 +898,13 @@ begin
   select * into v_rule from public.remark_rule_due(v_project) r where r.comment_id = p_comment_id;
   select x.* into v_own from public.remark_due x where x.comment_id = p_comment_id
   order by x.seq desc limit 1;
+  -- The conditions of the proposal shown by remark_follow_up.
   if v_own.id is null or v_own.due_on is null
      or v_own.origin not in ('exported', 'confirmed', 'accepted')
+     or v_rule.source not in ('delay', 'calibrated')
+     or coalesce((select x.status::text from public.remark_status x
+         where x.comment_id = p_comment_id order by x.seq desc limit 1), 'open')
+       not in ('open', 'reopened')
      or v_rule.due_on is null or v_rule.due_on = v_own.due_on
      or v_rule.due_on is distinct from p_expected_on then
     raise exception 'this proposal is no longer the current one' using errcode = 'AR111';

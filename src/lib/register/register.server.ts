@@ -218,13 +218,21 @@ export async function readRegister(
             hidden: w.hidden,
           }
         : NO_WAITING,
-      latestSubmit: latestSubmission(neededOn, entryDurations(calibration, table, base)),
+      latestSubmit: latestSubmission(
+        neededOn,
+        entryDurations(calibration, table, base),
+        calibration.validated,
+      ),
     };
   });
 }
 
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
-export async function readEntry(supabase: Client, entryId: string) {
+export async function readEntry(
+  supabase: Client,
+  entryId: string,
+  calibrationRead?: Promise<Calibration>,
+) {
   const state = await supabase
     .from("register_entry_state")
     .select("*")
@@ -301,7 +309,7 @@ export async function readEntry(supabase: Client, entryId: string) {
   // R37b: the checklist before sending, marked at verification for the current drafting round.
   const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
   const base = toRow(state.data);
-  const steering = await readSteering(supabase, state.data.project_id, base);
+  const steering = await readSteering(supabase, state.data.project_id, base, calibrationRead);
   return {
     row: { ...base, ...steering.row },
     prerequisites: steering.prerequisites,
@@ -351,6 +359,7 @@ async function readSteering(
   supabase: Client,
   projectId: string,
   entry: { entryId: string; workPackageId: string | null; kind: string },
+  calibrationRead?: Promise<Calibration>,
 ) {
   const { entryId } = entry;
   const [needed, waiting, calibration, rows] = await Promise.all([
@@ -365,7 +374,7 @@ async function readSteering(
         .order("entry_id")
         .range(from, to),
     ),
-    readCalibration(supabase, projectId),
+    calibrationRead ?? readCalibration(supabase, projectId),
     all((from, to) =>
       supabase
         .from("register_prerequisite_in_force")
@@ -425,12 +434,13 @@ async function readSteering(
             hidden: w.hidden,
           }
         : NO_WAITING,
-      latestSubmit: latestSubmission(neededOn, applied),
+      latestSubmit: latestSubmission(neededOn, applied, calibration.validated),
     },
     durations: {
       applied,
       own: calibration.entryOverrides[entryId] ?? [],
       computedAt: calibration.computedAt,
+      validated: calibration.validated,
     },
     neededBy: needed.data
       ? {

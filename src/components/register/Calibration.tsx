@@ -577,7 +577,14 @@ export function EntryDurations({
   const { applied, own } = entry.durations;
   return (
     <div className="flex flex-col gap-1" data-testid="entry-durations">
-      <h4 className="font-medium">{t("register.calibration.entryTitle")}</h4>
+      <h4 className="font-medium">
+        {t("register.calibration.entryTitle")}
+        {!entry.durations.validated && (
+          <span className="ml-2 font-normal text-muted-foreground">
+            {t("register.calibration.indicative")}
+          </span>
+        )}
+      </h4>
       <ul className="flex flex-col gap-0.5">
         {RESOLVED.map((d) => {
           const mine = own.find((o) => o.duration === d && o.value !== null);

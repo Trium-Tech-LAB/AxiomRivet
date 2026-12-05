@@ -1956,6 +1956,7 @@ export const en = {
       c2: "Waiting on it: {value}",
       c3: "Send by {value} (needed {needed}, minus {review} d review, {reviewLevel}, and {margin} d margin, {marginLevel})",
       c3Missing: "No value: {durations}.",
+      c3Indicative: "Calibrated delays: not validated, indicative result.",
       c4: "Rework remarks: {value}",
       c5: "Date, code: {value}",
     },

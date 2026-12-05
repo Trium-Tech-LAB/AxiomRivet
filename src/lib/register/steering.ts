@@ -138,7 +138,8 @@ export const setProjectDuration = createServerFn({ method: "POST" })
       passage: z
         .string()
         .transform((v) => v.trim())
-        .pipe(z.string().max(2000))
+        // A few words at least: a short passage proves nothing about where it comes from.
+        .pipe(z.union([z.literal(""), z.string().min(8).max(2000)]))
         .optional(),
     }),
   )
