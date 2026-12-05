@@ -270,7 +270,7 @@ describe("the catalog (design test 2)", () => {
         'record_assessment', 'save_model_settings', 'model_settings_status',
         'record_account_action', 'can_reissue_link', 'require_entry_office',
         'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
-        'send_rework_package', 'decide_index_remark_link'])
+        'send_rework_package', 'decide_index_remark_link', 'refuse_remark', 'withdraw_refusal'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -307,6 +307,7 @@ describe("the catalog (design test 2)", () => {
         "set_document_language",
         "record_precedence_order",
         "record_sampled_audit_verdict",
+        "refuse_remark",
         "rename_work_package",
         "revoke_role",
         "sampled_audit_report",
@@ -315,6 +316,7 @@ describe("the catalog (design test 2)", () => {
         "sort_remarks",
         "submit_revision",
         "triage_feedback",
+        "withdraw_refusal",
       ],
       // An administrator or change manager of the project, then the party rules.
       party: [

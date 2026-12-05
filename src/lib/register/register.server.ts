@@ -13,6 +13,7 @@ import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { noExchange, readExchanges } from "../office/office.server";
+import type { RefusalCause } from "../refusals/list";
 import { cleanText } from "../text";
 import {
   type Holder,
@@ -73,7 +74,7 @@ export async function readEntry(supabase: Client, entryId: string) {
   if (state.error) throw new Error(state.error.message);
   if (!state.data) return null;
   const documentId = state.data.return_document_id;
-  const [events, remarks, sorts] = await Promise.all([
+  const [events, remarks, sorts, refused] = await Promise.all([
     supabase
       .from("register_index_event")
       .select("id, index_label, kind, occurred_on, reason, created_at")
@@ -92,9 +93,22 @@ export async function readEntry(supabase: Client, entryId: string) {
           .select("comment_id, action, proposed_action")
           .eq("document_id", documentId)
       : null,
+    // R12b: the remarks of that return we do not accept, refusals in force only.
+    documentId
+      ? supabase
+          .from("refusal")
+          .select("comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
+          .eq("kind", "remark_not_accepted")
+          .eq("comment.document_id", documentId)
+      : null,
   ]);
-  for (const r of [events, remarks, sorts]) if (r?.error) throw new Error(r.error.message);
+  for (const r of [events, remarks, sorts, refused]) if (r?.error) throw new Error(r.error.message);
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
+  const refusedOf = new Map(
+    (refused?.data ?? [])
+      .filter((r) => r.refusal_withdrawal.length === 0)
+      .map((r) => [r.comment_id, r.cause as RefusalCause]),
+  );
   const exchange = (await readExchanges(supabase, [entryId], true)).get(entryId) ?? noExchange();
   return {
     row: toRow(state.data),
@@ -105,6 +119,7 @@ export async function readEntry(supabase: Client, entryId: string) {
       text: r.original_text,
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
+      notAccepted: refusedOf.get(r.id) ?? null,
     })),
   };
 }

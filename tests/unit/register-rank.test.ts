@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { catalogs } from "@/i18n";
 import { bannedStatusWords, bannedVerdictWords, findBannedWords } from "@/i18n/banned-words";
-import { counts, isLate, list, nextIndexName, type RegisterRow, rank } from "@/lib/register/rank";
+import {
+  counts,
+  isLate,
+  list,
+  nextIndexName,
+  parisToday,
+  type RegisterRow,
+  rank,
+} from "@/lib/register/rank";
 
 const row = (code: string, extra: Partial<RegisterRow> = {}): RegisterRow => ({
   entryId: code,
@@ -92,5 +100,13 @@ describe("ranking of the documents to do (D7, criteria 1, 4 and 5)", () => {
       typeof node === "string" ? [node] : Object.values(node as object).flatMap(leaves);
     for (const text of leaves(catalog.register))
       expect(findBannedWords(text, [bannedVerdictWords, bannedStatusWords])).toEqual([]);
+  });
+});
+
+describe("parisToday", () => {
+  it("gives the Paris date, not the UTC one, late in the UTC evening", () => {
+    expect(parisToday(new Date("2026-12-04T23:30:00Z"))).toBe("2026-12-05");
+    expect(parisToday(new Date("2026-07-04T22:30:00Z"))).toBe("2026-07-05");
+    expect(parisToday(new Date("2026-12-04T12:00:00Z"))).toBe("2026-12-04");
   });
 });
