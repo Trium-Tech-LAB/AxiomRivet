@@ -148,8 +148,13 @@ function do1Expected(): Record<string, string[]> {
     "register_entry_party",
     "register_pin",
     "register_status_record",
+    // R37: the follow-up of our remarks, read by internal accounts only.
+    "remark_assignment",
+    "remark_due",
+    "remark_due_rule",
     "remark_impact",
     "remark_sort",
+    "remark_status",
     "reply",
     "reply_link",
     "reply_sheet_template",

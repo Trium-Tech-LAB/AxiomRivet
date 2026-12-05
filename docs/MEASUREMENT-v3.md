@@ -471,3 +471,39 @@ flagged; the precedence screen shows the article of the passage that applies; th
 piece sets the edition (choice listed for the maintainer). Notes: the duplicate check of a
 recorded edition compares the values about to be written; the kind of a reference is its latest
 edition's (an edition changing kind is not modelled).
+
+## R37 — Remark follow-up (plan v3 step 47)
+
+### What this shows, on fabricated documents
+
+- A review sheet written by the test, with work package and due date columns, imported with
+  those columns mapped: a remark naming a known package gets it, a remark naming none keeps what
+  the sheet said; a date cell becomes the due date "from the review sheet", a text that is no
+  date is shown as written (`tests/e2e/follow-up.spec.ts`, en and fr).
+- A remark assigned, given its own date, the project's default switched to a 10-day delay after
+  the return; statuses answered then closed recorded with their source; the response sheet
+  carries the work package, assignee, due date, its source and the follow-up status.
+- No status row is written without a signed-in person, not even by the service role; the
+  transitions and the source of each status are enforced; rows are never updated or deleted;
+  accounts limited to other packages and design offices read and record nothing
+  (`tests/db/follow-up.test.ts`).
+
+### What this does not show
+
+- Nothing about real review sheets: how often they carry a work package or a due date column,
+  which date formats they use, or how long the follow-up takes a person. Nothing is measured.
+- Whether the default delay matches the contracts' terms: each project sets it.
+
+### Expert adversarial review, handled
+
+The trust boundary held: no follow-up row without a signed-in person, no read by a design office,
+no verdict word. Must-fix: a delay was counted from the import date when the return had none and
+labelled as from the return (now no due date, with the reason shown); the export stated "open"
+for a remark nobody recorded (now "not recorded", with who recorded a status, when and from what).
+Should-fix: a formula's date read as a date; the sheet's text shown whenever it differs from the
+date read (a month-first sheet is visible); an assignee must also read the remark's document; a
+work package code matched twice stops there; a text due date exports with its source; an answered
+remark is no longer late; the policies use the set predicates; service-role refusals tested for
+every act. Left open: an assignment that a later change of package or scope makes stale is not
+flagged.
+

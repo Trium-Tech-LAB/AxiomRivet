@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogs } from "@/i18n";
-import { bannedStatusWords, bannedVerdictWords, findBannedWords } from "@/i18n/banned-words";
+import { findBannedWords } from "@/i18n/banned-words";
 import {
   counts,
   isLate,
@@ -98,8 +98,7 @@ describe("ranking of the documents to do (D7, criteria 1, 4 and 5)", () => {
   it.each(Object.entries(catalogs))("has no banned word in the register of %s", (_l, catalog) => {
     const leaves = (node: unknown): string[] =>
       typeof node === "string" ? [node] : Object.values(node as object).flatMap(leaves);
-    for (const text of leaves(catalog.register))
-      expect(findBannedWords(text, [bannedVerdictWords, bannedStatusWords])).toEqual([]);
+    for (const text of leaves(catalog.register)) expect(findBannedWords(text)).toEqual([]);
   });
 });
 

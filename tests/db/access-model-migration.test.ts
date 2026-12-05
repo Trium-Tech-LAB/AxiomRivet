@@ -418,6 +418,10 @@ describe("the catalog (design test 2)", () => {
         "record_change_order_status",
         "register_change_order",
       ],
+      // R37: one of ours (full or limited) with a role that works on remarks and the remark in
+      // scope; the project's default due date, an administrator or change manager with every
+      // package. Every act needs a signed-in person (trigger require_person_act).
+      followUp: ["assign_remark", "record_remark_status", "set_remark_due", "set_remark_due_rule"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

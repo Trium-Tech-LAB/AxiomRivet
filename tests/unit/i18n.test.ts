@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogs, negotiateLocale, translate } from "@/i18n";
-import { bannedStatusWords, bannedVerdictWords, findBannedWords } from "@/i18n/banned-words";
+import { findBannedWords } from "@/i18n/banned-words";
 
 function keys(node: unknown, prefix = ""): string[] {
   return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) =>
@@ -42,7 +42,10 @@ describe("banned verdict words", () => {
   );
 });
 
-describe("chain screens: no word saying a remark is settled", () => {
+// Decision D4 (R37): "closed" is a status a person records, so no word list bans it any more. The
+// signals the tool computes keep labels that state what was observed (a rule of design, reviewed
+// with the catalog); the verdict words stay banned on the chain and follow-up screens.
+describe("chain and follow-up screens: no verdict word", () => {
   const leaves = (node: unknown): string[] =>
     Object.values(node as Record<string, unknown>).flatMap((v) =>
       typeof v === "string" ? [v] : leaves(v),
@@ -51,16 +54,15 @@ describe("chain screens: no word saying a remark is settled", () => {
   it.each(Object.entries(catalogs))("has none in the chains section of %s", (_locale, catalog) => {
     const texts = leaves(catalog.chains);
     expect(texts.length).toBeGreaterThan(0);
-    for (const text of texts)
-      expect(findBannedWords(text, [bannedVerdictWords, bannedStatusWords])).toEqual([]);
+    for (const text of texts) expect(findBannedWords(text)).toEqual([]);
   });
 
-  it.each([
-    ["The remark is closed", "closed"],
-    ["Remarque lev\u00e9e", "lev\u00e9e"],
-    ["remarque r\u00e9solue", "r\u00e9solue"],
-    ["Resolved at revision B", "resolved"],
-  ])("finds %j", (text, word) => {
-    expect(findBannedWords(text, [bannedStatusWords])).toContain(word);
-  });
+  it.each(Object.entries(catalogs))(
+    "has none in the follow-up section and export headers of %s",
+    (_locale, catalog) => {
+      const texts = [...leaves(catalog.followUp), ...leaves(catalog.export.headers)];
+      expect(texts.length).toBeGreaterThan(0);
+      for (const text of texts) expect(findBannedWords(text)).toEqual([]);
+    },
+  );
 });

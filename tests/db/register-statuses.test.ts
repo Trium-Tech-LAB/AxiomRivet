@@ -123,7 +123,14 @@ describe("register of two work packages from an imported list, three chains and 
     const saved = await findSavedMapping(t.owner.db, t.projectId, await previewSheets(bytes));
     expect(saved).toEqual({
       sheet: RETURN_SHEET.sheet,
-      mapping: { comment: "C", reviewedDocument: null, itemMark: null, author: null },
+      mapping: {
+        comment: "C",
+        reviewedDocument: null,
+        itemMark: null,
+        author: null,
+        workPackage: null,
+        dueDate: null,
+      },
       codeCell: RETURN_SHEET.codeCell,
     });
     // A sheet whose mapped header changed gets no saved mapping.
