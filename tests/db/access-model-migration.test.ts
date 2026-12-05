@@ -312,6 +312,7 @@ describe("the catalog (design test 2)", () => {
         "propose_clause_requirement",
         "propose_requirement",
         "record_baseline_entry",
+        "record_datasheet_comparison",
         "record_index_event",
         "set_document_language",
         "record_precedence_order",
