@@ -25,6 +25,7 @@ import { genChains } from "./chains.ts";
 import { genDrawing } from "./drawing.ts";
 import { genEnglish } from "./english.ts";
 import { genPhases } from "./phases.ts";
+import { genTags } from "./tags.ts";
 import { CCTP_QUANTIFIED_DOCX } from "./requirements.ts";
 import {
   ANNOTATED_PDF,
@@ -584,4 +585,5 @@ await genAssistant(write, { normalizeZip, fixedDate: FIXED_DATE });
 await genCalcNotes(write, { newPdf, normalizeZip, fixedDate: FIXED_DATE });
 await genEnglish(write, { newPdf, normalizeZip });
 await genPhases(write, { newPdf, normalizeZip });
+await genTags(write, { newPdf });
 console.log(`fixtures written to ${OUT_DIR}`);
