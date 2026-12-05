@@ -2,7 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { mayReachModel } from "./passages";
 
-export type ReadFragments = Map<string, { article: string | null; pieceKind: string | null }>;
+export type ReadFragments = Map<
+  string,
+  { article: string | null; pieceKind: string | null; documentId: string }
+>;
 
 /** Ids per request: a long `in` list goes in the URL. */
 const CHUNK = 200;
@@ -20,10 +23,15 @@ export async function readFragments(
   for (let i = 0; i < wanted.length; i += CHUNK) {
     const { data, error } = await supabase
       .from("fragment")
-      .select("id, article, document(piece_kind)")
+      .select("id, article, document_id, document(piece_kind)")
       .in("id", wanted.slice(i, i + CHUNK));
     if (error) throw new Error(error.message);
-    for (const f of data) read.set(f.id, { article: f.article, pieceKind: f.document.piece_kind });
+    for (const f of data)
+      read.set(f.id, {
+        article: f.article,
+        pieceKind: f.document.piece_kind,
+        documentId: f.document_id,
+      });
   }
   return read;
 }

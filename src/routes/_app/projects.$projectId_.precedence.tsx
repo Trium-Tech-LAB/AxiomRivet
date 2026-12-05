@@ -64,11 +64,16 @@ function PrecedencePage() {
 function Source({ requirement }: { requirement: Described }) {
   const t = useT();
   const s = requirement.source;
-  if (s.phase === "contract")
+  if (s.phase === "contract" || s.phase === "change_order")
     return (
       <>
         {t("precedence.contractSource", {
-          kind: s.kind ? t(`pieceKinds.${s.kind}`) : "",
+          kind:
+            s.kind === "change_order" && s.kindLabel
+              ? t("changeOrders.numbered", { number: s.kindLabel })
+              : s.kind
+                ? t(`pieceKinds.${s.kind}`)
+                : "",
           article: s.article ?? "–",
         })}
       </>
@@ -82,6 +87,15 @@ function Source({ requirement }: { requirement: Described }) {
         clause: s.clause ?? s.article ?? "–",
         edition: s.editionOn ?? t("precedence.noEdition"),
       })}
+      {s.edition && (
+        <span className="block text-xs text-muted-foreground" data-testid="precedence-edition">
+          {t(
+            s.edition === "notRecorded"
+              ? "precedence.editionNotRecorded"
+              : "precedence.editionRecorded",
+          )}
+        </span>
+      )}
     </>
   );
 }
@@ -212,9 +226,11 @@ function GroupCard({ group }: { group: Group }) {
   const notApplicable = (m: Group["members"][number]) =>
     m.status !== "validated"
       ? "notValidated"
-      : m.source.kind === "voluntary_standard"
-        ? "notCited"
-        : "outOfBaseline";
+      : m.source.edition === "other"
+        ? "otherEdition"
+        : m.source.kind === "voluntary_standard"
+          ? "notCited"
+          : "outOfBaseline";
   return (
     <li className="flex flex-col gap-3 rounded-md border p-4" data-testid="precedence-group">
       <div className="flex flex-wrap items-center gap-2">

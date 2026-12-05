@@ -434,3 +434,40 @@ compare then and now; a reading as of a time takes the statuses recorded by then
 was rebuilt from the committed migration before the full suites. Notes: statuses stamped with the
 clock after the project lock, dates in UTC, a null access level refused.
 
+## R36 — Precedence on the change-order side and the applicable edition (plan v3 steps 68 and 67)
+
+### What this shows, on fabricated documents
+
+- A CCTP at 4 m/s against a regulation at 5 m/s: the CCTP applies. An accepted change order
+  raises it to 6 m/s: it replaces the 4 m/s (never compared with it) and the regulation's 5 m/s
+  applies. Withdrawn, the signed 4 m/s applies again (`tests/db/precedence-change-orders.test.ts`).
+- A change order cannot lower the regulation: a version of the regulation's requirement taken
+  from the change order is refused by the database.
+- A requirement a change order introduces is on the contract side; a group holding it and a
+  signed requirement is refused.
+- The edition of a voluntary standard cited by a CCTP effective 2024-01-01 is the one in force
+  then, not today's; a regulation's is today's; a standard cited by no piece has none. A person
+  records the proposal or another edition with a reason; the recorded one is compared and the
+  other editions do not apply.
+- A change order accepted with a date to come cites nothing until that date. A recorded edition
+  whose proposal changed is shown stale, and the precedence goes to a person until it is
+  recorded again.
+- Accounts limited to some work packages and external design offices read and record nothing.
+
+### What this does not show
+
+- Nothing about real contracts: which date their type makes applicable for a standard, how
+  often a change order cites a standard again, how often editions change during a job. Nothing is
+  measured, and the rule stays "not validated, indicative result".
+
+### Expert adversarial review, handled
+
+Must-fix: a version of a regulation's requirement taken from a change-order fragment became
+"contract side" and could lower the regulation (refused by the database; the proposal takes the
+version's piece only for a contract requirement). Should-fix: an edition without an in-force date
+counts from its edition date; a recorded edition whose proposal changed blocks the precedence
+(`edition_changed`) and is shown stale; a result on another version than the decision chose is
+flagged; the precedence screen shows the article of the passage that applies; the earliest citing
+piece sets the edition (choice listed for the maintainer). Notes: the duplicate check of a
+recorded edition compares the values about to be written; the kind of a reference is its latest
+edition's (an edition changing kind is not modelled).

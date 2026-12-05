@@ -93,8 +93,8 @@ describe("what reaches the model provider", () => {
 
 describe("failing closed on passages (expert review)", () => {
   const read = new Map([
-    ["c", { article: "1", pieceKind: "cctp" }],
-    ["s", { article: "2.1", pieceKind: "mandatory_standard" }],
+    ["c", { article: "1", pieceKind: "cctp", documentId: "dc" }],
+    ["s", { article: "2.1", pieceKind: "mandatory_standard", documentId: "ds" }],
   ]);
 
   it("withholds a passage whose fragment is not read, and a standard's in an export while off", () => {
