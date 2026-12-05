@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { heldPassage, readFragments } from "../reference/held";
 import { THRESHOLD_PATTERN } from "../requirements/values";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
@@ -89,7 +90,12 @@ export const listChecks = createServerFn({ method: "GET" })
     const tradeOf = new Map((packages.data ?? []).map((w) => [w.id, w.trade]));
     const smokePackage = (id: string | null | undefined) =>
       !!id && tradeOf.get(id) === "smoke_control";
-    const fragmentOf = new Map((fragments.data ?? []).map((f) => [f.id, f]));
+    // The fragments cited, read as the caller: a passage whose fragment is not read is not shown
+    // (a standard's outside licensed_text, R17), however many fragments the project holds.
+    const fragmentOf = await readFragments(supabase, [
+      ...(decisions.data ?? []).map((d) => d.fragment_id),
+      ...(inputs.data ?? []).map((i) => i.fragment_id),
+    ]);
     const decisionOf = new Map((decisions.data ?? []).map((d) => [d.requirement_id as string, d]));
     const requirementView = (requirementId: string) => {
       const d = decisionOf.get(requirementId);
@@ -101,7 +107,7 @@ export const listChecks = createServerFn({ method: "GET" })
         versionId: d.id as string,
         version: d.version as number,
         text: d.text as string,
-        passage: d.passage,
+        passage: heldPassage(fragmentOf, d.fragment_id, d.passage),
         fragmentId: d.fragment_id,
         article: fragment?.article ?? (d.clause_id ? (clauseOf.get(d.clause_id) ?? null) : null),
         quantityKind: d.quantity_kind,
@@ -148,7 +154,7 @@ export const listChecks = createServerFn({ method: "GET" })
                   label: i.label,
                   status: i.status as "proposed" | "validated" | "rejected",
                   source: i.source as "passage" | "drawing_zone" | "manual",
-                  passage: i.passage,
+                  passage: heldPassage(fragmentOf, i.fragment_id, i.passage),
                   fragmentId: i.fragment_id,
                   documentId: i.document_id,
                   rect: i.rect as number[] | null,

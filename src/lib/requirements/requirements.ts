@@ -4,6 +4,7 @@ import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
 import { REQUIREMENT_PHASES } from "../contract/kinds";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
+import { heldPassage, readFragments } from "../reference/held";
 import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
@@ -94,6 +95,12 @@ export const listRequirements = createServerFn({ method: "GET" })
       ]),
     );
     const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
+    // A passage whose fragment the caller does not read is not shown (a standard's outside
+    // licensed_text, R17).
+    const cited = await readFragments(
+      supabase,
+      (current.data ?? []).map((v) => v.fragment_id as string | null),
+    );
     const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
       requirementId: v.requirement_id as string,
       fragmentId:
@@ -103,7 +110,7 @@ export const listRequirements = createServerFn({ method: "GET" })
       status: v.status as RequirementRow["status"],
       version: v.version,
       text: v.text as string,
-      passage: v.passage,
+      passage: heldPassage(cited, v.fragment_id as string | null, v.passage),
       quantityKind: v.quantity_kind,
       comparator: v.comparator,
       threshold: v.threshold,
