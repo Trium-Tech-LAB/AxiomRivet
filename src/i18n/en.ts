@@ -1921,7 +1921,6 @@ export const en = {
     notProves: "What this does not show",
     notProvesText:
       "That the design office's method, assumptions or software are right. Only the rules a plan step names are applied: pressure drops, heat loads, sizing or acoustics beyond them need new rules, each validated by a practitioner. An item no rule covers is reviewed by a person, never by the engine.",
-    fireSafety: "Fire safety items: possible gaps only, never a safety opinion.",
     indicative: "Not validated, indicative result",
     none: "No calculation note yet. Import one as an execution document of a register entry of kind calculation note (project page).",
     producer: "Produced by {name}",

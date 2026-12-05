@@ -1945,8 +1945,6 @@ export const fr: Messages = {
     notProves: "Ce que cela ne montre pas",
     notProvesText:
       "Que la méthode, les hypothèses ou les logiciels du bureau d'études sont justes. Seules les règles qu'une étape du plan nomme sont appliquées : pertes de charge, bilans thermiques, dimensionnement ou acoustique au-delà demandent de nouvelles règles, chacune validée par un praticien. Un élément qu'aucune règle ne couvre est revu par une personne, jamais par le moteur.",
-    fireSafety:
-      "Éléments de sécurité incendie : écarts possibles seulement, jamais un avis de sécurité.",
     indicative: "Non validée, résultat indicatif",
     none: "Aucune note de calcul pour l'instant. Importez-en une comme document d'exécution d'une entrée du registre de type note de calcul (page du projet).",
     producer: "Produite par {name}",

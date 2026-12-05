@@ -112,6 +112,13 @@ export const getDatasheets = createServerFn({ method: "GET" })
         (d) => d.work_package_id === (document?.entry.work_package_id ?? null),
       ),
       comparison: comparison ? { ...comparison, indicative, hidden, rows: current } : null,
+      // Fire safety statement (R27): a datasheet of a smoke control package, or of no package in a
+      // project that has one, as displayedRows reads it.
+      fireSafety: document
+        ? document.entry.work_package_id
+          ? smoke.has(document.entry.work_package_id)
+          : smoke.size > 0
+        : false,
     };
   });
 

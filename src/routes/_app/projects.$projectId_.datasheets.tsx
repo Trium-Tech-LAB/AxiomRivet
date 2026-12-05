@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,8 @@ function Datasheets() {
   const hydrated = useHydrated();
   const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short", timeStyle: "short" });
   const errorText = useErrorText();
-  const { documents, document, comparison, roles, deliverables } = Route.useLoaderData();
+  const { documents, document, comparison, roles, deliverables, fireSafety } =
+    Route.useLoaderData();
   const navigate = useNavigate({ from: Route.fullPath });
   const run = useServerFn(runDatasheetComparison);
   const [pending, setPending] = useState(false);
@@ -60,6 +62,7 @@ function Datasheets() {
     <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("datasheets.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("datasheets.intro")}</p>
+      {fireSafety && <FireSafetyStatement />}
       {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("datasheets.empty")}</p>
       ) : (
