@@ -18,9 +18,30 @@ const publicUrl = () => process.env.AXR_PUBLIC_URL?.replace(/\/+$/, "");
 
 export const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * The SMTP URL, with STARTTLS required for `smtp://` to any host but the loopback (review note):
+ * nodemailer would otherwise send in clear text to a server that does not offer it.
+ */
+export function transportUrl(raw: string): string {
+  const url = new URL(raw);
+  if (
+    url.protocol === "smtp:" &&
+    !LOOPBACK.has(url.hostname) &&
+    !url.searchParams.has("requireTLS")
+  )
+    url.searchParams.set("requireTLS", "true");
+  return url.toString();
+}
+
+/** What a failed send logs: the error's code only, never its text, which names the recipient. */
+export const sendFailure = (error: unknown) =>
+  (error as { code?: string } | null)?.code ?? "unknown";
+
 /** Plain text only: no HTML to escape, and never any document content (PLAN-v3 step 51). */
 async function send(to: string, subject: string, text: string) {
-  await createTransport(process.env.AXR_SMTP_URL).sendMail({
+  await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).sendMail({
     from: process.env.AXR_MAIL_FROM,
     to,
     subject,
@@ -52,23 +73,43 @@ export function sendInvitation(
   );
 }
 
-// shortcut: one e-mail per address per minute, in this process only; a deployment runs one
-// application process (docs/DEPLOY.md). Several would need the throttle in the database.
-const lastReset = new Map<string, number>();
+// shortcut: the limits below are kept in this process only; a deployment runs one application
+// process (docs/DEPLOY.md). Several would need them in the database.
+const HOUR = 3_600_000;
+const sentAt = new Map<string, number[]>();
+let allSent: number[] = [];
+
+/** Whether one more reset may go to this address now: one a minute, three an hour, 100 in all. */
+function resetAllowed(address: string, now: number): boolean {
+  allSent = allSent.filter((t) => now - t < HOUR);
+  for (const [key, times] of sentAt) {
+    const recent = times.filter((t) => now - t < HOUR);
+    if (recent.length === 0) sentAt.delete(key);
+    else sentAt.set(key, recent);
+  }
+  const times = sentAt.get(address) ?? [];
+  if (allSent.length >= 100 || times.length >= 3 || now - (times.at(-1) ?? 0) < 60_000)
+    return false;
+  sentAt.set(address, [...times, now]);
+  allSent.push(now);
+  return true;
+}
 
 /**
- * Sends a password-reset link to an address, if an account has it. Supabase Auth issues the
- * token (one hour, single use); the caller does not wait, so neither its answer nor its timing
- * says whether the address has an account.
+ * Sends a password-reset link to an address, if an account has it and that account has a second
+ * factor: an account without one (it never finished opening, or the operator created it) gets a
+ * new invitation or a password from the operator instead, so a mailbox alone never opens an
+ * account (review S4). Supabase Auth issues the token (one hour, single use); the caller does not
+ * wait, so neither its answer nor its timing says whether the address has an account.
  */
 export async function sendReset(service: SupabaseClient<Database>, email: string, locale: Locale) {
   const address = email.trim().toLowerCase();
-  const now = Date.now();
-  if (now - (lastReset.get(address) ?? 0) < 60_000) return;
-  lastReset.set(address, now);
+  if (!resetAllowed(address, Date.now())) return;
   const link = await service.auth.admin.generateLink({ type: "recovery", email: address });
   // No account with this address (or Auth refused): nothing is sent, and nobody is told.
   if (link.error) return;
+  const factors = await service.auth.admin.mfa.listFactors({ userId: link.data.user.id });
+  if (factors.error || !factors.data.factors.some((f) => f.status === "verified")) return;
   await send(
     address,
     translate(locale, "mail.reset.subject"),

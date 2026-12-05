@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Locale } from "@/i18n";
 import type { Database } from "../database.types";
-import { mailEnabled, sendInvitation, sha256 } from "../mail.server";
+import { mailEnabled, sendFailure, sendInvitation, sha256 } from "../mail.server";
 
 type ProjectRole = Database["public"]["Enums"]["project_role"];
 
@@ -17,6 +17,8 @@ export function refusal(code: string | undefined) {
       return "partyRule" as const;
     case "AR032":
       return "staleList" as const;
+    case "AR034":
+      return "tooMany" as const;
     case "P0002":
       return "noAccount" as const;
     default:
@@ -87,7 +89,7 @@ export async function inviteAs(
     });
     return { ok: true, link: null, mail: "sent" };
   } catch (error) {
-    console.error("invitation e-mail not sent:", (error as Error).message);
+    console.error("invitation e-mail not sent:", sendFailure(error));
     return { ok: true, link: path, mail: "failed" };
   }
 }

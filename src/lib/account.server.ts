@@ -54,6 +54,17 @@ export async function openInvitationWith(
   return { error: error ? "passwordWrong" : null };
 }
 
+/**
+ * Whether the browser's session was opened by an e-mailed link (Auth records it as `otp`) and
+ * not by a password: the only session an already used link may go on with.
+ */
+export async function openedByLink(supabase: Db): Promise<boolean> {
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const methods =
+    data?.currentAuthenticationMethods.map((m) => (typeof m === "string" ? m : m.method)) ?? [];
+  return methods.includes("otp") && !methods.includes("password");
+}
+
 export type ResetErrorCode =
   | "linkInvalid"
   | "codeRequired"
@@ -73,8 +84,9 @@ export async function resetPasswordWith(
     token_hash: input.tokenHash,
     type: "recovery",
   });
-  // The token is used once: an earlier attempt in this browser used it, then its code failed.
-  if (verified.error && !(await supabase.auth.getUser()).data.user) return { error: "linkInvalid" };
+  // The token is used once: an earlier attempt in this browser used it, then its code failed. Only
+  // a session opened by such a link goes on, never one signed in with a password (review S2).
+  if (verified.error && !(await openedByLink(supabase))) return { error: "linkInvalid" };
   const factors = await supabase.auth.mfa.listFactors();
   if (factors.error) return { error: "linkInvalid" };
   const factor = factors.data.totp[0];

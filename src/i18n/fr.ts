@@ -1911,6 +1911,7 @@ export const fr: Messages = {
       partyRule:
         "Refusé : un compte appartient à un seul intervenant du projet, et un compte externe à une liste de lots.",
       staleList: "Ce que ce compte lirait a changé : revoyez la liste.",
+      tooMany: "Trop d'invitations dans la dernière heure : réessayez plus tard.",
       notPending: "Ce compte est déjà ouvert : il se connecte comme d'habitude.",
       operatorOnly:
         "Seul l'exploitant du serveur peut donner un nouveau lien à ce compte : il a un rôle, possède un projet, a un droit sur le déploiement, appartient à un autre projet ou n'a pas été invité depuis cet écran.",

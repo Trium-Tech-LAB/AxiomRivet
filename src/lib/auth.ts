@@ -3,8 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
-import { openInvitationWith, resetPasswordWith, verifyCode } from "./account.server";
-import { mailEnabled, sendReset } from "./mail.server";
+import { openedByLink, openInvitationWith, resetPasswordWith, verifyCode } from "./account.server";
+import { mailEnabled, sendFailure, sendReset } from "./mail.server";
 import { serviceClient } from "./service.server";
 import { getSupabase, requireUser } from "./supabase.server";
 
@@ -108,7 +108,12 @@ export const acceptInvitation = createServerFn({ method: "POST" })
       // password refused: the account is signed in here and has no second factor yet.
       const { data: current } = await supabase.auth.getUser();
       const factors = current.user ? await supabase.auth.mfa.listFactors() : null;
-      if (!current.user || factors?.error || (factors?.data.totp.length ?? 0) > 0)
+      if (
+        !current.user ||
+        factors?.error ||
+        (factors?.data.totp.length ?? 0) > 0 ||
+        !(await openedByLink(supabase))
+      )
         return { error: "invitationInvalid" };
     }
     const { error } = await supabase.auth.updateUser({ password: data.password });
@@ -143,8 +148,8 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
   .handler(({ data }) => {
     if (!mailEnabled()) return { mail: false };
     const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
-    sendReset(serviceClient(), data.email, locale).catch((error: Error) =>
-      console.error("reset e-mail not sent:", error.message),
+    sendReset(serviceClient(), data.email, locale).catch((error: unknown) =>
+      console.error("reset e-mail not sent:", sendFailure(error)),
     );
     return { mail: true };
   });

@@ -271,6 +271,69 @@ describe("inviting an address (R31)", () => {
     expect(await invite(owner.db, { email: address })).toEqual({ ok: false, error: "partyRule" });
   });
 
+  it("keeps an address invited to an office external before it accepts (review M1)", async () => {
+    const address = email();
+    const done = await invite(owner.db, {
+      email: address,
+      partyId: office,
+      workPackageIds: [A],
+      confirmedIds: await readList([A]),
+    });
+    const token = tokenOf(done.ok ? done.link : null);
+    // The account exists once the link is opened, and passes its second factor, but holds nothing.
+    const db = await openAndEnrol(token);
+    // It creates no project instead of accepting, and another project gives it no role.
+    expect((await db.from("project").insert({ name: `M1 ${randomUUID()}` })).error?.code).toBe(
+      "AR030",
+    );
+    const other = await newUser();
+    const otherProject = (
+      await must(
+        other.db
+          .from("project")
+          .insert({ name: `M1 ${randomUUID()}` })
+          .select("id")
+          .single(),
+      )
+    ).id;
+    expect(
+      (
+        await other.db.rpc("grant_role", {
+          p_project_id: otherProject,
+          p_email: address,
+          p_role: "producer",
+        })
+      ).error?.code,
+    ).toBe("AR030");
+    // Withdrawn, the invitation still keeps the account external.
+    const withdrawn = ownerSql(
+      `select id from public.invitation where email = '${address}' and accepted_at is null`,
+    );
+    expect(
+      (await owner.db.rpc("withdraw_invitation", { p_invitation_id: withdrawn })).error,
+    ).toBeNull();
+    expect((await db.from("project").insert({ name: `M1 ${randomUUID()}` })).error?.code).toBe(
+      "AR030",
+    );
+    // A new invitation to the office is still accepted.
+    const again = await invite(owner.db, {
+      email: address,
+      partyId: office,
+      workPackageIds: [A],
+      confirmedIds: await readList([A]),
+    });
+    await must(db.rpc("accept_invitation", { p_token: tokenOf(again.ok ? again.link : null) }));
+    const members = await must(owner.db.rpc("party_members", { p_project_id: projectId }));
+    expect(members.find((m) => m.email === address)).toMatchObject({ party_id: office });
+  });
+
+  it("caps the invitations of one address in an hour (review S3)", async () => {
+    const address = email();
+    for (let i = 0; i < 3; i++)
+      expect(await invite(owner.db, { email: address })).toMatchObject({ ok: true });
+    expect(await invite(owner.db, { email: address })).toEqual({ ok: false, error: "tooMany" });
+  });
+
   it("counts an office's pending invitation when a piece is linked to its package", async () => {
     const pendingOffice = await must(
       owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE pending" }),

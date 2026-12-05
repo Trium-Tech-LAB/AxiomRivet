@@ -1882,6 +1882,7 @@ export const en = {
       partyRule:
         "Refused: an account belongs to one party of a project, and an external account to a list of work packages.",
       staleList: "What this account would read has changed: look at the list again.",
+      tooMany: "Too many invitations in the last hour: try again later.",
       notPending: "This account has finished opening: it signs in as usual.",
       operatorOnly:
         "Only the server's operator can give this account a new link: it holds a role, owns a project, has a deployment right, belongs to another project or was not invited from this screen.",

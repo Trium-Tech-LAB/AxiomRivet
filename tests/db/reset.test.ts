@@ -70,7 +70,7 @@ describe("a password reset (R31)", () => {
     });
   });
 
-  it("resets an account without a second factor, which then enrols one", async () => {
+  it("sends nothing to an account without a second factor: its mailbox alone opens nothing (review S4)", async () => {
     const email = `reset-${randomUUID()}@example.test`;
     const created = await serviceClient().auth.admin.createUser({
       email,
@@ -79,12 +79,21 @@ describe("a password reset (R31)", () => {
     });
     if (created.error) throw created.error;
     await sendReset(serviceClient(), email, "en");
-    const tokenHash = tokenIn((await waitForMessage(email)).Text);
+    // A later e-mail to another address arrives: the first one was not merely late.
+    const user = await newUser();
+    await sendReset(serviceClient(), user.email, "en");
+    await waitForMessage(user.email);
+    expect(await messagesTo(email)).toEqual([]);
+  });
+
+  it("refuses an invalid link to a session signed in with a password (review S2)", async () => {
+    const user = await newUser();
     const password = `pw-${randomUUID()}`;
-    expect(await resetPasswordWith(anonClient(), { tokenHash, password })).toEqual({ error: null });
-    const db = anonClient();
-    expect((await db.auth.signInWithPassword({ email, password })).error).toBeNull();
-    expect((await db.rpc("my_roles", { p_project_id: randomUUID() })).error?.code).toBe("42501");
+    expect(
+      await resetPasswordWith(user.db, { tokenHash: "f".repeat(56), password, code: "000000" }),
+    ).toEqual({ error: "linkInvalid" });
+    expect((await signIn(user.email, password)).error).not.toBeNull();
+    expect((await signIn(user.email, user.password)).error).toBeNull();
   });
 
   it("sends nothing for an address without an account, and one e-mail a minute at most", async () => {
