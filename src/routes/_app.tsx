@@ -11,6 +11,7 @@ import {
   Gauge,
   Landmark,
   LayoutGrid,
+  Link2,
   ListChecks,
   LogOut,
   type LucideIcon,
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/_app")({
     if (!user.aal2) throw redirect({ to: "/second-factor" });
     const external = await isExternalAccount();
     // R12: a design office works from its own view; our register and imports are not its screens.
-    const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register)?\/?$/);
+    const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register|\/links)?\/?$/);
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
     return { user, external };
@@ -117,6 +118,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     <>
       <Group>
         {link("/projects/$projectId/register", "register.open", FileText)}
+        {link("/projects/$projectId/links", "links.open", Link2)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
         {link("/projects/$projectId", "nav.project", FolderUp, true)}
