@@ -127,7 +127,7 @@ export const fr: Messages = {
     meetingNumber: "Réunion n°",
     meetingOn: "Date de la réunion",
     file: "Fichier",
-    import: "Importer",
+    import: "Importer le fichier",
     imported: { one: "Importé : {count} fragment.", other: "Importé : {count} fragments." },
     duplicate: {
       one: "Déjà importé ({count} fragment). Rien n'a été dupliqué.",

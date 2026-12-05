@@ -124,7 +124,7 @@ export const en = {
     meetingNumber: "Meeting no.",
     meetingOn: "Meeting date",
     file: "File",
-    import: "Import",
+    import: "Import file",
     imported: { one: "Imported: {count} fragment.", other: "Imported: {count} fragments." },
     duplicate: {
       one: "Already imported ({count} fragment). Nothing was duplicated.",
