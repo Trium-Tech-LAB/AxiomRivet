@@ -75,6 +75,9 @@ function do1Expected(): Record<string, string[]> {
     "check_revalidation",
     "citation",
     "comment_ocr",
+    // R22: an external account reads no datasheet comparison (datasheet.test.ts).
+    "datasheet_comparison",
+    "datasheet_row",
     "deliverable",
     "deployment_admin_grant",
     "derogation",

@@ -333,6 +333,39 @@ function ItemCard({ item }: { item: Item }) {
           <SourceButton source={{ intakeFileId: item.classification.id }} />
         </p>
       )}
+      {item.datasheet && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          {item.datasheet.flag && (
+            <>
+              <dt className="text-muted-foreground">{t("datasheets.flag")}</dt>
+              <dd>
+                {item.datasheet.flag === "not_shown"
+                  ? t("datasheets.notShown")
+                  : t(`datasheets.flags.${item.datasheet.flag}`)}
+              </dd>
+            </>
+          )}
+          {item.datasheet.passage && (
+            <>
+              <dt className="text-muted-foreground">{t("datasheets.characteristic")}</dt>
+              <dd>
+                <q>{item.datasheet.passage}</q>
+                {item.datasheet.value && item.datasheet.flag !== "not_shown"
+                  ? ` · ${item.datasheet.value}`
+                  : ""}
+              </dd>
+            </>
+          )}
+          {item.datasheet.requirement && (
+            <>
+              <dt className="text-muted-foreground">{t("datasheets.requirement")}</dt>
+              <dd>
+                <q>{item.datasheet.requirement}</q>
+              </dd>
+            </>
+          )}
+        </dl>
+      )}
       {indicative && (
         <p className="text-xs text-muted-foreground" data-testid="audit-indicative">
           {indicative}
