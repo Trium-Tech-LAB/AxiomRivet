@@ -89,18 +89,19 @@ export const getDatasheets = createServerFn({ method: "GET" })
         )
       : [];
     const inForce = new Set(decisions.filter((d) => d.status === "validated").map((d) => d.id));
-    const current = rows.map((r) => {
-      const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
-      return { ...r, stale, flag: stale ? null : r.flag };
-    });
     const indicative = comparison
       ? featureIndicative(validated, "datasheet_comparison", comparison.prompt_version)
       : true;
-    // R28: a value within its bound in a smoke control comparison is counted, not shown.
-    const { shown, hidden } = displayedRows(current, {
+    // R28: a value within its bound in a smoke control comparison is counted, not shown. Read on
+    // the recorded flag, before staleness clears it, so a stale row found within stays hidden.
+    const { shown, hidden } = displayedRows(rows, {
       indicative,
       workPackageId: comparison?.work_package_id ?? null,
       smokePackages: smoke,
+    });
+    const current = shown.map((r) => {
+      const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
+      return { ...r, stale, flag: stale ? null : r.flag };
     });
     return {
       roles: must(roles) as ProjectRole[],
@@ -110,7 +111,7 @@ export const getDatasheets = createServerFn({ method: "GET" })
       deliverables: must(deliverables).filter(
         (d) => d.work_package_id === (document?.entry.work_package_id ?? null),
       ),
-      comparison: comparison ? { ...comparison, indicative, hidden, rows: shown } : null,
+      comparison: comparison ? { ...comparison, indicative, hidden, rows: current } : null,
     };
   });
 
