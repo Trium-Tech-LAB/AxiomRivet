@@ -8,20 +8,25 @@ import {
   runEngine,
 } from "./engine.server";
 import { checkWithLean, type LeanResult, leanInputFor } from "./lean.server";
+import { engineRuleOf, parseInputName } from "./rules";
 
 type Client = SupabaseClient<Database>;
 
-type Snapshot = {
+export type Snapshot = {
   check_id: string;
   rule: RuleId;
   requirement: {
-    comparator: "le" | "lt" | "ge" | "gt";
-    threshold: string;
-    unit: string;
+    /** Null on a class requirement, which is unquantified. */
+    comparator: "le" | "lt" | "ge" | "gt" | null;
+    threshold: string | null;
+    unit: string | null;
     /** In the threshold's unit; absent from versions validated before step 31 (zero). */
     tolerance?: string;
+    /** A class requirement: the required label and the validated scale of each component. */
+    class?: { required: string[]; scales: string[][] };
   };
-  inputs: { id: string; name: string; value: string; unit: string }[];
+  /** A value with its unit, or a label (a component of a stated class). */
+  inputs: { id: string; name: string; value?: string; unit?: string; label?: string }[];
 };
 
 /** What the run gives, before it is stored: the state shown never claims more than was proved. */
@@ -33,19 +38,43 @@ export type CheckOutcome = {
   proof: LeanResult | null;
 };
 
+/**
+ * The engine's request for a snapshot. A smoke control rule runs its generic engine rule. A class
+ * requirement gives the required class and its scales, validated by the person who validated
+ * that requirement version (`scales_validated`), and the stated class is read from the label
+ * inputs in item order.
+ */
 export function engineRequest(snapshot: Snapshot): EngineRequest {
+  const { requirement } = snapshot;
+  const labels = snapshot.inputs
+    .filter((i) => i.label !== undefined)
+    .sort((a, b) => (parseInputName(a.name).item ?? 0) - (parseInputName(b.name).item ?? 0));
+  // The components must be items 1 to n: a rejected item in the middle would shift the next one
+  // onto the wrong scale (expert review). An empty class is refused by the engine (not verifiable).
+  const numbered = labels.every((i, n) => parseInputName(i.name).item === n + 1);
+  const unit = requirement.unit ?? "";
   return {
-    rule: snapshot.rule,
+    rule: engineRuleOf(snapshot.rule),
     inputs: Object.fromEntries(
-      snapshot.inputs.map((i) => [i.name, { value: i.value, unit: i.unit }]),
+      snapshot.inputs
+        .filter((i) => i.label === undefined)
+        .map((i) => [i.name, { value: i.value ?? "", unit: i.unit ?? "" }]),
     ),
     requirement: {
-      comparator: snapshot.requirement.comparator,
-      threshold: { value: snapshot.requirement.threshold, unit: snapshot.requirement.unit },
-      ...(snapshot.requirement.tolerance && {
-        tolerance: { value: snapshot.requirement.tolerance, unit: snapshot.requirement.unit },
+      comparator: requirement.comparator ?? "ge",
+      ...(requirement.threshold !== null && {
+        threshold: { value: requirement.threshold, unit },
+      }),
+      ...(requirement.tolerance && { tolerance: { value: requirement.tolerance, unit } }),
+      ...(requirement.class && {
+        required_class: requirement.class.required,
+        scales: requirement.class.scales,
+        scales_validated: true,
       }),
     },
+    ...(requirement.class && {
+      stated_class: numbered ? labels.map((i) => i.label ?? "") : [],
+    }),
   };
 }
 

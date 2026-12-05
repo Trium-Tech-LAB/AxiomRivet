@@ -113,6 +113,7 @@ function do1Expected(): Record<string, string[]> {
     "refusal",
     "refusal_withdrawal",
     "requirement",
+    "requirement_class",
     "requirement_scan",
     "requirement_version",
     "review_code_meaning",
