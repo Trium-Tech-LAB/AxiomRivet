@@ -1,4 +1,4 @@
-// Datasheet comparison bench (R22). See evals/DATASHEET.md.
+// Datasheet comparison bench (R22, extended by R28). See evals/DATASHEET.md.
 // Usage: pnpm eval:datasheet [observed.json]
 //   no argument: scores the oracle's ideal comparisons (checks the bench itself), then runs the
 //                comparison code with the scripted and simulated readers (NOT EVIDENCE)
@@ -30,7 +30,7 @@ async function main(argv: string[]): Promise<number> {
     for (const mode of PIPELINE_MODES) runs.push(await pipelineFile(mode, fragments));
   }
 
-  console.log("AxiomRivet datasheet comparison bench (R22), fabricated data only");
+  console.log("AxiomRivet datasheet comparison bench (R22, R28), fabricated data only");
   console.log(`  oracle: sha256 ${digest(readFileSync(join(here, "datasheet/cases.ts")))}`);
   console.log(
     `  corpus definition: sha256 ${digest(readFileSync(join(here, "../tests/fixtures/datasheets.ts")))}`,

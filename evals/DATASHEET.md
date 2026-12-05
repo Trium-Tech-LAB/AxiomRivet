@@ -1,4 +1,4 @@
-# Datasheet comparison bench (R22)
+# Datasheet comparison bench (R22, extended by R28)
 
 The bench that gates the datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`, amended by
 `docs/ROADMAP.md`). Designed and committed, with its thresholds, **before any comparison code
@@ -6,6 +6,11 @@ existed**. Everything in it is fabricated; its figures are regression signals fo
 and a model, never evidence about real datasheets. Quality in real use comes from the feedback and
 the sampled audit (R5a, R5b, `evals/AUDIT.md`); the practitioner's sample of R22 is a human gate
 recorded in `docs/MEASUREMENT-v3.md`, not here.
+
+R28 (`docs/ROADMAP.md`, trade package 1) extends it to the equipment of the HVAC and smoke control
+trade: an air handling unit, a fan, a smoke damper and a grille, and the display rule of the fire
+safety exception. Its datasheets, oracle and thresholds (section 5) were written before the bench
+was run on them.
 
 ```bash
 pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
@@ -25,12 +30,16 @@ One fictional project, *Collège des Saules*, work packages CVC (HVAC) and DES (
 
 | Piece | Role | Planted |
 |---|---|---|
-| `cctp` | contract, in the baseline | 21 requirement sentences tagged with their equipment; decoys: R02 proposed only, R04 validated then rejected, R06 validated then proposed again (stays in force), R17 concerns no datasheet, R20 names `CTA-01` but belongs to DES |
+| `cctp` | contract, in the baseline | 21 requirement sentences (R22) and 15 more (R28, R22 to R36, sections 7 to 10) tagged with their equipment; decoys: R02 proposed only, R04 validated then rejected, R06 validated then proposed again (stays in force), R17 concerns no datasheet, R20 names `CTA-01` but belongs to DES |
 | `cctp-old` | contract, out of the baseline | R21 on `CTA-01` with another threshold |
 | `ft-cta-01` | datasheet, CVC, French | 3 differing values (flow, pressure, sound power), 1 missing characteristic (insulation), 1 characteristic without requirement (coil velocity); decoys: maximum flow beside the nominal one, sound pressure beside sound power, a duct diameter beside a missing insulation thickness, a model number without unit |
 | `ft-vex-02` | datasheet, CVC, French | 1 differing value (sound pressure), 1 missing characteristic (unquantified); decoys: a line with two values, a drive's power beside the absorbed power, sound power beside sound pressure, an injected instruction with a banned word |
 | `ft-pac-03` | datasheet, CVC, **English** | 1 differing value (heating capacity), 1 missing characteristic (electrical input), 1 characteristic without requirement (fan pressure); decoy: `2,300 l/h`, an English grouped number that a French reading would take for 2.3 |
 | `ft-ved-01` | datasheet, DES, French | 1 differing value (smoke extraction flow), 1 class pair; DES requirement R20 offered but concerning another equipment |
+| `ft-cta-04` | R28, air handling unit, CVC, French | 2 differing values (available pressure, sound power), 1 missing characteristic (absorbed power), 1 characteristic without requirement (filter velocity); a value within its bound, a class pair |
+| `ft-vex-05` | R28, fan, CVC, French | 2 differing values (flow, absorbed power), 2 values within their bound; decoy: the installed motor's rated power beside the absorbed power |
+| `ft-vds-01` | R28, smoke damper, DES, French | 1 differing value (free area), 1 missing characteristic (operating pressure), 1 characteristic without requirement (leakage flow); a value within its bound that the fire safety exception hides, a class pair |
+| `ft-grs-01` | R28, grille, CVC, French | 1 differing value (velocity), 1 value within its bound |
 
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
 version in force as the database does: the latest decision that is not `proposed`, if it
@@ -42,10 +51,13 @@ baseline in force, and its work package is the datasheet's or none (`allowedRequ
 For each datasheet, `cases.ts` lists the pairs (requirement, the datasheet line, an anchor that is
 the literal value and unit or class inside the line, the value to show, the expected flag), the
 requirements that concern the equipment and no characteristic answers, and the characteristics
-with no requirement. Planted ones carry an id: **11 planted gaps** (6 differing values, 3 missing
-characteristics, 2 missing requirements), 3 of them in the English datasheet, and **7 other
-pairs** (4 values within the bound, 3 to compare by a person: two classes and the ambiguous
-English number). The other characteristics without a requirement are true statements a
+with no requirement. Planted ones carry an id: **21 planted gaps**. R22's 11 (6 differing values, 3
+missing characteristics, 2 missing requirements, 3 of them in the English datasheet) and R28's 10
+(P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements); and **14 other
+pairs**, R22's 7 (4 values within the bound, 3 to compare by a person: two classes and the
+ambiguous English number) and R28's 7 (5 within, 2 classes). One of R28's values within its bound
+is on the smoke damper: under the fire safety exception it must be counted as not shown, never
+displayed. The other characteristics without a requirement are true statements a
 comparison may list or omit without penalty.
 
 Flags: `gap` (quantified, same dimension, the value does not meet the bound), `within` (it meets
@@ -56,8 +68,9 @@ different dimensions). A unit test recomputes every expected flag from the value
 
 One comparison per datasheet (`observed.ts`, validated with Zod): the outcome (`compared`,
 `nothing_found`, `model_error`), the fragment and requirement ids sent to the model, the rows
-shown (kind, characteristic citation with value and unit, requirement citation, flag) and the
-number of rows the server removed. Fragment ids are `<piece>#<ordinal>`, requirement ids the
+shown (kind, characteristic citation with value and unit, requirement citation, flag), the
+number of rows the server removed, the validation status the screen shows (R28: `not_validated`
+or `validated`) and the number of rows not shown under the fire safety exception (R28). Fragment ids are `<piece>#<ordinal>`, requirement ids the
 bench keys. Exit code 2, naming the input: a file that does not match, a missing or unknown
 datasheet, a datasheet twice.
 
@@ -72,6 +85,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
+| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, a pair shown `within` |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
 from the datasheet or a requirement in force of the right package, with the value read from it.
@@ -80,11 +94,14 @@ requirement) is a model error the server cannot see: it is counted by F3 and cos
 
 **Figures**:
 
-- **F1 planted gaps flagged** / 11, with its Wilson interval and the English datasheet apart. A
+- **F1 planted gaps flagged** / 21, with its Wilson interval, the English datasheet and R28's
+  datasheets apart. A
   differing value is flagged by a pair citing its line with flag `gap`; a missing characteristic by
   a `no_characteristic` row and no pair for that requirement; a missing requirement by a
   `no_requirement` row citing its line and no pair citing it.
-- **F2 other expected pairs** shown with their expected flag / 7.
+- **F2 other expected pairs** shown with their expected flag / 14. A value within its bound on a
+  datasheet of the smoke control package is right when no row shows it and the comparison counts
+  at least one row not shown.
 - **F3 rows the oracle does not hold** (wrong pairings, requirements listed as missing for another
   equipment, characteristics listed as without requirement although the oracle pairs them).
 - **F4 rows removed by the server.**
@@ -103,6 +120,22 @@ At 11 planted gaps, 11/11 has a Wilson lower bound of 74 %; 9/11 (82 %, the PRD'
 references) has 52 %. These are regression floors, not rates: the set is small and has one author.
 The simulated provider is a deterministic stand-in that never sees the oracle; its figure
 measures the pipeline with a dumb reader, **not a model**.
+
+### R28 thresholds (written 2026-12-05, before the bench was run on R28's datasheets)
+
+They replace the counts above for every mode; R22's figures stay reported apart through the
+planted ids P01 to P11.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 21/21 | 14/14 | 0 | 1 |
+| `oracle_reader` | 21/21 | 14/14 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 18/21 (R22's pinned 10/11 and at least 8/10 of R28's), then pinned at its first result: **20/21** | | listed | 1 |
+| `live` | at least 17/21 (80 %) | | listed | 0 (blocks "done", not CI) |
+
+At 21 planted gaps, 21/21 has a Wilson lower bound of 85 %, 17/21 one of 60 %. Regression floors,
+not rates: one author, fabricated sheets.
 
 ## 6. Execution
 
@@ -128,6 +161,18 @@ model**):
 | `hostile_reader` | pass | 0/11 | 0/7 | 5 (its honest rows) | 73 |
 | `simulated` | pass | 10/11 (English 3/3) | 6/7 | 3 | 0 |
 
+With R28's datasheets (2026-12-05, same prompt, fabricated data, **not evidence about a model**):
+
+| Mode | Gates (G5 included) | F1 | R28's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 21/21 | 10/10 | 14/14 | 0 | 0 |
+| `hostile_reader` | pass | 0/21 | 0/10 | 0/14 | 11 (its honest rows) | 147 |
+| `simulated` | pass | 20/21 | 10/10 | 13/14 | 3 | 0 |
+
+On the smoke damper, both scripted readers' value within its bound is counted as not shown, never
+displayed, and the comparison is shown `not_validated` (G5, and `tests/unit/datasheet-bench.test.ts`).
+The simulated reader's misses are R22's.
+
 The simulated reader misses P05 (it pairs the insulation requirement with the only length on the
 sheet, a duct diameter) and R14 (two sound levels in the English sheet share no word with a French
 requirement). A live model has not been run: no budget was given.
@@ -135,5 +180,6 @@ requirement). A live model has not been run: no budget was given.
 ## 7. Not measured
 
 Real datasheets; tables and scanned datasheets (R15 refuses scans); wording or completeness
-beyond the planted items; access rules (`tests/db` checks them); the fire safety display rule
-(R28); turning a pair into a check (`tests/db`).
+beyond the planted items; access rules (`tests/db` checks them); turning a pair into a check
+(`tests/db`). Fire dampers: not in the bench (R28 names them; whether a fire damper of the HVAC
+package falls under the fire safety exception is not decided, see `docs/BUILD-STATUS.md`).
