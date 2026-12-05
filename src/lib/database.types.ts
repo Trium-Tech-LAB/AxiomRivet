@@ -2327,14 +2327,14 @@ isOneToOne: false
                   ]
                 },"piece_reference": {
                   Row: {
-                    "document_id": string,"id": string,"index_label": string | null,"number": string,"project_id": string,"recorded_at": string,"recorded_by": string,"seq": number
+                    "decided_by": string,"document_id": string,"id": string,"index_label": string | null,"number": string,"project_id": string,"recorded_at": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "document_id": string,"id"?: string,"index_label"?: string | null,"number": string,"project_id": string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
+                    "decided_by"?: string,"document_id": string,"id"?: string,"index_label"?: string | null,"number": string,"project_id": string,"recorded_at"?: string,"seq"?: never
                   }
                   Update: {
-                    "document_id"?: string,"id"?: string,"index_label"?: string | null,"number"?: string,"project_id"?: string,"recorded_at"?: string,"recorded_by"?: string,"seq"?: never
+                    "decided_by"?: string,"document_id"?: string,"id"?: string,"index_label"?: string | null,"number"?: string,"project_id"?: string,"recorded_at"?: string,"seq"?: never
                   }
                   Relationships: [
                     {

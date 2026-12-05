@@ -23,7 +23,7 @@ create table public.piece_reference (
   document_id uuid not null,
   number text not null check (public.clean_label(number, 100)),
   index_label text check (index_label is null or public.clean_label(index_label, 50)),
-  recorded_by uuid not null default auth.uid() references auth.users (id),
+  decided_by uuid not null default auth.uid() references auth.users (id),
   recorded_at timestamptz not null default now(),
   foreign key (document_id, project_id) references public.document (id, project_id)
     on delete cascade
@@ -221,7 +221,10 @@ language sql stable security invoker set search_path = '' as $$
   join public.submission s on s.id = r.submission_id
   where d.phase = 'review' and (r.returned_on is null or r.returned_on <= p_as_of);
 $$;
-revoke execute on function public.assistant_sources_at from public, anon, authenticated;
+-- Invoker: row security applies, so it returns only documents the caller reads. The public
+-- wrapper below adds the internal-account condition and clamps T to now.
+revoke execute on function public.assistant_sources_at from public, anon;
+grant execute on function public.assistant_sources_at to authenticated;
 
 /** The sources as the caller reads them: internal accounts only (R43 design review, M4). */
 create function public.assistant_sources(
@@ -272,9 +275,11 @@ language sql stable security invoker set search_path = '' as $$
   with words as (
     select
       array(select distinct w.lexeme
-        from unnest(to_tsvector('french'::regconfig, left(p_question, 2000))) w) as fr,
+        from unnest(to_tsvector('french'::regconfig, left(p_question, 2000))) w
+        where char_length(w.lexeme) > 1) as fr,
       array(select distinct w.lexeme
-        from unnest(to_tsvector('english'::regconfig, left(p_question, 2000))) w) as en
+        from unnest(to_tsvector('english'::regconfig, left(p_question, 2000))) w
+        where char_length(w.lexeme) > 1) as en
   ),
   terms as (
     select w.fr, w.en,
@@ -289,7 +294,7 @@ language sql stable security invoker set search_path = '' as $$
       p_piece_kinds, p_work_package_id) s
   ),
   hits as (
-    select f.id, f.document_id, f.text, f.ordinal, d.imported_at,
+    select f.id, f.document_id, f.text, f.ordinal, f.article as article_number, d.imported_at,
       case d.language when 'english' then ts_rank_cd(f.search_english, t.q_en)
         else ts_rank_cd(f.search, t.q_fr) end as rank,
       case d.language
@@ -307,15 +312,75 @@ language sql stable security invoker set search_path = '' as $$
     where f.project_id = p_project_id
       and ((d.language = 'french' and cardinality(t.fr) > 0 and f.search @@ t.q_fr)
         or (d.language = 'english' and cardinality(t.en) > 0 and f.search_english @@ t.q_en))
+  ),
+  lim as (select least(greatest(p_limit, 1), 8) as n),
+  ranked as (
+    select h.*, row_number() over (
+      order by case when p_by_coverage then h.matched else 0 end desc, h.rank desc, h.imported_at,
+        h.document_id, h.ordinal) as rn
+    from hits h
+    where h.matched >= greatest(p_min_matched, 1)
+  ),
+  anchors as (
+    select r.id, r.document_id, r.article_number, r.rn from ranked r cross join lim
+    where r.rn <= lim.n and r.article_number ~ '^[0-9]+(\.[0-9]+)*$'
+  ),
+  -- A rule and its exception sit in two articles: a fragment of the same piece that names the
+  -- article of a passage found ("par dérogation à l'article 8.1") is sent beside it, at most 3,
+  -- taking the places of the last passages found, never the place of the one it names.
+  others as (
+    select f.id, f.document_id, f.text, f.ordinal, f.article as article_number, d.imported_at,
+      case d.language when 'english' then ts_rank_cd(f.search_english, t.q_en)
+        else ts_rank_cd(f.search, t.q_fr) end as rank,
+      case d.language
+        when 'english' then cardinality(array(
+          select unnest(tsvector_to_array(f.search_english)) intersect select unnest(t.en)))
+        else cardinality(array(
+          select unnest(tsvector_to_array(f.search)) intersect select unnest(t.fr)))
+      end as matched,
+      f.phase, d.piece_kind, d.piece_kind_label, d.file_name, f.article, f.page, f.sheet,
+      f.row_number, s.label_number, s.label_revision, s.label_date
+    from public.fragment f
+    join public.document d on d.id = f.document_id and d.project_id = f.project_id
+    join sources s on s.document_id = d.id
+    cross join terms t
+    where f.project_id = p_project_id
+      and f.document_id in (select a.document_id from anchors a)
+      and f.text ~* '\marticles?\s+[0-9]'
+  ),
+  named as (
+    select distinct on (c.id) c.*, a.rn as parent
+    from anchors a
+    join others c on c.document_id = a.document_id and c.id <> a.id
+    where c.text ~* ('\marticles?\s+' || replace(a.article_number, '.', '\.')
+        || '($|[^0-9.]|\.($|[^0-9]))')
+      and not exists (
+        select 1 from ranked r cross join lim where r.id = c.id and r.rn <= lim.n)
+    order by c.id, a.rn
+  ),
+  extra as (
+    select x.* from (
+      select n.*, row_number() over (order by n.parent, n.ordinal) as i from named n
+    ) x cross join lim
+    where x.i <= 3 and x.parent <= lim.n - x.i
+  ),
+  chosen as (
+    select r.id, r.document_id, r.text, r.rank, r.matched, r.phase, r.piece_kind,
+      r.piece_kind_label, r.file_name, r.article, r.page, r.sheet, r.row_number, r.label_number,
+      r.label_revision, r.label_date, r.rn::numeric as place
+    from ranked r cross join lim
+    where r.rn <= lim.n - (select count(*) from extra)
+    union all
+    select e.id, e.document_id, e.text, e.rank, e.matched, e.phase, e.piece_kind,
+      e.piece_kind_label, e.file_name, e.article, e.page, e.sheet, e.row_number, e.label_number,
+      e.label_revision, e.label_date, e.parent + e.i / 10.0
+    from extra e
   )
-  select h.id, h.document_id, h.text, h.rank, h.matched, h.phase, h.piece_kind,
-    h.piece_kind_label, h.file_name, h.article, h.page, h.sheet, h.row_number, h.label_number,
-    h.label_revision, h.label_date
-  from hits h
-  where h.matched >= greatest(p_min_matched, 1)
-  order by case when p_by_coverage then h.matched else 0 end desc, h.rank desc, h.imported_at,
-    h.document_id, h.ordinal
-  limit least(greatest(p_limit, 1), 8);
+  select c.id, c.document_id, c.text, c.rank, c.matched, c.phase, c.piece_kind,
+    c.piece_kind_label, c.file_name, c.article, c.page, c.sheet, c.row_number, c.label_number,
+    c.label_revision, c.label_date
+  from chosen c
+  order by c.place;
 $$;
 
 -- 5. Exchanges -----------------------------------------------------------------------------------
@@ -372,6 +437,11 @@ declare
   v_kinds public.piece_kind[];
   v_package uuid;
 begin
+  -- Asked by a signed-in person, for itself (service role and definer callers included).
+  if auth.uid() is null or new.asked_by is distinct from auth.uid() then
+    raise exception 'an exchange is asked by a signed-in person only'
+      using errcode = 'insufficient_privilege';
+  end if;
   if new.recorded_at > now() then
     raise exception 'an exchange cannot be recorded in the future'
       using errcode = 'invalid_parameter_value';
@@ -429,8 +499,6 @@ revoke execute on function public.assistant_exchange_check from public, anon, au
 
 create trigger assistant_exchange_check before insert on public.assistant_exchange
   for each row execute function public.assistant_exchange_check();
-create trigger assistant_exchange_person before insert on public.assistant_exchange
-  for each row execute function public.require_person_act();
 create trigger assistant_exchange_refuse_update before update on public.assistant_exchange
   for each row execute function public.refuse_update();
 create trigger assistant_exchange_refuse_delete before delete on public.assistant_exchange
@@ -449,7 +517,8 @@ create policy assistant_exchange_insert on public.assistant_exchange for insert 
 -- Read by the asker while still a member, and by the project's auditors (R5b).
 create policy assistant_exchange_select on public.assistant_exchange for select to authenticated
   using ((asked_by = (select auth.uid()) and public.access_level(project_id) is not null)
-    or public.may_audit(project_id));
+    or public.has_role(project_id,
+      array['administrator', 'compliance_officer']::public.project_role[]));
 revoke all on public.assistant_exchange from anon, authenticated;
 revoke all on sequence public.assistant_exchange_seq_seq from anon, authenticated;
 grant select on public.assistant_exchange to authenticated;
@@ -490,6 +559,7 @@ declare
   v_out integer := 0;
   v_withheld integer := 0;
   v_preset jsonb;
+  v_searched jsonb;
   v_id uuid;
   r record;
 begin
@@ -568,11 +638,20 @@ begin
   v_preset := jsonb_build_object('entry_kind', e.kind, 'groups', v_groups,
     'withheld', v_withheld, 'excluded', jsonb_build_object('no_kind', v_no_kind,
       'clause_only', v_clause, 'out_of_baseline', v_out));
+  -- What was searched: the contract pieces and change orders in force that the caller reads. The
+  -- person set no filter: the phases are those of the question itself, not a filter.
+  v_searched := jsonb_build_object('filters', jsonb_build_object('phase', '[]'::jsonb,
+      'piece_kind', '[]'::jsonb, 'work_package_id', null),
+    'pieces', coalesce((select jsonb_agg(s.document_id order by s.document_id)
+      from public.assistant_sources_at(e.project_id, v_as_of, v_at,
+        array['contract', 'change_order']::public.fragment_phase[]) s
+      where public.can_read_document(s.document_id)), '[]'::jsonb),
+    'undated_minutes', 0);
   insert into public.assistant_exchange (project_id, asked_by, kind, register_entry_id, as_of,
-    recorded_at, status, model_called, prompt_version, preset)
+    recorded_at, status, model_called, prompt_version, searched, preset)
   values (e.project_id, auth.uid(), 'preset', p_entry_id, v_as_of, v_at,
     case when jsonb_array_length(v_lines) > 0 then 'answered' else 'not_found' end,
-    false, 'preset-1', v_preset)
+    false, 'preset-1', v_searched, v_preset)
   returning id into v_id;
   return v_id;
 end;

@@ -49,6 +49,32 @@ export type KeptAnswer = {
  * contradictions found between kept citations. `precedence` is the order recorded for the
  * project (most binding kind first), shown only when both pieces' kinds are ranked by it.
  */
+/**
+ * Why a proposed sentence is removed, or its checked citations (with the index of each in the
+ * proposal). One invalid citation removes the whole sentence: what it says may rest on it.
+ */
+function sentenceFault(
+  sentence: AssistantProposal["sentences"][number],
+  sent: Map<string, SentPassage>,
+): StoredRemoval["reason"] | { citations: StoredSentence["citations"]; from: number[] } {
+  if (sentence.citations.length === 0) return "no_citation";
+  const citations: StoredSentence["citations"] = [];
+  const from: number[] = [];
+  const cited: SentPassage[] = [];
+  for (const [j, c] of sentence.citations.entries()) {
+    const passage = sent.get(c.fragment_id);
+    const located = passage ? locatePassage(passage.text, c.passage) : null;
+    if (!passage || !located || norm(located).length < MIN_PASSAGE_CHARS) return "invalid_citation";
+    if (citations.some((k) => k.fragment_id === c.fragment_id && k.passage === located)) continue;
+    from.push(j);
+    citations.push({ fragment_id: c.fragment_id, passage: located, labels: passage.labels });
+    cited.push(passage);
+  }
+  if (holdsOpinion(sentence.lead)) return "verdict_word";
+  if (unsupportedNumber(sentence.lead, cited)) return "unsupported_number";
+  return { citations, from };
+}
+
 export function keepAnswer(
   proposal: AssistantProposal,
   sent: Map<string, SentPassage>,
@@ -64,34 +90,23 @@ export function keepAnswer(
     pointed.add(pair.sentence_a);
     pointed.add(pair.sentence_b);
   }
-  proposal.sentences.forEach((sentence, i) => {
-    const remove = (reason: StoredRemoval["reason"]) =>
+  for (const [i, sentence] of proposal.sentences.entries()) {
+    const reason = sentenceFault(sentence, sent);
+    if (typeof reason === "string") {
       removed.push({ reason, pointed: pointed.has(i) });
-    if (sentence.citations.length === 0) return remove("no_citation");
-    const citations: StoredSentence["citations"] = [];
-    const cited: SentPassage[] = [];
-    for (const [j, c] of sentence.citations.entries()) {
-      const passage = sent.get(c.fragment_id);
-      const located = passage ? locatePassage(passage.text, c.passage) : null;
-      if (!passage || !located || norm(located).length < MIN_PASSAGE_CHARS)
-        return remove("invalid_citation");
-      if (citations.some((k) => k.fragment_id === c.fragment_id && k.passage === located)) continue;
-      citationIndex.set(`${sentences.length}:${citations.length}`, j);
-      citations.push({ fragment_id: c.fragment_id, passage: located, labels: passage.labels });
-      cited.push(passage);
+      continue;
     }
-    if (holdsOpinion(sentence.lead)) return remove("verdict_word");
-    if (unsupportedNumber(sentence.lead, cited)) return remove("unsupported_number");
+    for (const [k, j] of reason.from.entries()) citationIndex.set(`${sentences.length}:${k}`, j);
     keptIndex.set(i, sentences.length);
     sentences.push({
       lead: sentence.lead.trim(),
       text: composeText(
         sentence.lead,
-        citations.map((c) => c.passage),
+        reason.citations.map((c) => c.passage),
       ),
-      citations,
+      citations: reason.citations,
     });
-  });
+  }
 
   // Candidate pairs: those the model pointed at, then every two citations of one kept sentence.
   const modelPairs = new Set<string>();
