@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "../supabase.server";
-import { readChecklist, readEntryChecklist } from "./checklist.server";
+import { readChecklist } from "./checklist.server";
 import { readRecurring } from "./recurring.server";
 
 type Refusal = "forbidden" | "refused" | "invalid" | "wrongStep";
@@ -125,13 +125,6 @@ export const setChecklistItemActiveFn = createServerFn({ method: "POST" })
       p_active: data.active,
     });
     return outcome(error);
-  });
-
-export const getEntryChecklist = createServerFn({ method: "GET" })
-  .validator(z.object({ entryId: z.uuid() }))
-  .handler(async ({ data }) => {
-    const { supabase } = await requireUser();
-    return readEntryChecklist(supabase, data.entryId);
   });
 
 export const markChecklistItemFn = createServerFn({ method: "POST" })

@@ -598,9 +598,9 @@ export const fr: Messages = {
     themes: {
       heading: "Thèmes confirmés",
       none: "Aucun thème confirmé pour l'instant.",
-      counts: "{remarks} remarques, {deliverables} livrables, {projects} projets",
-      perTrade: "Par corps d'état",
-      perManager: "Par maître d'œuvre",
+      counts: "{deliverables} livrables, {projects} projets ({occurrences} occurrences)",
+      perTrade: "Livrables par corps d'état",
+      perManager: "Livrables par maître d'œuvre",
       noTrade: "Sans lot",
       noManager: "Maître d'œuvre non renseigné",
       rename: "Renommer",

@@ -66,7 +66,7 @@ function RecurringPage() {
         <>
           <p className="text-xs text-muted-foreground">
             {t(`recurring.vectors.${data.vectors}`)}
-            {data.truncated && ` ${t("recurring.truncated", { count: 3000 })}`}
+            {data.truncated && ` ${t("recurring.truncated", { count: data.maxRemarks })}`}
           </p>
           <Themes data={data} />
           <Proposals data={data} />
@@ -110,7 +110,7 @@ function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
         <h3 className="font-medium">{theme.name}</h3>
         <span className="text-xs text-muted-foreground">
           {t("recurring.themes.counts", {
-            remarks: theme.remarks,
+            occurrences: theme.occurrences,
             deliverables: theme.deliverables,
             projects: theme.projects,
           })}
@@ -126,9 +126,9 @@ function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
           <p className="font-medium">{t("recurring.themes.perTrade")}</p>
           <ul>
             {theme.perTrade.map((p) => (
-              <li key={p.trade}>
-                {p.trade ? t(`trades.${p.trade}` as never) : t("recurring.themes.noTrade")}:{" "}
-                {p.count}
+              <li key={p.key ?? "none"}>
+                {p.key ? t(`trades.${p.key}` as never) : t("recurring.themes.noTrade")}:{" "}
+                {p.deliverables}
               </li>
             ))}
           </ul>
@@ -137,8 +137,8 @@ function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
           <p className="font-medium">{t("recurring.themes.perManager")}</p>
           <ul data-testid="per-manager">
             {theme.perManager.map((p) => (
-              <li key={p.label}>
-                {p.label || t("recurring.themes.noManager")}: {p.count}
+              <li key={p.key ?? "none"}>
+                {p.key ?? t("recurring.themes.noManager")}: {p.deliverables}
               </li>
             ))}
           </ul>

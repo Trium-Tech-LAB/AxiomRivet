@@ -592,9 +592,9 @@ export const en = {
     themes: {
       heading: "Confirmed themes",
       none: "No confirmed theme yet.",
-      counts: "{remarks} remarks, {deliverables} deliverables, {projects} projects",
-      perTrade: "Per trade",
-      perManager: "Per project manager",
+      counts: "{deliverables} deliverables, {projects} projects ({occurrences} occurrences)",
+      perTrade: "Deliverables per trade",
+      perManager: "Deliverables per project manager",
       noTrade: "No work package",
       noManager: "Project manager not set",
       rename: "Rename",

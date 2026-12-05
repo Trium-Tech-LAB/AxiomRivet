@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { searchMode } from "../search/config";
 import { localEmbedder } from "../search/embedder.server";
+import { all, allIn } from "../tags/tags.server";
 import {
   type GroupProposal,
   proposeAdditions,
@@ -23,8 +24,6 @@ export const MAX_REMARKS = 3000;
 export const MIN_VECTOR_SIMILARITY = 0.88;
 
 export type VectorState = "off" | "used" | "unavailable";
-
-const pageOf = <T>(rows: T[] | null) => rows ?? [];
 
 async function vectorSimilar(units: Unit[]): Promise<Similar | null> {
   const embedder = await localEmbedder();
@@ -53,37 +52,83 @@ async function vectorSimilar(units: Unit[]): Promise<Similar | null> {
  * project managers, and the checklist.
  */
 export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = process.env) {
-  const [comments, returns, links, current, names, counts, projects, labels, packages] =
-    await Promise.all([
-      supabase
-        .from("comment")
-        .select("id, project_id, document_id, original_text, created_at, work_package_id")
-        .order("created_at", { ascending: false })
-        .order("id")
-        .limit(MAX_REMARKS + 1),
-      supabase.from("review_return").select("document_id, submission(document_code)"),
-      supabase
-        .from("thread_link")
-        .select("from_comment_id, to_comment_id, decision, seq")
-        .order("seq"),
-      supabase.from("remark_theme_current").select("comment_id, theme_id"),
-      supabase.from("remark_theme_name").select("theme_id, name, seq").order("seq"),
-      supabase.rpc("remark_theme_counts"),
-      supabase.from("project").select("id, name").order("name"),
-      supabase.from("project_manager_label").select("project_id, label, seq").order("seq"),
-      supabase.from("work_package").select("id, project_id, code, trade"),
-    ]);
-  for (const r of [comments, returns, links, current, names, counts, projects, labels, packages])
-    if (r.error) throw new Error(r.error.message);
+  // The latest remarks, page by page (the API returns 1,000 rows at most), one more than the cap
+  // to know whether older ones were left out.
+  const rows: {
+    id: string;
+    project_id: string;
+    document_id: string;
+    original_text: string;
+    created_at: string;
+  }[] = [];
+  for (let from = 0; from <= MAX_REMARKS; from += 1000) {
+    const page = await supabase
+      .from("comment")
+      .select("id, project_id, document_id, original_text, created_at")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, Math.min(from + 999, MAX_REMARKS));
+    if (page.error) throw new Error(page.error.message);
+    rows.push(...page.data);
+    if (page.data.length < 1000) break;
+  }
+  const truncated = rows.length > MAX_REMARKS;
+  rows.splice(MAX_REMARKS);
+  const ids = rows.map((r) => r.id);
+  const documentIds = [...new Set(rows.map((r) => r.document_id))];
 
-  const truncated = pageOf(comments.data).length > MAX_REMARKS;
-  const rows = pageOf(comments.data).slice(0, MAX_REMARKS);
-  const codeOf = new Map(
-    pageOf(returns.data).map((r) => [r.document_id, r.submission?.document_code ?? null]),
-  );
+  const [returns, links, assignments, names, counts, breakdown, samples, projects, labels] =
+    await Promise.all([
+      allIn(documentIds, (chunk, from, to) =>
+        supabase
+          .from("review_return")
+          .select("document_id, submission(document_code)")
+          .in("document_id", chunk)
+          .order("id")
+          .range(from, to),
+      ),
+      all((from, to) =>
+        supabase
+          .from("thread_link")
+          .select("from_comment_id, to_comment_id, decision, seq")
+          .order("seq")
+          .range(from, to),
+      ),
+      // Every act on the remarks read: the latest is the theme, a null one a removal.
+      allIn(ids, (chunk, from, to) =>
+        supabase
+          .from("remark_theme_assignment")
+          .select("comment_id, theme_id, seq")
+          .in("comment_id", chunk)
+          .order("seq")
+          .range(from, to),
+      ),
+      all((from, to) =>
+        supabase
+          .from("remark_theme_latest_name")
+          .select("theme_id, name")
+          .order("theme_id")
+          .range(from, to),
+      ),
+      all((from, to) => supabase.rpc("remark_theme_counts").order("theme_id").range(from, to)),
+      all((from, to) =>
+        supabase.rpc("remark_theme_breakdown").order("theme_id").order("axis").range(from, to),
+      ),
+      all((from, to) => supabase.rpc("remark_theme_samples").order("theme_id").range(from, to)),
+      all((from, to) => supabase.from("project").select("id, name").order("name").range(from, to)),
+      all((from, to) =>
+        supabase
+          .from("project_manager_current")
+          .select("project_id, label")
+          .order("project_id")
+          .range(from, to),
+      ),
+    ]);
+
+  const codeOf = new Map(returns.map((r) => [r.document_id, r.submission?.document_code ?? null]));
   // Latest decision per pair.
   const decided = new Map<string, { fromId: string; toId: string; decision: string }>();
-  for (const l of pageOf(links.data))
+  for (const l of links)
     decided.set(`${l.from_comment_id}>${l.to_comment_id}`, {
       fromId: l.from_comment_id,
       toId: l.to_comment_id,
@@ -99,13 +144,33 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
     })),
     [...decided.values()].filter((l) => l.decision === "confirmed"),
   );
-  const themeOf = new Map(pageOf(current.data).map((a) => [a.comment_id, a.theme_id as string]));
+  const themeOf = new Map<string, string | null>();
+  const removedFrom = new Map<string, string>();
+  for (const a of assignments) {
+    const before = themeOf.get(a.comment_id);
+    if (a.theme_id === null && before) removedFrom.set(a.comment_id, before);
+    themeOf.set(a.comment_id, a.theme_id);
+  }
+  // A thread whose remarks are in a theme: its remarks in none are proposed for that theme (the
+  // most frequent one in the thread); a thread in no theme may join or form a group. A remark a
+  // person took out of a theme is not proposed for it again.
   const themedUnits: { themeId: string; unit: Unit }[] = [];
   const free: Unit[] = [];
+  const additions: ThemeMatch[] = [];
   for (const u of units) {
-    const theme = u.commentIds.map((id) => themeOf.get(id)).find(Boolean);
-    if (theme) themedUnits.push({ themeId: theme, unit: u });
-    else free.push(u);
+    const tally = new Map<string, number>();
+    for (const id of u.commentIds) {
+      const theme = themeOf.get(id);
+      if (theme) tally.set(theme, (tally.get(theme) ?? 0) + 1);
+    }
+    const theme = [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+    if (!theme) {
+      free.push(u);
+      continue;
+    }
+    themedUnits.push({ themeId: theme, unit: u });
+    const loose = u.commentIds.filter((id) => !themeOf.get(id) && removedFrom.get(id) !== theme);
+    if (loose.length > 0) additions.push({ themeId: theme, unit: { ...u, commentIds: loose } });
   }
 
   let vectors: VectorState = "off";
@@ -122,52 +187,39 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
       vectors = "unavailable";
     }
   }
-  const additions: ThemeMatch[] = proposeAdditions(free, themedUnits, similar);
+  for (const match of proposeAdditions(free, themedUnits, similar)) {
+    const loose = match.unit.commentIds.filter((id) => removedFrom.get(id) !== match.themeId);
+    if (loose.length > 0) additions.push({ ...match, unit: { ...match.unit, commentIds: loose } });
+  }
   const added = new Set(additions.map((a) => a.unit.id));
   const groups: GroupProposal[] = proposeGroups(
     free.filter((u) => !added.has(u.id)),
     similar,
   );
 
-  const nameOf = new Map<string, string>();
-  for (const n of pageOf(names.data)) nameOf.set(n.theme_id, n.name);
-  const labelOf = new Map<string, string>();
-  for (const l of pageOf(labels.data)) labelOf.set(l.project_id, l.label);
-  const projectName = new Map(pageOf(projects.data).map((p) => [p.id, p.name]));
-  const packageOf = new Map(pageOf(packages.data).map((w) => [w.id, w]));
-  const commentOf = new Map(rows.map((c) => [c.id, c]));
-
-  // Per confirmed theme, how often it comes back per trade and per project manager.
-  const themes = pageOf(counts.data)
+  const nameOf = new Map(names.map((n) => [n.theme_id, n.name]));
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  const labelOf = new Map(labels.map((l) => [l.project_id, l.label]));
+  const themes = counts
     .map((c) => {
-      const members = pageOf(current.data).filter((a) => a.theme_id === c.theme_id);
-      const perTrade = new Map<string, number>();
-      const perManager = new Map<string, number>();
-      for (const m of members) {
-        const comment = commentOf.get(m.comment_id);
-        if (!comment) continue;
-        const trade =
-          (comment.work_package_id && packageOf.get(comment.work_package_id)?.trade) || "";
-        perTrade.set(trade, (perTrade.get(trade) ?? 0) + 1);
-        const manager = labelOf.get(comment.project_id) ?? "";
-        perManager.set(manager, (perManager.get(manager) ?? 0) + 1);
-      }
+      const mine = breakdown.filter((b) => b.theme_id === c.theme_id);
+      const axis = (name: string) =>
+        mine
+          .filter((b) => b.axis === name)
+          .map((b) => ({ key: b.key, deliverables: Number(b.deliverables) }))
+          .sort((a, b) => b.deliverables - a.deliverables);
       return {
         id: c.theme_id,
         name: nameOf.get(c.theme_id) ?? "",
-        remarks: Number(c.remarks),
+        occurrences: Number(c.occurrences),
         deliverables: Number(c.deliverables),
         projects: Number(c.projects),
-        perTrade: [...perTrade].map(([trade, count]) => ({ trade, count })),
-        perManager: [...perManager].map(([label, count]) => ({ label, count })),
-        sample: members
-          .map((m) => commentOf.get(m.comment_id)?.original_text)
-          .filter((t): t is string => Boolean(t))
-          .slice(0, 3),
+        perTrade: axis("trade"),
+        perManager: axis("manager"),
+        sample: samples.filter((x) => x.theme_id === c.theme_id).map((x) => x.original_text),
       };
     })
-    .filter((t) => t.remarks > 0)
-    .sort((a, b) => b.deliverables - a.deliverables || b.remarks - a.remarks);
+    .sort((a, b) => b.deliverables - a.deliverables || b.occurrences - a.occurrences);
 
   const unitView = (u: Unit) => ({
     id: u.id,
@@ -178,6 +230,7 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
   });
   return {
     truncated,
+    maxRemarks: MAX_REMARKS,
     vectors,
     themes,
     proposals: groups.map((g) => ({
@@ -190,7 +243,7 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
       themeName: nameOf.get(a.themeId) ?? "",
       unit: unitView(a.unit),
     })),
-    projectManagers: pageOf(projects.data).map((p) => ({
+    projectManagers: projects.map((p) => ({
       projectId: p.id,
       project: p.name,
       label: labelOf.get(p.id) ?? null,

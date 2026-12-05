@@ -434,6 +434,7 @@ describe("the catalog (design test 2)", () => {
         "rename_remark_theme",
         "set_checklist_item_active",
         "set_project_manager",
+        "theme_has_remarks",
         "unassign_remark_theme",
       ],
       // Membership, ownership or the readable subject row.

@@ -72,7 +72,7 @@ for (const [locale, c] of [
     await proposal.getByRole("button", { name: c.recurring.proposals.confirm }).click();
     const theme = page.getByTestId("theme").filter({ hasText: themeName });
     await expect(theme).toContainText(
-      t("recurring.themes.counts", { remarks: 2, deliverables: 2, projects: 2 }),
+      t("recurring.themes.counts", { occurrences: 2, deliverables: 2, projects: 2 }),
     );
     await expect(page.getByTestId("proposal").filter({ hasText: PLANTED.first })).toHaveCount(0);
 
@@ -97,6 +97,9 @@ for (const [locale, c] of [
     await expect(line.getByTestId("checklist-mark")).toHaveText(c.entryChecklist.marks.cleared);
     await line.getByRole("button", { name: c.entryChecklist.marks.handled, exact: true }).click();
     await expect(line.getByTestId("checklist-mark")).toHaveText(c.entryChecklist.marks.handled);
+    await expect(line.getByTestId("checklist-marked-by")).toHaveText(
+      t("entryChecklist.markedBy", { mark: c.entryChecklist.marks.handled, who: p.checker.email }),
+    );
     const marks = await p.checker.db.from("checklist_tick").select("mark, decided_by");
     expect(marks.data).toContainEqual({ mark: "handled", decided_by: p.checker.userId });
   });

@@ -141,7 +141,7 @@ export async function readEntry(supabase: Client, entryId: string) {
     (impacts?.data ?? []).map((i) => [`${i.comment_id}>${i.link_id}`, i.kept]),
   );
   // R37b: the checklist before sending, marked at verification for the current drafting round.
-  const checklist = await readEntryChecklist(supabase, entryId);
+  const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
   return {
     row: toRow(state.data),
     events: events.data ?? [],

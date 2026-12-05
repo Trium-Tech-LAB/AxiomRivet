@@ -33,15 +33,19 @@ export async function readChecklist(supabase: Client) {
 }
 
 /** The items that apply to an entry, each with its latest mark in the current drafting round. */
-export async function readEntryChecklist(supabase: Client, entryId: string) {
-  const rows = await supabase.rpc("entry_checklist", { p_entry_id: entryId });
+export async function readEntryChecklist(supabase: Client, entryId: string, projectId: string) {
+  const [rows, members] = await Promise.all([
+    supabase.rpc("entry_checklist", { p_entry_id: entryId }),
+    supabase.rpc("project_members", { p_project_id: projectId }),
+  ]);
   if (rows.error) throw new Error(rows.error.message);
+  const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
   return (rows.data ?? []).map((r) => ({
     itemId: r.item_id,
     text: r.text,
     mark: r.mark,
     note: r.note,
-    markedBy: r.marked_by,
+    markedBy: r.marked_by ? (emailOf.get(r.marked_by) ?? null) : null,
     markedAt: r.marked_at,
   }));
 }

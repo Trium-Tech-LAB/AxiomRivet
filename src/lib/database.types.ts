@@ -44,6 +44,12 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "assessment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
       foreignKeyName: "assessment_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -178,6 +184,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "change_order_remark_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "change_order_remark_document_id_project_id_fkey"
@@ -510,6 +522,12 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "comment_parent_id_project_id_fkey"
+      columns: ["parent_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
       foreignKeyName: "comment_work_package_id_project_id_fkey"
       columns: ["work_package_id","project_id"]
 isOneToOne: false
@@ -540,6 +558,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "comment_ocr_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "comment_ocr_project_id_fkey"
@@ -1076,6 +1100,12 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "equipment_flag_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
       foreignKeyName: "equipment_flag_equipment_id_project_id_fkey"
       columns: ["equipment_id","project_id"]
 isOneToOne: false
@@ -1296,6 +1326,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "fragment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "fragment_document_id_project_id_phase_fkey"
@@ -2350,6 +2386,12 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "refusal_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
       foreignKeyName: "refusal_entry_id_project_id_fkey"
       columns: ["entry_id","project_id"]
 isOneToOne: false
@@ -2579,6 +2621,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_assignment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
     }
                   ]
                 },"remark_due": {
@@ -2604,6 +2652,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_due_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     }
                   ]
@@ -2650,6 +2704,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_impact_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "remark_impact_entry_id_project_id_fkey"
@@ -2713,6 +2773,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_novelty_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
     }
                   ]
                 },"remark_sort": {
@@ -2739,6 +2805,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_sort_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
     }
                   ]
                 },"remark_status": {
@@ -2764,6 +2836,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_status_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "remark_status_source_document_id_project_id_fkey"
@@ -2810,6 +2888,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_theme_assignment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "remark_theme_assignment_theme_id_fkey"
@@ -2888,6 +2972,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "reply_link_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "reply_link_project_id_fkey"
@@ -3318,6 +3408,12 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "rework_package_remark_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
       foreignKeyName: "rework_package_remark_package_id_entry_id_fkey"
       columns: ["package_id","entry_id"]
 isOneToOne: false
@@ -3634,6 +3730,12 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "thread_link_from_comment_id_project_id_fkey"
+      columns: ["from_comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
       foreignKeyName: "thread_link_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -3650,6 +3752,12 @@ isOneToOne: false
       columns: ["to_comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "thread_link_to_comment_id_project_id_fkey"
+      columns: ["to_comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     }
                   ]
@@ -3761,6 +3869,12 @@ isOneToOne: false
       columns: ["comment_id","project_id"]
 isOneToOne: false
       referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "assessment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
       referencedColumns: ["comment_id","project_id"]
     },{
       foreignKeyName: "assessment_project_id_fkey"
@@ -4012,6 +4126,20 @@ isOneToOne: false
       referencedColumns: ["rule","version"]
     }
                   ]
+                },"project_manager_current": {
+                  Row: {
+                    "label": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "project_manager_label_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"register_entry_state": {
                   Row: {
                     "code": string,"created_at": string,"deposited_on": string | null,"derived_reason": string | null,"derived_status": Database["public"]['Enums']["register_status"] | null,"entry_id": string,"holder": string | null,"index_label": string | null,"kind": Database["public"]['Enums']["register_kind"],"last_event": Database["public"]['Enums']["index_event_kind"] | null,"latest_code": string | null,"latest_revision": string | null,"next_index": boolean | null,"open_rework": number | null,"pin_reason": string | null,"pinned_by": string | null,"pinned_position": number | null,"planned_on": string | null,"planned_source": string | null,"project_id": string,"recorded_by": string | null,"recorded_reason": string | null,"recorded_status": Database["public"]['Enums']["register_status"] | null,"return_document_id": string | null,"step": string | null,"title": string,"to_sort": number | null,"work_package_id": string | null
@@ -4065,6 +4193,40 @@ isOneToOne: false
       referencedRelation: "remark_sort_state"
       referencedColumns: ["comment_id","project_id"]
     },{
+      foreignKeyName: "remark_theme_assignment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "remark_theme_assignment_theme_id_fkey"
+      columns: ["theme_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"remark_theme_latest_name": {
+                  Row: {
+                    "name": string,"theme_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "remark_theme_name_theme_id_fkey"
+      columns: ["theme_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"remark_theme_member": {
+                  Row: {
+                    "comment_id": string,"created_at": string,"deliverable": string | null,"original_text": string,"project_id": string,"project_manager": string | null,"theme_id": string | null,"trade": Database["public"]['Enums']["trade"] | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
       foreignKeyName: "remark_theme_assignment_theme_id_fkey"
       columns: ["theme_id"]
 isOneToOne: false
@@ -4815,9 +4977,19 @@ isOneToOne: false
               "assignee_id": string,"comment_id": string,"due_from": string,"due_on": string,"due_source": string,"mapped_due_text": string,"mapped_work_package": string,"status": string,"status_at": string,"status_by": string,"status_document_id": string,"status_note": string,"status_review_code": string,"status_source": string,"work_package_id": string
             }[]
                            },
+"remark_theme_breakdown":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "axis": string,"deliverables": number,"key": string,"theme_id": string
+            }[]
+                           },
 "remark_theme_counts":
 { Args: Record<PropertyKey, never>; Returns: {
-              "deliverables": number,"projects": number,"remarks": number,"theme_id": string
+              "deliverables": number,"occurrences": number,"projects": number,"theme_id": string
+            }[]
+                           },
+"remark_theme_samples":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "original_text": string,"theme_id": string
             }[]
                            },
 "remarked_entry":
@@ -5061,6 +5233,9 @@ isOneToOne: false
                            },
 "text_names_tag":
 { Args: { "p_tag": string,"p_text": string }; Returns: boolean
+                           },
+"theme_has_remarks":
+{ Args: { "p_theme_id": string }; Returns: boolean
                            },
 "triage_feedback":
 { Args: { "p_comment_reviewed"?: boolean,"p_decision": Database["public"]['Enums']["triage_decision"],"p_feedback_id": string,"p_regression_test"?: string }; Returns: string

@@ -148,6 +148,30 @@ revoke all on sequence public.project_manager_label_seq_seq, public.remark_theme
 
 -- 5. Who reads what ---------------------------------------------------------------------------
 
+/** The current theme of each remark the caller reads (RLS applies), when it has one. */
+create view public.remark_theme_current with (security_invoker = true) as
+  select a.comment_id, a.project_id, a.theme_id, a.decided_by, a.decided_at
+  from (
+    select distinct on (x.comment_id) x.comment_id, x.project_id, x.theme_id, x.decided_by,
+      x.decided_at
+    from public.remark_theme_assignment x order by x.comment_id, x.seq desc
+  ) a
+  where a.theme_id is not null;
+grant select on public.remark_theme_current to authenticated;
+
+/** Whether a theme holds a remark now, whoever may read it. */
+create function public.theme_has_remarks(p_theme_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from (
+      select distinct on (x.comment_id) x.theme_id from public.remark_theme_assignment x
+      order by x.comment_id, x.seq desc
+    ) a where a.theme_id = p_theme_id);
+$$;
+revoke execute on function public.theme_has_remarks from public, anon;
+grant execute on function public.theme_has_remarks to authenticated;
+
+
 create policy project_manager_label_select on public.project_manager_label for select
   to authenticated using (project_id in (select public.full_projects())
     or project_id in (select public.limited_projects()));
@@ -158,11 +182,12 @@ create policy remark_theme_assignment_select on public.remark_theme_assignment f
       or project_id in (select public.limited_projects()))
     and exists (select 1 from public.comment c where c.id = comment_id));
 
--- A theme and its names, by an internal account that reads one of its remarks or created it.
+-- A theme and its names, by an internal account that reads one of its current remarks; its
+-- creator only while it holds none (a theme emptied by a split), never once others use it.
 create policy remark_theme_select on public.remark_theme for select to authenticated
   using (not (select public.is_external_account())
-    and (decided_by = (select auth.uid())
-      or id in (select a.theme_id from public.remark_theme_assignment a)));
+    and (id in (select c.theme_id from public.remark_theme_current c)
+      or (decided_by = (select auth.uid()) and not public.theme_has_remarks(id))));
 create policy remark_theme_name_select on public.remark_theme_name for select to authenticated
   using (theme_id in (select t.id from public.remark_theme t));
 
@@ -177,16 +202,6 @@ create policy checklist_tick_select on public.checklist_tick for select to authe
       or project_id in (select public.limited_projects()))
     and exists (select 1 from public.register_entry e where e.id = entry_id));
 
-/** The current theme of each remark the caller reads (RLS applies), when it has one. */
-create view public.remark_theme_current with (security_invoker = true) as
-  select a.comment_id, a.project_id, a.theme_id, a.decided_by, a.decided_at
-  from (
-    select distinct on (x.comment_id) x.comment_id, x.project_id, x.theme_id, x.decided_by,
-      x.decided_at
-    from public.remark_theme_assignment x order by x.comment_id, x.seq desc
-  ) a
-  where a.theme_id is not null;
-grant select on public.remark_theme_current to authenticated;
 
 -- 6. Acts -----------------------------------------------------------------------------------
 
@@ -205,12 +220,14 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.follows_remark from public, anon, authenticated;
 
-/** Whether the caller follows one of the theme's current remarks, or created the theme. */
+/** Whether the caller follows one of the theme's current remarks, or created the theme while it
+ * holds none. */
 create function public.follows_theme(p_theme_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
       select 1 from public.remark_theme t
-      where t.id = p_theme_id and t.decided_by = auth.uid())
+      where t.id = p_theme_id and t.decided_by = auth.uid()
+        and not public.theme_has_remarks(p_theme_id))
     or exists (
       select 1 from (
         select distinct on (x.comment_id) x.comment_id, x.theme_id
@@ -223,7 +240,7 @@ revoke execute on function public.follows_theme from public, anon, authenticated
 /**
  * A person puts remarks in a theme: a new one (p_theme_id null, named p_name) or one they follow.
  * Splitting a theme is putting some of its remarks in a new one. Each remark must be followed by
- * the caller; the remarks are taken in id order, so two calls never wait on each other in a loop.
+ * the caller.
  */
 create function public.assign_remark_theme(
   p_theme_id uuid, p_name text, p_comment_ids uuid[]
@@ -249,7 +266,12 @@ begin
   elsif not public.follows_theme(v_theme) then
     raise exception 'theme % not found', v_theme using errcode = 'insufficient_privilege';
   end if;
-  -- Every remark followed before anything is written.
+  -- The projects first, in their order, so that two calls over the same projects never wait on
+  -- each other in a loop; then every remark followed before anything is written.
+  perform public.lock_project_access(c.project_id) from (
+    select distinct c.project_id from public.comment c where c.id = any (p_comment_ids)
+    order by c.project_id
+  ) c;
   for v_comment in select distinct u from unnest(p_comment_ids) u order by u loop
     perform public.require_remark_follower(v_comment);
   end loop;
@@ -283,6 +305,10 @@ begin
   if coalesce(cardinality(p_comment_ids), 0) = 0 or cardinality(p_comment_ids) > 500 then
     raise exception 'one to 500 remarks' using errcode = 'invalid_parameter_value';
   end if;
+  perform public.lock_project_access(c.project_id) from (
+    select distinct c.project_id from public.comment c where c.id = any (p_comment_ids)
+    order by c.project_id
+  ) c;
   for v_comment in select distinct u from unnest(p_comment_ids) u order by u loop
     v_project := public.require_remark_follower(v_comment);
     select x.theme_id into v_current from public.remark_theme_assignment x
@@ -457,29 +483,72 @@ language sql stable security invoker set search_path = '' as $$
   ) t on true;
 $$;
 
-/**
- * Confirmed themes counted on the remarks the caller reads: remarks, deliverables (project and
- * document code) and projects. A theme no person confirmed does not exist, so nothing else is
- * counted.
- */
-create function public.remark_theme_counts()
-returns table (theme_id uuid, remarks bigint, deliverables bigint, projects bigint)
-language sql stable security invoker set search_path = '' as $$
-  select a.theme_id, count(*),
-    count(distinct (c.project_id, coalesce(s.document_code, c.document_id::text))),
-    count(distinct c.project_id)
+/** The latest name of each theme the caller reads, and the latest project manager of each
+ * project it reads. */
+create view public.remark_theme_latest_name with (security_invoker = true) as
+  select distinct on (n.theme_id) n.theme_id, n.name from public.remark_theme_name n
+  order by n.theme_id, n.seq desc;
+grant select on public.remark_theme_latest_name to authenticated;
+create view public.project_manager_current with (security_invoker = true) as
+  select distinct on (l.project_id) l.project_id, l.label from public.project_manager_label l
+  order by l.project_id, l.seq desc;
+grant select on public.project_manager_current to authenticated;
+
+/** A deliverable: the project and the document code of the return, or the returned document when
+ * it belongs to no chain. The occurrences of one remark on the indices of a deliverable are one. */
+create view public.remark_theme_member with (security_invoker = true) as
+  select a.theme_id, c.id as comment_id, c.project_id, c.original_text, c.created_at,
+    c.project_id::text || '|' || coalesce(s.document_code, c.document_id::text) as deliverable,
+    w.trade, m.label as project_manager
   from public.remark_theme_current a
   join public.comment c on c.id = a.comment_id
   left join public.review_return r on r.document_id = c.document_id
   left join public.submission s on s.id = r.submission_id
-  group by a.theme_id;
+  left join public.work_package w on w.id = c.work_package_id
+  left join public.project_manager_current m on m.project_id = c.project_id;
+grant select on public.remark_theme_member to authenticated;
+
+/**
+ * Confirmed themes counted on the remarks the caller reads: deliverables, projects, and the
+ * occurrences (remarks) beside them. A theme no person confirmed does not exist, so nothing else
+ * is counted.
+ */
+create function public.remark_theme_counts()
+returns table (theme_id uuid, occurrences bigint, deliverables bigint, projects bigint)
+language sql stable security invoker set search_path = '' as $$
+  select m.theme_id, count(*), count(distinct m.deliverable), count(distinct m.project_id)
+  from public.remark_theme_member m group by m.theme_id;
+$$;
+
+/** Per confirmed theme, the deliverables per trade and per project manager (null: not set). */
+create function public.remark_theme_breakdown()
+returns table (theme_id uuid, axis text, key text, deliverables bigint)
+language sql stable security invoker set search_path = '' as $$
+  select m.theme_id, 'trade', m.trade::text, count(distinct m.deliverable)
+  from public.remark_theme_member m group by m.theme_id, m.trade
+  union all
+  select m.theme_id, 'manager', m.project_manager, count(distinct m.deliverable)
+  from public.remark_theme_member m group by m.theme_id, m.project_manager;
+$$;
+
+/** The three latest remarks of each confirmed theme the caller reads. */
+create function public.remark_theme_samples()
+returns table (theme_id uuid, original_text text)
+language sql stable security invoker set search_path = '' as $$
+  select x.theme_id, x.original_text from (
+    select m.theme_id, m.original_text,
+      row_number() over (partition by m.theme_id order by m.created_at desc, m.comment_id) as n
+    from public.remark_theme_member m
+  ) x where x.n <= 3;
 $$;
 
 revoke execute on function public.assign_remark_theme, public.unassign_remark_theme,
   public.rename_remark_theme, public.set_project_manager, public.create_checklist_item,
   public.set_checklist_item_active, public.entry_checklist_items, public.mark_checklist_item,
-  public.entry_checklist, public.remark_theme_counts from public, anon;
+  public.entry_checklist, public.remark_theme_counts, public.remark_theme_breakdown,
+  public.remark_theme_samples from public, anon;
 grant execute on function public.assign_remark_theme, public.unassign_remark_theme,
   public.rename_remark_theme, public.set_project_manager, public.create_checklist_item,
   public.set_checklist_item_active, public.entry_checklist_items, public.mark_checklist_item,
-  public.entry_checklist, public.remark_theme_counts to authenticated;
+  public.entry_checklist, public.remark_theme_counts, public.remark_theme_breakdown,
+  public.remark_theme_samples to authenticated;

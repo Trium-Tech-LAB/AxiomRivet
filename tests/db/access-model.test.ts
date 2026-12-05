@@ -135,6 +135,7 @@ function do1Expected(): Record<string, string[]> {
     "piece_revision",
     "precedence_order",
     "precedence_rank",
+    "project_manager_current",
     "project_manager_label",
     // R18: precedence between reference texts and the contract, read by full internal accounts only.
     "precedence_decision",
@@ -166,6 +167,8 @@ function do1Expected(): Record<string, string[]> {
     "remark_theme",
     "remark_theme_assignment",
     "remark_theme_current",
+    "remark_theme_latest_name",
+    "remark_theme_member",
     "remark_theme_name",
     "reply",
     "reply_link",

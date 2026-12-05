@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readRecurring } from "@/lib/recurring/recurring.server";
 import { type Db, serviceClient } from "./helpers";
 import { recurringProjects } from "./recurring-setup";
-import { event, must } from "./register-setup";
+import { deposit, event, importReturn, must, newEntry } from "./register-setup";
 
 // R37b (docs/ROADMAP.md): recurring remarks and the checklist before sending. Fabricated remarks
 // of two projects.
@@ -63,7 +63,7 @@ describe("recurring remarks (R37b)", () => {
 
     theme = await must(assign(p.owner.db));
     expect(await counts(p.owner.db)).toEqual([
-      { theme_id: theme, remarks: 2, deliverables: 2, projects: 2 },
+      { theme_id: theme, occurrences: 2, deliverables: 2, projects: 2 },
     ]);
     const rows = await must(
       p.owner.db.from("remark_theme_assignment").select("decided_by, theme_id"),
@@ -75,7 +75,7 @@ describe("recurring remarks (R37b)", () => {
     expect(view.proposals.flatMap((g) => g.units.flatMap((u) => u.commentIds))).not.toContain(
       p.remarks.first,
     );
-    expect(view.themes[0]).toMatchObject({ name: "Calorifuge en faux plafond", remarks: 2 });
+    expect(view.themes[0]).toMatchObject({ name: "Calorifuge en faux plafond", occurrences: 2 });
   });
 
   it("shows no remark of a project the user may not read", async () => {
@@ -84,7 +84,7 @@ describe("recurring remarks (R37b)", () => {
     const view = await readRecurring(p.solo.db, env);
     expect(view.proposals).toEqual([]);
     expect(view.themes).toEqual([
-      expect.objectContaining({ id: theme, remarks: 1, deliverables: 1, projects: 1 }),
+      expect.objectContaining({ id: theme, occurrences: 1, deliverables: 1, projects: 1 }),
     ]);
     expect(JSON.stringify(view)).not.toContain(p.remarks.second);
     expect(view.projectManagers.map((m) => m.projectId)).toEqual([p.p1]);
@@ -102,13 +102,36 @@ describe("recurring remarks (R37b)", () => {
         p_comment_ids: [p.remarks.first],
       }),
     );
-    expect((await counts(p.owner.db)).map((c) => [c.theme_id, c.remarks]).sort()).toEqual(
+    expect((await counts(p.owner.db)).map((c) => [c.theme_id, c.occurrences]).sort()).toEqual(
       [
         [own, 1],
         [theme, 1],
       ].sort(),
     );
     // And back.
+    await must(
+      p.owner.db.rpc("assign_remark_theme", {
+        p_theme_id: theme,
+        p_name: null as unknown as string,
+        p_comment_ids: [p.remarks.first],
+      }),
+    );
+    // A theme follows its remarks: emptied, it is read by its creator only, and a split leaves
+    // the other accounts nothing of it.
+    expect(await must(p.owner.db.from("remark_theme").select("id").eq("id", own))).toEqual([]);
+    expect(
+      await must(p.owner.db.from("remark_theme_name").select("name").eq("theme_id", own)),
+    ).toEqual([]);
+    expect(await must(p.solo.db.from("remark_theme").select("id").eq("id", own))).toEqual([
+      { id: own },
+    ]);
+
+    // A remark a person takes out of a theme is not proposed for it again.
+    expect(
+      code(await p.owner.db.rpc("unassign_remark_theme", { p_comment_ids: [p.remarks.first] })),
+    ).toBeUndefined();
+    const after = await readRecurring(p.owner.db, env);
+    expect(after.additions.flatMap((x) => x.unit.commentIds)).not.toContain(p.remarks.first);
     await must(
       p.owner.db.rpc("assign_remark_theme", {
         p_theme_id: theme,
@@ -128,11 +151,42 @@ describe("recurring remarks (R37b)", () => {
       ),
     ).toBeUndefined();
     const view = await readRecurring(p.owner.db, env);
-    expect(view.themes[0]?.perManager.sort((a, b) => a.label.localeCompare(b.label))).toEqual([
-      { label: "", count: 1 },
-      { label: "MOE Alpha", count: 1 },
+    // Deliverables per project manager; the second project names none.
+    expect(
+      view.themes[0]?.perManager.sort((a, b) => (a.key ?? "").localeCompare(b.key ?? "")),
+    ).toEqual([
+      { key: null, deliverables: 1 },
+      { key: "MOE Alpha", deliverables: 1 },
     ]);
   });
+});
+
+describe("past the API's 1,000 rows (R37b)", () => {
+  it("reads a theme whose remarks are older than the latest 1,000", async () => {
+    const entry = await newEntry(p.owner.db, p.p1, "NDC-RC-09");
+    await deposit(p, entry, "A");
+    await importReturn(
+      p.owner.db,
+      p.p1,
+      "NDC-RC-09",
+      "A",
+      null,
+      Array.from(
+        { length: 1001 },
+        (_, i) => `Remarque fabriquée numéro ${i + 1} sur le repère ${i * 7}.`,
+      ),
+    );
+    const view = await readRecurring(p.owner.db, env);
+    expect(view.truncated).toBe(false);
+    const found = view.themes.find((x) => x.id === theme);
+    expect(found).toMatchObject({ occurrences: 2, deliverables: 2, projects: 2 });
+    expect(found?.sample).toHaveLength(2);
+    expect(found?.perManager.reduce((n, m) => n + m.deliverables, 0)).toBe(2);
+    // Its remarks, in a theme, are not proposed again.
+    expect(view.proposals.flatMap((g) => g.units.flatMap((u) => u.commentIds))).not.toContain(
+      p.remarks.first,
+    );
+  }, 120_000);
 });
 
 describe("the checklist before sending (R37b)", () => {

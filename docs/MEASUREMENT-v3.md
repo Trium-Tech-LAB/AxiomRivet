@@ -558,3 +558,47 @@ reviewed-document column respected; a confirmation no longer proposed listed and
 count once linked to an earlier occurrence; ranges, several places and places in other pieces give
 no location, and the compared passage is shown; pages listed without text not compared; a link to
 an earlier return no longer counts as re-raised; a repeated decision with new evidence is recorded.
+
+## R37b — Recurring remarks and the checklist before sending
+
+### What this shows, on fabricated documents
+
+- Two projects of one owner, each with a returned calculation note; the same remark, worded
+  slightly differently, planted on both, and a dissimilar remark on the first. The planted pair is
+  proposed as one group spanning two deliverables and two projects; the dissimilar remark is not
+  (`tests/db/recurring.test.ts`, `tests/e2e/recurring.spec.ts`, en and fr). The indices of one
+  deliverable are never proposed as a recurring remark, and a remark is not chained to an
+  unrelated one through a common neighbour (`tests/unit/recurring-group.test.ts`).
+- Nothing is counted before a person confirms: no theme exists until then; not the service role,
+  not a direct insert, not an account that does not follow both remarks. After confirmation:
+  2 deliverables, 2 projects, 2 occurrences; per project manager once a project's owner names it.
+- An account that reads only the first project sees no remark of the second, no proposal, and the
+  theme counted on its own remark only; an account outside both sees no theme; a theme emptied by
+  a split is read by its creator only; a remark taken out of a theme is not proposed for it again.
+- A theme turned into a checklist item appears at verification on an entry of the project; the
+  checker's mark is recorded with its author and shown; the producer and the service role cannot
+  mark; a return at verification and a new draft start a new round with no mark; a retired item no
+  longer applies. A design office reads no item.
+- Past the API's 1,000 rows: 1,001 more remarks imported, the theme's counts, breakdown and
+  samples are still read in full.
+
+### What this does not show
+
+- Nothing about real remarks: whether a Dice of 0.5 groups what a practitioner would group, how
+  many proposals a person confirms, or whether the checklist prevents remarks. Nothing is measured.
+- The vectors (hybrid search on) are wired but not exercised by the tests, which run on full text.
+- "Per work package" across projects is counted per trade; within one project, a package is one
+  trade.
+
+### Expert reviews, handled
+
+Schema review before building: one assignment per remark instead of in/out pairs; a unit per
+remark thread and two deliverables per group; additions to existing themes; ticks keyed on the
+drafting round with a way to clear them; insert-only project manager label; deployment tables
+refusing every deletion. Adversarial review before merge: every read was capped at 1,000 rows by
+the API (now paged, and the counts, breakdowns and samples computed in the database); a theme was
+read through stale assignments and by its creator forever (now current remarks only, the creator
+while it holds none); counts now by deliverable with occurrences beside; projects locked in their
+order before the remarks (no deadlock across two projects); the author of a mark shown. Left as
+notes: an item created after verification shows as not marked at approval; the proposals carry no
+feedback button (no model writes them).

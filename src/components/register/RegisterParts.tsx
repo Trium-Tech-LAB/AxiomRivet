@@ -1347,6 +1347,14 @@ function EntryChecklist({
             <span className="text-xs text-muted-foreground" data-testid="checklist-mark">
               {t(`entryChecklist.marks.${item.mark ?? "cleared"}`)}
             </span>
+            {item.mark && item.mark !== "cleared" && item.markedBy && (
+              <span className="text-xs text-muted-foreground" data-testid="checklist-marked-by">
+                {t("entryChecklist.markedBy", {
+                  mark: t(`entryChecklist.marks.${item.mark}`),
+                  who: item.markedBy,
+                })}
+              </span>
+            )}
             {canMark &&
               (["handled", "not_applicable", "cleared"] as const)
                 .filter((m) => m !== (item.mark ?? "cleared"))
