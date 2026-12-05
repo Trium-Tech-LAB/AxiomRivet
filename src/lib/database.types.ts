@@ -2967,6 +2967,38 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"smoke_zone": {
+                  Row: {
+                    "author_id": string,"created_at": string,"devices": (string)[],"document_id": string,"fans": (string)[],"fragment_id": string | null,"id": string,"passage": string | null,"project_id": string,"seq": number,"withdrawn": boolean,"zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"devices"?: (string)[],"document_id": string,"fans"?: (string)[],"fragment_id"?: string | null,"id"?: string,"passage"?: string | null,"project_id": string,"seq"?: never,"withdrawn"?: boolean,"zone": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"devices"?: (string)[],"document_id"?: string,"fans"?: (string)[],"fragment_id"?: string | null,"id"?: string,"passage"?: string | null,"project_id"?: string,"seq"?: never,"withdrawn"?: boolean,"zone"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "smoke_zone_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "smoke_zone_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "smoke_zone_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"submission": {
                   Row: {
                     "created_at": string,"document_code": string,"id": string,"project_id": string,"revision": string,"work_package_id": string | null
@@ -4079,6 +4111,9 @@ isOneToOne: false
 "record_sampled_audit_verdict":
 { Args: { "p_item_id": string,"p_verdict": Database["public"]['Enums']["audit_verdict"] }; Returns: string
                            },
+"record_smoke_zone":
+{ Args: { "p_devices": (string)[],"p_document_id": string,"p_fans": (string)[],"p_fragment_id"?: string,"p_passage"?: string,"p_withdrawn"?: boolean,"p_zone": string }; Returns: string
+                           },
 "record_tag_reading":
 { Args: { "p_document_id": string,"p_engine": string,"p_mode": string,"p_occurrences": Json,"p_pages": Json,"p_pattern_id": string }; Returns: string
                            },
@@ -4284,6 +4319,9 @@ isOneToOne: false
                            },
 "shared_with":
 { Args: { "p_document_id": string,"p_party_id": string }; Returns: boolean
+                           },
+"smoke_tags_valid":
+{ Args: { "p_tags": (string)[] }; Returns: boolean
                            },
 "snapshot_digest":
 { Args: { "p_snapshot": Json }; Returns: string

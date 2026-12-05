@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -85,17 +86,7 @@ function FireSafetyBar({ checks }: { checks: Check[] }) {
   const smoke = checks.filter((c) => c.smokeRule);
   const count = (state: string) => smoke.filter((c) => c.result?.state === state).length;
   return (
-    <div
-      data-testid="fire-safety"
-      className="flex flex-col gap-1 rounded-md border border-amber-500/60 bg-amber-50 p-3 text-sm dark:bg-amber-950/30"
-    >
-      <details>
-        <summary className="cursor-pointer font-medium">
-          {t("checks.fireSafetyLine")}{" "}
-          <span className="text-muted-foreground">({t("checks.fireSafetyMore")})</span>
-        </summary>
-        <p className="mt-2 text-muted-foreground">{t("validation.fireSafety")}</p>
-      </details>
+    <FireSafetyStatement>
       {smoke.length > 0 && (
         <p data-testid="fire-safety-counts" className="text-muted-foreground">
           {t("checks.possibleGaps", { count: count("possible_gap") })}
@@ -104,7 +95,7 @@ function FireSafetyBar({ checks }: { checks: Check[] }) {
           <span className="text-xs">({t("checks.notShownHint")})</span>
         </p>
       )}
-    </div>
+    </FireSafetyStatement>
   );
 }
 

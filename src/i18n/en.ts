@@ -1936,6 +1936,79 @@ export const en = {
       invalid: "Refused: check the pattern.",
     },
   },
+  smoke: {
+    open: "Smoke zones",
+    title: "Smoke zones: fans and operated safety devices",
+    intro:
+      "Each smoke zone of a smoke control note, with the fans and operated safety devices the note gives it, as a person entered it from a passage of the note, set against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the zone drawings. Each missing or extra item is listed with its source for a person to resolve; the tool resolves nothing. Only the zones and items entered are looked for, and an extra item is looked for only under a tag prefix the entered items use.",
+    indicative: "Not validated, indicative result",
+    earlierZones:
+      "{count} zones were entered on an earlier index of a note and are not reconciled: enter them again on the current index.",
+    external: "Smoke zones are read by the contractor's own accounts only.",
+    noNote:
+      "No smoke control note: import one as an execution document of a register entry of kind calculation note in a smoke control work package.",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no item is looked for.",
+    drawingsOff:
+      "Zone drawings: off. The tag reading of drawings is not measured on real drawings, so this reconciliation relies on the schedules and the bills only: no item is said missing from the drawings or extra on them. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Zone drawings: switched on, not compared. The tag reading has read no tag on the drawings of a smoke control work package, so no item is said missing from them or extra on them.",
+    drawingsOn: "Switch the zone drawings on for this view",
+    drawingsBack: "Switch the zone drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    zones: {
+      title: "Zones of the notes",
+      none: "No zone entered yet.",
+      fans: "Fans",
+      devices: "Operated safety devices",
+      withdraw: "Withdraw zone {zone}",
+    },
+    form: {
+      title: "Enter a zone",
+      intro:
+        "Enter each zone as the note gives it; entering a zone of the same name again replaces it. Tags are separated by commas.",
+      note: "Note",
+      zone: "Zone",
+      fans: "Fans (tags)",
+      devices: "Operated safety devices (tags)",
+      fragment: "Passage of the note",
+      passage: "Cited text (exact)",
+      save: "Save the zone",
+    },
+    kinds: { fan: "Fan", device: "Operated safety device" },
+    counts: {
+      title: "Counts",
+      items:
+        "{zones} zones, {items} items, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} items looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Zone drawings: {sought} items looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} zone drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      schedulesMissing: "Missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, in no zone",
+      drawingsMissing: "Missing from the zone drawings",
+      drawingsExtra: "On the zone drawings, in no zone",
+      notSought: "Not read by the tag pattern",
+      notRead: "Zone drawings not read",
+      unreadable: "Pages of zone drawings not read",
+      empty: "Nothing listed.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the note, or the document is not a smoke control note.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the note's work packages, enters zones.",
+      invalid:
+        "Refused: each tag is written as a prefix and a number (such as VED-11), once, a zone names at least one item, and no tag is both a fan and a device.",
+    },
+  },
   equipment: {
     open: "Equipment list",
     title: "Equipment list",
@@ -2029,7 +2102,6 @@ export const en = {
     notProves: "What this does not show",
     notProvesText:
       "That the design office's method, assumptions or software are right. Only the rules a plan step names are applied: pressure drops, heat loads, sizing or acoustics beyond them need new rules, each validated by a practitioner. An item no rule covers is reviewed by a person, never by the engine.",
-    fireSafety: "Fire safety items: possible gaps only, never a safety opinion.",
     indicative: "Not validated, indicative result",
     none: "No calculation note yet. Import one as an execution document of a register entry of kind calculation note (project page).",
     producer: "Produced by {name}",
