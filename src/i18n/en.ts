@@ -1611,7 +1611,11 @@ export const en = {
       specifies_equipment_of: "equipment specified by",
       refers_to: "referred to by",
     },
-    origins: { manual: "added by a person", template: "confirmed from the template" },
+    origins: {
+      manual: "added by a person",
+      template: "confirmed from the template",
+      suggestion: "confirmed from a suggestion",
+    },
     added: "{origin}, {date}",
     add: "Add a link",
     target: "Linked document",
@@ -1628,6 +1632,28 @@ export const en = {
     note: "Note",
     caution:
       "A link or a flag says that a document may be affected, never that it must change. Nothing is changed in the linked documents.",
+    suggestions: {
+      title: "Suggested links, to confirm or reject",
+      indicative: "Not validated, indicative result",
+      caution:
+        "A suggestion rests only on the evidence shown and links nothing until a person confirms it. A reference is reliable when the project numbers its documents in a fixed pattern. A value is found only written with the same number and unit: a rounded or converted value is missed. A tag counts only where the tag reader read it on a drawing.",
+      empty: "No suggestion for this document.",
+      sources: { reference: "Reference", value: "Shared value", tag: "Shared equipment tag" },
+      found: "{label}, in {document}",
+      basis: "from {document}: {excerpt}",
+      page: "page {page}",
+      confirm: "Confirm the link",
+      reject: "Reject",
+      tags: {
+        on: "Equipment tags: on, tags read on {withTags} of {drawings} drawings.",
+        switchedOff: "Equipment tags: switched off.",
+        noPattern: "Equipment tags: off, the project has no tag pattern.",
+        notRead: "Equipment tags: off, no drawing has been read for tags.",
+        noTags: "Equipment tags: off, the tag reader read no tag on the {read} drawings it read.",
+        switchOff: "Switch equipment tags off",
+        switchOn: "Switch equipment tags on",
+      },
+    },
     errors: {
       forbidden: "Your role does not allow this.",
       wrongStage: "This document is not at that step.",

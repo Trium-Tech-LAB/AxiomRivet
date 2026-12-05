@@ -98,6 +98,8 @@ function do1Expected(): Record<string, string[]> {
     "intake_file",
     // R17: reference texts and the deployment's licence; this fixture holds none.
     "licence_declaration",
+    // R22a: rejected suggestions, read as R12a's links (link-suggestions.test.ts).
+    "link_suggestion_rejection",
     "model_call",
     "model_settings",
     "model_settings_secret",
