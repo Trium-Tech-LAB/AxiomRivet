@@ -162,6 +162,7 @@ grant select on public.remark_theme_current to authenticated;
 /** Whether a theme holds a remark now, whoever may read it. */
 create function public.theme_has_remarks(p_theme_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
   select exists (
     select 1 from (
       select distinct on (x.comment_id) x.theme_id from public.remark_theme_assignment x
