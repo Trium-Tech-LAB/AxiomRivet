@@ -377,7 +377,7 @@ function FlagBlock({ item, code }: { item: InterfaceItem; code: (id: string) => 
           ? t("interfaces.flag.stale")
           : flag.kind === "gap"
             ? t("interfaces.flag.gap")
-            : t("interfaces.flag.overlap", { codes: flag.assigned.map(code).join(", ") })}
+            : t("interfaces.flag.overlap", { codes: flag.assigned.map(code).sort().join(", ") })}
       </p>
       {flag.kind !== "stale" && flag.stale > 0 && (
         <p className="text-xs">{t("interfaces.flag.staleSome", { count: flag.stale })}</p>
