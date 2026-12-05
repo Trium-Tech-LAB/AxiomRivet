@@ -14,6 +14,7 @@ import {
   ListChecks,
   LogOut,
   type LucideIcon,
+  MessageCircleQuestionMark,
   MessageSquare,
   Search,
   Send,
@@ -104,6 +105,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     return (
       <Group>
         {link("/projects/$projectId/office", "register.open", FileText)}
+        {link("/projects/$projectId/questions", "questions.open", MessageCircleQuestionMark)}
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/search", "search.open", Search)}
@@ -126,6 +128,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {holder("design_office", "nav.withDesignOffice")}
         {holder("project_manager", "nav.withProjectManager")}
         {link("/projects/$projectId/orders", "orders.open", Send)}
+        {link("/projects/$projectId/questions", "questions.open", MessageCircleQuestionMark)}
       </Group>
       <Group label="nav.groups.tools">
         {link("/projects/$projectId/search", "search.open", Search)}

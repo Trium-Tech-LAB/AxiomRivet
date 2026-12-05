@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { QuestionCounts } from "@/components/questions/QuestionCounts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,17 @@ import {
   setScopeFn,
 } from "@/lib/parties/parties";
 import { getProject } from "@/lib/projects";
+import { getQuestionCounts } from "@/lib/questions/questions";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/parties")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, parties] = await Promise.all([getProject({ data }), getParties({ data })]);
-    return { project, parties };
+    const [project, parties, questions] = await Promise.all([
+      getProject({ data }),
+      getParties({ data }),
+      getQuestionCounts({ data }),
+    ]);
+    return { project, parties, questions };
   },
   component: PartiesPage,
 });
@@ -48,7 +54,7 @@ function ErrorAlert({ error }: { error: PartyRefusal | null }) {
 function PartiesPage() {
   const t = useT();
   const router = useRouter();
-  const { project, parties } = Route.useLoaderData();
+  const { project, parties, questions } = Route.useLoaderData();
   const create = useServerFn(createPartyFn);
   const [error, setError] = useState<PartyRefusal | null>(null);
   return (
@@ -58,7 +64,13 @@ function PartiesPage() {
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("parties.intro")}</p>
       </div>
       {parties.parties.map((party) => (
-        <PartyCard key={party.id} projectId={project.id} party={party} loaded={parties} />
+        <PartyCard
+          key={party.id}
+          projectId={project.id}
+          party={party}
+          loaded={parties}
+          questions={questions}
+        />
       ))}
       {parties.canManage && (
         <form
@@ -93,10 +105,12 @@ function PartyCard({
   projectId,
   party,
   loaded,
+  questions,
 }: {
   projectId: string;
   party: Party;
   loaded: Loaded;
+  questions: Awaited<ReturnType<typeof getQuestionCounts>>;
 }) {
   const t = useT();
   const invite = useServerFn(inviteMemberFn);
@@ -112,6 +126,10 @@ function PartyCard({
       </div>
       {party.kind !== "internal" && (
         <p className="text-sm text-muted-foreground">{t("parties.externalReads")}</p>
+      )}
+      {/* R14: until the steering view of R41 shows them. */}
+      {party.kind !== "internal" && questions && (
+        <QuestionCounts projectId={projectId} partyId={party.id} counts={questions[party.id]} />
       )}
       {party.members.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("parties.noMembers")}</p>
