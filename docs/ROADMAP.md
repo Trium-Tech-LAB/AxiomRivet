@@ -819,6 +819,17 @@ accent and theme survive a new session of the same person and
 do not change another person's screens (E2E); no preset is within the palette validator's
 distance of the late-item orange or the smoke control red (test).
 
+### R36 — Precedence, change-order side (68 second half, 67 edition)
+
+Rule (maintainer, 2026-12-04, answers T2 and A3): a contract value stays the stricter one only
+between pieces of the same rank at the same date. A change order accepted and in force at a date
+replaces the value of the piece it amends from its effective date, even when it is less
+demanding: "the more demanding applies" is not applied between a piece and the change order that
+amends it. A regulation, or a standard made mandatory, still applies whatever the contract or its
+change orders say. R18 (contract side as signed) refuses change-order requirements; R36 adds
+them, through the baseline in force at a date of R35, and turns the checks that used the
+replaced value `to_revalidate`.
+
 ### R37a — Remarks across indices (new, maintainer, 2026-12-04)
 
 Two questions the maintainer asks of each return, answered as candidates a person confirms,
