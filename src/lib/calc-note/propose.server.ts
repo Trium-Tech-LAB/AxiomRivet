@@ -14,6 +14,8 @@ import {
   OUTPUT_LIMITS,
   type TokenUsage,
 } from "../llm";
+import { mayReachModel } from "../reference/passages";
+import { readReferenceSettings } from "../reference/settings.server";
 import { canonicalUnit, type NoteLanguage, readNumber } from "./numbers";
 import { buildInventoryPrompt, INVENTORY_PROMPT_VERSION } from "./prompt";
 import { readCalculationNote } from "./read";
@@ -80,10 +82,18 @@ export async function proposeNoteInventory(
 ): Promise<InventoryRun> {
   const document = await supabase
     .from("document")
-    .select("id, project_id, storage_path, language")
+    .select("id, project_id, storage_path, language, type, piece_kind, register_entry(kind)")
     .eq("id", documentId)
     .single();
   if (document.error) throw new Error(document.error.message);
+  // Only a calculation note of the register reaches the model here, never another readable
+  // document such as a standard's text (R17).
+  if (
+    document.data.type !== "execution_document" ||
+    document.data.register_entry?.kind !== "calculation_note" ||
+    !mayReachModel(document.data.piece_kind, await readReferenceSettings(supabase))
+  )
+    throw new Error("only a calculation note of the register has an inventory");
   // The model is called only for a role that may record a proposal (propose_note_item).
   const roles = await supabase.rpc("my_roles", { p_project_id: document.data.project_id });
   if (roles.error) throw new Error(roles.error.message);
