@@ -106,18 +106,15 @@ export type Comparison = {
 };
 
 /**
- * R28: smoke control is fire safety. While the comparison is not validated, a value found within
- * its bound is counted, never shown. As the check guard reads it: a comparison of a smoke control
- * package, or of no package in a project that has one.
+ * R28: while the comparison is not validated, a value found within its bound in a fire safety
+ * datasheet (fireSafetyReason, fire-safety.ts) is counted, never shown.
  */
 export function displayedRows<T extends { flag: DatasheetFlag | null }>(
   rows: T[],
-  scope: { indicative: boolean; workPackageId: string | null; smokePackages: ReadonlySet<string> },
+  scope: { indicative: boolean; fireSafety: boolean },
 ): { shown: T[]; hidden: number } {
-  const { indicative, workPackageId, smokePackages } = scope;
-  const fireSafety =
-    indicative && (workPackageId ? smokePackages.has(workPackageId) : smokePackages.size > 0);
-  const shown = fireSafety ? rows.filter((r) => r.flag !== "within") : rows;
+  const shown =
+    scope.indicative && scope.fireSafety ? rows.filter((r) => r.flag !== "within") : rows;
   return { shown, hidden: rows.length - shown.length };
 }
 
