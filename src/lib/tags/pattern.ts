@@ -83,12 +83,19 @@ export type TagMatch = { tag: string; found: string; index: number; length: numb
  */
 export function findTags(text: string, pattern: TagPattern, regex = tagRegex(pattern)) {
   const canonical = pattern.separators[0] ?? "";
-  return [...text.matchAll(regex)].map(
-    (m): TagMatch => ({
-      tag: `${(m[1] ?? "").toUpperCase()}${canonical}${m[3] ?? ""}${(m[4] ?? "").toUpperCase()}`,
-      found: m[0],
-      index: m.index ?? 0,
-      length: m[0].length,
-    }),
+  // Dash look-alikes (Word's non-breaking hyphen, en dash, minus) read as "-", one for one.
+  const plain = text.replace(/[\u2010-\u2015\u2212]/g, "-");
+  return (
+    [...plain.matchAll(regex)]
+      .map(
+        (m): TagMatch => ({
+          tag: `${(m[1] ?? "").toUpperCase()}${canonical}${m[3] ?? ""}${(m[4] ?? "").toUpperCase()}`,
+          found: m[0],
+          index: m.index ?? 0,
+          length: m[0].length,
+        }),
+      )
+      // Case folding lets the Kelvin sign or a long s stand for a letter: never a tag.
+      .filter((m) => /^[A-Za-z0-9 _./-]+$/.test(m.found))
   );
 }

@@ -43,6 +43,12 @@ describe("tag pattern", () => {
     ]);
   });
 
+  it("reads dash look-alikes as a hyphen, and never a folded non-Latin letter", () => {
+    expect(tags("CTA\u201101, CTA\u201302 et CTA\u221203")).toEqual(["CTA-01", "CTA-02", "CTA-03"]);
+    // The Kelvin sign and a long s fold to K and S under case-insensitive matching.
+    expect(tags("\u212ATA-01 C\u017FA-02", { ...PATTERN, prefixes: ["KTA", "CSA"] })).toEqual([]);
+  });
+
   it("prefers the longest prefix", () => {
     expect(tags("CTA 01", { ...PATTERN, prefixes: ["CT", "CTA"] })).toEqual(["CTA-01"]);
   });
@@ -101,6 +107,26 @@ describe("text layer lines", () => {
     expect(text.some((t) => t.includes("01 CTA"))).toBe(false);
     // A tag split over two lines is not read.
     expect(text.some((t) => t.includes("VEX-07") || t.includes("VEX- 07"))).toBe(false);
+  });
+
+  it("reads text drawn twice over itself once, and never joins runs drawn back over each other", () => {
+    const bold = textSegments([item("CTA-01", 100, 100), item("CTA-01", 100.3, 100)]).map(
+      (s) => s.text,
+    );
+    expect(bold).toEqual(["CTA-01"]);
+    const back = textSegments([item("VEX-02", 100, 200), item("CTA-01", 80, 200)]).map(
+      (s) => s.text,
+    );
+    expect(back.sort()).toEqual(["CTA-01", "VEX-02"]);
+  });
+
+  it("skips a run that cannot be placed on the page", () => {
+    const odd = [
+      { str: "CTA-01", width: 36, transform: [12, 0, 0, Infinity, 10, 10] },
+      { str: "CTA-02", width: 36, transform: [12, 0, 0, 12, 2e6, 10] },
+      { str: "CTA-03", width: 36, transform: [1e7, 0, 0, 1e7, 10, 10] },
+    ];
+    expect(textSegments(odd)).toEqual([]);
   });
 
   it("reads rotated text along its own direction, with its rectangle", () => {
@@ -188,6 +214,46 @@ describe("reading the fabricated drawing", () => {
       ["unreadable", "ocr_limit"],
     ]);
     expect(capped.occurrences).toEqual([]);
+  });
+
+  it("gives each OCR tag to the one tile that holds its centre, whole", async () => {
+    // Words in PDF points; a tile reads what lies in it, a word cut by its edge loses the characters
+    // past that edge (6 points each), as a scan cut there would.
+    const words = [
+      { text: "CTA-012", x: 1045, y: 400 }, // across the edge at 1080 of the middle tile
+      { text: "VEX-04", x: 1000, y: 300 }, // whole in both overlapping tiles
+    ];
+    const k = 300 / 72;
+    const readTile = async (_bytes: Uint8Array, _page: number, box: number[]) => {
+      const [bx1 = 0, , bx2 = 0, by2 = 0] = box;
+      return words.flatMap((w) => {
+        const kept = [...w.text].filter((_, i) => w.x + 6 * i >= bx1 && w.x + 6 * (i + 1) <= bx2);
+        if (kept.length === 0 || w.x < bx1) return [];
+        return [
+          {
+            text: kept.join(""),
+            confidence: 90,
+            box: [(w.x - bx1) * k, (by2 - w.y - 12) * k, 6 * kept.length * k, 12 * k] as [
+              number,
+              number,
+              number,
+              number,
+            ],
+            line: "1.1.1",
+          },
+        ];
+      });
+    };
+    const reading = await readDrawingTags(
+      BYTES,
+      { ...PATTERN, digitsMax: 3 },
+      { mode: "ocr", readTile },
+    );
+    const page1 = reading.occurrences
+      .filter((o) => o.page === 1)
+      .map((o) => o.tag)
+      .sort();
+    expect(page1).toEqual(["CTA-012", "VEX-04"]);
   });
 
   it("tiles a page with overlaps wider than a tag, inside the rendering cap", () => {

@@ -4,7 +4,15 @@
 // child process and the machine's Tesseract reads each tile. Nothing leaves the machine. No
 // geometry and no symbol is read, only text. The text read is data, never an instruction.
 import { getDocumentProxy } from "unpdf";
-import { CONFIDENCE_FLOOR, MAX_ZONE_PT, OCR_DPI, type OcrWord, ocr, renderZone } from "../ocr/zone";
+import {
+  CONFIDENCE_FLOOR,
+  MAX_ZONE_PT,
+  OCR_DPI,
+  type OcrWord,
+  ocr,
+  renderZone,
+  usableWords,
+} from "../ocr/zone";
 import { cleanText } from "../text";
 import { findTags, type TagPattern, tagRegex } from "./pattern";
 
@@ -21,11 +29,11 @@ export const OCR_BUDGET_MS = 240_000;
 export const TILE_OVERLAP_PT = 120;
 /** Tiles per page at most (an A0 sheet takes 35). */
 export const MAX_TILES = 60;
-/** Two OCR reads of the same tag closer than this, in points, are one occurrence (tile overlap). */
-const SAME_PLACE_PT = 6;
+/** A coordinate beyond this, in points, cannot be placed on a page (the database's bound). */
+const MAX_COORDINATE = 1e6;
 
 export type PageSource = "text_layer" | "ocr" | "unreadable";
-export type UnreadableReason = "no_text" | "ocr_failed" | "ocr_limit";
+export type UnreadableReason = "no_text" | "ocr_failed" | "ocr_limit" | "text_failed";
 export type PageReading = { page: number; source: PageSource; reason: UnreadableReason | null };
 export type Occurrence = {
   page: number;
@@ -67,14 +75,23 @@ export function textSegments(items: TextItem[]) {
     if (typeof item.str !== "string" || !item.str.trim()) continue;
     const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = item.transform;
     const size = Math.hypot(a, b) || Math.hypot(c, d);
-    if (!(size > 0) || ![a, b, e, f].every(Number.isFinite)) continue;
+    // A run that cannot be placed on the page (non-finite or absurd transform) is not read.
+    if (
+      !(size > 0 && size < MAX_COORDINATE) ||
+      ![a, b, c, d, e, f].every(Number.isFinite) ||
+      Math.abs(e) > MAX_COORDINATE ||
+      Math.abs(f) > MAX_COORDINATE
+    )
+      continue;
     const [ux, uy] = Math.hypot(a, b) > 0 ? [a / Math.hypot(a, b), b / Math.hypot(a, b)] : [1, 0];
     runs.push({ item, size, ux, uy, s: e * ux + f * uy, t: -e * uy + f * ux });
   }
   const byDirection = new Map<number, Run[]>();
   for (const run of runs) {
     const angle = Math.round((Math.atan2(run.uy, run.ux) * 180) / Math.PI);
-    byDirection.set(angle, [...(byDirection.get(angle) ?? []), run]);
+    const group = byDirection.get(angle);
+    if (group) group.push(run);
+    else byDirection.set(angle, [run]);
   }
   const segments: { text: string; chars: { s: number; w: number }[]; head: Run }[] = [];
   for (const group of byDirection.values()) {
@@ -91,9 +108,19 @@ export function textSegments(items: TextItem[]) {
       line.sort((x, y) => x.s - y.s);
       let segment: (typeof segments)[number] | null = null;
       let end = Number.NEGATIVE_INFINITY;
+      let previous: Run | null = null;
       for (const run of line) {
+        // The same text drawn twice over itself (fake bold) is read once.
+        if (
+          previous &&
+          run.item.str === previous.item.str &&
+          Math.abs(run.s - previous.s) < 0.5 * run.size
+        )
+          continue;
+        previous = run;
         const gap = run.s - end;
-        if (!segment || gap > 2 * run.size) {
+        // A wide gap, or a run drawn back over the previous one, starts a new segment.
+        if (!segment || gap > 2 * run.size || gap < -0.3 * run.size) {
           segment = { text: "", chars: [], head: run };
           segments.push(segment);
         } else if (
@@ -166,9 +193,10 @@ export function tilesOf([x1 = 0, y1 = 0, x2 = 0, y2 = 0]: number[]) {
 class OcrLimit extends Error {}
 
 /**
- * One page by the OCR: every tile rendered and read, words mapped back to PDF points; a word that
- * touches an inner edge of its tile is left to the neighbouring tile, which holds it whole. Null
- * when no confident word was read at all.
+ * One page by the OCR: every tile rendered and read, words mapped back to PDF points. Each tag
+ * belongs to the one tile whose core (the tile less half the overlap on each inner side) holds its
+ * centre: a tag cut at a tile's edge sits outside that tile's core, and whole in its neighbour's.
+ * Null when no word of two letters or digits was read at all.
  */
 async function tagsByOcr(
   bytes: Uint8Array,
@@ -192,22 +220,20 @@ async function tagsByOcr(
     const [cx, cy] = viewport.convertToViewportPoint(bx2, by1);
     const [left, top] = [Math.min(ax, cx), Math.min(ay, cy)];
     const toPdf = (px: number, py: number) => viewport.convertToPdfPoint(px + left, py + top);
-    const inner = (v: number, edge: number, pageEdge: number) =>
-      Math.abs(v - edge) < 1 && Math.abs(edge - pageEdge) > 1;
+    const half = TILE_OVERLAP_PT / 2;
+    const [vx1 = 0, vy1 = 0, vx2 = 0, vy2 = 0] = view;
+    const core = [
+      bx1 > vx1 ? bx1 + half : -Infinity,
+      by1 > vy1 ? by1 + half : -Infinity,
+      bx2 < vx2 ? bx2 - half : Infinity,
+      by2 < vy2 ? by2 - half : Infinity,
+    ];
     const lines = new Map<string, { text: string; rect: number[]; confidence: number }[]>();
     for (const w of await readTile(bytes, pageNumber, box)) {
       if (!(w.confidence >= CONFIDENCE_FLOOR) || !w.box || !w.text.trim()) continue;
-      words++;
+      if (usableWords([w]).length) words++;
       const [l = 0, t = 0, wd = 0, ht = 0] = w.box;
       const rect = boundsOf([toPdf(l, t), toPdf(l + wd, t + ht)]);
-      const [rx1 = 0, ry1 = 0, rx2 = 0, ry2 = 0] = rect;
-      if (
-        inner(rx1, bx1, view[0] ?? 0) ||
-        inner(ry1, by1, view[1] ?? 0) ||
-        inner(rx2, bx2, view[2] ?? 0) ||
-        inner(ry2, by2, view[3] ?? 0)
-      )
-        continue;
       const key = w.line ?? "";
       lines.set(key, [...(lines.get(key) ?? []), { text: w.text, rect, confidence: w.confidence }]);
     }
@@ -223,16 +249,10 @@ async function tagsByOcr(
       for (const m of findTags(text, pattern, regex)) {
         const hit = line.slice(owner[m.index] ?? 0, (owner[m.index + m.length - 1] ?? 0) + 1);
         const rect = boundsOf(hit.flatMap((w) => [w.rect.slice(0, 2), w.rect.slice(2)]));
-        const centre = (r: number[]) => [
-          ((r[0] ?? 0) + (r[2] ?? 0)) / 2,
-          ((r[1] ?? 0) + (r[3] ?? 0)) / 2,
-        ];
-        const [mx = 0, my = 0] = centre(rect);
-        const seen = out.some((o) => {
-          const [ox = 0, oy = 0] = centre(o.rect);
-          return o.tag === m.tag && Math.hypot(ox - mx, oy - my) < SAME_PLACE_PT;
-        });
-        if (!seen)
+        const mx = ((rect[0] ?? 0) + (rect[2] ?? 0)) / 2;
+        const my = ((rect[1] ?? 0) + (rect[3] ?? 0)) / 2;
+        const [cx1 = 0, cy1 = 0, cx2 = 0, cy2 = 0] = core;
+        if (mx >= cx1 && mx < cx2 && my >= cy1 && my < cy2)
           out.push({
             page: pageNumber,
             tag: m.tag,
@@ -267,9 +287,17 @@ export async function readDrawingTags(
   let ocrPages = 0;
   const pageCount = Math.min(pdf.numPages, MAX_PAGES);
   for (let n = 1; n <= pageCount; n++) {
-    const page = await pdf.getPage(n);
+    let page: Page;
+    let items: TextItem[] = [];
+    try {
+      page = await pdf.getPage(n);
+      if (options.mode === "auto") items = (await page.getTextContent()).items as TextItem[];
+    } catch {
+      // One broken page is listed, never the end of the reading.
+      pages.push({ page: n, source: "unreadable", reason: "text_failed" });
+      continue;
+    }
     if (options.mode === "auto") {
-      const items = (await page.getTextContent()).items as TextItem[];
       if (items.some((i) => typeof i.str === "string" && i.str.trim())) {
         pages.push({ page: n, source: "text_layer", reason: null });
         occurrences.push(...tagsInText(n, items, pattern));
