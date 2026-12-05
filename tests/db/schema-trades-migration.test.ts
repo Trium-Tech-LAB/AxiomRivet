@@ -94,6 +94,8 @@ const rows = (relation: string, minus = "") =>
     from ${relation} t)`;
 
 // New nullable columns are left out of the row they extend; their values are checked apart.
+// R35 adds the cause of a version (`reading` by default) and its change order (null).
+const NEW_VERSION_COLUMNS = " - 'clause_id' - 'cause' - 'change_order_id'";
 const HASHES = `
 select set_config('request.jwt.claims', '{"sub":"${U}","role":"authenticated","aal":"aal2"}', false);
 select jsonb_build_object(
@@ -101,8 +103,8 @@ select jsonb_build_object(
   'current_assessment', ${rows("public.current_assessment")},
   'citation', ${rows("public.citation")},
   'requirement', ${rows("public.requirement", " - 'work_package_id' - 'clause_id'")},
-  'requirement_version', ${rows("public.requirement_version", " - 'clause_id'")},
-  'current_requirement', ${rows("public.current_requirement", " - 'clause_id'")},
+  'requirement_version', ${rows("public.requirement_version", NEW_VERSION_COLUMNS)},
+  'current_requirement', ${rows("public.current_requirement", NEW_VERSION_COLUMNS)},
   'rule_check', ${rows("public.rule_check")},
   'check_result', ${rows("public.check_result")},
   'current_check_result', ${rows("public.current_check_result")},
@@ -145,6 +147,11 @@ describe("R6 migration on v2 data", () => {
     expect(
       sql(`select count(*) from public.requirement r join public.requirement_version v
         on v.requirement_id = r.id where r.clause_id is not null or v.clause_id is not null`),
+    ).toBe("0");
+    // R35: every v2 version is a reading, amended by no change order.
+    expect(
+      sql(`select count(*) from public.requirement_version
+        where cause <> 'reading' or change_order_id is not null`),
     ).toBe("0");
   });
 
