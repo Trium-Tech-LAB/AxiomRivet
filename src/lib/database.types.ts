@@ -1705,6 +1705,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"person_preference": {
+                  Row: {
+                    "accent": string,"guide_hidden": boolean,"theme": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accent"?: string,"guide_hidden"?: boolean,"theme"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "accent"?: string,"guide_hidden"?: boolean,"theme"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"piece_revision": {
                   Row: {
                     "author_id": string,"created_at": string,"document_id": string,"id": string,"project_id": string,"revised_by_document_id": string

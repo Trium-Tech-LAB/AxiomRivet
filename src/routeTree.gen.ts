@@ -19,6 +19,7 @@ import { Route as SecondFactorRouteImport } from './routes/second-factor'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
 import { Route as AppSettingsAccountsRouteImport } from './routes/_app/settings.accounts'
+import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings.appearance'
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
 import { Route as AppSettingsReferencesRouteImport } from './routes/_app/settings.references'
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
@@ -93,6 +94,11 @@ const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
 const AppSettingsAccountsRoute = AppSettingsAccountsRouteImport.update({
   id: '/settings/accounts',
   path: '/settings/accounts',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
+  id: '/settings/appearance',
+  path: '/settings/appearance',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsModelRoute = AppSettingsModelRouteImport.update({
@@ -258,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/second-factor': typeof SecondFactorRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/model': typeof AppSettingsModelRoute
   '/settings/references': typeof AppSettingsReferencesRoute
   '/settings/status': typeof AppSettingsStatusRoute
@@ -295,6 +302,7 @@ export interface FileRoutesByTo {
   '/second-factor': typeof SecondFactorRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/model': typeof AppSettingsModelRoute
   '/settings/references': typeof AppSettingsReferencesRoute
   '/settings/status': typeof AppSettingsStatusRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/second-factor': typeof SecondFactorRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/settings/accounts': typeof AppSettingsAccountsRoute
+  '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/_app/settings/model': typeof AppSettingsModelRoute
   '/_app/settings/references': typeof AppSettingsReferencesRoute
   '/_app/settings/status': typeof AppSettingsStatusRoute
@@ -373,6 +382,7 @@ export interface FileRouteTypes {
     | '/second-factor'
     | '/projects/$projectId'
     | '/settings/accounts'
+    | '/settings/appearance'
     | '/settings/model'
     | '/settings/references'
     | '/settings/status'
@@ -410,6 +420,7 @@ export interface FileRouteTypes {
     | '/second-factor'
     | '/projects/$projectId'
     | '/settings/accounts'
+    | '/settings/appearance'
     | '/settings/model'
     | '/settings/references'
     | '/settings/status'
@@ -448,6 +459,7 @@ export interface FileRouteTypes {
     | '/second-factor'
     | '/_app/projects/$projectId'
     | '/_app/settings/accounts'
+    | '/_app/settings/appearance'
     | '/_app/settings/model'
     | '/_app/settings/references'
     | '/_app/settings/status'
@@ -557,6 +569,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/accounts'
       fullPath: '/settings/accounts'
       preLoaderRoute: typeof AppSettingsAccountsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/appearance': {
+      id: '/_app/settings/appearance'
+      path: '/settings/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof AppSettingsAppearanceRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/model': {
@@ -747,6 +766,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppSettingsAccountsRoute: typeof AppSettingsAccountsRoute
+  AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsModelRoute: typeof AppSettingsModelRoute
   AppSettingsReferencesRoute: typeof AppSettingsReferencesRoute
   AppSettingsStatusRoute: typeof AppSettingsStatusRoute
@@ -779,6 +799,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppSettingsAccountsRoute: AppSettingsAccountsRoute,
+  AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsModelRoute: AppSettingsModelRoute,
   AppSettingsReferencesRoute: AppSettingsReferencesRoute,
   AppSettingsStatusRoute: AppSettingsStatusRoute,
