@@ -1,8 +1,8 @@
 # Deploying AxiomRivet on a shared server
 
 This is the operator's guide for the reference deployment of step 29 of
-[PLAN-v2.md](PLAN-v2.md) (R1 of [ROADMAP.md](ROADMAP.md)): one Linux server that an organisation
-controls and its people share, from their browsers, over HTTPS. It is written for a server that
+[PLAN-v2.md](PLAN-v2.md) (R1 of [ROADMAP.md](ROADMAP.md)), installed in one command since R33: one
+Linux server that an organisation controls and its people share, from their browsers, over HTTPS. It is written for a server that
 may already run other things (a reverse proxy on ports 80 and 443, containers on loopback ports,
 a firewall). The deployment changes none of them: it adds its own containers, services and
 loopback ports, and by default opens nothing to the network.
@@ -15,16 +15,28 @@ consequence and the safe default. Read those sections before installing.
 | Part | Version (pinned) | How it runs | Listens on (defaults) |
 |---|---|---|---|
 | HTTPS proxy (Caddy) | `caddy:2.11.9-alpine`, by digest | container, host network | `127.0.0.1:8443` |
-| Application (TanStack Start, `pnpm build` then `pnpm start`) | this repository's commit | systemd `axiomrivet-app`, account `axiomrivet` | `127.0.0.1:8310` |
+| Application (TanStack Start, production build) | this repository's commit | container `app`, image `axiomrivet-app:<commit>` built on the server | `127.0.0.1:8310` |
+| Rule engine | built from `engine/` with `rust:1.97-slim-trixie` (by digest) and `Cargo.lock` | inside the application's image; each run a child process in bubblewrap | none |
+| Lean | `4.36.0` release archive, SHA-256 checked, core library only | inside the application's image; each check in bubblewrap | none |
+| Embedding model | `multilingual-e5-small` at its pinned revision, each file SHA-256 checked | inside the application's image | none |
 | Supabase API gateway (Caddy) | `caddy:2.11.9-alpine`, by digest | container | `127.0.0.1:8311` |
 | Postgres | `supabase/postgres:17.6.1.136`, by digest | container | none on the host |
 | Auth (GoTrue) | `supabase/gotrue:v2.199.0`, by digest | container | none on the host |
 | PostgREST | `postgrest/postgrest:v14.18`, by digest | container | none on the host |
 | Storage | `supabase/storage-api:v1.98.7`, by digest | container | none on the host |
-| Qdrant | `1.20.3`, archive checked against `src/lib/search/pins.json` | systemd `axiomrivet-qdrant`, account `axiomrivet` | `127.0.0.1:8333` (HTTP), `127.0.0.1:8334` (gRPC) |
-| Rule engine | built from `engine/` with Ubuntu's `cargo` | child process of the application, in bubblewrap | none |
-| Lean | `4.36.0` release archive, SHA-256 checked | child process of the application, in bubblewrap | none |
-| Node.js, pnpm | `26.13.1`, `10.33.0` (both SHA-256 checked) | `/opt/axiomrivet/node` | none |
+| Qdrant | `qdrant/qdrant:v1.20.3-unprivileged`, by digest | container in the application's network namespace, bound to its loopback | none on the host |
+
+The application's image ([deploy/image/Dockerfile](../deploy/image/Dockerfile)) is built on the
+server from pinned inputs only: base images by index digest, every download by SHA-256 (`ADD
+--checksum`: pnpm, Lean, the model's files), npm packages and Rust crates by their lockfiles,
+Debian packages (bubblewrap, curl) from a dated snapshot of the Debian archive whose signed index
+fixes each package's digest. A download that does not match its pin stops the build, and with it
+the install, before anything starts. `tests/unit/deploy-pins.test.ts` keeps these pins equal to
+the repository's others (`lean/lean-toolchain`, `src/lib/search/pins.json`, `packageManager`). The
+image runs Node.js `26.13.1` and holds no compiler, no secret and no client document: it is built
+from an allow-list of the checkout ([.dockerignore](../.dockerignore)) that leaves out `corpus/`
+and `standards/`. No ready-made image is published while the repository is private; the same
+Dockerfile can build published images later.
 
 Supabase runs from its self-hosting setup (the images and settings of Supabase's
 `docker/docker-compose.yml` as of 2026-11-30), trimmed to what the tool uses: no Studio, no
@@ -41,10 +53,30 @@ the engine have no network entry at all from outside. Through the proxy, the sig
 
 Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
 route out of it, neither to the Internet nor to the host's other services. Only the gateway
-joins it, and the default network too for its loopback port.
+joins it, and the default network too for its loopback port. The application reaches the gateway
+over a second internal network, and the Internet (its LLM provider) over the default one; it
+cannot reach Postgres directly, nor the host's loopback services. Qdrant shares the application's
+network namespace and listens on its loopback only: no other container and no port of the host
+reaches it, and the checks in bubblewrap have a network of their own.
 
 Qdrant answers its version at `/` without the key, as it does on any installation; every
 collection and point endpoint refuses a request without it (`401`).
+
+### The application container
+
+The rule engine and Lean run each check in bubblewrap inside the application container (no
+network, the root read-only, per-run limits). Docker's defaults forbid that to a process without
+capabilities, so this one container gets three relaxations and nothing more: a seccomp profile
+that adds the five system calls bubblewrap needs to Docker's default one, `systempaths=unconfined`
+for the fresh `/proc` of each check, and, where AppArmor is on, the profile `axiomrivet-app` that
+`install.sh` loads, Docker's default one plus user namespaces and mounts. It keeps everything else:
+no capability (`cap_drop: [ALL]`), `no-new-privileges`, a read-only root with a private `/tmp`,
+a non-root account (the `axiomrivet` account's uid), memory, CPU and process limits, no Docker
+socket. **Never run it as root, privileged or with an added capability**: with
+`systempaths=unconfined`, root in it could reach the host through `/proc`. The details, the tests
+and where the profiles come from: [deploy/security/README.md](../deploy/security/README.md).
+Compared with the earlier layout, where the application ran on the host under systemd, it no
+longer shares the host's network namespace or file system.
 
 The ports are set in `/etc/axiomrivet/axiomrivet.conf`; the defaults avoid 3000, 3210, 3211,
 2019, 80 and 443, which other services of a shared server often hold. Neither Caddy has an admin
@@ -54,15 +86,15 @@ Files on the server:
 
 | Path | What | Owner, mode |
 |---|---|---|
-| `/opt/axiomrivet/app` | the checkout of this repository | root: root runs `deploy/` and hands `compose.yml`, the Caddyfiles and the migrations to Docker and Postgres, so the service account must not write them |
-| `/opt/axiomrivet/app/{node_modules,dist,engine/target,.tanstack}` | the build | `axiomrivet`, read-only to the running service; root never executes them |
-| `/opt/axiomrivet/node`, `/opt/axiomrivet/lean` | the pinned toolchains | root |
-| `/etc/axiomrivet/axiomrivet.conf` | ports, site name, data paths; no secret | root, 644 |
+| `/opt/axiomrivet/app` | the checkout of this repository | root: root runs `deploy/` and hands `compose.yml`, the Caddyfiles, the security profiles and the migrations to Docker and Postgres; `install.sh` keeps it root's |
+| `/etc/axiomrivet/axiomrivet.conf` | ports, site name, data paths, limits; no secret | root, 644 |
 | `/etc/axiomrivet/stack.env` | Postgres password, JWT secret, the two API keys | root, 600 |
 | `/etc/axiomrivet/app.env` | service key, publishable key, Qdrant key, LLM key | root, 600 |
-| `/var/lib/axiomrivet` | database, Storage files, Qdrant, the model, Caddy's certificates | `axiomrivet` and the containers |
+| `/etc/apparmor.d/axiomrivet-app` | the application container's AppArmor profile, where AppArmor is on | root, 644 |
+| `/var/lib/axiomrivet` | database, Storage files, Qdrant, Caddy's certificates | `axiomrivet` and the containers |
 | `/var/backups/axiomrivet` | daily backups | root, 700 |
 | `/usr/local/sbin/axr` | operator command | root |
+| Docker | the images, the build cache, the containers of project `axiomrivet` | Docker |
 
 No secret is in the repository: `deploy/install.sh` generates them on the server, once.
 
@@ -78,9 +110,12 @@ no file, no account data, and no telemetry leaves the server.
 
 Other traffic, none of it carrying content:
 
-- Installation and upgrades download pinned software: Ubuntu packages, Docker images (Docker Hub),
-  Node.js (nodejs.org), Lean and Qdrant (GitHub releases), npm packages, Rust crates (crates.io)
-  and the embedding model (Hugging Face). Each download names only what it fetches.
+- Installation and upgrades download pinned software, about 1.5 GB the first time: Docker images
+  (Docker Hub, or the registry mirror the server's Docker is set to use), Debian packages
+  (snapshot.debian.org), Lean (GitHub releases), pnpm and npm packages (registry.npmjs.org),
+  Rust crates (crates.io) and the embedding model (Hugging Face). Each download names only what it
+  fetches. Nothing is installed on the host itself but the AppArmor profile, the `axr` command and
+  the backup timer.
 - The off-server anchor machine reads the audit chain: sequence numbers, ids, action names,
   digests and hashes, no document content (see [Audit anchors](#audit-anchors-off-the-server)).
 - With the domain option and Let's Encrypt, the certificate authority learns the domain name.
@@ -241,19 +276,17 @@ reason to encrypt backups at rest.
 
 ### Resource limits
 
-**Operator choice; default: sized for a shared server of 4 CPUs and 8 GB.** The application's unit
-caps the application and every check it runs: `MemoryMax=4G`, `TasksMax=512`, `CPUQuota=200%`
-(two CPUs). Each rule-engine run is further capped at 512 MiB of address space and 16 processes
-(`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`). On another server,
-override the unit's values without editing the repository:
+**Operator choice; default: sized for a shared server of 4 CPUs and 8 GB.** The application
+container caps the application and every check it runs: 4 GB of memory, two CPUs, 512
+processes. Each rule-engine run is further capped at 512 MiB of address space and 16 processes
+(`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`). On another server, set
+`AXR_APP_MEMORY` and `AXR_APP_CPUS` in `/etc/axiomrivet/axiomrivet.conf`, then `sudo axr up`.
 
-```bash
-sudo systemctl edit axiomrivet-app    # [Service] MemoryMax=... TasksMax=... CPUQuota=...
-sudo systemctl restart axiomrivet-app
-```
-
-Below 3 GB of `MemoryMax`, a Lean check may be killed by the memory limit; the check then
-reports that it could not prove rather than a result.
+Below 3 GB of memory, a Lean check may be killed by the limit; the check then reports that it
+could not prove rather than a result. The image takes about 3.5 GB of disk and its build cache
+several more; each upgrade builds a new image beside the earlier ones, which
+`docker image rm axiomrivet-app:<old commit>` removes once the new one passes `sudo axr selftest`
+(never `docker system prune` on a shared server: it removes other services' images too).
 
 ### Accounts with deployment rights
 
@@ -266,9 +299,7 @@ latest row of an account wins, and the same statement with `'revoke'` withdraws 
 the database as its owner with:
 
 ```bash
-sudo docker compose --project-directory /opt/axiomrivet/app/deploy \
-  -f /opt/axiomrivet/app/deploy/compose.yml --env-file /etc/axiomrivet/axiomrivet.conf \
-  --env-file /etc/axiomrivet/stack.env exec db psql -U supabase_admin -d postgres
+sudo axr compose exec db psql -U supabase_admin -d postgres
 ```
 
 ```sql
@@ -299,29 +330,44 @@ database, read by the project's administrators and the operator.
 
 ## Prerequisites
 
-- Ubuntu 26.04 LTS only, x86-64 or arm64, 4 GB of memory at least (Lean takes up to 2 GB per
-  check), 20 GB of disk. Not 24.04: its `cargo` rejects the engine's `Cargo.lock` (version 4),
-  and its AppArmor restriction of user namespaces needs the `bwrap` profile that 26.04 ships.
-- Docker Engine with the compose plugin. From Ubuntu: `sudo apt install docker.io docker-compose-v2`.
-  A server that already runs Docker keeps its version.
-- An administrator account with `sudo`, reached with an SSH key.
+- A Linux server, x86-64 or arm64, with 4 GB of memory at least (Lean takes up to 2 GB per
+  check) and 30 GB of free disk (the images, the build cache and the data). Demonstrated on
+  Ubuntu 26.04 LTS (see [Verification](#verification)); nothing in the install is specific to
+  Ubuntu but the AppArmor part, which any distribution with AppArmor shares.
+- Docker Engine with the compose and buildx plugins. From Ubuntu:
+  `sudo apt install docker.io docker-compose-v2 docker-buildx`. A server that already runs Docker
+  keeps its version. Docker itself and the kernel are the only parts the repository does not pin.
+- Where AppArmor is on (Ubuntu, Debian, SUSE), `apparmor_parser` (package `apparmor`, installed
+  by default on Ubuntu). Docker must not run rootless or with `userns-remap`: both change how user
+  namespaces nest, untested here.
+- An administrator account with `sudo`, reached with an SSH key; `git`, `openssl` and `curl`.
 - Outgoing HTTPS during installation (see [What leaves the server](#what-leaves-the-server)).
-- Bubblewrap creates unprivileged user namespaces. Ubuntu 26.04 restricts them with AppArmor,
-  and ships a profile that lets `/usr/bin/bwrap` create them; `sudo axr selftest` checks it works. If a hardened kernel forbids user namespaces altogether, checks refuse to run
-  (state `not_checked`, reason `sandbox_unavailable`, or Lean's `proof_unavailable`), they never
-  run unconfined.
+  Behind a proxy that re-signs TLS, put its root certificate in a file and set `AXR_BUILD_CA` to
+  it in `/etc/axiomrivet/axiomrivet.conf` before installing: the build receives it as a secret,
+  never stored in the image.
+- If a hardened kernel forbids user namespaces altogether, checks refuse to run (state
+  `not_checked`, reason `sandbox_unavailable`, or Lean's `proof_unavailable`) and the status shows
+  the sandbox unhealthy; they never run unconfined.
 
 ## Install
 
-On the server, as the administrator:
+On the server, as the administrator, one command after the checkout:
 
 ```bash
 sudo git clone https://github.com/<owner>/axiomrivet.git /opt/axiomrivet/app
-sudo /opt/axiomrivet/app/deploy/install.sh
+sudo /opt/axiomrivet/app/deploy/install.sh --demo
 ```
 
+`--demo` loads the fabricated demonstration project into a new account, `demo@axiomrivet.test`
+(or `--demo other@example.org`), and prints its password once: an HVAC lot of an invented
+residence, with its CCTP, CCAP, DPGF, two drawings, a review sheet, an annotated PDF and BCF
+topics, all from `tests/fixtures`. Nothing in it is assessed or validated: that is left to the
+person trying the tool, who enrols the account's second factor at the first sign-in. Leave
+`--demo` out on a server for real projects, or load it later with `sudo axr demo`.
+
 If the server cannot clone the repository (a private one), send a commit from a clone instead;
-`REVISION` records the commit, which `axr backup` and `axr restore` read in place of `.git`:
+`REVISION` records the commit, which the image's tag, `axr backup` and `axr restore` read in place
+of `.git`:
 
 ```bash
 ssh admin@server sudo install -d /opt/axiomrivet/app
@@ -329,27 +375,29 @@ git archive --add-virtual-file=REVISION:"$(git rev-parse HEAD)" HEAD |
   ssh admin@server sudo tar -x --no-same-owner -C /opt/axiomrivet/app
 ```
 
-An upgrade of such a copy sends the new commit the same way, in place of `git pull`; a file the
-new commit deletes stays behind, so empty the directory first except its build directories.
+An upgrade of such a copy sends the new commit the same way, in place of `git pull`; empty the
+directory first, so that a file the new commit deletes does not stay behind.
 
-`install.sh` is safe to run again. It:
+`install.sh` is safe to run again: a second run on the same commit changes nothing (same
+containers, images, settings, secrets, ownership and listeners; see [Verification](#verification)).
+It:
 
-1. installs `bubblewrap`, `cargo`, `curl`, `git`, `openssl`, `xz-utils` and `zstd` from Ubuntu,
-   without upgrading any package already installed (`--no-upgrade`) and with `needrestart`
-   suspended, so that no other service of the server is restarted;
-2. creates the system account `axiomrivet` (no login shell);
+1. checks the prerequisites; installs no package and upgrades none, restarts no other service;
+2. creates the system account `axiomrivet` (no login shell), whose uid owns the data and runs the
+   application and Qdrant containers;
 3. writes `/etc/axiomrivet/axiomrivet.conf` from
    [deploy/axiomrivet.conf.example](../deploy/axiomrivet.conf.example) if it does not exist;
-4. installs Node.js, pnpm (the npm registry's tarball) and Lean from their release archives,
-   refusing any that does not match its pinned SHA-256; no `pnpm` already on the system is used;
-5. generates the secrets into `stack.env` and `app.env` (root, mode 600) if they do not exist;
-6. installs `axr`, the systemd units and the daily backup timer;
-7. makes the checkout root's except its build directories, then builds the application as
-   `axiomrivet`, without the secrets of `app.env` in its environment: `pnpm install
-   --frozen-lockfile`, `pnpm build`, `pnpm engine:build`, and `pnpm search:setup` (Qdrant and the
-   embedding model, checked against their pins);
-8. starts everything (`axr up`): the containers, the migrations of `supabase/migrations`, Qdrant
-   and the application.
+4. generates the secrets into `stack.env` and `app.env` (root, mode 600) if they do not exist;
+5. where AppArmor is on, installs and loads the profile `axiomrivet-app`;
+6. installs `axr` and the daily backup timer; an install of the earlier layout (the application
+   and Qdrant as systemd services) has those two services stopped and disabled, not deleted;
+7. makes the checkout root's;
+8. starts everything (`axr up`): builds the application's image if this commit has none (the
+   first build takes several minutes), starts the containers, applies the migrations of
+   `supabase/migrations`, waits until the application answers;
+9. with `--demo`, loads the demonstration project;
+10. checks every part at its pinned version (`pnpm status`, below), and stops with an error if one
+    is not healthy; then prints how long the install took.
 
 To change a port or the site name, edit `/etc/axiomrivet/axiomrivet.conf` before the first run,
 or afterwards followed by `sudo axr up`. Then:
@@ -365,14 +413,43 @@ sudo axr selftest
 certificate it can verify; every port of the deployment listens on the loopback only (unless the
 domain option is set) and no container publishes outside `127.0.0.1`; Auth refuses a sign-up;
 Auth's settings and admin endpoints and PostgREST are not reachable through the HTTPS proxy;
-Qdrant refuses a request without its key and answers with it; no key or secret is in the
-browser's bundle; and the engine, sandbox and Lean tests pass in bubblewrap on this server (no
-network, no write outside the work directory, refusal without a sandbox).
+Qdrant publishes no port, does not answer on the application's network address, refuses a
+request without its key and answers with it; no key or secret is in the browser's bundle; the
+application container runs as a non-root account, without capability, privilege or Docker socket,
+with a read-only root; the engine, sandbox and Lean tests pass in bubblewrap inside it (no
+network, no write outside the work directory, refusal without a sandbox); and every part is
+healthy at its pinned version.
 
 `axr` lists its commands when run without one: `up`, `down`, `status`, `migrate`, `user-add`,
-`backup`, `restore`, `audit-export`, `audit-verify`, `pnpm` (a script of the application, run as
-its account with its environment; `install`, `build`, `engine:build` and `search:setup` get the
-settings but not the secrets) and `selftest`.
+`demo`, `backup`, `restore`, `audit-export`, `audit-verify`, `pnpm` (a script of the application,
+run in its container with its environment), `compose` (Docker compose with the deployment's files)
+and `selftest`.
+
+### The status page
+
+`sudo axr status` lists the containers, then checks each part by using it: the database through
+PostgREST, Auth, Storage, Qdrant with its key, the model's files against their digests, the
+sandbox, the rule engine and Lean on a fixed, fabricated check that must be proved, with the
+running version beside the pinned one. A **deployment administrator** (see
+[Accounts with deployment rights](#accounts-with-deployment-rights)) sees the same on the
+*Status* screen of the application. Nothing of a document, no key and no path is shown.
+
+### Evaluation on a workstation
+
+**Not demonstrated.** For a trial on a workstation (Linux, or macOS with Docker Desktop), without
+root and without touching the system:
+
+```bash
+git clone https://github.com/<owner>/axiomrivet.git && cd axiomrivet
+deploy/install.sh --evaluation --demo
+```
+
+The settings and data go to `~/.axiomrivet`, and the site to `https://localhost:8443` with a
+certificate from the proxy's own authority. The HTTPS proxy publishes its port instead of using
+the host's network ([deploy/compose.evaluation.yml](../deploy/compose.evaluation.yml)), which
+Docker Desktop does not give. Commands: `AXR_ETC=~/.axiomrivet/etc deploy/axr <command>`. Docker
+Desktop runs a Linux virtual machine without AppArmor, so the sandbox works as on a Linux server;
+`axr backup` needs `sha256sum`, which macOS lacks. Use it with fabricated documents only.
 
 ## Reaching the site
 
@@ -521,8 +598,10 @@ Restore, on a fresh server (or a fresh install):
 1. Install from this guide, at the commit recorded in the backup's `version`
    (`sudo git -C /opt/axiomrivet/app checkout <commit>` before `install.sh`).
 2. Copy the backup directory to the server, then `sudo axr restore /path/to/backup`. It checks
-   the checksums and the commit, refuses a database that already holds accounts or audit events,
-   then loads the rows with triggers off, so that they come back exactly as they were.
+   the checksums and the commit, refuses a database that already holds accounts or audit events
+   written by an account (a fresh install holds only the catalog events its migrations wrote,
+   which the dump brings back), then loads the rows with triggers off, so that they come back
+   exactly as they were.
 3. Check the restored chain from the anchor machine: `AUDIT_ANCHOR_FILE=... pnpm audit:pull --
    admin@server` on the workstation. **A restored server must pass that pull before it is used
    again**: the workstation recomputes the whole chain itself, off the server, against its own
@@ -541,9 +620,28 @@ sudo /opt/axiomrivet/app/deploy/install.sh
 sudo axr selftest
 ```
 
-`install.sh` rebuilds, applies the new migrations and restarts. A change of an image digest, of
-Node.js, Lean or Qdrant comes with the commit; Postgres major upgrades need Supabase's own
-procedure and are not automated here.
+`install.sh` builds the image of the new commit (only the layers whose inputs changed), applies
+the new migrations and recreates the containers whose image or settings changed; a changed
+Caddyfile recreates its container too. A change of an image digest, of Node.js, Lean, Qdrant or the
+Debian snapshot comes with the commit; Postgres major upgrades need Supabase's own procedure and
+are not automated here.
+
+**From the earlier layout** (R1: the application and Qdrant as systemd services, Node.js and Lean
+under `/opt/axiomrivet`): the same commands. `install.sh` stops and disables the two services,
+keeps the same ports, data, settings and secrets, and runs the application and Qdrant in Docker
+instead. Once `sudo axr selftest` passes, remove what the earlier layout left:
+
+```bash
+sudo rm /etc/systemd/system/axiomrivet-app.service /etc/systemd/system/axiomrivet-qdrant.service
+sudo systemctl daemon-reload
+sudo rm -r /opt/axiomrivet/node* /opt/axiomrivet/lean* /var/lib/axiomrivet/models
+sudo rm -r /opt/axiomrivet/app/node_modules /opt/axiomrivet/app/dist /opt/axiomrivet/app/engine/target
+```
+
+The packages the earlier `install.sh` installed (`cargo`, `rustc`, `bubblewrap`) are no longer
+needed by the deployment; remove them only if nothing else on the server uses them. This
+migration was rehearsed on test servers only, not on a server running the earlier layout: back up
+first.
 
 ## Hardening checklist
 
@@ -557,17 +655,50 @@ procedure and are not automated here.
 - [ ] `fail2ban` for SSH: `sudo apt install fail2ban` (its default `sshd` jail is enabled on
       Ubuntu).
 - [ ] Security updates: `sudo apt install unattended-upgrades` and
-      `sudo dpkg-reconfigure -plow unattended-upgrades`. Docker images, Node.js, Lean and Qdrant
-      are pinned: they change only with an upgrade of this repository.
+      `sudo dpkg-reconfigure -plow unattended-upgrades`. Docker images, Node.js, Lean, Qdrant and
+      the Debian packages of the application's image are pinned: they change only with an upgrade
+      of this repository.
 - [ ] Backups copied off the server, encrypted at rest, and a restore tried once.
 - [ ] Anchors pulled by another machine on a schedule, and its failures read.
 - [ ] `sudo axr selftest` passes after each install or upgrade.
-- [ ] The application runs as `axiomrivet`, with its code read-only (`ProtectSystem=strict`), and
-      its checks in bubblewrap (no network, an empty `/run`, per-run limits); do not run it as root
-      or outside its unit. The checkout stays root's (`install.sh` restores it): never `chown` it
-      to the service account.
+- [ ] The application container runs as `axiomrivet`'s uid, read-only, without capability, with
+      its checks in bubblewrap (no network, an empty `/run`, per-run limits); never run it as root,
+      privileged or with an added capability, and never give it the Docker socket. The checkout
+      stays root's (`install.sh` restores it): never `chown` it to the service account.
 
 ## Verification
+
+### The one-command install (R33, containers)
+
+Demonstrated on 2026-12-05 with fabricated documents only, `LLM_PROVIDER=simulated`, on two
+clean Docker servers run as containers in a cloud session (Ubuntu 26.04 userland, x86-64,
+Docker 29.1.3 and compose 2.40.3 from Ubuntu, each with its own Docker daemon and image store,
+`AXR_BUILD_CA` set for the session's TLS-inspecting proxy, Docker Hub images through the
+`mirror.gcr.io` registry mirror). Their kernel has no AppArmor; the AppArmor profile was checked on
+a separate virtual machine (last rows).
+
+| Check | Result |
+|---|---|
+| One command | `install.sh --demo` ends with the application up, the demonstration project loaded and `axr pnpm status` reporting 9 of 9 parts healthy at their pinned versions (application, database, Auth, Storage, Qdrant, model, sandbox, engine, Lean). Durations printed by the install: 74 to 114 s when the application's image had to be rebuilt with the base layers already downloaded, 49 to 64 s on a second clean server with the image loaded or built from its cache, 13 to 14 s for a run that changes nothing. A cold build, base images and model downloaded, was not timed apart from the failed attempts that preceded the fixes |
+| Second run | a snapshot taken before and after (containers with their ids and creation times, images, networks, volumes, configuration and secret files with their digests, modes and modification times, data directories, ownership of the checkout, listeners, counts of accounts, projects, documents and audit events) is identical |
+| `sudo axr selftest` | all checks pass: HTTPS with a verified certificate; 3 listeners, all on `127.0.0.1` (8443, 8310, 8311); no container port outside the loopback; sign-up `422`; Auth settings, Auth admin and PostgREST not reachable through HTTPS; Qdrant publishes no port, does not answer on the application's network address, refuses a request without its key (`401`) and answers with it; 0 secret in the client bundle; the application runs as uid 999, without capability, not privileged, root read-only, without the Docker socket; sandbox, engine and Lean tests 42 of 42 inside the application container; status 9 of 9 |
+| Tampered artefact | one hexadecimal digit of a model file's pinned checksum changed in the Dockerfile: the build stops (`digest mismatch`), `install.sh` exits 1 and no container is started. The same test on a compose image digest stopped too, but on a registry rate limit (`429`) before the digest was compared: inconclusive |
+| Backup and restore | `axr backup` on server A, restored on a fresh install on server B: same head of the audit chain (event 19, same hash), identical `axr audit-export` output, `axr audit-verify` with A's anchors passes. Restore first refused B's fresh database because its migrations write 3 audit events without an actor; the guard now counts only accounts and events with an actor |
+| Browser | the demonstration account signs in over HTTPS through a forwarded port, enrols its second factor and sees the demonstration project; one origin only; the "research preview" label shown |
+
+AppArmor: on a virtual machine (QEMU, Ubuntu 26.04 cloud image, x86-64, AppArmor enabled with
+`apparmor_restrict_unprivileged_userns=1`, Docker 29.1.3), bubblewrap inside the application
+container is refused under Docker's default profile and works under `axiomrivet-app`
+(`deploy/security/README.md`). AVM_RESULT
+
+Not demonstrated for R33: macOS (`--evaluation`), the upgrade of a server installed with the
+earlier layout below (rehearsed on test servers only), the shared VPS itself, a cold install timed
+end to end, and a compose image digest mismatch caught by Docker.
+
+### The earlier layout (R1, systemd units)
+
+The checks below were made on the earlier layout (application and Qdrant as systemd units on the
+host, before R33); they are kept as its record.
 
 Demonstrated on 2026-12-04 on a local virtual machine (Lima 2.3, Apple virtualization, Ubuntu
 26.04.1 LTS, arm64, 4 vCPU, 6 GB, Docker 29.1.3 and compose 2.40.3 from Ubuntu), with fabricated

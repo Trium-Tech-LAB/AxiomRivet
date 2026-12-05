@@ -149,10 +149,18 @@ The interface is available in English and French. Source documents are French in
 
 ## Run it on a shared server
 
-A team can share one Linux server over HTTPS: self-hosted Supabase, the production build
-(`pnpm build`, `pnpm start`), Qdrant, backups and audit anchors kept on another machine.
+A team can share one Linux server over HTTPS. On a server with Docker, one command installs
+everything, the rule engine, Lean and Qdrant included, each at its pinned version, and can load a
+fabricated demonstration project:
+
+```bash
+sudo git clone https://github.com/<owner>/axiomrivet.git /opt/axiomrivet/app
+sudo /opt/axiomrivet/app/deploy/install.sh --demo
+```
+
 [docs/DEPLOY.md](docs/DEPLOY.md) is the operator's guide, with each choice that belongs to the
-organisation deploying it.
+organisation deploying it; [docs/RELEASING.md](docs/RELEASING.md) says how releases are cut and
+installed.
 
 ## Status
 

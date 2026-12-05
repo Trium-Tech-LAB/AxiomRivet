@@ -26,6 +26,7 @@ usage: axr <command>
   audit-export       print the audit chain as JSON lines (read by `pnpm audit:pull` elsewhere)
   audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
   pnpm ARGS...       run a pnpm script of the application in its container, with its environment
+  compose ARGS...    docker compose with the deployment's files and settings
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
 EOF
 }

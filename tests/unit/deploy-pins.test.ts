@@ -20,8 +20,10 @@ describe("pins of the deployment", () => {
     for (const base of external) expect(base).toMatch(DIGEST);
     // Every other FROM is an earlier stage of the same file, or scratch.
     const stages = new Set([...dockerfile.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gm)].map((m) => m[1]));
-    for (const base of bases.filter((b) => !external.includes(b)))
-      expect(base === "scratch" || stages.has(base.replace("${TARGETARCH}", "amd64"))).toBe(true);
+    for (const base of bases.filter((b) => !external.includes(b))) {
+      const stage = base.replace(/\$\{TARGETARCH\}/, "amd64");
+      expect(base === "scratch" || stages.has(stage)).toBe(true);
+    }
     expect(dockerfile).not.toMatch(/^#\s*syntax=/m);
   });
 
@@ -44,6 +46,7 @@ describe("pins of the deployment", () => {
     const pulled = images.filter((i) => !i.startsWith("axiomrivet-app:"));
     expect(pulled.length).toBeGreaterThanOrEqual(6);
     for (const image of pulled) expect(image).toMatch(DIGEST);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a compose variable, read literally
     expect(images).toContain("axiomrivet-app:${AXR_REVISION:?}");
     const qdrant = pulled.find((i) => i.startsWith("qdrant/qdrant:"));
     expect(qdrant).toMatch(

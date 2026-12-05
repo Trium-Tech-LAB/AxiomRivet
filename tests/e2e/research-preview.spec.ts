@@ -30,9 +30,9 @@ async function expectLabel(page: Page, locale: Locale) {
   await expect(label).toBeInViewport();
   const covered = await label.evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const points = [0.1, 0.5, 0.9].map((x) => [box.left + box.width * x, box.top + box.height / 2]);
-    return points.some(([x, y]) => {
-      const top = document.elementFromPoint(x, y);
+    const y = box.top + box.height / 2;
+    return [0.1, 0.5, 0.9].some((fraction) => {
+      const top = document.elementFromPoint(box.left + box.width * fraction, y);
       return !top || !element.contains(top);
     });
   });
