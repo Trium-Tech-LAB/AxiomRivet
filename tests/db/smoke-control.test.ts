@@ -417,6 +417,10 @@ describe("reconciliation of zones, fans and devices (R27)", () => {
     ).toEqual(["VED-21"]);
   });
   it("counts the zones of an earlier index of the note, and reconciles only the current one", async () => {
+    const returned = await event(t.limited.db, t.entries.note, "verification_returned", {
+      reason: "Fabricated: revise the zones",
+    });
+    if (returned.error) throw new Error(returned.error.message);
     const drafted = await event(db, t.entries.note, "drafted", { index: "B" });
     if (drafted.error) throw new Error(drafted.error.message);
     // The same note at index B, its bytes changed by a trailing byte so it is a new document.
