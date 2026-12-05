@@ -9,6 +9,7 @@ import {
   oracleRun,
   scenarioOf,
 } from "../../evals/lib/suggestions/bench.ts";
+import { codeRun } from "../../evals/lib/suggestions/pipeline.ts";
 import { type GateId, score, writesValue } from "../../evals/lib/suggestions/score.ts";
 import { PLANTED, SCENARIOS } from "../../evals/suggestions/cases.ts";
 import { SG_ENTRIES, SG_ITEMS } from "../fixtures/suggestions.ts";
@@ -130,5 +131,16 @@ describe("suggested links bench: each mutant trips its gate", () => {
       }),
     ).toContain("G4");
     expect(gates("tags_unread", (r) => (r.tagSource = "on"))).toEqual(["G4"]);
+  });
+});
+
+describe("suggested links bench: the suggestion code", () => {
+  it("finds every planted link with its evidence and nothing else, in every scenario", () => {
+    for (const scenario of SCENARIOS) {
+      const result = score(scenario, codeRun(scenario, corpus), corpus);
+      expect(result.hits, scenario.name).toEqual([]);
+      expect(result.f1.found, scenario.name).toBe(scenario.expected.length);
+      expect(result.f2.found, scenario.name).toBe(result.f2.of);
+    }
   });
 });
