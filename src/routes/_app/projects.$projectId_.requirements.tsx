@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
+import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
 import { getProject } from "@/lib/projects";
 import {
   decideClassRequirement,
@@ -528,7 +529,7 @@ function ClassForm({
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
-        {components.length < 8 && (
+        {components.length < MAX_CLASS_COMPONENTS && (
           <Button
             type="button"
             variant="outline"

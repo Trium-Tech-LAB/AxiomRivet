@@ -261,7 +261,8 @@ $$;
 create table public.requirement_class (
   requirement_version_id uuid primary key,
   project_id uuid not null references public.project (id) on delete cascade,
-  required text[] not null check (cardinality(required) between 1 and 8),
+  -- At most 6 components, the engine's limit (MAX_CLASS_COMPONENTS in engine/src/kinds.rs).
+  required text[] not null check (cardinality(required) between 1 and 6),
   -- One array of labels per component, from lowest to highest.
   scales jsonb not null check (jsonb_typeof(scales) = 'array'),
   created_at timestamptz not null default now(),
@@ -316,10 +317,10 @@ begin
     raise exception 'requirement version % not found', p_revises_id
       using errcode = 'insufficient_privilege';
   end if;
-  if p_required is null or cardinality(p_required) not between 1 and 8 or p_scales is null
+  if p_required is null or cardinality(p_required) not between 1 and 6 or p_scales is null
      or jsonb_typeof(p_scales) <> 'array'
      or jsonb_array_length(p_scales) <> cardinality(p_required) then
-    raise exception 'one scale per component of the required class, 1 to 8 components'
+    raise exception 'one scale per component of the required class, 1 to 6 components'
       using errcode = 'check_violation';
   end if;
   for v_i in 1 .. cardinality(p_required) loop

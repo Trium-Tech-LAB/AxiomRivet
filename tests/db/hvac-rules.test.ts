@@ -537,6 +537,10 @@ describe("HVAC rules through the database, the engine and Lean", () => {
     expect(await decide(["F300"], [["F300", "f 300"]])).toBe(CHECK_VIOLATION);
     expect(await decide(["F300"], [["F300"]])).toBe(CHECK_VIOLATION);
     expect(await decide(["F300", "60"], [["F200", "F300"]])).toBe(CHECK_VIOLATION);
+    // At most 6 components, as many as the engine compares.
+    const component = ["F200", "F300"];
+    expect(await decide(Array(7).fill("F300"), Array(7).fill(component))).toBe(CHECK_VIOLATION);
+    expect(await decide(Array(6).fill("F300"), Array(6).fill(component))).toBeUndefined();
     expect(await decide(["F300"], [["F200", "F300"]])).toBeUndefined();
   });
 

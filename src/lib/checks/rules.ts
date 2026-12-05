@@ -9,6 +9,9 @@ import type { Database } from "../database.types";
  * then the generic kinds of R20 and the HVAC and smoke control rules of R24, R25, R27 and R29
  * (docs/RULES-HVAC.md).
  */
+/** Components of a required class the engine compares (MAX_CLASS_COMPONENTS, engine/src/kinds.rs). */
+export const MAX_CLASS_COMPONENTS = 6;
+
 export const ENGINE_RULES = [
   "duct_air_velocity_max",
   "pipe_water_velocity_max",

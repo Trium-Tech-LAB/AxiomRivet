@@ -2,6 +2,8 @@
 // each rule. The database decides which names a rule reads (public.rule_inputs,
 // public.rule_list_inputs); this file keeps the TypeScript side in step with it.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { translate } from "@/i18n";
 import {
@@ -12,6 +14,7 @@ import {
   inputLabel,
   isSmokeRule,
   LIST_INPUTS,
+  MAX_CLASS_COMPONENTS,
   parseInputName,
   RULE_GROUPS,
   RULES,
@@ -102,6 +105,14 @@ describe("engine request", () => {
 });
 
 describe("rules as the screens list them", () => {
+  it("accepts as many class components as the engine compares", () => {
+    const kinds = readFileSync(
+      fileURLToPath(new URL("../../engine/src/kinds.rs", import.meta.url)),
+      "utf8",
+    );
+    expect(kinds).toContain(`pub const MAX_CLASS_COMPONENTS: usize = ${MAX_CLASS_COMPONENTS};`);
+  });
+
   it("groups every rule once, and every engine rule is reachable", () => {
     const grouped = Object.values(RULE_GROUPS).flat();
     expect(new Set(grouped).size).toBe(grouped.length);

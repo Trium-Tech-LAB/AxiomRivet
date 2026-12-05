@@ -32,7 +32,8 @@ smoke control rule shows only possible gaps.
   validated or rejected after a run (a list item, an optional input, a label) marks that result
   "to revalidate" with the item named; a proposal alone does not.
 - **Classes.** A required class is one requirement version holding the required label and the
-  scale of each component, written by the person who validates it; only that decision writes it.
+  scale of each component (at most 6 components, the engine's limit), written by the person who
+  validates it; only that decision writes it.
   The stated class is a list of labels, items 1 to n with no gap, else not verifiable.
 - **Temperatures.** An input in `°C` or `degC` may be negative; no other value may.
 - **Known limits.** The one-line fire safety statement is on the checks screen and in the export,

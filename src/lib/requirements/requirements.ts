@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
 import { CONTRACT_PHASES } from "../contract/kinds";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
@@ -211,7 +212,7 @@ export const decideClassRequirement = createServerFn({ method: "POST" })
           }),
         )
         .min(1)
-        .max(8),
+        .max(MAX_CLASS_COMPONENTS),
     }),
   )
   .handler(async ({ data }) => {
