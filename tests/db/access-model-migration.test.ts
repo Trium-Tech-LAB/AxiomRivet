@@ -14,7 +14,7 @@ import { DB_URL, ownerSql } from "./helpers";
 
 const dir = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 const FIRST = "20261207200000";
-// The last migration of R11: later steps (R15's review fragments) change what accounts read on
+// The last migration of R11: later steps (R15's review fragments, the labels of 0.9's check inputs) change what accounts read on
 // purpose, so they are applied after the comparison, before the catalog guards.
 const LAST = "20261207299999";
 const files = readdirSync(dir)
@@ -294,9 +294,11 @@ describe("the catalog (design test 2)", () => {
         "dashboard_counts",
         "dashboard_items",
         "decide_check_input",
+        "decide_class_requirement",
         "decide_not_applicable",
         "decide_requirement",
         "enter_check_input",
+        "enter_check_label",
         "feedback_export",
         "grant_derogation",
         "grant_role",

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
 import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedRequirement } from "./requirements/simulated";
-import { COMPARATORS, QUANTITY_KINDS } from "./requirements/values";
+import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 
 export { CONTRACT_STATUS, TECHNICAL_MERIT };
 
@@ -75,7 +75,7 @@ export const requirementProposalSchema = z.object({
   passage: z.string().max(2000),
   quantity: z
     .object({
-      kind: z.enum(QUANTITY_KINDS),
+      kind: z.enum(PROPOSED_QUANTITY_KINDS),
       comparator: z.enum(COMPARATORS),
       threshold: z.string().max(30),
       unit: z.string().max(20),
@@ -325,6 +325,37 @@ const isOpenRouter = (baseURL: string) => {
  */
 export const OPENROUTER_PROVIDER_POLICY = { zdr: true, data_collection: "deny" } as const;
 
+/** Reasoning effort of an OpenAI-compatible call; "none" turns reasoning off where the model allows it. */
+export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+/** The three calls of a model client; each may run at its own effort (evals/MODELS.md). */
+export const LLM_TASKS = ["assessment", "requirement", "classification"] as const;
+export type LlmTask = (typeof LLM_TASKS)[number];
+export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
+
+/**
+ * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION) for one.
+ * Unset: no effort is sent and the provider's default applies. A value outside the list stops
+ * the run instead of being dropped silently.
+ */
+export function effortsFromEnv(env: NodeJS.ProcessEnv): TaskEfforts {
+  const read = (name: string) => {
+    const value = env[name];
+    if (!value) return undefined;
+    const effort = REASONING_EFFORTS.find((e) => e === value);
+    if (!effort) throw new Error(`${name} must be one of ${REASONING_EFFORTS.join(", ")}`);
+    return effort;
+  };
+  const all = read("LLM_EFFORT");
+  return Object.fromEntries(
+    LLM_TASKS.flatMap((task) => {
+      const effort = read(`LLM_EFFORT_${task.toUpperCase()}`) ?? all;
+      return effort ? [[task, effort]] : [];
+    }),
+  );
+}
+
 /** Chat-completions client for an OpenAI-compatible endpoint (OpenRouter, Ollama, vLLM...). */
 export class OpenAiCompatibleModel implements ModelClient {
   constructor(
@@ -334,6 +365,8 @@ export class OpenAiCompatibleModel implements ModelClient {
     private apiKey: string,
     private fetchFn: typeof fetch = fetch,
     private sleep: (ms: number) => Promise<void> = wait,
+    /** A task without an effort gets the provider's default for the model. */
+    private efforts: TaskEfforts = {},
   ) {}
 
   /** One call plus up to two retries on 429, 5xx and network errors; other failures pass at once. */
@@ -374,7 +407,7 @@ export class OpenAiCompatibleModel implements ModelClient {
   }
 
   async assess(prompt: Prompt): Promise<ModelAnswer> {
-    return this.call(prompt, llmAssessmentSchema, OPENAI_SCHEMA_INSTRUCTION);
+    return this.call(prompt, llmAssessmentSchema, OPENAI_SCHEMA_INSTRUCTION, "assessment");
   }
 
   async ping(): Promise<void> {
@@ -392,6 +425,7 @@ export class OpenAiCompatibleModel implements ModelClient {
       prompt,
       requirementProposalSchema,
       schemaInstruction(requirementProposalSchema),
+      "requirement",
     );
   }
 
@@ -400,6 +434,7 @@ export class OpenAiCompatibleModel implements ModelClient {
       prompt,
       pieceClassificationSchema,
       schemaInstruction(pieceClassificationSchema),
+      "classification",
     );
   }
 
@@ -407,7 +442,9 @@ export class OpenAiCompatibleModel implements ModelClient {
     prompt: Prompt,
     schema: T,
     instruction: string,
+    task: LlmTask,
   ): Promise<z.infer<T> & { usage?: TokenUsage }> {
+    const effort = this.efforts[task];
     const response = await this.post({
       model: this.model,
       messages: [
@@ -418,6 +455,9 @@ export class OpenAiCompatibleModel implements ModelClient {
       // The provider's default sampling changed the answer on a rerun in most real cases.
       temperature: 0,
       response_format: { type: "json_object" },
+      // OpenRouter's unified parameter; other servers take OpenAI's.
+      ...(effort &&
+        (isOpenRouter(this.baseURL) ? { reasoning: { effort } } : { reasoning_effort: effort })),
     });
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
@@ -479,7 +519,14 @@ export function getAssessmentModel(): ModelClient {
       throw new NoProviderError(
         "No LLM provider: LLM_API=openai requires LLM_BASE_URL, LLM_API_KEY and LLM_MODEL",
       );
-    return new OpenAiCompatibleModel(id, baseURL, apiKey);
+    return new OpenAiCompatibleModel(
+      id,
+      baseURL,
+      apiKey,
+      undefined,
+      undefined,
+      effortsFromEnv(process.env),
+    );
   }
   if (process.env.LLM_BASE_URL && isOpenRouter(process.env.LLM_BASE_URL))
     throw new NoProviderError(

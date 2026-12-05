@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "eval": "tsx evals/eval.ts",
     "eval:assistant": "tsx evals/assistant.ts",
+    "bench:models": "tsx evals/models.ts",
     "measure": "tsx evals/measure.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
     "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",
@@ -28,7 +29,9 @@
     "search:setup": "tsx scripts/search-setup.ts",
     "search:qdrant": "tsx scripts/qdrant.ts",
     "search:reindex": "tsx scripts/search-reindex.ts",
-    "search:status": "tsx scripts/search-status.ts"
+    "search:status": "tsx scripts/search-status.ts",
+    "status": "tsx scripts/status.ts",
+    "demo:load": "tsx scripts/demo-load.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

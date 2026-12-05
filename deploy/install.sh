@@ -1,111 +1,139 @@
 #!/usr/bin/env bash
-# Installs, or upgrades, AxiomRivet on this server from the checkout it sits in, which must be
-# /opt/axiomrivet/app (docs/DEPLOY.md). Run as root; safe to run again. It touches nothing it did
-# not create: no firewall rule, no other proxy site, no other container, no port outside 127.0.0.1
-# unless /etc/axiomrivet/axiomrivet.conf says so.
+# Installs, or upgrades, AxiomRivet in one command (docs/DEPLOY.md):
+#
+#   sudo /opt/axiomrivet/app/deploy/install.sh [--demo [EMAIL]]
+#
+# On a Linux server, from the checkout at /opt/axiomrivet/app, as root. It builds the application
+# image from pinned inputs only (deploy/image/Dockerfile), starts every part in Docker, applies the
+# migrations, checks that every part answers at its pinned version, and, with --demo, loads the
+# fabricated demonstration project into a new account. Safe to run again: a second run on the same
+# commit changes nothing. It touches nothing it did not create: no package, no firewall rule, no
+# other proxy site, no other container, no port outside 127.0.0.1 unless
+# /etc/axiomrivet/axiomrivet.conf says so.
+#
+# With --evaluation, on a workstation (Linux, or macOS with Docker Desktop or colima) and without
+# root: the settings and data go to ~/.axiomrivet, and the site to https://localhost:8443, or the
+# port given with --port (docs/DEPLOY.md, "Evaluation on a workstation"). The install stops before
+# starting anything if a port it needs is already used by another program.
 set -euo pipefail
 
-APP=/opt/axiomrivet/app
-OPT=/opt/axiomrivet
-ETC=/etc/axiomrivet
-
-# Pinned toolchains, checked by SHA-256 before use (digests as their publishers state them;
-# pnpm's is of the npm registry tarball, which matches the registry's SHA-512 integrity and is
-# the same JavaScript on x86-64 and arm64).
-NODE_VERSION=26.13.1
-PNPM_VERSION=10.33.0
-PNPM_SHA256=bfcc1bcbad279b13a516c446a75b3c58b6904b45d57a1951411015e50b751a80
-LEAN_VERSION=4.36.0
-case "$(uname -m)" in
-x86_64)
-	NODE_ARCH=x64
-	NODE_SHA256=5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864
-	LEAN_FILE=lean-$LEAN_VERSION-linux.tar.zst
-	LEAN_SHA256=2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb
-	;;
-aarch64)
-	NODE_ARCH=arm64
-	NODE_SHA256=89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd
-	LEAN_FILE=lean-$LEAN_VERSION-linux_aarch64.tar.zst
-	LEAN_SHA256=35471998152191ef809418ce5bf61f8fc5f209e5e3be05b48bdc4949fdb3e726
-	;;
-*)
-	echo "install: unsupported architecture $(uname -m)" >&2
-	exit 1
-	;;
-esac
-
+started=$(date +%s)
 say() { printf '\n== %s\n' "$*"; }
 die() {
 	echo "install: $*" >&2
 	exit 1
 }
 
-[ "$(id -u)" = 0 ] || die "run as root (sudo deploy/install.sh)"
-[ "$(cd "$(dirname "$0")/.." && pwd -P)" = "$APP" ] || die "the repository must be checked out at $APP"
-command -v docker >/dev/null && docker compose version >/dev/null 2>&1 ||
-	die "Docker with the compose plugin is required (docs/DEPLOY.md, Prerequisites)"
+APP=$(cd "$(dirname "$0")/.." && pwd -P)
+mode=server
+demo=
+port=
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--demo)
+		demo=demo@axiomrivet.test
+		if [ $# -gt 1 ] && [ "${2#--}" = "$2" ]; then
+			demo=$2
+			shift
+		fi
+		;;
+	--evaluation) mode=evaluation ;;
+	--port)
+		[ $# -gt 1 ] && [ "$2" -ge 1024 ] 2>/dev/null && [ "$2" -le 65535 ] ||
+			die "--port needs a port number from 1024 to 65535"
+		port=$2
+		shift
+		;;
+	*) die "unknown option $1 (usage: install.sh [--evaluation [--port PORT]] [--demo [EMAIL]])" ;;
+	esac
+	shift
+done
 
-say "system packages"
-# A shared server: no package already installed is upgraded, and no other service is restarted
-# (needrestart, which Ubuntu runs after apt, is suspended for this call).
-apt-get update -qq
-DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-upgrade \
-	--no-install-recommends bubblewrap cargo ca-certificates curl git openssl xz-utils zstd >/dev/null
+if [ "$mode" = server ]; then
+	ETC=/etc/axiomrivet
+	[ "$(id -u)" = 0 ] || die "run as root (sudo deploy/install.sh), or use --evaluation on a workstation"
+	[ "$APP" = /opt/axiomrivet/app ] || die "the repository must be checked out at /opt/axiomrivet/app"
+else
+	[ "$(id -u)" != 0 ] || die "--evaluation runs as your own account, not root"
+	ETC=$HOME/.axiomrivet/etc
+fi
+[ -z "$port" ] || [ "$mode" = evaluation ] ||
+	die "--port is for --evaluation; on a server, set AXR_HTTPS_PORT and AXR_PUBLIC_URL in $ETC/axiomrivet.conf"
+export AXR_APP="$APP" AXR_ETC="$ETC"
+axr() { "$APP/deploy/axr" "$@"; }
 
-say "account axiomrivet"
-id axiomrivet >/dev/null 2>&1 ||
-	useradd --system --home-dir /var/lib/axiomrivet --create-home --shell /usr/sbin/nologin axiomrivet
+say "prerequisites"
+command -v docker >/dev/null || die "Docker is required (docs/DEPLOY.md, Prerequisites)"
+docker compose version >/dev/null 2>&1 || die "the Docker compose plugin is required"
+docker buildx version >/dev/null 2>&1 || die "the Docker buildx plugin is required (it builds the image)"
+command -v openssl >/dev/null || die "openssl is required"
+docker info >/dev/null 2>&1 || die "Docker is not running, or this account may not use it"
+echo "docker $(docker version -f '{{.Server.Version}}'), compose $(docker compose version --short)"
+
+if [ "$mode" = server ]; then
+	say "account axiomrivet"
+	id axiomrivet >/dev/null 2>&1 ||
+		useradd --system --home-dir /var/lib/axiomrivet --create-home --shell /usr/sbin/nologin axiomrivet
+fi
 
 say "settings in $ETC"
 install -d -m 755 "$ETC"
-[ -f "$ETC/axiomrivet.conf" ] || install -m 644 "$APP/deploy/axiomrivet.conf.example" "$ETC/axiomrivet.conf"
+if [ ! -f "$ETC/axiomrivet.conf" ]; then
+	if [ "$mode" = server ]; then
+		install -m 644 "$APP/deploy/axiomrivet.conf.example" "$ETC/axiomrivet.conf"
+	else
+		# The workstation's own data directories and account, nothing outside the home folder.
+		sed -e "s|^AXR_DATA=.*|AXR_DATA=$HOME/.axiomrivet/data|" \
+			-e "s|^AXR_BACKUP_DIR=.*|AXR_BACKUP_DIR=$HOME/.axiomrivet/backups|" \
+			"$APP/deploy/axiomrivet.conf.example" >"$ETC/axiomrivet.conf"
+		{
+			printf 'AXR_UID=%s\nAXR_GID=%s\n' "$(id -u)" "$(id -g)"
+			# The proxy publishes its port instead of using the host's network, which Docker
+			# Desktop does not give.
+			echo "AXR_COMPOSE_OVERRIDE=$APP/deploy/compose.evaluation.yml"
+		} >>"$ETC/axiomrivet.conf"
+	fi
+fi
+# --port, at the first install or later: the HTTPS port and the address shown to the user.
+if [ -n "$port" ]; then
+	sed -i.bak -e "s|^AXR_HTTPS_PORT=.*|AXR_HTTPS_PORT=$port|" \
+		-e "s|^AXR_PUBLIC_URL=https://localhost:[0-9]*$|AXR_PUBLIC_URL=https://localhost:$port|" \
+		"$ETC/axiomrivet.conf"
+	rm -f "$ETC/axiomrivet.conf.bak"
+fi
 set -a
 # shellcheck source=/dev/null
 . "$ETC/axiomrivet.conf"
 set +a
 
-# Downloads $1 to $2 and checks it against $3, or stops.
-fetch() {
-	curl -fsSL --retry 3 -o "$2" "$1"
-	echo "$3  $2" | sha256sum --quiet -c - || die "$1 does not match its pinned SHA-256"
-}
-
-say "Node.js $NODE_VERSION and pnpm $PNPM_VERSION"
-if [ "$("$OPT/node/bin/node" --version 2>/dev/null)" != "v$NODE_VERSION" ]; then
-	tmp=$(mktemp -d)
-	fetch "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-$NODE_ARCH.tar.xz" \
-		"$tmp/node.tar.xz" "$NODE_SHA256"
-	install -d "$OPT/node-$NODE_VERSION"
-	tar -xJf "$tmp/node.tar.xz" -C "$OPT/node-$NODE_VERSION" --strip-components=1 --no-same-owner
-	ln -sfn "node-$NODE_VERSION" "$OPT/node"
-	rm -rf -- "$tmp"
-fi
-export PATH="$OPT/node/bin:$PATH"
-# Into the pinned Node's own tree, never a pnpm found elsewhere on the system.
-if [ "$("$OPT/node/bin/pnpm" --version 2>/dev/null)" != "$PNPM_VERSION" ]; then
-	tmp=$(mktemp -d)
-	fetch "https://registry.npmjs.org/pnpm/-/pnpm-$PNPM_VERSION.tgz" "$tmp/pnpm.tgz" "$PNPM_SHA256"
-	rm -rf -- "$OPT/node/lib/node_modules/pnpm"
-	install -d "$OPT/node/lib/node_modules/pnpm"
-	tar -xzf "$tmp/pnpm.tgz" -C "$OPT/node/lib/node_modules/pnpm" --strip-components=1 --no-same-owner
-	ln -sfn ../lib/node_modules/pnpm/bin/pnpm.cjs "$OPT/node/bin/pnpm"
-	rm -rf -- "$tmp"
+# On a workstation, every port the deployment publishes must be free, or already this deployment's.
+# Otherwise its address would lead to another program (an SSH tunnel to a server on the same port,
+# say) while the install reports success. A server's ports are the operator's (and an upgrade from
+# the R1 layout finds its own services on them until it stops them below).
+if [ "$mode" = evaluation ]; then
+	ours=$(docker ps --filter label=com.docker.compose.project=axiomrivet --format '{{.Ports}}')
+	for p in "$AXR_HTTPS_PORT" "$AXR_APP_PORT" "$AXR_SUPABASE_PORT"; do
+		case "$ours" in *":$p->"*) continue ;; esac
+		if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+			hint="set another port for it in $ETC/axiomrivet.conf"
+			[ "$p" != "$AXR_HTTPS_PORT" ] || hint="run again with --port PORT"
+			die "port $p on 127.0.0.1 is already used by another program (lsof -nP -iTCP:$p -sTCP:LISTEN); $hint"
+		fi
+	done
 fi
 
-say "Lean $LEAN_VERSION"
-if ! "$OPT/lean/bin/lean" --version 2>/dev/null | grep -q "version $LEAN_VERSION,"; then
-	tmp=$(mktemp -d)
-	fetch "https://github.com/leanprover/lean4/releases/download/v$LEAN_VERSION/$LEAN_FILE" \
-		"$tmp/lean.tar.zst" "$LEAN_SHA256"
-	install -d "$OPT/lean-$LEAN_VERSION"
-	tar --zstd -xf "$tmp/lean.tar.zst" -C "$OPT/lean-$LEAN_VERSION" --strip-components=1 --no-same-owner
-	ln -sfn "lean-$LEAN_VERSION" "$OPT/lean"
-	rm -rf -- "$tmp"
-fi
-
-say "secrets (generated once, root only)"
+say "secrets (generated once, readable by $(id -un) only)"
 umask 077
+# A JSON Web Token signed with HS256, base64url without padding.
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+jwt() {
+	local header payload signature now
+	now=$(date +%s)
+	header=$(printf '{"alg":"HS256","typ":"JWT"}' | b64url)
+	payload=$(printf '{"role":"%s","iss":"supabase","iat":%d,"exp":%d}' "$2" "$now" $((now + 315360000)) | b64url)
+	signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -hmac "$1" -binary | b64url)
+	printf '%s.%s.%s' "$header" "$payload" "$signature"
+}
 if [ ! -f "$ETC/stack.env" ]; then
 	JWT_SECRET=$(openssl rand -hex 32)
 	{
@@ -113,22 +141,15 @@ if [ ! -f "$ETC/stack.env" ]; then
 		echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
 		echo "JWT_SECRET=$JWT_SECRET"
 		# The API keys are tokens signed with the JWT secret (anon and service_role, ten years).
-		JWT_SECRET="$JWT_SECRET" node --input-type=module -e '
-			import { createHmac } from "node:crypto";
-			const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-			const now = Math.floor(Date.now() / 1000);
-			for (const [name, role] of [["ANON_KEY", "anon"], ["SERVICE_ROLE_KEY", "service_role"]]) {
-				const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ role, iss: "supabase", iat: now, exp: now + 315360000 })}`;
-				const signature = createHmac("sha256", process.env.JWT_SECRET).update(body).digest("base64url");
-				console.log(`${name}=${body}.${signature}`);
-			}'
+		echo "ANON_KEY=$(jwt "$JWT_SECRET" anon)"
+		echo "SERVICE_ROLE_KEY=$(jwt "$JWT_SECRET" service_role)"
 	} >"$ETC/stack.env"
 	unset JWT_SECRET
 fi
 chmod 600 "$ETC/stack.env"
 if [ ! -f "$ETC/app.env" ]; then
-	anon=$(grep '^ANON_KEY=' "$ETC/stack.env" | cut -d= -f2-)
-	service=$(grep '^SERVICE_ROLE_KEY=' "$ETC/stack.env" | cut -d= -f2-)
+	anon=$(sed -n 's/^ANON_KEY=//p' "$ETC/stack.env")
+	service=$(sed -n 's/^SERVICE_ROLE_KEY=//p' "$ETC/stack.env")
 	sed -e "s|@ANON_KEY@|$anon|" -e "s|@SERVICE_ROLE_KEY@|$service|" \
 		-e "s|@QDRANT_API_KEY@|$(openssl rand -hex 32)|" \
 		"$APP/deploy/app.env.example" >"$ETC/app.env"
@@ -141,39 +162,82 @@ chmod 600 "$ETC/app.env"
 umask 022
 
 say "data in $AXR_DATA"
-install -d -m 750 -o axiomrivet -g axiomrivet "$AXR_DATA" "$AXR_DATA/qdrant" "$AXR_DATA/models"
-install -d -m 700 "$AXR_BACKUP_DIR"
+if [ "$mode" = server ]; then
+	install -d -m 750 -o axiomrivet -g axiomrivet "$AXR_DATA" "$AXR_DATA/qdrant"
+	install -d -m 700 "$AXR_BACKUP_DIR"
+else
+	install -d -m 750 "$AXR_DATA" "$AXR_DATA/qdrant"
+	install -d -m 700 "$AXR_BACKUP_DIR"
+fi
 
-say "operator command and services"
-install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
-install -m 644 "$APP"/deploy/systemd/axiomrivet-*.service "$APP"/deploy/systemd/axiomrivet-*.timer \
-	/etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --quiet axiomrivet-app.service axiomrivet-qdrant.service axiomrivet-backup.timer
-systemctl start axiomrivet-backup.timer
+# The application container's AppArmor profile, where AppArmor is on: it lets bubblewrap create
+# its namespaces there, and nothing more than Docker's own profile otherwise. Without AppArmor
+# (macOS, some distributions) Docker ignores the profile's name.
+if [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ]; then
+	say "AppArmor profile axiomrivet-app"
+	[ "$mode" = server ] || die "AppArmor is on: install as root on a server, not with --evaluation"
+	command -v apparmor_parser >/dev/null || die "AppArmor is on but apparmor_parser is missing (apt install apparmor)"
+	if ! cmp -s "$APP/deploy/security/axiomrivet-app.apparmor" /etc/apparmor.d/axiomrivet-app ||
+		! grep -q '^axiomrivet-app ' /sys/kernel/security/apparmor/profiles; then
+		install -m 644 "$APP/deploy/security/axiomrivet-app.apparmor" /etc/apparmor.d/axiomrivet-app
+		apparmor_parser -r -W /etc/apparmor.d/axiomrivet-app
+		echo "loaded"
+	else
+		echo "unchanged"
+	fi
+elif docker info --format '{{range .SecurityOptions}}{{.}} {{end}}' | grep -q 'name=apparmor'; then
+	# Docker runs in a virtual machine that enforces AppArmor (colima, Lima): the profile must be
+	# loaded there, which this machine cannot do. Probe it with the proxy's pinned image.
+	say "AppArmor profile axiomrivet-app in Docker's virtual machine"
+	probe=$(sed -n 's/^ *image: *\(caddy:.*\)$/\1/p' "$APP/deploy/compose.yml" | head -n 1)
+	docker image inspect "$probe" >/dev/null 2>&1 || docker pull -q "$probe" >/dev/null
+	docker run --rm --security-opt apparmor=axiomrivet-app --entrypoint true "$probe" >/dev/null 2>&1 ||
+		die "Docker's virtual machine enforces AppArmor and has no profile axiomrivet-app. Load $APP/deploy/security/axiomrivet-app.apparmor into it (colima: colima ssh [-p PROFILE] -- sudo apparmor_parser -r -W $APP/deploy/security/axiomrivet-app.apparmor), then run install.sh again"
+	echo "loaded"
+fi
 
-say "application build, as axiomrivet"
-# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker
-# (compose.yml, the Caddyfiles, deploy/db) and to the database superuser (the migrations): all
-# of it stays root's. The account writes only the build outputs, which root never executes.
-outputs=(node_modules dist engine/target .tanstack)
-prune=()
-for dir in "${outputs[@]}"; do prune+=(-path "$APP/$dir" -prune -o); done
-find "$APP" "${prune[@]}" \( ! -user root -o ! -group root \) -exec chown -h root:root {} +
-for dir in "${outputs[@]}"; do
-	install -d -o axiomrivet -g axiomrivet "$APP/$dir"
-	chown -R -h axiomrivet:axiomrivet "$APP/$dir"
-done
-axr pnpm install --frozen-lockfile --reporter=silent
-axr pnpm build
-axr pnpm engine:build
-# The pinned Qdrant release and embedding model, checked against src/lib/search/pins.json.
-axr pnpm search:setup
+if [ "$mode" = server ]; then
+	say "operator command and backup timer"
+	cmp -s "$APP/deploy/axr" /usr/local/sbin/axr || install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
+	if [ -d /run/systemd/system ]; then
+		# An install of R1 ran the application and Qdrant as systemd services: they now run in
+		# Docker, on the same ports and data. The old units are stopped and disabled, not deleted.
+		for unit in axiomrivet-app.service axiomrivet-qdrant.service; do
+			if systemctl is-enabled --quiet "$unit" 2>/dev/null || systemctl is-active --quiet "$unit"; then
+				systemctl disable --now --quiet "$unit"
+				echo "$unit (earlier layout) stopped and disabled; remove it once sudo axr selftest passes"
+			fi
+		done
+		for unit in axiomrivet-backup.service axiomrivet-backup.timer; do
+			cmp -s "$APP/deploy/systemd/$unit" "/etc/systemd/system/$unit" ||
+				install -m 644 "$APP/deploy/systemd/$unit" /etc/systemd/system/
+		done
+		systemctl daemon-reload
+		systemctl enable --quiet --now axiomrivet-backup.timer
+	fi
+	# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker
+	# (compose.yml, the Caddyfiles, deploy/db, deploy/security) and to the database superuser (the
+	# migrations): all of it must stay root's.
+	find "$APP" \( ! -user root -o ! -group root \) -exec chown -h root:root {} +
+fi
 
-say "start"
+say "image and start (the first build downloads about 1.5 GB and takes several minutes)"
 axr up
 
+if [ -n "$demo" ]; then
+	say "demonstration project"
+	axr demo "$demo"
+fi
+
+say "status"
+axr pnpm -s status || die "a part is not healthy: see above, then sudo axr status"
+
 echo
-echo "AxiomRivet listens on https://$AXR_SITE_NAME:$AXR_HTTPS_PORT (bound to $AXR_HTTPS_BIND)."
-echo "Next: set the LLM provider in $ETC/app.env, then sudo axr up; create accounts with"
-echo "sudo axr user-add EMAIL; check the deployment with sudo axr selftest (docs/DEPLOY.md)."
+echo "AxiomRivet $(axr compose exec -T app printenv AXR_REVISION | cut -c1-12) is up in $(($(date +%s) - started)) s."
+echo "Open $AXR_PUBLIC_URL (bound to $AXR_HTTPS_BIND:$AXR_HTTPS_PORT)."
+if [ "$mode" = server ]; then
+	echo "Next: set the LLM provider in $ETC/app.env, then sudo axr up; create accounts with"
+	echo "sudo axr user-add EMAIL; check the deployment with sudo axr selftest (docs/DEPLOY.md)."
+else
+	echo "Commands: AXR_ETC=$ETC $APP/deploy/axr <command> (docs/DEPLOY.md)."
+fi

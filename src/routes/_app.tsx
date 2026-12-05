@@ -19,6 +19,7 @@ import {
   Search,
   Send,
   Settings,
+  Stethoscope,
   UserCog,
   Users,
 } from "lucide-react";
@@ -183,7 +184,7 @@ function AppLayout() {
   const doSignOut = useServerFn(signOut);
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-0.5 overflow-x-auto px-2.5 py-3 md:sticky md:top-0 md:h-screen md:overflow-y-auto md:py-4">
+      <aside className="flex flex-col gap-0.5 overflow-x-auto px-2.5 py-3 md:sticky md:top-(--preview-h) md:h-[calc(100vh-var(--preview-h))] md:overflow-y-auto md:py-4">
         <Link
           to="/projects"
           className="mb-2 flex items-center gap-2 rounded-lg px-3 py-1 text-[1.0625rem] focus-visible:outline-2 focus-visible:outline-ring md:mb-4"
@@ -209,6 +210,12 @@ function AppLayout() {
             <Link to="/settings/accounts" className={item}>
               <UserCog aria-hidden />
               {t("nav.accounts")}
+            </Link>
+          )}
+          {deploymentAdmin && (
+            <Link to="/settings/status" className={item}>
+              <Stethoscope aria-hidden />
+              {t("nav.status")}
             </Link>
           )}
           <button type="button" className={item} onClick={() => void doSignOut()}>

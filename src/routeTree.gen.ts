@@ -18,6 +18,7 @@ import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.ind
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
 import { Route as AppSettingsAccountsRouteImport } from './routes/_app/settings.accounts'
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
+import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
 import { Route as AppProjectsProjectIdChecksRouteImport } from './routes/_app/projects.$projectId_.checks'
@@ -76,6 +77,11 @@ const AppSettingsAccountsRoute = AppSettingsAccountsRouteImport.update({
 const AppSettingsModelRoute = AppSettingsModelRouteImport.update({
   id: '/settings/model',
   path: '/settings/model',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsStatusRoute = AppSettingsStatusRouteImport.update({
+  id: '/settings/status',
+  path: '/settings/status',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProjectsProjectIdAuditRoute =
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
   '/settings/model': typeof AppSettingsModelRoute
+  '/settings/status': typeof AppSettingsStatusRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
@@ -202,6 +209,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
   '/settings/model': typeof AppSettingsModelRoute
+  '/settings/status': typeof AppSettingsStatusRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
@@ -229,6 +237,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/settings/accounts': typeof AppSettingsAccountsRoute
   '/_app/settings/model': typeof AppSettingsModelRoute
+  '/_app/settings/status': typeof AppSettingsStatusRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
   '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
@@ -256,6 +265,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/settings/accounts'
     | '/settings/model'
+    | '/settings/status'
     | '/projects/'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
@@ -281,6 +291,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/settings/accounts'
     | '/settings/model'
+    | '/settings/status'
     | '/projects'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
@@ -307,6 +318,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId'
     | '/_app/settings/accounts'
     | '/_app/settings/model'
+    | '/_app/settings/status'
     | '/_app/projects/'
     | '/_app/projects/$projectId_/audit'
     | '/_app/projects/$projectId_/chain'
@@ -396,6 +408,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/model'
       fullPath: '/settings/model'
       preLoaderRoute: typeof AppSettingsModelRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/status': {
+      id: '/_app/settings/status'
+      path: '/settings/status'
+      fullPath: '/settings/status'
+      preLoaderRoute: typeof AppSettingsStatusRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/audit': {
@@ -510,6 +529,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppSettingsAccountsRoute: typeof AppSettingsAccountsRoute
   AppSettingsModelRoute: typeof AppSettingsModelRoute
+  AppSettingsStatusRoute: typeof AppSettingsStatusRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
   AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
@@ -532,6 +552,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppSettingsAccountsRoute: AppSettingsAccountsRoute,
   AppSettingsModelRoute: AppSettingsModelRoute,
+  AppSettingsStatusRoute: AppSettingsStatusRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
   AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,

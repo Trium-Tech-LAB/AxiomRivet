@@ -132,6 +132,9 @@ const WORKER = fileURLToPath(new URL("./render-worker.mjs", import.meta.url));
 /** The environment a child process gets: no key, no token, only what it needs to run. */
 const childEnv = () => ({
   PATH: process.env.PATH ?? "",
+  // The canvas module asks for the home directory as it loads: a server account without an entry
+  // in the password file (a container's) has none but HOME.
+  ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
   ...(process.env.TESSDATA_PREFIX ? { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX } : {}),
   OMP_THREAD_LIMIT: "1",
 });
