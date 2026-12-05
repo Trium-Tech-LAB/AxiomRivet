@@ -1766,7 +1766,7 @@ export const fr: Messages = {
     indicative: "Non validé, résultat indicatif",
     notProves: "Ce que cela ne montre pas",
     notProvesText:
-      "Seul le texte est lu : aucun symbole, aucune géométrie, rien des fichiers DWG, Revit ou IFC. Une page sans couche texte est lue par l'OCR local, sur cette machine uniquement. Un repère dessiné en traits sur une page qui a une couche texte est manqué, sauf si le plan est lu par l'OCR sur toutes ses pages ; un repère coupé sur deux lignes n'est pas lu. Chaque liste ne couvre que les plans, pièces et notes que vous pouvez lire.",
+      "Seul le texte est lu : aucun symbole, aucune géométrie, rien des fichiers DWG, Revit ou IFC. Une page sans couche texte est lue par l'OCR local, sur cette machine uniquement. Un repère dessiné en traits sur une page qui a une couche texte est manqué, sauf si le plan est lu par l'OCR sur toutes ses pages ; un repère coupé sur deux lignes n'est pas lu. Chaque liste ne couvre que les plans, pièces et notes que vous pouvez lire. Un repère doit être isolé : à l'intérieur d'un code plus long relié par « - », « _ » ou « . », il n'est pas lu, alors que « / » sépare deux repères ; une plage comme « CTA-01 à 04 » ne compte que son premier repère. Sur une page scannée, l'OCR ne lit que le texte horizontal. Un préfixe finissant par un chiffre, sans séparateur, peut écrire un même repère de deux façons.",
     external: "Les repères d'équipement sont lus par les comptes de l'entreprise uniquement.",
     pattern: {
       title: "Motif des repères",
@@ -1830,6 +1830,7 @@ export const fr: Messages = {
         no_text: "l'OCR local n'a lu aucun texte",
         ocr_failed: "l'OCR local n'a pas pu la lire",
         ocr_limit: "au-delà d'une limite de la lecture (pages, pages lues par OCR ou durée)",
+        text_failed: "sa couche texte n'a pas pu être lue",
       },
     },
     none: "Aucun.",
@@ -1843,6 +1844,7 @@ export const fr: Messages = {
       unreadableFile: "Ce fichier n'a pas pu être ouvert.",
       stale: "Le motif a changé entre-temps : rechargez la page.",
       forbidden: "Non autorisé : votre rôle ou vos lots ne le couvrent pas.",
+      busy: "D'autres plans sont en cours de lecture sur ce serveur : réessayez dans un instant.",
       invalid: "Refusé : vérifiez le motif.",
     },
   },

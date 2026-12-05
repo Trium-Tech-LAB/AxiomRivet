@@ -29,6 +29,29 @@ async function all<T>(
   }
 }
 
+/** Ids per request in an `in` filter: the list travels in the URL. */
+const CHUNK = 100;
+/** Every row of a query filtered on `ids`, chunk by chunk. */
+async function allIn<T>(
+  ids: string[],
+  page: (
+    chunk: string[],
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK);
+    out.push(...(await all<T>((from, to) => page(chunk, from, to))));
+  }
+  return out;
+}
+
+/** Readings running on this server at once: each may hold the OCR for minutes. */
+const MAX_RUNNING = 2;
+let running = 0;
+
 /** The project's current pattern, or null before a person sets one. */
 export async function currentPattern(db: Client, projectId: string) {
   const { data, error } = await db
@@ -44,7 +67,10 @@ export async function currentPattern(db: Client, projectId: string) {
 
 export type ReadOutcome =
   | { ok: true; readingId: string; pages: number; occurrences: number }
-  | { ok: false; error: "noPattern" | "notDrawing" | "unreadableFile" | "stale" | "forbidden" };
+  | {
+      ok: false;
+      error: "noPattern" | "notDrawing" | "unreadableFile" | "stale" | "forbidden" | "busy";
+    };
 
 /** Reads a drawing of the register with the project's current pattern and records the reading. */
 export async function recordTagReading(
@@ -61,20 +87,29 @@ export async function recordTagReading(
   if (error) throw new Error(error.message);
   if (document?.type !== "execution_document" || document.register_entry?.kind !== "drawing")
     return { ok: false, error: "notDrawing" };
+  // The database checks the role again; this spares the OCR to an account it would refuse.
+  const roles = await db.rpc("my_roles", { p_project_id: document.project_id });
+  if (roles.error) throw new Error(roles.error.message);
+  if (!(roles.data ?? []).some((r) => r === "producer" || r === "checker"))
+    return { ok: false, error: "forbidden" };
   const pattern = await currentPattern(db, document.project_id);
   if (!pattern) return { ok: false, error: "noPattern" };
-  const file = document.storage_path
-    ? await db.storage.from("documents").download(document.storage_path)
-    : null;
-  if (!file || file.error || !file.data) return { ok: false, error: "unreadableFile" };
+  if (running >= MAX_RUNNING) return { ok: false, error: "busy" };
+  running++;
   let reading: Awaited<ReturnType<typeof readDrawingTags>>;
   try {
+    const file = document.storage_path
+      ? await db.storage.from("documents").download(document.storage_path)
+      : null;
+    if (!file || file.error || !file.data) return { ok: false, error: "unreadableFile" };
     reading = await readDrawingTags(new Uint8Array(await file.data.arrayBuffer()), pattern, {
       mode,
       readTile,
     });
   } catch {
     return { ok: false, error: "unreadableFile" };
+  } finally {
+    running--;
   }
   const recorded = await db.rpc("record_tag_reading", {
     p_document_id: documentId,
@@ -104,28 +139,28 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
   const pieceIds = (inForce.data ?? [])
     .filter((p) => (LISTING_KINDS as readonly string[]).includes(p.piece_kind))
     .map((p) => p.document_id);
-  const [pieces, links, fragments, items] = await Promise.all([
-    all((from, to) =>
+  const [pieces, links, fragments, items, notes] = await Promise.all([
+    allIn(pieceIds, (chunk, from, to) =>
       db
         .from("document")
         .select("id, file_name, piece_kind")
-        .in("id", pieceIds)
+        .in("id", chunk)
         .order("id")
         .range(from, to),
     ),
-    all((from, to) =>
+    allIn(pieceIds, (chunk, from, to) =>
       db
         .from("document_work_package")
         .select("document_id, work_package_id")
-        .in("document_id", pieceIds)
+        .in("document_id", chunk)
         .order("id")
         .range(from, to),
     ),
-    all((from, to) =>
+    allIn(pieceIds, (chunk, from, to) =>
       db
         .from("fragment")
         .select("id, document_id, page, text")
-        .in("document_id", pieceIds)
+        .in("document_id", chunk)
         .order("id")
         .range(from, to),
     ),
@@ -137,6 +172,7 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
         .order("seq")
         .range(from, to),
     ),
+    currentDocuments(db, projectId, "calculation_note"),
   ]);
   const packagesOf = new Map<string, string[]>();
   for (const l of links)
@@ -155,19 +191,13 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
         passage: f.text,
         workPackageIds: packagesOf.get(f.document_id) ?? [],
       });
-  // The current version of each item; a rejected item lists nothing.
-  const current = new Map(items.map((i) => [i.item_id, i]));
-  const live = [...current.values()].filter((i) => i.status !== "rejected");
-  const noteIds = [...new Set(live.map((i) => i.document_id))];
-  const notes = await all((from, to) =>
-    db
-      .from("document")
-      .select("id, index_label, register_entry(code, work_package_id)")
-      .in("id", noteIds)
-      .order("id")
-      .range(from, to),
-  );
+  // The current version of each item of the current index of each note, validated by a person:
+  // a model's proposal nobody decided on lists nothing, nor does a rejected item.
   const note = new Map(notes.map((n) => [n.id, n]));
+  const current = new Map(items.map((i) => [i.item_id, i]));
+  const live = [...current.values()].filter(
+    (i) => i.status === "validated" && note.has(i.document_id),
+  );
   for (const i of live) {
     const n = note.get(i.document_id);
     for (const tag of tagsOf([i.quantity, i.passage, ...i.inputs].join("\n")))
@@ -175,68 +205,102 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
         tag,
         source: "note",
         documentId: i.document_id,
-        label: [n?.register_entry?.code, n?.index_label].filter(Boolean).join(" "),
+        label: n?.label ?? "",
         page: null,
         fragmentId: i.fragment_id,
         passage: i.passage,
-        workPackageIds: n?.register_entry?.work_package_id
-          ? [n.register_entry.work_package_id]
-          : [],
+        workPackageIds: n?.workPackageId ? [n.workPackageId] : [],
       });
   }
   return out;
 }
 
-/** The latest index of each drawing of the register, with its latest reading by `patternId`. */
+/**
+ * One document per register entry of `kind`: the latest imported at the entry's current index (the
+ * latest one drafted, as the register shows it), else the latest imported. Earlier indices are
+ * superseded.
+ */
+async function currentDocuments(
+  db: Client,
+  projectId: string,
+  kind: "drawing" | "calculation_note",
+) {
+  const [rows, states] = await Promise.all([
+    all((from, to) =>
+      db
+        .from("document")
+        .select(
+          "id, file_name, index_label, imported_at, register_entry!inner(id, code, kind, work_package_id)",
+        )
+        .eq("project_id", projectId)
+        .eq("type", "execution_document")
+        .eq("register_entry.kind", kind)
+        .order("imported_at")
+        .order("id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      db
+        .from("register_entry_state")
+        .select("entry_id, index_label")
+        .eq("project_id", projectId)
+        .eq("kind", kind)
+        .order("entry_id")
+        .range(from, to),
+    ),
+  ]);
+  const currentIndex = new Map(states.map((s) => [s.entry_id, s.index_label]));
+  const chosen = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    const held = chosen.get(r.register_entry.id);
+    const atCurrent = (d: (typeof rows)[number]) =>
+      d.index_label === currentIndex.get(d.register_entry.id);
+    if (!held || atCurrent(r) || !atCurrent(held)) chosen.set(r.register_entry.id, r);
+  }
+  return [...chosen.values()].map((d) => ({
+    id: d.id,
+    entryId: d.register_entry.id,
+    fileName: d.file_name,
+    index: d.index_label,
+    label: [d.register_entry.code, d.index_label].filter(Boolean).join(" "),
+    workPackageId: d.register_entry.work_package_id,
+  }));
+}
+
+/** The current index of each drawing of the register, with its latest reading by `patternId`. */
 async function drawings(db: Client, projectId: string, patternId: string | null) {
-  const rows = await all((from, to) =>
-    db
-      .from("document")
-      .select(
-        "id, file_name, index_label, imported_at, register_entry!inner(id, code, title, kind, work_package_id)",
-      )
-      .eq("project_id", projectId)
-      .eq("type", "execution_document")
-      .eq("register_entry.kind", "drawing")
-      .order("imported_at")
-      .order("id")
-      .range(from, to),
-  );
-  // An earlier index of the same entry is superseded: the latest imported one is read.
-  const latest = [...new Map(rows.map((r) => [r.register_entry.id, r])).values()];
-  const ids = latest.map((d) => d.id);
+  const current = await currentDocuments(db, projectId, "drawing");
   const readings = patternId
     ? await all((from, to) =>
         db
           .from("tag_reading")
           .select("id, document_id, mode, created_at, pages")
           .eq("pattern_id", patternId)
-          .in("document_id", ids)
           .order("seq", { ascending: false })
           .range(from, to),
       )
     : [];
   const reading = new Map<string, (typeof readings)[number]>();
   for (const r of readings) if (!reading.has(r.document_id)) reading.set(r.document_id, r);
-  const readingIds = [...reading.values()].map((r) => r.id);
-  const occurrences = await all((from, to) =>
+  const readingIds = current.flatMap((d) => reading.get(d.id)?.id ?? []);
+  const occurrences = await allIn(readingIds, (chunk, from, to) =>
     db
       .from("tag_occurrence")
       .select("reading_id, page, tag, found, rect, source, confidence")
-      .in("reading_id", readingIds)
+      .in("reading_id", chunk)
       .order("id")
       .range(from, to),
   );
-  return latest
+  return current
     .map((d): DrawingRead & { fileName: string; index: string | null; entryId: string } => {
       const r = reading.get(d.id);
       return {
         documentId: d.id,
-        entryId: d.register_entry.id,
-        fileName: d.file_name,
-        index: d.index_label,
-        label: [d.register_entry.code, d.index_label].filter(Boolean).join(" "),
-        workPackageId: d.register_entry.work_package_id,
+        entryId: d.entryId,
+        fileName: d.fileName,
+        index: d.index,
+        label: d.label,
+        workPackageId: d.workPackageId,
         reading: r
           ? {
               id: r.id,

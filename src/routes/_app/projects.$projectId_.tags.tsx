@@ -16,7 +16,14 @@ export const Route = createFileRoute("/_app/projects/$projectId_/tags")({
 });
 
 type Data = Awaited<ReturnType<typeof getTags>>;
-type Refusal = "noPattern" | "notDrawing" | "unreadableFile" | "stale" | "forbidden" | "invalid";
+type Refusal =
+  | "noPattern"
+  | "notDrawing"
+  | "unreadableFile"
+  | "stale"
+  | "forbidden"
+  | "invalid"
+  | "busy";
 
 const SEPARATOR_NAME: Record<(typeof SEPARATORS)[number], string> = {
   "-": "hyphen",

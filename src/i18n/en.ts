@@ -1744,7 +1744,7 @@ export const en = {
     indicative: "Not validated, indicative result",
     notProves: "What this does not show",
     notProvesText:
-      "Only text is read: no symbol, no geometry, nothing from DWG, Revit or IFC files. A page without a text layer is read by the local OCR, on this machine only. A tag drawn as lines on a page that has a text layer is missed unless the drawing is read with the OCR on every page; a tag split over two lines is not read. Every list covers only the drawings, pieces and notes you may read.",
+      "Only text is read: no symbol, no geometry, nothing from DWG, Revit or IFC files. A page without a text layer is read by the local OCR, on this machine only. A tag drawn as lines on a page that has a text layer is missed unless the drawing is read with the OCR on every page; a tag split over two lines is not read. Every list covers only the drawings, pieces and notes you may read. A tag must stand apart: inside a longer code joined by “-”, “_” or “.” it is not read, while “/” separates two tags; a range such as “CTA-01 to 04” counts its first tag only. On a scanned page the OCR reads horizontal text only. A prefix that ends with a digit, with no separator allowed, can write one tag two ways.",
     external: "Equipment tags are read by the contractor's own accounts only.",
     pattern: {
       title: "Tag pattern",
@@ -1808,6 +1808,7 @@ export const en = {
         no_text: "the local OCR read no text",
         ocr_failed: "the local OCR could not read it",
         ocr_limit: "past a cap of the reading (pages, pages read by OCR, or time)",
+        text_failed: "its text layer could not be read",
       },
     },
     none: "None.",
@@ -1821,6 +1822,7 @@ export const en = {
       unreadableFile: "This file could not be opened.",
       stale: "The pattern changed in the meantime: reload the page.",
       forbidden: "Not allowed: your role or your work packages do not cover it.",
+      busy: "Other drawings are being read on this server: try again in a moment.",
       invalid: "Refused: check the pattern.",
     },
   },

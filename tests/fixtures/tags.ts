@@ -36,6 +36,8 @@ export const TAGS_FIXTURE = {
   dpgfDes: "2.1 DSF-01 Ventilateur de désenfumage du hall",
   schedule: "Semaine 12 : livraison de la CTA-03 et levage en toiture",
   noteQuantities: ["Débit de soufflage CTA-05", "Débit d'air neuf CTA-07"],
+  /** A note item left proposed: it lists nothing. */
+  undecidedQuantity: "Débit d'extraction VEX-09",
   expected: {
     matched: ["CTA-01", "CTA-03", "CTA-05", "VEX-02", "VEX-04"],
     misplaced: [{ tag: "DSF-01", page: 1 }],

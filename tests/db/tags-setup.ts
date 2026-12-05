@@ -81,8 +81,8 @@ export async function tagsProject() {
       .limit(1)
       .single(),
   );
-  for (const quantity of TAGS_FIXTURE.noteQuantities)
-    await must(
+  const propose = (quantity: string) =>
+    must(
       owner.db.rpc("propose_note_item", {
         p_document_id: docs.note,
         p_quantity: quantity,
@@ -93,6 +93,16 @@ export async function tagsProject() {
         p_passage: "CTA 01",
       }),
     );
+  // A person validates the items that name equipment.
+  for (const quantity of TAGS_FIXTURE.noteQuantities)
+    await must(
+      owner.db.rpc("decide_note_item", {
+        p_revises_id: await propose(quantity),
+        p_status: "validated",
+      }),
+    );
+  // A proposal nobody decided on lists nothing: VEX-09 stays listed nowhere.
+  await propose(TAGS_FIXTURE.undecidedQuantity);
 
   const internal = await must(
     owner.db.from("party").select("id").eq("project_id", projectId).eq("kind", "internal").single(),
