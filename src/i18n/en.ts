@@ -2066,8 +2066,8 @@ export const en = {
       past: "already past",
       waitsOn: "Waits on",
       waitedBy: "Waiting on it",
-      noneWaitsOn: "It waits on no recorded document.",
-      noneWaitedBy: "Nothing recorded waits on it.",
+      noneWaitsOn: "It waits on no document you read.",
+      noneWaitedBy: "No document or interface item you read waits on it.",
       counts: "{open} still waiting, {recorded} recorded",
       hidden: {
         one: "{count} of them is in a work package you do not read.",

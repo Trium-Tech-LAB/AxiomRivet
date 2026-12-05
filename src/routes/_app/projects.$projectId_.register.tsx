@@ -99,14 +99,16 @@ function RegisterScreen() {
       )}
       {search.panel === "list" && <ListImport projectId={project.id} />}
       {search.panel === "codes" && <CodesPanel projectId={project.id} codes={register.codes} />}
-      <DurationsPanel
-        projectId={project.id}
-        durations={register.durations}
-        canWrite={
-          register.fullAccess &&
-          (roles.includes("change_manager") || roles.includes("administrator"))
-        }
-      />
+      {register.internal && (
+        <DurationsPanel
+          projectId={project.id}
+          durations={register.durations}
+          canWrite={
+            register.fullAccess &&
+            (roles.includes("change_manager") || roles.includes("administrator"))
+          }
+        />
+      )}
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("register.empty")}</p>
@@ -295,7 +297,7 @@ function RegisterScreen() {
           links={links}
         />
       )}
-      {register.entry && (
+      {register.entry && register.internal && (
         <SteeringPanel
           entry={register.entry}
           rows={rows}

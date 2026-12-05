@@ -98,6 +98,8 @@ export const getRegister = createServerFn({ method: "GET" })
       offices,
       durations,
       fullAccess: level.data === "full",
+      // R39 panels: internal accounts only (an external office reads none of it).
+      internal: level.data === "full" || level.data === "limited",
       parties: (parties.data ?? []).map((p) => ({
         id: p.id,
         name: p.kind === "internal" ? null : p.name,

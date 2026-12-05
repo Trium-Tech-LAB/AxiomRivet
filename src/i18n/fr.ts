@@ -2099,8 +2099,8 @@ export const fr: Messages = {
       past: "déjà dépassée",
       waitsOn: "Attend",
       waitedBy: "En attente de ce document",
-      noneWaitsOn: "Il n'attend aucun document enregistré.",
-      noneWaitedBy: "Rien d'enregistré n'attend ce document.",
+      noneWaitsOn: "Il n'attend aucun document que vous lisez.",
+      noneWaitedBy: "Aucun document ni élément d'interface que vous lisez n'attend ce document.",
       counts: "{open} en attente, {recorded} enregistrés",
       hidden: {
         one: "{count} d'entre eux est dans un lot que vous ne lisez pas.",

@@ -95,7 +95,10 @@ export async function readRegister(supabase: Client, projectId: string): Promise
         .range(from, to),
     ),
     all((from, to) =>
-      supabase.rpc("register_waiting", { p_project_id: projectId }).range(from, to),
+      supabase
+        .rpc("register_waiting", { p_project_id: projectId })
+        .order("entry_id")
+        .range(from, to),
     ),
     readDurations(supabase, projectId),
   ]);
@@ -252,7 +255,10 @@ async function readSteering(supabase: Client, projectId: string, entryId: string
       .eq("entry_id", entryId)
       .maybeSingle(),
     all((from, to) =>
-      supabase.rpc("register_waiting", { p_project_id: projectId }).range(from, to),
+      supabase
+        .rpc("register_waiting", { p_project_id: projectId })
+        .order("entry_id")
+        .range(from, to),
     ),
     readDurations(supabase, projectId),
     all((from, to) =>
@@ -468,7 +474,7 @@ export type PrerequisiteSkip = {
 export const prerequisiteCodes = (text: string) => [
   ...new Set(
     text
-      .split(/[,;]/)
+      .split(/[,;\n]/)
       .map((c) => c.trim().normalize("NFC"))
       .filter(Boolean),
   ),
@@ -598,6 +604,7 @@ export async function importRegisterList(
   }
   const result = imported.data as {
     created: number;
+    duplicates: ListSkip[];
     references: number;
     linked: number;
     skipped: PrerequisiteSkip[];
@@ -606,7 +613,7 @@ export async function importRegisterList(
     ok: true as const,
     sourceRows,
     created: result.created,
-    skipped,
+    skipped: [...skipped, ...result.duplicates].sort((a, b) => a.row - b.row),
     prerequisites: {
       references: result.references,
       linked: result.linked,

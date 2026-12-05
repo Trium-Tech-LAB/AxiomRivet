@@ -423,4 +423,34 @@ describe("R39 ranking criteria 2 and 3", () => {
     );
     expect(sources).toEqual([{ origin: "imported" }]);
   });
+
+  it("imports prerequisites without a needed-by column, and skips a code it cannot see", async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Liste").addRows([
+      ["Code", "Titre", "Lot", "Besoin", "Prealables"],
+      // A code of package 12, which this account does not read: counted as already there.
+      ["12-PLN-B", "Plan", "07", "", ""],
+      ["07-IMP-K", "Plan K", "07", "", "07-PLN-A\n07-PLN-C"],
+    ]);
+    const imported = await importRegisterList(
+      limited.db,
+      projectId,
+      new Uint8Array(await workbook.xlsx.writeBuffer()),
+      {
+        sheet: "Liste",
+        code: "A",
+        title: "B",
+        workPackage: "C",
+        kind: "drawing",
+        prerequisites: "E",
+      },
+    );
+    expect(imported).toEqual({
+      ok: true,
+      sourceRows: 2,
+      created: 1,
+      skipped: [{ row: 2, reason: "duplicate" }],
+      prerequisites: { references: 2, linked: 2, skipped: [] },
+    });
+  });
 });

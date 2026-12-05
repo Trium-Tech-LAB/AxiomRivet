@@ -469,6 +469,7 @@ declare
   v_references integer := 0;
   v_linked integer := 0;
   v_skipped jsonb := '[]';
+  v_duplicates jsonb := '[]';
   v_steering boolean;
 begin
   perform public.require_aal2();
@@ -483,21 +484,37 @@ begin
     where r ->> 'needed_on' is not null
       or jsonb_array_length(coalesce(r -> 'prerequisites', '[]')) > 0
   );
-  if v_steering and (p_need is null
-      or not public.has_role(p_project_id, array['change_manager']::public.project_role[])) then
+  if v_steering
+     and not public.has_role(p_project_id, array['change_manager']::public.project_role[]) then
     raise exception 'project % not found', p_project_id using errcode = 'insufficient_privilege';
   end if;
+  if p_need is null and exists (
+    select 1 from jsonb_array_elements(p_rows) r where r ->> 'needed_on' is not null
+  ) then
+    raise exception 'a needed-by date needs what needs it' using errcode = '22023';
+  end if;
+  -- The project's prerequisite lock before the first audited insert, which takes the audit
+  -- lock: add_prerequisite takes them in the same order, so the two never deadlock.
+  perform pg_advisory_xact_lock(726179, hashtext(p_project_id::text));
   for v_row in select * from jsonb_array_elements(p_rows) loop
     if not public.in_scope(p_project_id, (v_row ->> 'work_package_id')::uuid) then
       raise exception 'project % not found', p_project_id using errcode = 'insufficient_privilege';
     end if;
-    insert into public.register_entry (project_id, code, title, kind, work_package_id, planned_on,
-      planned_source, created_by)
-    values (p_project_id, v_row ->> 'code', v_row ->> 'title',
-      (v_row ->> 'kind')::public.register_kind, (v_row ->> 'work_package_id')::uuid,
-      (v_row ->> 'planned_on')::date,
-      case when v_row ->> 'planned_on' is not null then 'imported' end, auth.uid())
-    returning id into v_entry;
+    begin
+      insert into public.register_entry (project_id, code, title, kind, work_package_id,
+        planned_on, planned_source, created_by)
+      values (p_project_id, v_row ->> 'code', v_row ->> 'title',
+        (v_row ->> 'kind')::public.register_kind, (v_row ->> 'work_package_id')::uuid,
+        (v_row ->> 'planned_on')::date,
+        case when v_row ->> 'planned_on' is not null then 'imported' end, auth.uid())
+      returning id into v_entry;
+    exception when unique_violation then
+      -- A code already in the register (one the caller may not read, or imported meanwhile):
+      -- the row is skipped and counted, never the whole list lost.
+      v_duplicates := v_duplicates || jsonb_build_object('row', (v_row ->> 'row')::integer,
+        'reason', 'duplicate');
+      continue;
+    end;
     v_created := v_created + 1;
     v_ids := v_ids || jsonb_build_object(v_row ->> 'row', v_entry);
     if v_row ->> 'needed_on' is not null then
@@ -514,6 +531,9 @@ begin
       raise exception 'at most 50 prerequisites per row' using errcode = '22023';
     end if;
     v_entry := (v_ids ->> (v_row ->> 'row'))::uuid;
+    if v_entry is null then
+      continue;
+    end if;
     for v_code in select jsonb_array_elements_text(coalesce(v_row -> 'prerequisites', '[]'))
     loop
       v_references := v_references + 1;
@@ -534,8 +554,8 @@ begin
       end if;
     end loop;
   end loop;
-  return jsonb_build_object('created', v_created, 'references', v_references,
-    'linked', v_linked, 'skipped', v_skipped);
+  return jsonb_build_object('created', v_created, 'duplicates', v_duplicates,
+    'references', v_references, 'linked', v_linked, 'skipped', v_skipped);
 end;
 $$;
 

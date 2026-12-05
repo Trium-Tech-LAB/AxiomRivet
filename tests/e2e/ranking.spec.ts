@@ -87,12 +87,17 @@ for (const [locale, c] of [
     const placed = (code: string) => page.getByTestId(`entry-${code}`).getByTestId("placed-by");
     await expect(placed("07-PLN-A")).toHaveText(t("register.criteria.c2", { value: 1 }));
     await expect(placed("07-PLN-C")).toHaveText(
-      t("register.criteria.c3", { value: "2027-03-01", needed: "2027-03-22", review: 14, margin: 7 }),
+      t("register.criteria.c3", {
+        value: "2027-03-01",
+        needed: "2027-03-22",
+        review: 14,
+        margin: 7,
+      }),
     );
     await expect(placed("12-PLN-B")).toHaveText(t("register.criteria.c5", { value: "12-PLN-B" }));
-    const order = await page.locator('[data-testid^="entry-"]').evaluateAll((rows) =>
-      rows.map((r) => r.getAttribute("data-testid")),
-    );
+    const order = await page
+      .locator('[data-testid^="entry-"]')
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
     expect(order.slice(0, 3)).toEqual(["entry-07-PLN-A", "entry-07-PLN-C", "entry-12-PLN-B"]);
 
     // A shows what waits on it.
