@@ -7,7 +7,7 @@ import { passSecondFactor } from "./second-factor";
 // R27: on the screens of the smoke control package, the one-line fire safety statement with the
 // full statement one action away; a person enters a zone of the fabricated note, and each planted
 // missing or extra fan and device is listed with its source, counted, and compared with the
-// drawings only once the tag reading has read tags.
+// drawings only once a person switches them on for the view and the tag reading has read tags.
 
 async function signIn(
   page: Page,
@@ -92,10 +92,21 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByTestId("smoke-not-sought").getByTestId("item-DAS-7")).toBeVisible();
     await expect(page.getByTestId("smoke-drawings-missing")).toHaveCount(0);
 
-    // Once the tag reading has read tags, the drawings are compared, with the gate said.
+    // Tags read on the drawings: the source stays off until a person switches it on for the view.
     await readZoneDrawing(project.owner.db, project, SMOKE_NOTE.drawingTags);
     await page.reload();
+    await expect(page.getByTestId("smoke-drawings-off")).toHaveText(t("smoke.drawingsOff"));
+    await expect(page.getByTestId("smoke-drawings-missing")).toHaveCount(0);
+    await expect(page.getByTestId("smoke-drawings-extra")).toHaveCount(0);
+    await expect(counts).not.toContainText(
+      t("smoke.counts.drawings", { sought: 9, missing: 2, extra: 2, found: 7 }),
+    );
+    const toggle = page.getByTestId("smoke-drawings-switch");
+    await expect(toggle).toHaveText(t("smoke.drawingsOn"));
+    await toggle.click();
+    await expect(page).toHaveURL(/drawings=on/);
     await expect(page.getByTestId("smoke-drawings-gate")).toHaveText(t("smoke.drawingsGate"));
+    await expect(page.getByTestId("smoke-drawings-not-read")).toBeVisible();
     await expect(counts).toContainText(
       t("smoke.counts.drawings", { sought: 9, missing: 2, extra: 2, found: 7 }),
     );
@@ -114,5 +125,13 @@ for (const locale of ["en", "fr"] as const) {
     await expect(counts).toContainText(
       t("smoke.counts.items", { zones: 2, items: 6, notSought: 1 }),
     );
+
+    // Switched off again (nothing stored), no drawing item is listed.
+    await expect(toggle).toHaveText(t("smoke.drawingsBack"));
+    await toggle.click();
+    await expect(page.getByTestId("smoke-drawings-off")).toHaveText(t("smoke.drawingsOff"));
+    await expect(page.getByTestId("smoke-drawings-missing")).toHaveCount(0);
+    await page.goto(`/projects/${project.projectId}/smoke`);
+    await expect(page.getByTestId("smoke-drawings-off")).toBeVisible();
   });
 }

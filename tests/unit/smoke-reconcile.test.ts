@@ -6,7 +6,8 @@ import { SMOKE_NOTE } from "../fixtures/smoke";
 
 // R27: the planted missing and extra fans and devices of the fabricated smoke control note, each
 // listed with its source; every count is the length of its list; the drawings are compared only
-// when the tag reading read tags; an item found is counted, never listed.
+// when a person switched them on and the tag reading read tags; an item found is counted, never
+// listed.
 
 const pattern = {
   ...SMOKE_NOTE.pattern,
@@ -104,6 +105,7 @@ describe("smoke zone reconciliation (R27)", () => {
         extra: r.schedules.extra.length,
       },
       drawings: {
+        switchedOn: true,
         on: true,
         drawings: 1,
         read: 1,
@@ -124,10 +126,36 @@ describe("smoke zone reconciliation (R27)", () => {
     expect(Object.keys(r.drawings)).toEqual(["missing", "extra", "notRead", "unreadable"]);
   });
 
+  it("compares nothing with the drawings while they are switched off, even with tags read", () => {
+    const off = reconcileSmoke(zones, pattern, schedules, null);
+    expect(off.counts.drawings).toEqual({
+      switchedOn: false,
+      on: false,
+      drawings: 0,
+      read: 0,
+      notRead: 0,
+      pagesUnreadable: 0,
+      occurrences: 0,
+      sought: 0,
+      missing: 0,
+      found: 0,
+      extra: 0,
+    });
+    expect(off.drawings).toEqual({ missing: [], extra: [], notRead: [], unreadable: [] });
+    expect(off.schedules).toEqual(r.schedules);
+    expect(off.notSought).toEqual(r.notSought);
+  });
+
   it("compares nothing with the drawings while the tag reading has read no tag", () => {
     for (const drawings of [[], [{ ...drawing([]), reading: null }], [drawing([])]]) {
       const off = reconcileSmoke(zones, pattern, schedules, drawings);
-      expect(off.counts.drawings).toMatchObject({ on: false, sought: 0, missing: 0, found: 0 });
+      expect(off.counts.drawings).toMatchObject({
+        switchedOn: true,
+        on: false,
+        sought: 0,
+        missing: 0,
+        found: 0,
+      });
       expect([off.drawings.missing, off.drawings.extra]).toEqual([[], []]);
       // The schedules are still compared.
       expect(off.schedules.missing.map(line)).toEqual(e.schedules.missing);

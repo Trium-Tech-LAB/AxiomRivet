@@ -1,5 +1,6 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useId, useState } from "react";
+import { z } from "zod";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,7 +12,11 @@ import type { Kind, ZoneItem } from "@/lib/smoke/reconcile";
 import { getSmoke, recordSmokeZone } from "@/lib/smoke/smoke";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/smoke")({
-  loader: ({ params }) => getSmoke({ data: { projectId: params.projectId } }),
+  // The zone drawings are off unless switched on for the view by `drawings=on` (never stored).
+  validateSearch: z.object({ drawings: z.enum(["on"]).optional() }),
+  loaderDeps: ({ search }) => ({ drawings: search.drawings === "on" }),
+  loader: ({ params, deps }) =>
+    getSmoke({ data: { projectId: params.projectId, drawings: deps.drawings } }),
   component: SmokePage,
 });
 
@@ -217,6 +222,7 @@ function ZoneForm({ data }: { data: Data }) {
 
 function Reconciliation({ data }: { data: Data }) {
   const t = useT();
+  const { projectId } = Route.useParams();
   const r = data.reconciliation;
   if (!r) return null;
   const c = r.counts;
@@ -246,15 +252,19 @@ function Reconciliation({ data }: { data: Data }) {
         <h2 className="text-lg font-semibold">{t("smoke.counts.title")}</h2>
         <p>{t("smoke.counts.items", { zones: c.zones, items: c.items, notSought: c.notSought })}</p>
         <p>{t("smoke.counts.schedules", c.schedules)}</p>
-        <p>
-          {t("smoke.counts.drawingsRead", {
-            read: c.drawings.read,
-            drawings: c.drawings.drawings,
-            occurrences: c.drawings.occurrences,
-            unreadable: c.drawings.pagesUnreadable,
-          })}
-        </p>
-        {c.drawings.on ? (
+        {c.drawings.switchedOn && (
+          <p>
+            {t("smoke.counts.drawingsRead", {
+              read: c.drawings.read,
+              drawings: c.drawings.drawings,
+              occurrences: c.drawings.occurrences,
+              unreadable: c.drawings.pagesUnreadable,
+            })}
+          </p>
+        )}
+        {!c.drawings.switchedOn ? (
+          <p data-testid="smoke-drawings-off">{t("smoke.drawingsOff")}</p>
+        ) : c.drawings.on ? (
           <>
             <p>
               {t("smoke.counts.drawings", {
@@ -267,8 +277,17 @@ function Reconciliation({ data }: { data: Data }) {
             <p data-testid="smoke-drawings-gate">{t("smoke.drawingsGate")}</p>
           </>
         ) : (
-          <p data-testid="smoke-drawings-off">{t("smoke.drawingsOff")}</p>
+          <p data-testid="smoke-drawings-none">{t("smoke.drawingsNone")}</p>
         )}
+        <Link
+          to="/projects/$projectId/smoke"
+          params={{ projectId }}
+          search={{ drawings: c.drawings.switchedOn ? undefined : "on" }}
+          data-testid="smoke-drawings-switch"
+          className="underline"
+        >
+          {t(c.drawings.switchedOn ? "smoke.drawingsBack" : "smoke.drawingsOn")}
+        </Link>
       </section>
       {missing("smoke-not-sought", t("smoke.lists.notSought"), r.notSought)}
       {missing("smoke-schedules-missing", t("smoke.lists.schedulesMissing"), r.schedules.missing)}

@@ -7,7 +7,11 @@ import { reconcileSmoke, type Zone } from "./reconcile";
 
 type Client = SupabaseClient<Database>;
 
-export async function smokeOverview(db: Client, projectId: string) {
+/**
+ * `withDrawings`: a person switched the drawings source on for this view (never stored). Off by
+ * default: R21 is not measured on real drawings (ROADMAP.md, R21), so the drawings are not read.
+ */
+export async function smokeOverview(db: Client, projectId: string, withDrawings = false) {
   const [roles, access, packages] = await Promise.all([
     db.rpc("my_roles", { p_project_id: projectId }),
     db.rpc("my_access", { p_project_id: projectId }),
@@ -96,16 +100,16 @@ export async function smokeOverview(db: Client, projectId: string) {
     .sort((a, b) => a.note.localeCompare(b.note) || a.zone.localeCompare(b.zone));
 
   // Schedules and bills in force of a smoke control package or common to every package; drawings
-  // of a smoke control package, with their latest reading by the current pattern.
+  // of a smoke control package, with their latest reading by the current pattern, when switched on.
   const inScope = (ids: (string | null)[]) => ids.some((id) => id !== null && smoke.has(id));
   const schedules = pattern
     ? (await listings(db, projectId, pattern)).filter(
         (l) => l.source !== "note" && (l.workPackageIds.length === 0 || inScope(l.workPackageIds)),
       )
     : [];
-  const zoneDrawings = (await drawings(db, projectId, pattern?.id ?? null)).filter((d) =>
-    inScope([d.workPackageId]),
-  );
+  const zoneDrawings = withDrawings
+    ? (await drawings(db, projectId, pattern?.id ?? null)).filter((d) => inScope([d.workPackageId]))
+    : null;
   return {
     ...base,
     pattern,

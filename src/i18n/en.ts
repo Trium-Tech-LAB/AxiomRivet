@@ -1924,7 +1924,11 @@ export const en = {
     noPattern:
       "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no item is looked for.",
     drawingsOff:
-      "Zone drawings: not compared. The tag reading has read no tag on the drawings of a smoke control work package, so no item is said missing from them or extra on them.",
+      "Zone drawings: off. The tag reading of drawings is not measured on real drawings, so this reconciliation relies on the schedules and the bills only: no item is said missing from the drawings or extra on them. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Zone drawings: switched on, not compared. The tag reading has read no tag on the drawings of a smoke control work package, so no item is said missing from them or extra on them.",
+    drawingsOn: "Switch the zone drawings on for this view",
+    drawingsBack: "Switch the zone drawings off",
     drawingsGate:
       "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
     zones: {

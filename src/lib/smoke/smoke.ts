@@ -4,10 +4,10 @@ import { requireUser } from "../supabase.server";
 import { smokeOverview } from "./smoke.server";
 
 export const getSmoke = createServerFn({ method: "GET" })
-  .validator(z.object({ projectId: z.uuid() }))
+  .validator(z.object({ projectId: z.uuid(), drawings: z.boolean().default(false) }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    return smokeOverview(supabase, data.projectId);
+    return smokeOverview(supabase, data.projectId, data.drawings);
   });
 
 /** Tags as typed: separated by commas, semicolons or new lines, written in capitals. */

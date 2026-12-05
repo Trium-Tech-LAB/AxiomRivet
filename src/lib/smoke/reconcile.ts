@@ -1,5 +1,6 @@
 // R27: the fans and operated safety devices of each smoke zone of a smoke control note, set against
-// the schedules and, when R21 has read tags, the zone drawings. Pure: the caller gathers only what
+// the schedules and, only when a person switches that source on for the view and R21 has read
+// tags, the zone drawings. Pure: the caller gathers only what
 // the account reads (R11). Fire safety (ROADMAP.md): only possible gaps are listed; an item found
 // is counted, never listed, and nothing here says that a zone or an installation has no problem.
 // Every count is the length of its list (invariant 5).
@@ -33,8 +34,10 @@ export function reconcileSmoke(
   zones: Zone[],
   pattern: TagPattern | null,
   schedules: Listing[],
-  drawings: DrawingRead[],
+  /** Null: the drawings source is off (R21 is not measured on real drawings), never consulted. */
+  zoneDrawings: DrawingRead[] | null,
 ) {
+  const drawings = zoneDrawings ?? [];
   // One item per tag of a zone as the pattern reads it: "VED-11" and "VED 11" are one item (the
   // first written is kept, a fan before a device).
   const seen = new Set<string>();
@@ -81,7 +84,8 @@ export function reconcileSmoke(
     })
     .sort(byTag);
 
-  // R21 is not measured on real drawings: this source is on only when it read at least one tag.
+  // R21 is not measured on real drawings: this source is on only when a person switched it on and
+  // R21 read at least one tag.
   const read = drawings.filter((d) => d.reading);
   const occurrences = read.flatMap((d) =>
     (d.reading?.occurrences ?? []).map((o) => ({
@@ -123,6 +127,7 @@ export function reconcileSmoke(
         extra: schedulesExtra.length,
       },
       drawings: {
+        switchedOn: zoneDrawings !== null,
         on,
         drawings: drawings.length,
         read: read.length,

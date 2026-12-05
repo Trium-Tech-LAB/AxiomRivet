@@ -292,7 +292,7 @@ describe("reconciliation of zones, fans and devices (R27)", () => {
 
   it("compares nothing with the drawings before the tag reading has read tags", async () => {
     await enterZones(db, t.docs.note);
-    const o = await smokeOverview(db, t.projectId);
+    const o = await smokeOverview(db, t.projectId, true);
     expect(o.zones.map((z) => z.zone)).toEqual(["ES-1", "ZD-1", "ZD-2"]);
     const r = o.reconciliation;
     expect(r?.counts.drawings).toMatchObject({ on: false, drawings: 1, read: 0, missing: 0 });
@@ -300,14 +300,31 @@ describe("reconciliation of zones, fans and devices (R27)", () => {
     expect(r?.drawings.notRead.map((d) => d.documentId)).toEqual([t.docs.drawing]);
     // A reading that read no tag does not turn the drawings on.
     await readZoneDrawing(db, t, []);
-    const empty = (await smokeOverview(db, t.projectId)).reconciliation;
+    const empty = (await smokeOverview(db, t.projectId, true)).reconciliation;
     expect(empty?.counts.drawings).toMatchObject({ on: false, read: 1, occurrences: 0 });
     expect(empty?.schedules.missing.map(line).sort(byTag)).toEqual(sorted(e.schedules.missing));
   });
 
-  it("lists each planted missing and extra fan and device with its source, and counts its list", async () => {
+  it("keeps the drawings off by default, even with tags read: no drawing item, none counted", async () => {
     await readZoneDrawing(db, t, SMOKE_NOTE.drawingTags);
     const r = (await smokeOverview(db, t.projectId)).reconciliation;
+    expect(r?.counts.drawings).toMatchObject({
+      switchedOn: false,
+      on: false,
+      drawings: 0,
+      occurrences: 0,
+      sought: 0,
+      missing: 0,
+      found: 0,
+      extra: 0,
+    });
+    expect(r?.drawings).toEqual({ missing: [], extra: [], notRead: [], unreadable: [] });
+    expect(r?.schedules.missing.map(line).sort(byTag)).toEqual(sorted(e.schedules.missing));
+  });
+
+  it("lists each planted missing and extra fan and device with its source, and counts its list", async () => {
+    await readZoneDrawing(db, t, SMOKE_NOTE.drawingTags);
+    const r = (await smokeOverview(db, t.projectId, true)).reconciliation;
     if (!r) throw new Error("no reconciliation");
     expect(r.schedules.missing.map(line).sort(byTag)).toEqual(sorted(e.schedules.missing));
     expect(r.schedules.extra.map((l) => ({ tag: l.tag, kinds: l.kinds }))).toEqual(
@@ -335,6 +352,7 @@ describe("reconciliation of zones, fans and devices (R27)", () => {
       extra: r.schedules.extra.length,
     });
     expect(c.drawings).toMatchObject({
+      switchedOn: true,
       on: true,
       sought: 9,
       missing: r.drawings.missing.length,

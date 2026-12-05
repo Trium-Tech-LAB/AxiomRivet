@@ -1948,7 +1948,11 @@ export const fr: Messages = {
     noPattern:
       "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun élément n'est recherché.",
     drawingsOff:
-      "Plans des zones : non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot de désenfumage ; aucun élément n'est donc dit manquant sur ces plans ou en trop.",
+      "Plans des zones : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; ce rapprochement s'appuie donc sur les bordereaux et DPGF seulement : aucun élément n'est dit manquant sur les plans ou en trop. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans des zones : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot de désenfumage ; aucun élément n'est donc dit manquant sur ces plans ou en trop.",
+    drawingsOn: "Activer les plans des zones pour cette vue",
+    drawingsBack: "Désactiver les plans des zones",
     drawingsGate:
       "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
     zones: {
