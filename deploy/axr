@@ -6,8 +6,17 @@ set -euo pipefail
 
 # The checkout and the settings. On a server: /opt/axiomrivet/app and /etc/axiomrivet. For an
 # evaluation on a workstation (docs/DEPLOY.md, "Evaluation on a workstation"), install.sh points
-# them elsewhere through AXR_APP and AXR_ETC.
-APP=${AXR_APP:-/opt/axiomrivet/app}
+# them elsewhere through AXR_APP and AXR_ETC; run from a checkout, axr finds its own (the copy in
+# /usr/local/sbin has no checkout beside it).
+self=$(cd "$(dirname "$0")/.." && pwd -P)
+if [ -n "${AXR_APP:-}" ]; then
+	APP=$AXR_APP
+elif [ -f "$self/deploy/compose.yml" ]; then
+	APP=$self
+else
+	APP=/opt/axiomrivet/app
+fi
+unset self
 ETC=${AXR_ETC:-/etc/axiomrivet}
 
 usage() {
