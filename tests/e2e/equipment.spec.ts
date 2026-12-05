@@ -80,7 +80,9 @@ for (const locale of ["en", "fr"] as const) {
       .getByRole("navigation", { name: t("equipment.panel.list") })
       .getByRole("button", { name: /^VEX-02/ })
       .click();
-    await panel.getByRole("button", { name: t("equipment.viewer.place", { tag: "VEX-02" }) }).click();
+    await panel
+      .getByRole("button", { name: t("equipment.viewer.place", { tag: "VEX-02" }) })
+      .click();
     await drawing
       .getByRole("button", { name: t("equipment.viewer.placeHere") })
       .click({ position: { x: 300, y: 150 } });

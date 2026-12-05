@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { equipmentOverview } from "@/lib/equipment/equipment.server";
 import { linesForTag, tagKey } from "@/lib/equipment/lines";
 import { SCHEMATIC_FIXTURE } from "../fixtures/tags";
+import { piece } from "./access-setup";
 import { type EquipmentProject, equipmentProject } from "./equipment-setup";
 import { type Db, digest, ownerSql } from "./helpers";
 import { event, must, TODAY } from "./register-setup";
@@ -361,5 +362,81 @@ describe("flags", () => {
     expect(mine.every((f) => named(f.equipment_id).endsWith("/CVC"))).toBe(true);
     expect(await ids(t.office.db, "equipment_flag")).toEqual([]);
     expect(await ids(t.office.db, "equipment_flag_clearance")).toEqual([]);
+  });
+
+  it("a first reading of a drawing already deposited marks the lines whose tags it finds", async () => {
+    const before = lines();
+    const count = (await flags()).length;
+    const pattern = await must(
+      t.owner.db.from("tag_pattern").select("id").eq("project_id", t.projectId).single(),
+    );
+    // The scan's index A was deposited before any reading: its OCR now finds VEX-02.
+    await must(
+      t.owner.db.rpc("record_tag_reading", {
+        p_document_id: t.docs.scan,
+        p_pattern_id: pattern.id,
+        p_mode: "auto",
+        p_engine: "fabricated reading",
+        p_pages: [
+          { page: 1, source: "ocr" },
+          { page: 2, source: "text_layer" },
+        ],
+        p_occurrences: [
+          {
+            page: 1,
+            tag: "VEX-02",
+            found: "VEX-02",
+            rect: [700, 600, 760, 618],
+            source: "ocr",
+            confidence: 91,
+          },
+          {
+            page: 1,
+            tag: "CTA-01",
+            found: "CTA-01",
+            rect: [250, 600, 310, 618],
+            source: "ocr",
+            confidence: 90,
+          },
+        ],
+      }),
+    );
+    const raised = (await flags()).slice(count);
+    // CTA-01 was flagged by the deposit already (placed by hand): never twice for one index.
+    expect(
+      raised.map((f) => [named(f.equipment_id), f.source_entry_id, f.source_index_label]),
+    ).toEqual([["VEX-02/CVC", t.entries.scan, "A"]]);
+    expect(lines()).toBe(before);
+  });
+});
+
+describe("the tag matcher", () => {
+  it("finds a tag as R21 does, and refuses a row of another package's bill", async () => {
+    const names = (text: string, tag: string) =>
+      ownerSql(`select public.text_names_tag($q$${text}$q$, '${tag}')`);
+    for (const text of [
+      "Ventilateur VEX-02 1 200 m3/h",
+      "VEX\u201102 Word",
+      "la vex 02 2 500",
+      "VEX–02",
+    ])
+      expect([text, names(text, "VEX-02")]).toEqual([text, "t"]);
+    for (const text of ["PLN-VEX-02", "VEX-02-B", "VEX-021", "XVEX-02"])
+      expect([text, names(text, "VEX-02")]).toEqual([text, "f"]);
+
+    const des = await piece(t.owner.db, t.projectId, "dpgf", [t.wp.DES], "4.1 VEX-08 1 200 m3/h");
+    const row = await must(
+      t.owner.db.from("fragment").select("id").eq("document_id", des).single(),
+    );
+    const confirm = (workPackageId: string) =>
+      t.owner.db.rpc("record_equipment_line", {
+        p_work_package_id: workPackageId,
+        p_tag: "VEX-08",
+        p_designation: "Ventilateur",
+        p_origin: "dpgf",
+        p_source_id: row.id,
+      });
+    expect(code(await confirm(t.wp.CVC))).toBe(RULE);
+    await must(confirm(t.wp.DES));
   });
 });
