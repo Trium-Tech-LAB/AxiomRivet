@@ -123,6 +123,15 @@ function do1Expected(): Record<string, string[]> {
     "interface_scan",
     "interface_status",
     "interface_status_current",
+    // R39: prerequisites, needed-by dates and the project's delays, never read by an external
+    // account.
+    "project_duration_current",
+    "project_duration_value",
+    "register_needed_by",
+    "register_needed_by_current",
+    "register_prerequisite",
+    "register_prerequisite_in_force",
+    "register_prerequisite_withdrawal",
     // R31: read through no policy at all (no grant), only by its functions.
     "invitation",
     // R17: reference texts and the deployment's licence; this fixture holds none.

@@ -633,3 +633,30 @@ feedback button (no model writes them).
   measured; the feature ships not validated, indicative.
 - A missing flag is not a finding: only cited passages are read.
 
+## R39 — Ranking criteria 2 and 3 (plan v3 step 41, second half)
+
+### What this shows, on fabricated documents
+
+- With a client review delay of 14 days and a margin of 7, a document needed on site on
+  2027-03-22 has 2027-03-01 as its latest date to send (`tests/db/register-ranking.test.ts`,
+  `tests/e2e/ranking.spec.ts`, en and fr).
+- Three documents waiting on one, then one of them validated and one prerequisite withdrawn:
+  the open count follows (3, 2, then 1) while the recorded count stays shown. An interface item
+  waits while it is validated and not done; a rejected item cannot wait.
+- A cycle (direct, or through two rows) is refused, as are the document itself and a duplicate;
+  two people closing a cycle at the same moment: exactly one succeeds.
+- The ranking puts the documents others wait on first, then the nearest latest date to send,
+  each row naming its criterion and value; a limited account sees the same order for the entries
+  it reads, with the hidden waiters counted. A hidden end of a prerequisite gets the same answer
+  as an unknown id; an external design office reads no row and no count.
+- The list import creates the entries, their needed-by dates and their prerequisites in one
+  transaction: six codes read, three linked, three skipped with their reasons (unknown, the
+  document itself, a cycle); a limited account importing a row outside its scope creates nothing.
+
+### What this does not show
+
+- Whether the order helps a site: nothing is measured on a real register. The review delay and
+  the margin are entered values until R40 calibrates them.
+- Only direct prerequisites count: a document blocking a chain is not ranked above one blocking a
+  single document.
+

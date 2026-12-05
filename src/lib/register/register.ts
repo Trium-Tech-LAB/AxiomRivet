@@ -13,6 +13,7 @@ import {
   importIndexReturn,
   importRegisterList,
   listMappingSchema,
+  readDurations,
   readEntry,
   readRegister,
 } from "./register.server";
@@ -29,33 +30,39 @@ export const getRegister = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), entryId: z.uuid().optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [rows, packages, roles, codes, entry, assigned, sent, parties] = await Promise.all([
-      readRegister(supabase, data.projectId),
-      supabase
-        .from("work_package")
-        .select("id, code, trade")
-        .eq("project_id", data.projectId)
-        .order("code"),
-      supabase.rpc("my_roles", { p_project_id: data.projectId }),
-      supabase
-        .from("review_code_meaning")
-        .select("code, meaning")
-        .eq("project_id", data.projectId)
-        .order("seq"),
-      data.entryId ? readEntry(supabase, data.entryId) : null,
-      supabase
-        .from("register_entry_party")
-        .select("entry_id, party(kind, name)")
-        .eq("project_id", data.projectId)
-        .order("seq"),
-      supabase.from("rework_package").select("return_document_id").eq("project_id", data.projectId),
-      supabase
-        .from("party")
-        .select("id, kind, name")
-        .eq("project_id", data.projectId)
-        .order("created_at"),
-    ]);
-    for (const r of [packages, roles, codes, assigned, sent, parties])
+    const [rows, packages, roles, codes, entry, assigned, sent, parties, durations, level] =
+      await Promise.all([
+        readRegister(supabase, data.projectId),
+        supabase
+          .from("work_package")
+          .select("id, code, trade")
+          .eq("project_id", data.projectId)
+          .order("code"),
+        supabase.rpc("my_roles", { p_project_id: data.projectId }),
+        supabase
+          .from("review_code_meaning")
+          .select("code, meaning")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        data.entryId ? readEntry(supabase, data.entryId) : null,
+        supabase
+          .from("register_entry_party")
+          .select("entry_id, party(kind, name)")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        supabase
+          .from("rework_package")
+          .select("return_document_id")
+          .eq("project_id", data.projectId),
+        supabase
+          .from("party")
+          .select("id, kind, name")
+          .eq("project_id", data.projectId)
+          .order("created_at"),
+        readDurations(supabase, data.projectId),
+        supabase.rpc("access_level", { p_project_id: data.projectId }),
+      ]);
+    for (const r of [packages, roles, codes, assigned, sent, parties, level])
       if (r.error) throw new Error(r.error.message);
     // R12: the design office producing each entry (latest assignment), and whether the remarks to
     // rework of its last return are sent to it.
@@ -89,6 +96,10 @@ export const getRegister = createServerFn({ method: "GET" })
       codes: [...meanings].map(([code, meaning]) => ({ code, meaning })),
       entry,
       offices,
+      durations,
+      fullAccess: level.data === "full",
+      // R39 panels: internal accounts only (an external office reads none of it).
+      internal: level.data === "full" || level.data === "limited",
       parties: (parties.data ?? []).map((p) => ({
         id: p.id,
         name: p.kind === "internal" ? null : p.name,

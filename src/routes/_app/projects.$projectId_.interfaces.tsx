@@ -23,6 +23,7 @@ import type {
   InterfaceItem,
   InterfaceRegister,
 } from "@/lib/interfaces/interfaces.server";
+import { addPrerequisite, type SteeringError } from "@/lib/register/steering";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/interfaces")({
   loader: ({ params }) => getInterfaces({ data: { projectId: params.projectId } }),
@@ -333,6 +334,15 @@ function ItemCard({
         <p className="text-xs text-muted-foreground">{t("interfaces.item.statusOnEarlier")}</p>
       )}
       {item.status?.reason && <p className="text-xs text-muted-foreground">{item.status.reason}</p>}
+      {item.waitsOn.length > 0 && (
+        <ul className="text-xs text-muted-foreground" data-testid="interface-waits-on">
+          {item.waitsOn.map((w) => (
+            <li key={w.id}>
+              {t("interfaces.waitsOn.label")}: {w.label}
+            </li>
+          ))}
+        </ul>
+      )}
       {item.links.length > 0 && (
         <ul className="text-xs text-muted-foreground" data-testid="interface-links">
           {item.links.map((l) => (
@@ -531,6 +541,9 @@ function FollowForm({ item, data }: { item: InterfaceItem; data: Register }) {
   const [reason, setReason] = useState("");
   const [due, setDueValue] = useState(item.due ?? "");
   const [target, setTarget] = useState("");
+  const [waitsOn, setWaitsOn] = useState("");
+  const [waitError, setWaitError] = useState<SteeringError | null>(null);
+  const addWait = useServerFn(addPrerequisite);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<InterfaceError | null>(null);
   const act = async (call: () => Promise<{ ok: boolean; error?: InterfaceError }>) => {
@@ -635,6 +648,56 @@ function FollowForm({ item, data }: { item: InterfaceItem; data: Register }) {
             {t("interfaces.links.add")}
           </Button>
         </div>
+      )}
+      {data.entries.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-waits`}>{t("interfaces.waitsOn.add")}</Label>
+            <select
+              id={`${id}-waits`}
+              className="rounded-md border bg-background px-2 py-1"
+              value={waitsOn}
+              onChange={(e) => setWaitsOn(e.target.value)}
+            >
+              <option value="">{t("interfaces.links.choose")}</option>
+              {data.entries.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!hydrated || pending || !waitsOn}
+            onClick={async () => {
+              setPending(true);
+              setWaitError(null);
+              const r = await addWait({
+                data: {
+                  prerequisiteEntryId: waitsOn,
+                  waitingEntryId: null,
+                  waitingItemId: item.id,
+                },
+              });
+              setPending(false);
+              if (!r.ok) setWaitError(r.error);
+              else {
+                setWaitsOn("");
+                await router.invalidate();
+              }
+            }}
+          >
+            {t("interfaces.links.add")}
+          </Button>
+        </div>
+      )}
+      {waitError && (
+        <p role="status" className="text-xs text-destructive">
+          {t(`register.errors.${waitError}`)}
+        </p>
       )}
       <ErrorLine error={error} />
     </div>

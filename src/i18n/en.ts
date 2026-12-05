@@ -572,6 +572,7 @@ export const en = {
       record: "Record",
       setDue: "Set the due date",
     },
+    waitsOn: { label: "Waits on", add: "Waits on the document" },
     links: {
       label: "Link a document or a change order",
       choose: "Choose",
@@ -1935,8 +1936,15 @@ export const en = {
     },
     criteria: {
       c1: "Pinned: {value}",
+      c2: "Waiting on it: {value}",
+      c3: "Send by {value} (needed {needed}, minus {review} d review and {margin} d margin)",
+      c3Missing: "Not entered: {durations}.",
       c4: "Rework remarks: {value}",
       c5: "Date, code: {value}",
+    },
+    durations: {
+      client_review: "client review delay",
+      resubmission_margin: "resubmission margin",
     },
     kinds: {
       drawing: "Drawing",
@@ -1996,6 +2004,17 @@ export const en = {
       kindColumn: "Kind column",
       kindColumnHelp:
         "When set, each row's kind is read from it (drawing, calculation note, datasheet...). A row whose kind is not recognised is skipped and listed.",
+      neededOn: "Needed-by date column",
+      need: "Needed for",
+      prerequisites: "Prerequisites column (codes, separated by , or ;)",
+      prerequisitesResult: "{linked} of {references} prerequisites recorded.",
+      prerequisiteSkipped: "Row {row}, {code}: {reason}",
+      prerequisiteReasons: {
+        unknown: "no document of the register with this code that you read",
+        self: "the document itself",
+        duplicate: "already recorded",
+        cycle: "would make a cycle",
+      },
       import: "Import the list",
       sourceRows: "Rows in the file",
       created: "Documents created",
@@ -2008,6 +2027,8 @@ export const en = {
         unknownWorkPackage: "unknown work package",
         invalidDate: "date not readable",
         unknownKind: "kind not recognised",
+        invalidNeededDate: "needed-by date not readable",
+        tooManyPrerequisites: "more than 50 prerequisites",
       },
     },
     codes: {
@@ -2029,6 +2050,44 @@ export const en = {
       reason: "Reason",
       save: "Pin",
     },
+    steering: {
+      title: "Needed by, and what waits on it",
+      intro:
+        "The ranking puts first what other documents and interface items wait on, then the latest date to send each document.",
+      neededBy: "Needed by",
+      need: "Needed for",
+      needs: { site: "the site", work_package: "another work package", schedule: "the schedule" },
+      none: "No date recorded.",
+      note: "Note",
+      save: "Record the date",
+      clear: "Clear the date",
+      sources: { entered: "entered", imported: "imported" },
+      latest: "Latest date to send: {date}",
+      past: "already past",
+      waitsOn: "Waits on",
+      waitedBy: "Waiting on it",
+      noneWaitsOn: "It waits on no document you read.",
+      noneWaitedBy: "No document or interface item you read waits on it.",
+      counts: "{open} still waiting, {recorded} recorded",
+      hidden: {
+        one: "{count} of them is in a work package you do not read.",
+        other: "{count} of them are in work packages you do not read.",
+      },
+      item: "Interface item",
+      add: "It waits on",
+      addButton: "Add",
+      withdraw: "Withdraw",
+      withdrawReason: "Reason for withdrawing",
+    },
+    durations_: {
+      title: "Delays for the latest date to send",
+      intro:
+        "Calendar days, the same for the whole project. Each document's latest date to send is its needed-by date minus both.",
+      client_review: "Client review delay (days)",
+      resubmission_margin: "Resubmission margin (days)",
+      notEntered: "not entered",
+      save: "Record",
+    },
     export: { button: "Export", sheet: "Register", fileName: "document-register" },
     errors: {
       forbidden: "Your role does not allow this.",
@@ -2042,6 +2101,12 @@ export const en = {
       duplicate: "This code is already in the register.",
       notAwaitingReturn: "This index is not awaiting its return.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
+      prerequisiteSelf: "A document cannot wait on itself.",
+      prerequisiteDuplicate: "This prerequisite is already recorded.",
+      prerequisiteCycle:
+        "Refused: that document already waits, directly or through others, on this one.",
+      prerequisiteItemNotValidated: "Only a validated interface item can wait on a document.",
+      prerequisiteWithdrawn: "This prerequisite is already withdrawn.",
     },
     office: {
       send: "Send to {office}",

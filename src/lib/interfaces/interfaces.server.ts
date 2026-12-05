@@ -47,6 +47,8 @@ export type InterfaceItem = {
   status: { status: InterfaceState; reason: string | null; onVersion: boolean } | null;
   links: { kind: "comment" | "register_entry" | "change_order"; id: string; label: string }[];
   flag: InterfaceFlag | null;
+  /** R39: the register documents this item waits on (prerequisites in force the reader reads). */
+  waitsOn: { id: string; entryId: string; label: string }[];
 };
 
 export type EntryLinkAcross = {
@@ -133,6 +135,35 @@ export async function readInterfaces(supabase: Client, projectId: string) {
     ),
   ]);
   const inForceDocuments = new Set(inForce.map((b) => b.document_id as string));
+  const prerequisites = await allIn(itemIds, (chunk, from, to) =>
+    supabase
+      .from("register_prerequisite_in_force")
+      .select("id, waiting_item_id, prerequisite_entry_id")
+      .in("waiting_item_id", chunk)
+      .order("seq")
+      .range(from, to),
+  );
+  const prerequisiteEntries = await allIn(
+    [...new Set(prerequisites.map((p) => p.prerequisite_entry_id as string))],
+    (chunk, from, to) =>
+      supabase
+        .from("register_entry")
+        .select("id, code, title")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+  );
+  const prerequisiteLabel = new Map(prerequisiteEntries.map((e) => [e.id, `${e.code} ${e.title}`]));
+  const waitsOnOf = new Map<string, InterfaceItem["waitsOn"]>();
+  for (const p of prerequisites) {
+    const label = prerequisiteLabel.get(p.prerequisite_entry_id as string);
+    if (label === undefined) continue;
+    const item = p.waiting_item_id as string;
+    waitsOnOf.set(item, [
+      ...(waitsOnOf.get(item) ?? []),
+      { id: p.id as string, entryId: p.prerequisite_entry_id as string, label },
+    ]);
+  }
   const linked = links.filter((l) => l.linked);
   const [comments, entries, changeOrders] = await Promise.all([
     allIn(
@@ -241,6 +272,7 @@ export async function readInterfaces(supabase: Client, projectId: string) {
         : null,
       links: linksOf.get(v.item_id as string) ?? [],
       flag: flagOf.get(v.item_id as string) ?? null,
+      waitsOn: waitsOnOf.get(v.item_id as string) ?? [],
     };
   });
 

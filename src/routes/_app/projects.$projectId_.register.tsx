@@ -11,10 +11,12 @@ import {
   ListImport,
   RowAction,
 } from "@/components/register/RegisterParts";
+import { DurationsPanel, SteeringPanel } from "@/components/register/Steering";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getEntryLinks } from "@/lib/links/links";
 import { getProject } from "@/lib/projects";
+import { placedLabel } from "@/lib/register/placed";
 import {
   counts,
   HOLDERS,
@@ -97,6 +99,16 @@ function RegisterScreen() {
       )}
       {search.panel === "list" && <ListImport projectId={project.id} />}
       {search.panel === "codes" && <CodesPanel projectId={project.id} codes={register.codes} />}
+      {register.internal && (
+        <DurationsPanel
+          projectId={project.id}
+          durations={register.durations}
+          canWrite={
+            register.fullAccess &&
+            (roles.includes("change_manager") || roles.includes("administrator"))
+          }
+        />
+      )}
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("register.empty")}</p>
@@ -174,9 +186,7 @@ function RegisterScreen() {
                           className="mt-0.5 w-24 text-xs text-muted-foreground"
                           data-testid="placed-by"
                         >
-                          {t(`register.criteria.c${row.placedBy.criterion}`, {
-                            value: row.placedBy.value,
-                          })}
+                          {placedLabel(t, row.placedBy)}
                         </div>
                       )}
                     </td>
@@ -285,6 +295,14 @@ function RegisterScreen() {
           office={register.offices[register.entry.row.entryId]}
           parties={register.parties}
           links={links}
+        />
+      )}
+      {register.entry && register.internal && (
+        <SteeringPanel
+          entry={register.entry}
+          rows={rows}
+          canWrite={roles.includes("change_manager")}
+          today={today}
         />
       )}
     </section>
