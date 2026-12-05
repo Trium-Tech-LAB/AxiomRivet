@@ -1891,6 +1891,89 @@ export const fr: Messages = {
       invalid: "Refusé : vérifiez le motif.",
     },
   },
+  equipment: {
+    open: "Liste des équipements",
+    title: "Liste des équipements",
+    intro:
+      "Une ligne par équipement d'un lot : son repère, sa désignation et sa fiche technique, avec l'indice de la fiche, son visa et ses remarques ouvertes. Chaque ligne est écrite par une personne, à la main ou en confirmant une proposition. Un nouvel indice ou une remarque qui touche un équipement marque sa ligne « à mettre à jour » avec le motif ; l'outil ne modifie jamais la liste lui-même.",
+    external: "La liste des équipements est tenue par les seuls comptes de l'entreprise.",
+    noDatasheet: "Pas de fiche technique",
+    index: "indice {index}",
+    visa: "visa {code}",
+    noVisa: "pas encore de visa",
+    openRemarks: "Remarques ouvertes sur sa fiche : {count}",
+    toUpdate: "À mettre à jour",
+    versions: "{count} versions",
+    reasons: {
+      new_index: "indice {index} de {entry}",
+      remark: "remarque sur {entry}",
+    },
+    via: {
+      datasheet: "sa fiche technique",
+      link: "lié à sa fiche technique",
+      tag: "cite son repère",
+    },
+    clear: { updated: "Mise à jour faite", no_change: "Rien à changer" },
+    origins: {
+      manual: "à la main",
+      schedule: "planning des travaux",
+      dpgf: "DPGF",
+      note: "note de calcul",
+      drawing: "plan",
+    },
+    columns: {
+      tag: "Repère",
+      designation: "Désignation",
+      workPackage: "Lot",
+      datasheet: "Fiche technique",
+      remarks: "Remarques ouvertes",
+    },
+    lines: {
+      title: "Lignes",
+      none: "Aucune ligne : ajoutez-en une à la main ou confirmez une proposition.",
+      open: "Afficher",
+      update: "Mettre à jour",
+    },
+    form: {
+      title: "Ajouter une ligne",
+      update: "Mettre à jour {tag}",
+      save: "Enregistrer",
+    },
+    proposals: {
+      title: "Propositions à confirmer",
+      text: "Repères trouvés dans les plannings, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
+      noPattern:
+        "Aucun motif de repère n'est défini : les propositions viendront une fois le motif défini (Repères d'équipement).",
+      confirm: "Ajouter à la liste",
+    },
+    viewer: {
+      title: "Plans",
+      none: "Aucun plan n'est encore classé au registre.",
+      drawing: "Plan et indice",
+      noText:
+        "Cette page n'a pas de couche texte (un scan) : ses repères ne peuvent pas être lus. Placez un repère à la main, ou servez-vous de la liste à côté du plan.",
+      notRead:
+        "Ce plan n'a pas été lu avec le motif de repère actuel (Repères d'équipement). Placez un repère à la main, ou servez-vous de la liste à côté du plan.",
+      noneRead:
+        "Aucun repère n'a été lu sur cette page : un repère dessiné en traits ne peut pas être lu. Placez un repère à la main, ou servez-vous de la liste à côté du plan.",
+      place: "Placer {tag} sur cette page",
+      cancelPlace: "Annuler le placement",
+      placing: "Cliquez à l'endroit où {tag} est dessiné sur la page.",
+      placeHere: "Placer le repère ici",
+    },
+    panel: {
+      title: "Ligne d'équipement",
+      list: "Équipements du lot de ce plan",
+      notListed: "{tag} n'est pas dans la liste des équipements du lot de ce plan.",
+      several: "{tag} est dans la liste de plusieurs lots :",
+    },
+    errors: {
+      forbidden: "Non autorisé : votre rôle ou vos lots ne le couvrent pas.",
+      rule: "Refusé : la fiche, le plan ou la source ne correspond pas à ce repère et à ce lot, ou le signalement est déjà levé.",
+      invalid: "Refusé : vérifiez les valeurs.",
+      noPage: "Ce plan n'a pas cette page.",
+    },
+  },
   notes: {
     open: "Notes de calcul",
     title: "Notes de calcul",

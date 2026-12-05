@@ -1868,6 +1868,88 @@ export const en = {
       invalid: "Refused: check the pattern.",
     },
   },
+  equipment: {
+    open: "Equipment list",
+    title: "Equipment list",
+    intro:
+      "One line per piece of equipment of a work package: its tag, designation and datasheet, with the datasheet's index, visa and open remarks. Every line is written by a person, by hand or confirming a proposal. A new index or a remark that touches a piece of equipment marks its line “to update” with the reason; the tool never changes the list itself.",
+    external: "The equipment list is kept by the contractor's own accounts only.",
+    noDatasheet: "No datasheet",
+    index: "index {index}",
+    visa: "visa {code}",
+    noVisa: "no visa yet",
+    openRemarks: "Open remarks on its datasheet: {count}",
+    toUpdate: "To update",
+    versions: "{count} versions",
+    reasons: {
+      new_index: "index {index} of {entry}",
+      remark: "remark on {entry}",
+    },
+    via: {
+      datasheet: "its datasheet",
+      link: "linked to its datasheet",
+      tag: "names its tag",
+    },
+    clear: { updated: "Updated", no_change: "No change needed" },
+    origins: {
+      manual: "by hand",
+      schedule: "works schedule",
+      dpgf: "bill of quantities",
+      note: "calculation note",
+      drawing: "drawing",
+    },
+    columns: {
+      tag: "Tag",
+      designation: "Designation",
+      workPackage: "Work package",
+      datasheet: "Datasheet",
+      remarks: "Open remarks",
+    },
+    lines: {
+      title: "Lines",
+      none: "No line yet: add one by hand or confirm a proposal.",
+      open: "Show",
+      update: "Update",
+    },
+    form: {
+      title: "Add a line",
+      update: "Update {tag}",
+      save: "Save",
+    },
+    proposals: {
+      title: "Proposals to confirm",
+      text: "Tags found in the schedules, bills of quantities and validated note items in force, and on the drawings read, that are not on the list yet. Nothing is added until a person confirms it.",
+      noPattern: "No tag pattern is set: proposals come once one is set (Equipment tags).",
+      confirm: "Add to the list",
+    },
+    viewer: {
+      title: "Drawings",
+      none: "No drawing is filed in the register yet.",
+      drawing: "Drawing and index",
+      noText:
+        "This page has no text layer (a scan): its tags cannot be read. Place a tag by hand, or use the list beside the drawing.",
+      notRead:
+        "This drawing has not been read for tags with the current pattern (Equipment tags). Place a tag by hand, or use the list beside the drawing.",
+      noneRead:
+        "No tag was read on this page: tags drawn as lines cannot be read. Place a tag by hand, or use the list beside the drawing.",
+      place: "Place {tag} on this page",
+      cancelPlace: "Cancel placing",
+      placing: "Click where {tag} is drawn on the page.",
+      placeHere: "Place the tag here",
+    },
+    panel: {
+      title: "Equipment line",
+      list: "Equipment of this drawing's work package",
+      notListed: "{tag} is not on the equipment list of this drawing's work package.",
+      several: "{tag} is on the list of several work packages:",
+    },
+    errors: {
+      forbidden: "Not allowed: your role or your work packages do not cover it.",
+      rule: "Refused: the datasheet, drawing or source does not match this tag and work package, or the flag is already cleared.",
+      invalid: "Refused: check the values.",
+      noPage: "This drawing has no such page.",
+    },
+  },
   notes: {
     open: "Calculation notes",
     title: "Calculation notes",
