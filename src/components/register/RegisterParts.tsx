@@ -1344,7 +1344,7 @@ function EntryChecklist({
         {items.map((item) => (
           <li key={item.itemId} className="flex flex-wrap items-center gap-2">
             <span className="flex-1">{item.text}</span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground" data-testid="checklist-mark">
               {t(`entryChecklist.marks.${item.mark ?? "cleared"}`)}
             </span>
             {canMark &&

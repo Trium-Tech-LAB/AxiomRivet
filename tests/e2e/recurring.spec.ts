@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { findBannedWords } from "../../src/i18n/banned-words";
@@ -47,7 +48,8 @@ for (const [locale, c] of [
       translate(locale, key, values);
     const p = await recurringProjects();
     const themeName = `Calorifuge ${locale}`;
-    const itemText = `Calorifuge des gaines indiqué (${locale})`;
+    // Checklist items are the deployment's: a run's own text finds its own item.
+    const itemText = `Calorifuge des gaines indiqué (${locale}, ${randomUUID().slice(0, 8)})`;
 
     await signIn(page, locale, c, p.owner);
     await page.getByRole("link", { name: c.nav.recurring, exact: true }).click();
@@ -92,9 +94,9 @@ for (const [locale, c] of [
     await go(page, `/projects/${p.p1}/register?entry=${p.atVerification}`);
     const checklist = page.getByTestId("entry-checklist");
     const line = checklist.getByRole("listitem").filter({ hasText: itemText });
-    await expect(line).toContainText(c.entryChecklist.marks.cleared);
+    await expect(line.getByTestId("checklist-mark")).toHaveText(c.entryChecklist.marks.cleared);
     await line.getByRole("button", { name: c.entryChecklist.marks.handled, exact: true }).click();
-    await expect(line).toContainText(c.entryChecklist.marks.handled);
+    await expect(line.getByTestId("checklist-mark")).toHaveText(c.entryChecklist.marks.handled);
     const marks = await p.checker.db.from("checklist_tick").select("mark, decided_by");
     expect(marks.data).toContainEqual({ mark: "handled", decided_by: p.checker.userId });
   });
