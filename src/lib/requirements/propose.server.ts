@@ -8,7 +8,9 @@ import { isStandardKind } from "../reference/kinds";
 import { mayReachModel } from "../reference/passages";
 import { readReferenceSettings } from "../reference/settings.server";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
-import { foldUnit, THRESHOLD_PATTERN, UNIT_KINDS } from "./values";
+import { foldUnit, THRESHOLD_PATTERN, thresholdWritten, UNIT_KINDS } from "./values";
+
+export { thresholdWritten };
 
 type Client = SupabaseClient<Database>;
 
@@ -33,20 +35,6 @@ type Fragment = {
   section_path: string[];
   document: { piece_kind: string | null };
 };
-
-/**
- * The threshold and its unit as written, on number boundaries, in the passage. Both sides are
- * NFKC-folded for the match only, so a threshold grouped with a no-break space matches.
- */
-export function thresholdWritten(passage: string, threshold: string, unit: string): boolean {
-  const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const folded = passage.normalize("NFKC").toLowerCase();
-  return new RegExp(
-    // Not the tail of a grouped number ("1 500"), nor a unit that goes on ("m" of "m/s").
-    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold.normalize("NFKC"))}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
-    "u",
-  ).test(folded);
-}
 
 /** What a model answer may become: an exact citation, no banned word, a coherent quantity. */
 export function guardProposal(

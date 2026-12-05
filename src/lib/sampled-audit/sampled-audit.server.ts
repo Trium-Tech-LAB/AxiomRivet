@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { smokePackages } from "../datasheet/compare.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
 type Db = SupabaseClient<Database>;
@@ -113,30 +114,35 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   );
   const ids = (kind: Enums["result_kind"]) =>
     items.filter((i) => i.result_kind === kind).map((i) => i.result_id);
-  const [verdicts, statuses, checks, assessments, requirements, rows, intakes] = await Promise.all([
-    db
-      .from("current_sampled_audit_verdict")
-      .select("item_id, verdict")
-      .in(
-        "item_id",
-        items.map((i) => i.id),
-      ),
-    db.from("current_validation").select("kind, key, version, status"),
-    db
-      .from("displayed_check_result")
-      .select("id, check_id, rule, displayed_state, assurance, value_decimal, unit")
-      .in("id", ids("check_result")),
-    db
-      .from("assessment")
-      .select("id, comment_id, technical_merit, contract_status, proposed_reply")
-      .in("id", ids("assessment")),
-    db
-      .from("requirement_version")
-      .select("id, fragment_id, text, passage, comparator, threshold, unit")
-      .in("id", ids("requirement_version")),
-    auditReport(db, audit.id),
-    db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
-  ]);
+  const [verdicts, statuses, checks, assessments, requirements, rows, intakes, datasheetRows] =
+    await Promise.all([
+      db
+        .from("current_sampled_audit_verdict")
+        .select("item_id, verdict")
+        .in(
+          "item_id",
+          items.map((i) => i.id),
+        ),
+      db.from("current_validation").select("kind, key, version, status"),
+      db
+        .from("displayed_check_result")
+        .select("id, check_id, rule, displayed_state, assurance, value_decimal, unit")
+        .in("id", ids("check_result")),
+      db
+        .from("assessment")
+        .select("id, comment_id, technical_merit, contract_status, proposed_reply")
+        .in("id", ids("assessment")),
+      db
+        .from("requirement_version")
+        .select("id, fragment_id, text, passage, comparator, threshold, unit")
+        .in("id", ids("requirement_version")),
+      auditReport(db, audit.id),
+      db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
+      db
+        .from("datasheet_row")
+        .select("id, comparison_id, kind, flag, passage, value, unit, requirement_passage")
+        .in("id", ids("datasheet_row")),
+    ]);
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
   const [objects, comments] = await Promise.all([
@@ -155,6 +161,21 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   const assessment = byId(must(assessments));
   const requirement = byId(must(requirements));
   const intake = byId(must(intakes));
+  const datasheet = byId(must(datasheetRows));
+  // R28: a value within its bound is not shown while not validated, in a smoke control package
+  // or with no package in a project that has one (as the check guard reads it).
+  const [smoke, comparisons] = await Promise.all([
+    smokePackages(db, projectId),
+    db
+      .from("datasheet_comparison")
+      .select("id, work_package_id")
+      .in("id", [...new Set(must(datasheetRows).map((d) => d.comparison_id))]),
+  ]);
+  const smokeComparisons = new Set(
+    must(comparisons)
+      .filter((c) => (c.work_package_id ? smoke.has(c.work_package_id) : smoke.size > 0))
+      .map((c) => c.id),
+  );
   const object = byId(must(objects));
   const comment = byId(must(comments));
 
@@ -169,6 +190,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
         const a = assessment.get(i.result_id);
         const r = requirement.get(i.result_id);
         const f = intake.get(i.result_id);
+        const d = datasheet.get(i.result_id);
         return {
           id: i.id,
           order: i.drawn_order,
@@ -207,6 +229,19 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
             : null,
           classification: f
             ? { id: f.id, file: f.path, kind: f.kind, kindLabel: f.kind_label }
+            : null,
+          datasheet: d
+            ? {
+                flag:
+                  d.flag === "within" &&
+                  smokeComparisons.has(d.comparison_id) &&
+                  !validated.has(`${i.subject_kind}/${i.subject_key}/${i.subject_version}`)
+                    ? ("not_shown" as const)
+                    : d.flag,
+                passage: d.passage,
+                value: d.value ? `${d.value} ${d.unit ?? ""}`.trim() : null,
+                requirement: d.requirement_passage,
+              }
             : null,
         };
       }),

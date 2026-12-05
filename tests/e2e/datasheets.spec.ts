@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page, test } from "@playwright/test";
+import { type Locale, translate } from "../../src/i18n";
+import { importSpecificationFile } from "../../src/lib/specification/import.server";
+import { datasheet, file, writeRequirement } from "../db/datasheet-setup";
+import { newUser } from "../db/helpers";
+import { passSecondFactor } from "./second-factor";
+
+// R22 (Done when): in both languages, a datasheet compared with the contract on its screen:
+// labelled not validated, a planted gap flagged, feedback on the row, and the pair made a check.
+
+async function seed() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const package_ = async (code: string, trade: "hvac" | "smoke_control") => {
+    const r = await db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: code,
+      p_name: code,
+      p_trade: trade,
+    });
+    if (r.error) throw r.error;
+    return r.data;
+  };
+  const wp = { CVC: await package_("CVC", "hvac"), DES: await package_("DES", "smoke_control") };
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R01", "R03", "R05", "R08"])
+    await writeRequirement(db, cctp.documentId, key, wp);
+  await datasheet(db, projectId, "FT-CVC-CTA-01", wp.CVC, "datasheet-cta-01.docx");
+  const deliverable = await db.rpc("create_deliverable", {
+    p_project_id: projectId,
+    p_title: "Note CTA",
+  });
+  if (deliverable.error) throw deliverable.error;
+  const set = await db.rpc("set_work_package", {
+    p_table: "deliverable",
+    p_row_id: deliverable.data,
+    p_work_package_id: wp.CVC,
+  });
+  if (set.error) throw set.error;
+  return { credentials: { email, password, secret }, projectId };
+}
+
+async function signIn(
+  page: Page,
+  locale: Locale,
+  credentials: { email: string; password: string; secret: string },
+) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const language = page.getByLabel(translate("en", "language.label"));
+  await expect(language).toBeEnabled();
+  await language.selectOption(locale);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await page.getByLabel(t("auth.email")).fill(credentials.email);
+  await page.getByLabel(t("auth.password")).fill(credentials.password);
+  await page.getByRole("button", { name: t("auth.signIn"), exact: true }).click();
+  await passSecondFactor(page, locale, credentials.secret);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`datasheet compared with the contract (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seed();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    await expect(page.getByText(t("datasheets.notCompared"))).toBeVisible();
+
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    // The planted gap of the flow: 3 000 m³/h stated against at least 3 200 m³/h.
+    const flow = comparison
+      .getByTestId("datasheet-row")
+      .filter({ hasText: "Débit d'air soufflé nominal de la centrale : 3 000 m³/h." });
+    await expect(flow.getByText(t("datasheets.flags.gap"), { exact: true })).toBeVisible();
+    await expect(
+      flow.getByText(
+        "Le débit d'air neuf soufflé par la centrale CTA-01 est d'au moins 3 200 m³/h.",
+      ),
+    ).toBeVisible();
+    await expect(
+      comparison.getByRole("region", { name: t("datasheets.noRequirement") }),
+    ).toBeVisible();
+
+    await flow.getByRole("button", { name: t("datasheets.check.open") }).click();
+    await flow.getByRole("button", { name: t("datasheets.check.submit") }).click();
+    await expect(flow.getByText(t("datasheets.check.done"))).toBeVisible();
+
+    await flow.getByRole("button", { name: t("feedback.button") }).click();
+    await flow.getByLabel(t("feedback.categories.wrong")).check();
+    await flow.getByRole("button", { name: t("feedback.send") }).click();
+    await expect(flow.getByText(t("feedback.sent"))).toBeVisible();
+  });
+}

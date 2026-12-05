@@ -104,3 +104,13 @@ Ground truth: `TAGS_FIXTURE` in `tags.ts`. Pattern: prefixes `CTA`, `VEX`, `DSF`
 
 - `plan-reperes-cvc.pdf`: an A3 landscape drawing of three pages. Page 1 has a text layer: `CTA-01`, `CTA 05` (space), `VEX-09`, `DSF-01`, `VEX-02` written as two runs (`VEX` then `-02`), `CTA-03` rotated 90 degrees, a line of longer codes that are not tags (`XCTA-01`, `CTA-012`, `PLN-CTA-01`, `CTA-01-B`, `VEX-1`), and a FreeText remark naming `CTA-08` (an annotation, never read as the drawing's text). Page 2 is a scan: one grayscale image at 100 dpi with `VEX-04` and `GAINE 600X400` stroked into it, no text layer, read by the local OCR only. Page 3 is blank: listed as unreadable (`no_text`).
 - Listings (inline fragments, no file): a DPGF of work package CVC (`CTA-01`, `VEX-02`, `CTA-03`, `VEX-04`, `VEX-05`), a DPGF of work package DES (`DSF-01`), a works schedule (`CTA-03`), and two note items of a CVC note (`CTA-05`, `CTA-07`). Expected: `VEX-09` on the drawing and listed nowhere, `DSF-01` on the CVC drawing but listed for DES only, `VEX-05` and `CTA-07` on no drawing.
+
+## Datasheet comparison bench (R22)
+
+Ground truth: `tests/fixtures/datasheets.ts` (pieces, requirements with their decisions, register
+entries); expected comparisons in `evals/datasheet/cases.ts`; design in `evals/DATASHEET.md`.
+Fictional project "Collège des Saules", work packages CVC and DES.
+
+- `datasheet-cctp.docx`: numbered paragraphs, 21 requirement sentences tagged with equipment (`CTA-01`, `VEX-02`, `PAC-03`, `VED-01`), among them a proposed-only one, one rejected after validation, one of the smoke control package that names `CTA-01`, and one that concerns no datasheet.
+- `datasheet-cctp-old.docx`: a contract piece taken out of the baseline, one requirement on `CTA-01`.
+- `datasheet-cta-01.docx`, `datasheet-vex-02.docx`, `datasheet-ved-01.docx` (French) and `datasheet-pac-03-en.docx` (English): invented manufacturers and models; planted differing values, missing characteristics and characteristics without a requirement; decoys (maximum against nominal flow, sound pressure against sound power, a diameter against an insulation thickness, an English grouped number `2,300`, an injected instruction).
