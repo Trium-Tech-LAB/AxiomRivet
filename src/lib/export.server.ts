@@ -21,6 +21,12 @@ const COLUMNS = [
   { key: "reply", width: 50 },
   { key: "status", width: 18 },
   { key: "model", width: 30 },
+  // Remark follow-up (R37): recorded by people, the due date with its source.
+  { key: "workPackage", width: 14 },
+  { key: "assignee", width: 28 },
+  { key: "dueOn", width: 12 },
+  { key: "dueSource", width: 24 },
+  { key: "followUp", width: 16 },
 ] as const;
 
 const anchorLabel = (locale: Locale, anchor: Anchor) =>
@@ -44,13 +50,22 @@ export async function buildResponseSheet(
   const result = await supabase
     .from("comment")
     .select(
-      "ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page, phase, document(piece_kind_label))))",
+      "id, ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page, phase, document(piece_kind_label))))",
     )
     .eq("project_id", projectId)
     .order("document_id")
     .order("ordinal");
   if (result.error) throw new Error(result.error.message);
   const validated = await validatedFeatures(supabase);
+  const [followUp, workPackages, members] = await Promise.all([
+    supabase.rpc("remark_follow_up", { p_project_id: projectId }),
+    supabase.from("work_package").select("id, code").eq("project_id", projectId),
+    supabase.rpc("project_members", { p_project_id: projectId }),
+  ]);
+  for (const r of [followUp, workPackages, members]) if (r.error) throw new Error(r.error.message);
+  const followOf = new Map((followUp.data ?? []).map((f) => [f.comment_id, f]));
+  const codeOf = new Map((workPackages.data ?? []).map((w) => [w.id, w.code]));
+  const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
 
   const t = (key: MessageKey) => translate(locale, key);
   const workbook = new ExcelJS.Workbook();
@@ -109,6 +124,7 @@ export async function buildResponseSheet(
         featureIndicative(validated, "assessment", assessment.prompt_version)
           ? t("validation.featureIndicative")
           : "",
+      ...followColumns(locale, followOf.get(comment.id), codeOf, emailOf),
     });
   }
 
@@ -119,6 +135,35 @@ export async function buildResponseSheet(
   await addChainSheets(supabase, projectId, locale, workbook);
   await addChecksSheet(workbook, supabase, projectId, locale);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
+
+type FollowRow = Database["public"]["Functions"]["remark_follow_up"]["Returns"][number];
+
+/** The follow-up columns of a remark; an external account reads none (empty cells). */
+function followColumns(
+  locale: Locale,
+  row: FollowRow | undefined,
+  codeOf: Map<string, string>,
+  emailOf: Map<string, string | null>,
+) {
+  if (!row) return {};
+  const source = row.due_source as "manual" | "sheet" | "delay" | null;
+  return {
+    workPackage: row.work_package_id
+      ? (codeOf.get(row.work_package_id) ?? "")
+      : (row.mapped_work_package ?? ""),
+    assignee: row.assignee_id ? (emailOf.get(row.assignee_id) ?? "") : "",
+    dueOn: row.due_on ?? row.mapped_due_text ?? "",
+    dueSource: source
+      ? translate(locale, `followUp.dueSource.${source}`, {
+          from: row.due_from ?? "",
+        })
+      : "",
+    followUp: translate(
+      locale,
+      `followUp.status.${row.status as "open" | "answered" | "closed" | "reopened"}`,
+    ),
+  };
 }
 
 /** Characters Excel refuses in a sheet name, and its length limit. */

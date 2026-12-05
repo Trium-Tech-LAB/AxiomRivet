@@ -5,11 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate, translatePlural } from "../../src/i18n";
-import {
-  bannedStatusWords,
-  bannedVerdictWords,
-  findBannedWords,
-} from "../../src/i18n/banned-words";
+import { findBannedWords } from "../../src/i18n/banned-words";
 import { en } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { CHAIN_FIXTURE } from "../fixtures/chains";
@@ -210,7 +206,7 @@ for (const locale of ["en", "fr"] as const) {
       .map((text) => allRemarkTexts.reduce((rest, quoted) => rest.split(quoted).join(" "), text))
       .join("\n");
     expect(ownText).toContain(c.chains.signals.raised_again);
-    expect(findBannedWords(ownText, [bannedVerdictWords, bannedStatusWords])).toEqual([]);
+    expect(findBannedWords(ownText)).toEqual([]);
 
     // 4. Reply sheet for revision A, columns mapped by letter.
     const sheet = CHAIN_FIXTURE.replySheet;

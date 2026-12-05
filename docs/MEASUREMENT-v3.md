@@ -471,3 +471,26 @@ flagged; the precedence screen shows the article of the passage that applies; th
 piece sets the edition (choice listed for the maintainer). Notes: the duplicate check of a
 recorded edition compares the values about to be written; the kind of a reference is its latest
 edition's (an edition changing kind is not modelled).
+
+## R37 — Remark follow-up (plan v3 step 47)
+
+### What this shows, on fabricated documents
+
+- A review sheet written by the test, with work package and due date columns, imported with
+  those columns mapped: a remark naming a known package gets it, a remark naming none keeps what
+  the sheet said; a date cell becomes the due date "from the review sheet", a text that is no
+  date is shown as written (`tests/e2e/follow-up.spec.ts`, en and fr).
+- A remark assigned, given its own date, the project's default switched to a 10-day delay after
+  the return; statuses answered then closed recorded with their source; the response sheet
+  carries the work package, assignee, due date, its source and the follow-up status.
+- No status row is written without a signed-in person, not even by the service role; the
+  transitions and the source of each status are enforced; rows are never updated or deleted;
+  accounts limited to other packages and design offices read and record nothing
+  (`tests/db/follow-up.test.ts`).
+
+### What this does not show
+
+- Nothing about real review sheets: how often they carry a work package or a due date column,
+  which date formats they use, or how long the follow-up takes a person. Nothing is measured.
+- Whether the default delay matches the contracts' terms: each project sets it.
+

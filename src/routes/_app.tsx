@@ -27,6 +27,7 @@ import {
   Library,
   Link2,
   ListChecks,
+  ListTodo,
   LogOut,
   type LucideIcon,
   MessageCircleQuestionMark,
@@ -164,6 +165,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/smoke", "smoke.open", Wind)}
         {link("/projects/$projectId/equipment", "equipment.open", Fan)}
         {link("/projects/$projectId/review", "review.open", MessageSquare)}
+        {link("/projects/$projectId/follow-up", "followUp.open", ListTodo)}
       </Group>
       <Group label="nav.groups.waiting">
         {holder("design_office", "nav.withDesignOffice")}

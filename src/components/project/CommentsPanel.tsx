@@ -162,6 +162,8 @@ const FIELDS = [
   ["reviewedDocument", "comments.columns.reviewedDocument"],
   ["itemMark", "comments.columns.itemMark"],
   ["author", "comments.columns.author"],
+  ["workPackage", "comments.columns.workPackage"],
+  ["dueDate", "comments.columns.dueDate"],
 ] as const;
 
 /** The source a mapping describes, as the import functions take it. */
@@ -174,6 +176,8 @@ export function sheetSource(sheet: string, mapping: Record<string, string>): Com
       reviewedDocument: mapping.reviewedDocument || null,
       itemMark: mapping.itemMark || null,
       author: mapping.author || null,
+      workPackage: mapping.workPackage || null,
+      dueDate: mapping.dueDate || null,
     },
     codeCell: mapping.codeCell || null,
   };
