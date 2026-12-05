@@ -119,6 +119,8 @@ function do1Expected(): Record<string, string[]> {
     "party_order_clause",
     "party_order_entry",
     "party_order_piece",
+    // R32: each person reads their own preferences only; DO1 has saved none.
+    "person_preference",
     "piece_revision",
     "precedence_order",
     "precedence_rank",
