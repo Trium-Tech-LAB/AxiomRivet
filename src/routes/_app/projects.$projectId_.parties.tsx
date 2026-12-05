@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { QuestionCounts } from "@/components/questions/QuestionCounts";
@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { type MessageKey, useT } from "@/i18n";
+import { catalogs, type Locale, locales, type MessageKey, useLocale, useT } from "@/i18n";
 import {
   createPartyFn,
   getParties,
@@ -17,9 +17,11 @@ import {
   reissueLinkFn,
   revokeMemberFn,
   setScopeFn,
+  withdrawInvitationFn,
 } from "@/lib/parties/parties";
 import { getProject } from "@/lib/projects";
 import { getQuestionCounts } from "@/lib/questions/questions";
+import { PROJECT_ROLES, type ProjectRole } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/parties")({
   loader: async ({ params }) => {
@@ -38,7 +40,8 @@ type Loaded = Awaited<ReturnType<typeof getParties>>;
 type Party = Loaded["parties"][number];
 type Member = Party["members"][number];
 type ReadItem = Extract<Awaited<ReturnType<typeof readListFn>>, { ok: true }>["items"][number];
-type Outcome = { ok: true; link?: string | null } | { ok: false; error: PartyRefusal };
+type Outcome = { ok: true } | { ok: false; error: PartyRefusal };
+type Invited = { email: string; link: string | null; mail: "sent" | "off" | "failed" };
 
 function ErrorAlert({ error }: { error: PartyRefusal | null }) {
   const t = useT();
@@ -114,7 +117,7 @@ function PartyCard({
 }) {
   const t = useT();
   const invite = useServerFn(inviteMemberFn);
-  const [link, setLink] = useState<string | null | undefined>(undefined);
+  const [invited, setInvited] = useState<Invited | null>(null);
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-xl border p-4">
@@ -146,40 +149,104 @@ function PartyCard({
           ))}
         </ul>
       )}
+      {party.invitations.length > 0 && <PendingInvitations party={party} loaded={loaded} />}
       {loaded.canManage && (
         <AccessForm
           party={party}
           loaded={loaded}
           withEmail
           submitLabel="parties.add"
-          onSubmit={async (email, workPackageIds, confirmedIds) => {
+          onSubmit={async (email, workPackageIds, confirmedIds, invitation) => {
             const done = await invite({
-              data: { partyId: party.id, email, workPackageIds, confirmedIds },
+              data: { partyId: party.id, email, workPackageIds, confirmedIds, ...invitation },
             });
-            if (done.ok) setLink(done.link);
+            if (done.ok) setInvited({ email, link: done.link, mail: done.mail });
             return done;
           }}
         />
       )}
-      {link !== undefined && <InvitationLink link={link} />}
+      {invited &&
+        (invited.link ? (
+          <InvitationLink link={invited.link} failed={invited.mail === "failed"} />
+        ) : (
+          <p role="status" className="text-sm">
+            {t("parties.link.sent", { email: invited.email })}
+          </p>
+        ))}
     </section>
   );
 }
 
-function InvitationLink({ link }: { link: string | null }) {
+/** Invitations not accepted yet (R31), for the administrators; each can be withdrawn. */
+function PendingInvitations({ party, loaded }: { party: Party; loaded: Loaded }) {
+  const t = useT();
+  const locale = useLocale();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const withdraw = useServerFn(withdrawInvitationFn);
+  const [error, setError] = useState<PartyRefusal | null>(null);
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-1 text-sm">
+      <h3 id={titleId} className="font-medium">
+        {t("parties.pending.title")}
+      </h3>
+      <ul className="flex flex-col divide-y">
+        {party.invitations.map((invitation) => (
+          <li key={invitation.id} className="flex flex-wrap items-center gap-2 py-2">
+            <span>{invitation.email}</span>
+            {invitation.role && (
+              <Badge variant="secondary">{t(`workflow.roles.${invitation.role}`)}</Badge>
+            )}
+            {invitation.work_package_ids === null ? (
+              <Badge variant="secondary">{t("parties.allPackages")}</Badge>
+            ) : (
+              loaded.workPackages
+                .filter((wp) => invitation.work_package_ids?.includes(wp.id))
+                .map((wp) => (
+                  <Badge key={wp.id} variant="secondary">
+                    {wp.code}
+                  </Badge>
+                ))
+            )}
+            <span className="text-muted-foreground">
+              {new Date(invitation.expires_at) <= new Date()
+                ? t("parties.pending.expired")
+                : t("parties.pending.expires", {
+                    date: new Date(invitation.expires_at).toLocaleDateString(locale),
+                  })}
+            </span>
+            <span className="flex-1" />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!hydrated}
+              onClick={async () => {
+                const done = await withdraw({ data: { invitationId: invitation.id } });
+                setError(done.ok ? null : done.error);
+                if (done.ok) await router.invalidate();
+              }}
+            >
+              {t("parties.pending.withdraw")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <ErrorAlert error={error} />
+    </section>
+  );
+}
+
+function InvitationLink({ link, failed = false }: { link: string; failed?: boolean }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  if (!link)
-    return (
-      <p role="status" className="text-sm">
-        {t("parties.link.existing")}
-      </p>
-    );
   const url = `${window.location.origin}${link}`;
   return (
     <div role="status" className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
       <span className="font-medium">{t("parties.link.title")}</span>
-      <span className="text-muted-foreground">{t("parties.link.intro")}</span>
+      <span className="text-muted-foreground">
+        {t(failed ? "parties.link.failed" : "parties.link.intro")}
+      </span>
       <div className="flex items-center gap-2">
         <Input readOnly value={url} aria-label={t("parties.link.title")} className="font-mono" />
         <Button
@@ -332,10 +399,15 @@ function AccessForm({
     email: string,
     workPackageIds: string[] | null,
     confirmedIds: string[] | null,
+    invitation: { role: ProjectRole | null; locale: Locale },
   ) => Promise<Outcome>;
 }) {
   const t = useT();
   const router = useRouter();
+  const hydrated = useHydrated();
+  const current = useLocale();
+  const [role, setRole] = useState<ProjectRole | null>(null);
+  const [mailLocale, setMailLocale] = useState<Locale>(current);
   const readList = useServerFn(readListFn);
   const id = useId();
   const external = party.kind !== "internal";
@@ -347,7 +419,10 @@ function AccessForm({
   const [pending, setPending] = useState(false);
   const finish = async (confirmedIds: string[] | null) => {
     setPending(true);
-    const done = await onSubmit(email, all ? null : chosen, confirmedIds);
+    const done = await onSubmit(email, all ? null : chosen, confirmedIds, {
+      role,
+      locale: mailLocale,
+    });
     setPending(false);
     setError(done.ok ? null : done.error);
     setItems(null);
@@ -386,6 +461,41 @@ function AccessForm({
             />
           </div>
         )}
+        {withEmail && !external && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-role`}>{t("parties.role")}</Label>
+            <select
+              id={`${id}-role`}
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+              value={role ?? ""}
+              onChange={(event) => setRole((event.target.value || null) as ProjectRole | null)}
+            >
+              <option value="">{t("parties.noRole")}</option>
+              {PROJECT_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`workflow.roles.${r}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {withEmail && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-locale`}>{t("parties.mailLanguage")}</Label>
+            <select
+              id={`${id}-locale`}
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+              value={mailLocale}
+              onChange={(event) => setMailLocale(event.target.value as Locale)}
+            >
+              {locales.map((l) => (
+                <option key={l} value={l} lang={l}>
+                  {catalogs[l].languageName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <fieldset className="flex flex-wrap items-center gap-3 text-sm">
           <legend className="mb-1 text-sm font-medium">{t("parties.packages")}</legend>
           {!external && (
@@ -411,7 +521,7 @@ function AccessForm({
               </label>
             ))}
         </fieldset>
-        <Button type="submit" size="sm" disabled={pending}>
+        <Button type="submit" size="sm" disabled={pending || !hydrated}>
           {external ? t("parties.review") : t(submitLabel)}
         </Button>
       </div>

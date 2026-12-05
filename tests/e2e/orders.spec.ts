@@ -4,6 +4,7 @@ import { type Locale, translate } from "../../src/i18n";
 import { piece } from "../db/access-setup";
 import { newUser } from "../db/helpers";
 import { must, newEntry, TODAY } from "../db/register-setup";
+import { issuedLink, join } from "./join";
 import { passSecondFactor } from "./second-factor";
 
 // R13: create the party → invite its account (link copied) → send an order with a package →
@@ -64,7 +65,8 @@ for (const locale of ["en", "fr"] as const) {
     const cctpName = await fileName(cctp);
     const entryId = await newEntry(owner.db, projectId, "NDC-DES-01", { work_package_id: wp });
 
-    // The party, and its account invited with DES: the link is copied, no e-mail is sent.
+    // The party, and its account invited with DES: the link is copied, or e-mailed when the server
+    // sends e-mail.
     await signIn(page, locale, owner);
     await page.goto(`/projects/${projectId}/parties`);
     await page.waitForLoadState("networkidle");
@@ -79,11 +81,18 @@ for (const locale of ["en", "fr"] as const) {
     const list = card.getByRole("region", { name: t("parties.activation.title") });
     await expect(list.getByText(cctpName)).toBeVisible();
     await list.getByRole("button", { name: t("parties.activation.confirm") }).click();
-    const link = await card.getByLabel(t("parties.link.title")).inputValue();
-    expect(link).toContain("/invite?token_hash=");
-    await card.getByRole("button", { name: t("parties.link.copy") }).click();
-    await expect(card.getByRole("button", { name: t("parties.link.copied") })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    const { link, mail } = await issuedLink(card, locale, email);
+    if (!mail) {
+      await card.getByRole("button", { name: t("parties.link.copy") }).click();
+      await expect(card.getByRole("button", { name: t("parties.link.copied") })).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\?token=/);
+    }
+
+    // The invitation grants nothing until accepted (R31): the office's account opens it and joins
+    // the project, whose work package it now holds, before anything is ordered from it.
+    const { secret, password } = await join(page, locale, link);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("office.title"));
+    await signIn(page, locale, owner);
 
     // The office produces the deliverable.
     await page.goto(`/projects/${projectId}/register?entry=${entryId}`);
@@ -115,16 +124,8 @@ for (const locale of ["en", "fr"] as const) {
     await expect(ours.getByTestId("order-piece")).toContainText(cctpName);
     await expect(ours.getByTestId("ack")).toHaveText(t("orders.waiting"));
 
-    // The invitation opens the office's account, which lands on its view and its order.
-    await page.context().clearCookies();
-    await page.goto(link);
-    await page.getByLabel(translate("en", "language.label")).selectOption(locale);
-    await expect(page.locator("html")).toHaveAttribute("lang", locale);
-    const password = `pw-${randomUUID()}`;
-    await page.getByLabel(t("auth.invitation.password")).fill(password);
-    await page.getByRole("button", { name: t("auth.invitation.accept") }).click();
-    const secret = await passSecondFactor(page, locale);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+    // The office's account sees its order on its view.
+    await signIn(page, locale, { email, password, secret });
     await page.getByRole("link", { name: projectName }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("office.title"));
     await page.waitForLoadState("networkidle");

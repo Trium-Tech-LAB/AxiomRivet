@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { type Locale, locales } from "@/i18n";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
+import { PROJECT_ROLES } from "../workflow/workflow";
 import { inviteAs, refusal, reissueAs } from "./invite.server";
 
 export type PartyRefusal = ReturnType<typeof refusal> | "notPending" | "operatorOnly";
@@ -15,7 +17,7 @@ export const getParties = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [parties, members, workPackages, roles] = await Promise.all([
+    const [parties, members, workPackages, roles, invitations] = await Promise.all([
       supabase
         .from("party")
         .select("id, name, kind")
@@ -28,8 +30,10 @@ export const getParties = createServerFn({ method: "GET" })
         .eq("project_id", data.projectId)
         .order("code"),
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      // Empty unless the caller administers the project.
+      supabase.rpc("project_invitations", { p_project_id: data.projectId }),
     ]);
-    for (const r of [parties, members, workPackages, roles])
+    for (const r of [parties, members, workPackages, roles, invitations])
       if (r.error) throw new Error(r.error.message);
     return {
       // The database decides; this only hides the forms from those it would refuse.
@@ -46,6 +50,7 @@ export const getParties = createServerFn({ method: "GET" })
             revoked: m.revoked_at !== null,
             workPackageIds: m.work_package_ids ?? [],
           })),
+        invitations: (invitations.data ?? []).filter((i) => i.party_id === p.id),
       })),
     };
   });
@@ -74,11 +79,7 @@ export const readListFn = createServerFn({ method: "POST" })
     return { ok: true as const, items: items ?? [] };
   });
 
-/**
- * Adds an account to a party. A new e-mail gets an account and an invitation link, returned as a
- * path for the administrator to copy (no e-mail is sent); an account that has signed in already
- * just joins.
- */
+/** Invites an address to a party (R31): by e-mail, or a link to copy when the server sends none. */
 export const inviteMemberFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
@@ -87,11 +88,23 @@ export const inviteMemberFn = createServerFn({ method: "POST" })
       // null: every work package of the project (the contractor's own accounts only).
       workPackageIds: packages.nullable(),
       confirmedIds: packages.nullable(),
+      role: z.enum(PROJECT_ROLES).nullable(),
+      locale: z.enum(locales as [Locale, ...Locale[]]),
     }),
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     return inviteAs(supabase, serviceClient(), data);
+  });
+
+export const withdrawInvitationFn = createServerFn({ method: "POST" })
+  .validator(z.object({ invitationId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("withdraw_invitation", {
+      p_invitation_id: data.invitationId,
+    });
+    return outcome(error);
   });
 
 export const setScopeFn = createServerFn({ method: "POST" })
