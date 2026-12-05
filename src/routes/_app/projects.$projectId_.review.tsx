@@ -12,10 +12,11 @@ import { SourceViewer } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import { runAssessment } from "@/lib/assessment/assess";
 import { CONTRACT_STATUS, reasonLabel, TECHNICAL_MERIT } from "@/lib/assessment/values";
 import { citesSeveralPieces } from "@/lib/contract/precedence";
+import { getSimilarReplies, type LibraryReply } from "@/lib/library/library";
 import {
   decide,
   getReview,
@@ -85,13 +86,24 @@ function ReviewScreen() {
 
   // The draft remembers which assessment it was built from: a decision is never sent with the
   // text of another comment (the draft lags one render behind a change of selection).
-  const [draft, setDraft] = useState({ assessmentId: "", merit: "", status: "", reply: "" });
+  const [draft, setDraft] = useState<Draft>({
+    assessmentId: "",
+    merit: "",
+    status: "",
+    reply: "",
+    copied: [],
+    dropped: 0,
+    copiedFrom: undefined,
+  });
   useEffect(() => {
     setDraft({
       assessmentId: assessment?.id ?? "",
       merit: assessment?.technical_merit ?? "undetermined",
       status: assessment?.contract_status ?? "undetermined",
       reply: assessment?.proposed_reply ?? "",
+      copied: [],
+      dropped: 0,
+      copiedFrom: undefined,
     });
     setCitationIndex(0);
   }, [assessment]);
@@ -99,7 +111,8 @@ function ReviewScreen() {
     !!assessment &&
     (draft.merit !== assessment.technical_merit ||
       draft.status !== assessment.contract_status ||
-      draft.reply !== assessment.proposed_reply);
+      draft.reply !== assessment.proposed_reply ||
+      draft.copiedFrom !== undefined);
 
   const move = useCallback(
     (step: number) => {
@@ -116,12 +129,19 @@ function ReviewScreen() {
       // on the displayed proposal as it stands, never on another comment's draft.
       const own = draft.assessmentId === assessment.id;
       const decision = own
-        ? { merit: draft.merit, status: draft.status, reply: draft.reply, edited }
+        ? {
+            merit: draft.merit,
+            status: draft.status,
+            reply: draft.reply,
+            edited,
+            copiedFrom: draft.copiedFrom,
+          }
         : {
             merit: assessment.technical_merit,
             status: assessment.contract_status,
             reply: assessment.proposed_reply,
             edited: false,
+            copiedFrom: undefined,
           };
       setPending(true);
       setError(null);
@@ -134,6 +154,7 @@ function ReviewScreen() {
             technicalMerit: decision.merit as (typeof TECHNICAL_MERIT)[number],
             contractStatus: decision.status as (typeof CONTRACT_STATUS)[number],
             proposedReply: decision.reply,
+            copiedFrom: decision.copiedFrom,
           },
         });
         await router.invalidate();
@@ -488,6 +509,23 @@ function ReviewScreen() {
                   onChange={(event) => setDraft({ ...draft, reply: event.target.value })}
                 />
               </div>
+              {draft.copied.length + draft.dropped > 0 && (
+                <div className="flex flex-col gap-1 text-sm" data-testid="library-copied">
+                  {draft.copied.map((c) => (
+                    <p
+                      key={`${c.fragmentId}:${c.passage}`}
+                      className="rounded border border-dashed px-3 py-2"
+                    >
+                      “{c.passage}”
+                    </p>
+                  ))}
+                  {draft.dropped > 0 && (
+                    <p className="text-muted-foreground" data-testid="library-dropped">
+                      {t.plural("library.dropped", draft.dropped)}
+                    </p>
+                  )}
+                </div>
+              )}
               {assessment.citation.length > 0 && (
                 <fieldset className="flex flex-col gap-2 text-sm">
                   <legend className="mb-1 font-medium">{t("review.citations")}</legend>
@@ -540,8 +578,100 @@ function ReviewScreen() {
               <FeedbackButton key={assessment.id} kind="assessment" subjectId={assessment.id} />
             </div>
           )}
+          {current && assessment && (
+            <Library
+              key={current.id}
+              commentId={current.id}
+              projectId={projectId}
+              onUse={(r) =>
+                setDraft((d) => ({
+                  ...d,
+                  assessmentId: assessment.id,
+                  reply: r.reply,
+                  copied: r.citations,
+                  dropped: r.otherProject,
+                  copiedFrom: r.assessmentId,
+                }))
+              }
+            />
+          )}
         </aside>
       </div>
     </div>
+  );
+}
+
+type Draft = {
+  assessmentId: string;
+  merit: string;
+  status: string;
+  reply: string;
+  /** Citations of a reply copied from the library, of this project only (R47). */
+  copied: { fragmentId: string; passage: string }[];
+  /** Citations of the copied reply left out: of another project. */
+  dropped: number;
+  /** The validated reply copied; the server reads its citations again. */
+  copiedFrom: string | undefined;
+};
+
+/**
+ * R47: validated replies to similar remarks, from this project and the others the caller reads,
+ * found without a model. A reply is copied as the starting point of this one, then edited and
+ * validated as usual.
+ */
+function Library({
+  commentId,
+  projectId,
+  onUse,
+}: {
+  commentId: string;
+  projectId: string;
+  onUse: (reply: LibraryReply) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
+  const load = useServerFn(getSimilarReplies);
+  const [replies, setReplies] = useState<LibraryReply[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    load({ data: { commentId } })
+      .then((r) => live && setReplies(r))
+      .catch(() => live && setReplies([]));
+    return () => {
+      live = false;
+    };
+  }, [commentId, load]);
+  if (!replies || replies.length === 0) return null;
+  return (
+    <section aria-labelledby="library-title" className="mt-6 flex flex-col gap-2 text-sm">
+      <h3 id="library-title" className="font-medium">
+        {t("library.title")}
+      </h3>
+      <p className="text-xs text-muted-foreground">{t("library.explain")}</p>
+      <ul className="flex flex-col gap-2">
+        {replies.map((r) => (
+          <li
+            key={r.commentId}
+            className="flex flex-col gap-1 rounded border px-3 py-2"
+            data-testid="library-reply"
+          >
+            <p className="text-xs text-muted-foreground">
+              {r.projectId === projectId ? t("library.thisProject") : r.projectName} ·{" "}
+              {date(r.decidedAt)}
+              {r.theme && ` · ${t("library.theme", { name: r.theme })}`}
+            </p>
+            <p className="italic">{r.remark}</p>
+            <p>{r.reply}</p>
+            <div>
+              <Button type="button" size="sm" variant="outline" onClick={() => onUse(r)}>
+                {t("library.use")}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

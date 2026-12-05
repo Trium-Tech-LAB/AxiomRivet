@@ -3231,6 +3231,19 @@ export const fr: Messages = {
       interfaces_overdue: "Éléments d'interface en retard",
     },
   },
+  library: {
+    title: "Réponses validées à des remarques semblables",
+    explain:
+      "De ce projet et des autres projets que vous lisez, trouvées par les mots communs, sans modèle. Copiez-en une comme point de départ de cette réponse, puis modifiez-la et validez-la comme d'habitude.",
+    thisProject: "Ce projet",
+    theme: "Thème : {name}",
+    use: "Partir de cette réponse",
+    dropped: {
+      one: "{count} citation de la réponse copiée appartient à un autre projet : elle n'est pas reprise.",
+      other:
+        "{count} citations de la réponse copiée appartiennent à un autre projet : elles ne sont pas reprises.",
+    },
+  },
   mail: {
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",

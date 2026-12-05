@@ -6137,6 +6137,11 @@ isOneToOne: false
 "shared_with":
 { Args: { "p_document_id": string,"p_party_id": string }; Returns: boolean
                            },
+"similar_validated_replies":
+{ Args: { "p_comment_id": string,"p_limit"?: number }; Returns: {
+              "assessment_id": string,"comment_id": string,"coverage": number,"decided_at": string,"matched": number,"project_id": string,"project_name": string,"remark": string,"reply": string
+            }[]
+                           },
 "smoke_tags_valid":
 { Args: { "p_tags": (string)[] }; Returns: boolean
                            },

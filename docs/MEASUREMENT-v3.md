@@ -867,3 +867,25 @@ feedback button (no model writes them).
 - An overdue question of a design office in the list (read by the questions screen's own read,
   not exercised here).
 
+## R47 — Library of validated replies (plan v3 step 66)
+
+### What this shows, on fabricated documents
+
+- A remark similar to an earlier validated one of the same project shows that reply first, then
+  the similar validated reply of another project the person reads; a dissimilar remark's reply
+  and the reply of a project the person does not read never show; a design office's account and
+  an outsider get nothing (`tests/db/reply-library.test.ts`).
+- Copying a reply keeps no citation of another project: the server keeps only fragments of the
+  comment's project, and the screen says how many were left out; the copied reply is recorded as
+  a person's correction with its citations (`tests/e2e/reply-library.spec.ts`, en and fr).
+
+### What this does not show
+
+- Whether the similarity finds the replies a reviewer would pick on real remarks: no real-data
+  measurement (M0 waived); the threshold (two shared words) is a fixed choice.
+- Response time with many validated replies: the function reads every assessment the person
+  reads and computes the words of each candidate remark on the fly (no stored vector, no index).
+  On the development database (1,461 assessments, 5,407 remarks) one call took about 50 ms; the
+  cost grows with the number of assessments, so a deployment with tens of thousands may need a
+  stored vector on `comment`.
+

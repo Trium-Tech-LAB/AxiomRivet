@@ -3185,6 +3185,19 @@ export const en = {
       interfaces_overdue: "Overdue interface items",
     },
   },
+  library: {
+    title: "Validated replies to similar remarks",
+    explain:
+      "From this project and the other projects you read, found by shared words, without a model. Copy one as the starting point of this reply, then edit and validate it as usual.",
+    thisProject: "This project",
+    theme: "Theme: {name}",
+    use: "Use as the starting point",
+    dropped: {
+      one: "{count} citation of the copied reply belongs to another project: it is not carried over.",
+      other:
+        "{count} citations of the copied reply belong to another project: they are not carried over.",
+    },
+  },
   mail: {
     invitation: {
       subject: "Invitation to a project on AxiomRivet",
