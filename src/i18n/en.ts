@@ -3066,8 +3066,10 @@ export const en = {
       invalid_citation: "a citation that is not an exact passage sent",
       verdict_word: "an opinion or verdict word",
       unsupported_number: "a number found in none of its passages",
+      unsupported_reference: "a quotation or an article found in none of its passages",
       empty: "empty",
     },
+    passageWithheld: "Passage withheld: you no longer read this document.",
     pointedRemoved:
       "One of the removed sentences was pointed at as differing from another: read the sources.",
     contradiction: "Contradiction: the passages state different values",

@@ -3112,8 +3112,10 @@ export const fr: Messages = {
       invalid_citation: "une citation qui n'est pas un passage exact transmis",
       verdict_word: "un mot d'avis ou de verdict",
       unsupported_number: "un nombre absent de ses passages",
+      unsupported_reference: "une citation ou un article absent de ses passages",
       empty: "vide",
     },
+    passageWithheld: "Passage masqué : vous ne lisez plus ce document.",
     pointedRemoved:
       "Une des phrases retirées était signalée comme divergente d'une autre : lisez les sources.",
     contradiction: "Contradiction : les passages indiquent des valeurs différentes",

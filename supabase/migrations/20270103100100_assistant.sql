@@ -141,8 +141,10 @@ $$;
  * - contract and change orders: in the baseline in force at X as recorded at T (R6, R35);
  * - site minutes: from the meeting date written in them and confirmed at import, never the import
  *   date; minutes without one are not used;
- * - execution documents: recorded by T, deposited on or before X when deposited, and not
- *   superseded by a later index of the same register entry deposited on or before X;
+ * - execution documents: recorded by T and holding the current index of their register entry at
+ *   (X, T): the index of the entry's latest deposit dated on or before X and recorded by T
+ *   (latest deposit date, then latest recorded), whether or not a later index has a file. An
+ *   index never deposited, or deposited after X, is not used (R43 adversarial review, M1);
  * - review returns: recorded by T, returned on or before X when dated;
  * - reference texts (R17): not used by the assistant.
  * Labels: number, revision and date of each kind (contract: the recorded reference and the
@@ -176,12 +178,12 @@ language sql stable security invoker set search_path = '' as $$
     select b.document_id, b.effective_on
     from public.baseline_in_force(p_project_id, p_as_of, p_recorded_at) b
   ),
-  deposits as (
-    select d.id, d.register_entry_id, d.index_label,
-      (select max(v.occurred_on) from public.register_index_event v
-        where v.entry_id = d.register_entry_id and v.index_label = d.index_label
-          and v.kind = 'deposited' and v.created_at <= p_recorded_at) as deposited_on
-    from docs d where d.phase = 'execution'
+  current_index as (
+    select distinct on (v.entry_id) v.entry_id, v.index_label, v.occurred_on
+    from public.register_index_event v
+    where v.project_id = p_project_id
+      and v.kind = 'deposited' and v.created_at <= p_recorded_at and v.occurred_on <= p_as_of
+    order by v.entry_id, v.occurred_on desc, v.seq desc
   )
   select d.id, d.phase, d.piece_kind,
     (select r.number from public.piece_reference r
@@ -201,17 +203,11 @@ language sql stable security invoker set search_path = '' as $$
   from docs d
   where d.phase = 'site_meeting' and d.meeting_on is not null and d.meeting_on <= p_as_of
   union all
-  select d.id, d.phase, d.piece_kind, e.code, d.index_label, x.deposited_on
+  select d.id, d.phase, d.piece_kind, e.code, d.index_label, x.occurred_on
   from docs d
-  join deposits x on x.id = d.id
+  join current_index x on x.entry_id = d.register_entry_id and x.index_label = d.index_label
   left join public.register_entry e on e.id = d.register_entry_id
-  where (x.deposited_on is null or x.deposited_on <= p_as_of)
-    and not exists (
-      select 1 from deposits y
-      where y.register_entry_id = x.register_entry_id and y.id <> x.id
-        and y.index_label is distinct from x.index_label
-        and y.deposited_on is not null and y.deposited_on <= p_as_of
-        and (x.deposited_on is null or y.deposited_on > x.deposited_on))
+  where d.phase = 'execution'
   union all
   select d.id, d.phase, d.piece_kind, s.document_code, s.revision, r.returned_on
   from docs d
@@ -432,11 +428,19 @@ language plpgsql set search_path = '' as $$
 declare
   v_sentence jsonb;
   v_citation jsonb;
+  v_sentences jsonb := '[]';
+  v_citations jsonb;
+  v_contradiction jsonb;
+  v_end jsonb;
+  v_documents uuid[];
   v_text text;
+  v_document uuid;
   v_passage text;
   v_phases public.fragment_phase[];
   v_kinds public.piece_kind[];
   v_package uuid;
+  v_sources jsonb;
+  v_order jsonb;
 begin
   -- Asked by a signed-in person, for itself (service role and definer callers included).
   if auth.uid() is null or new.asked_by is distinct from auth.uid() then
@@ -447,7 +451,103 @@ begin
     raise exception 'an exchange cannot be recorded in the future'
       using errcode = 'invalid_parameter_value';
   end if;
+  -- The fixed "no opinion" answer is given without any model call (R43 decision M2).
+  if 'no_opinion' = any (new.fixed) and new.model_called then
+    raise exception 'a no-opinion answer calls no model' using errcode = 'check_violation';
+  end if;
   new.asked_at := now();
+  if new.kind = 'question' then
+    v_phases := array(select jsonb_array_elements_text(coalesce(new.filters -> 'phase', '[]')))
+      ::public.fragment_phase[];
+    v_kinds := array(select jsonb_array_elements_text(coalesce(new.filters -> 'piece_kind', '[]')))
+      ::public.piece_kind[];
+    v_package := (new.filters ->> 'work_package_id')::uuid;
+    -- The sources of the question as the asker reads them, with the labels the database gives.
+    select coalesce(jsonb_object_agg(s.document_id, jsonb_build_object('phase', s.phase,
+        'piece', s.piece_kind, 'number', s.label_number, 'revision', s.label_revision,
+        'date', s.label_date)), '{}')
+      into v_sources
+    from public.assistant_sources(new.project_id, new.as_of, new.recorded_at,
+      nullif(v_phases, '{}'), nullif(v_kinds, '{}'), v_package) s;
+    if exists (
+      select 1 from unnest(new.passages) p(id)
+      where not exists (
+        select 1 from public.fragment f
+        where f.id = p.id and f.project_id = new.project_id
+          and v_sources ? f.document_id::text)
+    ) then
+      raise exception 'a passage sent is not a source of this question'
+        using errcode = 'insufficient_privilege';
+    end if;
+    for v_sentence in select * from jsonb_array_elements(new.sentences) loop
+      if jsonb_typeof(v_sentence -> 'citations') is distinct from 'array'
+        or jsonb_array_length(v_sentence -> 'citations') = 0 then
+        raise exception 'a sentence without a citation' using errcode = 'check_violation';
+      end if;
+      v_citations := '[]';
+      for v_citation in select * from jsonb_array_elements(v_sentence -> 'citations') loop
+        v_passage := v_citation ->> 'passage';
+        if not ((v_citation ->> 'fragment_id')::uuid = any (new.passages)) then
+          raise exception 'a citation of a passage not sent' using errcode = 'check_violation';
+        end if;
+        v_text := null;
+        select f.text, f.document_id into v_text, v_document from public.fragment f
+        where f.id = (v_citation ->> 'fragment_id')::uuid and f.project_id = new.project_id;
+        if v_text is null or v_passage is null or strpos(v_text, v_passage) = 0
+          or char_length(regexp_replace(v_passage, '\s', '', 'g')) < 20 then
+          raise exception 'a citation that is not an exact passage of its fragment'
+            using errcode = 'check_violation';
+        end if;
+        -- The labels shown beside a citation are the database's, never the writer's (S5).
+        v_citations := v_citations || jsonb_build_array(jsonb_build_object(
+          'fragment_id', v_citation -> 'fragment_id', 'passage', v_passage,
+          'labels', v_sources -> v_document::text, 'document_id', v_document));
+      end loop;
+      v_sentences := v_sentences || jsonb_build_array(
+        jsonb_set(v_sentence, '{citations}', v_citations));
+    end loop;
+    -- A pair shown as differing names two kept citations of two different documents; the order
+    -- of precedence beside it, if any, is the one recorded for the project at T (S5).
+    select jsonb_agg(r.piece_kind order by r.rank) into v_order
+    from public.precedence_rank r
+    where r.order_id = (select o.id from public.precedence_order o
+      where o.project_id = new.project_id and o.recorded_at <= new.recorded_at
+      order by o.seq desc limit 1);
+    for v_contradiction in select * from jsonb_array_elements(new.contradictions) loop
+      if v_contradiction ->> 'kind' is null
+        or v_contradiction ->> 'kind' not in ('contradiction', 'differing') then
+        raise exception 'an unknown kind of difference' using errcode = 'check_violation';
+      end if;
+      v_documents := '{}';
+      foreach v_end in array array[v_contradiction -> 'a', v_contradiction -> 'b'] loop
+        if jsonb_typeof(v_end) is distinct from 'array' or jsonb_array_length(v_end) <> 2
+          or jsonb_typeof(v_end -> 0) <> 'number' or jsonb_typeof(v_end -> 1) <> 'number'
+          or (v_end ->> 0)::int < 0 or (v_end ->> 1)::int < 0
+          or v_sentences -> (v_end ->> 0)::int -> 'citations' -> (v_end ->> 1)::int is null then
+          raise exception 'a difference between citations that are not kept'
+            using errcode = 'check_violation';
+        end if;
+        v_documents := v_documents || ((v_sentences -> (v_end ->> 0)::int -> 'citations'
+          -> (v_end ->> 1)::int ->> 'document_id')::uuid);
+      end loop;
+      if v_documents[1] = v_documents[2] then
+        raise exception 'a difference within one document' using errcode = 'check_violation';
+      end if;
+      if jsonb_typeof(v_contradiction -> 'precedence') is not null
+        and jsonb_typeof(v_contradiction -> 'precedence') <> 'null'
+        and (v_order is null or v_contradiction -> 'precedence' <> v_order) then
+        raise exception 'an order of precedence that is not the recorded one'
+          using errcode = 'check_violation';
+      end if;
+    end loop;
+    -- The document of each citation served the checks only.
+    select coalesce(jsonb_agg(jsonb_set(x.s, '{citations}', (
+        select coalesce(jsonb_agg(c - 'document_id' order by n), '[]')
+        from jsonb_array_elements(x.s -> 'citations') with ordinality c(c, n)))
+      order by x.i), '[]')
+      into new.sentences
+    from jsonb_array_elements(v_sentences) with ordinality x(s, i);
+  end if;
   new.content_digest := encode(sha256(convert_to(jsonb_build_object(
     'question', new.question, 'register_entry_id', new.register_entry_id, 'as_of', new.as_of,
     'recorded_at', new.recorded_at, 'filters', new.filters, 'status', new.status,
@@ -455,44 +555,6 @@ begin
     'passages', new.passages, 'sentences', new.sentences, 'removed', new.removed,
     'contradictions', new.contradictions, 'searched', new.searched, 'preset', new.preset
   )::text, 'UTF8')), 'hex');
-  if new.kind = 'preset' then
-    return new;
-  end if;
-  v_phases := array(select jsonb_array_elements_text(coalesce(new.filters -> 'phase', '[]')))
-    ::public.fragment_phase[];
-  v_kinds := array(select jsonb_array_elements_text(coalesce(new.filters -> 'piece_kind', '[]')))
-    ::public.piece_kind[];
-  v_package := (new.filters ->> 'work_package_id')::uuid;
-  if exists (
-    select 1 from unnest(new.passages) p(id)
-    where not exists (
-      select 1 from public.fragment f
-      join public.assistant_sources(new.project_id, new.as_of, new.recorded_at,
-        nullif(v_phases, '{}'), nullif(v_kinds, '{}'), v_package) s on s.document_id = f.document_id
-      where f.id = p.id and f.project_id = new.project_id)
-  ) then
-    raise exception 'a passage sent is not a source of this question'
-      using errcode = 'insufficient_privilege';
-  end if;
-  for v_sentence in select * from jsonb_array_elements(new.sentences) loop
-    if jsonb_typeof(v_sentence -> 'citations') is distinct from 'array'
-      or jsonb_array_length(v_sentence -> 'citations') = 0 then
-      raise exception 'a sentence without a citation' using errcode = 'check_violation';
-    end if;
-    for v_citation in select * from jsonb_array_elements(v_sentence -> 'citations') loop
-      v_passage := v_citation ->> 'passage';
-      if not ((v_citation ->> 'fragment_id')::uuid = any (new.passages)) then
-        raise exception 'a citation of a passage not sent' using errcode = 'check_violation';
-      end if;
-      select f.text into v_text from public.fragment f
-      where f.id = (v_citation ->> 'fragment_id')::uuid and f.project_id = new.project_id;
-      if v_text is null or v_passage is null or strpos(v_text, v_passage) = 0
-        or char_length(regexp_replace(v_passage, '\s', '', 'g')) < 20 then
-        raise exception 'a citation that is not an exact passage of its fragment'
-          using errcode = 'check_violation';
-      end if;
-    end loop;
-  end loop;
   return new;
 end;
 $$;
@@ -576,6 +638,11 @@ begin
       select 1 from public.party_order_entry o
       where o.entry_id = p_entry_id and o.party_id = public.my_party(e.project_id)) then
     raise exception 'not found' using errcode = 'insufficient_privilege';
+  end if;
+  -- An external party reads the baseline as it stands, never a past one (R43 review, S3).
+  if v_level = 'external' then
+    v_as_of := (now() at time zone 'utc')::date;
+    v_at := now();
   end if;
 
   for r in

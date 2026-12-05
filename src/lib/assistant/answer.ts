@@ -4,7 +4,15 @@
 // no calculation, so a sentence whose own words hold a number none of its cited fragments or
 // labels hold is removed. The server, never the model, calls two citations a contradiction.
 
-import { locatePassage, MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
+import {
+  ARTICLE_REFERENCE,
+  locatePassage,
+  MIN_PASSAGE_CHARS,
+  mentions,
+  norm,
+  QUOTED,
+  quotedSpans,
+} from "../assessment/verify";
 import type { AssistantProposal } from "../llm";
 import { statesDifferentValues } from "./quantities";
 import type { CitationLabels, StoredContradiction, StoredRemoval, StoredSentence } from "./values";
@@ -20,18 +28,40 @@ export type SentPassage = {
 };
 
 const NUMBER = /\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g;
-const compact = (text: string) => text.replace(/[\s\u00a0\u202f]/g, "");
+/** A number token as a value: no grouping spaces, a decimal point, no leading zeros. */
+const numberToken = (text: string) =>
+  text
+    .replace(/[\s\u00a0\u202f]/g, "")
+    .replace(",", ".")
+    .replace(/^0+(?=\d)/, "");
+const numbersIn = (text: string) =>
+  new Set([...text.matchAll(NUMBER)].map((m) => numberToken(m[0])));
 
-/** Numbers of the sentence's own words that none of its cited fragments or labels hold. */
+const sourceText = (cited: SentPassage[]) =>
+  cited
+    .map((p) =>
+      [p.text, p.labels.number, p.labels.revision, p.labels.date].filter(Boolean).join(" "),
+    )
+    .join("\n");
+
+/**
+ * Numbers of the sentence's own words that none of its cited fragments or labels hold, compared
+ * as whole number tokens ("50" is not held by "1 500").
+ */
 function unsupportedNumber(lead: string, cited: SentPassage[]): boolean {
-  const haystack = compact(
-    cited
-      .map((p) =>
-        [p.text, p.labels.number, p.labels.revision, p.labels.date].filter(Boolean).join(" "),
-      )
-      .join(" "),
+  const held = numbersIn(sourceText(cited));
+  return [...numbersIn(lead)].some((n) => !held.has(n));
+}
+
+/** A quotation or an article reference of the sentence's own words that no cited passage holds. */
+function unsupportedReference(lead: string, cited: SentPassage[]): boolean {
+  const passages = cited.map((p) => p.text.normalize("NFC"));
+  const own = lead.normalize("NFC");
+  if (!quotedSpans(own).every((span) => passages.some((p) => p.includes(span)))) return true;
+  const unquoted = own.replace(QUOTED, " ");
+  return [...unquoted.matchAll(ARTICLE_REFERENCE)].some(
+    ([, reference = ""]) => !passages.some((p) => mentions(p, reference)),
   );
-  return [...lead.matchAll(NUMBER)].some((m) => !haystack.includes(compact(m[0])));
 }
 
 /** The shown text: the lead, then each passage quoted as it stands in its fragment. */
@@ -71,6 +101,7 @@ function sentenceFault(
     cited.push(passage);
   }
   if (holdsOpinion(sentence.lead)) return "verdict_word";
+  if (unsupportedReference(sentence.lead, cited)) return "unsupported_reference";
   if (unsupportedNumber(sentence.lead, cited)) return "unsupported_number";
   return { citations, from };
 }
@@ -145,10 +176,12 @@ export function keepAnswer(
     if (!ca || !cb || !pa || !pb || pa.documentId === pb.documentId) continue;
     const found = statesDifferentValues(ca.passage, cb.passage);
     if (!found && !byModel) continue;
+    // The order ranks kinds: it says nothing between two pieces of the same kind.
     const ranked =
       precedence !== null &&
       pa.pieceKind !== null &&
       pb.pieceKind !== null &&
+      pa.pieceKind !== pb.pieceKind &&
       precedence.includes(pa.pieceKind) &&
       precedence.includes(pb.pieceKind);
     contradictions.push({

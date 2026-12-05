@@ -106,6 +106,32 @@ describe("what is kept of an answer", () => {
     expect(JSON.stringify(kept.removed)).not.toContain("conforme");
   });
 
+  it("compares whole numbers, and checks the quotations and articles of a sentence's own words", () => {
+    const kept = keepAnswer(
+      {
+        sentences: [
+          // "600" is part of "6 000" written out, never a number of its own.
+          { lead: "Le débit est de 600 m3/h.", citations: [cite("f1", f1)] },
+          { lead: "Le CCTP dit \u00ab porté à 7 000 \u00bb.", citations: [cite("f1", f1)] },
+          { lead: "Selon l'article 9, le débit est fixé.", citations: [cite("f1", f1)] },
+          {
+            lead: "Le CCTP dit \u00ab débit nominal \u00bb, indice A du 06/01/2025.",
+            citations: [cite("f1", f1)],
+          },
+        ],
+        differing: [],
+      },
+      sent,
+      null,
+    );
+    expect(kept.removed.map((r) => r.reason)).toEqual([
+      "unsupported_number",
+      "unsupported_reference",
+      "unsupported_reference",
+    ]);
+    expect(kept.sentences).toHaveLength(1);
+  });
+
   it("calls a contradiction only what the server finds, with the recorded precedence", () => {
     const precedence = ["change_order", "ccap", "cctp", "dpgf"];
     const both = keepAnswer(

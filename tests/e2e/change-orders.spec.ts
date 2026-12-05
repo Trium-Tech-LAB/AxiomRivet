@@ -158,7 +158,8 @@ for (const [locale, c] of [
       await go(page, `${project}/contract?${search}`);
       const row = page.getByRole("row").filter({ hasText: CHANGE_ORDER_DOCX.file });
       await expect(row.getByRole("cell").nth(1)).toHaveText(title);
-      return (await row.getByRole("cell").nth(4).textContent())?.trim();
+      // Columns: file, kind, reference, language, effective date, in force.
+      return (await row.getByRole("cell").nth(5).textContent())?.trim();
     };
     expect(await inForce(`on=${day(0)}`)).toBe(c.contract.yes);
     expect(await inForce(`on=${day(-11)}`)).toBe(c.contract.no);

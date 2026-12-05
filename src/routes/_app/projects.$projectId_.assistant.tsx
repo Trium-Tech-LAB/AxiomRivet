@@ -345,6 +345,15 @@ function ExchangeItem({ exchange: e, data }: { exchange: Exchange; data: Screen 
 
       {e.preset && <PresetResult exchange={e} data={data} />}
 
+      {e.kind === "question" &&
+        e.status !== "not_found" &&
+        e.searched &&
+        e.searched.undated_minutes > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t.plural("assistant.undatedMinutes", e.searched.undated_minutes)}
+          </p>
+        )}
+
       <FeedbackButton kind="assistant_exchange" subjectId={e.id} />
     </li>
   );
@@ -424,7 +433,13 @@ function Citation({ citation: c, data }: { citation: StoredCitation; data: Scree
       aria-label={t("assistant.openSource")}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <q className="text-sm">{c.passage}</q>
+        {c.passage ? (
+          <q className="text-sm">{c.passage}</q>
+        ) : (
+          <span className="text-sm italic text-muted-foreground">
+            {t("assistant.passageWithheld")}
+          </span>
+        )}
         <span className="text-xs text-muted-foreground" data-testid="assistant-citation-label">
           {labelText(t, date, c.labels, data.fileOfFragment[c.fragment_id] ?? null)}
         </span>

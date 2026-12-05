@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { askPreset, askQuestion } from "@/lib/assistant/assistant.server";
+import { importExecutionFile } from "@/lib/execution/import.server";
 import type { AssistantModel } from "@/lib/llm";
 import { type BenchProject, setupBenchProject } from "../../evals/lib/assistant/setup";
 import { addExternal } from "./access-setup";
-import { type Db, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 // R43 (step 46 of docs/PLAN-v3.md, extended by docs/ROADMAP.md): the assistant's exchanges are
 // stored once, checked again by the database under the asker's rights, readable by the asker and
@@ -262,11 +265,10 @@ describe("a stored exchange", () => {
       ...over,
     };
   };
-  // biome-ignore lint/suspicious/noExplicitAny: rows built to be refused, not typed.
   const insert = (db: Db, r: Record<string, unknown>) =>
     db
       .from("assistant_exchange")
-      .insert(r as any)
+      .insert(r as never)
       .select("id")
       .single();
 
@@ -331,5 +333,53 @@ describe("a stored exchange", () => {
     const remove = await service.from("assistant_exchange").delete().eq("id", id);
     expect(remove.error).not.toBeNull();
     expect((await exchange(db, id)).status).toBe("answered");
+  });
+});
+
+describe("the sources of a question", () => {
+  it("draw on the current deposited index of an entry only, whatever files exist", async () => {
+    // Index A deposited on 2025-03-01 with its file, B drafted only with its file, C deposited on
+    // 2025-06-01 without a file: after C, neither A nor B applies; between A and C, only A.
+    const db = b.owner.db;
+    const entryId = must(
+      await db
+        .from("register_entry")
+        .insert({ project_id: b.projectId, code: "HIST-01", title: "History", kind: "other" })
+        .select("id")
+        .single(),
+    ).id;
+    ownerSql(`set session_replication_role = replica;
+      insert into public.register_index_event (project_id, entry_id, index_label, kind,
+        occurred_on, author_id) values
+        ('${b.projectId}', '${entryId}', 'A', 'deposited', '2025-03-01', '${b.owner.userId}'),
+        ('${b.projectId}', '${entryId}', 'B', 'drafted', null, '${b.owner.userId}'),
+        ('${b.projectId}', '${entryId}', 'C', 'deposited', '2025-06-01', '${b.owner.userId}');`);
+    const docx = (name: string) => ({
+      name,
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      bytes: new Uint8Array(readFileSync(join(import.meta.dirname, "../fixtures/files", name))),
+    });
+    const ids: Record<string, string> = {};
+    for (const [index, name] of [
+      ["A", "mode-operatoire-cvc.docx"],
+      ["B", "cctp-plain.docx"],
+    ] as const) {
+      const imported = await importExecutionFile(db, b.projectId, docx(name), { entryId, index });
+      if (!imported.ok) throw new Error(imported.error);
+      ids[index] = imported.documentId;
+    }
+    const sourcesAt = async (asOf: string) =>
+      must(
+        await db.rpc("assistant_sources", {
+          p_project_id: b.projectId,
+          p_as_of: asOf,
+          p_phases: ["execution"],
+        }),
+      )
+        .map((s) => s.document_id)
+        .filter((id) => id === ids.A || id === ids.B);
+    expect(await sourcesAt("2025-02-01")).toEqual([]);
+    expect(await sourcesAt("2025-04-01")).toEqual([ids.A]);
+    expect(await sourcesAt("2025-07-01")).toEqual([]);
   });
 });

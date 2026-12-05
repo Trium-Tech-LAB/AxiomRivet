@@ -156,7 +156,10 @@ export const assistantScreen = createServerFn({ method: "GET" })
     const fragmentIds = new Set<string>();
     for (const e of exchanges) {
       for (const s of e.sentences) for (const c of s.citations) fragmentIds.add(c.fragment_id);
-      for (const g of e.preset?.groups ?? []) documentIds.add(g.document_id);
+      for (const g of e.preset?.groups ?? []) {
+        documentIds.add(g.document_id);
+        for (const l of g.lines) fragmentIds.add(l.fragment_id);
+      }
     }
     const fragments = await allIn([...fragmentIds], (chunk, from, to) =>
       supabase.from("fragment").select("id, document_id").in("id", chunk).range(from, to),
@@ -166,6 +169,19 @@ export const assistantScreen = createServerFn({ method: "GET" })
       supabase.from("document").select("id, file_name").in("id", chunk).range(from, to),
     );
     const fileOf = new Map(documents.map((d) => [d.id, d.file_name]));
+    // A passage stored when the caller read its fragment is not shown once they no longer do
+    // (rights withdrawn since): its citation stays, its text is withheld (R43 review, S7).
+    const readable = new Set(fragments.map((f) => f.id));
+    const mask = <C extends { fragment_id: string; passage: string }>(c: C): C =>
+      readable.has(c.fragment_id) ? c : { ...c, passage: "" };
+    for (const e of exchanges) {
+      e.sentences = e.sentences.map((x) => ({ ...x, text: "", citations: x.citations.map(mask) }));
+      if (e.preset)
+        e.preset = {
+          ...e.preset,
+          groups: e.preset.groups.map((g) => ({ ...g, lines: g.lines.map(mask) })),
+        };
+    }
     return {
       level: level.data as "full" | "limited" | "external" | null,
       workPackages: workPackages.data ?? [],

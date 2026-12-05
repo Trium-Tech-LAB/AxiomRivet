@@ -18,6 +18,7 @@ export const REMOVAL_REASONS = [
   "invalid_citation",
   "verdict_word",
   "unsupported_number",
+  "unsupported_reference",
   "empty",
 ] as const;
 export type RemovalReason = (typeof REMOVAL_REASONS)[number];

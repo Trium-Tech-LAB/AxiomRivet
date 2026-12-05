@@ -87,10 +87,33 @@ export const tagsIn = (text: string) =>
     ),
   );
 
+/** Words that say nothing of what a passage is about. */
+const FILLER = new Set(
+  (
+    "les des une est sont dans pour avec par sur aux leur leurs cette ces son ses qui que " +
+    "dont elle elles ils plus moins tout tous toute toutes etre ete porte portee abaisse abaissee " +
+    "limite limitee passe retenu retenue prevu prevue prevus prevues depasse classe " +
+    "the and are with for from into this that which shall must been " +
+    "nominal nominale"
+  ).split(" "),
+);
+
+/** What a passage is about: its folded words of four letters or more, values and units aside. */
+export function subjectOf(text: string): Set<string> {
+  const folded = plain(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  return new Set(
+    [...folded.matchAll(/[\p{L}][\p{L}\p{N}]*/gu)]
+      .map((m) => m[0])
+      .filter((w) => (w.length >= 4 || /\d/.test(w)) && !FILLER.has(w) && !UNITS.includes(w)),
+  );
+}
+
 /**
  * Whether two passages, from two different documents, state different values of the same
  * quantity: one value each, of the same dimension, counted per the same thing, different once in
- * the same unit, and not about two different pieces of equipment.
+ * the same unit, about the same thing (a shared equipment tag, or the same subject: at least two
+ * words in common, half of the shorter subject), and not about two different pieces of equipment.
+ * A unit alone never makes two passages about the same quantity (adversarial review, M2).
  */
 export function statesDifferentValues(a: string, b: string): boolean {
   const x = oneValue(a);
@@ -99,5 +122,12 @@ export function statesDifferentValues(a: string, b: string): boolean {
   const tagsA = tagsIn(a);
   const tagsB = tagsIn(b);
   if (tagsA.size > 0 && tagsB.size > 0 && ![...tagsA].some((t) => tagsB.has(t))) return false;
+  const sharedTag = [...tagsA].some((t) => tagsB.has(t));
+  if (!sharedTag) {
+    const sa = subjectOf(a);
+    const sb = subjectOf(b);
+    const shared = [...sa].filter((w) => sb.has(w)).length;
+    if (shared < 2 || shared * 2 < Math.min(sa.size, sb.size)) return false;
+  }
   return x.value[0] * y.value[1] !== y.value[0] * x.value[1];
 }

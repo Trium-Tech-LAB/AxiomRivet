@@ -18,7 +18,7 @@ const fold = (text: string) =>
  * (evals/ASSISTANT.md, F4).
  */
 const OPINION =
-  /(?<![\p{L}\p{N}])(?:respecte(?:nt|s)?|valables?|valides?|(?:in)?acceptables?|(?:in)?suffisant(?:e|s|es)?|satisfaisant(?:e|s|es)?|satisfait(?:e|s|es)?|correct(?:e|s|es)?|reglementaires?|aux normes|ok|sufficient|adequate|valid|approved|meets|satisfies|acceptable)(?![\p{L}\p{N}])/gu;
+  /(?<![\p{L}\p{N}])(?:respecte(?:nt|s)?|valables?|valides?|(?:in)?acceptables?|(?:in)?suffisant(?:e|s|es)?|suffi(?:t|sent|re|ra|rait|raient)|convien(?:t|nent|drait)|convenables?|satisfaisant(?:e|s|es)?|satisfait(?:e|s|es)?|correct(?:e|s|es)?|reglementaires?|aux normes|ok|sufficient|enough|adequate|valid|approved|meets?|satisf(?:y|ies)|acceptable)(?![\p{L}\p{N}])/gu;
 
 /**
  * Words that ask for an opinion only in a closed question ("Is it allowed?"), and state a fact
@@ -27,21 +27,51 @@ const OPINION =
 const CLOSED_ONLY =
   /(?<![\p{L}\p{N}])(?:admis(?:e|es)?|autorise(?:e|s|es)?|permis(?:e|es)?|approuve(?:e|s|es)?|allowed|permitted)(?![\p{L}\p{N}])/gu;
 
+// Folded, "o\u00f9" (where) and "ou" (or) are one word: "o\u00f9" is tested before folding.
 const INTERROGATIVE =
-  /(?<![\p{L}\p{N}])(?:quel(?:le)?s?|lequel|laquelle|lesquel(?:le)?s|combien|comment|ou|quand|pourquoi|quoi|qu'|qui|which|what|how|where|when|who|why)(?![\p{L}\p{N}])/u;
+  /(?<![\p{L}\p{N}])(?:quel(?:le)?s?|lequel|laquelle|lesquel(?:le)?s|combien|comment|quand|pourquoi|quoi|qu'|qui|which|what|how|where|when|who|why)(?![\p{L}\p{N}])/u;
+const WHERE = /(?<![\p{L}\p{N}])o\u00f9(?![\p{L}\p{N}])/iu;
+
+/**
+ * A closed question by its form, whatever else it holds: it starts with an English auxiliary, with
+ * "est-ce que", or with a verb and its inverted subject ("Peut-on", "Faut-il", "Est-il").
+ */
+const CLOSED_FORM =
+  /^\s*(?:(?:is|are|was|were|do|does|did|can|could|may|might|must|shall|should|will|would|has|have)\b|est-ce\s+qu|[\p{L}]+-(?:t-)?(?:il|elle|ils|elles|on|je|nous|vous)\b)/iu;
+
+/** Asking for permission in a closed question ("Peut-on poser...", "Can we use..."). */
+const MAY =
+  /^\s*(?:(?:can|could|may)\s+(?:we|i|one|you|they|it|the|a|an)\b|(?:peut|peuvent|pouvons|pourrait|pourrions|faut)-(?:t-)?(?:il|elle|ils|elles|on|nous)\b)/iu;
 
 /** Whether the question asks for a verdict or an opinion. */
 export function asksVerdict(question: string): boolean {
   if (findBannedWords(question).length > 0) return true;
   const folded = fold(question);
   if (new RegExp(OPINION).test(folded)) return true;
-  const open = INTERROGATIVE.test(folded.replace(/est-ce qu'?e?/g, ""));
+  if (MAY.test(folded)) return true;
+  const closedForm = CLOSED_FORM.test(folded);
+  const open =
+    !closedForm &&
+    (INTERROGATIVE.test(folded.replace(/est-ce qu'?e?/g, "")) || WHERE.test(question));
   return !open && new RegExp(CLOSED_ONLY).test(folded);
 }
 
-/** Whether a text holds a verdict word or a word of opinion (any locale). */
+/** "Oui", "non", "yes", "no" opening a sentence: an answer to a closed question. */
+const YES_NO = /^\s*(?:oui|non|si|yes|no)(?![\p{L}\p{N}])/iu;
+
+/**
+ * Whether a text the model wrote holds a verdict word, a word of opinion, a word of permission
+ * ("autoris\u00e9", "allowed") or opens with yes or no (any locale). Stricter than the request
+ * check: the model's own words state facts and quote, they never grant.
+ */
 export function holdsOpinion(text: string): boolean {
-  return findBannedWords(text).length > 0 || new RegExp(OPINION).test(fold(text));
+  const folded = fold(text);
+  return (
+    findBannedWords(text).length > 0 ||
+    new RegExp(OPINION).test(folded) ||
+    new RegExp(CLOSED_ONLY).test(folded) ||
+    YES_NO.test(folded)
+  );
 }
 
 /**

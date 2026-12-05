@@ -3,6 +3,7 @@
 // the asker's own session: the database checks the stored citations again (assistant_exchange).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
 import type { Database } from "../database.types";
 import { type AssistantModel, CallCapError, LlmError } from "../llm";
 import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
@@ -122,6 +123,7 @@ export async function askQuestion(
       p_work_package_id: q.filters.workPackageId,
     }),
   );
+  const minutesSearched = !phases || phases.includes("site_meeting");
   const undated = await db
     .from("document")
     .select("id", { count: "exact", head: true })
@@ -136,7 +138,7 @@ export async function askQuestion(
       work_package_id: q.filters.workPackageId ?? null,
     },
     pieces: [...new Set(sources.map((s) => s.document_id))],
-    undated_minutes: undated.count ?? 0,
+    undated_minutes: minutesSearched ? (undated.count ?? 0) : 0,
   };
   const filters = {
     ...(phases ? { phase: phases } : {}),
@@ -151,7 +153,10 @@ export async function askQuestion(
   let fixed: string[] = [];
   if (verdict) {
     // The sources only: passages holding at least two words of the question, the closest first.
-    const found = await search(withoutVerdict(q.question), 2, true);
+    // A fragment too short to stand as a citation never sets the bar for the others (S4).
+    const found = (await search(withoutVerdict(q.question), 2, true)).filter(
+      (r) => norm(r.text).length >= MIN_PASSAGE_CHARS,
+    );
     const best = Math.max(0, ...found.map((r) => r.matched));
     rows = found.filter((r) => r.matched === best);
     kept.sentences = rows.map(
