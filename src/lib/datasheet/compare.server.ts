@@ -34,7 +34,7 @@ async function readAll<T>(
 
 /** The register of the project as the caller reads it, each requirement with its decisions. */
 async function readRegister(db: Db, projectId: string): Promise<RegisterRequirement[]> {
-  const [requirements, versions] = await Promise.all([
+  const [requirements, versions, decisions] = await Promise.all([
     readAll((from, to) =>
       db
         .from("requirement")
@@ -53,7 +53,17 @@ async function readRegister(db: Db, projectId: string): Promise<RegisterRequirem
         .order("seq")
         .range(from, to),
     ),
+    // The decision that applies today, change orders in force included (R35).
+    readAll((from, to) =>
+      db
+        .from("requirement_decision")
+        .select("id, requirement_id")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ),
   ]);
+  const decisionOf = new Map(decisions.map((d) => [d.requirement_id, d.id]));
   const fragmentIds = [...new Set(versions.flatMap((v) => (v.fragment_id ? [v.fragment_id] : [])))];
   const fragments = [];
   // A few hundred ids per request keep the URL short.
@@ -66,9 +76,12 @@ async function readRegister(db: Db, projectId: string): Promise<RegisterRequirem
           .in("id", fragmentIds.slice(i, i + 200)),
       ),
     );
-  // Only a fragment of a contract piece: a change order is not in the baseline before R35.
+  // Only a fragment of a contract piece or of a change order; whether it is in force is read
+  // from the baseline in force.
   const documentOf = new Map(
-    fragments.filter((f) => f.phase === "contract").map((f) => [f.id, f.document_id]),
+    fragments
+      .filter((f) => f.phase === "contract" || f.phase === "change_order")
+      .map((f) => [f.id, f.document_id]),
   );
   const byRequirement = new Map<string, typeof versions>();
   for (const v of versions)
@@ -76,6 +89,7 @@ async function readRegister(db: Db, projectId: string): Promise<RegisterRequirem
   return requirements.map((r) => ({
     id: r.id,
     workPackageId: r.work_package_id,
+    decisionId: decisionOf.get(r.id) ?? null,
     versions: (byRequirement.get(r.id) ?? []).map((v) => ({
       id: v.id,
       status: v.status,

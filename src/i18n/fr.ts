@@ -1162,7 +1162,7 @@ export const fr: Messages = {
     text: "Texte de la fiche modificative",
     retroactiveTitle: "Décisions enregistrées avant qu'elle soit connue",
     retroactiveIntro:
-      "Sa date d'effet précède ces décisions : elles ont été prises sur un marché dont on sait maintenant qu'il était différent. Rien n'est réécrit : revoyez-les.",
+      "Ces décisions ont été prises sur un marché dont on sait maintenant qu'il était différent ce jour-là : la fiche a été acceptée ensuite avec une date d'effet antérieure, sa date a été corrigée, ou elle a été retirée. Rien n'est réécrit : revoyez-les.",
     retroactiveNone: "Aucune décision enregistrée entre sa date d'effet et son acceptation.",
     retroactiveKinds: {
       check_result: "Résultat de vérification",

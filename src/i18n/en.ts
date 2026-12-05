@@ -1143,7 +1143,7 @@ export const en = {
     text: "Text of the change order",
     retroactiveTitle: "Decisions recorded before it was known",
     retroactiveIntro:
-      "Its effective date is earlier than these decisions: they were made on a contract now known to have been different. Nothing is rewritten: review them.",
+      "These decisions were made on a contract now known to have been different on their day: this change order was accepted later with an earlier effective date, its date was corrected, or it was withdrawn. Nothing is rewritten: review them.",
     retroactiveNone: "No decision recorded between its effective date and its acceptance.",
     retroactiveKinds: {
       check_result: "Check result",

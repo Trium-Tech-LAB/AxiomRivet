@@ -38,7 +38,7 @@ export type RequirementRow = {
    * every package's of the project for a requirement common to it.
    */
   trades: Trade[];
-  /** A version amended by a change order (R35): its number, and whether it is in force today. */
+  /** A version amended by a change order (R35): its number, and whether it is in force then. */
   changeOrder: { number: string; inForce: boolean } | null;
   createdAt: string;
 };
@@ -81,14 +81,16 @@ export const listRequirements = createServerFn({ method: "GET" })
           .from("change_order_status_entry")
           .select("document_id, status, effective_on")
           .eq("project_id", data.projectId)
+          // Statuses as recorded at the reading time, like the versions.
+          .lte("recorded_at", data.asOf ?? new Date().toISOString())
           .order("seq"),
       ]);
     if (packages.error) throw new Error(packages.error.message);
     if (orders.error) throw new Error(orders.error.message);
     if (statuses.error) throw new Error(statuses.error.message);
-    // The latest status of each change order; in force when accepted from today or earlier.
+    // The latest status of each change order; in force when accepted from the reading day (UTC).
     const latest = new Map(statuses.data.map((e) => [e.document_id, e]));
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (data.asOf ?? new Date().toISOString()).slice(0, 10);
     const changeOrderOf = new Map(
       orders.data.map((o) => {
         const e = latest.get(o.document_id);

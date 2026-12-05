@@ -24,8 +24,12 @@ begin
   execute format('alter table public.document drop constraint %I', v_name);
 end;
 $$;
+-- `other` needs its label; only `other` and `change_order` carry one. A change-order piece
+-- without a label can exist only from before R35 (nothing imported one, nothing forbade it):
+-- register_change_order refuses it, so it never becomes a change order.
 alter table public.document add constraint document_piece_kind_label_of_kind
-  check ((piece_kind in ('other', 'change_order')) = (piece_kind_label is not null));
+  check ((piece_kind <> 'other' or piece_kind_label is not null)
+    and (piece_kind_label is null or piece_kind in ('other', 'change_order')));
 
 create type public.change_order_status as enum (
   'draft', 'submitted', 'accepted', 'refused', 'withdrawn'
@@ -69,7 +73,9 @@ create index change_order_status_entry_document_idx
 create function public.change_order_status_stamp() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  new.recorded_at := now();
+  -- The wall clock at insert, after the project lock taken by the recording function: rows
+  -- committed in seq order carry increasing times, so a read as of T sees a consistent prefix.
+  new.recorded_at := clock_timestamp();
   new.author_id := auth.uid();
   return new;
 end;
@@ -146,10 +152,14 @@ create policy change_order_remark_select on public.change_order_remark for selec
 
 -- 2. Reading at a date ----------------------------------------------------------------------------
 
-/** The latest status of a change order recorded by T (seq orders the rows of one document). */
+/**
+ * The latest status of a change order recorded by T (seq orders the rows of one document).
+ * Security invoker, like the two functions below: a person reads only the statuses of the change
+ * orders they read; called from a security definer function, it reads them all.
+ */
 create function public.change_order_status_at(p_document_id uuid, p_recorded_at timestamptz)
 returns public.change_order_status_entry
-language sql stable security definer set search_path = '' as $$
+language sql stable security invoker set search_path = '' as $$
   select s.* from public.change_order_status_entry s
   where s.document_id = p_document_id and s.recorded_at <= p_recorded_at
   order by s.seq desc limit 1;
@@ -159,12 +169,14 @@ $$;
 create function public.change_order_in_force(
   p_document_id uuid, p_effective_on date, p_recorded_at timestamptz
 ) returns boolean
-language sql stable security definer set search_path = '' as $$
+language sql stable security invoker set search_path = '' as $$
   select coalesce(s.status = 'accepted' and s.effective_on <= p_effective_on, false)
   from (select (public.change_order_status_at(p_document_id, p_recorded_at)).*) s;
 $$;
 revoke execute on function public.change_order_status_at, public.change_order_in_force
-  from public, anon, authenticated;
+  from public, anon;
+grant execute on function public.change_order_status_at, public.change_order_in_force
+  to authenticated;
 
 /**
  * The pieces in the baseline at effective date X, as recorded at T: per contract document the
@@ -175,7 +187,7 @@ revoke execute on function public.change_order_status_at, public.change_order_in
  */
 create or replace function public.baseline_in_force(
   p_project_id uuid,
-  p_effective_on date default current_date,
+  p_effective_on date default (now() at time zone 'utc')::date,
   p_recorded_at timestamptz default now()
 ) returns table (
   document_id uuid, piece_kind public.piece_kind, effective_on date, entry_id uuid
@@ -266,7 +278,7 @@ begin
   perform public.require_scope_of('document', p_document_id);
   perform public.require_role(v_project_id,
     array['administrator', 'change_manager']::public.project_role[]);
-  if public.access_level(v_project_id) <> 'full' then
+  if public.access_level(v_project_id) is distinct from 'full' then
     raise exception 'a change order is registered by an account of every work package'
       using errcode = 'insufficient_privilege';
   end if;
@@ -308,7 +320,7 @@ begin
   perform public.require_scope_of('document', p_document_id);
   perform public.require_role(v_project_id,
     array['administrator', 'change_manager']::public.project_role[]);
-  if public.access_level(v_project_id) <> 'full' then
+  if public.access_level(v_project_id) is distinct from 'full' then
     raise exception 'a change order is decided by an account of every work package'
       using errcode = 'insufficient_privilege';
   end if;
@@ -457,24 +469,79 @@ end;
 $$;
 
 /**
- * The version a check uses today: the latest decision on the requirement among the versions of
- * its reading and the validated versions of change orders in force today, if that decision
- * validates. A rejected version of a change order is not a decision on the requirement (the
- * amendment was not kept); a change order not yet effective, withdrawn or refused amends nothing.
+ * The decision on a requirement that applies at X, as recorded at T: the latest version that is
+ * not `proposed`, among the versions of its reading and, for each change order in force at X as
+ * recorded at T, that change order's latest decided version when it validates. A change order
+ * whose latest version was rejected contributes nothing (the amendment was not kept); one not
+ * yet effective, withdrawn or refused amends nothing. The one definition of "which version
+ * applies": the check snapshot, the decisions view, the check states and the order alerts all
+ * read it. Security invoker: a person who does not read a change order reads the requirement as
+ * if it were not in force.
  */
+create function public.requirement_version_applicable(
+  p_requirement_id uuid,
+  p_effective_on date default (now() at time zone 'utc')::date,
+  p_recorded_at timestamptz default now()
+) returns uuid
+language sql stable security invoker set search_path = '' as $$
+  select v.id from public.requirement_version v
+  where v.requirement_id = p_requirement_id and v.status <> 'proposed'
+    and v.created_at <= p_recorded_at
+    and (v.cause = 'reading'
+      or (v.status = 'validated'
+        and public.change_order_in_force(v.change_order_id, p_effective_on, p_recorded_at)
+        and not exists (
+          select 1 from public.requirement_version w
+          where w.requirement_id = v.requirement_id and w.change_order_id = v.change_order_id
+            and w.status <> 'proposed' and w.created_at <= p_recorded_at and w.seq > v.seq)))
+  order by v.seq desc limit 1;
+$$;
+revoke execute on function public.requirement_version_applicable from public, anon;
+grant execute on function public.requirement_version_applicable to authenticated;
+
+/** The version a check uses today, if the decision that applies validates the requirement. */
 create or replace function public.validated_requirement_version(p_requirement_id uuid)
 returns uuid
 language sql stable security definer set search_path = '' as $$
-  select d.id from (
-    select v.id, v.status from public.requirement_version v
-    where v.requirement_id = p_requirement_id and v.status <> 'proposed'
-      and (v.cause = 'reading'
-        or (v.status = 'validated'
-          and public.change_order_in_force(v.change_order_id, current_date, now())))
-    order by v.seq desc limit 1
-  ) d where d.status = 'validated';
+  select v.id from public.requirement_version v
+  where v.id = public.requirement_version_applicable(p_requirement_id)
+    and v.status = 'validated';
 $$;
 revoke execute on function public.validated_requirement_version from public, anon, authenticated;
+
+/**
+ * The latest decision on each requirement, as it applies today (R35): a version amended by a
+ * change order shows only while that change order is in force. Two columns added at the end.
+ */
+create or replace view public.requirement_decision with (security_invoker = true) as
+select v.id, v.seq, v.project_id, v.requirement_id, v.revises_id, v.status, v.version, v.text,
+  v.passage, v.quantity_kind, v.comparator, v.threshold, v.unit, v.origin, v.model,
+  v.prompt_version, v.author_id, v.created_at, v.fragment_id, v.tolerance, v.clause_id, v.cause,
+  v.change_order_id
+from (select distinct r.requirement_id from public.requirement_version r) q
+join public.requirement_version v
+  on v.id = public.requirement_version_applicable(q.requirement_id);
+
+/**
+ * A result is stale when a revalidation was recorded on it by T, or when the version it used is
+ * no longer the one that applies at T: a change order whose effective date has since arrived,
+ * or one withdrawn. Derived at read, so no event is needed when a date passes.
+ */
+create function public.result_stale(p_result_id uuid, p_as_of timestamptz default now())
+returns boolean
+language sql stable security invoker set search_path = '' as $$
+  select exists (
+      select 1 from public.check_revalidation x
+      where x.result_id = p_result_id and x.created_at <= p_as_of)
+    or coalesce((
+      select r.requirement_version_id is distinct from public.requirement_version_applicable(
+          c.requirement_id, (p_as_of at time zone 'utc')::date, p_as_of)
+      from public.check_result r
+      join public.rule_check c on c.id = r.check_id
+      where r.id = p_result_id and r.requirement_version_id is not null), false);
+$$;
+revoke execute on function public.result_stale from public, anon;
+grant execute on function public.result_stale to authenticated;
 
 -- 5. Checks to revalidate -------------------------------------------------------------------------
 
@@ -516,6 +583,9 @@ begin
       when new.cause = 'change_order' and new.status = 'validated' then
         format('requirement version %s validated, amended by change order %s', new.version,
           (select o.number from public.change_order o where o.document_id = new.change_order_id))
+      when new.cause = 'change_order' then
+        format('amendment by change order %s rejected',
+          (select o.number from public.change_order o where o.document_id = new.change_order_id))
       when new.status = 'validated' then format('requirement version %s validated', new.version)
       else 'requirement rejected'
     end
@@ -526,7 +596,11 @@ begin
   ) r on true
   where c.requirement_id = new.requirement_id
     and r.requirement_version_id is not null
-    and r.requirement_version_id is distinct from new.id;
+    -- A version of a change order changes what applies only while that change order is in
+    -- force: one effective later is caught at read when its date comes (result_stale).
+    and r.requirement_version_id is distinct from case new.cause
+      when 'change_order' then public.validated_requirement_version(new.requirement_id)
+      else new.id end;
   return new;
 end;
 $$;
@@ -563,26 +637,19 @@ revoke execute on function public.flag_change_order_status from public, anon, au
 -- 6. Retroactive change ---------------------------------------------------------------------------
 
 /**
- * Decisions recorded on a baseline now known to have been different: recorded on or after the
- * effective date of the change order's acceptance in force now (UTC days) and before that
- * acceptance was entered. Listed, never rewritten: check results, requirement decisions, human
+ * Decisions recorded on a baseline now known to have been different: for the day of the
+ * decision (UTC), the change order was in force or not as recorded then, and the reverse as
+ * recorded now (accepted later with an earlier effective date, a corrected date, a withdrawal).
+ * Listed, never rewritten: check results, requirement decisions, human
  * assessments and workflow transitions of the project. Security invoker: each reader sees the
  * rows its policies give it.
  */
 create function public.change_order_retroactive(p_document_id uuid)
 returns table (kind text, id uuid, recorded_at timestamptz)
 language sql stable security invoker set search_path = '' as $$
-  with accepted as (
-    select s.project_id, s.effective_on, s.recorded_at from public.change_order_status_entry s
-    where s.document_id = p_document_id
-    order by s.seq desc limit 1
-  ), window_ as (
-    select a.project_id, (a.effective_on::timestamp at time zone 'UTC') as from_at,
-      a.recorded_at as to_at
-    from accepted a
-    where (select s.status from public.change_order_status_entry s
-      where s.document_id = p_document_id order by s.seq desc limit 1) = 'accepted'
-  )
+  -- A decision recorded at t was made on a baseline where this change order was in force at
+  -- X = t as recorded at T = t; it is listed when what is now recorded says otherwise for the
+  -- same X (a later acceptance with an earlier effective date, a corrected date, a withdrawal).
   select x.kind, x.id, x.recorded_at from (
     select 'check_result'::text as kind, r.id, r.created_at as recorded_at, r.project_id
     from public.check_result r
@@ -596,9 +663,12 @@ language sql stable security invoker set search_path = '' as $$
     select 'revision_transition', t.id, t.created_at, t.project_id
     from public.revision_transition t
   ) x
-  join window_ w on w.project_id = x.project_id
-  where x.recorded_at >= w.from_at and x.recorded_at < w.to_at
-  order by x.recorded_at, x.kind;
+  join public.change_order c on c.document_id = p_document_id and c.project_id = x.project_id
+  where public.change_order_in_force(p_document_id, (x.recorded_at at time zone 'utc')::date,
+      x.recorded_at)
+    is distinct from public.change_order_in_force(p_document_id,
+      (x.recorded_at at time zone 'utc')::date, now())
+  order by 3, 1;
 $$;
 revoke execute on function public.change_order_retroactive from public, anon;
 grant execute on function public.change_order_retroactive to authenticated;
@@ -607,8 +677,9 @@ grant execute on function public.change_order_retroactive to authenticated;
 
 /**
  * "Inputs changed since the order": each piece of a package the caller reads that has a later
- * revision, and, for our full accounts only, each change order accepted after the order was sent
- * whose work packages meet the order's entries (a change order with no work package is common).
+ * revision, and, for our full accounts only, each change order whose being in force today has
+ * changed since the order was sent (accepted, corrected or withdrawn after it), whose work
+ * packages meet the order's entries (a change order with no work package is common).
  * An external party is not told of a change order it may not read.
  */
 create or replace function public.order_input_changes(p_project_id uuid)
@@ -629,12 +700,15 @@ language sql stable security definer set search_path = '' as $$
     from public.party_order o
     join public.change_order c on c.project_id = o.project_id
     join public.document d on d.id = c.document_id
+    -- In force today as now recorded, but not as recorded when the order was sent (or the
+    -- reverse: withdrawn since); dated by the latest status recorded after the order.
     join lateral (
       select t.recorded_at from public.change_order_status_entry t
-      where t.document_id = c.document_id and t.status = 'accepted'
-        and t.recorded_at > o.created_at
-      order by t.seq limit 1
-    ) s on true
+      where t.document_id = c.document_id and t.recorded_at > o.created_at
+      order by t.seq desc limit 1
+    ) s on public.change_order_in_force(c.document_id, (now() at time zone 'utc')::date, now())
+      is distinct from public.change_order_in_force(c.document_id,
+        (now() at time zone 'utc')::date, o.created_at)
     where o.project_id = p_project_id and public.access_level(p_project_id) = 'full'
       and (not exists (select 1 from public.document_work_package w
           where w.document_id = c.document_id)
@@ -645,3 +719,215 @@ language sql stable security definer set search_path = '' as $$
   ) x
   order by x.seq, x.file_name;
 $$;
+
+-- 8. What applies, derived at read ----------------------------------------------------------------
+
+/** A check is to revalidate when its result is stale (R35): an event, or a date that came. */
+create or replace function public.checks_as_of(p_project_id uuid, p_as_of timestamp with time zone DEFAULT now())
+ RETURNS TABLE(check_id uuid, deliverable_id uuid, object_label text, rule check_rule, result_id uuid, state text, assurance assurance_level, value_num text, value_den text, value_decimal text, unit text, requirement_version_id uuid, result_at timestamp with time zone, revalidation_reason text, rule_version integer, indicative boolean)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select c.id, c.deliverable_id, c.object_label, c.rule, r.id,
+    case when v.id is not null or t.stale then 'to_revalidate' else d.displayed_state end,
+    r.assurance,
+    case when d.masked then null else r.value_num end,
+    case when d.masked then null else r.value_den end,
+    case when d.masked then null else r.value_decimal end,
+    case when d.masked then null else r.unit end,
+    r.requirement_version_id, r.created_at,
+    coalesce(v.reason, case when t.stale then 'requirement version in force changed' end),
+    r.rule_version,
+    r.rule_version is not null
+      and public.subject_status('rule', r.rule::text, r.rule_version) <> 'validated'
+  from public.rule_check c
+  left join lateral (
+    select x.* from public.check_result x
+    where x.check_id = c.id and x.created_at <= p_as_of order by x.seq desc limit 1
+  ) r on true
+  left join lateral (
+    select y.* from public.check_revalidation y
+    where y.check_id = c.id and y.result_id = r.id and y.created_at <= p_as_of
+    order by y.seq desc limit 1
+  ) v on true
+  cross join lateral (
+    select r.id is not null and public.result_stale(r.id, p_as_of) as stale
+  ) t
+  cross join lateral (
+    select s.state as displayed_state, s.state = 'not_shown_fire_safety' as masked
+    from (select public.displayed_check_state(r.state::text, r.rule, r.rule_version) as state) s
+  ) d
+  where c.project_id = p_project_id and c.created_at <= p_as_of and c.deliverable_id is not null
+  order by c.created_at, c.id;
+$function$;
+
+create or replace function public.dashboard_counts(p_project_id uuid)
+ RETURNS TABLE(metric text, key text, count bigint)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform public.require_aal2();
+  perform public.require_full_access(p_project_id);
+  perform public.require_role(p_project_id, array['management', 'change_manager',
+    'compliance_officer', 'producer', 'checker', 'approver']::public.project_role[]);
+  return query
+  select 'remarks_by_signal', coalesce(x.contract_status::text, 'not_assessed'), count(*)
+  from public.comment c
+  left join lateral (
+    select a.contract_status from public.assessment a where a.comment_id = c.id
+    order by a.seq desc limit 1
+  ) x on true
+  where c.project_id = p_project_id
+  group by 2
+  union all
+  select 'checks_by_state', y.state || '/' || coalesce(y.assurance::text, 'none'), count(*)
+  from (
+    select case when public.result_stale(r.id) then 'to_revalidate'
+      else public.displayed_check_state(r.state::text, r.rule, r.rule_version) end as state,
+      r.assurance
+    from public.rule_check k
+    left join lateral (
+      select z.* from public.check_result z where z.check_id = k.id order by z.seq desc limit 1
+    ) r on true
+    where k.project_id = p_project_id and k.deliverable_id is not null
+  ) y
+  group by 2
+  union all
+  select 'revisions_by_stage', t.stage::text, count(*)
+  from public.revision r
+  join lateral (
+    select q.stage from public.revision_transition q where q.revision_id = r.id
+    order by q.seq desc limit 1
+  ) t on true
+  where r.project_id = p_project_id
+  group by 2
+  union all
+  select 'to_revalidate', 'check', count(*)
+  from public.rule_check k
+  join lateral (
+    select z.id from public.check_result z where z.check_id = k.id order by z.seq desc limit 1
+  ) r on true
+  where k.project_id = p_project_id
+    and public.result_stale(r.id)
+  having count(*) > 0;
+end;
+$function$;
+
+create or replace function public.note_item_states(p_document_id uuid)
+ RETURNS TABLE(item_id uuid, row_id uuid, outcome_id uuid, check_id uuid, result_id uuid, state text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select i.item_id, i.id, o.id, o.check_id, r.id,
+    case
+      when i.status = 'rejected' then 'rejected'
+      when i.status = 'proposed' then 'proposed'
+      when o.kind is null then 'validated'
+      when o.kind = 'not_checked' then 'not_checked'
+      when o.kind = 'reviewed' then 'reviewed'
+      when o.kind = 'not_applicable' then 'not_applicable'
+      when public.note_superseded(p_document_id) then 'to_revalidate'
+      when r.id is null then 'awaiting_run'
+      when public.result_stale(r.id) then 'to_revalidate'
+      when r.state = 'not_applicable' then 'not_applicable'
+      when r.state in ('not_verifiable', 'not_checked') then 'not_computed'
+      else 'checked'
+    end
+  from (
+    select distinct on (n.item_id) n.* from public.note_item n
+    where n.document_id = p_document_id order by n.item_id, n.seq desc
+  ) i
+  left join lateral (
+    select * from public.note_item_outcome o where o.item_id = i.item_id
+    order by o.seq desc limit 1
+  ) o on true
+  left join lateral (
+    select x.id, x.state from public.check_result x where x.check_id = o.check_id
+    order by x.seq desc limit 1
+  ) r on o.kind = 'check';
+$function$;
+
+/**
+ * The model is offered only the contract and the change orders in force today (R35): a draft,
+ * refused, withdrawn or not yet effective change order is no contract source.
+ */
+create or replace function public.search_fragments(p_project_id uuid, p_query text, p_articles text[] DEFAULT '{}'::text[], p_limit integer DEFAULT 8)
+ RETURNS TABLE(id uuid, section_path text[], article text, page integer, text text, rank real, quoted boolean, piece_kind piece_kind, sheet text, row_number integer)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  with terms as (
+    select
+      (select to_tsquery('french'::regconfig, string_agg(quote_literal(lexeme), ' | '))
+        from unnest(to_tsvector('french'::regconfig, left(p_query, 5000)))) as fr,
+      (select to_tsquery('english'::regconfig, string_agg(quote_literal(lexeme), ' | '))
+        from unnest(to_tsvector('english'::regconfig, left(p_query, 5000)))) as en
+  ),
+  ranked as (
+    select f.id, f.section_path, f.article, f.page, f.text,
+      case d.language when 'english' then ts_rank_cd(f.search_english, terms.en)
+        else ts_rank_cd(f.search, terms.fr) end as rank,
+      false as quoted, f.document_id, f.ordinal
+    from public.fragment f
+    join public.document d on d.id = f.document_id
+    cross join terms
+    where f.project_id = p_project_id
+      and f.phase in ('contract', 'change_order')
+      and (f.phase = 'contract'
+        or public.change_order_in_force(f.document_id, (now() at time zone 'utc')::date, now()))
+      and ((d.language = 'french' and f.search @@ terms.fr)
+        or (d.language = 'english' and f.search_english @@ terms.en))
+    order by rank desc, f.document_id, f.ordinal
+    limit least(greatest(p_limit, 1), 20)
+  ),
+  quoted as (
+    select f.id, f.section_path, f.article, f.page, f.text, 1::real as rank, true as quoted,
+      f.document_id, f.ordinal
+    from public.fragment f
+    where f.project_id = p_project_id
+      and f.phase in ('contract', 'change_order')
+      and (f.phase = 'contract'
+        or public.change_order_in_force(f.document_id, (now() at time zone 'utc')::date, now()))
+      and exists (
+        select 1 from unnest(p_articles) as a(number)
+        where f.article = a.number or starts_with(f.article, a.number || '.')
+      )
+    order by f.document_id, f.ordinal
+    limit 20
+  )
+  select distinct on (u.id) u.id, u.section_path, u.article, u.page, u.text, u.rank, u.quoted,
+    d.piece_kind, f.sheet, f.row_number
+  from (select * from quoted union all select * from ranked) as u
+  join public.fragment f on f.id = u.id
+  join public.document d on d.id = u.document_id
+  order by u.id, u.quoted desc;
+$function$;
+
+/** A citation or a precedence order cites the contract or a change order in force today. */
+create or replace function public.contract_source_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_fragment_id uuid := (to_jsonb(new) ->> tg_argv[0])::uuid;
+begin
+  if v_fragment_id is not null and not exists (
+    select 1 from public.fragment f
+    where f.id = v_fragment_id
+      and (f.phase = 'contract'
+        or (f.phase = 'change_order' and public.change_order_in_force(f.document_id,
+          (now() at time zone 'utc')::date, now())))
+  ) then
+    raise exception 'a contract source is a fragment of the contract or of a change order in force'
+      using errcode = 'AR040';
+  end if;
+  return new;
+end;
+$function$;

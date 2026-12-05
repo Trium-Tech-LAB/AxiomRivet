@@ -216,6 +216,100 @@ describe("change orders (R35)", () => {
     ]);
   });
 
+  it("applies from its effective date only, derived at read, and not after a person rejects the amendment", async () => {
+    const owner = await newUser();
+    const s = await projectWithAirVelocity(owner.db);
+    const { checkId } = await ductCheck(owner.db, s.projectId, s.requirementId);
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const order = await importOrder(owner.db, s.projectId, "FM-05");
+    // The model is offered only change orders in force.
+    const offered = async () =>
+      ok(
+        await owner.db.rpc("search_fragments", {
+          p_project_id: s.projectId,
+          p_query: "vitesse gaines principales",
+        }),
+      ).map((f) => f.piece_kind);
+    expect(await offered()).not.toContain("change_order");
+    done(await status(owner.db, order.documentId, "submitted"));
+    done(await status(owner.db, order.documentId, "accepted", day(30)));
+    expect(await offered()).not.toContain("change_order");
+
+    const versionId = ok(
+      await amend(owner.db, s.requirementId, order.fragmentId, "portée à 2,5 m/s"),
+    );
+    const decision = async () =>
+      ok(
+        await owner.db
+          .from("requirement_decision")
+          .select("id")
+          .eq("requirement_id", s.requirementId)
+          .single(),
+      ).id;
+    const at = async (asOf?: string) =>
+      ok(
+        await owner.db.rpc("checks_as_of", {
+          p_project_id: s.projectId,
+          ...(asOf && { p_as_of: asOf }),
+        }),
+      ).find((r) => r.check_id === checkId);
+    // Not effective yet: the reading applies and the check stands.
+    expect(await decision()).toBe(s.validatedVersionId);
+    expect((await at())?.state).toBe("satisfied");
+    // Once its date has come, the check reads as to revalidate with no new event.
+    const later = await at(new Date(Date.now() + 31 * 86_400_000).toISOString());
+    expect(later?.state).toBe("to_revalidate");
+    expect(later?.revalidation_reason).toBe("requirement version in force changed");
+
+    // Corrected to today: in force, offered to the model, and the amended version applies.
+    done(await status(owner.db, order.documentId, "accepted", day(0)));
+    expect(await offered()).toContain("change_order");
+    expect(await decision()).toBe(versionId);
+    expect((await at())?.state).toBe("to_revalidate");
+
+    // A person rejects the amendment: the reading applies again, and a run uses it.
+    const current = ok(
+      await owner.db
+        .from("current_requirement")
+        .select("*")
+        .eq("requirement_id", s.requirementId)
+        .single(),
+    );
+    done(
+      await owner.db.rpc("decide_requirement", {
+        p_revises_id: current.id as string,
+        p_status: "rejected",
+        p_text: current.text as string,
+        p_passage: current.passage as string,
+      }),
+    );
+    expect(await decision()).toBe(s.validatedVersionId);
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const rerun = ok(
+      await owner.db
+        .from("check_result")
+        .select("id, state, requirement_version_id")
+        .eq("check_id", checkId)
+        .order("seq", { ascending: false })
+        .limit(1)
+        .single(),
+    );
+    expect(rerun).toMatchObject({
+      state: "satisfied",
+      requirement_version_id: s.validatedVersionId,
+    });
+    expect((await at())?.state).toBe("satisfied");
+
+    // Withdrawn: what was decided while it was in force is listed (the run after the
+    // rejection); the amendment itself was recorded while it was not yet effective.
+    done(await status(owner.db, order.documentId, "withdrawn"));
+    const listed = ok(
+      await owner.db.rpc("change_order_retroactive", { p_document_id: order.documentId }),
+    ).map((r) => r.id);
+    expect(listed).toContain(rerun.id);
+    expect(listed).not.toContain(versionId);
+  });
+
   it("follows its statuses, only from the roles that decide the baseline", async () => {
     const [owner, checker] = await Promise.all([newUser(), newUser()]);
     const s = await projectWithAirVelocity(owner.db);

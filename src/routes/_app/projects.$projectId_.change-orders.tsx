@@ -248,7 +248,9 @@ function ChangeOrderCard({
           ))}
         </ol>
       </details>
-      {order.status === "accepted" && <Retroactive order={order} />}
+      {(order.status === "accepted" || order.retroactive.length > 0) && (
+        <Retroactive order={order} />
+      )}
       {order.status === "accepted" && data.canEdit && (
         <AmendForm order={order} data={data} onNotice={onNotice} />
       )}

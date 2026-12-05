@@ -122,10 +122,9 @@ export const getChangeOrders = createServerFn({ method: "GET" })
       (orders.data ?? []).map(async (o) => {
         const entries = history.get(o.document_id) ?? [];
         const latest = entries.at(-1) ?? null;
-        const retroactive =
-          latest?.status === "accepted"
-            ? await supabase.rpc("change_order_retroactive", { p_document_id: o.document_id })
-            : { data: [], error: null };
+        const retroactive = latest
+          ? await supabase.rpc("change_order_retroactive", { p_document_id: o.document_id })
+          : { data: [], error: null };
         if (retroactive.error) throw new Error(retroactive.error.message);
         return {
           documentId: o.document_id,

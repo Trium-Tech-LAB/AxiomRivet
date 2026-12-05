@@ -35,6 +35,11 @@ export type RegisterVersion = {
 export type RegisterRequirement = {
   id: string;
   workPackageId: string | null;
+  /**
+   * The version that applies, as `requirement_decision` reads it (R35: a change-order version
+   * only while its change order is in force); when absent, the latest decided version.
+   */
+  decisionId?: string | null;
   versions: RegisterVersion[];
 };
 export type Candidate = {
@@ -65,7 +70,10 @@ export function selectRequirements(
   scope: { inBaseline: ReadonlySet<string>; workPackageId: string | null; datasheetText: string },
 ): Candidate[] {
   const candidates = register.flatMap((r) => {
-    const decided = r.versions.filter((v) => v.status !== "proposed").at(-1);
+    const decided =
+      r.decisionId !== undefined
+        ? r.versions.find((v) => v.id === r.decisionId)
+        : r.versions.filter((v) => v.status !== "proposed").at(-1);
     if (decided?.status !== "validated" || !decided.passage || !decided.documentId) return [];
     if (!scope.inBaseline.has(decided.documentId)) return [];
     if (r.workPackageId !== null && r.workPackageId !== scope.workPackageId) return [];

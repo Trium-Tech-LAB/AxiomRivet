@@ -3722,11 +3722,17 @@ isOneToOne: false
                   ]
                 },"requirement_decision": {
                   Row: {
-                    "author_id": string,"clause_id": string | null,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"fragment_id": string | null,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string | null,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"tolerance": string | null,"unit": string | null,"version": number | null
+                    "author_id": string,"cause": Database["public"]['Enums']["requirement_cause"],"change_order_id": string | null,"clause_id": string | null,"comparator": Database["public"]['Enums']["comparator"] | null,"created_at": string,"fragment_id": string | null,"id": string,"model": string | null,"origin": Database["public"]['Enums']["assessment_origin"],"passage": string | null,"project_id": string,"prompt_version": string | null,"quantity_kind": Database["public"]['Enums']["quantity_kind"] | null,"requirement_id": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"text": string,"threshold": string | null,"tolerance": string | null,"unit": string | null,"version": number | null
                   }
                   ComputedFields: never
                   Relationships: [
                     {
+      foreignKeyName: "requirement_version_change_order_id_project_id_fkey"
+      columns: ["change_order_id","project_id"]
+isOneToOne: false
+      referencedRelation: "change_order"
+      referencedColumns: ["document_id","project_id"]
+    },{
       foreignKeyName: "requirement_version_clause_id_project_id_fkey"
       columns: ["clause_id","project_id"]
 isOneToOne: false
@@ -4432,6 +4438,9 @@ isOneToOne: false
 "require_scope_of":
 { Args: { "p_id": string,"p_table": string }; Returns: undefined
                            },
+"requirement_version_applicable":
+{ Args: { "p_effective_on"?: string,"p_recorded_at"?: string,"p_requirement_id": string }; Returns: string
+                           },
 "requirements_as_of":
 { Args: { "p_as_of"?: string,"p_project_id": string }; Returns: {
               "author_id": string,
@@ -4466,6 +4475,9 @@ isOneToOne: false
       } },
 "restore_party_member":
 { Args: { "p_confirmed_ids"?: (string)[],"p_project_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"result_stale":
+{ Args: { "p_as_of"?: string,"p_result_id": string }; Returns: boolean
                            },
 "return_index":
 { Args: { "p_cause"?: Database["public"]['Enums']["refusal_cause"],"p_entry_id": string,"p_kind": Database["public"]['Enums']["index_event_kind"],"p_reason": string,"p_remarks"?: (string)[] }; Returns: string
