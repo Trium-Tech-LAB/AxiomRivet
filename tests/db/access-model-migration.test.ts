@@ -277,7 +277,9 @@ describe("the catalog (design test 2)", () => {
         'import_reference_text', 'propose_clause_requirement', 'decide_requirement',
         'question_side_on', 'question_side_in_scope', 'ask_question', 'answer_question',
         'close_question', 'create_entry_link', 'withdraw_entry_link', 'clear_entry_flag',
-        'decide_remark_impact'])
+        'decide_remark_impact', 'can_read_note', 'require_note_checker', 'propose_note_item',
+        'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
+        'note_items'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -367,6 +369,16 @@ describe("the catalog (design test 2)", () => {
         "create_entry_link",
         "decide_remark_impact",
         "withdraw_entry_link",
+      ],
+      // R19: one of ours with a producer or checker role and the note's scope; the readers check
+      // the note's entry for a design office.
+      notes: [
+        "create_note_check",
+        "decide_note_item",
+        "note_items",
+        "note_list",
+        "propose_note_item",
+        "record_note_item_outcome",
       ],
       // Membership, ownership or the readable subject row.
       member: [
