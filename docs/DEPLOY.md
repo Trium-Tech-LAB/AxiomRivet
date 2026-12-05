@@ -444,20 +444,38 @@ running version beside the pinned one. A **deployment administrator** (see
 
 ### Evaluation on a workstation
 
-**Not demonstrated.** For a trial on a workstation (Linux, or macOS with Docker Desktop), without
-root and without touching the system:
+For a trial on a workstation (Linux, or macOS with Docker Desktop or colima), without root and
+without touching the system:
 
 ```bash
 git clone https://github.com/<owner>/axiomrivet.git && cd axiomrivet
-deploy/install.sh --evaluation --demo
+deploy/install.sh --evaluation --demo            # or --port 8444 when 8443 is taken
 ```
 
-The settings and data go to `~/.axiomrivet`, and the site to `https://localhost:8443` with a
-certificate from the proxy's own authority. The HTTPS proxy publishes its port instead of using
-the host's network ([deploy/compose.evaluation.yml](../deploy/compose.evaluation.yml)), which
-Docker Desktop does not give. Commands: `AXR_ETC=~/.axiomrivet/etc deploy/axr <command>`. Docker
-Desktop runs a Linux virtual machine without AppArmor, so the sandbox works as on a Linux server;
-`axr backup` needs `sha256sum`, which macOS lacks. Use it with fabricated documents only.
+The settings and data go to `~/.axiomrivet`, and the site to `https://localhost:8443` (or the port
+given with `--port`, kept in `~/.axiomrivet/etc/axiomrivet.conf`) with a certificate from the
+proxy's own authority. The install stops before starting anything when a port it publishes
+(the HTTPS port, `AXR_APP_PORT`, `AXR_SUPABASE_PORT`) is already used by another program on
+127.0.0.1, such as an SSH tunnel to a server on 8443: otherwise the address would lead to that
+program. The HTTPS proxy publishes its port instead of using the host's network
+([deploy/compose.evaluation.yml](../deploy/compose.evaluation.yml)), which Docker Desktop does not
+give. Commands: `AXR_ETC=~/.axiomrivet/etc deploy/axr <command>`, run from the checkout.
+
+Docker on macOS runs in a Linux virtual machine. Docker Desktop's has no AppArmor, so Docker
+ignores the profile's name. colima's (Ubuntu) enforces AppArmor: load the profile into it once,
+`colima ssh [-p PROFILE] -- sudo apparmor_parser -r -W "$PWD/deploy/security/axiomrivet-app.apparmor"`
+(colima shares the home folder at the same path), again after the virtual machine restarts. The
+install checks it and stops with that command if the profile is missing. `axr backup` needs
+`sha256sum`, which macOS lacks. Use it with fabricated documents only.
+
+Demonstrated on macOS (Apple silicon, colima 0.10.3, Docker 29.5.2, a virtual machine of 4 CPUs
+and 6 GB, 2026-12-05): `install.sh --evaluation --demo` up with the demonstration project, the
+status 9 of 9 at the pinned versions, a second run changing nothing (no migration, up in 10 to
+33 s), `axr selftest` all checks passed (sandbox, engine and Lean tests and the OCR test in the
+container included), and in a browser the "research preview" label on the sign-in screen, the
+demonstration account signing in over HTTPS, enrolling its second factor and seeing its project.
+The port check stopped the install with 8443 held by an SSH tunnel, and the AppArmor check
+stopped it with the profile missing from colima's virtual machine. Docker Desktop is not tested.
 
 ## Reaching the site
 
@@ -706,7 +724,7 @@ the profile), and every selftest check passes except the engine and Lean tests, 
 exceed vitest's 30 s limit under emulation (about 1.3 s each natively). Run again with a 15-minute
 limit, sandbox, engine and Lean tests pass 42 of 42 under the profile, the slowest in 101 s.
 
-Not demonstrated for R33: macOS (`--evaluation`), the upgrade of a server installed with the
+Not demonstrated for R33: Docker Desktop on macOS, the upgrade of a server installed with the
 earlier layout below (rehearsed on test servers only), the shared VPS itself, a cold install timed
 end to end, and a compose image digest mismatch caught by Docker.
 
