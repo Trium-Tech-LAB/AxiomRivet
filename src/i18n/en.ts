@@ -2116,7 +2116,7 @@ export const en = {
       computedAt: "computed on {at}",
       intro:
         "Per work package and document kind: the median of the last {k} completed observations, counted from the dates recorded in the register. Below {m} of them, the same kind over the whole project, then the value entered, then none. A person's value always wins.",
-      workPackage: "Work package",
+      workPackage: "Values of the work package",
       common: "Common to the contract (no package)",
       kind: "Kind",
       noValue: "none",

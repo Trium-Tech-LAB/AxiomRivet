@@ -2151,7 +2151,7 @@ export const fr: Messages = {
       computedAt: "calculé le {at}",
       intro:
         "Par lot et par type de document : la médiane des {k} dernières observations terminées, comptées sur les dates enregistrées au registre. En dessous de {m}, le même type sur tout le projet, puis la valeur saisie, puis aucune. La valeur fixée par une personne l'emporte toujours.",
-      workPackage: "Lot",
+      workPackage: "Valeurs du lot",
       common: "Commun au marché (sans lot)",
       kind: "Type",
       noValue: "aucune",
