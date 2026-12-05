@@ -114,35 +114,48 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   );
   const ids = (kind: Enums["result_kind"]) =>
     items.filter((i) => i.result_kind === kind).map((i) => i.result_id);
-  const [verdicts, statuses, checks, assessments, requirements, rows, intakes, datasheetRows] =
-    await Promise.all([
-      db
-        .from("current_sampled_audit_verdict")
-        .select("item_id, verdict")
-        .in(
-          "item_id",
-          items.map((i) => i.id),
-        ),
-      db.from("current_validation").select("kind, key, version, status"),
-      db
-        .from("displayed_check_result")
-        .select("id, check_id, rule, displayed_state, assurance, value_decimal, unit")
-        .in("id", ids("check_result")),
-      db
-        .from("assessment")
-        .select("id, comment_id, technical_merit, contract_status, proposed_reply")
-        .in("id", ids("assessment")),
-      db
-        .from("requirement_version")
-        .select("id, fragment_id, text, passage, comparator, threshold, unit")
-        .in("id", ids("requirement_version")),
-      auditReport(db, audit.id),
-      db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
-      db
-        .from("datasheet_row")
-        .select("id, comparison_id, kind, flag, passage, value, unit, requirement_passage")
-        .in("id", ids("datasheet_row")),
-    ]);
+  const [
+    verdicts,
+    statuses,
+    checks,
+    assessments,
+    requirements,
+    rows,
+    intakes,
+    datasheetRows,
+    interfaces,
+  ] = await Promise.all([
+    db
+      .from("current_sampled_audit_verdict")
+      .select("item_id, verdict")
+      .in(
+        "item_id",
+        items.map((i) => i.id),
+      ),
+    db.from("current_validation").select("kind, key, version, status"),
+    db
+      .from("displayed_check_result")
+      .select("id, check_id, rule, displayed_state, assurance, value_decimal, unit")
+      .in("id", ids("check_result")),
+    db
+      .from("assessment")
+      .select("id, comment_id, technical_merit, contract_status, proposed_reply")
+      .in("id", ids("assessment")),
+    db
+      .from("requirement_version")
+      .select("id, fragment_id, text, passage, comparator, threshold, unit")
+      .in("id", ids("requirement_version")),
+    auditReport(db, audit.id),
+    db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
+    db
+      .from("datasheet_row")
+      .select("id, comparison_id, kind, flag, passage, value, unit, requirement_passage")
+      .in("id", ids("datasheet_row")),
+    db
+      .from("interface_citation")
+      .select("version_id, fragment_id, passage, interface_item_version(subject)")
+      .in("version_id", ids("interface_item_version")),
+  ]);
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
   const [objects, comments] = await Promise.all([
@@ -162,6 +175,16 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   const requirement = byId(must(requirements));
   const intake = byId(must(intakes));
   const datasheet = byId(must(datasheetRows));
+  const proposal = new Map(
+    must(interfaces).map((x) => [
+      x.version_id,
+      {
+        subject: x.interface_item_version.subject,
+        passage: x.passage,
+        fragmentId: x.fragment_id,
+      },
+    ]),
+  );
   // R28: a value within its bound is not shown while not validated, in a fire safety datasheet
   // (a smoke control package, or a fire or smoke damper in any package), as on the screen.
   const comparisons = must(
@@ -191,6 +214,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
         const r = requirement.get(i.result_id);
         const f = intake.get(i.result_id);
         const d = datasheet.get(i.result_id);
+        const n = proposal.get(i.result_id);
         return {
           id: i.id,
           order: i.drawn_order,
@@ -244,6 +268,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
                 requirement: d.requirement_passage,
               }
             : null,
+          interface: n ?? null,
         };
       }),
     },

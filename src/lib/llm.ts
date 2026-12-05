@@ -13,6 +13,7 @@ import { simulatedNoteInventory } from "./calc-note/simulated";
 import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedComparison } from "./datasheet/simulated";
 import type { DatasheetInput } from "./datasheet/values";
+import { simulatedInterfaces } from "./interfaces/simulated";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 
@@ -180,6 +181,49 @@ export interface DatasheetModel {
   compareDatasheet(prompt: Prompt, input: DatasheetInput): Promise<DatasheetAnswer>;
 }
 
+/**
+ * R38: the interface items one bounded call proposes from one fragment of a contract piece. The
+ * work packages are named by their index in the list the prompt gives, never by free text; the
+ * passage must be an exact substring of the fragment (checked by the server and the database).
+ * Strict: a key the schema does not name refuses the whole answer.
+ */
+export const interfaceProposalSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            subject: z.string().max(500),
+            location: z.string().max(500),
+            self_index: z.number().int(),
+            other_index: z.number().int(),
+            provides_self: z.string().max(1000),
+            provides_other: z.string().max(1000),
+            passage: z.string().max(2000),
+            assigns: z.enum(["self", "other", "none"]),
+          })
+          .strict(),
+      )
+      .max(3),
+  })
+  .strict();
+export type InterfaceProposal = z.infer<typeof interfaceProposalSchema>;
+export type InterfaceAnswer = InterfaceProposal & { usage?: TokenUsage };
+
+/** A work package as the interface prompt lists it. */
+export type InterfacePackage = { index: number; code: string; name: string; trade: string };
+
+/** What the interface register needs from a model (R38). */
+export interface InterfaceModel {
+  readonly model: string;
+  proposeInterfaces(
+    prompt: Prompt,
+    fragment: CandidateFragment,
+    packages: InterfacePackage[],
+    selfIndexes: number[],
+  ): Promise<InterfaceAnswer>;
+}
+
 /** What the bulk intake needs from a model (R8). */
 export interface ClassificationModel {
   readonly model: string;
@@ -191,6 +235,7 @@ export type ModelClient = AssessmentModel &
   RequirementModel &
   ClassificationModel &
   DatasheetModel &
+  InterfaceModel &
   InventoryModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
@@ -236,6 +281,10 @@ export class AnthropicModel implements ModelClient {
 
   async compareDatasheet(prompt: Prompt): Promise<DatasheetAnswer> {
     return this.call(prompt, datasheetComparisonSchema);
+  }
+
+  async proposeInterfaces(prompt: Prompt): Promise<InterfaceAnswer> {
+    return this.call(prompt, interfaceProposalSchema);
   }
 
   async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
@@ -303,6 +352,15 @@ export class SimulatedModel implements ModelClient {
 
   async compareDatasheet(_prompt: Prompt, input: DatasheetInput): Promise<DatasheetProposal> {
     return simulatedComparison(input);
+  }
+
+  async proposeInterfaces(
+    _prompt: Prompt,
+    fragment: CandidateFragment,
+    packages: InterfacePackage[],
+    selfIndexes: number[],
+  ): Promise<InterfaceProposal> {
+    return simulatedInterfaces(fragment.text, packages, selfIndexes);
   }
 
   /** The reader's values of the fragment, as items: it measures the pipeline, not a model. */
@@ -397,6 +455,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.proposeNoteItems(...args);
   }
 
+  async proposeInterfaces(
+    ...args: Parameters<ModelClient["proposeInterfaces"]>
+  ): Promise<InterfaceAnswer> {
+    await this.before();
+    return this.inner.proposeInterfaces(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -445,6 +510,7 @@ export const LLM_TASKS = [
   "classification",
   "datasheet",
   "inventory",
+  "interface",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
@@ -569,6 +635,15 @@ export class OpenAiCompatibleModel implements ModelClient {
       noteInventorySchema,
       schemaInstruction(noteInventorySchema),
       "inventory",
+    );
+  }
+
+  async proposeInterfaces(prompt: Prompt): Promise<InterfaceAnswer> {
+    return this.call(
+      prompt,
+      interfaceProposalSchema,
+      schemaInstruction(interfaceProposalSchema),
+      "interface",
     );
   }
 

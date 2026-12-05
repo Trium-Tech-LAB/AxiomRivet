@@ -111,6 +111,18 @@ function do1Expected(): Record<string, string[]> {
     "index_remark_link",
     "index_remark_reply",
     "intake_file",
+    // R38: the interface register, never read by an external account.
+    "interface_citation",
+    "interface_due",
+    "interface_due_current",
+    "interface_item",
+    "interface_item_current",
+    "interface_item_version",
+    "interface_link",
+    "interface_link_current",
+    "interface_scan",
+    "interface_status",
+    "interface_status_current",
     // R31: read through no policy at all (no grant), only by its functions.
     "invitation",
     // R17: reference texts and the deployment's licence; this fixture holds none.

@@ -437,6 +437,20 @@ describe("the catalog (design test 2)", () => {
         "theme_has_remarks",
         "unassign_remark_theme",
       ],
+      // R38: one of ours (not external) with a change manager or approver role, both sides of the
+      // item in scope and every cited piece readable for its content; one side for its status,
+      // due date and links; the set of items it reads; flags over every citation of those items.
+      interfaces: [
+        "create_interface_item",
+        "decide_interface_item",
+        "interface_flags",
+        "link_interface_item",
+        "mark_interface_examined",
+        "propose_interface_item",
+        "readable_interface_items",
+        "set_interface_due",
+        "set_interface_status",
+      ],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

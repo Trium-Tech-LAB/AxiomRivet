@@ -326,6 +326,19 @@ function ItemCard({ item }: { item: Item }) {
           </dd>
         </dl>
       )}
+      {item.interface && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted-foreground">{t("interfaces.subject")}</dt>
+          <dd>{item.interface.subject}</dd>
+          <dt className="text-muted-foreground">{t("sampledAudit.passage")}</dt>
+          <dd className="flex items-start gap-2">
+            <q>{item.interface.passage}</q>
+            <SourceButton
+              source={{ fragmentId: item.interface.fragmentId, passage: item.interface.passage }}
+            />
+          </dd>
+        </dl>
+      )}
       {item.classification && (
         <p>
           <span className="font-medium">{item.classification.file} · </span>
