@@ -26,6 +26,8 @@ const inDays = (days: number) => {
 type Account = Awaited<ReturnType<typeof newUser>>;
 let t: Awaited<ReturnType<typeof registerTeam>> & {
   limited: Account;
+  manager: Account;
+  do1b: Account;
   do1: Account;
   do2: Account;
   X: string;
@@ -54,7 +56,13 @@ async function ids(db: Db, table: "question" | "question_event") {
 
 beforeAll(async () => {
   const team = await registerTeam();
-  const [limited, do1, do2] = await Promise.all([newUser(), newUser(), newUser()]);
+  const [limited, manager, do1, do1b, do2] = await Promise.all([
+    newUser(),
+    newUser(),
+    newUser(),
+    newUser(),
+    newUser(),
+  ]);
   const { owner, projectId } = team;
   const wp = (code: string) =>
     must(
@@ -116,6 +124,16 @@ beforeAll(async () => {
   await must(owner.db.rpc("assign_register_entry", { p_entry_id: entries.b, p_party_id: Y }));
   await addExternal(owner.db, X, do1.email, [A]);
   await addExternal(owner.db, Y, do2.email, [B]);
+  // A second account of X, on package B only: it never reads what X is asked about package A.
+  await addExternal(owner.db, X, do1b.email, [B]);
+  // A role that does not deal with a design office.
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: manager.email,
+      p_role: "management",
+    }),
+  );
   const orderX = await must(
     owner.db.rpc("send_order", {
       p_party_id: X,
@@ -125,7 +143,7 @@ beforeAll(async () => {
       p_document_ids: [docs.cctpA],
     }),
   );
-  t = { ...team, limited, do1, do2, X, Y, internal, orderX, entries, fragments };
+  t = { ...team, limited, manager, do1, do1b, do2, X, Y, internal, orderX, entries, fragments };
 }, 300_000);
 
 describe("asking a question", () => {
@@ -135,6 +153,7 @@ describe("asking a question", () => {
     expect((await ask(t.outsider.db, t.X, order)).error?.code).toBe(PERMISSION_DENIED);
     expect((await ask(t.do2.db, t.X, order)).error?.code).toBe(PERMISSION_DENIED);
     expect((await ask(t.limited.db, t.X, order)).error?.code).toBe(PERMISSION_DENIED);
+    expect((await ask(t.manager.db, t.X, order)).error?.code).toBe(PERMISSION_DENIED);
     expect((await ask(t.owner.db, t.internal, order)).error?.code).toBe(PERMISSION_DENIED);
     expect((await ask(t.do1.db, t.internal, order)).error?.code).toBe(PERMISSION_DENIED);
     // An order or an entry that is not the party's.
@@ -323,5 +342,71 @@ describe("reading", () => {
       [t.X]: { open: 1, overdue: 0 },
       [t.Y]: { open: 1, overdue: 0 },
     });
+  });
+});
+
+describe("within the scope of each account of the party (expert review M1, M2)", () => {
+  it("is read, answered and closed only by an account that reads its cited piece or entry", async () => {
+    const before = await ids(t.do1b.db, "question");
+    const onPassage = await must(
+      ask(t.do1.db, t.X, { fragment: t.fragments.cctpA, passage: "local technique" }),
+    );
+    const onEntry = await must(ask(t.owner.db, t.X, { entry: t.entries.a }));
+    const onOrder = await must(ask(t.owner.db, t.X, { order: t.orderX }));
+    // The contractor cites a piece only do1b's package holds: do1 does not read it.
+    const onB = await must(
+      ask(t.owner.db, t.X, { fragment: t.fragments.cctpB, passage: "Pompes du lot B." }),
+    );
+    const b = await ids(t.do1b.db, "question");
+    expect(b.filter((id) => !before.includes(id))).toEqual([onOrder, onB].sort());
+    const a = await ids(t.do1.db, "question");
+    expect(a).toContain(onPassage);
+    expect(a).toContain(onEntry);
+    expect(a).not.toContain(onB);
+    // Nor its passage: the row itself is not read.
+    expect(
+      await must(t.do1b.db.from("question").select("passage").in("id", [onPassage, onEntry])),
+    ).toEqual([]);
+    // It neither answers nor closes what it does not read; the account that reads it does.
+    expect(
+      (await t.do1b.db.rpc("answer_question", { p_question_id: onEntry, p_body: "Vu." })).error
+        ?.code,
+    ).toBe(PERMISSION_DENIED);
+    expect((await t.do1b.db.rpc("close_question", { p_question_id: onPassage })).error?.code).toBe(
+      PERMISSION_DENIED,
+    );
+    expect(
+      (await t.do1.db.rpc("answer_question", { p_question_id: onB, p_body: "Vu." })).error?.code,
+    ).toBe(PERMISSION_DENIED);
+    await must(t.do1b.db.rpc("answer_question", { p_question_id: onB, p_body: "Débit relevé." }));
+    await must(t.do1.db.rpc("answer_question", { p_question_id: onEntry, p_body: "Vu." }));
+    // The events follow their question.
+    const events = await must(t.do1b.db.from("question_event").select("question_id"));
+    expect(events.map((e) => e.question_id)).not.toContain(onEntry);
+    expect(events.map((e) => e.question_id)).toContain(onB);
+    // Each account's counts still equal its lists.
+    for (const db of [t.do1.db, t.do1b.db, t.owner.db]) {
+      const questions = await readQuestions(db, t.projectId, inDays(10));
+      const counts = countQuestions(questions);
+      for (const filter of QUESTION_FILTERS)
+        expect(counts[t.X]?.[filter] ?? 0).toBe(filterQuestions(questions, t.X, filter).length);
+    }
+  });
+
+  it("never cites a reference text (R17's phase), whatever the party reads", async () => {
+    const phases = ownerSql("select enum_range(null::public.fragment_phase)::text");
+    // Before R17 the phase does not exist: nothing to cite.
+    if (!phases.includes("reference")) return;
+    const document = ownerSql(
+      `select document_id from public.fragment where id = '${t.fragments.cctpA}'`,
+    );
+    // A fragment of phase `reference` on a piece the party reads, written as the owner with
+    // triggers and foreign keys off: the function alone must refuse it.
+    const fragment = ownerSql(`set session_replication_role = replica;
+      insert into public.fragment (project_id, document_id, ordinal, text, phase)
+      values ('${t.projectId}', '${document}', 1, 'Texte de norme FAB-STD-1.', 'reference')
+      returning id;`).match(/[0-9a-f-]{36}/)?.[0];
+    for (const db of [t.owner.db, t.do1.db])
+      expect((await ask(db, t.X, { fragment, passage: "FAB-STD" })).error?.code).toBe(SHARE_RULE);
   });
 });

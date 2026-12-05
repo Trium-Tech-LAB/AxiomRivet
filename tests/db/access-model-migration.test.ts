@@ -273,7 +273,8 @@ describe("the catalog (design test 2)", () => {
         'send_rework_package', 'decide_index_remark_link', 'send_order', 'record_piece_revision',
         'require_order_party', 'acknowledge_order', 'decide_hours_clause', 'order_input_changes',
         'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal',
-        'question_side_on', 'ask_question', 'answer_question', 'close_question'])
+        'question_side_on', 'question_side_in_scope', 'ask_question', 'answer_question',
+        'close_question'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
