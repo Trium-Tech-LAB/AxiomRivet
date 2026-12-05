@@ -434,9 +434,13 @@ function ReviewScreen() {
                     .join(" ")}
                 </p>
               )}
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="font-medium">{t("review.technicalMerit")}</span>
+              <div className="flex flex-col gap-1 text-sm">
+                <label htmlFor="review-merit" className="font-medium">
+                  {t("review.technicalMerit")}
+                </label>
                 <select
+                  id="review-merit"
+                  aria-describedby="review-merit-help"
                   className={selectClass}
                   value={draft.merit}
                   onChange={(event) => setDraft({ ...draft, merit: event.target.value })}
@@ -447,10 +451,17 @@ function ReviewScreen() {
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="font-medium">{t("review.contractStatus")}</span>
+                <p id="review-merit-help" className="text-xs text-muted-foreground">
+                  {t("review.technicalMeritHelp")}
+                </p>
+              </div>
+              <div className="flex flex-col gap-1 text-sm">
+                <label htmlFor="review-status" className="font-medium">
+                  {t("review.contractStatus")}
+                </label>
                 <select
+                  id="review-status"
+                  aria-describedby="review-status-help"
                   className={selectClass}
                   value={draft.status}
                   onChange={(event) => setDraft({ ...draft, status: event.target.value })}
@@ -461,7 +472,10 @@ function ReviewScreen() {
                     </option>
                   ))}
                 </select>
-              </label>
+                <p id="review-status-help" className="text-xs text-muted-foreground">
+                  {t("review.contractStatusHelp")}
+                </p>
+              </div>
               <div className="flex flex-col gap-1 text-sm">
                 <label htmlFor="review-reply" className="font-medium">
                   {t("review.reply")}
