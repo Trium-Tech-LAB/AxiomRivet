@@ -861,7 +861,7 @@ export function EntryDetail({
                   </td>
                   <td className="py-2 pr-3">
                     {remark.text}
-                    {remark.impacts.length > 0 && (
+                    {remark.action === "rework" && remark.impacts.length > 0 && (
                       <ul
                         className="mt-1 flex flex-col gap-1 text-xs"
                         aria-label={t("register.sort.impacts")}

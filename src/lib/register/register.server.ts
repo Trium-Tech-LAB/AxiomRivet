@@ -83,7 +83,7 @@ export async function readEntry(supabase: Client, entryId: string) {
     documentId
       ? supabase
           .from("comment")
-          .select("id, ordinal, original_text, reviewed_document")
+          .select("id, ordinal, original_text, reviewed_document, work_package_id")
           .eq("document_id", documentId)
           .order("ordinal")
       : null,
@@ -149,9 +149,11 @@ export async function readEntry(supabase: Client, entryId: string) {
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
       notAccepted: refusedOf.get(r.id) ?? null,
-      // A remark about another document of the sheet has no impact through this entry's links.
+      // Only a remark that can travel to the design office (send_rework_package's filter) has
+      // possible impacts through this entry's links.
       impacts:
-        r.reviewed_document && r.reviewed_document !== state.data?.code
+        (r.reviewed_document && r.reviewed_document !== state.data?.code) ||
+        (r.work_package_id && r.work_package_id !== state.data?.work_package_id)
           ? []
           : inForce.map((l, i) => ({
               linkId: l.id,

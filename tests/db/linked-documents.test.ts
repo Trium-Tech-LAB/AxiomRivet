@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readEntryLinks } from "@/lib/links/links.server";
-import { addExternal } from "./access-setup";
+import { addExternal, ok } from "./access-setup";
 import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { event, must, registerTeam, TODAY } from "./register-setup";
 
@@ -12,13 +12,14 @@ import { event, must, registerTeam, TODAY } from "./register-setup";
 
 const PERMISSION_DENIED = "42501";
 const WRONG_STEP = "AR005";
-const LINK_RULE = "AR060";
+const LINK_RULE = "AR061";
 
 type Account = Awaited<ReturnType<typeof newUser>>;
 let t: Awaited<ReturnType<typeof registerTeam>> & {
   do1: Account;
   do2: Account;
   limitedB: Account;
+  B: string;
   note: string;
   schematic: string;
   drawing1: string;
@@ -122,7 +123,7 @@ beforeAll(async () => {
       p_work_package_ids: [B],
     }),
   );
-  t = { ...team, do1, do2, limitedB, note, schematic, drawing1, drawing2, other, links: [] };
+  t = { ...team, do1, do2, limitedB, B, note, schematic, drawing1, drawing2, other, links: [] };
 }, 300_000);
 
 describe("links", () => {
@@ -151,6 +152,22 @@ describe("links", () => {
     expect((await link(t.do1.db, t.schematic)).error?.code).toBe(PERMISSION_DENIED);
     expect((await link(t.limitedB.db, t.schematic)).error?.code).toBe(PERMISSION_DENIED);
     expect((await link(t.outsider.db, t.schematic)).error?.code).toBe(PERMISSION_DENIED);
+
+    // The origin `template` is checked against the template: not another work package, not a
+    // source without a template, not a kind the template does not propose.
+    for (const [from, to, kind] of [
+      [t.note, t.other, "sizes"],
+      [t.schematic, t.drawing1, "sizes"],
+      [t.note, t.schematic, "represents"],
+    ] as const) {
+      const refused = await t.checker.db.rpc("create_entry_link", {
+        p_from_entry_id: from,
+        p_to_entry_id: to,
+        p_kind: kind,
+        p_origin: "template",
+      });
+      expect(refused.error?.code).toBe(LINK_RULE);
+    }
 
     // A person confirms the three proposals; each row carries its author and date.
     for (const to of [t.schematic, t.drawing1, t.drawing2])
@@ -253,15 +270,17 @@ describe("a remark on the note", () => {
         p_file_name: "NDC-VENT-01-A.xlsx",
         p_sha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
         p_storage_path: `${t.projectId}/${randomUUID()}`,
-        p_source_entry_count: 1,
+        p_source_entry_count: 3,
         p_skipped_entries: [],
         p_comments: [
-          {
-            ordinal: 1,
-            anchor: { kind: "cell", sheet: "Visa", cell: "C3" },
-            original_text: "Revoir le débit d'air neuf du niveau 2.",
-          },
-        ],
+          "Revoir le débit d'air neuf du niveau 2.",
+          "Déjà traité en réunion.",
+          "Reprendre le cartouche.",
+        ].map((text, i) => ({
+          ordinal: i + 1,
+          anchor: { kind: "cell", sheet: "Visa", cell: `C${i + 3}` },
+          original_text: text,
+        })),
         p_document_code: "NDC-VENT-01",
         p_revision: "A",
         p_review_code: "VAO",
@@ -269,10 +288,35 @@ describe("a remark on the note", () => {
         p_type: "review_sheet",
       }),
     );
-    comment = (
-      await must(t.owner.db.from("comment").select("id").eq("document_id", returnId).single())
-    ).id;
-    await must(t.owner.db.rpc("sort_remarks", { p_comment_ids: [comment], p_action: "rework" }));
+    const [first, answered, elsewhere] = (
+      await must(
+        t.owner.db.from("comment").select("id").eq("document_id", returnId).order("ordinal"),
+      )
+    ).map((c) => c.id) as [string, string, string];
+    comment = first;
+    // A remark moved to another work package never travels with this entry's package.
+    await ok(
+      t.owner.db.rpc("set_work_package", {
+        p_table: "comment",
+        p_row_id: elsewhere,
+        p_work_package_id: t.B,
+      }),
+    );
+    await must(
+      t.owner.db.rpc("sort_remarks", { p_comment_ids: [comment, elsewhere], p_action: "rework" }),
+    );
+    await must(
+      t.owner.db.rpc("sort_remarks", { p_comment_ids: [answered], p_action: "reply_only" }),
+    );
+    const onRemark = (id: string) =>
+      t.checker.db.rpc("decide_remark_impact", {
+        p_comment_id: id,
+        p_link_id: t.links[0] ?? "",
+        p_kept: true,
+      });
+    // Only a remark that can travel: sorted to rework, in the remarked entry's work package.
+    expect((await onRemark(answered)).error?.code).toBe(WRONG_STEP);
+    expect((await onRemark(elsewhere)).error?.code).toBe(LINK_RULE);
 
     const decide = (db: Db, link: string, kept: boolean) =>
       db.rpc("decide_remark_impact", { p_comment_id: comment, p_link_id: link, p_kept: kept });

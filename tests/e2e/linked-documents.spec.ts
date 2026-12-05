@@ -8,7 +8,7 @@ import { passSecondFactor } from "./second-factor";
 
 // R12a: from the "Linked documents" menu entry, a person confirms a template's proposal and adds a
 // link by hand; the note's deposited index flags the linked drawing, whose panel clears it; a
-// remark on the note lists its possible impacts, kept by a person.
+// remark on the note sorted to rework lists its possible impacts, kept by a person.
 
 type Account = Awaited<ReturnType<typeof newUser>>;
 
@@ -109,8 +109,17 @@ for (const [locale, c] of [
     await expect(flag).toHaveCount(0);
     await expect(page.getByTestId("links-panel")).toContainText(c.links.noFlags);
 
-    // A remark on the note lists the two linked drawings; a person keeps one.
-    await importReturn(owner.db, projectId, "NDC-LK-01", "A", "VAO", ["Revoir le débit."]);
+    // A remark on the note, sorted to rework, lists the two linked drawings; a person keeps one.
+    const doc = await importReturn(owner.db, projectId, "NDC-LK-01", "A", "VAO", [
+      "Revoir le débit.",
+    ]);
+    const { data: remarks } = await owner.db.from("comment").select("id").eq("document_id", doc);
+    await ok(
+      owner.db.rpc("sort_remarks", {
+        p_comment_ids: (remarks ?? []).map((r) => r.id),
+        p_action: "rework",
+      }),
+    );
     await page.goto(`/projects/${projectId}/register?entry=${note}`);
     await page.waitForLoadState("networkidle");
     const impacts = page.getByTestId("remark").getByTestId("possible-impact");

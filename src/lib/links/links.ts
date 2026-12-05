@@ -7,9 +7,9 @@ import { LINK_KINDS } from "./templates";
 
 export type { EntryLinks } from "./links.server";
 
-/** A database refusal; AR060 is a link rule (duplicate, withdrawn, already cleared). */
+/** A database refusal; AR061 is a link rule (duplicate, withdrawn, already cleared). */
 const result = (error: { code?: string } | null) =>
-  error?.code === "AR060" ? { ok: false as const, error: "linkRule" as const } : outcome(error);
+  error?.code === "AR061" ? { ok: false as const, error: "linkRule" as const } : outcome(error);
 
 export const getEntryLinks = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), entryId: z.uuid().optional() }))
