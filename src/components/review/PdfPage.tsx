@@ -1,9 +1,21 @@
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n";
 import { type Box, findOnPage, locatePassage, type Run, spanBox } from "@/lib/source/locate";
 
 type Mark = Box & { kind: "passage" | "find" };
+
+/** A clickable place on a page (R22b): a tag read in its text layer, or one placed by hand. */
+export type PageTarget = {
+  key: string;
+  label: string;
+  /** Where a tag was read: [x1, y1, x2, y2] in PDF points. */
+  rect?: number[];
+  /** Where a tag was placed: from the top-left corner, as fractions of the page's size. */
+  at?: [number, number];
+  active?: boolean;
+  onClick: () => void;
+};
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -60,6 +72,9 @@ export function PdfPage({
   crop = false,
   scale = 1,
   query = "",
+  targets = [],
+  onPlace,
+  onText,
 }: {
   url: string;
   page: number;
@@ -74,6 +89,12 @@ export function PdfPage({
   scale?: number;
   /** Searched text, marked wherever it is on the page. */
   query?: string;
+  /** Clickable places over the page. */
+  targets?: PageTarget[];
+  /** Place mode: a click gives a point of the page as fractions of its width and height. */
+  onPlace?: (x: number, y: number) => void;
+  /** Whether the page has a text layer, once read. */
+  onText?: (hasText: boolean) => void;
 }) {
   const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -81,6 +102,9 @@ export function PdfPage({
   const [marks, setMarks] = useState<Mark[]>([]);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [failed, setFailed] = useState(false);
+  const [viewport, setViewport] = useState<PageViewport | null>(null);
+  const textReader = useRef(onText);
+  textReader.current = onText;
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +134,7 @@ export function PdfPage({
       target.width = Math.floor(shown.width * ratio);
       target.height = Math.floor(shown.height * ratio);
       setSize(shown);
+      setViewport(zoned ? null : viewport);
       const rendering = pdfPage.render({
         canvas: target,
         viewport,
@@ -120,6 +145,7 @@ export function PdfPage({
 
       const content = await pdfPage.getTextContent();
       const runs = content.items.filter((item) => "str" in item) as Run[];
+      if (!cancelled) textReader.current?.(runs.some((run) => run.str.trim() !== ""));
       const toViewport = (x: number, y: number) => viewport.convertToViewportPoint(x, y);
       const boxes = (spans: ReturnType<typeof locatePassage>, kind: Mark["kind"]) =>
         spans.flatMap((span) => {
@@ -212,6 +238,66 @@ export function PdfPage({
           data-testid={mark.kind === "find" ? "pdf-find" : "pdf-highlight"}
         />
       ))}
+      {onPlace && (
+        <button
+          type="button"
+          aria-label={t("equipment.viewer.placeHere")}
+          className="absolute inset-0 cursor-crosshair outline-2 outline-ring"
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            // From the keyboard (no pointer position): the middle of the page.
+            if (event.detail === 0 || box.width === 0 || box.height === 0) return onPlace(0.5, 0.5);
+            const fraction = (v: number) => Math.min(Math.max(v, 0), 1);
+            onPlace(
+              fraction((event.clientX - box.left) / box.width),
+              fraction((event.clientY - box.top) / box.height),
+            );
+          }}
+        />
+      )}
+      {viewport &&
+        !onPlace &&
+        targets.map((target) => {
+          let box: Box;
+          if (target.rect) {
+            const [ax = 0, ay = 0, bx = 0, by = 0] = target.rect;
+            const [x1 = 0, y1 = 0] = viewport.convertToViewportPoint(ax, ay);
+            const [x2 = 0, y2 = 0] = viewport.convertToViewportPoint(bx, by);
+            box = {
+              left: Math.min(x1, x2) - 3,
+              top: Math.min(y1, y2) - 3,
+              width: Math.abs(x2 - x1) + 6,
+              height: Math.abs(y2 - y1) + 6,
+            };
+          } else {
+            const [x = 0, y = 0] = target.at ?? [];
+            box = {
+              left: x * viewport.width - 10,
+              top: y * viewport.height - 10,
+              width: 20,
+              height: 20,
+            };
+          }
+          return (
+            <button
+              key={target.key}
+              type="button"
+              aria-label={target.label}
+              aria-pressed={target.active ?? false}
+              title={target.label}
+              data-testid="page-target"
+              className={`absolute rounded-sm border-2 ${target.active ? "border-link bg-link/25" : "border-link/70 bg-link/10 hover:bg-link/25"}`}
+              style={box}
+              onClick={target.onClick}
+            >
+              {target.at && (
+                <span className="absolute top-full left-0 rounded bg-background px-1 text-xs font-semibold whitespace-nowrap text-link">
+                  {target.label}
+                </span>
+              )}
+            </button>
+          );
+        })}
     </figure>
   );
 }

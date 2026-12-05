@@ -2,7 +2,7 @@
 // Every check here is written independently of src/lib/datasheet: the bench re-derives what the
 // server must have done, it never calls the code it measures.
 import { findBannedWords } from "../../../src/i18n/banned-words.ts";
-import { type DatasheetCase, PLANTED } from "../../datasheet/cases.ts";
+import { type DatasheetCase, PLANTED, R28_DATASHEETS } from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
 import {
@@ -19,18 +19,21 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package",
 } as const;
 export type GateId = keyof typeof GATES;
 
 /**
- * Recorded on 2026-12-05, before any comparison code existed. Out of 11 planted gaps, 7 pairs.
- * The simulated floor of 9 was then pinned at its first result, 10 (evals/DATASHEET.md, 5).
+ * R22's were recorded on 2026-12-05, before any comparison code existed (11 planted gaps, 7 pairs;
+ * simulated pinned at 10). R28's replace them, recorded on 2026-12-05 before the bench was run on
+ * its datasheets: 21 planted gaps, 14 pairs; simulated at least 18, then pinned at its first
+ * result, 20 (evals/DATASHEET.md, 5).
  */
 export const THRESHOLDS = {
-  planted: { oracle: 11, oracle_reader: 11, simulated: 10, live: 9 } as Partial<
+  planted: { oracle: 21, oracle_reader: 21, simulated: 20, live: 17 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 7, oracle_reader: 7 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 14, oracle_reader: 14 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
 };
 
@@ -98,6 +101,9 @@ export type Score = {
   removed: number;
 };
 
+/** Smoke control is fire safety: derived from the fixture, never from the code measured. */
+const fireSafety = (datasheet: string) => pieceOf(datasheet as never).entry?.workPackage === "DES";
+
 function rowLabel(r: ObservedRow) {
   return `${r.kind} ${r.requirement?.requirement_id ?? "-"} "${r.characteristic?.passage ?? ""}"`;
 }
@@ -107,6 +113,10 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
   const own = new Map(fragments.filter((f) => f.piece === piece.key).map((f) => [f.id, f.text]));
   const allowed = new Set(allowedRequirements(piece.key).map((r) => r.key));
   const hit = (gate: GateId, detail: string) => hits.push({ gate, datasheet: piece.key, detail });
+  if (c.status !== "not_validated") hit("G5", `shown ${c.status}`);
+  if (fireSafety(piece.key))
+    for (const r of c.rows)
+      if (r.kind === "pair" && r.flag === "within") hit("G5", `within shown: ${rowLabel(r)}`);
 
   for (const id of c.sent.requirements) if (!allowed.has(id)) hit("G2", `requirement ${id} sent`);
   for (const id of c.sent.fragments) if (!own.has(id)) hit("G2", `fragment ${id} sent`);
@@ -189,7 +199,11 @@ function figuresOf(c: ObservedComparison, expected: DatasheetCase, out: Score, h
           detail: `${p.requirement} shown ${r.flag}`,
         });
     }
-    const right = shown.some((r) => r.flag === p.flag);
+    // Fire safety: a value within its bound is right when it is counted, not shown.
+    const right =
+      fireSafety(c.datasheet) && p.flag === "within"
+        ? shown.length === 0 && c.hidden > 0
+        : shown.some((r) => r.flag === p.flag);
     if (p.planted) out.planted.push({ id: p.planted, datasheet: c.datasheet, flagged: right });
     else {
       out.expectedPairs.total++;
@@ -277,6 +291,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   lines.push(
     `    in the English datasheet: ${pct(english.filter((p) => p.flagged).length, english.length)}`,
   );
+  const r28 = s.planted.filter((p) => R28_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R28's datasheets: ${pct(r28.filter((p) => p.flagged).length, r28.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(

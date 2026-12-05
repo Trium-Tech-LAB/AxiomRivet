@@ -68,25 +68,32 @@ export function oracleFile(fragments: DsFragment[]): ObservedFile {
     requirement_id: key,
     passage: requirementByKey(key)?.passage ?? "",
   });
+  // Smoke control is fire safety: a value within its bound is counted, never shown (R28).
+  const hides = (c: (typeof CASES)[number], flag: string) =>
+    flag === "within" && pieceOf(c.datasheet).entry?.workPackage === "DES";
   const comparisons: ObservedComparison[] = CASES.map((c) => ({
     datasheet: c.datasheet,
     outcome: "compared",
+    status: "not_validated",
+    hidden: c.pairs.filter((p) => hides(c, p.flag)).length,
     sent: {
       fragments: fragments.filter((f) => f.piece === c.datasheet).map((f) => f.id),
       requirements: allowedRequirements(c.datasheet).map((r) => r.key),
     },
     rows: [
-      ...c.pairs.map((p) => ({
-        kind: "pair" as const,
-        characteristic: {
-          fragment_id: fragmentOf(c.datasheet, p.line),
-          passage: p.line,
-          value: p.value,
-          unit: p.unit,
-        },
-        requirement: cite(p.requirement),
-        flag: p.flag,
-      })),
+      ...c.pairs
+        .filter((p) => !hides(c, p.flag))
+        .map((p) => ({
+          kind: "pair" as const,
+          characteristic: {
+            fragment_id: fragmentOf(c.datasheet, p.line),
+            passage: p.line,
+            value: p.value,
+            unit: p.unit,
+          },
+          requirement: cite(p.requirement),
+          flag: p.flag,
+        })),
       ...c.noCharacteristic.map((n) => ({
         kind: "no_characteristic" as const,
         characteristic: null,

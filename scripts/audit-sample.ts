@@ -5,9 +5,12 @@
 //   --seed <n> (operator only) redraws a recorded campaign: the campaign records the seed as
 //     given, and its report says it is not valid for a MEASUREMENT document;
 //   pnpm audit:sample --report <campaign uuid>
-//     prints the report of a campaign, counts only, for the release's MEASUREMENT document.
+//     prints the report of a campaign, counts only, for the release's MEASUREMENT document;
+//   --cvcd (with either form) prints only its CVCD sample, judged against the thresholds of
+//     evals/CVCD.md (R30, measurement M-CVCD).
 // Verdicts are recorded by a person on the project's audit screen, never here.
 import { parseArgs } from "node:util";
+import { cvcdReport } from "../evals/lib/cvcd.ts";
 import { reportMarkdown } from "../src/lib/sampled-audit/estimate.ts";
 import {
   auditReport,
@@ -24,6 +27,7 @@ const { values } = parseArgs({
     seed: { type: "string" },
     sizes: { type: "string" },
     report: { type: "string" },
+    cvcd: { type: "boolean" },
   },
 });
 
@@ -32,7 +36,7 @@ let auditId = values.report;
 if (!auditId) {
   if (!values.project) {
     console.error(
-      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>]",
+      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>] [--cvcd]",
     );
     process.exit(2);
   }
@@ -57,4 +61,5 @@ try {
   console.error(`campaign not found: ${(error as Error).message}`);
   process.exit(1);
 }
-process.stdout.write(reportMarkdown(facts, await auditReport(db, auditId)));
+const rows = await auditReport(db, auditId);
+process.stdout.write(values.cvcd ? cvcdReport(facts, rows) : reportMarkdown(facts, rows));

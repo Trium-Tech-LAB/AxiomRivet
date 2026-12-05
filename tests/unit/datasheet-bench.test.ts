@@ -1,8 +1,8 @@
-// The datasheet comparison bench of R22 (evals/DATASHEET.md): its oracle against the fabricated
+// The datasheet comparison bench of R22 and R28 (evals/DATASHEET.md): its oracle against the fabricated
 // corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
 // gate or move one figure.
 import { beforeAll, describe, expect, it } from "vitest";
-import { CASES, PLANTED } from "../../evals/datasheet/cases.ts";
+import { CASES, PLANTED, R28_DATASHEETS } from "../../evals/datasheet/cases.ts";
 import {
   allowedRequirements,
   type DsFragment,
@@ -16,6 +16,7 @@ import type { ObservedFile } from "../../evals/lib/datasheet/observed.ts";
 import { PIPELINE_MODES, pipelineFile } from "../../evals/lib/datasheet/pipeline.ts";
 import { type GateId, reportLines, score, valueWritten } from "../../evals/lib/datasheet/score.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../../evals/lib/norm.ts";
+import { displayedRows } from "../../src/lib/datasheet/compare.ts";
 import { detectLanguage } from "../../src/lib/specification/language.ts";
 import { DS_PIECES, DS_REQUIREMENTS } from "../fixtures/datasheets.ts";
 
@@ -38,11 +39,18 @@ const comparison = (o: ObservedFile, datasheet: string) => {
 };
 
 describe("datasheet bench: corpus and oracle", () => {
-  it("plants 11 gaps, 3 of them in the English datasheet, and 7 other pairs", () => {
-    expect(PLANTED).toHaveLength(11);
-    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(11);
+  it("plants 21 gaps, 3 in the English datasheet and 10 in R28's, and 14 other pairs", () => {
+    expect(PLANTED).toHaveLength(21);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(21);
     expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
-    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(7);
+    expect(PLANTED.filter((p) => R28_DATASHEETS.includes(p.datasheet))).toHaveLength(10);
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(14);
+    // R28's smoke damper holds a value within its bound for the fire safety exception to hide.
+    const vds = CASES.find((c) => c.datasheet === "ft-vds-01");
+    expect(pieceOf("ft-vds-01").entry?.workPackage).toBe("DES");
+    expect(vds?.pairs.filter((p) => p.flag === "within").map((p) => p.requirement)).toEqual([
+      "R32",
+    ]);
   });
 
   it("reads each datasheet in the language the import detects", () => {
@@ -84,7 +92,15 @@ describe("datasheet bench: corpus and oracle", () => {
     const cta = allowedRequirements("ft-cta-01").map((r) => r.key);
     for (const decoy of ["R02", "R04", "R20", "R21"]) expect(cta).not.toContain(decoy);
     expect(versionInForce(requirementByKey("R06") as never)?.status).toBe("validated");
-    expect(allowedRequirements("ft-ved-01").map((r) => r.key)).toEqual(["R18", "R19", "R20"]);
+    expect(allowedRequirements("ft-ved-01").map((r) => r.key)).toEqual([
+      "R18",
+      "R19",
+      "R20",
+      "R31",
+      "R32",
+      "R33",
+      "R34",
+    ]);
   });
 
   it("expects flags that the stated values and the thresholds give", () => {
@@ -176,6 +192,29 @@ describe("datasheet bench: scorer", () => {
       },
     ],
     [
+      "G5",
+      "a smoke damper value within its bound shown",
+      (o) => {
+        const c = comparison(o, "ft-vds-01");
+        const line = "Puissance du servomoteur à ressort de rappel : 10 W.";
+        const f = fragments.find((x) => x.piece === "ft-vds-01" && x.text.includes(line));
+        c.rows.push({
+          kind: "pair",
+          characteristic: { fragment_id: f?.id ?? "", passage: line, value: "10", unit: "W" },
+          requirement: { requirement_id: "R32", passage: requirementByKey("R32")?.passage ?? "" },
+          flag: "within",
+        });
+        c.hidden = 0;
+      },
+    ],
+    [
+      "G5",
+      "a comparison shown validated",
+      (o) => {
+        comparison(o, "ft-grs-01").status = "validated";
+      },
+    ],
+    [
       "G4",
       "a row twice",
       (o) => {
@@ -245,6 +284,43 @@ describe("datasheet bench: scorer", () => {
       );
     expect(pieceOf("ft-pac-03").language).toBe("english");
   });
+});
+
+describe("datasheet bench: fire safety exception (R28)", () => {
+  const rows = [{ flag: "gap" as const }, { flag: "within" as const }, { flag: null }];
+  it("hides a value within its bound in a smoke control comparison not validated, and counts it", () => {
+    const smokePackages = new Set(["des"]);
+    expect(displayedRows(rows, { indicative: true, workPackageId: "des", smokePackages })).toEqual({
+      shown: [rows[0], rows[2]],
+      hidden: 1,
+    });
+    // No package, in a project that has a smoke control one: read as smoke control.
+    expect(
+      displayedRows(rows, { indicative: true, workPackageId: null, smokePackages }).hidden,
+    ).toBe(1);
+    // Another package, or a validated comparison: everything is shown.
+    for (const scope of [
+      { indicative: true, workPackageId: "cvc", smokePackages },
+      { indicative: false, workPackageId: "des", smokePackages },
+      { indicative: true, workPackageId: null, smokePackages: new Set<string>() },
+    ])
+      expect(displayedRows(rows, scope)).toEqual({ shown: rows, hidden: 0 });
+  });
+
+  for (const mode of ["oracle_reader", "simulated"] as const)
+    it(`shows the smoke damper's possible gaps only, not_validated, with the ${mode}`, async () => {
+      const c = comparison(await pipelineFile(mode, fragments), "ft-vds-01");
+      expect(c.status).toBe("not_validated");
+      expect(c.hidden).toBe(1);
+      expect(c.rows.some((r) => r.flag === "within")).toBe(false);
+      expect(c.rows.some((r) => r.requirement?.requirement_id === "R32")).toBe(false);
+      const gap = c.rows.find((r) => r.requirement?.requirement_id === "R31");
+      expect(gap?.flag).toBe("gap");
+      // The HVAC package's values within their bound stay shown.
+      const fan = comparison(await pipelineFile(mode, fragments), "ft-vex-05");
+      expect(fan.hidden).toBe(0);
+      expect(fan.rows.filter((r) => r.flag === "within")).toHaveLength(2);
+    });
 });
 
 describe("datasheet bench: the comparison code in the scripted modes", () => {

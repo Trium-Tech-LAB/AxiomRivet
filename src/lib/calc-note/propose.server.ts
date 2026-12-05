@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { findBannedWords } from "@/i18n/banned-words";
 import { locatePassage } from "../assessment/verify";
 import type { Database, Json } from "../database.types";
+import { dictionaryOf } from "../dictionary/dictionary";
 import {
   type InventoryModel,
   LlmError,
@@ -82,7 +83,9 @@ export async function proposeNoteInventory(
 ): Promise<InventoryRun> {
   const document = await supabase
     .from("document")
-    .select("id, project_id, storage_path, language, type, piece_kind, register_entry(kind)")
+    .select(
+      "id, project_id, storage_path, language, type, piece_kind, register_entry(kind, work_package(trade))",
+    )
     .eq("id", documentId)
     .single();
   if (document.error) throw new Error(document.error.message);
@@ -109,6 +112,10 @@ export async function proposeNoteInventory(
   ]);
   for (const r of [fragments, items]) if (r.error) throw new Error(r.error.message);
   const language: NoteLanguage = document.data.language === "english" ? "en" : "fr";
+  // R23: the calculations a note of its package's trade usually states; none without a package.
+  const hints = dictionaryOf([
+    document.data.register_entry?.work_package?.trade ?? null,
+  ]).inventoryHints;
   const done = new Set((items.data ?? []).map((i) => i.fragment_id));
   const todo = (fragments.data ?? []).filter(
     (f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id),
@@ -150,6 +157,7 @@ export async function proposeNoteInventory(
         buildInventoryPrompt(
           fragment,
           candidates.map(({ anchor: _, ...c }) => c),
+          hints,
         ),
         {
           id: fragment.id,

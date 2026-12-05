@@ -131,7 +131,11 @@ export async function recordTagReading(
 }
 
 /** Where each tag of the pattern is listed: rows of schedules and bills in force, note items. */
-async function listings(db: Client, projectId: string, pattern: TagPattern): Promise<Listing[]> {
+export async function listings(
+  db: Client,
+  projectId: string,
+  pattern: TagPattern,
+): Promise<Listing[]> {
   const regex = tagRegex(pattern);
   const tagsOf = (text: string) => [...new Set(findTags(text, pattern, regex).map((m) => m.tag))];
   const inForce = await db.rpc("baseline_in_force", { p_project_id: projectId });
@@ -167,7 +171,7 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
     all((from, to) =>
       db
         .from("note_item")
-        .select("item_id, seq, status, quantity, passage, inputs, fragment_id, document_id")
+        .select("id, item_id, seq, status, quantity, passage, inputs, fragment_id, document_id")
         .eq("project_id", projectId)
         .order("seq")
         .range(from, to),
@@ -204,6 +208,7 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
       out.push({
         tag,
         source: "note",
+        noteItemId: i.id,
         documentId: i.document_id,
         label: n?.label ?? "",
         page: null,
