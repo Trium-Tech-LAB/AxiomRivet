@@ -111,6 +111,9 @@ check "engine and Lean tests in bubblewrap in the container: network refused, wr
 # 7b. The drawing around a remark is read by the image's own Tesseract (French and English data).
 check "local OCR in the container: a drawing zone rendered and read with the French and English data" \
 	axr pnpm -s exec vitest run --configLoader runner --project main tests/unit/ocr-local.test.ts
+check "production build: the zone renderer sits beside every server module that starts it" \
+	in_app app sh -c 'set -- $(grep -rlF "./render-worker.mjs" dist/server); [ $# -gt 0 ] &&
+		for f; do test -f "$(dirname "$f")/render-worker.mjs" || exit 1; done'
 
 # 8. Every part answers, at its pinned version (the status page's checks).
 check "status: every part healthy at its pinned version" axr pnpm -s status
