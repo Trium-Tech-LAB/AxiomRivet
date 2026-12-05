@@ -108,6 +108,10 @@ function do1Expected(): Record<string, string[]> {
     "piece_revision",
     "precedence_order",
     "precedence_rank",
+    // R18: precedence between reference texts and the contract, read by full internal accounts only.
+    "precedence_decision",
+    "precedence_group",
+    "precedence_member",
     // R14: the questions with its party and their answers and closings; this fixture asks none
     // (questions.test.ts).
     "question",
