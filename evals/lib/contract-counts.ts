@@ -1,7 +1,7 @@
 // `pnpm measure <project id> --contract-counts` (R34, step 54 of docs/PLAN-v3.md, first half):
 // what a real project's contract baseline and review comments hold, as counts only. No model call,
 // never a file name, a comment, a passage or a code. The interface items of step 54 are counted
-// once they exist (R40, R48).
+// from R48, by their versions (R38).
 import type { Db } from "../../tests/db/helpers.ts";
 import { MeasureInputError } from "./owner-session.ts";
 import { all } from "./run.ts";
@@ -16,7 +16,18 @@ export interface ContractCounts {
   cited: number;
   /** Of the cited ones, those that cite no fragment of a CCTP. */
   citedOutsideCctp: number;
+  /** Interface items: all, first proposed by the model, and where each stands now. */
+  interfaces: {
+    items: number;
+    proposedByModel: number;
+    validated: number;
+    rejected: number;
+    undecided: number;
+  };
 }
+
+/** One version of an interface item, as recorded (R38). */
+export type InterfaceVersion = { item_id: string; seq: number; origin: string; review: string };
 
 export interface ContractFacts {
   inForce: { piece_kind: string }[];
@@ -25,6 +36,27 @@ export interface ContractFacts {
   comments: number;
   assessments: { id: string }[];
   citations: { assessment_id: string; fragment_id: string }[];
+  interfaceVersions: InterfaceVersion[];
+}
+
+/** Per item, its first version says who proposed it, its latest where it stands. */
+export function countInterfaces(versions: InterfaceVersion[]): ContractCounts["interfaces"] {
+  const first = new Map<string, InterfaceVersion>();
+  const latest = new Map<string, InterfaceVersion>();
+  for (const v of versions) {
+    const f = first.get(v.item_id);
+    if (!f || v.seq < f.seq) first.set(v.item_id, v);
+    const l = latest.get(v.item_id);
+    if (!l || v.seq > l.seq) latest.set(v.item_id, v);
+  }
+  const now = [...latest.values()];
+  return {
+    items: latest.size,
+    proposedByModel: [...first.values()].filter((v) => v.origin === "llm").length,
+    validated: now.filter((v) => v.review === "validated").length,
+    rejected: now.filter((v) => v.review === "rejected").length,
+    undecided: now.filter((v) => v.review === "proposed").length,
+  };
 }
 
 export function countContract(facts: ContractFacts): ContractCounts {
@@ -48,6 +80,7 @@ export function countContract(facts: ContractFacts): ContractCounts {
     assessed: current.size,
     cited: cites.size,
     citedOutsideCctp,
+    interfaces: countInterfaces(facts.interfaceVersions),
   };
 }
 
@@ -57,7 +90,7 @@ export function formatContract(counts: ContractCounts): string[] {
   return [
     `baseline_in_force: pieces ${total}${kinds.map(([kind, n]) => `, ${kind} ${n}`).join("")}`,
     `comments: ${counts.comments}, assessed ${counts.assessed}, cited ${counts.cited}, cited_outside_cctp ${counts.citedOutsideCctp}`,
-    "interface_items: not built before R40",
+    `interface_items: ${counts.interfaces.items}, proposed_by_model ${counts.interfaces.proposedByModel}, validated ${counts.interfaces.validated}, rejected ${counts.interfaces.rejected}, undecided ${counts.interfaces.undecided}`,
   ];
 }
 
@@ -106,6 +139,14 @@ export async function contractCounts(db: Db, projectId: string): Promise<Contrac
       .order("ordinal")
       .range(from, to),
   );
+  const interfaceVersions = await all<InterfaceVersion>((from, to) =>
+    db
+      .from("interface_item_version")
+      .select("item_id, seq, origin, review")
+      .eq("project_id", projectId)
+      .order("seq")
+      .range(from, to),
+  );
   return countContract({
     inForce: inForce.data,
     documents,
@@ -113,5 +154,6 @@ export async function contractCounts(db: Db, projectId: string): Promise<Contrac
     comments: comments.count ?? 0,
     assessments,
     citations,
+    interfaceVersions,
   });
 }
