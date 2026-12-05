@@ -836,3 +836,19 @@ feedback button (no model writes them).
 - Who holds each package (our own or another contractor's): not modelled; the coordinator is
   whoever reads the whole project.
 - That a coordinator finds the screens enough on a real project of many packages: no user test.
+
+## R45 — Index of the as-built file (plan v3 step 64)
+
+### What this shows, on fabricated documents
+
+- The index lists exactly the latest validated revision of each entry (an index returned to be
+  resubmitted, then a later one accepted, gives the later one), with the code that validated it,
+  and lists the others apart with their status; the archive holds the stored files whose SHA-256
+  equal the recorded ones, and leaves out a file whose digest does not match
+  (`tests/db/as-built.test.ts`).
+
+### What this does not show
+
+- That the index matches what a client expects of an as-built file on a real job: no user test.
+- Archives of a real job's size: built in memory, refused past 200 MiB.
+
