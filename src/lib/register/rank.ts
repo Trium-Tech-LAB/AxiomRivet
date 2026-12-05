@@ -1,6 +1,6 @@
 // The register as read from `register_entry_state`, its counts and its ranking (decision D7,
-// criteria 1, 4 and 5; criteria 2 and 3 come with R39). A deterministic sort, never a score: each
-// row says which criterion placed it and with what value. The model never ranks.
+// criteria 1 to 5; 2 and 3 since R39). A deterministic sort, never a score: each row says which
+// criterion placed it and with what value. The model never ranks.
 
 export const STEPS = [
   "drafting",
@@ -28,6 +28,53 @@ export const STATUS_REASONS = [
 ] as const;
 export type StatusReason = (typeof STATUS_REASONS)[number];
 
+export const NEEDS = ["site", "work_package", "schedule"] as const;
+export type Need = (typeof NEEDS)[number];
+export const DURATIONS = ["client_review", "resubmission_margin"] as const;
+export type Duration = (typeof DURATIONS)[number];
+
+/** Criterion 2: what waits on the entry, from `register_waiting`. */
+export type Waiting = {
+  /** Every prerequisite row in force naming the entry. */
+  recorded: number;
+  /** Waiting documents not validated. */
+  openEntries: number;
+  /** Waiting interface items validated and not done. */
+  openItems: number;
+  /** Waiting ends the reader does not read, counted in the figures above. */
+  hidden: number;
+};
+export const NO_WAITING: Waiting = { recorded: 0, openEntries: 0, openItems: 0, hidden: 0 };
+
+/**
+ * Criterion 3: the latest date to send the document, its needed-by date minus the client's review
+ * delay and the resubmission margin. A delay not entered counts as zero and is named, so that the
+ * row never claims a margin nobody set.
+ */
+export type LatestSubmission = {
+  on: string;
+  neededOn: string;
+  reviewDays: number;
+  marginDays: number;
+  missing: Duration[];
+};
+
+export type Durations = Partial<Record<Duration, number | null>>;
+
+export function latestSubmission(
+  neededOn: string | null,
+  durations: Durations,
+): LatestSubmission | null {
+  if (!neededOn) return null;
+  const missing = DURATIONS.filter((d) => durations[d] == null);
+  const reviewDays = durations.client_review ?? 0;
+  const marginDays = durations.resubmission_margin ?? 0;
+  const on = new Date(Date.parse(`${neededOn}T00:00:00Z`) - (reviewDays + marginDays) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return { on, neededOn, reviewDays, marginDays, missing };
+}
+
 export type RegisterRow = {
   entryId: string;
   code: string;
@@ -50,6 +97,10 @@ export type RegisterRow = {
   pinnedPosition: number | null;
   pinReason: string | null;
   openRework: number;
+  neededOn: string | null;
+  neededNeed: Need | null;
+  waiting: Waiting;
+  latestSubmit: LatestSubmission | null;
   /** The client's return of the current index, when it came back. */
   returnDocumentId?: string | null;
 };
@@ -65,8 +116,13 @@ export const parisToday = (now = new Date()) =>
 export const isLate = (row: RegisterRow, today: string) =>
   row.plannedOn !== null && row.plannedOn < today && statusOf(row) !== "validated";
 
+/** Documents and interface items still waiting on the entry: criterion 2. */
+export const waitingOn = (row: RegisterRow) => row.waiting.openEntries + row.waiting.openItems;
+
 export type Placed =
   | { criterion: 1; value: number }
+  | { criterion: 2; value: number }
+  | ({ criterion: 3; value: string } & LatestSubmission)
   | { criterion: 4; value: number }
   | { criterion: 5; value: string };
 
@@ -79,6 +135,16 @@ function compare(a: RegisterRow, b: RegisterRow) {
   const pa = a.pinnedPosition ?? Number.POSITIVE_INFINITY;
   const pb = b.pinnedPosition ?? Number.POSITIVE_INFINITY;
   if (pa !== pb) return pa - pb;
+  const wa = waitingOn(a);
+  const wb = waitingOn(b);
+  if (wa !== wb) return wb - wa;
+  const la = a.latestSubmit?.on ?? null;
+  const lb = b.latestSubmit?.on ?? null;
+  if (la !== lb) {
+    if (la === null) return 1;
+    if (lb === null) return -1;
+    return la < lb ? -1 : 1;
+  }
   if (a.openRework !== b.openRework) return b.openRework - a.openRework;
   if (a.plannedOn !== b.plannedOn) {
     if (a.plannedOn === null) return 1;
@@ -99,9 +165,13 @@ export function rank(rows: RegisterRow[]): Ranked[] {
       placedBy:
         row.pinnedPosition !== null
           ? { criterion: 1, value: row.pinnedPosition }
-          : row.openRework > 0
-            ? { criterion: 4, value: row.openRework }
-            : { criterion: 5, value: row.plannedOn ?? row.code },
+          : waitingOn(row) > 0
+            ? { criterion: 2, value: waitingOn(row) }
+            : row.latestSubmit
+              ? { criterion: 3, value: row.latestSubmit.on, ...row.latestSubmit }
+              : row.openRework > 0
+                ? { criterion: 4, value: row.openRework }
+                : { criterion: 5, value: row.plannedOn ?? row.code },
     }));
 }
 

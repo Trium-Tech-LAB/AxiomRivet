@@ -451,6 +451,18 @@ describe("the catalog (design test 2)", () => {
         "set_interface_due",
         "set_interface_status",
       ],
+      // R39: an internal account with the change manager role, the entries it reads, both ends of
+      // a prerequisite read (one refusal for all); the delays by a full account; the waiting
+      // counts for internal accounts over every prerequisite; the list import keeps the entry
+      // insert rules.
+      ranking: [
+        "add_prerequisite",
+        "import_register_list",
+        "register_waiting",
+        "set_needed_by",
+        "set_project_duration",
+        "withdraw_prerequisite",
+      ],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

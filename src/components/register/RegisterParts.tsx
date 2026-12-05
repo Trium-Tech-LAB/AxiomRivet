@@ -18,7 +18,7 @@ import { decideRemarkLink, returnIndex, sendRework } from "@/lib/office/office";
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
 import { CAUSES } from "@/lib/refusals/list";
 import { refuseRemark } from "@/lib/refusals/refusals";
-import { nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
+import { NEEDS, nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
 import {
   assignEntry,
   createEntry,
@@ -44,7 +44,7 @@ const KINDS = ["drawing", "calculation_note", "datasheet", "method_statement", "
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** Runs an action, shows its refusal, and reloads the register when it went through. */
-function useAction() {
+export function useAction() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -66,7 +66,7 @@ function useAction() {
   return { run, error, pending };
 }
 
-function Refusal({ error }: { error: string | null }) {
+export function Refusal({ error }: { error: string | null }) {
   const t = useT();
   if (!error) return null;
   const key = `register.errors.${error}` as MessageKey;
@@ -257,6 +257,11 @@ export function ListImport({ projectId }: { projectId: string }) {
     sourceRows: number;
     created: number;
     skipped: { row: number; reason: string }[];
+    prerequisites: {
+      references: number;
+      linked: number;
+      skipped: { row: number; code: string; reason: string }[];
+    };
   } | null>(null);
   const columns = sheets?.find((s) => s.name === mapping.sheet)?.columns ?? [];
   const form = () => {
@@ -300,6 +305,9 @@ export function ListImport({ projectId }: { projectId: string }) {
             plannedOn: mapping.plannedOn || null,
             kind: mapping.kind,
             kindColumn: mapping.kindColumn || null,
+            neededOn: mapping.neededOn || null,
+            need: mapping.neededOn ? mapping.need || "site" : null,
+            prerequisites: mapping.prerequisites || null,
           }),
         );
         const outcome = await importList({ data });
@@ -358,6 +366,25 @@ export function ListImport({ projectId }: { projectId: string }) {
           {select("workPackage", "register.list.workPackage", false)}
           {select("plannedOn", "register.list.plannedOn", false)}
           {select("kindColumn", "register.list.kindColumn", false)}
+          {select("neededOn", "register.list.neededOn", false)}
+          {mapping.neededOn && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-need`}>{t("register.list.need")}</Label>
+              <select
+                id={`${id}-need`}
+                className={selectClass}
+                value={mapping.need ?? "site"}
+                onChange={(e) => setMapping({ ...mapping, need: e.target.value })}
+              >
+                {NEEDS.map((n) => (
+                  <option key={n} value={n}>
+                    {t(`register.steering.needs.${n}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {select("prerequisites", "register.list.prerequisites", false)}
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-kind`}>{t("register.columns.kind")}</Label>
             <select
@@ -407,6 +434,27 @@ export function ListImport({ projectId }: { projectId: string }) {
               </li>
             ))}
           </ul>
+          {result.prerequisites.references > 0 && (
+            <>
+              <p data-testid="list-prerequisites">
+                {t("register.list.prerequisitesResult", {
+                  linked: result.prerequisites.linked,
+                  references: result.prerequisites.references,
+                })}
+              </p>
+              <ul>
+                {result.prerequisites.skipped.map((s) => (
+                  <li key={`${s.row}-${s.code}`}>
+                    {t("register.list.prerequisiteSkipped", {
+                      row: s.row,
+                      code: s.code,
+                      reason: t(`register.list.prerequisiteReasons.${s.reason}` as MessageKey),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
     </form>

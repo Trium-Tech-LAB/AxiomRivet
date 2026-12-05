@@ -4,7 +4,9 @@ import { findBannedWords } from "@/i18n/banned-words";
 import {
   counts,
   isLate,
+  latestSubmission,
   list,
+  NO_WAITING,
   nextIndexName,
   parisToday,
   type RegisterRow,
@@ -33,7 +35,61 @@ const row = (code: string, extra: Partial<RegisterRow> = {}): RegisterRow => ({
   pinnedPosition: null,
   pinReason: null,
   openRework: 0,
+  neededOn: null,
+  neededNeed: null,
+  waiting: NO_WAITING,
+  latestSubmit: null,
   ...extra,
+});
+
+describe("ranking criteria 2 and 3 (R39)", () => {
+  const waiting = (openEntries: number, openItems = 0) => ({
+    recorded: openEntries + openItems + 1,
+    openEntries,
+    openItems,
+    hidden: 0,
+  });
+  const durations = { client_review: 14, resubmission_margin: 7 };
+
+  it("subtracts the review delay and the margin from the needed-by date, naming what is missing", () => {
+    expect(latestSubmission("2025-03-22", durations)).toEqual({
+      on: "2025-03-01",
+      neededOn: "2025-03-22",
+      reviewDays: 14,
+      marginDays: 7,
+      missing: [],
+    });
+    expect(latestSubmission("2025-03-22", { client_review: 14 })).toMatchObject({
+      on: "2025-03-08",
+      missing: ["resubmission_margin"],
+    });
+    expect(latestSubmission(null, durations)).toBeNull();
+  });
+
+  it("puts what blocks others first, then the latest date to send, before rework", () => {
+    const rows = [
+      row("R-rework", { openRework: 5 }),
+      row("S-later", { latestSubmit: latestSubmission("2025-06-30", durations) }),
+      row("S-past", { latestSubmit: latestSubmission("2024-01-10", durations) }),
+      row("W-1", {
+        waiting: waiting(0, 1),
+        latestSubmit: latestSubmission("2024-01-01", durations),
+      }),
+      row("W-3", { waiting: waiting(2, 1) }),
+      row("P", { pinnedPosition: 1, waiting: waiting(9) }),
+      // Only closed waiters: no criterion 2.
+      row("W-closed", { waiting: { recorded: 4, openEntries: 0, openItems: 0, hidden: 0 } }),
+    ];
+    expect(rank(rows).map((r) => [r.code, r.placedBy.criterion, r.placedBy.value])).toEqual([
+      ["P", 1, 1],
+      ["W-3", 2, 3],
+      ["W-1", 2, 1],
+      ["S-past", 3, "2023-12-20"],
+      ["S-later", 3, "2025-06-09"],
+      ["R-rework", 4, 5],
+      ["W-closed", 5, "W-closed"],
+    ]);
+  });
 });
 
 describe("ranking of the documents to do (D7, criteria 1, 4 and 5)", () => {

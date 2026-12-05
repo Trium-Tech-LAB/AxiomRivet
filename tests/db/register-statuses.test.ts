@@ -59,6 +59,7 @@ describe("register of two work packages from an imported list, three chains and 
       sourceRows: REGISTER_LIST.rows.length,
       created: 5,
       skipped: REGISTER_LIST.skipped,
+      prerequisites: { references: 0, linked: 0, skipped: [] },
     });
     // A second import of the same list creates nothing: every row is a known code or skipped.
     const again = await importRegisterList(t.owner.db, t.projectId, await buildList(), {
@@ -230,6 +231,7 @@ describe("a list whose rows carry their kind (R34)", () => {
       sourceRows: REGISTER_LIST.rows.length,
       created: 5,
       skipped: REGISTER_LIST.skipped,
+      prerequisites: { references: 0, linked: 0, skipped: [] },
     });
     const entries = await must(
       t.owner.db.from("register_entry").select("code, kind").eq("project_id", t.projectId),
@@ -252,6 +254,7 @@ describe("a list whose rows carry their kind (R34)", () => {
         { row: 2, reason: "unknownKind" },
         { row: 3, reason: "unknownKind" },
       ],
+      prerequisites: { references: 0, linked: 0, skipped: [] },
     });
   });
 });
