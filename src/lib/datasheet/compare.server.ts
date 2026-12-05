@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import type { ModelClient } from "../llm";
 import { compareDatasheet, type RegisterRequirement, selectRequirements } from "./compare";
+import { type FireSafetyReason, fireSafetyReason } from "./fire-safety";
 import { DATASHEET_PROMPT_VERSION } from "./prompt";
 
 type Db = SupabaseClient<Database>;
@@ -158,16 +159,84 @@ export async function runComparison(db: Db, model: ModelClient, documentId: stri
 }
 
 /** Whether a work package is of smoke control, a fire safety trade (R28). */
-export async function smokePackages(db: Db, projectId: string): Promise<Set<string>> {
+async function smokePackages(db: Db, projectId: string): Promise<Set<string>> {
   const packages = must(
     await db.from("work_package").select("id, trade").eq("project_id", projectId),
   );
   return new Set(packages.filter((p) => p.trade === "smoke_control").map((p) => p.id));
 }
 
+export type FireSafety = {
+  reason: FireSafetyReason | null;
+  /** The latest person's marking of this datasheet document, if any. */
+  marking: { equipment: boolean | null; author_id: string; created_at: string } | null;
+};
+
+/**
+ * R28: whether each datasheet document follows the fire safety exception, and why. A document
+ * this cannot read is left out of the map: callers read a missing one as fire safety (fail closed).
+ */
+export async function fireSafetyOf(
+  db: Db,
+  projectId: string,
+  documentIds: string[],
+): Promise<Map<string, FireSafety>> {
+  if (documentIds.length === 0) return new Map();
+  const [smoke, documents, fragments, markings] = await Promise.all([
+    smokePackages(db, projectId),
+    db.from("document").select("id, file_name, register_entry_id").in("id", documentIds),
+    readAll((from, to) =>
+      db
+        .from("fragment")
+        .select("document_id, text")
+        .in("document_id", documentIds)
+        .order("document_id")
+        .order("ordinal")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      db
+        .from("datasheet_fire_safety")
+        .select("document_id, equipment, author_id, created_at")
+        .in("document_id", documentIds)
+        .order("seq", { ascending: false })
+        .range(from, to),
+    ),
+  ]);
+  const entryIds = [...new Set(must(documents).flatMap((d) => d.register_entry_id ?? []))];
+  const entries = must(
+    await db.from("register_entry").select("id, title, work_package_id").in("id", entryIds),
+  );
+  const entryOf = new Map(entries.map((e) => [e.id, e]));
+  const markingOf = new Map<string, FireSafety["marking"]>();
+  for (const m of markings) if (!markingOf.has(m.document_id)) markingOf.set(m.document_id, m);
+  const textOf = new Map<string, string[]>();
+  for (const f of fragments)
+    textOf.set(f.document_id, [...(textOf.get(f.document_id) ?? []), f.text]);
+  return new Map(
+    must(documents).map((d) => {
+      const entry = d.register_entry_id ? entryOf.get(d.register_entry_id) : undefined;
+      const marking = markingOf.get(d.id) ?? null;
+      const reason = fireSafetyReason({
+        workPackageId: entry?.work_package_id ?? null,
+        smokePackages: smoke,
+        marked: marking?.equipment ?? null,
+        text: [entry?.title ?? "", d.file_name, ...(textOf.get(d.id) ?? [])].join("\n"),
+      });
+      return [d.id, { reason, marking }];
+    }),
+  );
+}
+
+/** Whether a document follows the fire safety exception; one this could not read does (fail closed). */
+export const isFireSafety = (map: Map<string, FireSafety>, documentId: string) => {
+  const read = map.get(documentId);
+  return read ? read.reason !== null : true;
+};
+
 /**
  * A person turns a quantified pair into a check of the requirement on a deliverable (steps 20
- * and 23 of v2): the threshold rule, or its smoke control version in a smoke control package,
+ * and 23 of v2): the threshold rule, or its smoke control version for a fire safety datasheet,
  * with the stated value as a proposed input citing its passage, for a person to validate.
  */
 export async function pairToCheck(
@@ -187,18 +256,15 @@ export async function pairToCheck(
   const comparison = must(
     await db
       .from("datasheet_comparison")
-      .select("project_id, work_package_id")
+      .select("project_id, document_id")
       .eq("id", row.comparison_id)
       .single(),
   );
-  const smoke = await smokePackages(db, comparison.project_id);
+  const fireSafety = await fireSafetyOf(db, comparison.project_id, [comparison.document_id]);
   const created = await db.rpc("create_check", {
     p_deliverable_id: deliverableId,
     p_requirement_id: row.requirement_id,
-    p_rule:
-      comparison.work_package_id && smoke.has(comparison.work_package_id)
-        ? "smoke_threshold"
-        : "threshold",
+    p_rule: isFireSafety(fireSafety, comparison.document_id) ? "smoke_threshold" : "threshold",
     p_object_label: objectLabel,
   });
   if (created.error) return { error: created.error };

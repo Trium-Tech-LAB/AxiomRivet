@@ -13,6 +13,7 @@ import { useLocale, useT } from "@/i18n";
 import {
   getDatasheets,
   makeCheckFromPair,
+  markFireSafety,
   runDatasheetComparison,
   WRITERS,
 } from "@/lib/datasheet/datasheet";
@@ -21,7 +22,7 @@ import {
 // The model proposes the rows, the server checks their citations and computes the flags; a
 // person decides each one. Not validated: labelled as an indicative result, with feedback.
 
-const ERRORS = ["forbidden", "notValidated", "noProvider", "callCap"] as const;
+const ERRORS = ["forbidden", "notValidated", "noProvider", "callCap", "smokeRuleConflict"] as const;
 
 export const Route = createFileRoute("/_app/projects/$projectId_/datasheets")({
   validateSearch: z.object({ document: z.uuid().optional() }),
@@ -62,7 +63,7 @@ function Datasheets() {
     <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("datasheets.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("datasheets.intro")}</p>
-      {fireSafety && <FireSafetyStatement />}
+      {fireSafety?.reason && <FireSafetyStatement />}
       {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("datasheets.empty")}</p>
       ) : (
@@ -102,6 +103,14 @@ function Datasheets() {
             </Button>
           )}
         </div>
+      )}
+      {document && fireSafety && (
+        <FireSafetyMarking
+          documentId={document.id}
+          fireSafety={fireSafety}
+          canWrite={canWrite}
+          onError={setError}
+        />
       )}
       {error && (
         <Alert variant="destructive">
@@ -294,5 +303,72 @@ function RowCard({
       )}
       <FeedbackButton kind="datasheet_row" subjectId={row.id} />
     </li>
+  );
+}
+
+/**
+ * R28: why this datasheet follows the fire safety exception, or not, and a person's marking. A
+ * smoke control package decides alone; otherwise a person's marking, else a damper term read in
+ * the datasheet.
+ */
+function FireSafetyMarking({
+  documentId,
+  fireSafety,
+  canWrite,
+  onError,
+}: {
+  documentId: string;
+  fireSafety: NonNullable<Data["fireSafety"]>;
+  canWrite: boolean;
+  onError: (error: string | null) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const mark = useServerFn(markFireSafety);
+  const [pending, setPending] = useState(false);
+  const value =
+    fireSafety.marking?.equipment === true
+      ? "yes"
+      : fireSafety.marking?.equipment === false
+        ? "no"
+        : "auto";
+  const reason = fireSafety.reason ?? "none";
+  return (
+    <div className="flex flex-wrap items-end gap-3 text-sm" data-testid="fire-safety-marking">
+      <p className="basis-full" data-testid="fire-safety-reason">
+        {t(`datasheets.fireSafety.reasons.${reason}`)}
+      </p>
+      {canWrite && reason !== "package" && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-marking`}>{t("datasheets.fireSafety.marking")}</Label>
+          <select
+            id={`${id}-marking`}
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+            value={value}
+            disabled={!hydrated || pending}
+            onChange={async (event) => {
+              const next = event.target.value;
+              setPending(true);
+              onError(null);
+              try {
+                const result = await mark({
+                  data: { documentId, equipment: next === "auto" ? null : next === "yes" },
+                });
+                if (!result.ok) onError(result.error);
+                await router.invalidate();
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            <option value="auto">{t("datasheets.fireSafety.choices.auto")}</option>
+            <option value="yes">{t("datasheets.fireSafety.choices.yes")}</option>
+            <option value="no">{t("datasheets.fireSafety.choices.no")}</option>
+          </select>
+        </div>
+      )}
+    </div>
   );
 }

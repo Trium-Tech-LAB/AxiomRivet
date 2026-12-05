@@ -402,6 +402,8 @@ describe("the catalog (design test 2)", () => {
       smoke: ["record_smoke_zone"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
+      // R28: one of ours with a role that compares datasheets, within the entry's scope.
+      fireSafety: ["set_fire_safety_equipment"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

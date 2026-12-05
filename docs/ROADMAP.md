@@ -1067,6 +1067,15 @@ planted gaps, the bench of R22 finds every planted gap with two valid citations,
 without them, and shows its results `not_validated`; a smoke damper pair follows the fire safety
 exception (test).
 
+Fire and smoke dampers outside the smoke control package (maintainer, 2026-12-05): a damper
+datasheet of any work package, an HVAC package included, follows the same fire safety exception.
+The tool reads it from a damper term in the datasheet (French or English, plural or not); a person
+of ours with a role that compares datasheets may mark it as fire safety equipment or not, or give
+it back to that reading (insert-only, audited); a datasheet of the smoke control package follows
+the exception whatever is marked. **Done when**: a damper datasheet of an HVAC package shows only
+possible gaps on the screen and in the sampled audit, and the value within its bound appears only
+once a person marks it otherwise (database test and E2E in both languages).
+
 **R29 — Heat losses and loads, water flows and pipe velocities (71).** Kept in this package
 (maintainer, 2026-12-04):
 - per room, the heat losses and the gains a note states against the installed heating or
