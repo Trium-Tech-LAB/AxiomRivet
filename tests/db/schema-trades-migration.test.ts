@@ -156,6 +156,10 @@ describe("R6 migration on v2 data", () => {
       `cctp-b.pdf|cctp|contract|1|${today}|t`,
       "sheet.xlsx||review|0||",
     ]);
-    expect(sql("select count(*) from public.fragment where phase <> 'contract'")).toBe("0");
+    // Specification fragments only: R15 indexes the sheet's remarks under the phase review.
+    expect(
+      sql(`select count(*) from public.fragment f join public.document d on d.id = f.document_id
+        where d.type = 'specification' and f.phase <> 'contract'`),
+    ).toBe("0");
   });
 });

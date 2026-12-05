@@ -141,7 +141,8 @@ function do1Expected(): Record<string, string[]> {
     work_package: [wp.A],
     document: sorted([docs.cctpA, docs.drawingA, t.returns.a2]),
     document_work_package: sorted([docs.cctpA, docs.drawingA]),
-    fragment: [docs.cctpA],
+    // R15: the remarks of its entry's return, as fragments of phase `review`.
+    fragment: sorted([docs.cctpA, ...t.a2Comments.map(() => t.returns.a2)]),
     register_entry: sorted([entries.entryA, entries.entryA2]),
     register_index_event: [entries.entryA],
     register_entry_state: sorted([entries.entryA, entries.entryA2]),
@@ -425,8 +426,9 @@ describe("search (R9)", () => {
   it("returns only what each account reads, with every filter", async () => {
     const { docs, wp } = t;
     // A drawing has no text to search.
-    const all = sorted(Object.values(docs).filter((d) => d !== docs.drawingA));
-    const limited = sorted([docs.cctpA, docs.ccapA, docs.dpgfA, docs.cctpCommon]);
+    // R15: our own return's remark holds the term, as a fragment of phase `review`.
+    const all = sorted([...Object.values(docs).filter((d) => d !== docs.drawingA), t.returns.own]);
+    const limited = sorted([docs.cctpA, docs.ccapA, docs.dpgfA, docs.cctpCommon, t.returns.own]);
     const external = [docs.cctpA];
     expect(await search(t.owner.db)).toEqual(all);
     expect(await search(t.checker.db)).toEqual(all);

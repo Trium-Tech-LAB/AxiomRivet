@@ -1,0 +1,225 @@
+// R15 (step 44 of docs/PLAN-v3.md): execution documents of the register and site meeting minutes,
+// read into fragments and stored under their phase. A calculation note goes through R19's reader;
+// a drawing is read only around its annotations (CLAUDE.md); any other document as a
+// specification is. A PDF without a text layer (a scan) is refused, as for the specification.
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { readCalculationNote } from "../calc-note/read";
+import { parseAnnotatedPdf } from "../comments/pdf";
+import type { Reconciliation } from "../comments/types";
+import type { Database } from "../database.types";
+import { sha256, type UploadErrorCode } from "../specification/import.server";
+import { detectLanguage } from "../specification/language";
+import {
+  type FragmentDraft,
+  ImportError,
+  readPdfLines,
+  splitSpecification,
+} from "../specification/split";
+import { cleanText } from "../text";
+
+type Client = SupabaseClient<Database>;
+type RegisterKind = Database["public"]["Enums"]["register_kind"];
+
+export const executionSchema = z.object({
+  entryId: z.uuid(),
+  index: z.string().trim().min(1).max(50),
+});
+
+export const minutesSchema = z.object({
+  meetingNumber: z.string().trim().min(1).max(50),
+  // Null when the person did not confirm a meeting date: the minutes then count for no date.
+  meetingOn: z.iso.date().nullish(),
+  workPackageIds: z.array(z.uuid()).max(50).default([]),
+});
+
+export type PhaseImportResult =
+  | {
+      ok: true;
+      documentId: string;
+      duplicate: boolean;
+      fragmentCount: number;
+      // What the reader counted in the source and could not read, when it counts them.
+      sourceEntries: number | null;
+      notRead: number;
+    }
+  | { ok: false; error: UploadErrorCode | "unknownEntry" };
+
+type Reading = {
+  fragments: FragmentDraft[];
+  sourceEntries: number | null;
+  notRead: unknown[];
+};
+
+/** A drawing: the text of each annotation and the text layer around it, nothing else. */
+export async function readDrawing(bytes: Uint8Array): Promise<Reading> {
+  const annotations: Reconciliation = await parseAnnotatedPdf(bytes);
+  // A scanned drawing has no text layer to read around its annotations.
+  await readPdfLines(bytes);
+  const fragments = annotations.comments.map((c, ordinal) => ({
+    ordinal,
+    sectionPath: [],
+    article: null,
+    page: c.anchor.kind === "pdf" ? c.anchor.page : null,
+    text: [c.originalText, c.anchor.kind === "pdf" ? c.anchor.quote : null]
+      .filter(Boolean)
+      .join("\n")
+      .normalize("NFC"),
+  }));
+  return { fragments, sourceEntries: annotations.sourceEntries, notRead: annotations.skipped };
+}
+
+async function readExecution(bytes: Uint8Array, kind: RegisterKind): Promise<Reading> {
+  if (kind === "drawing") return readDrawing(bytes);
+  if (kind === "calculation_note") {
+    const note = await readCalculationNote(bytes);
+    return { fragments: note.fragments, sourceEntries: null, notRead: note.unreadable };
+  }
+  return { fragments: await splitSpecification(bytes), sourceEntries: null, notRead: [] };
+}
+
+const fragmentRows = (fragments: FragmentDraft[]) =>
+  fragments.map((f) => ({
+    ordinal: f.ordinal,
+    section_path: f.sectionPath,
+    article: f.article,
+    page: f.page,
+    text: f.text,
+    sheet: f.sheet ?? null,
+    row_number: f.rowNumber ?? null,
+    cell: f.cell ?? null,
+  }));
+
+/** Reads, stores the bytes and calls `insert`; an earlier import of the same bytes is returned. */
+async function importFile(
+  supabase: Client,
+  projectId: string,
+  file: { name: string; type: string; bytes: Uint8Array },
+  read: () => Promise<Reading>,
+  insert: (row: {
+    fileName: string;
+    digest: string;
+    path: string;
+    reading: Reading;
+  }) => PromiseLike<{ data: string | null; error: { code: string; message: string } | null }>,
+): Promise<PhaseImportResult> {
+  const digest = sha256(file.bytes);
+  const existing = await supabase
+    .from("document")
+    .select("id, source_entry_count, skipped_entries, fragment(count)")
+    .eq("project_id", projectId)
+    .eq("sha256", digest)
+    .maybeSingle();
+  if (existing.error) throw new Error(existing.error.message);
+  if (existing.data)
+    return {
+      ok: true,
+      documentId: existing.data.id,
+      duplicate: true,
+      fragmentCount: existing.data.fragment[0]?.count ?? 0,
+      sourceEntries: existing.data.source_entry_count,
+      notRead: (existing.data.skipped_entries as unknown[]).length,
+    };
+  let reading: Reading;
+  try {
+    reading = await read();
+  } catch (error) {
+    if (error instanceof ImportError) return { ok: false, error: error.code };
+    throw error;
+  }
+  const path = `${projectId}/${digest}`;
+  const stored = await supabase.storage
+    .from("documents")
+    .upload(path, file.bytes, { contentType: file.type || "application/octet-stream" });
+  if (stored.error && !/exists/i.test(stored.error.message)) throw new Error(stored.error.message);
+  const imported = await insert({
+    fileName: cleanText(file.name).slice(0, 255),
+    digest,
+    path,
+    reading,
+  });
+  // Linking the entry's work package needs the administrator or change manager role.
+  if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
+  if (imported.error) throw new Error(imported.error.message);
+  return {
+    ok: true,
+    documentId: imported.data as string,
+    duplicate: false,
+    fragmentCount: reading.fragments.length,
+    sourceEntries: reading.sourceEntries,
+    notRead: reading.notRead.length,
+  };
+}
+
+/** An execution document of a register entry, at one of the indices recorded for it. */
+export async function importExecutionFile(
+  supabase: Client,
+  projectId: string,
+  file: { name: string; type: string; bytes: Uint8Array },
+  options: z.input<typeof executionSchema>,
+): Promise<PhaseImportResult> {
+  const { entryId, index } = executionSchema.parse(options);
+  const entry = await supabase
+    .from("register_entry")
+    .select("kind, register_index_event(index_label)")
+    .eq("id", entryId)
+    .eq("project_id", projectId)
+    .eq("register_index_event.index_label", index)
+    .maybeSingle();
+  if (entry.error) throw new Error(entry.error.message);
+  if (!entry.data || entry.data.register_index_event.length === 0)
+    return { ok: false, error: "unknownEntry" };
+  const kind = entry.data.kind;
+  return importFile(
+    supabase,
+    projectId,
+    file,
+    () => readExecution(file.bytes, kind),
+    ({ fileName, digest, path, reading }) =>
+      supabase.rpc("import_execution_document", {
+        p_project_id: projectId,
+        p_file_name: fileName,
+        p_sha256: digest,
+        p_storage_path: path,
+        p_fragments: fragmentRows(reading.fragments),
+        p_entry_id: entryId,
+        p_index: index,
+        p_source_entry_count: reading.sourceEntries ?? undefined,
+        p_skipped_entries: reading.notRead as never,
+        p_language: detectLanguage(reading.fragments.map((f) => f.text)),
+      }),
+  );
+}
+
+/** Site meeting minutes (PDF with native text or .docx), with the meeting a person confirmed. */
+export async function importMinutesFile(
+  supabase: Client,
+  projectId: string,
+  file: { name: string; type: string; bytes: Uint8Array },
+  options: z.input<typeof minutesSchema>,
+): Promise<PhaseImportResult> {
+  const minutes = minutesSchema.parse(options);
+  return importFile(
+    supabase,
+    projectId,
+    file,
+    async () => ({
+      fragments: await splitSpecification(file.bytes),
+      sourceEntries: null,
+      notRead: [],
+    }),
+    ({ fileName, digest, path, reading }) =>
+      supabase.rpc("import_site_minutes", {
+        p_project_id: projectId,
+        p_file_name: fileName,
+        p_sha256: digest,
+        p_storage_path: path,
+        p_fragments: fragmentRows(reading.fragments),
+        p_meeting_number: minutes.meetingNumber,
+        p_meeting_on: minutes.meetingOn ?? undefined,
+        p_work_package_ids: minutes.workPackageIds,
+        p_language: detectLanguage(reading.fragments.map((f) => f.text)),
+      }),
+  );
+}

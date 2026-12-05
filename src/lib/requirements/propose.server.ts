@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findBannedWords } from "@/i18n/banned-words";
 import { locatePassage } from "../assessment/verify";
+import { CONTRACT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { LlmError, type RequirementAnswer, type RequirementModel, type TokenUsage } from "../llm";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
@@ -89,6 +90,7 @@ export async function proposeRequirements(
       .from("fragment")
       .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
       .eq("project_id", projectId)
+      .in("phase", CONTRACT_PHASES)
       .order("document_id")
       .order("ordinal"),
     supabase
