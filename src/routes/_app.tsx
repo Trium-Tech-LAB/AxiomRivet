@@ -44,11 +44,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo, Wordmark } from "@/components/brand/Logo";
-import {
-  FirstProjectGuide,
-  GUIDE_TITLE_ID,
-  SHOW_GUIDE_ID,
-} from "@/components/FirstProjectGuide";
+import { FirstProjectGuide, GUIDE_TITLE_ID, SHOW_GUIDE_ID } from "@/components/FirstProjectGuide";
 import { BugButton } from "@/components/feedback/BugButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { PARTY_ICON, partyColor } from "@/components/Party";

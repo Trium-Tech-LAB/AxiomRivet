@@ -242,7 +242,7 @@ export const fr: Messages = {
     steps: {
       pieces: {
         title: "Importer les pièces du marché",
-        text: "Ajoutez le CCTP et les autres pièces du marché. Les propositions de réponse les citent.",
+        text: "Ajoutez toutes les pièces du marché : clauses techniques, plans, décomposition du prix et les autres. Les propositions de réponse les citent.",
         action: "Ouvrir les imports",
       },
       sheet: {

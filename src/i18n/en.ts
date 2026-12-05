@@ -238,7 +238,7 @@ export const en = {
     steps: {
       pieces: {
         title: "Import the contract pieces",
-        text: "Add the CCTP and the other pieces of the contract. The draft replies quote them.",
+        text: "Add every piece of the contract: technical clauses, drawings, price schedule and the rest. The draft replies quote them.",
         action: "Open the imports",
       },
       sheet: {
