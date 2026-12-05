@@ -1,0 +1,91 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+import { type Locale, translate } from "../../src/i18n";
+import { importExecutionFile } from "../../src/lib/execution/import.server";
+import { projectWithAirVelocity } from "../db/checks-setup";
+import { newUser } from "../db/helpers";
+import { event, newEntry } from "../db/register-setup";
+import { NOTE_PDF } from "../fixtures/calc-notes";
+import { passSecondFactor } from "./second-factor";
+
+// R19: the internal note's inventory is proposed, one item is validated and checked by a rule,
+// and the note's counts follow; never a single verdict on the note.
+
+async function signIn(
+  page: Page,
+  locale: Locale,
+  who: { email: string; password: string; secret: string },
+) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const language = page.getByLabel(translate("en", "language.label"));
+  await expect(language).toBeEnabled();
+  await language.selectOption(locale);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await page.getByLabel(t("auth.email")).fill(who.email);
+  await page.getByLabel(t("auth.password")).fill(who.password);
+  await page.getByRole("button", { name: t("auth.signIn"), exact: true }).click();
+  await passSecondFactor(page, locale, who.secret);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+}
+
+const VELOCITY = "Vitesse maximale admise en gaine principale";
+
+for (const locale of ["en", "fr"] as const) {
+  test(`a note's inventory is proposed, decided and checked (${locale})`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
+      translate(locale, key, values);
+
+    const owner = await newUser();
+    const { projectId } = await projectWithAirVelocity(owner.db);
+    const entryId = await newEntry(owner.db, projectId, "NDC-E2E");
+    const drafted = await event(owner.db, entryId, "drafted", { index: "A" });
+    if (drafted.error) throw new Error(drafted.error.message);
+    const bytes = new Uint8Array(
+      readFileSync(fileURLToPath(new URL(`../fixtures/files/${NOTE_PDF.file}`, import.meta.url))),
+    );
+    const imported = await importExecutionFile(
+      owner.db,
+      projectId,
+      { name: NOTE_PDF.file, type: "application/pdf", bytes },
+      { entryId, index: "A" },
+    );
+    if (!imported.ok) throw new Error(imported.error);
+
+    await signIn(page, locale, owner);
+    await page.goto(`/projects/${projectId}/notes`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("notes.title"));
+    await expect(page.getByText(t("notes.notProves"))).toBeVisible();
+    const note = page.getByTestId("note");
+    await expect(note.getByText(t("notes.noInventory"))).toBeVisible();
+
+    await note.getByRole("button", { name: t("notes.propose") }).click();
+    await expect(note.getByTestId("inventory-run")).toBeVisible();
+    await expect(note.getByTestId("item-proposed").first()).toBeVisible();
+    await expect(note.getByText(t("notes.pendingBlock"))).toBeVisible();
+
+    const item = note.getByRole("listitem", { name: VELOCITY });
+    await item.getByRole("button", { name: t("notes.validate"), exact: true }).click();
+    await expect(item.getByText(t("notes.states.validated"))).toBeVisible();
+
+    await item.getByLabel(t("notes.rule")).selectOption("threshold");
+    await item.getByLabel(t("notes.object")).fill("Gaine principale");
+    await item.getByRole("button", { name: t("notes.createCheck") }).click();
+    await expect(item.getByText(t("notes.states.awaiting_run"))).toBeVisible();
+    await item.getByRole("button", { name: t("checks.run") }).click();
+    await expect(item.getByText(t("notes.states.checked"))).toBeVisible();
+    await expect(item.getByTestId("item-check")).toContainText(t("checks.states.violated"));
+    await expect(item.getByTestId("item-check")).toContainText(t("checks.assurance.formal_proof"));
+    const [checkedCount = ""] = t("notes.counts", {
+      checked: 1,
+      reviewed: 0,
+      notApplicable: 0,
+      pending: 0,
+      rejected: 0,
+    }).split(" \u00b7 ");
+    await expect(note.getByTestId("note-counts")).toContainText(checkedCount);
+  });
+}

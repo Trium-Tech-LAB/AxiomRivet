@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Ban,
   BookCheck,
+  Calculator,
   ChevronDown,
   ClipboardCheck,
   FileText,
@@ -109,6 +110,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     return (
       <Group>
         {link("/projects/$projectId/office", "register.open", FileText)}
+        {link("/projects/$projectId/notes", "notes.open", Calculator)}
         {link("/projects/$projectId/questions", "questions.open", MessageCircleQuestionMark)}
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
@@ -128,6 +130,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
       </Group>
       <Group label="nav.groups.ours">
         {link("/projects/$projectId/checks", "checks.open", ClipboardCheck)}
+        {link("/projects/$projectId/notes", "notes.open", Calculator)}
         {link("/projects/$projectId/review", "review.open", MessageSquare)}
       </Group>
       <Group label="nav.groups.waiting">
