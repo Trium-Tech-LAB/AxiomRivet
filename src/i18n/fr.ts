@@ -181,6 +181,8 @@ export const fr: Messages = {
   },
   import: {
     errors: {
+      referenceText:
+        "Ce fichier ressemble à une norme : importez-le depuis l'écran Réglementation et normes. Il n'a pas été envoyé au modèle.",
       pdfWithoutText:
         "Ce PDF n'a pas de couche texte (document scanné ?). La reconnaissance de caractères n'est pas prise en charge : exportez le document en PDF texte ou en .docx.",
       drawingNotRead:

@@ -178,6 +178,8 @@ export const en = {
   },
   import: {
     errors: {
+      referenceText:
+        "This looks like a standard: import it on the Regulations and standards screen. It was not sent to the model.",
       pdfWithoutText:
         "This PDF has no text layer (scanned document?). Text recognition is not supported: export the document as a PDF with text, or as .docx.",
       drawingNotRead:

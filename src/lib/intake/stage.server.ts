@@ -16,6 +16,7 @@ import { cleanText } from "../text";
 import { INTAKE_LIMITS, isJunk, unpackZip } from "./archive";
 import {
   classifyByRules,
+  looksLikeStandard,
   type Proposal,
   TEXT_SAMPLE_CHARS,
   validDate,
@@ -222,10 +223,13 @@ export async function stageIntakeFiles(
 
   const staged: Staged[] = [];
   for (const file of files) {
-    const reading = file.error
+    let reading = file.error
       ? { error: file.error, text: "", sheets: null }
       : await readSample(file.path, file.bytes);
     const proposal = classifyByRules(file.path, reading.text, workPackages);
+    // A standard goes to the references screen; its words never reach the model (R17).
+    if (proposal.kind === null && !reading.error && looksLikeStandard(file.path, reading.text))
+      reading = { error: "referenceText", text: "", sheets: null };
     staged.push({
       path: file.path,
       bytes: file.bytes,
