@@ -60,21 +60,22 @@ RUN mkdir -p /opt/lean-full /opt/lean/bin /opt/lean/lib/lean && \
 	/opt/lean/bin/lean --version
 
 # ---------------------------------------------------------------------------------------------
-# The embedding model of the hybrid search, file by file at its pinned revision, readable by the
-# account the application runs as (a download is otherwise its owner's only).
-FROM scratch AS model
-ADD --chmod=444 --checksum=sha256:cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1 \
+# The embedding model of the hybrid search, file by file at its pinned revision, then made
+# readable by the account the application runs as (a download is its owner's only).
+FROM docker.io/library/node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS model
+ADD --checksum=sha256:cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1 \
 	https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/config.json \
 	/models/Xenova/multilingual-e5-small/config.json
-ADD --chmod=444 --checksum=sha256:0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39 \
+ADD --checksum=sha256:0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39 \
 	https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/tokenizer.json \
 	/models/Xenova/multilingual-e5-small/tokenizer.json
-ADD --chmod=444 --checksum=sha256:a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b \
+ADD --checksum=sha256:a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b \
 	https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/tokenizer_config.json \
 	/models/Xenova/multilingual-e5-small/tokenizer_config.json
-ADD --chmod=444 --checksum=sha256:4aa845c27760e06e9a686b9d8b5d440eae4b6612cd09e5b522b716d3941f77ff \
+ADD --checksum=sha256:4aa845c27760e06e9a686b9d8b5d440eae4b6612cd09e5b522b716d3941f77ff \
 	https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78/onnx/model.onnx \
 	/models/Xenova/multilingual-e5-small/onnx/model.onnx
+RUN chmod -R a+rX /models
 
 # ---------------------------------------------------------------------------------------------
 # The application: dependencies from pnpm-lock.yaml, then the production build.
