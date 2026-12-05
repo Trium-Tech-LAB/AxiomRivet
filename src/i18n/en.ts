@@ -502,6 +502,72 @@ export const en = {
     nextMatch: "Next match",
     unavailable: "Source unavailable.",
   },
+  across: {
+    open: "Remarks across indices",
+    title: "Remarks across indices",
+    intro:
+      "Two questions asked of each return, answered as proposals that a person confirms or rejects. Only what a person confirmed is counted.",
+    reliability:
+      "How far to rely on it: an annotation on the PDF (page and area) locates a remark reliably; a line of a sheet that names a page or a section in its text locates it only partially; a remark without a location is never proposed. Indices are compared on their text layer, page by page and paragraph by paragraph: reliable on notes and specifications with native text, unreliable after a re-layout (many passages then read as modified), and not done on drawings.",
+    notInternal: "This screen is for the accounts of the contractor's organisation.",
+    counts: {
+      newOnUnchanged: "New remarks on an unchanged passage, confirmed: {count}",
+      reRaised: "Remarks raised again after rework: {count}",
+    },
+    novelty: {
+      heading: "New remarks on a passage unchanged since the previous index",
+      explain:
+        "A remark with no earlier occurrence in the previous return, pointing to a passage whose text reads the same in both indices.",
+      returnHeading: "{code}: index {from} to index {to}",
+      returnFirst: "{code}: index {to}",
+      notCompared: {
+        drawing: "A drawing: not compared.",
+        firstIndex: "First returned index: nothing to compare with.",
+        noText:
+          "The text of one of the two indices is not imported. Import each index as an execution document of this entry to compare them.",
+        noEntry: "No entry of the register has this code: not compared.",
+      },
+      notProposed:
+        "Not proposed: {earlier} with an earlier occurrence, {noLocation} without a location, {modified} on a modified passage, {absent} on a passage not found in the index.",
+      none: "No proposal for this return.",
+      location: {
+        annotation: "Page {page}, annotation on the PDF",
+        page: "Page {page}, named in the remark",
+        section: "Section {article}, named in the remark",
+      },
+      reliability: {
+        reliable: "Reliable location",
+        partial: "Partial location",
+      },
+      state: {
+        proposed: "Proposed",
+        confirmed: "Confirmed",
+        rejected: "Rejected",
+      },
+      confirm: "Confirm",
+      reject: "Reject",
+    },
+    reRaised: {
+      heading: "Remarks raised again after rework",
+      explain:
+        "A remark accepted at the sort for rework, sent to the design office, and linked by a person to a remark of the next return. Each remark is counted once.",
+      perParty: "Per design office",
+      noParty: "No design office recorded",
+      none: "No remark raised again.",
+      columns: {
+        remark: "Remark",
+        document: "Document",
+        designOffice: "Design office",
+        raisedAs: "Raised again as",
+        sentAt: "Sent on",
+      },
+    },
+    errors: {
+      forbidden: "Your account may not record this decision.",
+      refused: "This remark is no longer proposed; reload the page.",
+      invalid: "The decision could not be recorded.",
+    },
+  },
   followUp: {
     open: "Remark follow-up",
     title: "Remark follow-up",

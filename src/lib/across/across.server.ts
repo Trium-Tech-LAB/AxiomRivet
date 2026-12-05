@@ -1,0 +1,287 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { readChains } from "../chains/import.server";
+import { readChainView } from "../chains/view.server";
+import type { Anchor } from "../comments/types";
+import type { Database, Json } from "../database.types";
+import {
+  comparePassage,
+  type IndexFragment,
+  type Location,
+  locate,
+  type PassageState,
+} from "./compare";
+
+type Client = SupabaseClient<Database>;
+
+/** Why a return, or a remark of it, is not compared with the previous index. */
+export type NotCompared =
+  | "drawing"
+  | "firstIndex"
+  | "noText"
+  | "noLocation"
+  | "earlierOccurrence"
+  | "absent"
+  | "modified";
+
+export type NoveltyDecision = "confirmed" | "rejected";
+
+export type Candidate = {
+  commentId: string;
+  ordinal: number;
+  text: string;
+  location: Location;
+  decision: NoveltyDecision | null;
+};
+
+export type ReturnComparison = {
+  returnId: string;
+  documentCode: string;
+  entryId: string | null;
+  fromIndex: string | null;
+  toIndex: string;
+  /** Set when the whole return is not compared. */
+  notCompared: "drawing" | "firstIndex" | "noText" | "noEntry" | null;
+  documentIds: { previous: string; reviewed: string } | null;
+  candidates: Candidate[];
+  /** Remarks of a compared return that are not candidates, counted per reason. */
+  counts: Record<"noLocation" | "earlierOccurrence" | "absent" | "modified", number>;
+};
+
+/** The evidence stored with a person's decision: what the server showed when it was taken. */
+export type NoveltyEvidence = {
+  documentCode: string;
+  fromIndex: string;
+  toIndex: string;
+  location: Location;
+  documentIds: { previous: string; reviewed: string };
+};
+
+const emptyCounts = () => ({ noLocation: 0, earlierOccurrence: 0, absent: 0, modified: 0 });
+
+/**
+ * For each return of the project the caller reads (RLS applies), the remarks proposed as new on a
+ * passage not modified since the previous index, and what was not compared and why. The text of
+ * an index is the execution document imported for that entry and index (the latest import).
+ */
+export async function compareReturns(
+  supabase: Client,
+  projectId: string,
+): Promise<ReturnComparison[]> {
+  const [chains, entries, documents, decisions] = await Promise.all([
+    readChains(supabase, projectId),
+    supabase.from("register_entry").select("id, code, kind").eq("project_id", projectId),
+    supabase
+      .from("document")
+      .select("id, register_entry_id, index_label, imported_at")
+      .eq("project_id", projectId)
+      .eq("type", "execution_document")
+      .order("imported_at"),
+    supabase
+      .from("remark_novelty")
+      .select("comment_id, decision, seq")
+      .eq("project_id", projectId)
+      .order("seq"),
+  ]);
+  for (const r of [entries, documents, decisions]) if (r.error) throw new Error(r.error.message);
+  const entryByCode = new Map((entries.data ?? []).map((e) => [e.code, e]));
+  // The latest import of each entry and index.
+  const textOf = new Map<string, string>();
+  for (const d of documents.data ?? [])
+    if (d.register_entry_id && d.index_label)
+      textOf.set(`${d.register_entry_id}|${d.index_label}`, d.id);
+  const decisionOf = new Map<string, NoveltyDecision>();
+  for (const d of decisions.data ?? []) decisionOf.set(d.comment_id, d.decision);
+
+  const fragmentCache = new Map<string, Promise<IndexFragment[]>>();
+  const fragmentsOf = (documentId: string) => {
+    let found = fragmentCache.get(documentId);
+    if (!found) {
+      found = (async () => {
+        const rows = await supabase
+          .from("fragment")
+          .select("page, article, text, ordinal")
+          .eq("document_id", documentId)
+          .order("ordinal");
+        if (rows.error) throw new Error(rows.error.message);
+        return rows.data.map((f) => ({ page: f.page, article: f.article, text: f.text }));
+      })();
+      fragmentCache.set(documentId, found);
+    }
+    return found;
+  };
+
+  const out: ReturnComparison[] = [];
+  for (const chain of chains) {
+    const entry = entryByCode.get(chain.documentCode) ?? null;
+    const view = await readChainView(supabase, projectId, chain.documentCode);
+    if (!view) continue;
+    // A remark linked from the previous return (proposed or confirmed) has an earlier occurrence.
+    const linkedTo = new Set(view.links.filter((l) => l.state !== "rejected").map((l) => l.toId));
+    for (const [index, ret] of view.returns.entries()) {
+      const previous = index > 0 ? view.returns[index - 1] : undefined;
+      const base: ReturnComparison = {
+        returnId: ret.id,
+        documentCode: chain.documentCode,
+        entryId: entry?.id ?? null,
+        fromIndex: previous?.revision ?? null,
+        toIndex: ret.revision,
+        notCompared: null,
+        documentIds: null,
+        candidates: [],
+        counts: emptyCounts(),
+      };
+      const previousText = entry && previous && textOf.get(`${entry.id}|${previous.revision}`);
+      const reviewedText = entry && textOf.get(`${entry.id}|${ret.revision}`);
+      if (!entry) base.notCompared = "noEntry";
+      else if (entry.kind === "drawing") base.notCompared = "drawing";
+      else if (!previous) base.notCompared = "firstIndex";
+      else if (!previousText || !reviewedText) base.notCompared = "noText";
+      if (base.notCompared || !previousText || !reviewedText || !previous) {
+        out.push(base);
+        continue;
+      }
+      base.documentIds = { previous: previousText, reviewed: reviewedText };
+      const [before, now, anchors] = await Promise.all([
+        fragmentsOf(previousText),
+        fragmentsOf(reviewedText),
+        supabase
+          .from("comment")
+          .select("id, ordinal, anchor, original_text")
+          .eq("document_id", ret.documentId)
+          .order("ordinal"),
+      ]);
+      if (anchors.error) throw new Error(anchors.error.message);
+      for (const c of anchors.data) {
+        if (linkedTo.has(c.id)) {
+          base.counts.earlierOccurrence++;
+          continue;
+        }
+        const location = locate(c.anchor as Anchor, c.original_text);
+        if (!location) {
+          base.counts.noLocation++;
+          continue;
+        }
+        const state: PassageState = comparePassage(location, before, now);
+        if (state !== "unchanged") {
+          base.counts[state]++;
+          continue;
+        }
+        base.candidates.push({
+          commentId: c.id,
+          ordinal: c.ordinal,
+          text: c.original_text,
+          location,
+          decision: decisionOf.get(c.id) ?? null,
+        });
+      }
+      out.push(base);
+    }
+  }
+  return out;
+}
+
+/** The evidence of a remark that is a candidate now; null when it no longer is. */
+export function evidenceOf(
+  comparisons: ReturnComparison[],
+  commentId: string,
+): NoveltyEvidence | null {
+  for (const c of comparisons) {
+    const candidate = c.candidates.find((x) => x.commentId === commentId);
+    if (candidate && c.fromIndex && c.documentIds)
+      return {
+        documentCode: c.documentCode,
+        fromIndex: c.fromIndex,
+        toIndex: c.toIndex,
+        location: candidate.location,
+        documentIds: c.documentIds,
+      };
+  }
+  return null;
+}
+
+/**
+ * Records a person's decision on a candidate. A confirmation is taken only while the server still
+ * proposes the remark, with the evidence the server computes (never the browser's); a rejection
+ * is always recorded.
+ */
+export async function decideNovelty(
+  supabase: Client,
+  projectId: string,
+  commentId: string,
+  decision: NoveltyDecision,
+) {
+  const evidence = evidenceOf(await compareReturns(supabase, projectId), commentId);
+  if (decision === "confirmed" && !evidence)
+    return { error: { code: "23514", message: "not a candidate" } };
+  const result = await supabase.rpc("decide_remark_novelty", {
+    p_comment_id: commentId,
+    p_decision: decision,
+    p_evidence: (evidence ?? {}) as unknown as Json,
+  });
+  return { error: result.error };
+}
+
+export type ReRaised = {
+  commentId: string;
+  text: string;
+  documentCode: string;
+  partyId: string | null;
+  partyName: string | null;
+  raisedAsId: string;
+  raisedAsText: string;
+  sentAt: string;
+};
+
+/**
+ * Remarks accepted at the sort for rework, sent to the design office, and linked by a person to a
+ * remark of the next return: one row per remark, counted per design office.
+ */
+export async function reRaised(supabase: Client, projectId: string) {
+  const [rows, counts] = await Promise.all([
+    supabase.rpc("re_raised_remarks", { p_project_id: projectId }),
+    supabase.rpc("across_index_counts", { p_project_id: projectId }),
+  ]);
+  for (const r of [rows, counts]) if (r.error) throw new Error(r.error.message);
+  const list = rows.data ?? [];
+  const ids = [...new Set(list.flatMap((r) => [r.comment_id, r.raised_as_id]))];
+  const partyIds = [...new Set(list.flatMap((r) => (r.party_id ? [r.party_id] : [])))];
+  const entryIds = [...new Set(list.map((r) => r.entry_id))];
+  const [comments, parties, entries] = await Promise.all([
+    supabase.from("comment").select("id, original_text").in("id", ids),
+    supabase.from("party").select("id, name").in("id", partyIds),
+    supabase.from("register_entry").select("id, code").in("id", entryIds),
+  ]);
+  for (const r of [comments, parties, entries]) if (r.error) throw new Error(r.error.message);
+  const textOf = new Map((comments.data ?? []).map((c) => [c.id, c.original_text]));
+  const nameOf = new Map((parties.data ?? []).map((p) => [p.id, p.name]));
+  const codeOf = new Map((entries.data ?? []).map((e) => [e.id, e.code]));
+  const remarks: ReRaised[] = list.map((r) => ({
+    commentId: r.comment_id,
+    text: textOf.get(r.comment_id) ?? "",
+    documentCode: codeOf.get(r.entry_id) ?? "",
+    partyId: r.party_id,
+    partyName: r.party_id ? (nameOf.get(r.party_id) ?? null) : null,
+    raisedAsId: r.raised_as_id,
+    raisedAsText: textOf.get(r.raised_as_id) ?? "",
+    sentAt: r.sent_at,
+  }));
+  const perParty = new Map<
+    string,
+    { partyId: string | null; name: string | null; count: number }
+  >();
+  for (const r of remarks) {
+    const key = r.partyId ?? "";
+    const row = perParty.get(key) ?? { partyId: r.partyId, name: r.partyName, count: 0 };
+    row.count++;
+    perParty.set(key, row);
+  }
+  const total = counts.data?.[0];
+  return {
+    remarks,
+    perParty: [...perParty.values()].sort((a, b) => b.count - a.count),
+    counts: {
+      newOnUnchanged: Number(total?.new_on_unchanged ?? 0),
+      reRaised: Number(total?.re_raised ?? 0),
+    },
+  };
+}

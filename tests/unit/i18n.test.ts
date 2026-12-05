@@ -65,4 +65,13 @@ describe("chain and follow-up screens: no verdict word", () => {
       for (const text of texts) expect(findBannedWords(text)).toEqual([]);
     },
   );
+
+  it.each(Object.entries(catalogs))(
+    "has none in the remarks-across-indices section of %s (R37a)",
+    (_locale, catalog) => {
+      const texts = leaves(catalog.across);
+      expect(texts.length).toBeGreaterThan(0);
+      for (const text of texts) expect(findBannedWords(text)).toEqual([]);
+    },
+  );
 });

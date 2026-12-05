@@ -23,6 +23,7 @@ import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/setting
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
 import { Route as AppSettingsReferencesRouteImport } from './routes/_app/settings.references'
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
+import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
 import { Route as AppProjectsProjectIdChangeOrdersRouteImport } from './routes/_app/projects.$projectId_.change-orders'
@@ -118,6 +119,12 @@ const AppSettingsStatusRoute = AppSettingsStatusRouteImport.update({
   path: '/settings/status',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsProjectIdAcrossRoute =
+  AppProjectsProjectIdAcrossRouteImport.update({
+    id: '/projects/$projectId_/across',
+    path: '/projects/$projectId/across',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdAuditRoute =
   AppProjectsProjectIdAuditRouteImport.update({
     id: '/projects/$projectId_/audit',
@@ -283,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/settings/references': typeof AppSettingsReferencesRoute
   '/settings/status': typeof AppSettingsStatusRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
@@ -323,6 +331,7 @@ export interface FileRoutesByTo {
   '/settings/references': typeof AppSettingsReferencesRoute
   '/settings/status': typeof AppSettingsStatusRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
@@ -365,6 +374,7 @@ export interface FileRoutesById {
   '/_app/settings/references': typeof AppSettingsReferencesRoute
   '/_app/settings/status': typeof AppSettingsStatusRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/projects/$projectId_/across': typeof AppProjectsProjectIdAcrossRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
   '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
   '/_app/projects/$projectId_/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
@@ -407,6 +417,7 @@ export interface FileRouteTypes {
     | '/settings/references'
     | '/settings/status'
     | '/projects/'
+    | '/projects/$projectId/across'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
     | '/projects/$projectId/change-orders'
@@ -447,6 +458,7 @@ export interface FileRouteTypes {
     | '/settings/references'
     | '/settings/status'
     | '/projects'
+    | '/projects/$projectId/across'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
     | '/projects/$projectId/change-orders'
@@ -488,6 +500,7 @@ export interface FileRouteTypes {
     | '/_app/settings/references'
     | '/_app/settings/status'
     | '/_app/projects/'
+    | '/_app/projects/$projectId_/across'
     | '/_app/projects/$projectId_/audit'
     | '/_app/projects/$projectId_/chain'
     | '/_app/projects/$projectId_/change-orders'
@@ -623,6 +636,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/status'
       fullPath: '/settings/status'
       preLoaderRoute: typeof AppSettingsStatusRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/across': {
+      id: '/_app/projects/$projectId_/across'
+      path: '/projects/$projectId/across'
+      fullPath: '/projects/$projectId/across'
+      preLoaderRoute: typeof AppProjectsProjectIdAcrossRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/audit': {
@@ -811,6 +831,7 @@ interface AppRouteChildren {
   AppSettingsReferencesRoute: typeof AppSettingsReferencesRoute
   AppSettingsStatusRoute: typeof AppSettingsStatusRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppProjectsProjectIdAcrossRoute: typeof AppProjectsProjectIdAcrossRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
   AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
   AppProjectsProjectIdChangeOrdersRoute: typeof AppProjectsProjectIdChangeOrdersRoute
@@ -846,6 +867,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsReferencesRoute: AppSettingsReferencesRoute,
   AppSettingsStatusRoute: AppSettingsStatusRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppProjectsProjectIdAcrossRoute: AppProjectsProjectIdAcrossRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
   AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,
   AppProjectsProjectIdChangeOrdersRoute: AppProjectsProjectIdChangeOrdersRoute,
