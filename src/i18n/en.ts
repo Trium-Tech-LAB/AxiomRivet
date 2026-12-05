@@ -610,6 +610,8 @@ export const en = {
       smoke_control: "Smoke control",
     },
     smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
+    workPackage: "Work package",
+    noWorkPackage: "No work package",
     inputs: {
       flow: "Flow",
       area: "Section",
@@ -706,6 +708,8 @@ export const en = {
       stale: "The inputs changed in the meantime. Reload and run again.",
       invalid: "This entry was refused.",
       forbidden: "You are not allowed to do this in this project.",
+      workPackage:
+        "This project has a smoke control work package: give the deliverable its work package before adding a check with any other rule.",
     },
   },
   requirements: {

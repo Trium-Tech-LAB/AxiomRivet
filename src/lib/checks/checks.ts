@@ -12,6 +12,7 @@ function refusal(code: string | undefined) {
   if (code === "AR003") return "stale" as const;
   if (code === "23514") return "invalid" as const;
   if (code === "42501") return "forbidden" as const;
+  if (code === "AR040") return "workPackage" as const;
   return null;
 }
 
@@ -49,7 +50,11 @@ export const listChecks = createServerFn({ method: "GET" })
           .from("requirement_class")
           .select("requirement_version_id, required, scales")
           .eq("project_id", data.projectId),
-        supabase.from("work_package").select("id, trade").eq("project_id", data.projectId),
+        supabase
+          .from("work_package")
+          .select("id, code, name, trade")
+          .eq("project_id", data.projectId)
+          .order("code"),
       ]);
     for (const r of [
       deliverables,
@@ -147,6 +152,12 @@ export const listChecks = createServerFn({ method: "GET" })
         .map((d) => requirementView(d.requirement_id as string))
         .filter((r) => r !== null)
         .map((r) => ({ ...r, smokeControl: smokePackage(workPackageOf.get(r.id)) })),
+      workPackages: (packages.data ?? []).map((w) => ({
+        id: w.id,
+        code: w.code,
+        name: w.name,
+        trade: w.trade,
+      })),
       fragments: (fragments.data ?? []).map((f) => ({
         id: f.id,
         article: f.article,
@@ -156,12 +167,19 @@ export const listChecks = createServerFn({ method: "GET" })
   });
 
 export const createDeliverable = createServerFn({ method: "POST" })
-  .validator(z.object({ projectId: z.uuid(), title: z.string().trim().min(1).max(200) }))
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      title: z.string().trim().min(1).max(200),
+      workPackageId: z.uuid().optional(),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("create_deliverable", {
       p_project_id: data.projectId,
       p_title: data.title,
+      ...(data.workPackageId && { p_work_package_id: data.workPackageId }),
     });
     return error
       ? { ok: false as const, error: refusal(error.code) ?? "invalid" }

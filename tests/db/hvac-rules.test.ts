@@ -9,7 +9,7 @@ import { findBannedWords } from "@/i18n/banned-words";
 import { type RuleId, resultView } from "@/lib/checks/rules";
 import { runCheck } from "@/lib/checks/run.server";
 import { buildResponseSheet } from "@/lib/export.server";
-import { done, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
+import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
 import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 const NOT_VALIDATED = "AR001";
@@ -86,8 +86,25 @@ async function classRequirement() {
   return requirementId;
 }
 
+let hvacPackage: string | undefined;
+
+/** A deliverable in an HVAC work package (a project with smoke control asks for one). */
 async function deliverable(title = "Fabricated note") {
-  return ok(await db.rpc("create_deliverable", { p_project_id: projectId, p_title: title }));
+  hvacPackage ??= ok(
+    await db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: "HV",
+      p_name: "Fabricated ventilation",
+      p_trade: "hvac",
+    }),
+  );
+  return ok(
+    await db.rpc("create_deliverable", {
+      p_project_id: projectId,
+      p_title: title,
+      p_work_package_id: hvacPackage,
+    }),
+  );
 }
 
 async function check(rule: RuleId, requirementId: string, deliverableId?: string) {
@@ -292,6 +309,44 @@ describe("HVAC rules through the database, the engine and Lean", () => {
     expect([second.displayed_state, second.assurance]).toEqual(["violated", "formal_proof"]);
   });
 
+  it("a stated class with a rejected middle component is not verifiable, never shifted", async () => {
+    const requirementId = await classRequirement();
+    const id = await check("classification_match", requirementId);
+    await enterLabel(id, "stated_class.1", "F400");
+    const middle = ok(
+      await db.rpc("enter_check_label", {
+        p_check_id: id,
+        p_name: "stated_class.2",
+        p_label: "30",
+        p_source: "manual",
+      }),
+    );
+    ok(await db.rpc("decide_check_input", { p_revises_id: middle, p_status: "rejected" }));
+    await enterLabel(id, "stated_class.3", "120");
+    expect((await run(id)).displayed_state).toBe("not_verifiable");
+  });
+
+  it("lets only decide_class_requirement write a class, not the server's own role", async () => {
+    const { requirementId } = await requirement(R("ratio", "ge", "10", "%"));
+    const version = ok(
+      await db
+        .from("requirement_version")
+        .select("id")
+        .eq("requirement_id", requirementId)
+        .eq("status", "validated")
+        .single(),
+    );
+    const forged = await serviceClient()
+      .from("requirement_class")
+      .insert({
+        requirement_version_id: version.id,
+        project_id: projectId,
+        required: ["F200"],
+        scales: [["F400", "F200"]],
+      });
+    expect(forged.error).not.toBeNull();
+  });
+
   it("a label absent from its scale is not verifiable, never a result", async () => {
     const requirementId = await classRequirement();
     const id = await check("classification_match", requirementId);
@@ -486,17 +541,14 @@ describe("smoke control: possible gaps only (R27)", () => {
     );
   });
 
-  async function smokeDeliverable() {
-    const id = await deliverable("Fabricated smoke control note");
-    done(
-      await db.rpc("set_work_package", {
-        p_table: "deliverable",
-        p_row_id: id,
+  const smokeDeliverable = async () =>
+    ok(
+      await db.rpc("create_deliverable", {
+        p_project_id: projectId,
+        p_title: "Fabricated smoke control note",
         p_work_package_id: smokePackage,
       }),
     );
-    return id;
-  }
 
   it("lists each smoke control rule as a fire safety subject of the catalog, not validated", async () => {
     const rows = ok(await db.from("current_validation").select("*").eq("kind", "rule"));
@@ -530,6 +582,34 @@ describe("smoke control: possible gaps only (R27)", () => {
       p_work_package_id: smokePackage,
     });
     expect(moved.error?.code).toBe(CHECK_VIOLATION);
+    // A deliverable without a work package takes no other rule in a project with smoke control.
+    const unassigned = ok(
+      await db.rpc("create_deliverable", { p_project_id: projectId, p_title: "Fabricated" }),
+    );
+    const other = (await requirement(R("volume_flow", "ge", "9000", "m3/h"))).requirementId;
+    const refusedUnassigned = await db.rpc("create_check", {
+      p_deliverable_id: unassigned,
+      p_requirement_id: other,
+      p_rule: "threshold",
+      p_object_label: "Fabricated zone",
+    });
+    expect(refusedUnassigned.error?.code).toBe("AR040");
+    await check("smoke_threshold", other, unassigned);
+    // A requirement checked by a smoke control rule takes no other rule, wherever the deliverable.
+    const generic = await db.rpc("create_check", {
+      p_deliverable_id: await deliverable(),
+      p_requirement_id: other,
+      p_rule: "threshold",
+      p_object_label: "Fabricated zone",
+    });
+    expect(generic.error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("refuses a smoke control rule version that is not a fire safety subject", () => {
+    expect(() =>
+      ownerSql(`insert into public.validation_subject (kind, key, version, fire_safety, enabled,
+        rule) values ('rule', 'smoke_threshold', 999999, false, false, 'smoke_threshold')`),
+    ).toThrow(/validation_subject_smoke_fire_safety/);
   });
 
   it.each([

@@ -47,7 +47,7 @@ type Data = Awaited<ReturnType<typeof listChecks>>;
 type Check = Data["deliverables"][number]["checks"][number];
 type Outcome =
   | { ok: true }
-  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" };
+  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" | "workPackage" };
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
@@ -149,16 +149,31 @@ function ChecksPage() {
         onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
-          const title = String(new FormData(form).get("title") ?? "");
-          void act(() => createDeliverable({ data: { projectId: project.id, title } })).then(() =>
-            form.reset(),
-          );
+          const fields = new FormData(form);
+          const title = String(fields.get("title") ?? "");
+          const workPackageId = String(fields.get("workPackage") ?? "") || undefined;
+          void act(() =>
+            createDeliverable({ data: { projectId: project.id, title, workPackageId } }),
+          ).then(() => form.reset());
         }}
       >
         <div className="flex flex-col gap-1">
           <Label htmlFor="deliverable-title">{t("checks.deliverableTitle")}</Label>
           <Input id="deliverable-title" name="title" required className="w-72" />
         </div>
+        {checks.workPackages.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="deliverable-package">{t("checks.workPackage")}</Label>
+            <select id="deliverable-package" name="workPackage" className={selectClass}>
+              <option value="">{t("checks.noWorkPackage")}</option>
+              {checks.workPackages.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.code} {w.name} ({t(`trades.${w.trade}`)})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <Button type="submit" disabled={pending}>
           {t("checks.addDeliverable")}
         </Button>
@@ -452,7 +467,9 @@ function CheckCard({
                 variant={
                   result.state === "violated" || result.state === "possible_gap"
                     ? "destructive"
-                    : "default"
+                    : result.state === "satisfied"
+                      ? "default"
+                      : "outline"
                 }
               >
                 {t(`checks.states.${result.state}`)}

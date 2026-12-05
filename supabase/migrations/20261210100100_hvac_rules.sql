@@ -36,6 +36,15 @@ insert into public.validation_subject (kind, key, version, fire_safety, enabled,
   ('rule', 'smoke_opening_velocity', 2, true, true, 'smoke_opening_velocity'),
   ('rule', 'smoke_class_match', 1, true, true, 'smoke_class_match');
 
+-- A smoke control rule is a fire safety subject in every version, so that a later version can never
+-- be added unmasked (expert review).
+create function public.is_smoke_rule(p_rule public.check_rule) returns boolean
+language sql immutable set search_path = '' as $$
+  select p_rule::text like 'smoke\_%';
+$$;
+alter table public.validation_subject add constraint validation_subject_smoke_fire_safety
+  check (rule is null or not public.is_smoke_rule(rule) or fire_safety);
+
 -- The engine rule a check rule runs: a smoke control rule runs a generic one.
 create function public.engine_rule(p_rule public.check_rule) returns text
 language sql immutable set search_path = '' as $$
@@ -424,6 +433,14 @@ begin
   if v_version.id is null then
     raise exception 'requirement of check % is not validated', p_check_id using errcode = 'AR001';
   end if;
+  -- A requirement decided again in another form (a class, another quantity) no longer fits a rule
+  -- of 0.9: a named refusal rather than an engine error. The first three rules keep their
+  -- behaviour (the engine answers not verifiable).
+  if v_check.rule not in ('duct_air_velocity_max', 'pipe_water_velocity_max', 'threshold')
+     and not public.rule_applies(v_check.rule, v_version.id) then
+    raise exception 'the rule of check % no longer applies to its requirement', p_check_id
+      using errcode = 'check_violation';
+  end if;
   foreach v_name in array public.rule_inputs(v_check.rule) loop
     select * into v_input from public.check_input i
     where i.check_id = p_check_id and i.name = v_name order by i.seq desc limit 1;
@@ -481,11 +498,6 @@ $$;
 --    requirement, uses a smoke control rule, so that it shows only possible gaps until a fire
 --    safety validator validates that rule. A deliverable or a requirement holding checks with any
 --    other rule cannot be moved into a smoke control work package.
-create function public.is_smoke_rule(p_rule public.check_rule) returns boolean
-language sql immutable set search_path = '' as $$
-  select p_rule::text like 'smoke\_%';
-$$;
-
 create function public.is_smoke_package(p_work_package_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -495,15 +507,34 @@ $$;
 
 create function public.rule_check_smoke_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_package uuid;
 begin
-  if not public.is_smoke_rule(new.rule) and (
-    public.is_smoke_package((select d.work_package_id from public.deliverable d
-                             where d.id = new.deliverable_id))
-    or public.is_smoke_package((select r.work_package_id from public.requirement r
-                                where r.id = new.requirement_id))
-  ) then
+  -- The rows whose work package decides, locked against a concurrent move (expert review).
+  select d.work_package_id into v_package from public.deliverable d
+  where d.id = new.deliverable_id for share;
+  perform 1 from public.requirement r where r.id = new.requirement_id for share;
+  if public.is_smoke_rule(new.rule) then
+    return new;
+  end if;
+  if public.is_smoke_package(v_package)
+     or public.is_smoke_package((select r.work_package_id from public.requirement r
+                                 where r.id = new.requirement_id))
+     -- A requirement already checked by a smoke control rule is a smoke control requirement.
+     or exists (select 1 from public.rule_check c
+                where c.requirement_id = new.requirement_id and public.is_smoke_rule(c.rule))
+  then
     raise exception 'a check on a smoke control work package uses a smoke control rule'
       using errcode = 'check_violation';
+  end if;
+  -- In a project with a smoke control work package, a deliverable says which package it belongs
+  -- to before it takes a check with any other rule.
+  if new.deliverable_id is not null and v_package is null and exists (
+    select 1 from public.work_package w
+    where w.project_id = new.project_id and w.trade = 'smoke_control'
+  ) then
+    raise exception 'deliverable % has no work package in a project with smoke control',
+      new.deliverable_id using errcode = 'AR040';
   end if;
   return new;
 end;
@@ -533,8 +564,42 @@ for each row execute function public.work_package_smoke_guard();
 create trigger work_package_smoke_guard before update of work_package_id on public.requirement
 for each row execute function public.work_package_smoke_guard();
 
+-- A deliverable is created in its work package, so that a smoke control deliverable is one from the
+-- start (the producer who creates it may not call set_work_package). The same checks as before,
+-- plus the scope of the package.
+drop function public.create_deliverable(uuid, text);
+create function public.create_deliverable(
+  p_project_id uuid, p_title text, p_work_package_id uuid default null
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_id uuid;
+begin
+  perform public.require_aal2();
+  perform public.require_full_access(p_project_id);
+  if not public.has_role(p_project_id, array['producer']::public.project_role[]) then
+    raise exception 'project % not found', p_project_id using errcode = 'insufficient_privilege';
+  end if;
+  if p_work_package_id is not null and not exists (
+    select 1 from public.work_package w
+    where w.id = p_work_package_id and w.project_id = p_project_id
+  ) then
+    raise exception 'work package % not found', p_work_package_id
+      using errcode = 'insufficient_privilege';
+  end if;
+  insert into public.deliverable (project_id, title, work_package_id, created_by)
+  values (p_project_id, p_title, p_work_package_id, auth.uid()) returning id into v_id;
+  return v_id;
+end;
+$$;
+revoke execute on function public.create_deliverable from public, anon;
+grant execute on function public.create_deliverable to authenticated;
+
 -- Privileges: deny by default; reads under row-level security, writes through the functions.
-revoke all on public.requirement_class from anon, authenticated;
+-- Only decide_class_requirement writes a class: the server's own role reads it, never writes it,
+-- so that a class the engine is told is validated is always one a person validated.
+revoke all on public.requirement_class from anon, authenticated, service_role;
+grant select on public.requirement_class to service_role;
 grant select on public.requirement_class to authenticated;
 grant select on public.current_check_input to authenticated;
 alter table public.requirement_class enable row level security;

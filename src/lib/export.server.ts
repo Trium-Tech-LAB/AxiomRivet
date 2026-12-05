@@ -234,6 +234,16 @@ async function addChecksSheet(
         ).data ?? decision)
       : decision;
     const tolerance = result ? resultView(result).tolerance : null;
+    // A class requirement: its required class and scales, as the person validated them.
+    const requiredClass = requirement?.id
+      ? (
+          await supabase
+            .from("requirement_class")
+            .select("required, scales")
+            .eq("requirement_version_id", requirement.id)
+            .maybeSingle()
+        ).data
+      : null;
     const values = (inputs.data ?? [])
       .filter((i) => i.check_id === check.id)
       .map(
@@ -243,7 +253,17 @@ async function addChecksSheet(
     sheet.addRow({
       deliverable: titleOf.get(check.deliverable_id ?? "") ?? "",
       object: check.object_label ?? "",
-      requirement: requirement?.text ?? "",
+      requirement: [
+        requirement?.text ?? "",
+        requiredClass &&
+          `${t("checks.requiredClass")}: ${requiredClass.required.join(" ")} (${(
+            requiredClass.scales as string[][]
+          )
+            .map((scale) => scale.join(" < "))
+            .join("; ")})`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
       article: requirement?.fragment_id ? (articleOf.get(requirement.fragment_id) ?? "") : "",
       passage: requirement?.passage ?? "",
       rule: translate(locale, `checks.rules.${check.rule}`),

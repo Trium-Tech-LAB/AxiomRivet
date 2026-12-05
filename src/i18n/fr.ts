@@ -622,6 +622,8 @@ export const fr: Messages = {
       smoke_control: "Désenfumage",
     },
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
+    workPackage: "Lot",
+    noWorkPackage: "Aucun lot",
     inputs: {
       flow: "Débit",
       area: "Section",
@@ -720,6 +722,8 @@ export const fr: Messages = {
       stale: "Les entrées ont changé entre-temps. Rechargez et relancez.",
       invalid: "Cette saisie a été refusée.",
       forbidden: "Vous n'avez pas le droit de faire cela dans ce projet.",
+      workPackage:
+        "Ce projet a un lot de désenfumage : indiquez le lot du livrable avant d'y ajouter une vérification avec une autre règle.",
     },
   },
   requirements: {

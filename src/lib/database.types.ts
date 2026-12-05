@@ -2110,7 +2110,7 @@ isOneToOne: false
 { Args: { "p_deliverable_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
                            },
 "create_deliverable":
-{ Args: { "p_project_id": string,"p_title": string }; Returns: string
+{ Args: { "p_project_id": string,"p_title": string,"p_work_package_id"?: string }; Returns: string
                            },
 "create_party":
 { Args: { "p_name": string,"p_project_id": string }; Returns: string

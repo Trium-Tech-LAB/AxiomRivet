@@ -49,6 +49,9 @@ export function engineRequest(snapshot: Snapshot): EngineRequest {
   const labels = snapshot.inputs
     .filter((i) => i.label !== undefined)
     .sort((a, b) => (parseInputName(a.name).item ?? 0) - (parseInputName(b.name).item ?? 0));
+  // The components must be items 1 to n: a rejected item in the middle would shift the next one
+  // onto the wrong scale (expert review). An empty class is refused by the engine (not verifiable).
+  const numbered = labels.every((i, n) => parseInputName(i.name).item === n + 1);
   const unit = requirement.unit ?? "";
   return {
     rule: engineRuleOf(snapshot.rule),
@@ -69,7 +72,9 @@ export function engineRequest(snapshot: Snapshot): EngineRequest {
         scales_validated: true,
       }),
     },
-    ...(requirement.class && { stated_class: labels.map((i) => i.label ?? "") }),
+    ...(requirement.class && {
+      stated_class: numbered ? labels.map((i) => i.label ?? "") : [],
+    }),
   };
 }
 
