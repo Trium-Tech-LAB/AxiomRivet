@@ -80,7 +80,10 @@ function RequirementsPage() {
   const [pending, setPending] = useState(false);
   const [classTemplate, setClassTemplate] = useState(false);
   const hydrated = useHydrated();
-  const templates = selected ? dictionaryOf(selected.trades).requirements : [];
+  // A class is validated on a passage: no class template for a requirement citing a clause.
+  const templates = (selected ? dictionaryOf(selected.trades).requirements : []).filter(
+    (x) => x.kind !== "class" || draft?.passage !== null,
+  );
 
   // Reset during render, not in an effect: a keystroke handled between the render that selects
   // another requirement and the effect would write the previous one's passage back into the draft.
@@ -347,11 +350,16 @@ function RequirementsPage() {
                     aria-describedby="req-template-hint"
                     onChange={(e) => {
                       const x = templates.find((y) => y.id === e.target.value);
-                      setClassTemplate(x?.kind === "class");
-                      if (x?.kind === "class") setDraft({ ...draft, kind: "" });
-                      else if (x)
+                      if (!x) return;
+                      setClassTemplate(x.kind === "class");
+                      // A value typed for another kind or unit never carries over to this one.
+                      const same = x.kind === draft.kind && x.unit === draft.unit;
+                      const cleared = same ? {} : { threshold: "", tolerance: "0" };
+                      if (x.kind === "class") setDraft({ ...draft, ...cleared, kind: "" });
+                      else
                         setDraft({
                           ...draft,
+                          ...cleared,
                           kind: x.kind,
                           comparator: x.comparator,
                           unit: x.unit,

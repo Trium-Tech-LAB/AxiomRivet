@@ -209,8 +209,11 @@ export function AddEntryForm({
             defaultValue=""
             onChange={(e) => {
               const x = templates.find((y) => y.id === e.target.value);
-              if (x)
-                setForm({ ...form, title: t(`dictionary.deliverables.${x.id}`), kind: x.kind });
+              // A title the person typed is kept; an empty one or a template's is replaced.
+              const label = (y: { id: (typeof templates)[number]["id"] }) =>
+                t(`dictionary.deliverables.${y.id}`);
+              const typed = form.title !== "" && !templates.some((y) => label(y) === form.title);
+              if (x) setForm({ ...form, title: typed ? form.title : label(x), kind: x.kind });
             }}
           >
             <option value="">{t("dictionary.noTemplate")}</option>

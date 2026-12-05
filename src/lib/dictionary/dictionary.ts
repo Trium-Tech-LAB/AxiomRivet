@@ -48,6 +48,7 @@ const HVAC: Dictionary = {
     { id: "grille_velocity_max", ...at("velocity", "le", "m/s") },
     { id: "available_pressure", ...at("pressure", "ge", "Pa") },
     { id: "zone_overpressure", ...at("pressure", "ge", "Pa") },
+    // A margin, as positive as the overpressure: `sum_balance` compares extract against supply plus it.
     { id: "zone_underpressure", ...at("pressure", "ge", "Pa") },
     { id: "heat_recovery_efficiency", ...at("ratio", "ge", "%") },
     { id: "room_heating_power", ...at("power", "ge", "kW") },

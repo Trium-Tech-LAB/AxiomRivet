@@ -101,9 +101,12 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.locator("#req-comparator")).toHaveValue("ge");
     await expect(page.locator("#req-unit")).toHaveValue("Pa");
     await expect(page.locator("#req-threshold")).toHaveValue("");
+    // A value typed for a pressure does not carry over to a sound level.
+    await page.locator("#req-threshold").fill("123");
     await template.selectOption({ label: t("dictionary.requirements.sound_level_max") });
     await expect(page.locator("#req-kind")).toHaveValue("sound_level");
     await expect(page.locator("#req-comparator")).toHaveValue("le");
+    await expect(page.locator("#req-threshold")).toHaveValue("");
 
     // The register: deliverable templates for the HVAC package, none for electrical power.
     await page.goto(`/projects/${projectId}/register?panel=add`);
@@ -122,6 +125,13 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByLabel(t("register.columns.kind"), { exact: true })).toHaveValue(
       "calculation_note",
     );
+    // A title the person typed is kept when another template is chosen.
+    const title = page.getByLabel(t("register.columns.title"), { exact: true });
+    await title.fill("Fabricated typed title");
+    await page
+      .getByLabel(t("dictionary.template"))
+      .selectOption({ label: t("dictionary.deliverables.acoustic_note") });
+    await expect(title).toHaveValue("Fabricated typed title");
     await pkg.selectOption({ label: "CFO" });
     await expect(page.getByLabel(t("dictionary.template"))).toHaveCount(0);
   });
