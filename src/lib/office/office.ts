@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { hoursOffered, readOrders } from "../orders/orders.server";
+import { CAUSES } from "../refusals/list";
 import { nextIndexName } from "../register/rank";
 import { serviceClient } from "../service.server";
 import { readUpload, sha256 } from "../specification/import.server";
@@ -122,12 +123,13 @@ export const replyRemark = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
-/** Our return of an index at verification or approval, with its reason and our remarks. */
+/** Our return of an index at verification or approval: its cause (R12b), reason and remarks. */
 export const returnIndex = createServerFn({ method: "POST" })
   .validator(
     z.object({
       entryId: z.uuid(),
       kind: z.enum(["verification_returned", "approval_returned"]),
+      cause: z.enum(CAUSES.index_returned),
       reason: z.string().trim().min(1).max(2000),
       remarks: z.array(z.string().trim().min(1).max(4000)).max(200),
     }),
@@ -139,6 +141,7 @@ export const returnIndex = createServerFn({ method: "POST" })
       p_kind: data.kind,
       p_reason: data.reason,
       p_remarks: data.remarks,
+      p_cause: data.cause,
     });
     return outcome(error);
   });

@@ -108,6 +108,10 @@ function do1Expected(): Record<string, string[]> {
     "reply",
     "reply_link",
     "reply_sheet_template",
+    // R12b: the returns of the entries its party produces, never our remarks not accepted; this
+    // fixture returns none (refusals.test.ts).
+    "refusal",
+    "refusal_withdrawal",
     "requirement",
     "requirement_scan",
     "requirement_version",

@@ -246,6 +246,7 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
             {t(`register.events.${r.kind}`)} · {t("office.index")} {r.index} ·{" "}
             {date.format(new Date(r.at))}
           </div>
+          {r.cause && <p data-testid="cause">{t(`refusals.causes.${r.cause}`)}</p>}
           {r.reason && <p className="text-muted-foreground">{r.reason}</p>}
           <ol className="mt-2 flex list-decimal flex-col gap-3 pl-5">
             {r.remarks.map((m) => (
