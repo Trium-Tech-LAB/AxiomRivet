@@ -1,4 +1,12 @@
-import { createFileRoute, Link, Outlet, redirect, useParams } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+  useHydrated,
+  useParams,
+  useRouter,
+} from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Ban,
@@ -22,10 +30,12 @@ import {
   type LucideIcon,
   MessageCircleQuestionMark,
   MessageSquare,
+  Palette,
   Scale,
   Search,
   Send,
   Settings,
+  Signpost,
   Stethoscope,
   Tags,
   UserCog,
@@ -33,17 +43,21 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo, Wordmark } from "@/components/brand/Logo";
+import { FirstProjectGuide } from "@/components/FirstProjectGuide";
 import { BugButton } from "@/components/feedback/BugButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { SourceProvider } from "@/components/source/SourceViewer";
+import { Button } from "@/components/ui/button";
 import { type MessageKey, useT } from "@/i18n";
 import { getCurrentUser, signOut } from "@/lib/auth";
+import { getGuideProgress } from "@/lib/guide";
 import { isExternalAccount } from "@/lib/office/office";
+import { savePreferences } from "@/lib/preferences";
 import { listProjects } from "@/lib/projects";
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async ({ location }) => {
+  beforeLoad: async ({ location, context }) => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
     // The database refuses a session without its second factor; this only routes to it.
@@ -53,7 +67,13 @@ export const Route = createFileRoute("/_app")({
     const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register|\/links)?\/?$/);
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
-    return { user, external };
+    // R32: the first review cycle guide, on our side, for a person who has not hidden it.
+    const projectId = location.pathname.match(/^\/projects\/([0-9a-f-]{36})/)?.[1];
+    const guide =
+      projectId && !external && !context.preferences.guideHidden
+        ? await getGuideProgress({ data: { projectId } }).catch(() => null)
+        : null;
+    return { user, external, guide };
   },
   loader: () => listProjects(),
   component: AppLayout,
@@ -192,10 +212,32 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
   );
 }
 
+/** Shows the first review cycle guide again, for a person who hid it. */
+function ShowGuide() {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const save = useServerFn(savePreferences);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={!hydrated}
+      onClick={async () => {
+        await save({ data: { guideHidden: false } });
+        await router.invalidate();
+      }}
+    >
+      <Signpost aria-hidden />
+      {t("guide.show")}
+    </Button>
+  );
+}
+
 /** Every signed-in screen: the sidebar, the project bar, the source viewer beside the content. */
 function AppLayout() {
   const t = useT();
-  const { deploymentAdmin, external } = Route.useRouteContext();
+  const { deploymentAdmin, external, guide, preferences } = Route.useRouteContext();
   const { projectId } = useParams({ strict: false }) as { projectId?: string };
   const doSignOut = useServerFn(signOut);
   return (
@@ -240,6 +282,10 @@ function AppLayout() {
               {t("nav.status")}
             </Link>
           )}
+          <Link to="/settings/appearance" className={item}>
+            <Palette aria-hidden />
+            {t("nav.appearance")}
+          </Link>
           <button type="button" className={item} onClick={() => void doSignOut()}>
             <LogOut aria-hidden />
             {t("auth.signOut")}
@@ -253,8 +299,10 @@ function AppLayout() {
         <header className="flex min-h-14 items-center gap-2 px-5">
           {projectId && <ProjectSwitcher projectId={projectId} />}
           <span className="flex-1" />
+          {projectId && !external && preferences.guideHidden && <ShowGuide />}
           <BugButton />
         </header>
+        {projectId && guide && <FirstProjectGuide projectId={projectId} progress={guide} />}
         <SourceProvider>
           <main>
             <Outlet />

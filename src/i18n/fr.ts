@@ -119,6 +119,7 @@ export const fr: Messages = {
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
     status: "État",
+    appearance: "Apparence",
   },
   search: {
     open: "Rechercher",
@@ -178,6 +179,60 @@ export const fr: Messages = {
     name: "Nom du projet",
     create: "Créer le projet",
     empty: "Aucun projet. Créez-en un pour importer les pièces du marché.",
+  },
+  appearance: {
+    title: "Apparence",
+    intro:
+      "Ces choix ne changent que vos propres écrans, sur chaque appareil où vous vous connectez.",
+    theme: "Thème",
+    themes: { light: "Clair", dark: "Sombre" },
+    accent: "Couleur d'accent",
+    accentHelp: "La couleur des boutons, des liens et de l'élément choisi. Bleu par défaut.",
+    accents: {
+      blue: "Bleu",
+      heather: "Bruyère",
+      sky: "Ciel",
+      sage: "Sauge",
+      petrol: "Pétrole",
+      graphite_lime: "Graphite et citron vert",
+    },
+    failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
+  },
+  guide: {
+    title: "Votre premier cycle de visa",
+    stepOf: "Étape {step} sur {total}",
+    allSteps: "Toutes les étapes",
+    done: "fait",
+    hide: "Masquer le guide",
+    show: "Guide",
+    finish: "Terminer le guide",
+    showSetting: "Afficher le guide du premier cycle de visa sur mes projets",
+    steps: {
+      pieces: {
+        title: "Importer les pièces du marché",
+        text: "Ajoutez le CCTP et les autres pièces du marché. Les propositions de réponse les citent.",
+        action: "Ouvrir les imports",
+      },
+      sheet: {
+        title: "Importer la fiche de remarques du client",
+        text: "Ajoutez la fiche Excel du client, puis indiquez la colonne des remarques. L'outil compare le nombre de remarques lues aux lignes de la fiche.",
+        action: "Ouvrir l'import de la fiche",
+      },
+      proposals: {
+        title: "Obtenir une proposition de réponse par remarque",
+        text: "Sur l'écran Commentaires, appuyez sur « Proposer des réponses ». Chaque proposition cite les passages des pièces sur lesquels elle s'appuie.",
+        action: "Ouvrir les commentaires",
+      },
+      decisions: {
+        title: "Trier chaque remarque et écrire sa réponse",
+        text: "Pour chaque remarque, dites si la demande est fondée et si le marché la prévoit, corrigez la réponse si besoin, puis validez-la. Rien n'est validé sans vous.",
+        action: "Ouvrir les commentaires",
+      },
+      export: {
+        title: "Exporter la feuille de réponses",
+        text: "Téléchargez la feuille avec vos réponses validées, à renvoyer au client.",
+      },
+    },
   },
   specification: {
     title: "Pièces du marché",
@@ -444,8 +499,8 @@ export const fr: Messages = {
       notAssessed: "Non qualifiée",
     },
     assess: {
-      one: "Qualifier {count} remarque",
-      other: "Qualifier {count} remarques",
+      one: "Proposer des réponses : {count} remarque",
+      other: "Proposer des réponses : {count} remarques",
     },
     shortcuts:
       "J / K : suivante, précédente. V : valider. X : rejeter. E : modifier la réponse, Ctrl+Entrée pour valider.",
@@ -488,7 +543,9 @@ export const fr: Messages = {
         "La recherche vectorielle était indisponible pour {count} remarques : leurs passages candidats viennent de la seule recherche plein texte.",
     },
     technicalMerit: "Bien-fondé technique",
+    technicalMeritHelp: "La demande du client est-elle justifiée techniquement ?",
     contractStatus: "Statut contractuel",
+    contractStatusHelp: "Le marché signé prévoit-il la demande, ou en demande-t-elle plus ?",
     reply: "Réponse",
     citations: "Passages cités",
     precedence: "Ordre de priorité des pièces : {order}",

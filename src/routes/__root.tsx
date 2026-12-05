@@ -2,19 +2,22 @@ import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ResearchPreview } from "@/components/ResearchPreview";
 import { type Locale, LocaleContext, translate } from "@/i18n";
+import { accentStyle, DEFAULT_APPEARANCE } from "@/lib/appearance";
 import { getCurrentUser } from "@/lib/auth";
 import { getLocale } from "@/lib/locale";
 import { getDeploymentAdmin } from "@/lib/model-settings/settings";
+import { getPreferences } from "@/lib/preferences";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
   beforeLoad: async () => {
-    const [locale, user, deploymentAdmin] = await Promise.all([
+    const [locale, user, deploymentAdmin, preferences] = await Promise.all([
       getLocale(),
       getCurrentUser(),
       getDeploymentAdmin(),
+      getPreferences(),
     ]);
-    return { locale, user, deploymentAdmin };
+    return { locale, user, deploymentAdmin, preferences };
   },
   loader: ({ context }) => ({ locale: context.locale }),
   head: ({ loaderData }) => ({
@@ -29,9 +32,18 @@ export const Route = createRootRoute({
 });
 
 function RootDocument({ children }: { children: ReactNode }) {
-  const locale: Locale = Route.useLoaderData()?.locale ?? "en";
+  const loaded = Route.useLoaderData();
+  const locale: Locale = loaded?.locale ?? "en";
+  // R32: the person's theme and accent, on the root element so that every screen follows them.
+  // From the context, which every navigation recomputes (a sign-in changes the person).
+  const appearance = Route.useRouteContext()?.preferences ?? DEFAULT_APPEARANCE;
   return (
-    <html lang={locale}>
+    <html
+      lang={locale}
+      className={appearance.theme === "dark" ? "dark" : undefined}
+      data-accent={appearance.accent}
+      style={accentStyle(appearance)}
+    >
       <head>
         <HeadContent />
       </head>
