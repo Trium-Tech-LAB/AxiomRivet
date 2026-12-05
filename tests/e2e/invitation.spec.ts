@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
-import { translate } from "../../src/i18n";
+import { expect, type Page, test } from "@playwright/test";
+import { type Locale, translate } from "../../src/i18n";
 import { newUser } from "../db/helpers";
 import { must } from "../db/register-setup";
 import { waitForMessage } from "../mail";
@@ -12,6 +12,18 @@ import { freshCode, passSecondFactor } from "./second-factor";
 // off, the invitation gives a link to copy and the reset page sends the person to the operator.
 
 const pathOf = (url: string) => url.replace(/^https?:\/\/[^/]+/, "");
+
+/**
+ * Opens a page without a session in a locale: the language select is enabled once the page is
+ * hydrated, and a value typed before that would be lost; the locale cookie goes with the others.
+ */
+async function openIn(page: Page, locale: Locale, path: string) {
+  await page.goto(path);
+  const language = page.getByLabel(translate("en", "language.label"));
+  await expect(language).toBeEnabled();
+  await language.selectOption(locale);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+}
 
 for (const locale of ["en", "fr"] as const) {
   test(`an invited address joins the project, then resets its password (${locale})`, async ({
@@ -27,14 +39,16 @@ for (const locale of ["en", "fr"] as const) {
     ).id;
 
     // The administrator invites a new address to our company, as a producer.
-    await page.goto("/login");
-    await page.getByLabel(translate("en", "language.label")).selectOption(locale);
-    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await openIn(page, locale, "/login");
     await page.getByLabel(t("auth.email")).fill(owner.email);
     await page.getByLabel(t("auth.password")).fill(owner.password);
     await page.getByRole("button", { name: t("auth.signIn") }).click();
     await passSecondFactor(page, locale, owner.secret);
     await page.goto(`/projects/${projectId}/parties`);
+    // Enabled once the page is hydrated; a value typed before that would be lost.
+    await expect(
+      page.getByRole("combobox", { name: t("language.label"), exact: true }),
+    ).toBeEnabled();
     const card = page.getByRole("region", { name: t("parties.kinds.internal") });
     const email = `e2e-${randomUUID()}@example.test`;
     await card.getByLabel(t("parties.email")).fill(email);
@@ -57,7 +71,7 @@ for (const locale of ["en", "fr"] as const) {
       expect(message.Subject).toBe(t("mail.invitation.subject"));
       expect(message.Text).not.toContain(projectName);
       link = pathOf(message.Text.match(/https?:\/\/\S+\/join\?token=[A-Za-z0-9_-]{43}/)?.[0] ?? "");
-    } else link = await copied.inputValue();
+    } else link = pathOf(await copied.inputValue());
     expect(link).toMatch(/^\/join\?token=/);
 
     // The invited person opens an account, passes the second factor and accepts.
@@ -68,13 +82,18 @@ for (const locale of ["en", "fr"] as const) {
     );
     // The link is used once.
     await page.goto(link);
+    await expect(
+      page.getByRole("combobox", { name: t("language.label"), exact: true }),
+    ).toBeEnabled();
     await page.getByRole("button", { name: t("auth.join.accept") }).click();
     await expect(page.getByText(t("auth.errors.joinInvalid"))).toBeVisible();
 
     // A password reset, from the sign-in page.
     await page.context().clearCookies();
-    await page.goto("/login");
+    await openIn(page, locale, "/login");
     await page.getByRole("link", { name: t("auth.forgot") }).click();
+    // The sign-in page has an e-mail field too: wait for the reset page before typing.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("auth.reset.title"));
     await page.getByLabel(t("auth.email")).fill(email);
     await page.getByRole("button", { name: t("auth.reset.send") }).click();
     if (!mail) {
@@ -85,6 +104,9 @@ for (const locale of ["en", "fr"] as const) {
     const reset = await waitForMessage(email, 2);
     expect(reset.Subject).toBe(t("mail.reset.subject"));
     await page.goto(pathOf(reset.Text.match(/https?:\/\/\S+\/reset\?token_hash=\S+/)?.[0] ?? ""));
+    await expect(
+      page.getByRole("combobox", { name: t("language.label"), exact: true }),
+    ).toBeEnabled();
     const password = `pw-${randomUUID()}`;
     await page.getByLabel(t("auth.reset.password")).fill(password);
     // Without the code, the password does not change.
@@ -96,7 +118,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // The new password signs in, and the second factor is asked again.
     await page.context().clearCookies();
-    await page.goto("/login");
+    await openIn(page, locale, "/login");
     await page.getByLabel(t("auth.email")).fill(email);
     await page.getByLabel(t("auth.password")).fill(password);
     await page.getByRole("button", { name: t("auth.signIn") }).click();

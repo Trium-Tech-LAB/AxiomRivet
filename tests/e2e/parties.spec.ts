@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
-import { join } from "./join";
+import { issuedLink, join } from "./join";
 import { passSecondFactor } from "./second-factor";
 
 // R11: an external design office gets access through the parties screen, after the administrator
@@ -66,8 +66,7 @@ for (const locale of ["en", "fr"] as const) {
     const list = card.getByRole("region", { name: t("parties.activation.title") });
     await expect(list.getByText(t("parties.activation.empty"))).toBeVisible();
     await list.getByRole("button", { name: t("parties.activation.confirm") }).click();
-    const link = await card.getByLabel(t("parties.link.title")).inputValue();
-    expect(link).toContain("/join?token=");
+    const { link } = await issuedLink(card, locale, email);
     await expect(card.getByRole("listitem").filter({ hasText: email })).toContainText("DES");
 
     // Linking the CCTP to DES names the office that will read it, and waits for a confirmation.
@@ -83,7 +82,8 @@ for (const locale of ["en", "fr"] as const) {
 
     // The invitation opens the account and, once accepted, it reads the project.
     await join(page, locale, link);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(projectName);
+    // A design office lands on its own view of the project.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("office.title"));
     await page.getByRole("link", { name: t("contract.open") }).click();
     await expect(
       page.getByRole("row", { name: new RegExp(CCTP_QUANTIFIED_DOCX.file) }),
@@ -95,6 +95,10 @@ for (const locale of ["en", "fr"] as const) {
     // Back as the administrator: the account's list now names the CCTP, by kind.
     await page.context().clearCookies();
     await page.goto("/login");
+    const language = page.getByLabel(translate("en", "language.label"));
+    await expect(language).toBeEnabled();
+    await language.selectOption(locale);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await page.getByLabel(t("auth.email")).fill(admin.email);
     await page.getByLabel(t("auth.password")).fill(admin.password);
     await page.getByRole("button", { name: t("auth.signIn") }).click();
