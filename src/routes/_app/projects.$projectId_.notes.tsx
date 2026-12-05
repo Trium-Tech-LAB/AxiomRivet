@@ -1,0 +1,470 @@
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { SourceButton } from "@/components/source/SourceViewer";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n";
+import {
+  createNoteCheck,
+  decideNoteItem,
+  getNotes,
+  PENDING_STATES,
+  proposeInventory,
+  recordNoteOutcome,
+} from "@/lib/calc-note/notes";
+import { runCheckFn } from "@/lib/checks/checks";
+import { inputLabel, RULES, type RuleId, ruleInputs } from "@/lib/checks/rules";
+
+export const Route = createFileRoute("/_app/projects/$projectId_/notes")({
+  loader: ({ params }) => getNotes({ data: { projectId: params.projectId } }),
+  component: NotesPage,
+});
+
+type Data = Awaited<ReturnType<typeof getNotes>>;
+type Note = Data["notes"][number];
+type Item = Note["items"][number];
+type Refusal =
+  | "pending"
+  | "citation"
+  | "state"
+  | "stale"
+  | "notValidated"
+  | "forbidden"
+  | "invalid"
+  | "noProvider"
+  | "callCap";
+type Outcome = { ok: true } | { ok: false; error: Refusal };
+
+const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+
+/** Runs a server action, shows its refusal, reloads the page data on success. */
+function useAction() {
+  const router = useRouter();
+  const t = useT();
+  // A click before hydration would be lost.
+  const hydrated = useHydrated();
+  const [error, setError] = useState<Refusal | null>(null);
+  const [pending, setPending] = useState(false);
+  const act = async <T extends Outcome>(call: () => Promise<T>) => {
+    setPending(true);
+    setError(null);
+    try {
+      const outcome = await call();
+      if (!outcome.ok) setError(outcome.error);
+      else await router.invalidate();
+      return outcome;
+    } finally {
+      setPending(false);
+    }
+  };
+  const errorAlert = error && (
+    <Alert variant="destructive">
+      <AlertDescription>{t(`notes.errors.${error}`)}</AlertDescription>
+    </Alert>
+  );
+  return { act, busy: pending || !hydrated, errorAlert };
+}
+
+function NotesPage() {
+  const t = useT();
+  const data = Route.useLoaderData();
+  return (
+    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("notes.title")}</h1>
+      <p className="max-w-3xl text-sm text-muted-foreground">{t("notes.intro")}</p>
+      <div className="grid gap-3 text-sm md:grid-cols-2">
+        <div className="rounded-md border p-3">
+          <h2 className="font-medium">{t("notes.proves")}</h2>
+          <p className="text-muted-foreground">{t("notes.provesText")}</p>
+        </div>
+        <div className="rounded-md border p-3">
+          <h2 className="font-medium">{t("notes.notProves")}</h2>
+          <p className="text-muted-foreground">{t("notes.notProvesText")}</p>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {t("notes.fireSafety")} {t("notes.noVerdict")}
+      </p>
+      {data.notes.length === 0 && <p className="text-sm">{t("notes.none")}</p>}
+      {data.notes.map((note) => (
+        <NoteCard key={note.document_id} note={note} data={data} />
+      ))}
+    </section>
+  );
+}
+
+function NoteCard({ note, data }: { note: Note; data: Data }) {
+  const t = useT();
+  const { act, busy, errorAlert } = useAction();
+  const [run, setRun] = useState<{
+    proposed: number;
+    examined: number;
+    refused: number;
+    remaining: number;
+    next: number;
+  } | null>(null);
+  const propose = (from: number) =>
+    void act(() => proposeInventory({ data: { documentId: note.document_id, from } })).then(
+      (outcome) => {
+        if (outcome.ok)
+          setRun({
+            proposed: outcome.proposed,
+            examined: outcome.examined,
+            refused: outcome.refused.length,
+            remaining: outcome.remaining,
+            next: outcome.next,
+          });
+      },
+    );
+  return (
+    <section
+      aria-label={`${note.code} ${note.index_label}`}
+      data-testid="note"
+      className="flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <header className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">
+          {note.code} {note.index_label} &middot; {note.title}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {note.file_name} &middot;{" "}
+          {note.producer ? t("notes.producer", { name: note.producer }) : t("notes.ours")}
+        </p>
+        <p data-testid="note-counts" className="text-sm">
+          {t("notes.counts", {
+            checked: note.checked,
+            reviewed: note.reviewed,
+            notApplicable: note.not_applicable,
+            pending: note.pending,
+            rejected: note.rejected,
+          })}
+        </p>
+        {note.items.length === 0 ? (
+          <p className="text-sm text-amber-700 dark:text-amber-400">{t("notes.noInventory")}</p>
+        ) : (
+          note.pending > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">{t("notes.pendingBlock")}</p>
+          )
+        )}
+      </header>
+      {data.canDecide && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={busy} onClick={() => propose(0)}>
+            {busy ? t("notes.proposing") : t("notes.propose")}
+          </Button>
+          {run && (
+            <>
+              <span data-testid="inventory-run" className="text-sm text-muted-foreground">
+                {t("notes.proposed", run)}
+              </span>
+              {run.remaining > 0 && (
+                <Button variant="outline" disabled={busy} onClick={() => propose(run.next)}>
+                  {t("notes.more")}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {errorAlert}
+      <ul className="flex flex-col gap-3">
+        {note.items.map((item) => (
+          <ItemCard key={item.item_id} item={item} data={data} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ItemCard({ item, data }: { item: Item; data: Data }) {
+  const t = useT();
+  const { act, busy, errorAlert } = useAction();
+  const pending = (PENDING_STATES as readonly string[]).includes(item.state);
+  const anchor = item.anchor;
+  return (
+    <li
+      data-testid={`item-${item.state}`}
+      aria-label={item.quantity}
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+    >
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="font-medium">{item.quantity}</span>
+        <span>
+          {item.value} {item.unit}
+        </span>
+        <Badge variant={pending ? "outline" : item.state === "rejected" ? "secondary" : "default"}>
+          {t(`notes.states.${item.state as "proposed"}`)}
+        </Badge>
+        {item.origin === "llm" && (
+          <span className="text-xs text-muted-foreground">
+            {t("notes.fromModel")} &middot; {t("notes.indicative")}
+          </span>
+        )}
+        {item.decidedBy && (
+          <span className="text-xs text-muted-foreground">
+            {t("notes.decidedBy", { who: item.decidedBy })}
+          </span>
+        )}
+      </div>
+      <div className="flex items-start gap-2">
+        <blockquote className="border-l-2 pl-3 text-muted-foreground">{item.passage}</blockquote>
+        {!data.external && (
+          <SourceButton source={{ fragmentId: item.fragment_id, passage: item.passage }} />
+        )}
+      </div>
+      {anchor && (
+        <p className="text-xs text-muted-foreground">
+          {anchor.sheet &&
+            anchor.cell &&
+            t("notes.cell", { sheet: anchor.sheet, cell: anchor.cell })}
+          {anchor.hidden && ` (${t("notes.hidden")})`}
+          {anchor.formula && ` · ${t("notes.formula", { formula: anchor.formula })}`}
+          {anchor.page && t("notes.page", { page: anchor.page })}
+        </p>
+      )}
+      {item.inputs.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("notes.inputs", { inputs: item.inputs.join(", ") })}
+        </p>
+      )}
+      {item.reason && (
+        <p>
+          {item.outcome === "reviewed" && item.decidedBy
+            ? t("notes.reviewed", { who: item.decidedBy, reason: item.reason })
+            : t("notes.reasoned", { reason: item.reason })}
+        </p>
+      )}
+      {item.check_id && item.rule && (
+        <p data-testid="item-check">
+          {t("notes.checkLabel", {
+            rule: t(`checks.rules.${item.rule as RuleId}`),
+            object: item.object_label ?? "",
+          })}
+          {": "}
+          {item.result_state
+            ? t(`checks.states.${item.result_state as "satisfied"}`)
+            : t("checks.noResult")}
+          {item.assurance && ` · ${t(`checks.assurance.${item.assurance}`)}`}
+          {item.indicative && ` · ${t("notes.indicative")}`}
+        </p>
+      )}
+      {data.canDecide && <ItemActions item={item} data={data} act={act} busy={busy} />}
+      {errorAlert}
+    </li>
+  );
+}
+
+function ItemActions({
+  item,
+  data,
+  act,
+  busy,
+}: {
+  item: Item;
+  data: Data;
+  act: ReturnType<typeof useAction>["act"];
+  busy: boolean;
+}) {
+  const t = useT();
+  const [rule, setRule] = useState<RuleId>("threshold");
+  const id = item.item_id;
+  const reasonForm = (kind: "reviewed" | "not_applicable", label: string) => (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
+        void act(() => recordNoteOutcome({ data: { itemId: id, kind, reason } }));
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${kind}-${id}`}>{t("notes.reason")}</Label>
+        <Input id={`${kind}-${id}`} name="reason" required className="w-72" />
+      </div>
+      <Button type="submit" size="sm" variant="outline" disabled={busy}>
+        {label}
+      </Button>
+    </form>
+  );
+  if (item.state === "proposed")
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void act(() => decideNoteItem({ data: { rowId: item.row_id, status: "validated" } }))
+            }
+          >
+            {t("notes.validate")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void act(() => decideNoteItem({ data: { rowId: item.row_id, status: "rejected" } }))
+            }
+          >
+            {t("notes.reject")}
+          </Button>
+        </div>
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            void act(() =>
+              decideNoteItem({
+                data: {
+                  rowId: item.row_id,
+                  status: "validated",
+                  value: String(form.get("value") ?? ""),
+                  unit: String(form.get("unit") ?? ""),
+                },
+              }),
+            );
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`value-${id}`}>{t("notes.value")}</Label>
+            <Input
+              id={`value-${id}`}
+              name="value"
+              defaultValue={item.value}
+              required
+              className="w-32"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`unit-${id}`}>{t("notes.unit")}</Label>
+            <Input id={`unit-${id}`} name="unit" defaultValue={item.unit ?? ""} className="w-24" />
+          </div>
+          <Button type="submit" size="sm" variant="outline" disabled={busy}>
+            {t("notes.correct")}
+          </Button>
+        </form>
+      </div>
+    );
+  if (item.state === "validated") {
+    const spec = ruleInputs(rule);
+    return (
+      <div className="flex flex-col gap-2">
+        {data.canCheck && data.requirements.length > 0 && (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const inputName = String(form.get("input") ?? "");
+              void act(() =>
+                createNoteCheck({
+                  data: {
+                    itemId: id,
+                    requirementId: String(form.get("requirement")),
+                    rule,
+                    objectLabel: String(form.get("object")),
+                    ...(inputName && { inputName }),
+                  },
+                }),
+              );
+            }}
+          >
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`req-${id}`}>{t("notes.requirement")}</Label>
+              <select id={`req-${id}`} name="requirement" className={`${selectClass} w-64`}>
+                {data.requirements.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.text}
+                    {r.threshold && ` (${r.comparator} ${r.threshold} ${r.unit})`}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`rule-${id}`}>{t("notes.rule")}</Label>
+              <select
+                id={`rule-${id}`}
+                name="rule"
+                value={rule}
+                onChange={(event) => setRule(event.target.value as RuleId)}
+                className={`${selectClass} max-w-xs`}
+              >
+                {RULES.map((r) => (
+                  <option key={r} value={r}>
+                    {t(`checks.rules.${r}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`input-${id}`}>{t("notes.inputName")}</Label>
+              <select id={`input-${id}`} name="input" className={selectClass}>
+                {[...spec.required, ...spec.optional].map((name) => (
+                  <option key={name} value={name}>
+                    {inputLabel(t, name)}
+                  </option>
+                ))}
+                <option value="">{t("notes.noInput")}</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`object-${id}`}>{t("notes.object")}</Label>
+              <Input id={`object-${id}`} name="object" required className="w-40" />
+            </div>
+            <Button type="submit" size="sm" disabled={busy}>
+              {t("notes.createCheck")}
+            </Button>
+          </form>
+        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void act(() => recordNoteOutcome({ data: { itemId: id, kind: "not_checked" } }))
+            }
+          >
+            {t("notes.notChecked")}
+          </Button>
+        </div>
+        {reasonForm("not_applicable", t("notes.notApplicable"))}
+      </div>
+    );
+  }
+  if (item.state === "not_checked")
+    return (
+      <div className="flex flex-col gap-2">
+        {reasonForm("reviewed", t("notes.review"))}
+        {reasonForm("not_applicable", t("notes.notApplicable"))}
+      </div>
+    );
+  if ((item.state === "awaiting_run" || item.state === "to_revalidate") && item.check_id) {
+    const checkId = item.check_id;
+    return (
+      <div>
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void act(async () => {
+              const outcome = await runCheckFn({ data: { checkId } });
+              if (outcome.ok) return outcome;
+              const known = ["notValidated", "stale", "forbidden"] as const;
+              const error = known.find((k) => k === outcome.error) ?? "invalid";
+              return { ok: false as const, error };
+            })
+          }
+        >
+          {t("checks.run")}
+        </Button>
+      </div>
+    );
+  }
+  return null;
+}
