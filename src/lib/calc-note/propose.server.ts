@@ -1,0 +1,190 @@
+// R19: the model proposes the inventory of a calculation note, fragment by fragment, with the
+// values the note's reader found as hints. Every item is checked here before it is recorded as
+// proposed (invariant 2), and the database checks its citation again; a person of the internal
+// party then validates, corrects or rejects it (invariant 3).
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { findBannedWords } from "@/i18n/banned-words";
+import { locatePassage } from "../assessment/verify";
+import type { Database, Json } from "../database.types";
+import {
+  type InventoryModel,
+  LlmError,
+  type NoteCandidate,
+  OUTPUT_LIMITS,
+  type TokenUsage,
+} from "../llm";
+import { canonicalUnit, type NoteLanguage, readNumber } from "./numbers";
+import { buildInventoryPrompt, INVENTORY_PROMPT_VERSION } from "./prompt";
+import { readCalculationNote } from "./read";
+
+type Client = SupabaseClient<Database>;
+
+/** Fragments sent to the model per run, so that one click never runs unbounded calls. */
+export const MAX_FRAGMENTS_PER_RUN = 20;
+
+const PROPOSER_ROLES = ["producer", "checker"];
+
+export type InventoryRun = {
+  proposed: number;
+  examined: number;
+  refused: { fragmentId: string; reason: "citation" | "model_error" }[];
+  /** Fragments with a number left after this run; the next run starts at `next`. */
+  remaining: number;
+  next: number;
+  calls: number;
+  usage: TokenUsage;
+};
+
+type Item = { quantity: string; value: string; unit: string; passage: string; inputs: string[] };
+
+/** Numbers written in a passage, as values. */
+function writtenValues(passage: string, language: NoteLanguage) {
+  return (passage.match(/[-−]?\d(?:[\d   .,]*\d)?/g) ?? [])
+    .map((n) => readNumber(n.trim(), language)?.value)
+    .filter((v): v is string => !!v);
+}
+
+/**
+ * What a model item may become: an exact citation, a value the reader found there or written in
+ * the passage, a unit folded as the engine reads it, a quantity without a banned word.
+ */
+export function guardItem(
+  fragmentText: string,
+  item: Item,
+  candidates: (NoteCandidate & { anchor: unknown })[],
+  language: NoteLanguage,
+) {
+  const passage = locatePassage(fragmentText, item.passage);
+  if (!passage?.trim()) return null;
+  const fromReader = candidates.find((c) => c.passage === passage && c.value === item.value);
+  const value = fromReader ? item.value : readNumber(item.value.trim(), language)?.value;
+  if (!value || !(fromReader || writtenValues(passage, language).includes(value))) return null;
+  const quantity = item.quantity.trim();
+  return {
+    passage,
+    value,
+    unit: item.unit.trim() ? canonicalUnit(item.unit.trim()).unit.slice(0, 20) : null,
+    quantity: quantity && findBannedWords(quantity).length === 0 ? quantity : passage.slice(0, 200),
+    inputs: item.inputs.map((i) => i.trim()).filter((i) => i.length > 0 && i.length <= 100),
+    anchor: (fromReader ?? candidates.find((c) => c.passage === passage))?.anchor ?? null,
+  };
+}
+
+/** Proposes items for the fragments of a note that have a number and no item yet, from `from`. */
+export async function proposeNoteInventory(
+  supabase: Client,
+  model: InventoryModel,
+  documentId: string,
+  from = 0,
+): Promise<InventoryRun> {
+  const document = await supabase
+    .from("document")
+    .select("id, project_id, storage_path, language")
+    .eq("id", documentId)
+    .single();
+  if (document.error) throw new Error(document.error.message);
+  // The model is called only for a role that may record a proposal (propose_note_item).
+  const roles = await supabase.rpc("my_roles", { p_project_id: document.data.project_id });
+  if (roles.error) throw new Error(roles.error.message);
+  if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
+    throw new Error("only a producer or a checker proposes an inventory");
+  const [fragments, items] = await Promise.all([
+    supabase
+      .from("fragment")
+      .select("id, ordinal, text, sheet, cell")
+      .eq("document_id", documentId)
+      .order("ordinal"),
+    supabase.from("note_item").select("fragment_id").eq("document_id", documentId),
+  ]);
+  for (const r of [fragments, items]) if (r.error) throw new Error(r.error.message);
+  const language: NoteLanguage = document.data.language === "english" ? "en" : "fr";
+  const done = new Set((items.data ?? []).map((i) => i.fragment_id));
+  const todo = (fragments.data ?? []).filter(
+    (f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id),
+  );
+  const batch = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
+  const run: InventoryRun = {
+    proposed: 0,
+    examined: 0,
+    refused: [],
+    remaining: todo.length - batch.length,
+    next: (batch.at(-1)?.ordinal ?? from - 1) + 1,
+    calls: 0,
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+  if (batch.length === 0) return run;
+
+  // The reader's values, with where each sits (sheet, cell and formula of a workbook).
+  if (!document.data.storage_path) throw new Error("the note has no stored file");
+  const file = await supabase.storage.from("documents").download(document.data.storage_path);
+  if (file.error) throw new Error(file.error.message);
+  const reading = await readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
+    language,
+  });
+
+  for (const fragment of batch) {
+    const candidates = reading.values
+      .filter((v) => v.fragment === fragment.ordinal)
+      .map((v) => ({
+        passage: v.passage,
+        value: v.value,
+        unit: v.unit,
+        label: v.label ?? v.header,
+        anchor: v.anchor,
+      }));
+    let answer: Awaited<ReturnType<InventoryModel["proposeNoteItems"]>>;
+    try {
+      run.calls++;
+      answer = await model.proposeNoteItems(
+        buildInventoryPrompt(
+          fragment,
+          candidates.map(({ anchor: _, ...c }) => c),
+        ),
+        {
+          id: fragment.id,
+          text: fragment.text,
+          article: null,
+          sectionPath: [],
+          page: null,
+          sheet: fragment.sheet,
+        },
+        candidates.map(({ anchor: _, ...c }) => c),
+      );
+    } catch (error) {
+      if (!(error instanceof LlmError)) throw error;
+      run.refused.push({ fragmentId: fragment.id, reason: "model_error" });
+      continue;
+    }
+    run.usage.inputTokens += answer.usage?.inputTokens ?? 0;
+    run.usage.outputTokens += answer.usage?.outputTokens ?? 0;
+    run.examined++;
+    const seen = new Set<string>();
+    for (const item of answer.items.slice(0, OUTPUT_LIMITS.noteItems)) {
+      const guarded = guardItem(fragment.text, item, candidates, language);
+      const key = guarded && `${guarded.passage}\u0000${guarded.value}`;
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      const { error } = guarded
+        ? await supabase.rpc("propose_note_item", {
+            p_document_id: documentId,
+            p_quantity: guarded.quantity,
+            p_value: guarded.value,
+            p_unit: guarded.unit ?? "",
+            p_inputs: guarded.inputs,
+            p_fragment_id: fragment.id,
+            p_passage: guarded.passage,
+            p_anchor: (guarded.anchor ?? undefined) as Json | undefined,
+            p_origin: "llm",
+            p_model: model.model,
+            p_prompt_version: INVENTORY_PROMPT_VERSION,
+          })
+        : { error: { code: "AR071", message: "citation" } };
+      // A citation the database refuses is a refused proposal, never a displayed one.
+      if (error && !["AR071", "23514"].includes(error.code)) throw new Error(error.message);
+      if (error) run.refused.push({ fragmentId: fragment.id, reason: "citation" });
+      else run.proposed++;
+    }
+  }
+  return run;
+}

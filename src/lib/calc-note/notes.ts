@@ -1,0 +1,181 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { RULES } from "../checks/rules";
+import { CallCapError, type ModelClient, NoProviderError } from "../llm";
+import { resolveModel } from "../model-settings/settings.server";
+import { requireUser } from "../supabase.server";
+import { proposeNoteInventory } from "./propose.server";
+
+/** Maps a database refusal to a code the screen translates. */
+function refusal(code: string | undefined) {
+  if (code === "AR070") return "pending" as const;
+  if (code === "AR071") return "citation" as const;
+  if (code === "AR005") return "state" as const;
+  if (code === "AR003") return "stale" as const;
+  if (code === "AR001") return "notValidated" as const;
+  if (code === "42501") return "forbidden" as const;
+  return "invalid" as const;
+}
+
+const outcome = (error: { code?: string } | null) =>
+  error ? { ok: false as const, error: refusal(error.code) } : { ok: true as const };
+
+/** States of an item that leave it pending: the note does not leave internal checking. */
+export const PENDING_STATES = [
+  "proposed",
+  "validated",
+  "not_checked",
+  "awaiting_run",
+  "to_revalidate",
+] as const;
+
+/** The calculation notes the caller reads, each with its items and counts. */
+export const getNotes = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const access = await supabase.rpc("my_access", { p_project_id: data.projectId });
+    if (access.error) throw new Error(access.error.message);
+    const external = (access.data ?? []).some((a) => a.party_kind !== "internal");
+    const [notes, roles, decisions, members] = await Promise.all([
+      supabase.rpc("note_list", { p_project_id: data.projectId }),
+      supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      // A design office reads no requirement: it checks nothing here.
+      external
+        ? { data: [], error: null }
+        : supabase
+            .from("requirement_decision")
+            .select("requirement_id, status, text, quantity_kind, comparator, threshold, unit")
+            .eq("project_id", data.projectId)
+            .eq("status", "validated"),
+      supabase.rpc("project_members", { p_project_id: data.projectId }),
+    ]);
+    for (const r of [notes, roles, decisions, members])
+      if (r.error) throw new Error(r.error.message);
+    const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
+    const withItems = await Promise.all(
+      (notes.data ?? []).map(async (note) => {
+        const items = await supabase.rpc("note_items", { p_document_id: note.document_id });
+        if (items.error) throw new Error(items.error.message);
+        return {
+          ...note,
+          items: (items.data ?? []).map((i) => ({
+            ...i,
+            decidedBy: i.decided_by ? (emailOf.get(i.decided_by) ?? null) : null,
+            anchor: i.anchor as {
+              sheet?: string;
+              cell?: string;
+              formula?: string | null;
+              hidden?: boolean;
+              page?: number;
+            } | null,
+          })),
+        };
+      }),
+    );
+    return {
+      notes: withItems,
+      external,
+      canDecide: !external && (roles.data ?? []).some((r) => r === "producer" || r === "checker"),
+      canCheck: !external && (roles.data ?? []).includes("producer"),
+      requirements: (decisions.data ?? [])
+        .filter((d) => d.quantity_kind)
+        .map((d) => ({
+          id: d.requirement_id as string,
+          text: d.text as string,
+          comparator: d.comparator,
+          threshold: d.threshold,
+          unit: d.unit,
+        })),
+    };
+  });
+
+export const proposeInventory = createServerFn({ method: "POST" })
+  .validator(z.object({ documentId: z.uuid(), from: z.number().int().min(0).default(0) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    let model: ModelClient;
+    try {
+      model = await resolveModel("default");
+    } catch (error) {
+      if (error instanceof NoProviderError)
+        return { ok: false as const, error: "noProvider" as const };
+      throw error;
+    }
+    try {
+      return {
+        ok: true as const,
+        ...(await proposeNoteInventory(supabase, model, data.documentId, data.from)),
+      };
+    } catch (error) {
+      if (error instanceof CallCapError) return { ok: false as const, error: "callCap" as const };
+      throw error;
+    }
+  });
+
+export const decideNoteItem = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      rowId: z.uuid(),
+      status: z.enum(["validated", "rejected"]),
+      quantity: z.string().trim().min(1).max(200).optional(),
+      /** A correction, written with a point or a comma as decimal mark. */
+      value: z
+        .string()
+        .trim()
+        .regex(/^-?[0-9]{1,12}([.,][0-9]{1,12})?$/)
+        .optional(),
+      unit: z.string().trim().max(20).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("decide_note_item", {
+      p_revises_id: data.rowId,
+      p_status: data.status,
+      ...(data.quantity && { p_quantity: data.quantity }),
+      ...(data.value && { p_value: data.value.replace(",", ".") }),
+      ...(data.unit !== undefined && { p_unit: data.unit }),
+    });
+    return outcome(error);
+  });
+
+export const recordNoteOutcome = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      itemId: z.uuid(),
+      kind: z.enum(["not_checked", "reviewed", "not_applicable"]),
+      reason: z.string().trim().max(2000).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_note_item_outcome", {
+      p_item_id: data.itemId,
+      p_kind: data.kind,
+      ...(data.reason && { p_reason: data.reason }),
+    });
+    return outcome(error);
+  });
+
+export const createNoteCheck = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      itemId: z.uuid(),
+      requirementId: z.uuid(),
+      rule: z.enum(RULES),
+      objectLabel: z.string().trim().min(1).max(200),
+      inputName: z.string().min(1).max(40).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("create_note_check", {
+      p_item_id: data.itemId,
+      p_requirement_id: data.requirementId,
+      p_rule: data.rule,
+      p_object_label: data.objectLabel,
+      ...(data.inputName && { p_input_name: data.inputName }),
+    });
+    return outcome(error);
+  });
