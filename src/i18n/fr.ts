@@ -1934,6 +1934,71 @@ export const fr: Messages = {
       invalid: "Refusé : vérifiez le motif.",
     },
   },
+  smoke: {
+    open: "Zones de désenfumage",
+    title: "Zones de désenfumage : ventilateurs et dispositifs commandés",
+    intro:
+      "Chaque zone de désenfumage d'une note de désenfumage, avec les ventilateurs et les dispositifs actionnés de sécurité que la note lui donne, telle qu'une personne l'a saisie depuis un passage de la note, confrontée aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans des zones. Chaque élément manquant ou en trop est listé avec sa source, pour qu'une personne tranche ; l'outil ne tranche rien.",
+    indicative: "Non validé, résultat indicatif",
+    external: "Les zones de désenfumage ne sont lues que par les comptes de l'entreprise.",
+    noNote:
+      "Aucune note de désenfumage : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot de désenfumage.",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun élément n'est recherché.",
+    drawingsOff:
+      "Plans des zones : non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot de désenfumage ; aucun élément n'est donc dit manquant sur ces plans ou en trop.",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    zones: {
+      title: "Zones des notes",
+      none: "Aucune zone saisie.",
+      fans: "Ventilateurs",
+      devices: "Dispositifs actionnés de sécurité",
+      withdraw: "Retirer la zone {zone}",
+    },
+    form: {
+      title: "Saisir une zone",
+      intro:
+        "Saisissez chaque zone telle que la note la donne ; saisir à nouveau une zone du même nom la remplace. Les repères sont séparés par des virgules.",
+      note: "Note",
+      zone: "Zone",
+      fans: "Ventilateurs (repères)",
+      devices: "Dispositifs actionnés de sécurité (repères)",
+      fragment: "Passage de la note",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer la zone",
+    },
+    kinds: { fan: "Ventilateur", device: "Dispositif actionné de sécurité" },
+    counts: {
+      title: "Décompte",
+      items:
+        "{zones} zones, {items} éléments, dont {notSought} non lus par le motif de repère (listés)",
+      schedules:
+        "Bordereaux et DPGF : {sought} éléments recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawings:
+        "Plans des zones : {sought} éléments recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans de zone lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      schedulesMissing: "Absents des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, dans aucune zone",
+      drawingsMissing: "Absents des plans des zones",
+      drawingsExtra: "Sur les plans des zones, dans aucune zone",
+      notSought: "Non lus par le motif de repère",
+      empty: "Rien de listé.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage de la note, ou le document n'est pas une note de désenfumage.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
+      invalid:
+        "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
+    },
+  },
   notes: {
     open: "Notes de calcul",
     title: "Notes de calcul",

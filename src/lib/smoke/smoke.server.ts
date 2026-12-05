@@ -1,0 +1,103 @@
+// R27: the smoke zones of the current smoke control notes and their reconciliation. Every read goes
+// through the caller's client, under row-level security (R11); a design office reads nothing of it.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import { all, currentDocuments, currentPattern, drawings, listings } from "../tags/tags.server";
+import { reconcileSmoke, type Zone } from "./reconcile";
+
+type Client = SupabaseClient<Database>;
+
+export async function smokeOverview(db: Client, projectId: string) {
+  const [roles, access, packages] = await Promise.all([
+    db.rpc("my_roles", { p_project_id: projectId }),
+    db.rpc("my_access", { p_project_id: projectId }),
+    db.from("work_package").select("id, code, trade").eq("project_id", projectId).order("code"),
+  ]);
+  for (const r of [roles, access, packages]) if (r.error) throw new Error(r.error.message);
+  const external = (access.data ?? []).some((a) => a.party_kind !== "internal");
+  const smoke = new Set(
+    (packages.data ?? []).filter((p) => p.trade === "smoke_control").map((p) => p.id),
+  );
+  const base = {
+    external,
+    canEnter: !external && (roles.data ?? []).some((r) => r === "producer" || r === "checker"),
+  };
+  if (external) return { ...base, pattern: null, notes: [], zones: [], reconciliation: null };
+
+  // The current index of each calculation note of a smoke control work package.
+  const notes = (await currentDocuments(db, projectId, "calculation_note")).filter(
+    (n) => n.workPackageId && smoke.has(n.workPackageId),
+  );
+  const noteIds = notes.map((n) => n.id);
+  const [rows, fragments, pattern] = await Promise.all([
+    noteIds.length
+      ? all((from, to) =>
+          db
+            .from("smoke_zone")
+            .select("id, document_id, zone, fans, devices, fragment_id, passage, withdrawn")
+            .in("document_id", noteIds)
+            .order("seq", { ascending: false })
+            .range(from, to),
+        )
+      : [],
+    noteIds.length
+      ? all((from, to) =>
+          db
+            .from("fragment")
+            .select("id, document_id, page, text")
+            .in("document_id", noteIds)
+            .order("document_id")
+            .order("ordinal")
+            .range(from, to),
+        )
+      : [],
+    currentPattern(db, projectId),
+  ]);
+  // The latest row of each zone of a note is current; a withdrawn one removes the zone.
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    const key = `${r.document_id}:${r.zone.trim().toLowerCase()}`;
+    if (!latest.has(key)) latest.set(key, r);
+  }
+  const label = new Map(notes.map((n) => [n.id, n.label]));
+  const zones: Zone[] = [...latest.values()]
+    .filter((r) => !r.withdrawn)
+    .map((r) => ({
+      id: r.id,
+      documentId: r.document_id,
+      note: label.get(r.document_id) ?? "",
+      zone: r.zone,
+      fans: r.fans,
+      devices: r.devices,
+      fragmentId: r.fragment_id ?? "",
+      passage: r.passage ?? "",
+    }))
+    .sort((a, b) => a.note.localeCompare(b.note) || a.zone.localeCompare(b.zone));
+
+  // Schedules and bills in force of a smoke control package or common to every package; drawings
+  // of a smoke control package, with their latest reading by the current pattern.
+  const inScope = (ids: (string | null)[]) => ids.some((id) => id !== null && smoke.has(id));
+  const schedules = pattern
+    ? (await listings(db, projectId, pattern)).filter(
+        (l) => l.source !== "note" && (l.workPackageIds.length === 0 || inScope(l.workPackageIds)),
+      )
+    : [];
+  const zoneDrawings = (await drawings(db, projectId, pattern?.id ?? null)).filter((d) =>
+    inScope([d.workPackageId]),
+  );
+  return {
+    ...base,
+    pattern,
+    notes: notes.map((n) => ({
+      id: n.id,
+      label: n.label,
+      fragments: fragments
+        .filter((f) => f.document_id === n.id)
+        .map((f) => ({ id: f.id, page: f.page, text: f.text })),
+    })),
+    zones,
+    reconciliation: reconcileSmoke(zones, pattern, schedules, zoneDrawings),
+  };
+}
+
+export type SmokeOverview = Awaited<ReturnType<typeof smokeOverview>>;

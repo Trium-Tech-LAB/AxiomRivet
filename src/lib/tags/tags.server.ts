@@ -14,7 +14,7 @@ export const LISTING_KINDS = ["schedule", "dpgf"] as const;
 
 const PAGE = 1000;
 /** Every row of a query, page by page (the API returns 1,000 rows at most). */
-async function all<T>(
+export async function all<T>(
   page: (
     from: number,
     to: number,
@@ -131,7 +131,11 @@ export async function recordTagReading(
 }
 
 /** Where each tag of the pattern is listed: rows of schedules and bills in force, note items. */
-async function listings(db: Client, projectId: string, pattern: TagPattern): Promise<Listing[]> {
+export async function listings(
+  db: Client,
+  projectId: string,
+  pattern: TagPattern,
+): Promise<Listing[]> {
   const regex = tagRegex(pattern);
   const tagsOf = (text: string) => [...new Set(findTags(text, pattern, regex).map((m) => m.tag))];
   const inForce = await db.rpc("baseline_in_force", { p_project_id: projectId });
@@ -220,7 +224,7 @@ async function listings(db: Client, projectId: string, pattern: TagPattern): Pro
  * latest one drafted, as the register shows it), else the latest imported. Earlier indices are
  * superseded.
  */
-async function currentDocuments(
+export async function currentDocuments(
   db: Client,
   projectId: string,
   kind: "drawing" | "calculation_note",
@@ -268,7 +272,7 @@ async function currentDocuments(
 }
 
 /** The current index of each drawing of the register, with its latest reading by `patternId`. */
-async function drawings(db: Client, projectId: string, patternId: string | null) {
+export async function drawings(db: Client, projectId: string, patternId: string | null) {
   const current = await currentDocuments(db, projectId, "drawing");
   const readings = patternId
     ? await all((from, to) =>
