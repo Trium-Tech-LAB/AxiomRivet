@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type LinkEvidence, type LinkProposal, proposeLinks } from "../chains/threads";
 import type { Database } from "../database.types";
+import type { LinkKind } from "../links/templates";
 import type { RefusalCause } from "../refusals/list";
 
 type Client = SupabaseClient<Database>;
@@ -40,7 +41,12 @@ export type Exchange = {
     id: string;
     returnDocumentId: string;
     at: string;
-    remarks: { id: string; text: string }[];
+    /** R12a: with the possible impacts we kept on each, those the reader's scope holds. */
+    remarks: {
+      id: string;
+      text: string;
+      impacts: { entryId: string; code: string; title: string; kind: LinkKind }[];
+    }[];
   } | null;
   /** Ours only: our remarks raised again on a later return, proposed or decided. */
   links: (LinkProposal & { state: LinkState; evidence: LinkEvidence })[];
@@ -109,10 +115,24 @@ export async function readExchanges(
   const commentIds = must(packages).flatMap((p) =>
     p.rework_package_remark.map((r) => r.comment_id),
   );
-  const comments = commentIds.length
-    ? must(await supabase.from("comment").select("id, original_text").in("id", commentIds))
+  const packageIds = must(packages).map((p) => p.id);
+  const [comments, impacts] = await Promise.all([
+    commentIds.length
+      ? supabase.from("comment").select("id, original_text").in("id", commentIds)
+      : { data: [], error: null },
+    packageIds.length
+      ? supabase
+          .from("rework_package_impact")
+          .select("package_id, comment_id, link_kind, impacted_entry_id")
+          .in("package_id", packageIds)
+      : { data: [], error: null },
+  ]);
+  const impactedIds = [...new Set(must(impacts).map((i) => i.impacted_entry_id))];
+  const impacted = impactedIds.length
+    ? must(await supabase.from("register_entry").select("id, code, title").in("id", impactedIds))
     : [];
-  const textOf = new Map(comments.map((c) => [c.id, c.original_text]));
+  const entryOf = new Map(impacted.map((e) => [e.id, e]));
+  const textOf = new Map(must(comments).map((c) => [c.id, c.original_text]));
 
   const urls = await Promise.all(
     must(files).map(async (f) => {
@@ -161,6 +181,14 @@ export async function readExchanges(
         remarks: p.rework_package_remark.map((r) => ({
           id: r.comment_id,
           text: textOf.get(r.comment_id) ?? "",
+          impacts: must(impacts)
+            .filter((i) => i.package_id === p.id && i.comment_id === r.comment_id)
+            .map((i) => ({
+              entryId: i.impacted_entry_id,
+              code: entryOf.get(i.impacted_entry_id)?.code ?? "",
+              title: entryOf.get(i.impacted_entry_id)?.title ?? "",
+              kind: i.link_kind,
+            })),
         })),
       };
   }

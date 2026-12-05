@@ -250,6 +250,12 @@ order. The office acknowledges the order and answers its declared-hours clause; 
 revision of a packaged piece shows "inputs changed since the order" on both sides, naming the piece
 as it was sent. No price, amount or rate is stored anywhere.
 
+A **question** (R14, *Questions* screen) is between us and one design office, asked by either
+side about an order to it, a deliverable it produces or a passage of a piece it already reads
+(nothing is shared by asking). Every active account of that office reads it with its answer and
+closing; an internal account limited to some work packages reads no question; another office
+reads nothing.
+
 Revoking an account or removing a work package from its list takes effect at its next request.
 A **download link already issued stays valid for up to one hour** after that (signed Storage
 links last an hour): someone who copied it can still fetch that one file until it expires.

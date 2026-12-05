@@ -272,7 +272,10 @@ describe("the catalog (design test 2)", () => {
         'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
         'send_rework_package', 'decide_index_remark_link', 'send_order', 'record_piece_revision',
         'require_order_party', 'acknowledge_order', 'decide_hours_clause', 'order_input_changes',
-        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal'])
+        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal',
+        'question_side_on', 'question_side_in_scope', 'ask_question', 'answer_question',
+        'close_question', 'create_entry_link', 'withdraw_entry_link', 'clear_entry_flag',
+        'decide_remark_impact'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -351,6 +354,15 @@ describe("the catalog (design test 2)", () => {
         "order_input_changes",
         "record_piece_revision",
         "send_order",
+      ],
+      // R14: an account of the question's party, or one of ours with every work package and a role.
+      questions: ["answer_question", "ask_question", "close_question"],
+      // R12a: our role and the scope of the entries at both ends of the link.
+      links: [
+        "clear_entry_flag",
+        "create_entry_link",
+        "decide_remark_impact",
+        "withdraw_entry_link",
       ],
       // Membership, ownership or the readable subject row.
       member: [
