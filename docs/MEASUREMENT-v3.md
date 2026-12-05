@@ -602,3 +602,34 @@ while it holds none); counts now by deliverable with occurrences beside; project
 order before the remarks (no deadlock across two projects); the author of a mark shown. Left as
 notes: an item created after verification shows as not marked at approval; the proposals carry no
 feedback button (no model writes them).
+
+## R38 — Interface register (plan v3 step 48)
+
+### What this shows, on fabricated documents
+
+- Two fabricated CCTPs of packages 07 and 12 that each put the fans' power connection on
+  themselves, a CCTP of 07 mentioning an access hatch coordinated with package 15, a piece
+  common to the contract putting the damper control wiring on package 12, a decoy naming package
+  15 in passing with an injected instruction, and a fragment naming no other package
+  (`tests/db/interfaces.test.ts`). The run reads the five fragments that name another package and
+  not the sixth; every item is `proposed`; a second run reads nothing again.
+- After a person merges the two proposals (one validated with both passages, the other
+  rejected), the item is flagged as an overlap with both citations; the hatch, validated as only
+  mentioned, is flagged as a gap with "no passage of a piece of 15 cited"; the wiring, assigned
+  once by the common piece, carries no flag (`tests/e2e/interfaces.spec.ts`, en and fr, the same
+  journey on the screen).
+- The decoy yields proposals only: no validated item, no status, and neither a direct insert of a
+  model's validation nor a status on a proposal is accepted.
+- An account limited to package 07 sees the same overlap with one hidden passage counted and the
+  text of package 12's piece absent; it cannot correct the item. A design office reads no row and
+  is refused by every function. A fragment, a side, a citation or a link target of another project
+  gets the same answer as an unknown id; a forged side, assignment or passage is refused.
+- A model's proposal takes feedback and is drawn in the sampled audit.
+
+### What this does not show
+
+- Nothing about real contract pieces: how many interfaces a model finds or misses, how often its
+  passages are exact, or whether the flags match what coordination meetings settle. Nothing is
+  measured; the feature ships not validated, indicative.
+- A missing flag is not a finding: only cited passages are read.
+

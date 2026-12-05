@@ -6,6 +6,7 @@ export const RESULT_KINDS = [
   "requirement_version",
   "intake_file",
   "datasheet_row",
+  "interface_item_version",
 ] as const;
 export const FEEDBACK_CATEGORIES = ["wrong", "missed", "unclear"] as const;
 export const TRIAGE_DECISIONS = ["confirmed", "rejected", "duplicate"] as const;

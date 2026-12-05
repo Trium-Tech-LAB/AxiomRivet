@@ -503,6 +503,92 @@ export const en = {
     nextMatch: "Next match",
     unavailable: "Source unavailable.",
   },
+  interfaces: {
+    open: "Interfaces between packages",
+    title: "Interfaces between work packages",
+    intro:
+      "What your work packages and the others owe each other at one place: a power supply, a control wiring, a reservation, a connection. Each item cites the contract pieces of each side. A person validates, corrects or rejects every proposal, then records where the interface stands.",
+    reliability:
+      "A flag is a question to settle with the other side, never a ruling. A missing flag does not mean the interface is settled: only the passages people cited are read, and a piece nobody cited is not.",
+    notReadable: "The interface register is read by the contractor's own accounts only.",
+    empty:
+      "The project needs at least two work packages. Add them on the project page, then come back to propose interfaces from the contract pieces.",
+    subject: "Interface",
+    run: {
+      button: "Propose interfaces from the contract pieces",
+      explain:
+        "The model reads, one by one, the passages of the contract pieces in force that name another work package (at most 20 per click), and proposes items with their passage. Nothing is validated without you.",
+      done: "{proposed} proposed from {examined} passages read, {refused} refused, {remaining} still to read.",
+      noProvider: "No model is configured: an administrator sets it in the model settings.",
+      callCap: "The monthly call cap is reached.",
+    },
+    matrix: {
+      heading: "Your work packages against the others",
+      explain:
+        "Each cell counts the validated items between two packages, then the proposals still to decide. A question mark means an item has a flag. Open a cell to read its list.",
+      ours: "Your packages",
+      cell: "{a} and {b}: {validated} validated, {proposed} to decide",
+      legend: "Validated + to decide; ? an item to settle.",
+    },
+    cell: {
+      heading: "Between {a} and {b}",
+      none: "No interface recorded between these packages yet.",
+      rejected: "{count} rejected proposals are kept and not shown.",
+      entryLinks: "Linked documents across these packages",
+      noEntryLinks: "No document of one package is linked to a document of the other.",
+    },
+    review: { proposed: "To decide", validated: "Validated", rejected: "Rejected" },
+    states: { to_agree: "To agree", agreed: "Agreed", done: "Done", disputed: "Disputed" },
+    item: {
+      notInForce: "No longer in force",
+      notStated: "Not stated",
+      location: "Object or place",
+      due: "Due date",
+      provides: "What {code} provides",
+      assigns: "puts {code} in charge",
+      mentions: "only mentions it",
+      statusOnEarlier:
+        "This status was recorded on an earlier version of the item: check it still holds.",
+    },
+    flag: {
+      stale:
+        "Question: every piece cited for this item is no longer in the contract baseline. Cite a piece in force again.",
+      staleSome: "{count} cited passages are in pieces no longer in force and are not counted.",
+      gap: "Question: no cited passage puts a work package in charge of this item.",
+      overlap: "Question: cited passages put both {codes} in charge of this item.",
+      uncited: "No passage of a piece of {code} is cited.",
+      hidden: "{count} cited passages are in pieces you do not read.",
+      question: "To settle with the other side; the tool decides nothing.",
+    },
+    decide: {
+      citations: "Passages to cite",
+      assigns: "What this passage says",
+      validate: "Validate",
+      reject: "Reject",
+    },
+    follow: {
+      status: "Where it stands",
+      reason: "Reason (required when disputed)",
+      record: "Record",
+      setDue: "Set the due date",
+    },
+    links: {
+      label: "Link a document or a change order",
+      choose: "Choose",
+      add: "Link",
+      changeOrder: "Change order {number}",
+      kinds: { comment: "Remark", register_entry: "Document", change_order: "Change order" },
+    },
+    errors: {
+      forbidden:
+        "Refused: you need a change manager or approver role and both packages in your scope.",
+      refused: "Refused: a cited passage is not an exact quotation of its piece.",
+      invalid: "Refused: check the fields.",
+      rule: "Refused: a passage may put only one of the two packages in charge, and only a package its piece binds; a validated item cites at least one passage of a piece in force; a reason is required for a dispute.",
+      stale:
+        "This item changed in the meantime. Reload the page and decide on its current version.",
+    },
+  },
   across: {
     open: "Remarks across indices",
     title: "Remarks across indices",
@@ -1231,6 +1317,7 @@ export const en = {
       requirement_version: "Requirement proposal",
       intake_file: "Piece classification",
       datasheet_row: "Datasheet comparison",
+      interface_item_version: "Interface proposal",
     },
     untriaged: "Not triaged",
     decision: "Triage",

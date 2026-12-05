@@ -509,6 +509,98 @@ export const fr: Messages = {
     nextMatch: "Occurrence suivante",
     unavailable: "Source indisponible.",
   },
+  interfaces: {
+    open: "Interfaces entre lots",
+    title: "Interfaces entre lots",
+    intro:
+      "Ce que vos lots et les autres se doivent en un endroit : une alimentation, un câblage de commande, une réservation, un raccordement. Chaque élément cite les pièces du marché de chaque côté. Une personne valide, corrige ou rejette chaque proposition, puis note où en est l'interface.",
+    reliability:
+      "Un signalement est une question à régler avec l'autre lot, jamais une décision. L'absence de signalement ne veut pas dire que l'interface est réglée : seuls les passages cités par des personnes sont lus, une pièce que personne n'a citée ne l'est pas.",
+    notReadable: "Le registre des interfaces est lu par les comptes de l'entreprise seulement.",
+    empty:
+      "Le projet doit avoir au moins deux lots. Ajoutez-les sur la page du projet, puis revenez proposer des interfaces à partir des pièces du marché.",
+    subject: "Interface",
+    run: {
+      button: "Proposer des interfaces à partir des pièces du marché",
+      explain:
+        "Le modèle lit un par un les passages des pièces du marché en vigueur qui nomment un autre lot (20 au plus par clic) et propose des éléments avec leur passage. Rien n'est validé sans vous.",
+      done: "{proposed} propositions sur {examined} passages lus, {refused} refusés, {remaining} restant à lire.",
+      noProvider:
+        "Aucun modèle n'est configuré : un administrateur le règle dans les réglages du modèle.",
+      callCap: "Le plafond mensuel d'appels est atteint.",
+    },
+    matrix: {
+      heading: "Vos lots face aux autres",
+      explain:
+        "Chaque case compte les éléments validés entre deux lots, puis les propositions à décider. Un point d'interrogation signale un élément à régler. Ouvrez une case pour lire sa liste.",
+      ours: "Vos lots",
+      cell: "{a} et {b} : {validated} validés, {proposed} à décider",
+      legend: "Validés + à décider ; ? un élément à régler.",
+    },
+    cell: {
+      heading: "Entre {a} et {b}",
+      none: "Aucune interface enregistrée entre ces lots pour l'instant.",
+      rejected: "{count} propositions rejetées sont conservées et non affichées.",
+      entryLinks: "Documents liés entre ces lots",
+      noEntryLinks: "Aucun document d'un lot n'est lié à un document de l'autre.",
+    },
+    review: { proposed: "À décider", validated: "Validé", rejected: "Rejeté" },
+    states: { to_agree: "À convenir", agreed: "Convenu", done: "Réalisé", disputed: "Contesté" },
+    item: {
+      notInForce: "Plus en vigueur",
+      notStated: "Non précisé",
+      location: "Objet ou endroit",
+      due: "Échéance",
+      provides: "Ce que fournit {code}",
+      assigns: "met {code} à la charge",
+      mentions: "le mentionne seulement",
+      statusOnEarlier:
+        "Cet état a été noté sur une version antérieure de l'élément : vérifiez qu'il tient toujours.",
+    },
+    flag: {
+      stale:
+        "Question : aucune pièce citée pour cet élément n'est encore dans la base contractuelle. Citez à nouveau une pièce en vigueur.",
+      staleSome:
+        "{count} passages cités sont dans des pièces qui ne sont plus en vigueur et ne sont pas comptés.",
+      gap: "Question : aucun passage cité ne met cet élément à la charge d'un lot.",
+      overlap: "Question : des passages cités mettent cet élément à la charge de {codes}.",
+      uncited: "Aucun passage d'une pièce de {code} n'est cité.",
+      hidden: "{count} passages cités sont dans des pièces que vous ne lisez pas.",
+      question: "À régler avec l'autre lot ; l'outil ne décide rien.",
+    },
+    decide: {
+      citations: "Passages à citer",
+      assigns: "Ce que dit ce passage",
+      validate: "Valider",
+      reject: "Rejeter",
+    },
+    follow: {
+      status: "Où en est-elle",
+      reason: "Motif (obligatoire si contesté)",
+      record: "Noter",
+      setDue: "Fixer l'échéance",
+    },
+    links: {
+      label: "Lier un document ou une fiche modificative",
+      choose: "Choisir",
+      add: "Lier",
+      changeOrder: "Fiche modificative {number}",
+      kinds: {
+        comment: "Remarque",
+        register_entry: "Document",
+        change_order: "Fiche modificative",
+      },
+    },
+    errors: {
+      forbidden:
+        "Refusé : il faut un rôle de gestionnaire des modifications ou d'approbateur et les deux lots dans votre périmètre.",
+      refused: "Refusé : un passage cité n'est pas une citation exacte de sa pièce.",
+      invalid: "Refusé : vérifiez les champs.",
+      rule: "Refusé : un passage ne peut mettre à la charge que l'un des deux lots, et seulement un lot que sa pièce engage ; un élément validé cite au moins un passage d'une pièce en vigueur ; un motif est obligatoire pour une contestation.",
+      stale:
+        "Cet élément a changé entre-temps. Rechargez la page et décidez sur sa version actuelle.",
+    },
+  },
   across: {
     open: "Remarques d'un indice à l'autre",
     title: "Remarques d'un indice à l'autre",
@@ -1246,6 +1338,7 @@ export const fr: Messages = {
       requirement_version: "Proposition d'exigence",
       intake_file: "Classement de pièce",
       datasheet_row: "Comparaison de fiche technique",
+      interface_item_version: "Proposition d'interface",
     },
     untriaged: "Non trié",
     decision: "Tri",
