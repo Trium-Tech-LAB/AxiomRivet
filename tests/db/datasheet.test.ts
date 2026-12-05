@@ -206,6 +206,10 @@ describe("datasheet comparison (R22)", () => {
       ],
       ["a value not written", { value: "3 200" }],
       ["a unit outside the list", { unit: "m³" }],
+      ["the tail of a grouped number", { value: "000" }],
+      ["a unit not written next to the value", { unit: "kW" }],
+      ["a flag the bound does not give", { flag: "within" }],
+      ["a pair to compare that the bound settles", { flag: "to_compare" }],
       ["a proposed requirement", requirement("R02")],
       ["a requirement rejected after validation", requirement("R04")],
       ["a requirement of another work package", requirement("R20")],
@@ -220,6 +224,16 @@ describe("datasheet comparison (R22)", () => {
       expect(error?.code, name).toBe("23514");
     }
     expect((await record([])).error?.code).toBe("22023");
+    const unknownPrompt = await t.owner.db.rpc("record_datasheet_comparison", {
+      p_document_id: t.docs.cta,
+      p_outcome: "compared",
+      p_requirement_count: 1,
+      p_removed: 0,
+      p_model: "forged",
+      p_prompt_version: "datasheet-9",
+      p_rows: [pair({})] as never,
+    });
+    expect(unknownPrompt.error?.code).toBe("22023");
     expect((await record([pair({})], "nothing_found")).error?.code).toBe("22023");
     // Insert-only, and never written past the function.
     const { rows } = await rowsOf(t.owner.db, t.docs.cta);
