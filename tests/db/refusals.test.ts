@@ -274,7 +274,14 @@ describe("a remark not accepted", () => {
     expect(returns).toHaveLength(1);
     // The office reads the client's remark itself (R11), never that we do not accept it.
     expect(
-      (await must(t.do1.db.from("comment").select("id").eq("id", c?.id ?? ""))).map((x) => x.id),
+      (
+        await must(
+          t.do1.db
+            .from("comment")
+            .select("id")
+            .eq("id", c?.id ?? ""),
+        )
+      ).map((x) => x.id),
     ).toEqual([c?.id]);
     expect((await refusals(t.do1.db)).map((r) => r.id)).toEqual(returns.map((r) => r.id));
     expect((await refusals(t.do1.db))[0]?.cause).toBe("calculation_to_redo");
