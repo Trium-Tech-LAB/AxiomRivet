@@ -93,6 +93,8 @@ function do1Expected(): Record<string, string[]> {
     "index_remark_link",
     "index_remark_reply",
     "intake_file",
+    // R17: reference texts and the deployment's licence; this fixture holds none.
+    "licence_declaration",
     "model_call",
     "model_settings",
     "model_settings_secret",
@@ -111,6 +113,8 @@ function do1Expected(): Record<string, string[]> {
     "question",
     "question_event",
     "project_member",
+    "reference_clause",
+    "reference_setting",
     "register_entry_party",
     "register_pin",
     "register_status_record",

@@ -100,9 +100,9 @@ select jsonb_build_object(
   'assessment', ${rows("public.assessment")},
   'current_assessment', ${rows("public.current_assessment")},
   'citation', ${rows("public.citation")},
-  'requirement', ${rows("public.requirement", " - 'work_package_id'")},
-  'requirement_version', ${rows("public.requirement_version")},
-  'current_requirement', ${rows("public.current_requirement")},
+  'requirement', ${rows("public.requirement", " - 'work_package_id' - 'clause_id'")},
+  'requirement_version', ${rows("public.requirement_version", " - 'clause_id'")},
+  'current_requirement', ${rows("public.current_requirement", " - 'clause_id'")},
   'rule_check', ${rows("public.rule_check")},
   'check_result', ${rows("public.check_result")},
   'current_check_result', ${rows("public.current_check_result")},
@@ -141,6 +141,11 @@ describe("R6 migration on v2 data", () => {
     expect(sql("select count(*) from public.requirement where work_package_id is not null")).toBe(
       "0",
     );
+    // R17: a requirement may cite a clause of a reference text; none of the v2 rows does.
+    expect(
+      sql(`select count(*) from public.requirement r join public.requirement_version v
+        on v.requirement_id = r.id where r.clause_id is not null or v.clause_id is not null`),
+    ).toBe("0");
   });
 
   it("makes every specification a cctp piece with one entry effective from its import day", () => {

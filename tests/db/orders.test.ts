@@ -253,7 +253,7 @@ describe("sending an order", () => {
           .eq("id", p.document_id)
           .single(),
       );
-      const stored = await t.owner.db.storage.from("documents").download(doc.storage_path);
+      const stored = await t.owner.db.storage.from("documents").download(doc.storage_path ?? "");
       if (stored.error) throw stored.error;
       const bytes = new Uint8Array(await stored.data.arrayBuffer());
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(p.sha256);

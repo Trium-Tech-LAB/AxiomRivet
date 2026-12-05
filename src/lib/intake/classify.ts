@@ -130,6 +130,21 @@ function workPackagesIn(name: string, workPackages: WorkPackageRef[]): string[] 
     .map((wp) => wp.id);
 }
 
+/** A reference such as "NF EN 12345", "DTU 68.3" or "ISO 1234" opening a name or a text. */
+const STANDARD_REFERENCE =
+  /^\s*(?:(?:NF|XP|FD|BS|DIN)[\s_-]+)?(?:(?:EN|ISO|IEC|DTU)[\s_-]+)*(?:EN|ISO|IEC|DTU|NF)[\s_-]*\d/i;
+
+/**
+ * R17: a file whose name or first line opens with a standard's reference is imported on the
+ * references screen, never classified by the model. A guard on what a person drops, not a proof:
+ * the kind a person declares on import is what the deployment's settings apply to.
+ */
+export function looksLikeStandard(path: string, sample: string): boolean {
+  const name = path.replace(/^.*\//, "");
+  const firstLine = sample.trimStart().split("\n", 1)[0] ?? "";
+  return STANDARD_REFERENCE.test(name) || STANDARD_REFERENCE.test(firstLine);
+}
+
 /** The rules' proposal for one file; null fields are left open. */
 export function classifyByRules(
   path: string,

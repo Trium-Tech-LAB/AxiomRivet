@@ -47,7 +47,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/requirements")(
 
 type Draft = {
   text: string;
-  passage: string;
+  passage: string | null;
   kind: QuantityKind | "";
   comparator: Comparator;
   threshold: string;
@@ -307,17 +307,28 @@ function RequirementsPage() {
                 value={draft.text}
                 onChange={(e) => setDraft({ ...draft, text: e.target.value })}
               />
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
-                <SourceButton
-                  source={{ fragmentId: selected.fragmentId, passage: selected.passage }}
-                />
-              </div>
-              <Textarea
-                id="req-passage"
-                value={draft.passage}
-                onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
-              />
+              {selected.clause || draft.passage === null || !selected.fragmentId ? (
+                <p className="text-sm" data-testid="requirement-clause">
+                  {t("references.citesClause", {
+                    clause: selected.clause?.clause ?? "",
+                    reference: selected.clause?.reference ?? "",
+                  })}
+                </p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
+                    <SourceButton
+                      source={{ fragmentId: selected.fragmentId, passage: draft.passage }}
+                    />
+                  </div>
+                  <Textarea
+                    id="req-passage"
+                    value={draft.passage}
+                    onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
+                  />
+                </>
+              )}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="req-kind">{t("requirements.fields.kind")}</Label>
@@ -409,7 +420,8 @@ function RequirementsPage() {
               </div>
             </form>
           )}
-          {selected && draft && (
+          {/* A class is validated on a passage: a requirement citing a clause takes none (R17). */}
+          {selected && draft && draft.passage !== null && (
             <ClassForm
               key={`class-${selected.versionId}`}
               selected={selected}

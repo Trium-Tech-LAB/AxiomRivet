@@ -39,7 +39,7 @@ export type CandidateFragment = {
   page: number | null;
   text: string;
   /** Kind of the contract piece the fragment belongs to (cctp, ccap, dpgf...). */
-  pieceKind?: string | null;
+  pieceKind: string | null;
   /** A DPGF row: its sheet and row number. */
   sheet?: string | null;
   rowNumber?: number | null;

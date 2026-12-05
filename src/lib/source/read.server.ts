@@ -3,6 +3,8 @@ import ExcelJS from "exceljs";
 import mammoth from "mammoth";
 import { cellText, loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
+import { isStandardKind } from "../reference/kinds";
+import { readReferenceSettings } from "../reference/settings.server";
 import { browserUrl } from "../supabase-config";
 import { cleanText } from "../text";
 
@@ -61,7 +63,8 @@ async function resolve(db: Db, source: Source): Promise<Target | null> {
       .select("document_id, page, sheet, row_number, cell, text, document(file_name, storage_path)")
       .eq("id", source.fragmentId)
       .maybeSingle();
-    if (!data?.document) return null;
+    // A standard held as references only has no stored file (R17).
+    if (!data?.document?.storage_path) return null;
     return {
       fileName: data.document.file_name,
       path: data.document.storage_path,
@@ -78,10 +81,17 @@ async function resolve(db: Db, source: Source): Promise<Target | null> {
   if ("documentId" in source) {
     const { data } = await db
       .from("document")
-      .select("id, file_name, storage_path")
+      .select("id, file_name, storage_path, piece_kind")
       .eq("id", source.documentId)
       .maybeSingle();
-    if (!data) return null;
+    if (!data?.storage_path) return null;
+    // A standard's file is read only while the deployment holds licensed texts (R17); the storage
+    // policy refuses it too.
+    if (
+      isStandardKind(data.piece_kind) &&
+      (await readReferenceSettings(db)).mode !== "licensed_text"
+    )
+      return null;
     return {
       ...none,
       fileName: data.file_name,

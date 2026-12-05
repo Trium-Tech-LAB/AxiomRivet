@@ -146,6 +146,7 @@ export async function proposeNoteInventory(
           text: fragment.text,
           article: null,
           sectionPath: [],
+          pieceKind: null,
           page: null,
           sheet: fragment.sheet,
         },
