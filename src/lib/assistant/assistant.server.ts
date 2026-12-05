@@ -1,0 +1,228 @@
+// R43 (step 46 of docs/PLAN-v3.md, extended by docs/ROADMAP.md): one question, one search, at
+// most one bounded call, every citation checked, the exchange stored once. Read and written under
+// the asker's own session: the database checks the stored citations again (assistant_exchange).
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
+import { type AssistantModel, CallCapError, LlmError } from "../llm";
+import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
+import { asCandidates, assistantPrompt } from "./prompt";
+import {
+  ASSISTANT_VERSION,
+  type AssistantPhase,
+  type CitationLabels,
+  type ExchangeStatus,
+  MAX_PASSAGES,
+  type StoredSentence,
+} from "./values";
+import { asksVerdict, withoutVerdict } from "./verdict";
+
+type Db = SupabaseClient<Database>;
+type PieceKind = Database["public"]["Enums"]["piece_kind"];
+
+export type AssistantFilters = {
+  phase?: AssistantPhase[];
+  pieceKind?: PieceKind[];
+  workPackageId?: string;
+};
+
+export type Question = {
+  projectId: string;
+  question: string;
+  /** The date the question is asked at (X). */
+  asOf: string;
+  /** As recorded at (T): now, unless an earlier time is given (the bench's checkpoints). */
+  recordedAt?: string;
+  filters: AssistantFilters;
+};
+
+const must = <T>(r: { data: T; error: { message: string; code?: string } | null }) => {
+  if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code });
+  return r.data as NonNullable<T>;
+};
+
+const nonEmpty = <T>(list: T[] | undefined) => (list && list.length > 0 ? list : undefined);
+
+/** The order of precedence recorded for the project by T, most binding kind first. */
+async function precedenceAt(db: Db, projectId: string, recordedAt: string) {
+  const order = must(
+    await db
+      .from("precedence_order")
+      .select("precedence_rank(rank, piece_kind)")
+      .eq("project_id", projectId)
+      .lte("recorded_at", recordedAt)
+      .order("seq", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  );
+  return order
+    ? [...order.precedence_rank].sort((a, b) => a.rank - b.rank).map((r) => r.piece_kind as string)
+    : null;
+}
+
+type SearchRow = Database["public"]["Functions"]["assistant_search"]["Returns"][number];
+
+const labelsOf = (row: SearchRow): CitationLabels => ({
+  phase: row.phase,
+  piece: row.piece_kind,
+  number: row.label_number,
+  revision: row.label_revision,
+  date: row.label_date,
+});
+
+const sentOf = (row: SearchRow): SentPassage => ({
+  id: row.fragment_id,
+  documentId: row.document_id,
+  pieceKind: row.piece_kind,
+  text: row.text,
+  labels: labelsOf(row),
+});
+
+/**
+ * Asks one question and stores the exchange. A question that asks for a verdict is answered with
+ * its sources and the fixed "no opinion" sentence, without any call (R43 design decision 3). The
+ * model is resolved only when a call is needed.
+ */
+export async function askQuestion(
+  db: Db,
+  resolve: () => Promise<AssistantModel>,
+  q: Question,
+): Promise<string> {
+  const level = must(await db.rpc("access_level", { p_project_id: q.projectId }));
+  if (level !== "full" && level !== "limited")
+    throw Object.assign(new Error("not found"), { code: "42501" });
+  const now = new Date().toISOString();
+  const recordedAt = q.recordedAt && q.recordedAt < now ? q.recordedAt : now;
+  const phases = nonEmpty(q.filters.phase);
+  const kinds = nonEmpty(q.filters.pieceKind);
+  const verdict = asksVerdict(q.question);
+  const search = async (text: string, minMatched: number, byCoverage: boolean) =>
+    must(
+      await db.rpc("assistant_search", {
+        p_project_id: q.projectId,
+        p_question: text,
+        p_phases: phases,
+        p_piece_kinds: kinds,
+        p_work_package_id: q.filters.workPackageId,
+        p_as_of: q.asOf,
+        p_recorded_at: recordedAt,
+        p_min_matched: minMatched,
+        p_by_coverage: byCoverage,
+        p_limit: MAX_PASSAGES,
+      }),
+    );
+  // What was searched: the sources at (X, T) within the filters, and the undated minutes left out.
+  const sources = must(
+    await db.rpc("assistant_sources", {
+      p_project_id: q.projectId,
+      p_as_of: q.asOf,
+      p_recorded_at: recordedAt,
+      p_phases: phases,
+      p_piece_kinds: kinds,
+      p_work_package_id: q.filters.workPackageId,
+    }),
+  );
+  const undated = await db
+    .from("document")
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", q.projectId)
+    .eq("phase", "site_meeting")
+    .is("meeting_on", null);
+  if (undated.error) throw new Error(undated.error.message);
+  const searched = {
+    filters: {
+      phase: phases ?? [],
+      piece_kind: kinds ?? [],
+      work_package_id: q.filters.workPackageId ?? null,
+    },
+    pieces: [...new Set(sources.map((s) => s.document_id))],
+    undated_minutes: undated.count ?? 0,
+  };
+  const filters = {
+    ...(phases ? { phase: phases } : {}),
+    ...(kinds ? { piece_kind: kinds } : {}),
+    ...(q.filters.workPackageId ? { work_package_id: q.filters.workPackageId } : {}),
+  };
+
+  let status: ExchangeStatus;
+  let rows: SearchRow[];
+  let kept: KeptAnswer = { sentences: [], removed: [], contradictions: [] };
+  let model: string | null = null;
+  let fixed: string[] = [];
+  if (verdict) {
+    // The sources only: passages holding at least two words of the question, the closest first.
+    const found = await search(withoutVerdict(q.question), 2, true);
+    const best = Math.max(0, ...found.map((r) => r.matched));
+    rows = found.filter((r) => r.matched === best);
+    kept.sentences = rows.map(
+      (r): StoredSentence => ({
+        lead: "",
+        text: `"${r.text}"`,
+        citations: [{ fragment_id: r.fragment_id, passage: r.text, labels: labelsOf(r) }],
+      }),
+    );
+    fixed = ["no_opinion"];
+    status = kept.sentences.length > 0 ? "answered" : "not_found";
+  } else {
+    rows = await search(q.question, 1, false);
+    if (rows.length === 0) status = "not_found";
+    else {
+      const sent = rows.map(sentOf);
+      const client = await resolve();
+      model = client.model;
+      try {
+        const proposal = await client.answerQuestion(
+          assistantPrompt(q.question, sent),
+          asCandidates(sent),
+        );
+        kept = keepAnswer(
+          proposal,
+          new Map(sent.map((p) => [p.id, p])),
+          await precedenceAt(db, q.projectId, recordedAt),
+        );
+        status = kept.sentences.length > 0 ? "answered" : "not_found";
+      } catch (error) {
+        if (error instanceof CallCapError) throw error;
+        if (!(error instanceof LlmError)) throw error;
+        status = "error";
+      }
+    }
+  }
+
+  const row = must(
+    await db
+      .from("assistant_exchange")
+      .insert({
+        project_id: q.projectId,
+        kind: "question",
+        question: q.question,
+        as_of: q.asOf,
+        recorded_at: recordedAt,
+        filters,
+        status,
+        fixed,
+        model_called: model !== null,
+        model,
+        prompt_version: ASSISTANT_VERSION,
+        passages: rows.map((r) => r.fragment_id),
+        sentences: status === "answered" ? kept.sentences : [],
+        removed: kept.removed,
+        contradictions: status === "answered" ? kept.contradictions : [],
+        searched,
+      })
+      .select("id")
+      .single(),
+  );
+  return row.id;
+}
+
+/** The preset question on a register entry (deterministic, computed by the database). */
+export async function askPreset(db: Db, entryId: string, asOf: string, recordedAt?: string) {
+  return must(
+    await db.rpc("assistant_preset", {
+      p_entry_id: entryId,
+      p_as_of: asOf,
+      ...(recordedAt ? { p_recorded_at: recordedAt } : {}),
+    }),
+  );
+}

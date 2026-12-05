@@ -1367,6 +1367,7 @@ export const fr: Messages = {
       intake_file: "Classement de pièce",
       datasheet_row: "Comparaison de fiche technique",
       interface_item_version: "Proposition d'interface",
+      assistant_exchange: "Réponse de l'assistant",
     },
     untriaged: "Non trié",
     decision: "Tri",

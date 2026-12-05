@@ -9,6 +9,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
+import { simulatedAnswer } from "./assistant/simulated";
 import { simulatedNoteInventory } from "./calc-note/simulated";
 import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedComparison } from "./datasheet/simulated";
@@ -224,6 +225,44 @@ export interface InterfaceModel {
   ): Promise<InterfaceAnswer>;
 }
 
+/**
+ * R43: the answer to one question, from the passages the server sent. Each sentence is a short
+ * lead in the model's words and the exact passages it rests on; the server composes the shown
+ * text from both and checks every citation. `differing` points at two citations that state
+ * different things (sentence and citation indexes): the server alone decides whether it is a
+ * contradiction.
+ */
+export const assistantAnswerSchema = z.object({
+  sentences: z
+    .array(
+      z.object({
+        lead: z.string().max(600),
+        citations: z
+          .array(z.object({ fragment_id: z.string(), passage: z.string().max(2000) }))
+          .max(4),
+      }),
+    )
+    .max(8),
+  differing: z
+    .array(
+      z.object({
+        sentence_a: z.number().int(),
+        citation_a: z.number().int(),
+        sentence_b: z.number().int(),
+        citation_b: z.number().int(),
+      }),
+    )
+    .max(6),
+});
+export type AssistantProposal = z.infer<typeof assistantAnswerSchema>;
+export type AssistantAnswer = AssistantProposal & { usage?: TokenUsage };
+
+/** What the assistant needs from a model (R43). */
+export interface AssistantModel {
+  readonly model: string;
+  answerQuestion(prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantAnswer>;
+}
+
 /** What the bulk intake needs from a model (R8). */
 export interface ClassificationModel {
   readonly model: string;
@@ -236,7 +275,8 @@ export type ModelClient = AssessmentModel &
   ClassificationModel &
   DatasheetModel &
   InterfaceModel &
-  InventoryModel & {
+  InventoryModel &
+  AssistantModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -285,6 +325,10 @@ export class AnthropicModel implements ModelClient {
 
   async proposeInterfaces(prompt: Prompt): Promise<InterfaceAnswer> {
     return this.call(prompt, interfaceProposalSchema);
+  }
+
+  async answerQuestion(prompt: Prompt): Promise<AssistantAnswer> {
+    return this.call(prompt, assistantAnswerSchema);
   }
 
   async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
@@ -352,6 +396,14 @@ export class SimulatedModel implements ModelClient {
 
   async compareDatasheet(_prompt: Prompt, input: DatasheetInput): Promise<DatasheetProposal> {
     return simulatedComparison(input);
+  }
+
+  /**
+   * The first sentence of each of the first three passages (at least 20 letters), quoted with
+   * no words of its own: it measures the pipeline and its guards, never a model.
+   */
+  async answerQuestion(_prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantProposal> {
+    return simulatedAnswer(passages);
   }
 
   async proposeInterfaces(
@@ -462,6 +514,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.proposeInterfaces(...args);
   }
 
+  async answerQuestion(
+    ...args: Parameters<ModelClient["answerQuestion"]>
+  ): Promise<AssistantAnswer> {
+    await this.before();
+    return this.inner.answerQuestion(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -511,12 +570,14 @@ export const LLM_TASKS = [
   "datasheet",
   "inventory",
   "interface",
+  "assistant",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
- * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET) for
+ * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
+ * _INVENTORY, _INTERFACE, _ASSISTANT) for
  * one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
@@ -644,6 +705,15 @@ export class OpenAiCompatibleModel implements ModelClient {
       interfaceProposalSchema,
       schemaInstruction(interfaceProposalSchema),
       "interface",
+    );
+  }
+
+  async answerQuestion(prompt: Prompt): Promise<AssistantAnswer> {
+    return this.call(
+      prompt,
+      assistantAnswerSchema,
+      schemaInstruction(assistantAnswerSchema),
+      "assistant",
     );
   }
 

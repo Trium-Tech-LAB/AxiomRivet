@@ -1344,6 +1344,7 @@ export const en = {
       intake_file: "Piece classification",
       datasheet_row: "Datasheet comparison",
       interface_item_version: "Interface proposal",
+      assistant_exchange: "Assistant answer",
     },
     untriaged: "Not triaged",
     decision: "Triage",

@@ -171,7 +171,7 @@ export function readValue(
 }
 
 // Factors to the base unit of each dimension, as fractions, so that a bound is compared exactly.
-const FACTORS: Record<string, [bigint, bigint]> = {
+export const FACTORS: Record<string, [bigint, bigint]> = {
   m: [1n, 1n],
   cm: [1n, 100n],
   mm: [1n, 1000n],
@@ -192,7 +192,7 @@ const FACTORS: Record<string, [bigint, bigint]> = {
 };
 
 /** A written value in the base unit, as numerator and denominator. */
-function rational(written: string, unit: string): [bigint, bigint] | null {
+export function rational(written: string, unit: string): [bigint, bigint] | null {
   const factor = FACTORS[foldUnit(unit)];
   if (!factor || !THRESHOLD_PATTERN.test(written)) return null;
   const [whole = "", decimals = ""] = written.replace(GROUP_SEPARATORS, "").split(/[.,]/);
