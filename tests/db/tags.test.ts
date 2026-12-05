@@ -120,6 +120,13 @@ describe("equipment tags on drawings (R21)", () => {
     expect(code(await call([read(1)], [tag(1, "ocr")]))).toBe("AR080");
     expect(code(await call([read(1)], [{ ...tag(1), rect: [1, 2, 3] }]))).toBe("AR080");
     expect(code(await call([read(1)], [{ ...tag(1), tag: "ZZZ-01" }]))).toBe("AR080");
+    // Written otherwise than the pattern writes it: separator, digits.
+    expect(code(await call([read(1)], [{ ...tag(1), tag: "CTA 01" }]))).toBe("AR080");
+    expect(code(await call([read(1)], [{ ...tag(1), tag: "CTA-001" }]))).toBe("AR080");
+    // A page whose text layer failed is listed with its reason.
+    expect(
+      code(await call([read(1), { page: 2, source: "unreadable", reason: "text_failed" }])),
+    ).toBeUndefined();
     // Only a drawing of the register.
     expect(code(await call([read(1)], [], t.docs.note))).toBe("AR080");
     expect(code(await call([read(1)], [], t.docs.dpgfCvc))).toBe("AR080");
