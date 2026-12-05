@@ -298,7 +298,8 @@ of `docs/PLAN-v3.md`. Counts only: the pieces of the baseline in force today by 
 project's comments, those with a current assessment (whoever wrote it), those whose current
 assessment cites at least one fragment, and of these the ones that cite no fragment of a CCTP
 (`cited_outside_cctp`: a reply that rests on another piece, or on a fragment that is not a
-piece). The interface items of step 54 are printed as not built until R40 exists. Pure counting
+piece). From R48, the interface items (R38) too: all of them, those whose first version the model
+proposed, and where each stands now (validated, rejected, undecided). Pure counting
 in `lib/contract-counts.ts`, tested in `tests/unit/contract-counts.test.ts`.
 
 ### Full text against hybrid (`--search-compare`, step 28)

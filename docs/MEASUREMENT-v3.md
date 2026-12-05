@@ -367,7 +367,7 @@ the local stack:
 - The invitation and reset e-mails (R31), the guided first project (R32) and the one-command
   install with its demonstration project (R33) have their own end-to-end tests and are not
   repeated here. Change orders, interfaces, steering, alerts, the assistant and the daily digest
-  are the second half of step 54 (R48), after 1.1 and 1.2 are built.
+  are the second half of step 54 (R48, section below).
 - A violated result is shown for one validated requirement on one object; nothing is said about
   the note, the drawing or the project as a whole.
 
@@ -387,15 +387,15 @@ without it keeps the gap.
 
 `pnpm measure <project id> --contract-counts` prints, as counts only, the pieces of the baseline
 in force by kind, the comments assessed and cited, and those whose current assessment cites no
-CCTP fragment ([evals/README.md](../evals/README.md)). Interface items are counted once R40
-exists. It has run on a fabricated project only, to check it works; the real sample lives on the
+CCTP fragment ([evals/README.md](../evals/README.md)), and from R48 the interface items (all,
+proposed by the model, validated, rejected, undecided). It has run on a fabricated project only, to check it works; the real sample lives on the
 maintainer's machine and has not been measured. No real figure is written here until it is.
 
 | Figure | Real sample |
 |---|---|
 | Pieces of the baseline in force, by kind | not measured |
 | Comments assessed, cited, cited outside any CCTP | not measured |
-| Interface items proposed | not built (R40) |
+| Interface items proposed, and where they stand | not measured |
 
 ## R35 — Change orders and the baseline in force at a date (plan v3 step 45)
 
@@ -888,4 +888,44 @@ feedback button (no model writes them).
   On the development database (1,461 assessments, 5,407 remarks) one call took about 50 ms; the
   cost grows with the number of assessments, so a deployment with tens of thousands may need a
   stored vector on `comment`.
+
+## R48 — Steering demonstrator (plan v3 step 54, second half)
+
+### What this shows, on fabricated documents
+
+One scenario, in English and in French (`tests/e2e/steering-scenario.spec.ts`), in one project
+seeded as R34's scenario leaves one (a CCTP with a validated air velocity requirement and its
+satisfied check, two work packages whose CCTPs share an interface, a remark with the model's
+proposal):
+
+- a person flags the remark as possibly outside the contract; the steering view counts it at once;
+- the change order it led to is imported, the remark linked to it, the order submitted then
+  accepted from ten days ago; the figure of flags without a change order falls back to 0;
+- the requirement is amended from the change order's passage; the check that used the earlier
+  value is to revalidate and names the change order; the contract read today shows the order in
+  force, read eleven days ago it does not, and read as recorded before the acceptance it does not;
+- an interface item proposed by the model is validated by a person and given a past due date;
+- the steering view shows the accepted change order, the check to revalidate and the overdue
+  interface item, and its alerts the retroactive change order, the change order amending a
+  validated requirement whose check is still to revalidate, and the overdue interface item; the
+  alert opens its item; the screen holds no verdict word;
+- the assistant answers a question with checked citations, the change order's passage among them
+  labelled with its phase and number, and answers another "not found";
+- the daily digest of the owner reaches the local mail catcher, with a link and without the remark;
+- the audit chain verifies.
+
+### What this does not show
+
+- **No real document, no real project.** Every piece, remark and code is fabricated. The counts
+  on the real sample (`pnpm measure --contract-counts`, table of R34 above) are pending.
+- **No model judgement.** The simulated model proposes the interface items and quotes the
+  assistant's passages; the flag outside the contract and every validation are a person's. How
+  a real model proposes interfaces or answers questions is measured by the assistant's bench
+  (R43) only, on fabricated documents.
+- The alert on a flag outside the contract with no change order waits for the project's window
+  (R41) and is not reached in a scenario that runs in minutes; its count is tested in
+  `tests/db/steering.test.ts`.
+- The replies written into the project manager's sheet are shown by R34's half and not repeated.
+- The digest is sent by calling the command's function from the test, not by the server's timer
+  (`axr digest`), which is not exercised here.
 

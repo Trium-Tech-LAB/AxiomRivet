@@ -29,6 +29,18 @@ describe("countContract", () => {
       // An earlier assessment, no longer current: not counted.
       { assessment_id: "old", fragment_id: "f2" },
     ],
+    interfaceVersions: [
+      // i1: proposed by the model, then validated by a person.
+      { item_id: "i1", seq: 1, origin: "llm", review: "proposed" },
+      { item_id: "i1", seq: 4, origin: "human", review: "validated" },
+      // i2: proposed by the model, rejected.
+      { item_id: "i2", seq: 2, origin: "llm", review: "proposed" },
+      { item_id: "i2", seq: 5, origin: "human", review: "rejected" },
+      // i3: proposed by the model, not decided yet.
+      { item_id: "i3", seq: 3, origin: "llm", review: "proposed" },
+      // i4: written by a person.
+      { item_id: "i4", seq: 6, origin: "human", review: "validated" },
+    ],
   };
 
   it("counts pieces by kind, and current assessments whose citations miss every CCTP", () => {
@@ -38,14 +50,15 @@ describe("countContract", () => {
       assessed: 4,
       cited: 3,
       citedOutsideCctp: 2,
+      interfaces: { items: 4, proposedByModel: 3, validated: 2, rejected: 1, undecided: 1 },
     });
   });
 
-  it("prints counts only, in a stable order, and says interface items are not built", () => {
+  it("prints counts only, in a stable order, interface items included", () => {
     expect(formatContract(countContract(facts))).toEqual([
       "baseline_in_force: pieces 3, ccap 1, cctp 2",
       "comments: 5, assessed 4, cited 3, cited_outside_cctp 2",
-      "interface_items: not built before R40",
+      "interface_items: 4, proposed_by_model 3, validated 2, rejected 1, undecided 1",
     ]);
   });
 
@@ -59,12 +72,13 @@ describe("countContract", () => {
           comments: 0,
           assessments: [],
           citations: [],
+          interfaceVersions: [],
         }),
       ),
     ).toEqual([
       "baseline_in_force: pieces 0",
       "comments: 0, assessed 0, cited 0, cited_outside_cctp 0",
-      "interface_items: not built before R40",
+      "interface_items: 0, proposed_by_model 0, validated 0, rejected 0, undecided 0",
     ]);
   });
 });
