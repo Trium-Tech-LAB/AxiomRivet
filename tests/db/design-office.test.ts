@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { inviteAs, reissueAs } from "@/lib/parties/invite.server";
+import { reissueAs } from "@/lib/parties/invite.server";
 import { totp } from "../totp";
 import { addExternal, ok } from "./access-setup";
 import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
@@ -345,29 +345,31 @@ describe("a new link for an office's account (R11 review note)", () => {
   it("is refused once the account has written anything", async () => {
     const service = serviceClient();
     const address = `office-${randomUUID()}@example.test`;
-    const invited = await inviteAs(t.owner.db, service, {
-      partyId: t.X,
-      email: address,
-      workPackageIds: [t.A],
-      confirmedIds: await (async () =>
-        (
+    // As R11's copied link made it before R31: the account at once, then added to the office.
+    const invited = await service.auth.admin.generateLink({ type: "invite", email: address });
+    if (invited.error) throw invited.error;
+    await must(
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: t.X,
+        p_email: address,
+        p_work_package_ids: [t.A],
+        p_confirmed_ids: (
           await must(
             t.owner.db.rpc("party_read_list", { p_party_id: t.X, p_work_package_ids: [t.A] }),
           )
-        ).map((r) => r.id))(),
-    });
-    expect(invited).toMatchObject({ ok: true });
-    const userId = ownerSql(`select id from auth.users where email = '${address}'`);
+        ).map((r) => r.id),
+      }),
+    );
+    const userId = invited.data.user.id;
     const allowed = async () =>
       must(t.owner.db.rpc("can_reissue_link", { p_project_id: t.projectId, p_user_id: userId }));
     expect(await allowed()).toBe(true);
 
     // The office opens its account, sets its factor and replies to a remark.
     const db = anonClient();
-    const token = new URLSearchParams(invited.ok ? (invited.link ?? "").split("?")[1] : "").get(
-      "token_hash",
+    await must(
+      db.auth.verifyOtp({ token_hash: invited.data.properties.hashed_token, type: "invite" }),
     );
-    await must(db.auth.verifyOtp({ token_hash: token ?? "", type: "invite" }));
     expect((await db.auth.updateUser({ password: `pw-${randomUUID()}` })).error).toBeNull();
     const factor = await must(db.auth.mfa.enroll({ factorType: "totp" }));
     await must(
