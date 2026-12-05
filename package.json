@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "eval": "tsx evals/eval.ts",
     "eval:assistant": "tsx evals/assistant.ts",
+    "eval:assistant:run": "tsx evals/assistant-run.ts",
     "eval:datasheet": "tsx evals/datasheet.ts",
     "eval:suggestions": "tsx evals/suggestions.ts",
     "bench:models": "tsx evals/models.ts",

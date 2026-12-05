@@ -27,3 +27,6 @@ supabase/.branches/
 
 # Texts of regulations and standards a deployment imports (R17): local only, like corpus/
 standards/
+
+# Output of pnpm eval:assistant:run (fabricated bench, rebuilt on every run)
+/assistant-observed.json

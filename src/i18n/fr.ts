@@ -1310,6 +1310,14 @@ export const fr: Messages = {
     keyboardHint: "J / K : se déplacer · V : valider · X : rejeter",
     empty: "Aucune exigence pour l'instant. Proposez des exigences à partir des pièces du marché.",
     refusedCitation: "Proposition refusée : citation inexacte",
+    concerns: {
+      title: "Types de document concernés",
+      hint: "L'assistant cite cette exigence quand on lui demande quelles exigences s'appliquent à une entrée du registre de l'un de ces types dans son lot.",
+      none: "Aucun type enregistré : l'exigence n'est citée pour aucun document.",
+      save: "Enregistrer les types",
+      forbidden:
+        "Seul un responsable des modifications, un approbateur ou un responsable réglementaire l'enregistre.",
+    },
     errors: {
       passageNotInFragment: "Le passage cité n'est pas un extrait exact du fragment.",
       forbidden: "Vous n'avez pas le droit de décider des exigences de ce projet.",
@@ -1367,6 +1375,7 @@ export const fr: Messages = {
       intake_file: "Classement de pièce",
       datasheet_row: "Comparaison de fiche technique",
       interface_item_version: "Proposition d'interface",
+      assistant_exchange: "Réponse de l'assistant",
     },
     untriaged: "Non trié",
     decision: "Tri",
@@ -1473,6 +1482,9 @@ export const fr: Messages = {
     pieces: "Pièces",
     noPiece: "Aucune pièce.",
     file: "Fichier",
+    reference: "Numéro et indice",
+    referenceNumber: "Numéro de {file}",
+    referenceIndex: "Indice de {file}",
     kind: "Type",
     effectiveOn: "En vigueur depuis",
     inForceOn: "En vigueur le",
@@ -1704,7 +1716,7 @@ export const fr: Messages = {
       recordOther: "Enregistrer cette édition",
       errors: {
         forbidden:
-          "Seul un gestionnaire des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistre l'édition.",
+          "Seul un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistre l'édition.",
         reasonNeeded: "Refusé : une autre édition que la proposition demande un motif.",
       },
     },
@@ -1756,7 +1768,7 @@ export const fr: Messages = {
       forbidden:
         "Seul un administrateur ou un gestionnaire des modifications qui lit tous les lots importe ici.",
       typeForbidden:
-        "Seul un gestionnaire des modifications, un approbateur ou un responsable réglementaire propose une exigence.",
+        "Seul un responsable des modifications, un approbateur ou un responsable réglementaire propose une exigence.",
       passageNotInFragment: "Ce passage n'est pas copié à l'identique du texte de cette clause.",
     },
   },
@@ -3056,6 +3068,104 @@ export const fr: Messages = {
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
       callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+    },
+  },
+  assistant: {
+    open: "Assistant",
+    title: "Assistant",
+    intro:
+      "Posez une question sur les pièces du projet. La réponse cite les passages sur lesquels elle s'appuie, chacun avec sa phase, sa pièce, son indice et sa date, ou indique que rien n'a été trouvé. Elle ne donne aucun avis et ne tranche rien : quand des sources divergent, elles sont présentées côte à côte.",
+    question: "Question",
+    placeholder: "Quel est le débit nominal de la centrale de traitement d'air ?",
+    ask: "Demander",
+    asking: "Recherche…",
+    asOf: "À la date du",
+    phase: "Phase",
+    kind: "Type de pièce",
+    workPackage: "Lot",
+    all: "Tous",
+    indicative: "Non validé : résultat indicatif",
+    modelCalls: {
+      one: "{count} de vos questions envoyée au modèle sur ce projet",
+      other: "{count} de vos questions envoyées au modèle sur ce projet",
+    },
+    history: "Vos dernières questions",
+    none: "Aucune question posée.",
+    askedOn: "Posée le {date}, à la date du {asOf}",
+    notFound: "Non trouvé dans les pièces consultées.",
+    error: "Le modèle n'a pas répondu. Rien n'est affiché.",
+    searchedPieces: { one: "{count} pièce consultée", other: "{count} pièces consultées" },
+    filters: "Limité à : {filters}",
+    undatedMinutes: {
+      one: "{count} compte rendu de chantier sans date de réunion confirmée n'a pas été utilisé.",
+      other:
+        "{count} comptes rendus de chantier sans date de réunion confirmée n'ont pas été utilisés.",
+    },
+    noOpinion:
+      "L'outil ne donne pas d'avis sur ce qui est acceptable ou satisfait une exigence. Voici les passages qui portent sur la question ; la décision vous appartient.",
+    removed: {
+      one: "{count} phrase du modèle a été retirée",
+      other: "{count} phrases du modèle ont été retirées",
+    },
+    reasons: {
+      no_citation: "sans citation",
+      invalid_citation: "une citation qui n'est pas un passage exact transmis",
+      verdict_word: "un mot d'avis ou de verdict",
+      unsupported_number: "un nombre absent de ses passages",
+      unsupported_reference: "une citation ou un article absent de ses passages",
+      empty: "vide",
+    },
+    passageWithheld: "Passage masqué : vous ne lisez plus ce document.",
+    pointedRemoved:
+      "Une des phrases retirées était signalée comme divergente d'une autre : lisez les sources.",
+    contradiction: "Contradiction : les passages indiquent des valeurs différentes",
+    differing: "Sources divergentes",
+    precedence: "Ordre de priorité enregistré : {order}",
+    noPrecedence:
+      "Aucun ordre de priorité ne classe les deux pièces : l'outil ne décide pas laquelle s'applique.",
+    label: {
+      date: "du {date}",
+      effective: "en vigueur le {date}",
+      index: "indice {index}",
+      meeting: "réunion du {date}",
+      deposited: "déposé le {date}",
+      returned: "retourné le {date}",
+    },
+    openSource: "Ouvrir la source",
+    errors: {
+      noProvider: "Aucun fournisseur de modèle n'est configuré.",
+      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      forbidden: "Vous ne pouvez pas poser de question sur ce projet.",
+    },
+    preset: {
+      title: "Quelles exigences s'appliquent à ce document ?",
+      intro:
+        "Les exigences validées du lot de l'entrée qui concernent son type de document, avec le passage du marché ou de la fiche modificative acceptée en vigueur à la date choisie. Calculé, sans modèle.",
+      entry: "Entrée du registre",
+      choose: "Choisir une entrée",
+      ask: "Lister les exigences",
+      common: "commune à tous les lots",
+      changeOrder: "Fiche modificative {number}",
+      effective: "en vigueur le {date}",
+      effectiveWithheld: "date d'effet non affichée",
+      empty:
+        "Aucune exigence validée enregistrée pour ce type de document dans ce lot. Cela ne veut pas dire qu'aucune ne s'applique.",
+      withheld: {
+        one: "{count} exigence cite une pièce que vous ne lisez pas.",
+        other: "{count} exigences citent une pièce que vous ne lisez pas.",
+      },
+      noKind: {
+        one: "{count} exigence validée n'a pas de type de document enregistré.",
+        other: "{count} exigences validées n'ont pas de type de document enregistré.",
+      },
+      clauseOnly: {
+        one: "{count} exigence repose sur une clause sans passage.",
+        other: "{count} exigences reposent sur une clause sans passage.",
+      },
+      outOfBaseline: {
+        one: "{count} exigence cite une pièce qui n'est pas en vigueur à cette date.",
+        other: "{count} exigences citent une pièce qui n'est pas en vigueur à cette date.",
+      },
     },
   },
   mail: {

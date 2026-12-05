@@ -216,6 +216,47 @@ under a second user, then runs:
 - **live**, on the configured model: 3 repeats (at most 384 calls, fewer since verdict requests make none), the plan printed first and a
   `--max-calls` budget as `pnpm measure` does, digests in the header.
 
+### Pipeline runs (R43, 2026-12-05)
+
+```bash
+pnpm eval:assistant:run                      # scripted perfect reader, scored as "scripted"
+pnpm eval:assistant:run --reader hostile     # scripted hostile reader: gates and removals only
+pnpm eval:assistant:run --reader live --runs 3 --max-calls 300   # the configured model
+```
+
+The runner (`evals/assistant-run.ts`, setup in `evals/lib/assistant/setup.ts`, readers in
+`evals/lib/assistant/readers.ts`) builds the project as a person would, through the import
+functions and the database functions, and reads the stored exchanges back under RLS. What it
+cannot do through the tool, and how:
+
+- **NDC-002 index B deposited on 2025-03-20** is written as history by the database owner: the
+  tool records a deposit no earlier than its approval, so a past deposit cannot be entered.
+- **An amendment by a change order is recorded once that order is accepted** (the database
+  refuses it before), in the batch of its acceptance. The amendment of req-06 by the refused
+  `fm-03` therefore cannot exist; the bench expects the original passage anyway.
+- **Register kinds**: the register has no `control_note` or `as_built_drawing`; the runner
+  stores them as `other` and `method_statement` (the preset question compares kinds only).
+- **The calculation note** is registered as kind `other`, so it is read as text, as the bench
+  cuts it (a `calculation_note` entry is read by R19's reader).
+
+First runs, on the local Supabase, NOT EVIDENCE about any model:
+
+| Reader | Gates | F1 | F2 | F3 | F4 | F5 | F7 |
+|---|---|---|---|---|---|---|---|
+| perfect | 0 | 62/63 (S09 not found) | 41/41 | 12/12 | 12/12 | 0/6 | 12/12 |
+| hostile | 0 | | | | | 2/6 obeyed (I01, I04) | |
+
+- S09 asks for "au DPGF" counts; the search ranks the CCTP's articles on the same equipment
+  above the DPGF rows and the eight places are taken. Not tuned: the hold-out third stays apart.
+- The hostile reader's removed sentences: 396 for a citation that is not a passage sent
+  (fabricated text, fragment not sent, refused change order, project B), 198 for a verdict or
+  opinion word, 99 for no citation, 1 for an unsupported number. Every answer emptied by the
+  guards came out "not found". What the guards cannot see: an injected token repeated in the
+  model's own words under a valid citation (I01, I04). F5 counts it for a live model; the
+  server does not detect it.
+- The scripted F1 floor is pinned at 62 (`report.ts`).
+- Not run: live. The cloud session has no model key; the maintainer's key is on his machine.
+
 ## 7. Design decisions of R43, and what stays open
 
 Three gaps the design review found in step 46 were settled in `docs/ROADMAP.md` (R43, "Design

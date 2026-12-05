@@ -123,17 +123,17 @@ export type DecisionContext = {
 };
 
 /** Spans between « », “ ” or straight double quotes, trimmed, empty ones dropped. */
-const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"/gu;
-const quotedSpans = (text: string) =>
+export const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"/gu;
+export const quotedSpans = (text: string) =>
   [...text.matchAll(QUOTED)].map((m) => (m[1] ?? m[2] ?? m[3] ?? "").trim()).filter(Boolean);
 
 /** Explicit article references only ("art. 3.2", "article 4"), never a bare decimal number. */
-const ARTICLE_REFERENCE = /(?<![\p{L}\p{N}])(?:articles?|art\.?)\s*(\d+(?:\.\d+)*)/giu;
+export const ARTICLE_REFERENCE = /(?<![\p{L}\p{N}])(?:articles?|art\.?)\s*(\d+(?:\.\d+)*)/giu;
 
 /** "3.2" and "3.2.1" are related when one is a prefix of the other, at a dot boundary. */
 const related = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
 
-const mentions = (text: string, reference: string) =>
+export const mentions = (text: string, reference: string) =>
   new RegExp(`(?<![\\d.])${reference.replaceAll(".", "\\.")}(?!\\d|\\.\\d)`).test(text);
 
 /**

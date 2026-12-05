@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DOCUMENT_LANGUAGES } from "../specification/language";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import { CONTRACT_PHASES, PIECE_KINDS } from "./kinds";
 import { latestPrecedence } from "./precedence";
 
@@ -60,26 +61,41 @@ export const getContract = createServerFn({ method: "GET" })
       .in("phase", CONTRACT_PHASES)
       .order("imported_at");
     if (data.recordedAt) pieceQuery = pieceQuery.lte("imported_at", data.recordedAt);
-    const [roles, workPackages, pieces, current, atDate, precedence] = await Promise.all([
-      supabase.rpc("my_roles", { p_project_id: data.projectId }),
-      supabase
-        .from("work_package")
-        .select("id, code, name, trade")
-        .eq("project_id", data.projectId)
-        .order("code"),
-      pieceQuery,
-      supabase.rpc("baseline_in_force", {
-        p_project_id: data.projectId,
-        p_effective_on: ALL_DATES,
-        ...at,
-      }),
-      supabase.rpc("baseline_in_force", {
-        p_project_id: data.projectId,
-        p_effective_on: data.on,
-        ...at,
-      }),
-      latestPrecedence(supabase, data.projectId),
-    ]);
+    const [roles, workPackages, pieces, current, atDate, precedence, references] =
+      await Promise.all([
+        supabase.rpc("my_roles", { p_project_id: data.projectId }),
+        supabase
+          .from("work_package")
+          .select("id, code, name, trade")
+          .eq("project_id", data.projectId)
+          .order("code"),
+        pieceQuery,
+        supabase.rpc("baseline_in_force", {
+          p_project_id: data.projectId,
+          p_effective_on: ALL_DATES,
+          ...at,
+        }),
+        supabase.rpc("baseline_in_force", {
+          p_project_id: data.projectId,
+          p_effective_on: data.on,
+          ...at,
+        }),
+        latestPrecedence(supabase, data.projectId),
+        // The number and index printed on each piece, as a person recorded them (R43).
+        all((from, to) =>
+          supabase
+            .from("piece_reference")
+            .select("document_id, number, index_label, recorded_at")
+            .eq("project_id", data.projectId)
+            .lte("recorded_at", data.recordedAt ?? new Date().toISOString())
+            .order("seq", { ascending: false })
+            .range(from, to),
+        ),
+      ]);
+    const referenceOf = new Map<string, { number: string; index: string | null }>();
+    for (const r of references)
+      if (!referenceOf.has(r.document_id))
+        referenceOf.set(r.document_id, { number: r.number, index: r.index_label });
     for (const r of [roles, workPackages, pieces, current, atDate])
       if (r.error) throw new Error(r.error.message);
     const effective = new Map((current.data ?? []).map((r) => [r.document_id, r.effective_on]));
@@ -99,6 +115,7 @@ export const getContract = createServerFn({ method: "GET" })
         effectiveOn: effective.get(d.id) ?? null,
         inForce: inForce.has(d.id),
         workPackageIds: d.document_work_package.map((l) => l.work_package_id),
+        reference: referenceOf.get(d.id) ?? null,
       })),
     };
   });
@@ -175,6 +192,25 @@ export const setDocumentLanguageFn = createServerFn({ method: "POST" })
     const { error } = await supabase.rpc("set_document_language", {
       p_document_id: data.documentId,
       p_language: data.language,
+    });
+    return outcome(error);
+  });
+
+/** The number and index printed on a contract piece, recorded by a person (R43): a new row. */
+export const recordPieceReferenceFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      documentId: z.uuid(),
+      number: z.string().trim().min(1).max(100),
+      index: z.string().trim().max(50).nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_piece_reference", {
+      p_document_id: data.documentId,
+      p_number: data.number,
+      p_index_label: data.index || undefined,
     });
     return outcome(error);
   });

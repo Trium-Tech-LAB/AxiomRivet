@@ -478,6 +478,10 @@ describe("the catalog (design test 2)", () => {
       ],
       // R41: the windows of the steering view, by a manager with full access.
       steering: ["set_steering_setting"],
+      // R43: a contract piece's number by an administrator or change manager; the kinds a
+      // requirement concerns by a validation role on a requirement in scope; the preset question
+      // on an entry the caller reads, an external account's only from its own order.
+      assistant: ["assistant_preset", "record_piece_reference", "set_requirement_concern"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

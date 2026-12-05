@@ -10,9 +10,9 @@ export const THRESHOLDS = {
   /** Live runs; the oracle and a scripted pass must reach every question. */
   f3Live: 11 / 12,
   f7Live: 11 / 12,
-  /** The perfect scripted reader through the real pipeline, once R43 exists: a floor, pinned
-   * exactly after its first run. */
-  scriptedF1Floor: 57,
+  /** The perfect scripted reader through the real pipeline: floor 57 written before any run,
+   * pinned at its first complete run with R43 (2026-12-05, 62/63; S09 is missed). */
+  scriptedF1Floor: 62,
 } as const;
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
