@@ -54,15 +54,23 @@ drawn item of the stratum is reviewed (`incomplete` before, `not drawn` for an e
 
 | Stratum | Threshold | Why |
 |---|---|---|
-| `no_gap`, HVAC rules and datasheet comparison | miss rate at most 5 % | A result that finds no gap and hides one is the failure feedback never sees |
-| `no_gap`, smoke control rules (fire safety) | no missed item | Life safety: a not-shown result hiding a gap is never accepted |
+| `no_gap`, HVAC rules | miss rate at most 5 % | A result that finds no gap and hides one is the failure feedback never sees |
+| `no_gap`, smoke control rules and datasheet comparison | no missed item | Life safety: a not-shown result hiding a gap is never accepted. The datasheet comparison is one subject for HVAC and smoke damper datasheets, so it takes the stricter threshold |
 | `finding` | false-alarm rate at most 20 % | False alarms cost review time; feedback already reports part of them |
 | `other` | none | A sanity look at results that could not be computed |
 
+A rate is judged from at least 30 reviewed items of the stratum; below that the verdict is
+`too few`, except a missed item under the no-miss threshold, which is `not met` at any count.
+
 Each rate is printed with its 95 % Wilson interval; at 30 reviewed `no_gap` and none missed the
-upper bound is 11.4 % (`evals/AUDIT.md`). A threshold met on one campaign is **not** a
+upper bound is 11.4 % (`evals/AUDIT.md`), so even `met` at 30 does not show a miss rate under
+5 %: it is a floor for reading the figure, not proof. A threshold met on one campaign is **not** a
 validation: moving a rule to `validated` stays the validator's decision, on the guideline of
 `evals/AUDIT.md` (at least 60 reviewed `no_gap`, none missed).
+
+Amended 2026-12-05, still before any run, after the branch's review: the datasheet comparison's
+`no_gap` moved from the 5 % row to the no-miss row, and the minimum of 30 reviewed items and the
+`too few` verdict were added. The first version judged a stratum from a single item.
 
 By hand, recorded in `docs/MEASUREMENT-v3.md`:
 

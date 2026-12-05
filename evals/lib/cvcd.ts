@@ -18,14 +18,22 @@ export const CVCD_SUBJECTS: ReadonlySet<string> = new Set([
   ...RULES.map((r) => `rule/${r}`),
   "feature/datasheet_comparison",
 ]);
-const FIRE_SAFETY: ReadonlySet<string> = new Set(RULE_GROUPS.smoke_control);
+/**
+ * Judged at zero misses: the smoke control rules, and the datasheet comparison, whose one subject
+ * mixes HVAC and smoke damper datasheets (amended 2026-12-05, before any run).
+ */
+const ZERO_MISS: ReadonlySet<string> = new Set([
+  ...RULE_GROUPS.smoke_control.map((r) => `rule/${r}`),
+  "feature/datasheet_comparison",
+]);
 
 export const isCvcd = (row: Pick<ReportRow, "subject_kind" | "subject_key">) =>
   CVCD_SUBJECTS.has(`${row.subject_kind}/${row.subject_key}`);
 
 /**
  * Written 2026-12-05, before any run (evals/CVCD.md, section 3). A stratum is judged only once
- * every drawn item is reviewed. Fire safety (smoke control rules): no miss is accepted.
+ * every drawn item is reviewed, and a rate only from `minReviewed` items: below it the verdict is
+ * "too few", except a miss under a zero-miss threshold, which is "not met" at any count.
  */
 export const CVCD_THRESHOLDS = {
   /** Highest miss rate on `no_gap` (missed / reviewed). */
@@ -34,12 +42,14 @@ export const CVCD_THRESHOLDS = {
   fireSafetyNoGapMissed: 0,
   /** Highest false-alarm rate on `finding` (wrong / reviewed). */
   findingFalseAlarmRate: 0.2,
+  /** Fewest reviewed items of a stratum to judge a rate (evals/AUDIT.md, Wilson at 30). */
+  minReviewed: 30,
 } as const;
 
 export type Judgement = {
   subject: string;
   stratum: ReportRow["stratum"];
-  verdict: "met" | "not met" | "incomplete" | "not drawn" | "no threshold";
+  verdict: "met" | "not met" | "too few" | "incomplete" | "not drawn" | "no threshold";
 };
 
 /** Each stratum of each CVCD subject against its threshold. */
@@ -47,25 +57,26 @@ export function judgeCvcd(rows: ReportRow[]): Judgement[] {
   return estimateBySubject(rows.filter(isCvcd)).flatMap((s) =>
     s.strata.map((e) => {
       const subject = `${s.kind} ${s.key} v${s.version}`;
-      const judged = (met: boolean): Judgement => ({
-        subject,
-        stratum: e.stratum,
-        verdict: !e.complete
-          ? "incomplete"
-          : e.reviewed === 0
-            ? "not drawn"
-            : met
-              ? "met"
-              : "not met",
-      });
-      if (e.stratum === "no_gap")
-        return judged(
-          FIRE_SAFETY.has(s.key)
-            ? e.missed <= CVCD_THRESHOLDS.fireSafetyNoGapMissed
-            : (e.rate ?? 0) <= CVCD_THRESHOLDS.noGapMissRate,
-        );
+      const verdict = (met: boolean, zeroMiss: boolean): Judgement["verdict"] => {
+        if (!e.complete) return "incomplete";
+        if (e.reviewed === 0) return "not drawn";
+        if (zeroMiss && !met) return "not met";
+        if (e.reviewed < CVCD_THRESHOLDS.minReviewed) return "too few";
+        return met ? "met" : "not met";
+      };
+      if (e.stratum === "no_gap") {
+        const zeroMiss = ZERO_MISS.has(`${s.kind}/${s.key}`);
+        const met = zeroMiss
+          ? e.missed <= CVCD_THRESHOLDS.fireSafetyNoGapMissed
+          : (e.rate ?? 0) <= CVCD_THRESHOLDS.noGapMissRate;
+        return { subject, stratum: e.stratum, verdict: verdict(met, zeroMiss) };
+      }
       if (e.stratum === "finding")
-        return judged((e.rate ?? 0) <= CVCD_THRESHOLDS.findingFalseAlarmRate);
+        return {
+          subject,
+          stratum: e.stratum,
+          verdict: verdict((e.rate ?? 0) <= CVCD_THRESHOLDS.findingFalseAlarmRate, false),
+        };
       return { subject, stratum: e.stratum, verdict: "no threshold" as const };
     }),
   );

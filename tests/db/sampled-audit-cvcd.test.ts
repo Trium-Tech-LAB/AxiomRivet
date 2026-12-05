@@ -155,16 +155,18 @@ describe("M-CVCD sample (R30)", () => {
     expect(drawn).toContain("| rule smoke_threshold v2 | no_gap | 1 | 1 | 0 |");
     expect(drawn).toContain("| rule smoke_threshold v2 | no_gap | incomplete |");
 
-    // The reviewer's verdicts: the planted miss found, everything else agreed.
-    for (const item of items)
-      expect(
-        await recordVerdict(db, item.id, item.result_id === planted ? "missed" : "agreed"),
-      ).toEqual({ ok: true });
+    // The reviewer's verdicts: the planted duct miss and the smoke control item missed, everything
+    // else agreed.
+    for (const item of items) {
+      const missed = item.result_id === planted || item.subject_key === "smoke_threshold";
+      expect(await recordVerdict(db, item.id, missed ? "missed" : "agreed")).toEqual({ ok: true });
+    }
     const report = auditSample(["--report", auditId, "--cvcd"]);
-    // By hand: duct no_gap 1 missed of 2 = 50 % > 5 %; smoke no_gap 0 missed; finding 0 wrong.
-    expect(report).toContain("| rule duct_air_velocity_max v2 | no_gap | not met |");
-    expect(report).toContain("| rule smoke_threshold v2 | no_gap | met |");
-    expect(report).toContain("| rule duct_air_velocity_max v2 | finding | met |");
+    // By hand: duct no_gap 1 missed of 2 and finding 0 wrong of 1 are too few to judge a rate;
+    // smoke no_gap 1 missed is not met at any count (fire safety).
+    expect(report).toContain("| rule duct_air_velocity_max v2 | no_gap | too few |");
+    expect(report).toContain("| rule smoke_threshold v2 | no_gap | not met |");
+    expect(report).toContain("| rule duct_air_velocity_max v2 | finding | too few |");
     // Counts only: no object label, no passage.
     expect(report).not.toContain("Fabricated");
   });
