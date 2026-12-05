@@ -4,17 +4,21 @@
 // missing or extra item with its source and counts each list by its length; the drawings are
 // compared only once the tag reading has read tags; the full statement in the export, in English
 // and French; what each account may do and read (R11).
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { translate } from "@/i18n";
 import { findBannedWords } from "@/i18n/banned-words";
 import type { RuleId } from "@/lib/checks/rules";
 import { runCheck } from "@/lib/checks/run.server";
+import { importExecutionFile } from "@/lib/execution/import.server";
 import { buildResponseSheet } from "@/lib/export.server";
 import { smokeOverview } from "@/lib/smoke/smoke.server";
 import { SMOKE_NOTE } from "../fixtures/smoke";
 import { ok } from "./checks-setup";
 import { type Db, ownerSql, serviceClient } from "./helpers";
+import { event } from "./register-setup";
 import { cite, enterZones, readZoneDrawing, type SmokeProject, smokeProject } from "./smoke-setup";
 
 let t: SmokeProject;
@@ -292,7 +296,8 @@ describe("reconciliation of zones, fans and devices (R27)", () => {
     expect(o.zones.map((z) => z.zone)).toEqual(["ES-1", "ZD-1", "ZD-2"]);
     const r = o.reconciliation;
     expect(r?.counts.drawings).toMatchObject({ on: false, drawings: 1, read: 0, missing: 0 });
-    expect(r?.drawings).toEqual({ missing: [], extra: [] });
+    expect([r?.drawings.missing, r?.drawings.extra]).toEqual([[], []]);
+    expect(r?.drawings.notRead.map((d) => d.documentId)).toEqual([t.docs.drawing]);
     // A reading that read no tag does not turn the drawings on.
     await readZoneDrawing(db, t, []);
     const empty = (await smokeOverview(db, t.projectId)).reconciliation;
@@ -410,5 +415,28 @@ describe("reconciliation of zones, fans and devices (R27)", () => {
     expect(
       (await smokeOverview(db, t.projectId)).zones.find((z) => z.zone === "ZD-2")?.fans,
     ).toEqual(["VED-21"]);
+  });
+  it("counts the zones of an earlier index of the note, and reconciles only the current one", async () => {
+    const drafted = await event(db, t.entries.note, "drafted", { index: "B" });
+    if (drafted.error) throw new Error(drafted.error.message);
+    // The same note at index B, its bytes changed by a trailing byte so it is a new document.
+    const bytes = readFileSync(
+      fileURLToPath(new URL(`../fixtures/files/${SMOKE_NOTE.file}`, import.meta.url)),
+    );
+    const imported = await importExecutionFile(
+      db,
+      t.projectId,
+      {
+        name: SMOKE_NOTE.file,
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        bytes: new Uint8Array([...bytes, 0]),
+      },
+      { entryId: t.entries.note, index: "B" },
+    );
+    if (!imported.ok) throw new Error(`import refused: ${imported.error}`);
+    const o = await smokeOverview(db, t.projectId);
+    expect(o.notes.map((n) => n.id)).toEqual([imported.documentId]);
+    expect([o.zones, o.earlierZones]).toEqual([[], 3]);
+    expect(o.reconciliation?.counts).toMatchObject({ zones: 0, items: 0 });
   });
 });

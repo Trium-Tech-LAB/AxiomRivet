@@ -1912,10 +1912,12 @@ export const en = {
   },
   smoke: {
     open: "Smoke zones",
-    title: "Smoke zones: fans and operated devices",
+    title: "Smoke zones: fans and operated safety devices",
     intro:
-      "Each smoke zone of a smoke control note, with the fans and operated safety devices the note gives it, as a person entered it from a passage of the note, set against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the zone drawings. Each missing or extra item is listed with its source for a person to resolve; the tool resolves nothing.",
+      "Each smoke zone of a smoke control note, with the fans and operated safety devices the note gives it, as a person entered it from a passage of the note, set against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the zone drawings. Each missing or extra item is listed with its source for a person to resolve; the tool resolves nothing. Only the zones and items entered are looked for, and an extra item is looked for only under a tag prefix the entered items use.",
     indicative: "Not validated, indicative result",
+    earlierZones:
+      "{count} zones were entered on an earlier index of a note and are not reconciled: enter them again on the current index.",
     external: "Smoke zones are read by the contractor's own accounts only.",
     noNote:
       "No smoke control note: import one as an execution document of a register entry of kind calculation note in a smoke control work package.",
@@ -1962,6 +1964,8 @@ export const en = {
       drawingsMissing: "Missing from the zone drawings",
       drawingsExtra: "On the zone drawings, in no zone",
       notSought: "Not read by the tag pattern",
+      notRead: "Zone drawings not read",
+      unreadable: "Pages of zone drawings not read",
       empty: "Nothing listed.",
     },
     item: "{zone} · {kind} {tag}",

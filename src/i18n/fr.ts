@@ -1936,10 +1936,12 @@ export const fr: Messages = {
   },
   smoke: {
     open: "Zones de désenfumage",
-    title: "Zones de désenfumage : ventilateurs et dispositifs commandés",
+    title: "Zones de désenfumage : ventilateurs et dispositifs actionnés de sécurité",
     intro:
-      "Chaque zone de désenfumage d'une note de désenfumage, avec les ventilateurs et les dispositifs actionnés de sécurité que la note lui donne, telle qu'une personne l'a saisie depuis un passage de la note, confrontée aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans des zones. Chaque élément manquant ou en trop est listé avec sa source, pour qu'une personne tranche ; l'outil ne tranche rien.",
+      "Chaque zone de désenfumage d'une note de désenfumage, avec les ventilateurs et les dispositifs actionnés de sécurité que la note lui donne, telle qu'une personne l'a saisie depuis un passage de la note, confrontée aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans des zones. Chaque élément manquant ou en trop est listé avec sa source, pour qu'une personne tranche ; l'outil ne tranche rien. Seuls les zones et éléments saisis sont recherchés, et un élément en trop n'est recherché que sous un préfixe de repère qu'utilisent les éléments saisis.",
     indicative: "Non validé, résultat indicatif",
+    earlierZones:
+      "{count} zones ont été saisies sur un indice antérieur d'une note et ne sont pas rapprochées : saisissez-les à nouveau sur l'indice en cours.",
     external: "Les zones de désenfumage ne sont lues que par les comptes de l'entreprise.",
     noNote:
       "Aucune note de désenfumage : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot de désenfumage.",
@@ -1986,6 +1988,8 @@ export const fr: Messages = {
       drawingsMissing: "Absents des plans des zones",
       drawingsExtra: "Sur les plans des zones, dans aucune zone",
       notSought: "Non lus par le motif de repère",
+      notRead: "Plans de zone non lus",
+      unreadable: "Pages de plans de zone non lues",
       empty: "Rien de listé.",
     },
     item: "{zone} · {kind} {tag}",

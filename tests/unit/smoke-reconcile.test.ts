@@ -107,6 +107,7 @@ describe("smoke zone reconciliation (R27)", () => {
         on: true,
         drawings: 1,
         read: 1,
+        notRead: 0,
         pagesUnreadable: 0,
         occurrences: SMOKE_NOTE.drawingTags.length,
         sought: 9,
@@ -120,14 +121,14 @@ describe("smoke zone reconciliation (R27)", () => {
     expect(c.drawings.found + c.drawings.missing).toBe(c.drawings.sought);
     // Nothing lists what was found.
     expect(Object.keys(r.schedules)).toEqual(["missing", "extra"]);
-    expect(Object.keys(r.drawings)).toEqual(["missing", "extra"]);
+    expect(Object.keys(r.drawings)).toEqual(["missing", "extra", "notRead", "unreadable"]);
   });
 
   it("compares nothing with the drawings while the tag reading has read no tag", () => {
     for (const drawings of [[], [{ ...drawing([]), reading: null }], [drawing([])]]) {
       const off = reconcileSmoke(zones, pattern, schedules, drawings);
       expect(off.counts.drawings).toMatchObject({ on: false, sought: 0, missing: 0, found: 0 });
-      expect(off.drawings).toEqual({ missing: [], extra: [] });
+      expect([off.drawings.missing, off.drawings.extra]).toEqual([[], []]);
       // The schedules are still compared.
       expect(off.schedules.missing.map(line)).toEqual(e.schedules.missing);
     }
@@ -139,6 +140,48 @@ describe("smoke zone reconciliation (R27)", () => {
     expect(none.counts.schedules).toEqual({ sought: 0, missing: 0, found: 0, extra: 0 });
     expect(none.counts.drawings.missing + none.counts.drawings.found).toBe(0);
     expect(none.drawings.extra).toEqual([]);
+  });
+
+  it("lists the zone drawings and pages not read, whose tags show as missing", () => {
+    const unread: DrawingRead = {
+      ...drawing([]),
+      documentId: "unread",
+      label: "PLN-DES-102 A",
+      reading: null,
+    };
+    const blank = drawing(["VED-21"]);
+    const withBlank: DrawingRead = {
+      ...blank,
+      documentId: "blank",
+      reading: blank.reading && {
+        ...blank.reading,
+        pages: [...blank.reading.pages, { page: 2, source: "unreadable", reason: "no_text" }],
+      },
+    };
+    const p = reconcileSmoke(zones, pattern, schedules, [
+      drawing(SMOKE_NOTE.drawingTags),
+      unread,
+      withBlank,
+    ]);
+    expect(p.drawings.notRead).toEqual([{ documentId: "unread", drawing: "PLN-DES-102 A" }]);
+    expect(p.drawings.unreadable.map((u) => [u.documentId, u.page, u.reason])).toEqual([
+      ["blank", 2, "no_text"],
+    ]);
+    expect(p.counts.drawings).toMatchObject({
+      drawings: 3,
+      read: 2,
+      notRead: 1,
+      pagesUnreadable: 1,
+    });
+    expect(p.drawings.missing.map((i) => i.tag)).toEqual(["OAA-21"]);
+  });
+
+  it("counts a tag written twice in a zone once", () => {
+    const twice: Zone[] = [
+      { ...(zones[0] as Zone), fans: ["VED-11"], devices: ["VED-11", "VDF-11"] },
+    ];
+    const r2 = reconcileSmoke(twice, pattern, schedules, []);
+    expect(r2.counts).toMatchObject({ items: 2, notSought: 0 });
   });
 
   it("reads a tag the pattern writes another way as the same item", () => {

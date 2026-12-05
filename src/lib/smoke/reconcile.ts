@@ -35,12 +35,23 @@ export function reconcileSmoke(
   schedules: Listing[],
   drawings: DrawingRead[],
 ) {
-  const items: (ZoneItem & { key: string | null })[] = zones.flatMap(({ fans, devices, ...zone }) =>
-    [
-      ...fans.map((tag) => ({ ...zone, kind: "fan" as const, tag })),
-      ...devices.map((tag) => ({ ...zone, kind: "device" as const, tag })),
-    ].map((i) => ({ ...i, key: canonical(i.tag, pattern) })),
-  );
+  // One item per tag of a zone as the pattern reads it: "VED-11" and "VED 11" are one item (the
+  // first written is kept, a fan before a device).
+  const seen = new Set<string>();
+  const items: (ZoneItem & { key: string | null })[] = zones
+    .flatMap(({ fans, devices, ...zone }) =>
+      [
+        ...fans.map((tag) => ({ ...zone, kind: "fan" as const, tag })),
+        ...devices.map((tag) => ({ ...zone, kind: "device" as const, tag })),
+      ].map((i) => ({ ...i, key: canonical(i.tag, pattern) })),
+    )
+    .filter((i) => {
+      if (i.key === null) return true;
+      const k = `${i.id}:${i.key}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
   const sought = items.filter((i) => i.key !== null);
   const keys = new Set(sought.map((i) => i.key));
   // Longest prefix first, as R21 reads them.
@@ -90,7 +101,15 @@ export function reconcileSmoke(
         })
         .sort((a, b) => byTag(a, b) || a.page - b.page)
     : [];
-  const pages = read.flatMap((d) => d.reading?.pages ?? []);
+  // A tag on a drawing not read, or on a page not read, shows as missing: both are listed.
+  const notRead = drawings
+    .filter((d) => !d.reading)
+    .map((d) => ({ documentId: d.documentId, drawing: d.label }));
+  const unreadable = read.flatMap((d) =>
+    (d.reading?.pages ?? [])
+      .filter((p) => p.source === "unreadable")
+      .map((p) => ({ ...p, documentId: d.documentId, drawing: d.label })),
+  );
 
   return {
     counts: {
@@ -107,7 +126,8 @@ export function reconcileSmoke(
         on,
         drawings: drawings.length,
         read: read.length,
-        pagesUnreadable: pages.filter((p) => p.source === "unreadable").length,
+        notRead: notRead.length,
+        pagesUnreadable: unreadable.length,
         occurrences: occurrences.length,
         sought: on ? sought.length : 0,
         missing: drawingsMissing.length,
@@ -118,7 +138,7 @@ export function reconcileSmoke(
     /** Items the pattern does not read: looked for nowhere, listed (never dropped). */
     notSought: items.filter((i) => i.key === null).map(strip),
     schedules: { missing: schedulesMissing, extra: schedulesExtra },
-    drawings: { missing: drawingsMissing, extra: drawingsExtra },
+    drawings: { missing: drawingsMissing, extra: drawingsExtra, notRead, unreadable },
   };
 }
 

@@ -65,6 +65,11 @@ function SmokePage() {
         <p className="text-sm">{t("smoke.noNote")}</p>
       ) : (
         <>
+          {data.earlierZones > 0 && (
+            <p className="text-sm" role="note">
+              {t("smoke.earlierZones", { count: data.earlierZones })}
+            </p>
+          )}
           <Zones data={data} />
           {data.canEnter && <ZoneForm data={data} />}
           <Reconciliation data={data} />
@@ -202,7 +207,7 @@ function ZoneForm({ data }: { data: Data }) {
           <Label htmlFor={`${id}-passage`}>{t("smoke.form.passage")}</Label>
           <Input id={`${id}-passage`} name="passage" required className="w-80" />
         </div>
-        <Button type="submit" disabled={busy || !noteId}>
+        <Button type="submit" disabled={busy || !note?.fragments.length}>
           {t("smoke.form.save")}
         </Button>
       </div>
@@ -306,6 +311,34 @@ function Reconciliation({ data }: { data: Data }) {
                   {o.drawing} · {t("smoke.page", { page: o.page })}
                 </span>
                 <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
+              </li>
+            ))}
+          </List>
+          <List
+            testId="smoke-drawings-not-read"
+            title={t("smoke.lists.notRead")}
+            count={r.drawings.notRead.length}
+          >
+            {r.drawings.notRead.map((d) => (
+              <li key={d.documentId}>{d.drawing}</li>
+            ))}
+          </List>
+          <List
+            testId="smoke-drawings-unreadable"
+            title={t("smoke.lists.unreadable")}
+            count={r.drawings.unreadable.length}
+          >
+            {r.drawings.unreadable.map((p) => (
+              <li key={`${p.documentId}-${p.page}`} className="flex gap-2">
+                <span>
+                  {p.drawing} · {t("smoke.page", { page: p.page })}
+                </span>
+                {p.reason && (
+                  <span className="text-muted-foreground">
+                    {t(`tags.unreadable.reasons.${p.reason as "no_text"}`)}
+                  </span>
+                )}
+                <SourceButton source={{ documentId: p.documentId, page: p.page }} />
               </li>
             ))}
           </List>

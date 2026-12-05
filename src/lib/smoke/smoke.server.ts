@@ -22,20 +22,38 @@ export async function smokeOverview(db: Client, projectId: string) {
     external,
     canEnter: !external && (roles.data ?? []).some((r) => r === "producer" || r === "checker"),
   };
-  if (external) return { ...base, pattern: null, notes: [], zones: [], reconciliation: null };
+  if (external)
+    return { ...base, pattern: null, notes: [], zones: [], earlierZones: 0, reconciliation: null };
 
   // The current index of each calculation note of a smoke control work package.
   const notes = (await currentDocuments(db, projectId, "calculation_note")).filter(
     (n) => n.workPackageId && smoke.has(n.workPackageId),
   );
   const noteIds = notes.map((n) => n.id);
+  // Every index of those notes: zones entered on an earlier one are counted, not reconciled.
+  const indices = notes.length
+    ? await all((from, to) =>
+        db
+          .from("document")
+          .select("id")
+          .in(
+            "register_entry_id",
+            notes.map((n) => n.entryId),
+          )
+          .order("id")
+          .range(from, to),
+      )
+    : [];
   const [rows, fragments, pattern] = await Promise.all([
-    noteIds.length
+    indices.length
       ? all((from, to) =>
           db
             .from("smoke_zone")
             .select("id, document_id, zone, fans, devices, fragment_id, passage, withdrawn")
-            .in("document_id", noteIds)
+            .in(
+              "document_id",
+              indices.map((d) => d.id),
+            )
             .order("seq", { ascending: false })
             .range(from, to),
         )
@@ -56,12 +74,15 @@ export async function smokeOverview(db: Client, projectId: string) {
   // The latest row of each zone of a note is current; a withdrawn one removes the zone.
   const latest = new Map<string, (typeof rows)[number]>();
   for (const r of rows) {
-    const key = `${r.document_id}:${r.zone.trim().toLowerCase()}`;
+    // Stored trimmed by the database, which matches a zone on lower(btrim(zone)).
+    const key = `${r.document_id}:${r.zone.toLowerCase()}`;
     if (!latest.has(key)) latest.set(key, r);
   }
   const label = new Map(notes.map((n) => [n.id, n.label]));
-  const zones: Zone[] = [...latest.values()]
-    .filter((r) => !r.withdrawn)
+  const live = [...latest.values()].filter((r) => !r.withdrawn);
+  const earlierZones = live.filter((r) => !label.has(r.document_id)).length;
+  const zones: Zone[] = live
+    .filter((r) => label.has(r.document_id))
     .map((r) => ({
       id: r.id,
       documentId: r.document_id,
@@ -96,6 +117,7 @@ export async function smokeOverview(db: Client, projectId: string) {
         .map((f) => ({ id: f.id, page: f.page, text: f.text })),
     })),
     zones,
+    earlierZones,
     reconciliation: reconcileSmoke(zones, pattern, schedules, zoneDrawings),
   };
 }
