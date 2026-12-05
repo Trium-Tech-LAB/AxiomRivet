@@ -28,7 +28,7 @@ describe("pins of the deployment", () => {
   it("checks every download of the image by SHA-256 and every Debian package by a dated snapshot", () => {
     const adds = [...dockerfile.matchAll(/^ADD\s+(.*)$/gm)].map((m) => m[1] ?? "");
     expect(adds.length).toBeGreaterThanOrEqual(7);
-    for (const add of adds) expect(add).toMatch(/^--checksum=sha256:[0-9a-f]{64}\b/);
+    for (const add of adds) expect(add).toMatch(/^(--chmod=\d+ )?--checksum=sha256:[0-9a-f]{64}\b/);
     expect(dockerfile).not.toMatch(/\b(curl|wget)\b[^\n]*https?:/);
     const aptSources = [...dockerfile.matchAll(/deb \[check-valid-until=no\] (\S+)/g)];
     expect(aptSources.length).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe("pins of the deployment", () => {
     expect(files.length).toBeGreaterThan(0);
     for (const [path, sha] of files) {
       const url = `https://huggingface.co/${PINS.model.id}/resolve/${PINS.model.revision}/${path}`;
-      expect(dockerfile).toContain(`ADD --checksum=sha256:${sha} \\\n\t${url}`);
+      expect(dockerfile).toContain(`ADD --chmod=444 --checksum=sha256:${sha} \\\n\t${url}`);
     }
   });
 
