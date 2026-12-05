@@ -98,6 +98,9 @@ function do1Expected(): Record<string, string[]> {
     "model_call",
     "model_settings",
     "model_settings_secret",
+    // R19: a note's inventory; a design office reads its own notes' items through note_items only.
+    "note_item",
+    "note_item_outcome",
     // R13: the orders to its party, their packages, acknowledgements and clause decisions; this
     // fixture sends none (orders.test.ts). A piece's revision: never read by an external party.
     "party_order",
