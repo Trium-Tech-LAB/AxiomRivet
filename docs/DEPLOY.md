@@ -29,14 +29,15 @@ consequence and the safe default. Read those sections before installing.
 The application's image ([deploy/image/Dockerfile](../deploy/image/Dockerfile)) is built on the
 server from pinned inputs only: base images by index digest, every download by SHA-256 (`ADD
 --checksum`: pnpm, Lean, the model's files), npm packages and Rust crates by their lockfiles,
-Debian packages (bubblewrap, curl) from a dated snapshot of the Debian archive whose signed index
-fixes each package's digest. A download that does not match its pin stops the build, and with it
-the install, before anything starts. `tests/unit/deploy-pins.test.ts` keeps these pins equal to
-the repository's others (`lean/lean-toolchain`, `src/lib/search/pins.json`, `packageManager`). The
-image runs Node.js `26.13.1` and holds no compiler, no secret and no client document: it is built
-from an allow-list of the checkout ([.dockerignore](../.dockerignore)) that leaves out `corpus/`
-and `standards/`. No ready-made image is published while the repository is private; the same
-Dockerfile can build published images later.
+Debian packages (bubblewrap, curl, Tesseract with its French and English data) from a dated
+snapshot of the Debian archive whose signed index fixes each package's digest. A download that does
+not match its pin stops the build, and with it the install, before anything starts.
+`tests/unit/deploy-pins.test.ts` keeps these pins equal to the repository's others
+(`lean/lean-toolchain`, `src/lib/search/pins.json`, `packageManager`). The image runs Node.js
+`26.13.1` and holds no compiler, no secret and no client document: it is built from an allow-list
+of the checkout ([.dockerignore](../.dockerignore)) that leaves out `corpus/` and `standards/`. No
+ready-made image is published while the repository is private; the same Dockerfile can build
+published images later.
 
 Supabase runs from its self-hosting setup (the images and settings of Supabase's
 `docker/docker-compose.yml` as of 2026-11-30), trimmed to what the tool uses: no Studio, no
@@ -688,9 +689,10 @@ a separate virtual machine (last rows).
 |---|---|
 | One command | `install.sh --demo` ends with the application up, the demonstration project loaded and `axr pnpm status` reporting 9 of 9 parts healthy at their pinned versions (application, database, Auth, Storage, Qdrant, model, sandbox, engine, Lean). Durations printed by the install: 74 to 114 s when the application's image had to be rebuilt with the base layers already downloaded, 49 to 64 s on a second clean server with the image loaded or built from its cache, 13 to 14 s for a run that changes nothing. A cold build, base images and model downloaded, was not timed apart from the failed attempts that preceded the fixes |
 | Second run | a snapshot taken before and after (containers with their ids and creation times, images, networks, volumes, configuration and secret files with their digests, modes and modification times, data directories, ownership of the checkout, listeners, counts of accounts, projects, documents and audit events) is identical |
-| `sudo axr selftest` | all checks pass: HTTPS with a verified certificate; 3 listeners, all on `127.0.0.1` (8443, 8310, 8311); no container port outside the loopback; sign-up `422`; Auth settings, Auth admin and PostgREST not reachable through HTTPS; Qdrant publishes no port, does not answer on the application's network address, refuses a request without its key (`401`) and answers with it; 0 secret in the client bundle; the application runs as uid 999, without capability, not privileged, root read-only, without the Docker socket; sandbox, engine and Lean tests 42 of 42 inside the application container; status 9 of 9 |
+| `sudo axr selftest` | all checks pass: HTTPS with a verified certificate; 3 listeners, all on `127.0.0.1` (8443, 8310, 8311); no container port outside the loopback; sign-up `422`; Auth settings, Auth admin and PostgREST not reachable through HTTPS; Qdrant publishes no port, does not answer on the application's network address, refuses a request without its key (`401`) and answers with it; 0 secret in the client bundle; the application runs as uid 999, without capability, not privileged, root read-only, without the Docker socket; sandbox, engine and Lean tests 42 of 42 inside the application container; local OCR; status 9 of 9 |
 | Tampered artefact | one hexadecimal digit of a model file's pinned checksum changed in the Dockerfile: the build stops (`digest mismatch`), `install.sh` exits 1 and no container is started. The same test on a compose image digest stopped too, but on a registry rate limit (`429`) before the digest was compared: inconclusive |
 | Backup and restore | `axr backup` on server A, restored on a fresh install on server B: same head of the audit chain (event 19, same hash), identical `axr audit-export` output, `axr audit-verify` with A's anchors passes. Restore first refused B's fresh database because its migrations write 3 audit events without an actor; the guard now counts only accounts and events with an actor |
+| Drawing OCR | found while testing the image: the production build never held the zone renderer, so a server (and `pnpm start`) read no drawing, and the earlier layout never installed Tesseract. Both fixed; inside the container a fabricated drawing zone is rendered and read (`CTA 01`), and the renderer sits beside the server module that starts it (two selftest checks) |
 | Browser | the demonstration account signs in over HTTPS through a forwarded port, enrols its second factor and sees the demonstration project; one origin only; the "research preview" label shown |
 
 AppArmor: on a virtual machine (QEMU, Ubuntu 26.04 cloud image, x86-64, AppArmor enabled with
