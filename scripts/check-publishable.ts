@@ -13,10 +13,16 @@
 //    the file named by AXIOMRIVET_DENYLIST), no tracked path, text file or commit message contains
 //    any of its terms, ignoring case and accents. Hits are reported by entry number, never by the
 //    term or the line, so the report can be pasted anywhere.
+// 4. Every database file (.sqlite, .db, .sql, .mdb, .accdb) is a listed fabricated fixture, like a
+//    binary; the schema's own SQL (supabase/migrations/, deploy/db/) is code and exempt.
+// 5. If the deployment's reference texts were fingerprinted (`pnpm standards:fingerprint` writes
+//    standards/.fingerprints, or the file named by AXIOMRIVET_FINGERPRINTS), no tracked text file
+//    or commit message shares a run of 12 consecutive words with them. Reported by count only.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sharedRuns } from "./word-runs.ts";
 
 const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const MANIFEST = "tests/fixtures/fabricated.sha256";
@@ -26,10 +32,15 @@ const LOCAL_ONLY = [
   "docs/reference/",
   ".local/",
   ".impeccable/",
+  "standards/",
   ".env",
 ];
 const DOCUMENT_EXTENSIONS =
   /\.(pdf|docx?|dotx|xlsx?|xlsm|xltx|csv|pptx?|odt|ods|odp|rtf|bcf|bcfzip|zip|7z|rar|png|jpe?g|gif|webp|tiff?|bmp|heic|dwg|dxf|ifc|rvt|nwd|msg|eml)$/i;
+
+const DATABASE_EXTENSIONS = /\.(sqlite3?|db|sql|mdb|accdb)$/i;
+/** SQL that is the schema itself, not data: migrations and the deployment's database setup. */
+const SCHEMA_SQL = /^(supabase\/migrations|deploy\/db)\/[^/]+\.sql$/;
 
 function normalise(text: string): string {
   return text
@@ -46,6 +57,18 @@ function loadDenylist(): string[] | null {
     .split(/\r?\n/)
     .map((line) => normalise(line).trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+/** Hashes of the runs of 12 words of the imported reference texts, if they were fingerprinted. */
+function loadFingerprints(): Set<string> | null {
+  const path = process.env.AXIOMRIVET_FINGERPRINTS || join(ROOT, "standards", ".fingerprints");
+  if (!existsSync(path)) return null;
+  return new Set(
+    readFileSync(path, "utf8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^[0-9a-f]{16}$/.test(line)),
+  );
 }
 
 /** Line numbers (1-based) of `text` that contain `term`, both normalised. */
@@ -98,7 +121,11 @@ function isBinary(bytes: Buffer): boolean {
   return bytes.subarray(0, 8000).includes(0);
 }
 
-function checkTree(problems: string[], deny: string[] | null): void {
+function checkTree(
+  problems: string[],
+  deny: string[] | null,
+  fingerprints: Set<string> | null,
+): void {
   const files = stagedFiles();
   const manifest = readManifest(files);
   for (const [path, bytes] of files) {
@@ -109,15 +136,23 @@ function checkTree(problems: string[], deny: string[] | null): void {
       continue;
     }
     const binary = isBinary(bytes) || DOCUMENT_EXTENSIONS.test(path);
-    if (binary) {
+    const database = DATABASE_EXTENSIONS.test(path) && !SCHEMA_SQL.test(path);
+    if (binary || database) {
       const expected = manifest.get(path);
       const actual = createHash("sha256").update(bytes).digest("hex");
       if (!expected)
         problems.push(
-          `${path}: binary or office file not listed in ${MANIFEST} (fabricated fixtures only)`,
+          `${path}: binary, office or database file not listed in ${MANIFEST} (fabricated fixtures only)`,
         );
       else if (expected !== actual)
         problems.push(`${path}: content differs from its SHA-256 in ${MANIFEST}`);
+    }
+    if (fingerprints && !binary) {
+      const shared = sharedRuns(bytes.toString("utf8"), fingerprints);
+      if (shared > 0)
+        problems.push(
+          `${path}: shares ${shared} run(s) of 12 words with an imported reference text`,
+        );
     }
     if (!deny) continue;
     deny.forEach((term, i) => {
@@ -135,20 +170,28 @@ function checkTree(problems: string[], deny: string[] | null): void {
 function main(): number {
   const argv = process.argv.slice(2);
   const deny = loadDenylist();
+  const fingerprints = loadFingerprints();
   const problems: string[] = [];
   const messageAt = argv.indexOf("--message");
   if (messageAt >= 0) {
     const file = argv[messageAt + 1];
     if (!file) throw new Error("--message needs the path of the commit message file");
+    const message = readFileSync(file, "utf8");
+    if (fingerprints) {
+      const shared = sharedRuns(message, fingerprints);
+      if (shared > 0)
+        problems.push(
+          `commit message: shares ${shared} run(s) of 12 words with an imported reference text`,
+        );
+    }
     if (deny) {
-      const message = readFileSync(file, "utf8");
       deny.forEach((term, i) => {
         for (const line of linesWith(message, term))
           problems.push(`commit message:${line}: matches deny-list entry ${i + 1}`);
       });
     }
   } else {
-    checkTree(problems, deny);
+    checkTree(problems, deny, fingerprints);
   }
   if (!deny)
     console.error("check-publishable: no deny-list (corpus/.denylist), real-term check skipped");

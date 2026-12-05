@@ -24,3 +24,6 @@ supabase/.branches/
 
 # Pinned Qdrant binary, its storage and the embedding model (pnpm search:setup)
 .local/
+
+# Texts of regulations and standards a deployment imports (R17): local only, like corpus/
+standards/

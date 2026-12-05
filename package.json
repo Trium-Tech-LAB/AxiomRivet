@@ -29,7 +29,8 @@
     "search:setup": "tsx scripts/search-setup.ts",
     "search:qdrant": "tsx scripts/qdrant.ts",
     "search:reindex": "tsx scripts/search-reindex.ts",
-    "search:status": "tsx scripts/search-status.ts"
+    "search:status": "tsx scripts/search-status.ts",
+    "standards:fingerprint": "tsx scripts/standards-fingerprint.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
