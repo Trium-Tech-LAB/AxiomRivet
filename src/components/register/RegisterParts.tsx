@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
@@ -470,6 +470,9 @@ export function RowAction({
   const record = useServerFn(recordIndexEvent);
   const send = useServerFn(sendRework);
   const { run, error, pending } = useAction();
+  // A click before hydration would submit the form natively and be lost.
+  const hydrated = useHydrated();
+  const busy = pending || !hydrated;
   const [index, setIndex] = useState(
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
@@ -482,7 +485,7 @@ export function RowAction({
     action = office.toSend && has(roles, "producer", "change_manager", "checker", "approver") && (
       <Button
         size="sm"
-        disabled={pending}
+        disabled={busy}
         onClick={() => run(() => send({ data: { entryId: row.entryId } }))}
       >
         {t("register.office.send", { office: office.name })}
@@ -504,20 +507,20 @@ export function RowAction({
           value={index}
           onChange={(e) => setIndex(e.target.value)}
         />
-        <Button size="sm" disabled={pending}>
+        <Button size="sm" disabled={busy}>
           {t("register.actions.recordIndex")}
         </Button>
       </form>
     );
   else if (row.step === "verification" && has(roles, "checker"))
     action = (
-      <Button size="sm" disabled={pending} onClick={() => act("verified")}>
+      <Button size="sm" disabled={busy} onClick={() => act("verified")}>
         {t("register.actions.verify")}
       </Button>
     );
   else if (row.step === "approval" && has(roles, "approver"))
     action = (
-      <Button size="sm" disabled={pending} onClick={() => act("approved")}>
+      <Button size="sm" disabled={busy} onClick={() => act("approved")}>
         {t("register.actions.approve")}
       </Button>
     );
@@ -539,7 +542,7 @@ export function RowAction({
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-        <Button size="sm" disabled={pending}>
+        <Button size="sm" disabled={busy}>
           {t("register.actions.deposit")}
         </Button>
       </form>
