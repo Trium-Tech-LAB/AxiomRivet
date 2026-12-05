@@ -255,3 +255,70 @@ verdicts. What it will need:
   feedback, R19): their counts stay by hand until they are;
 - a rule or feature moved to `validated` only by the validator's own recorded review, on the
   guideline of `evals/AUDIT.md`, never because a threshold of this measurement was met.
+
+## R32 — Test with site users on a real cycle (built, gate pending)
+
+### Built (automatic)
+
+The first review cycle guide: on every screen of a project, until the person hides or finishes it
+(stored per person, shown again from the "Guide" button or the appearance settings), five steps in
+site words, each opening the screen where it is done: import the contract pieces, import the
+client's review sheet with its column mapping, get a draft reply per comment, sort each comment
+and write its reply, export the reply sheet. A step is done when the project holds what it
+produces. On the demonstration project (R33) the first two are already done; the person sorts,
+replies and exports. Shown by `tests/e2e/first-project.spec.ts`, in English and in French.
+
+### Test protocol (written on 2026-12-05, before any session)
+
+No session has been run. No figure below exists until the participants' own sessions produce it.
+
+Participants: at least two people who work on sites (site managers, works engineers, design
+office or contractor staff who answer review sheets) and do not write software, each in their own
+organisation, on that organisation's own deployment (never the maintainer's corpus, never a
+shared test server). Each one answers one real review cycle of their own: a review sheet their
+client actually sent back, on the pieces of the project it concerns.
+
+Before the session:
+
+1. The participant has an account with its second factor, and has followed the guide once on the
+   demonstration project (`axr demo` or `pnpm demo:load`) to learn the screens. That learning
+   run is not timed.
+2. The observer says only this: the tool proposes replies, the participant decides every one,
+   and the observer will not help unless the participant is stuck for five minutes or asks to
+   stop.
+
+During the session, the observer records, with a stopwatch, nothing else:
+
+| Measure | Starts | Ends |
+|---|---|---|
+| Import with mapping | the participant opens the comments import | the counted reconciliation is shown (comments read against lines of the sheet) |
+| Written replies | the first comment is opened on the Comments screen | the reply sheet is exported |
+| Each stop | the participant stops progressing for more than one minute, or asks for help | they continue, with or without help |
+
+For each stop: the screen, the step of the guide, and one of: did not find the control, did not
+understand a word, the tool refused or failed, the result looked wrong, other. Whether help was
+given, and how long the stop lasted.
+
+Never recorded: the content of a comment, a reply, a piece, a file name, a project, client or
+person name, a screenshot, or anything that would identify the job (`CLAUDE.md`,
+Confidentiality). Only durations, counts (comments in the sheet, comments read, replies
+validated, replies corrected) and stopping points. The rework of the document the comments ask
+for is never timed or estimated (R5): only the written replies.
+
+Target for the import with its mapping: two to three minutes per sheet (`docs/ROADMAP.md`, R32).
+Above that, the stops of that step are the first to fix.
+
+After the session: each stop that points at the interface (a control not found, a word not
+understood, a failure) is fixed, then re-tested by the next participant or the same one on
+another cycle; what was fixed is recorded below beside the stop it answers.
+
+### Gate, human (not done)
+
+The test needs at least two site users, each on one real cycle of their own, with their
+durations and stopping points recorded here from their sessions. Until then R32 is "built, gate
+pending" in [BUILD-STATUS.md](BUILD-STATUS.md), and no duration or stopping point is written
+here.
+
+| Participant | Comments in the sheet | Import with mapping | Written replies | Stops (screen, step, kind, duration, help) | Fixed |
+|---|---|---|---|---|---|
+| — | not run | not run | not run | not run | — |
