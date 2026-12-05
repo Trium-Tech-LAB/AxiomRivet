@@ -272,7 +272,9 @@ describe("the catalog (design test 2)", () => {
         'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
         'send_rework_package', 'decide_index_remark_link', 'send_order', 'record_piece_revision',
         'require_order_party', 'acknowledge_order', 'decide_hours_clause', 'order_input_changes',
-        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal'])
+        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal',
+        'reference_settings', 'record_licence_declaration', 'set_reference_settings',
+        'import_reference_text', 'propose_clause_requirement', 'decide_requirement'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -298,9 +300,11 @@ describe("the catalog (design test 2)", () => {
         "feedback_export",
         "grant_derogation",
         "grant_role",
+        "import_reference_text",
         "link_document_work_package",
         "mark_fragment_examined",
         "prepare_check_run",
+        "propose_clause_requirement",
         "propose_requirement",
         "record_baseline_entry",
         "record_index_event",
@@ -395,7 +399,10 @@ describe("the catalog (design test 2)", () => {
         "model_settings_status",
         "no_gap_hidden",
         "record_account_action",
+        "record_licence_declaration",
+        "reference_settings",
         "save_model_settings",
+        "set_reference_settings",
         "subject_status",
       ],
     };

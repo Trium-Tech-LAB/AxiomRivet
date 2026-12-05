@@ -69,6 +69,7 @@ export async function readOrders(supabase: Client, projectId: string): Promise<O
   const urls = new Map(
     await Promise.all(
       must(documents).map(async (d) => {
+        if (!d.storage_path) return [d.id, null] as const;
         const signed = await supabase.storage
           .from("documents")
           .createSignedUrl(d.storage_path, 60 * 60, { download: d.file_name });

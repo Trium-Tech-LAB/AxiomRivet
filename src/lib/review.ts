@@ -39,10 +39,13 @@ export const getReview = createServerFn({ method: "GET" })
       if (result.error) throw new Error(result.error.message);
 
     // Short-lived signed URLs: the browser reads the files without a public bucket.
-    const sign = async (path: string) =>
-      browserUrl(
-        (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data?.signedUrl,
-      );
+    const sign = async (path: string | null) =>
+      path
+        ? browserUrl(
+            (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data
+              ?.signedUrl,
+          )
+        : null;
     const rows = await Promise.all(
       (comments.data ?? []).map(async (comment) => {
         const assessment = comment.current_assessment[0] ?? null;

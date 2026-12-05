@@ -319,7 +319,7 @@ function ItemCard({ item }: { item: Item }) {
               <SourceButton
                 source={{
                   fragmentId: item.requirement.fragmentId,
-                  passage: item.requirement.passage,
+                  passage: item.requirement.passage ?? undefined,
                 }}
               />
             )}

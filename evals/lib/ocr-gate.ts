@@ -80,7 +80,7 @@ export async function ocrGate(
     const pinned = comments
       .map((c) => c.anchor as { kind?: string; page?: unknown; rect?: unknown })
       .filter((a) => a.kind === "pdf" && typeof a.page === "number" && Array.isArray(a.rect));
-    if (pinned.length === 0) continue;
+    if (pinned.length === 0 || !document.storage_path) continue;
     figures.callouts += pinned.length;
     const file = await db.storage.from("documents").download(document.storage_path);
     if (file.error || !file.data) {

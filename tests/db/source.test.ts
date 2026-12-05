@@ -154,9 +154,9 @@ describe("source viewer", () => {
       { documentId: pdf },
     ])
       expect(await readSource(outsider.db, source)).toBeNull();
-    const path = ok(
-      await owner.db.from("document").select("storage_path").eq("id", pdf).single(),
-    ).storage_path;
+    const path =
+      ok(await owner.db.from("document").select("storage_path").eq("id", pdf).single())
+        .storage_path ?? "";
     expect((await outsider.db.storage.from("documents").download(path)).error).not.toBeNull();
     expect(
       (await outsider.db.storage.from("documents").createSignedUrl(path, 60)).error,

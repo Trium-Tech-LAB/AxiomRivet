@@ -61,7 +61,8 @@ async function resolve(db: Db, source: Source): Promise<Target | null> {
       .select("document_id, page, sheet, row_number, cell, text, document(file_name, storage_path)")
       .eq("id", source.fragmentId)
       .maybeSingle();
-    if (!data?.document) return null;
+    // A standard held as references only has no stored file (R17).
+    if (!data?.document?.storage_path) return null;
     return {
       fileName: data.document.file_name,
       path: data.document.storage_path,
@@ -81,7 +82,7 @@ async function resolve(db: Db, source: Source): Promise<Target | null> {
       .select("id, file_name, storage_path")
       .eq("id", source.documentId)
       .maybeSingle();
-    if (!data) return null;
+    if (!data?.storage_path) return null;
     return {
       ...none,
       fileName: data.file_name,
