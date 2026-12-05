@@ -111,6 +111,43 @@ project off the server. The tool cannot know; it treats every imported document 
 The repository's own test corpus never goes on a server: try the deployment with fabricated
 documents (`tests/fixtures/`).
 
+### Regulations and standards
+
+**Operator choice, under the operator's own licence.** No text of a regulation or a standard
+ships with the tool: each deployment imports its own (a project's *Regulations and standards*
+screen, `.md` or PDF with a text layer). A regulation published by the State is kept with its
+text. A standard is protected by its publisher's copyright and licence, so the public default is
+`reference_only`: a standard keeps only its reference, title, dates and clause numbers; its file
+and words are read in memory for the clause numbers, then dropped, and the database refuses any
+fragment of it. Requirements are then typed by a person from a licensed copy, citing the clause.
+
+A deployment administrator may switch to `licensed_text` (standards stored, shown and searched
+like any piece) and, separately, allow passages of standards to reach the configured model
+provider, and allow an external design office to read the reference texts shared with it. Each
+option is refused unless the latest licence declaration, recorded on *Standards settings*, covers
+it. The tool checks no licence: it records the declaration and every settings change, with the
+operator's name and the date, in the audit chain. A later, narrower declaration turns off at once
+what it no longer covers. Before declaring, answer these questions from the licence itself:
+
+1. **Who holds the licence, and for which standards?** Name the holder and the licence reference;
+   list the collections or standards it covers.
+2. **May the texts be stored on this shared server?** For how many named users or readers, and
+   may every member of the organisation with an account read them, or only some?
+3. **May excerpts be sent to the configured LLM provider?** The licence must allow a third party
+   to process excerpts (see *The LLM provider and its retention*); many licences forbid it, or
+   any use for machine learning. If unsure, leave the model switch off: no passage of a standard
+   then reaches a prompt, a search index or an export.
+4. **May an external party read them?** A design office is a separate organisation; most
+   licences do not extend to it. If not, leave external reading off.
+5. **What happens when the licence ends?** Switch back to `reference_only`: standards' fragments
+   are no longer read, and new imports keep references only. Files already stored stay in the
+   storage bucket until removed by the operator, who must then delete them there.
+
+Keep the texts themselves in `standards/` on the machine that imports them, never in the
+repository: like `corpus/` it is ignored by git, and `pnpm standards:fingerprint` lets the
+confidentiality guard refuse any tracked file or commit message that copies 12 consecutive words
+of them.
+
 ### Hosting and who administers it
 
 **Operator choice.** Whoever has root on the server, or administers its hypervisor or its disks,
