@@ -4,6 +4,7 @@ import { locatePassage } from "../assessment/verify";
 import { REQUIREMENT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { LlmError, type RequirementAnswer, type RequirementModel, type TokenUsage } from "../llm";
+import { isStandardKind } from "../reference/kinds";
 import { mayReachModel } from "../reference/passages";
 import { readReferenceSettings } from "../reference/settings.server";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
@@ -122,6 +123,11 @@ export async function proposeRequirements(
     usage: { inputTokens: 0, outputTokens: 0 },
   };
   for (const fragment of batch) {
+    // A standard's passage: the switch is read again right before its call (R17).
+    const callSettings = isStandardKind(fragment.document.piece_kind)
+      ? await readReferenceSettings(supabase)
+      : settings;
+    if (!mayReachModel(fragment.document.piece_kind, callSettings)) continue;
     let answer: RequirementAnswer;
     try {
       run.calls++;
@@ -133,7 +139,7 @@ export async function proposeRequirements(
             sectionPath: fragment.section_path,
             pieceKind: fragment.document.piece_kind,
           },
-          settings,
+          callSettings,
         ),
         {
           id: fragment.id,
@@ -141,6 +147,7 @@ export async function proposeRequirements(
           article: fragment.article,
           sectionPath: fragment.section_path,
           page: null,
+          pieceKind: fragment.document.piece_kind,
         },
       );
     } catch (error) {

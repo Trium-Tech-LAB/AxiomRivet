@@ -27,7 +27,7 @@ export function buildRequirementPrompt(
     text: string;
     article: string | null;
     sectionPath: string[];
-    pieceKind?: string | null;
+    pieceKind: string | null;
   },
   settings?: { modelPassages: boolean },
 ): Prompt {
