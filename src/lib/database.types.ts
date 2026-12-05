@@ -4257,7 +4257,7 @@ isOneToOne: false
 { Args: { "p_prefixes": (string)[] }; Returns: boolean
                            },
 "text_names_tag":
-{ Args: { "p_key": string,"p_text": string }; Returns: boolean
+{ Args: { "p_tag": string,"p_text": string }; Returns: boolean
                            },
 "triage_feedback":
 { Args: { "p_comment_reviewed"?: boolean,"p_decision": Database["public"]['Enums']["triage_decision"],"p_feedback_id": string,"p_regression_test"?: string }; Returns: string
