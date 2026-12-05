@@ -25,6 +25,7 @@ import {
   Send,
   Settings,
   Stethoscope,
+  Tags,
   UserCog,
   Users,
 } from "lucide-react";
@@ -133,6 +134,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
       <Group label="nav.groups.ours">
         {link("/projects/$projectId/checks", "checks.open", ClipboardCheck)}
         {link("/projects/$projectId/notes", "notes.open", Calculator)}
+        {link("/projects/$projectId/tags", "tags.open", Tags)}
         {link("/projects/$projectId/review", "review.open", MessageSquare)}
       </Group>
       <Group label="nav.groups.waiting">

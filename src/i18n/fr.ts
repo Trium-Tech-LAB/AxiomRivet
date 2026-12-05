@@ -1758,6 +1758,94 @@ export const fr: Messages = {
       invalid: "Refusé.",
     },
   },
+  tags: {
+    open: "Repères d'équipement",
+    title: "Repères d'équipement sur les plans",
+    intro:
+      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les plannings, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
+    indicative: "Non validé, résultat indicatif",
+    notProves: "Ce que cela ne montre pas",
+    notProvesText:
+      "Seul le texte est lu : aucun symbole, aucune géométrie, rien des fichiers DWG, Revit ou IFC. Une page sans couche texte est lue par l'OCR local, sur cette machine uniquement. Un repère dessiné en traits sur une page qui a une couche texte est manqué, sauf si le plan est lu par l'OCR sur toutes ses pages ; un repère coupé sur deux lignes n'est pas lu. Chaque liste ne couvre que les plans, pièces et notes que vous pouvez lire.",
+    external: "Les repères d'équipement sont lus par les comptes de l'entreprise uniquement.",
+    pattern: {
+      title: "Motif des repères",
+      none: "Aucun motif n'est fixé : un administrateur ou un gestionnaire des modifications en fixe un avant toute lecture de plan.",
+      current:
+        "Préfixes {prefixes} ; séparateurs {separators} ; {min} à {max} chiffres ; jusqu'à {suffix} lettres finales. Exemple : {example}.",
+      prefixes: "Préfixes, séparés par des virgules",
+      separators: "Séparateurs entre préfixe et numéro",
+      digitsMin: "Chiffres, au moins",
+      digitsMax: "Chiffres, au plus",
+      suffix: "Lettres finales, au plus",
+      save: "Fixer le motif",
+      saved: "Motif fixé. Relisez les plans pour l'appliquer.",
+      names: {
+        hyphen: "tiret",
+        space: "espace",
+        underscore: "tiret bas",
+        dot: "point",
+        slash: "barre oblique",
+        none: "aucun",
+      },
+    },
+    drawings: {
+      title: "Plans du registre",
+      none: "Aucun plan n'est encore classé au registre.",
+      notRead: "Non lu avec le motif actuel.",
+      reading: "Lu le {date} ({mode}) : {pages} pages, {occurrences} repères.",
+      read: "Lire les repères",
+      reading_: "Lecture…",
+      ocrAll: "Lire toutes les pages par l'OCR local (libellés dessinés en traits)",
+      modes: {
+        auto: "couche texte, OCR local pour les pages qui n'en ont pas",
+        ocr: "OCR local sur toutes les pages",
+      },
+      done: "Lu : {pages} pages, {occurrences} repères.",
+    },
+    counts: {
+      title: "Comptes",
+      drawings: "Plans : {read} lus avec le motif actuel, sur {total}.",
+      pages:
+        "Pages : {pages} = {text} lues par leur couche texte + {ocr} lues par l'OCR local + {unreadable} illisibles.",
+      occurrences:
+        "Repères trouvés : {occurrences} = {matched} listés pour le lot du plan + {misplaced} listés pour un autre lot seulement + {extra} listés nulle part.",
+      equipment:
+        "Équipements listés : {equipment} = {found} trouvés sur un plan + {missing} trouvés sur aucun.",
+    },
+    missing: {
+      title: "Équipements trouvés sur aucun plan",
+      text: "Listés dans un planning, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
+    },
+    extra: {
+      title: "Repères d'un plan trouvés dans aucun planning, DPGF ou note",
+    },
+    misplaced: {
+      title: "Repères d'un plan d'un autre lot",
+      listedFor: "listé pour {packages}",
+    },
+    unreadable: {
+      title: "Pages illisibles",
+      reasons: {
+        no_text: "l'OCR local n'a lu aucun texte",
+        ocr_failed: "l'OCR local n'a pas pu la lire",
+        ocr_limit: "au-delà d'une limite de la lecture (pages, pages lues par OCR ou durée)",
+      },
+    },
+    none: "Aucun.",
+    page: "page {page}",
+    ocr: "OCR local, confiance {confidence}",
+    common: "tous les lots",
+    sources: { schedule: "planning", dpgf: "DPGF", note: "note de calcul" },
+    errors: {
+      noPattern: "Fixez d'abord un motif de repères.",
+      notDrawing: "Ce document n'est pas un plan du registre.",
+      unreadableFile: "Ce fichier n'a pas pu être ouvert.",
+      stale: "Le motif a changé entre-temps : rechargez la page.",
+      forbidden: "Non autorisé : votre rôle ou vos lots ne le couvrent pas.",
+      invalid: "Refusé : vérifiez le motif.",
+    },
+  },
   notes: {
     open: "Notes de calcul",
     title: "Notes de calcul",

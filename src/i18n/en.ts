@@ -1736,6 +1736,94 @@ export const en = {
       invalid: "Refused.",
     },
   },
+  tags: {
+    open: "Equipment tags",
+    title: "Equipment tags on drawings",
+    intro:
+      "The equipment tags found on the drawings of the register, by a pattern a person sets, set against the equipment listed in the works schedules, the bills of quantities (DPGF) and the calculation notes. Each line is a candidate for a person to read.",
+    indicative: "Not validated, indicative result",
+    notProves: "What this does not show",
+    notProvesText:
+      "Only text is read: no symbol, no geometry, nothing from DWG, Revit or IFC files. A page without a text layer is read by the local OCR, on this machine only. A tag drawn as lines on a page that has a text layer is missed unless the drawing is read with the OCR on every page; a tag split over two lines is not read. Every list covers only the drawings, pieces and notes you may read.",
+    external: "Equipment tags are read by the contractor's own accounts only.",
+    pattern: {
+      title: "Tag pattern",
+      none: "No pattern is set yet: an administrator or change manager sets one before any drawing is read.",
+      current:
+        "Prefixes {prefixes}; separators {separators}; {min} to {max} digits; up to {suffix} trailing letters. For example: {example}.",
+      prefixes: "Prefixes, separated by commas",
+      separators: "Separators between prefix and number",
+      digitsMin: "Digits, at least",
+      digitsMax: "Digits, at most",
+      suffix: "Trailing letters, at most",
+      save: "Set the pattern",
+      saved: "Pattern set. Read the drawings again to apply it.",
+      names: {
+        hyphen: "hyphen",
+        space: "space",
+        underscore: "underscore",
+        dot: "dot",
+        slash: "slash",
+        none: "none",
+      },
+    },
+    drawings: {
+      title: "Drawings of the register",
+      none: "No drawing is filed in the register yet.",
+      notRead: "Not read with the current pattern.",
+      reading: "Read {date} ({mode}): {pages} pages, {occurrences} tags.",
+      read: "Read the tags",
+      reading_: "Reading…",
+      ocrAll: "Read every page with the local OCR (labels drawn as lines)",
+      modes: {
+        auto: "text layer, local OCR for pages without one",
+        ocr: "local OCR on every page",
+      },
+      done: "Read: {pages} pages, {occurrences} tags.",
+    },
+    counts: {
+      title: "Counts",
+      drawings: "Drawings: {read} read with the current pattern, of {total}.",
+      pages:
+        "Pages: {pages} = {text} read by their text layer + {ocr} read by the local OCR + {unreadable} unreadable.",
+      occurrences:
+        "Tags found: {occurrences} = {matched} listed for the drawing's work package + {misplaced} listed for another work package only + {extra} listed nowhere.",
+      equipment:
+        "Equipment listed: {equipment} = {found} found on a drawing + {missing} found on none.",
+    },
+    missing: {
+      title: "Equipment found on no drawing",
+      text: "Listed in a schedule, a bill or a note, read on no drawing. A drawing not read or an unreadable page may hold it.",
+    },
+    extra: {
+      title: "Tags on a drawing, found in no schedule, bill or note",
+    },
+    misplaced: {
+      title: "Tags on a drawing of another work package",
+      listedFor: "listed for {packages}",
+    },
+    unreadable: {
+      title: "Unreadable pages",
+      reasons: {
+        no_text: "the local OCR read no text",
+        ocr_failed: "the local OCR could not read it",
+        ocr_limit: "past a cap of the reading (pages, pages read by OCR, or time)",
+      },
+    },
+    none: "None.",
+    page: "page {page}",
+    ocr: "local OCR, confidence {confidence}",
+    common: "every work package",
+    sources: { schedule: "works schedule", dpgf: "bill of quantities", note: "calculation note" },
+    errors: {
+      noPattern: "Set a tag pattern first.",
+      notDrawing: "This document is not a drawing of the register.",
+      unreadableFile: "This file could not be opened.",
+      stale: "The pattern changed in the meantime: reload the page.",
+      forbidden: "Not allowed: your role or your work packages do not cover it.",
+      invalid: "Refused: check the pattern.",
+    },
+  },
   notes: {
     open: "Calculation notes",
     title: "Calculation notes",
