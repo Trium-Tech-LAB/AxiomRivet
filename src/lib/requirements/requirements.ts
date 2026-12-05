@@ -24,6 +24,8 @@ export type RequirementRow = {
   origin: "llm" | "human";
   /** A model proposal of a feature version not validated. */
   indicative: boolean;
+  /** A class requirement: the required label and the scale of each component (R20). */
+  requiredClass: { required: string[]; scales: string[][] } | null;
   createdAt: string;
 };
 
@@ -63,6 +65,17 @@ export const listRequirements = createServerFn({ method: "GET" })
         requirementIds.length > 0 ? requirementIds : ["00000000-0000-0000-0000-000000000000"],
       );
     if (owners.error) throw new Error(owners.error.message);
+    const classes = await supabase
+      .from("requirement_class")
+      .select("requirement_version_id, required, scales")
+      .eq("project_id", data.projectId);
+    if (classes.error) throw new Error(classes.error.message);
+    const classOf = new Map(
+      classes.data.map((k) => [
+        k.requirement_version_id,
+        { required: k.required, scales: k.scales as string[][] },
+      ]),
+    );
     const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
     const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
       requirementId: v.requirement_id as string,
@@ -78,6 +91,7 @@ export const listRequirements = createServerFn({ method: "GET" })
       threshold: v.threshold,
       tolerance: v.tolerance,
       unit: v.unit,
+      requiredClass: classOf.get(v.id as string) ?? null,
       origin: v.origin as RequirementRow["origin"],
       indicative:
         v.origin === "llm" &&
@@ -169,6 +183,45 @@ export const decideRequirement = createServerFn({ method: "POST" })
     });
     if (error?.code === "23514")
       return { ok: false as const, error: "passageNotInFragment" as const };
+    if (error?.code === "42501") return { ok: false as const, error: "forbidden" as const };
+    if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+/**
+ * Validates a requirement as a required class (R20, classification_match): the required label of
+ * each component and its scale, from lowest to highest, as the person orders it. One step makes a
+ * new validated version with its class; the database refuses a label missing from its scale or a
+ * scale that repeats one.
+ */
+export const decideClassRequirement = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      versionId: z.uuid(),
+      text: z.string().trim().min(1).max(2000),
+      passage: z.string().min(1).max(4000),
+      components: z
+        .array(
+          z.object({
+            required: z.string().trim().min(1).max(40),
+            scale: z.array(z.string().trim().min(1).max(40)).min(2).max(30),
+          }),
+        )
+        .min(1)
+        .max(8),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("decide_class_requirement", {
+      p_revises_id: data.versionId,
+      p_text: data.text,
+      p_passage: data.passage.normalize("NFC"),
+      p_required: data.components.map((c) => c.required),
+      p_scales: data.components.map((c) => c.scale),
+    });
+    if (error?.code === "23514") return { ok: false as const, error: "invalidClass" as const };
     if (error?.code === "42501") return { ok: false as const, error: "forbidden" as const };
     if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
     if (error) throw new Error(error.message);

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
 import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedRequirement } from "./requirements/simulated";
-import { COMPARATORS, QUANTITY_KINDS } from "./requirements/values";
+import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 
 export { CONTRACT_STATUS, TECHNICAL_MERIT };
 
@@ -75,7 +75,7 @@ export const requirementProposalSchema = z.object({
   passage: z.string().max(2000),
   quantity: z
     .object({
-      kind: z.enum(QUANTITY_KINDS),
+      kind: z.enum(PROPOSED_QUANTITY_KINDS),
       comparator: z.enum(COMPARATORS),
       threshold: z.string().max(30),
       unit: z.string().max(20),

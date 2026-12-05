@@ -1,6 +1,10 @@
 // Locale-neutral values of the requirements register (step 20). Labels live in src/i18n.
 
-export const QUANTITY_KINDS = [
+/**
+ * The quantity kinds the model may propose (its structured output, src/lib/llm.ts). Unchanged by
+ * 0.9, so that the proposals and the evaluation bench stay as they were.
+ */
+export const PROPOSED_QUANTITY_KINDS = [
   "length",
   "area",
   "volume_flow",
@@ -8,6 +12,20 @@ export const QUANTITY_KINDS = [
   "pressure",
   "power",
   "sound_level",
+] as const;
+
+/**
+ * Every quantity kind a person may validate: the proposed ones, plus the thresholds of the rules
+ * of R20 to R29 (docs/RULES-HVAC.md): quotients of the engine's closed table and plain ratios.
+ */
+export const QUANTITY_KINDS = [
+  ...PROPOSED_QUANTITY_KINDS,
+  "ratio",
+  "flow_per_occupant",
+  "flow_per_area",
+  "air_change_rate",
+  "power_per_area",
+  "pressure_per_length",
 ] as const;
 export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 
@@ -25,7 +43,7 @@ export const foldUnit = (unit: string) =>
  * The dimension of each unit the engine converts (engine/src/units.rs is authoritative). Used
  * here only to refuse a proposal whose unit does not match its quantity kind.
  */
-export const UNIT_KINDS: Record<string, QuantityKind> = {
+export const UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]> = {
   m: "length",
   cm: "length",
   mm: "length",

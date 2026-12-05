@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import { getProject } from "@/lib/projects";
 import {
+  decideClassRequirement,
   decideRequirement,
   listRequirements,
   type RequirementRow,
@@ -403,6 +404,14 @@ function RequirementsPage() {
               </div>
             </form>
           )}
+          {selected && draft && (
+            <ClassForm
+              key={`class-${selected.versionId}`}
+              selected={selected}
+              text={draft.text}
+              passage={draft.passage}
+            />
+          )}
           {selected && (
             <FeedbackButton
               key={selected.versionId}
@@ -413,5 +422,125 @@ function RequirementsPage() {
         </section>
       </div>
     </section>
+  );
+}
+
+/**
+ * A requirement on a class (R20, classification_match): the required label of each component and
+ * its scale, from lowest to highest, ordered and validated by the person. Validating makes a new
+ * requirement version that holds them.
+ */
+function ClassForm({
+  selected,
+  text,
+  passage,
+}: {
+  selected: RequirementRow;
+  text: string;
+  passage: string;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const [components, setComponents] = useState(
+    selected.requiredClass
+      ? selected.requiredClass.required.map((required, i) => ({
+          required,
+          scale: (selected.requiredClass?.scales[i] ?? []).join(", "),
+        }))
+      : [{ required: "", scale: "" }],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const set = (i: number, field: "required" | "scale", value: string) =>
+    setComponents(components.map((c, j) => (j === i ? { ...c, [field]: value } : c)));
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-md border p-4"
+      aria-label={t("requirements.classTitle")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setPending(true);
+        setError(null);
+        try {
+          const outcome = await decideClassRequirement({
+            data: {
+              versionId: selected.versionId,
+              text,
+              passage,
+              components: components.map((c) => ({
+                required: c.required,
+                scale: c.scale
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter((x) => x.length > 0),
+              })),
+            },
+          });
+          if (!outcome.ok) setError(t(`requirements.errors.${outcome.error}`));
+          else await router.invalidate();
+        } catch {
+          setError(t("requirements.errors.invalidClass"));
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <h3 className="font-medium">{t("requirements.classTitle")}</h3>
+      <p className="text-xs text-muted-foreground">{t("requirements.classHint")}</p>
+      {selected.requiredClass && (
+        <p className="text-sm" data-testid="requirement-class">
+          {t("requirements.classShown", { required: selected.requiredClass.required.join(" ") })}
+        </p>
+      )}
+      {components.map((c, i) => (
+        <fieldset
+          // biome-ignore lint/suspicious/noArrayIndexKey: components have no identity but their place
+          key={i}
+          className="grid gap-2 sm:grid-cols-[10rem_1fr]"
+        >
+          <legend className="text-sm font-medium">
+            {t("requirements.classComponent", { n: i + 1 })}
+          </legend>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`class-required-${i}`}>{t("requirements.classRequired")}</Label>
+            <Input
+              id={`class-required-${i}`}
+              value={c.required}
+              maxLength={40}
+              required
+              onChange={(e) => set(i, "required", e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`class-scale-${i}`}>{t("requirements.classScale")}</Label>
+            <Input
+              id={`class-scale-${i}`}
+              value={c.scale}
+              required
+              onChange={(e) => set(i, "scale", e.target.value)}
+            />
+          </div>
+        </fieldset>
+      ))}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {components.length < 8 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setComponents([...components, { required: "", scale: "" }])}
+          >
+            {t("requirements.classAddComponent")}
+          </Button>
+        )}
+        <Button type="submit" disabled={pending}>
+          {t("requirements.classValidate")}
+        </Button>
+      </div>
+    </form>
   );
 }
