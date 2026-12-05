@@ -104,11 +104,11 @@ export async function importReferenceFile(
   const fragments = stored ? read : [];
   const storagePath = stored ? `${projectId}/${digest}` : null;
   if (storagePath) {
-    const upload = await supabase.storage
-      .from("documents")
-      .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
-    if (upload.error && !/exists/i.test(upload.error.message))
-      throw new Error(upload.error.message);
+    // Only the project's owner stores a file (storage policy documents_insert): anyone else is
+    // refused before a row is written.
+    const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+    if (owner.error) throw new Error(owner.error.message);
+    if (!owner.data) return { ok: false, error: "forbidden" };
   }
   const clauses = clausesOf(read);
   const imported = await supabase.rpc("import_reference_text", {
@@ -136,6 +136,15 @@ export async function importReferenceFile(
   // The operator went back to reference_only between the read of the mode and the write.
   if (imported.error?.code === "AR070") return { ok: false, error: "referenceOnly" };
   if (imported.error) throw new Error(imported.error.message);
+  // The file after its row: a refused import leaves no file behind. A failed upload leaves a row
+  // without its file, which the viewer reports as unreadable.
+  if (storagePath) {
+    const upload = await supabase.storage
+      .from("documents")
+      .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
+    if (upload.error && !/exists/i.test(upload.error.message))
+      throw new Error(upload.error.message);
+  }
   return {
     ok: true,
     documentId: imported.data,
