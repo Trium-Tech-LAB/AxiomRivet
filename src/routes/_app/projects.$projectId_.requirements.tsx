@@ -302,6 +302,17 @@ function RequirementsPage() {
             >
               <p className="text-xs text-muted-foreground">
                 {t(`requirements.origin.${selected.origin}`)}
+                {selected.changeOrder && (
+                  <span data-testid="requirement-change-order">
+                    {" \u00b7 "}
+                    {t(
+                      selected.changeOrder.inForce
+                        ? "requirements.amendedBy"
+                        : "requirements.amendedByNotInForce",
+                      { number: selected.changeOrder.number },
+                    )}
+                  </span>
+                )}
                 {selected.indicative && (
                   <span data-testid="requirement-indicative">
                     {" \u00b7 "}

@@ -38,6 +38,8 @@ export type RequirementRow = {
    * every package's of the project for a requirement common to it.
    */
   trades: Trade[];
+  /** A version amended by a change order (R35): its number, and whether it is in force today. */
+  changeOrder: { number: string; inForce: boolean } | null;
   createdAt: string;
 };
 
@@ -45,33 +47,55 @@ export const listRequirements = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [fragments, current, refusedScans, validated, clauses, packages] = await Promise.all([
-      supabase
-        .from("fragment")
-        .select(
-          "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
-        )
-        .eq("project_id", data.projectId)
-        .in("phase", REQUIREMENT_PHASES)
-        .order("document_id")
-        .order("ordinal"),
-      // Read as of a date: the latest row of each requirement inserted by then.
-      data.asOf
-        ? supabase.rpc("requirements_as_of", { p_project_id: data.projectId, p_as_of: data.asOf })
-        : supabase.from("current_requirement").select("*").eq("project_id", data.projectId),
-      supabase
-        .from("requirement_scan")
-        .select("fragment_id")
-        .eq("project_id", data.projectId)
-        .eq("outcome", "citation"),
-      validatedFeatures(supabase),
-      supabase
-        .from("reference_clause")
-        .select("id, clause, document(reference_code)")
-        .eq("project_id", data.projectId),
-      supabase.from("work_package").select("id, trade").eq("project_id", data.projectId),
-    ]);
+    const [fragments, current, refusedScans, validated, clauses, packages, orders, statuses] =
+      await Promise.all([
+        supabase
+          .from("fragment")
+          .select(
+            "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
+          )
+          .eq("project_id", data.projectId)
+          .in("phase", REQUIREMENT_PHASES)
+          .order("document_id")
+          .order("ordinal"),
+        // Read as of a date: the latest row of each requirement inserted by then.
+        data.asOf
+          ? supabase.rpc("requirements_as_of", { p_project_id: data.projectId, p_as_of: data.asOf })
+          : supabase.from("current_requirement").select("*").eq("project_id", data.projectId),
+        supabase
+          .from("requirement_scan")
+          .select("fragment_id")
+          .eq("project_id", data.projectId)
+          .eq("outcome", "citation"),
+        validatedFeatures(supabase),
+        supabase
+          .from("reference_clause")
+          .select("id, clause, document(reference_code)")
+          .eq("project_id", data.projectId),
+        supabase.from("work_package").select("id, trade").eq("project_id", data.projectId),
+        supabase
+          .from("change_order")
+          .select("document_id, number")
+          .eq("project_id", data.projectId),
+        supabase
+          .from("change_order_status_entry")
+          .select("document_id, status, effective_on")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+      ]);
     if (packages.error) throw new Error(packages.error.message);
+    if (orders.error) throw new Error(orders.error.message);
+    if (statuses.error) throw new Error(statuses.error.message);
+    // The latest status of each change order; in force when accepted from today or earlier.
+    const latest = new Map(statuses.data.map((e) => [e.document_id, e]));
+    const today = new Date().toISOString().slice(0, 10);
+    const changeOrderOf = new Map(
+      orders.data.map((o) => {
+        const e = latest.get(o.document_id);
+        const inForce = e?.status === "accepted" && (e.effective_on ?? "") <= today;
+        return [o.document_id, { number: o.number, inForce }];
+      }),
+    );
     const tradeOf = new Map(packages.data.map((w) => [w.id, w.trade]));
     if (clauses.error) throw new Error(clauses.error.message);
     const clauseOf = new Map(
@@ -133,6 +157,7 @@ export const listRequirements = createServerFn({ method: "GET" })
       unit: v.unit,
       requiredClass: classOf.get(v.id as string) ?? null,
       trades: tradesOf.get(v.requirement_id as string) ?? [],
+      changeOrder: v.change_order_id ? (changeOrderOf.get(v.change_order_id) ?? null) : null,
       origin: v.origin as RequirementRow["origin"],
       indicative:
         v.origin === "llm" &&

@@ -44,7 +44,7 @@ export async function buildResponseSheet(
   const result = await supabase
     .from("comment")
     .select(
-      "ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page)))",
+      "ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page, phase, document(piece_kind_label))))",
     )
     .eq("project_id", projectId)
     .order("document_id")
@@ -72,7 +72,21 @@ export async function buildResponseSheet(
     sheet.addRow({
       comment: comment.original_text,
       location: anchorLabel(locale, comment.anchor as Anchor),
-      article: join(citations.map((c) => c.fragment?.article)),
+      // A change order's passage is labelled with its number (R35).
+      article: join(
+        citations.map((c) =>
+          c.fragment?.phase === "change_order"
+            ? [
+                translate(locale, "changeOrders.numbered", {
+                  number: c.fragment.document?.piece_kind_label ?? "",
+                }),
+                c.fragment.article,
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : c.fragment?.article,
+        ),
+      ),
       page: join(citations.map((c) => c.fragment?.page)),
       passage: join(citations.map((c) => c.passage)),
       technicalMerit: assessment

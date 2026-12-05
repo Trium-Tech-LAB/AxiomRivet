@@ -13,6 +13,20 @@
 -- date), turns the checks that used another value `to_revalidate` with cause `change_order`.
 -- Nothing already recorded is rewritten.
 
+-- A change order's piece carries its number as label, shown wherever it is cited.
+do $$
+declare
+  v_name text;
+begin
+  select conname into strict v_name from pg_constraint
+  where conrelid = 'public.document'::regclass and contype = 'c'
+    and pg_get_constraintdef(oid) like '%piece_kind = ''other''::%piece_kind_label IS NOT NULL%';
+  execute format('alter table public.document drop constraint %I', v_name);
+end;
+$$;
+alter table public.document add constraint document_piece_kind_label_of_kind
+  check ((piece_kind in ('other', 'change_order')) = (piece_kind_label is not null));
+
 create type public.change_order_status as enum (
   'draft', 'submitted', 'accepted', 'refused', 'withdrawn'
 );
@@ -214,10 +228,11 @@ declare
   v_work_package_id uuid;
 begin
   -- register_change_order checks the role; a refusal there rolls the whole import back.
+  -- The number is also the piece's label, so every citation of the change order shows it.
   insert into public.document (project_id, type, file_name, sha256, storage_path, piece_kind,
-    phase, language)
+    piece_kind_label, phase, language)
   values (p_project_id, 'specification', p_file_name, p_sha256, p_storage_path, 'change_order',
-    'change_order', coalesce(p_language, 'french'))
+    btrim(p_number), 'change_order', coalesce(p_language, 'french'))
   returning id into v_document_id;
   insert into public.fragment (project_id, document_id, ordinal, section_path, article, page, text,
     phase, sheet, row_number, cell)
@@ -239,12 +254,13 @@ returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_project_id uuid;
+  v_label text;
 begin
   perform public.require_aal2();
-  select d.project_id into v_project_id from public.document d
+  select d.project_id, d.piece_kind_label into v_project_id, v_label from public.document d
   where d.id = p_document_id and d.phase = 'change_order';
-  if v_project_id is null then
-    raise exception 'only a change-order document gets a number'
+  if v_project_id is null or v_label is distinct from btrim(p_number) then
+    raise exception 'only a change-order document gets a number, its own'
       using errcode = 'invalid_parameter_value';
   end if;
   perform public.require_scope_of('document', p_document_id);

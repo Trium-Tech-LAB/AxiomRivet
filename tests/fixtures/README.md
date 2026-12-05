@@ -48,6 +48,7 @@ Ground truth: `DRAWING_FIXTURE` in `drawing.ts`.
 Ground truth: `CCAP_DOCX`, `DPGF_XLSX` and `BASELINE_DRAWINGS` in `baseline.ts`.
 
 - `ccap-precedence.docx`: numbered paragraphs 1 to 3; article 2 states the order of precedence (CCAP, CCTP, DPGF).
+- `fm-001.docx` (R35): change order FM-001, numbered paragraphs 1 and 2.1; article 2.1 lowers the maximum air velocity in the main ducts of `cctp-quantified.docx` from 3 to 2,5 m/s.
 - `dpgf-cvc.xlsx`: sheets "Page de garde" then "DPGF CVC" (header row 1: item, designation, unit, quantity, unit price, amount). 9 counted rows: 6 read (a heading row, four priced rows, one with a formula quantity whose cached result is read, a total row) and 3 skipped (empty designation in row 7, row 8 merged A:B, `#REF!` in B9); row 10 is blank. Price values never reach a fragment.
 - The second baseline project (a DPGF and drawings, no CCTP) reuses `plan-vectorise.pdf` and `CVC-SYN-001_INDB_VISA2.pdf` as drawings, listed and not read.
 

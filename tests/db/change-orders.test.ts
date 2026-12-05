@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { importChangeOrderFile } from "@/lib/change-orders/import.server";
 import { runCheck } from "@/lib/checks/run.server";
+import { importSpecificationFile } from "@/lib/specification/import.server";
+import { CCAP_DOCX, CHANGE_ORDER_DOCX } from "../fixtures/baseline";
 import { done, ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
 import { type Db, newUser, serviceClient } from "./helpers";
 
@@ -286,7 +291,11 @@ describe("change orders (R35)", () => {
     const s = await projectWithAirVelocity(owner.db);
     const order = await importOrder(owner.db, s.projectId, "FM-04");
     const spec = ok(
-      await owner.db.from("fragment").select("document_id").eq("id", s.air.fragment_id as string).single(),
+      await owner.db
+        .from("fragment")
+        .select("document_id")
+        .eq("id", s.air.fragment_id as string)
+        .single(),
     ).document_id;
     const comment = ok(
       await owner.db
@@ -331,5 +340,69 @@ describe("change orders (R35)", () => {
         .order("seq"),
     );
     expect(rows.map((r) => r.linked)).toEqual([true, false]);
+  });
+});
+
+describe("change order import (R35)", () => {
+  const load = (name: string) =>
+    new Uint8Array(
+      readFileSync(fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url))),
+    );
+  const docx = (name: string) => ({
+    name,
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    bytes: load(name),
+  });
+
+  it("splits the text, labels the piece with its number, and refuses a reused number or piece", async () => {
+    const owner = await newUser();
+    const s = await projectWithAirVelocity(owner.db);
+    const first = await importChangeOrderFile(owner.db, s.projectId, docx(CHANGE_ORDER_DOCX.file), {
+      number: ` ${CHANGE_ORDER_DOCX.number} `,
+    });
+    if (!first.ok) throw new Error(first.error);
+    expect(first.duplicate).toBe(false);
+    const document = ok(
+      await owner.db
+        .from("document")
+        .select("piece_kind, piece_kind_label, phase, fragment(text)")
+        .eq("id", first.documentId)
+        .single(),
+    );
+    expect(document).toMatchObject({
+      piece_kind: "change_order",
+      piece_kind_label: CHANGE_ORDER_DOCX.number,
+      phase: "change_order",
+    });
+    expect(document.fragment.map((f) => f.text).join("\n")).toContain(CHANGE_ORDER_DOCX.passage);
+    // The same bytes again: the same change order.
+    expect(
+      await importChangeOrderFile(owner.db, s.projectId, docx(CHANGE_ORDER_DOCX.file), {
+        number: "FM-999",
+      }),
+    ).toMatchObject({ ok: true, documentId: first.documentId, duplicate: true });
+    // Another file under a number already used.
+    expect(
+      await importChangeOrderFile(owner.db, s.projectId, docx(CCAP_DOCX.file), {
+        number: CHANGE_ORDER_DOCX.number,
+      }),
+    ).toEqual({ ok: false, error: "duplicateNumber" });
+    // A contract piece's bytes are not made a change order.
+    const ccap = await importSpecificationFile(owner.db, s.projectId, docx(CCAP_DOCX.file), {
+      kind: "ccap",
+    });
+    expect(ccap.ok).toBe(true);
+    expect(
+      await importChangeOrderFile(owner.db, s.projectId, docx(CCAP_DOCX.file), { number: "FM-2" }),
+    ).toEqual({ ok: false, error: "notChangeOrder" });
+    // A number is registered only on its own document.
+    expect(
+      code(
+        await owner.db.rpc("register_change_order", {
+          p_document_id: first.documentId,
+          p_number: "FM-OTHER",
+        }),
+      ),
+    ).toBe("22023");
   });
 });
