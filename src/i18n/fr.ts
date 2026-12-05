@@ -1312,7 +1312,7 @@ export const fr: Messages = {
     editions: {
       title: "Édition applicable",
       intro:
-        "Une norme volontaire s'applique dans l'édition en vigueur à la date d'effet de la pièce du marché qui la cite ; une réglementation ou une norme rendue obligatoire dans l'édition en vigueur aujourd'hui. L'outil la propose et dit pourquoi ; une personne l'enregistre. La date qu'un marché rend applicable dépend de son type (travaux privés ou publics) : choisissez une autre édition, avec votre motif, quand elle diffère.",
+        "Une norme volontaire s'applique dans l'édition en vigueur à la date d'effet de la première pièce du marché qui la cite ; une réglementation ou une norme rendue obligatoire dans l'édition en vigueur aujourd'hui. L'outil la propose et dit pourquoi ; une personne l'enregistre. La date qu'un marché rend applicable dépend de son type (travaux privés ou publics) : choisissez une autre édition, avec votre motif, quand elle diffère.",
       proposed: "Proposée : {edition}.",
       bases: {
         cited_piece_date: "En vigueur le {date}, date d'effet de {piece}, qui la cite.",
@@ -1323,6 +1323,8 @@ export const fr: Messages = {
       recorded: "Enregistrée : {edition}.",
       recordedHuman: "Enregistrée par une personne : {edition}. Motif : {reason}",
       notRecorded: "Non enregistrée : la comparaison prend une édition en vigueur aujourd'hui.",
+      stale:
+        "La proposition a changé depuis l'enregistrement de cette édition (autre édition, pièce citante ou date) : la préséance attend qu'une personne enregistre l'édition à nouveau.",
       recordProposal: "Enregistrer l'édition proposée",
       other: "Autre édition de {reference}",
       chooseOther: "Autre édition",
@@ -1433,6 +1435,8 @@ export const fr: Messages = {
       none_applicable: "Aucune exigence de ce groupe ne s'applique.",
       edition_not_in_force:
         "Un texte de référence n'est pas en vigueur aujourd'hui : une personne décide.",
+      edition_changed:
+        "L'édition enregistrée d'un texte de référence ne correspond plus à sa proposition : une personne enregistre l'édition à nouveau, ou décide.",
       not_quantified: "Une exigence ne porte pas de valeur : une personne décide.",
       different_quantity: "Grandeurs différentes : une personne décide.",
       different_direction: "Un maximum et un minimum : une personne décide.",

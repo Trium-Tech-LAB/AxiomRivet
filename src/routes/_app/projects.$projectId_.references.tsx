@@ -125,7 +125,8 @@ function EditionRow({ projectId, edition }: { projectId: string; edition: Editio
     edition.recorded &&
     edition.proposed &&
     edition.recorded.documentId === edition.proposed.documentId &&
-    edition.recorded.basis !== "human";
+    edition.recorded.basis !== "human" &&
+    !edition.recorded.stale;
   return (
     <li
       aria-label={edition.reference}
@@ -167,6 +168,11 @@ function EditionRow({ projectId, edition }: { projectId: string; edition: Editio
             )
           : t("references.editions.notRecorded")}
       </p>
+      {edition.recorded?.stale && (
+        <p data-testid="edition-stale" className="text-amber-700 dark:text-amber-400">
+          {t("references.editions.stale")}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-destructive">
           {t(`references.editions.errors.${error}`)}

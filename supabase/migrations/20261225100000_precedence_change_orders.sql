@@ -74,14 +74,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.recorded_edition from public, anon, authenticated;
 
-/** The edition of a reference in force on a date: the latest edition date among those in force. */
+/**
+ * The edition of a reference in force on a date: the latest edition date among those in force. An
+ * edition without an in-force date is in force from its edition date; one with neither date is
+ * taken as in force (R18).
+ */
 create function public.edition_on_date(p_project_id uuid, p_reference_code text, p_on date)
 returns uuid
 language sql stable security definer set search_path = '' as $$
   select d.id from public.document d
   where d.project_id = p_project_id and d.phase = 'reference'
     and d.reference_code = p_reference_code
-    and (d.in_force_on is null or d.in_force_on <= p_on)
+    and coalesce(d.in_force_on, d.edition_on, p_on) <= p_on
     and (d.withdrawn_on is null or d.withdrawn_on > p_on)
   order by d.edition_on desc nulls last, d.imported_at desc, d.id
   limit 1;
@@ -91,14 +95,17 @@ revoke execute on function public.edition_on_date from public, anon, authenticat
 /**
  * For each reference of a project: the edition the database proposes and its basis, and the
  * edition a person recorded. A voluntary standard: the edition in force on the effective date of
- * the first piece of the baseline in force citing it (in the order of precedence of the pieces),
- * none when no piece cites it; a regulation or a mandatory standard: the edition in force today.
+ * the earliest piece of the baseline in force citing it (the signed contract before a change order
+ * that cites it again; between pieces of the same date, the order of precedence), none when no
+ * piece cites it; a regulation or a mandatory standard: the edition in force today. A recorded
+ * edition is stale when it was recorded from a proposal that no longer holds: another edition,
+ * another citing piece or another date (a person's own choice, with its reason, never is).
  */
 create function public.edition_proposal(p_project_id uuid)
 returns table (
   reference_code text, piece_kind public.piece_kind, proposed_document_id uuid,
   basis text, basis_document_id uuid, basis_on date, recorded_id uuid,
-  recorded_document_id uuid
+  recorded_document_id uuid, recorded_stale boolean
 )
 language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
@@ -132,7 +139,8 @@ language sql stable security definer set search_path = '' as $$
       join public.fragment f on f.document_id = b.document_id
         and f.phase in ('contract', 'change_order')
       where public.cites_reference(f.text, r.reference_code)
-      order by k.rank nulls last, b.imported_at, b.document_id, f.ordinal
+      order by b.effective_on nulls last, k.rank nulls last, b.imported_at, b.document_id,
+        f.ordinal
       limit 1) as piece
     from refs r where r.piece_kind = 'voluntary_standard'
   ),
@@ -146,17 +154,27 @@ language sql stable security definer set search_path = '' as $$
         else (now() at time zone 'utc')::date end as on_date
     from refs r left join cited c on c.reference_code = r.reference_code
   )
-  select p.reference_code, p.piece_kind,
-    case when p.basis <> 'not_cited'
-      then public.edition_on_date(p_project_id, p.reference_code, p.on_date) end,
-    p.basis, p.basis_document_id,
-    case when p.basis = 'cited_piece_date' then p.on_date end,
-    e.id, e.document_id
-  from proposed p
+  ,
+  now_proposed as (
+    select p.reference_code, p.piece_kind,
+      case when p.basis <> 'not_cited'
+        then public.edition_on_date(p_project_id, p.reference_code, p.on_date) end as document_id,
+      p.basis, p.basis_document_id,
+      case when p.basis = 'cited_piece_date' then p.on_date end as basis_on
+    from proposed p
+  )
+  select n.reference_code, n.piece_kind, n.document_id, n.basis, n.basis_document_id,
+    n.basis_on, e.id, e.document_id,
+    e.id is not null and e.basis <> 'human' and (
+      e.document_id is distinct from n.document_id
+      or e.basis::text is distinct from n.basis
+      or e.basis_document_id is distinct from n.basis_document_id
+      or e.basis_on is distinct from n.basis_on)
+  from now_proposed n
   left join lateral (
-    select (public.recorded_edition(p_project_id, p.reference_code)).*
+    select (public.recorded_edition(p_project_id, n.reference_code)).*
   ) e on true
-  order by p.reference_code;
+  order by n.reference_code;
 $$;
 revoke execute on function public.edition_proposal from public, anon;
 grant execute on function public.edition_proposal to authenticated;
@@ -178,6 +196,8 @@ declare
   v_proposal record;
   v_latest public.reference_edition;
   v_basis public.edition_basis;
+  v_basis_document_id uuid;
+  v_basis_on date;
   v_id uuid;
 begin
   perform public.require_aal2();
@@ -206,19 +226,22 @@ begin
   else
     v_basis := 'human';
   end if;
+  if v_basis = 'cited_piece_date' then
+    v_basis_document_id := v_proposal.basis_document_id;
+    v_basis_on := v_proposal.basis_on;
+  end if;
+  -- The same record as the latest one, compared on the values about to be written.
   v_latest := public.recorded_edition(p_project_id, p_reference_code);
   if v_latest.id is not null and v_latest.document_id = p_document_id
      and v_latest.basis = v_basis and v_latest.reason is not distinct from v_reason
-     and v_latest.basis_document_id is not distinct from v_proposal.basis_document_id
-     and v_latest.basis_on is not distinct from v_proposal.basis_on then
+     and v_latest.basis_document_id is not distinct from v_basis_document_id
+     and v_latest.basis_on is not distinct from v_basis_on then
     return v_latest.id;
   end if;
   insert into public.reference_edition (project_id, reference_code, document_id, basis,
     basis_document_id, basis_on, reason, decided_by)
   values (p_project_id, p_reference_code, p_document_id, v_basis,
-    case when v_basis = 'cited_piece_date' then v_proposal.basis_document_id end,
-    case when v_basis = 'cited_piece_date' then v_proposal.basis_on end,
-    v_reason, auth.uid())
+    v_basis_document_id, v_basis_on, v_reason, auth.uid())
   returning id into v_id;
   return v_id;
 end;
@@ -287,8 +310,9 @@ $function$;
 
 /**
  * As R18, with: the version that applies (R35), compared from the piece it cites (a change order
- * in force amends the contract side); a voluntary standard cited by a change order in force;
- * the recorded edition of a reference compared, another edition of it not applicable.
+ * in force amends the contract side, never a reference text); a voluntary standard cited by a
+ * change order in force; the recorded edition of a reference compared, another edition of it not
+ * applicable, and no choice while a recorded edition no longer matches its proposal.
  */
 create or replace function public.precedence_proposal(p_group_id uuid)
  RETURNS TABLE(requirement_id uuid, version_id uuid, piece_kind piece_kind, applicable boolean, citing_fragment_id uuid, applies boolean, reason_code text, document_id uuid)
@@ -302,9 +326,12 @@ AS $function$
     where g.id = p_group_id and g.project_id in (select public.full_projects())
   ),
   baseline as (
-    select b.document_id, d.piece_kind, d.imported_at
+    select b.document_id, b.effective_on, d.piece_kind, d.imported_at
     from grp, public.baseline_in_force(grp.project_id) b
     join public.document d on d.id = b.document_id
+  ),
+  editions as (
+    select ep.* from grp, public.edition_proposal(grp.project_id) ep
   ),
   ranks as (
     -- The order of precedence in force; a piece it does not rank comes after those it ranks.
@@ -320,36 +347,39 @@ AS $function$
     select m.requirement_id, v.id as version_id, d.piece_kind, d.phase, d.id as document_id,
       -- A recorded edition is the one compared, in force or withdrawn since (R36); until a
       -- person records one, an edition in force today.
-      case when e.id is not null then e.document_id = d.id
+      case when e.recorded_id is not null then e.recorded_document_id = d.id
         else (d.in_force_on is null or d.in_force_on <= (now() at time zone 'utc')::date)
           and (d.withdrawn_on is null or d.withdrawn_on > (now() at time zone 'utc')::date)
       end as in_force,
-      e.id is not null and e.document_id <> d.id as other_edition,
+      e.recorded_id is not null and e.recorded_document_id <> d.id as other_edition,
+      coalesce(e.recorded_stale, false) as edition_stale,
       v.quantity_kind, v.comparator, public.written_value_number(v.threshold) as threshold,
       btrim(v.unit) as unit, coalesce(public.written_value_number(v.tolerance), 0) as tolerance,
-      -- A voluntary standard: the first fragment citing it, in the order of precedence of the
-      -- pieces of the baseline in force.
+      -- A voluntary standard: the first fragment citing it in the earliest piece of the baseline
+      -- in force, as for its edition (edition_proposal).
       case when d.piece_kind = 'voluntary_standard' then (
         select f.id from baseline b
         join ranks k on k.document_id = b.document_id
         join public.fragment f on f.document_id = b.document_id
           and f.phase in ('contract', 'change_order')
         where public.cites_reference(f.text, d.reference_code)
-        order by k.rank nulls last, b.imported_at, b.document_id, f.ordinal
+        order by b.effective_on nulls last, k.rank nulls last, b.imported_at, b.document_id,
+          f.ordinal
         limit 1) end as citing_fragment_id
     from grp
     join public.precedence_member m on m.group_id = grp.id
     join public.requirement r on r.id = m.requirement_id
     left join public.requirement_version v
       on v.id = public.validated_requirement_version(m.requirement_id)
-    -- The piece of the version that applies: the change order that amended it, if in force.
+    -- The piece of the version that applies: the change order that amended a contract
+    -- requirement, if in force. A requirement of a reference text stays on its text.
     left join public.fragment vf on vf.id = v.fragment_id
     left join public.fragment f on f.id = r.fragment_id
     left join public.reference_clause c on c.id = r.clause_id
-    join public.document d on d.id = coalesce(vf.document_id, f.document_id, c.document_id)
-    left join lateral (
-      select (public.recorded_edition(grp.project_id, d.reference_code)).*
-    ) e on d.phase = 'reference'
+    join public.document d on d.id = coalesce(
+      case when f.phase in ('contract', 'change_order') then vf.document_id end,
+      f.document_id, c.document_id)
+    left join editions e on d.phase = 'reference' and e.reference_code = d.reference_code
   ),
   judged as (
     select x.*, x.version_id is not null and case
@@ -364,6 +394,8 @@ AS $function$
   -- Why the rule cannot decide, if it cannot.
   blocked as (
     select case
+      when exists (select 1 from judged j where j.phase = 'reference' and j.edition_stale)
+        then 'edition_changed'
       when not exists (select 1 from a) then 'none_applicable'
       when exists (select 1 from a where a.phase = 'reference' and not a.in_force)
         then 'edition_not_in_force'
@@ -405,4 +437,106 @@ AS $function$
     j.requirement_id is not distinct from o.applies, o.reason, j.document_id
   from judged j, outcome o
   order by j.requirement_id;
+$function$;
+
+-- 4. A change order amends the contract, never a reference text ---------------------------------
+
+/**
+ * As R35, and a version from a change order is refused on a requirement that is not on the
+ * contract side (a signed piece or a change order): a change order never lowers the value of a
+ * regulation or a standard, which applies whatever the contract says.
+ */
+create or replace function public.requirement_passage_in_fragment()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  v_fragment public.fragment;
+begin
+  if new.fragment_id is null then
+    new.cause := 'reading';
+    new.change_order_id := null;
+    if not exists (
+      select 1 from public.requirement r
+      where r.id = new.requirement_id and r.clause_id = new.clause_id
+    ) then
+      raise exception 'a requirement typed from a clause keeps its clause'
+        using errcode = 'check_violation';
+    end if;
+    return new;
+  end if;
+  select * into v_fragment from public.fragment f
+  where f.id = new.fragment_id and f.project_id = new.project_id;
+  if v_fragment.phase = 'change_order' then
+    new.cause := 'change_order';
+    new.change_order_id := v_fragment.document_id;
+  else
+    new.cause := 'reading';
+    new.change_order_id := null;
+  end if;
+  if v_fragment.id is null
+     or v_fragment.phase not in ('contract', 'change_order', 'reference')
+     or strpos(v_fragment.text, new.passage) = 0
+     or (new.cause = 'reading' and v_fragment.document_id is distinct from (
+        select o.document_id from public.requirement r
+        join public.fragment o on o.id = r.fragment_id
+        where r.id = new.requirement_id))
+  then
+    raise exception 'requirement passage is not an exact substring of a fragment of its document'
+      using errcode = 'check_violation';
+  end if;
+  if new.cause = 'change_order' and not exists (
+    select 1 from public.requirement r
+    join public.fragment o on o.id = r.fragment_id
+    where r.id = new.requirement_id and o.phase in ('contract', 'change_order')
+  ) then
+    raise exception 'a change order amends a requirement of the contract, not of a reference text'
+      using errcode = 'check_violation';
+  end if;
+  if not public.fragment_held(new.fragment_id) then
+    raise exception 'reference_only: a passage of a standard is not held'
+      using errcode = 'AR070';
+  end if;
+  if new.cause = 'change_order' and new.status = 'validated'
+     and (public.change_order_status_at(new.change_order_id, now())).status
+       is distinct from 'accepted' then
+    raise exception 'a requirement is amended only by an accepted change order'
+      using errcode = 'AR045';
+  end if;
+  return new;
+end;
+$function$;
+
+-- 5. A result recorded on a version the precedence set aside ------------------------------------
+
+/**
+ * As R18, and also when the requirement that applies is this one but at another version than the
+ * result used: a change order amended it after the decision was recorded.
+ */
+create or replace function public.flag_result_set_aside()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  insert into public.check_revalidation (project_id, check_id, result_id, cause, cause_id, reason)
+  select new.project_id, new.check_id, new.id, 'precedence', d.id,
+    case when d.applies_requirement_id <> c.requirement_id
+      then 'precedence recorded: another requirement applies'
+      else 'precedence recorded: another version of this requirement applies' end
+  from public.rule_check c
+  join public.precedence_member m on m.requirement_id = c.requirement_id
+  join lateral (
+    select x.* from public.precedence_decision x where x.group_id = m.group_id
+    order by x.seq desc limit 1
+  ) d on true
+  where c.id = new.check_id and new.requirement_version_id is not null
+    and (d.applies_requirement_id <> c.requirement_id
+      or d.applies_version_id <> new.requirement_version_id)
+  order by d.seq desc
+  limit 1;
+  return new;
+end;
 $function$;

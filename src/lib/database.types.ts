@@ -4068,7 +4068,7 @@ isOneToOne: false
                            },
 "edition_proposal":
 { Args: { "p_project_id": string }; Returns: {
-              "basis": string,"basis_document_id": string,"basis_on": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"proposed_document_id": string,"recorded_document_id": string,"recorded_id": string,"reference_code": string
+              "basis": string,"basis_document_id": string,"basis_on": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"proposed_document_id": string,"recorded_document_id": string,"recorded_id": string,"recorded_stale": boolean,"reference_code": string
             }[]
                            },
 "engine_rule":

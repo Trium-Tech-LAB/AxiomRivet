@@ -11,6 +11,7 @@ export const RULE_REASONS = ["more_demanding", "equal_values", "only_applicable"
 export const HUMAN_REASONS = [
   "none_applicable",
   "edition_not_in_force",
+  "edition_changed",
   "not_quantified",
   "different_quantity",
   "different_direction",
@@ -90,6 +91,7 @@ export const listPrecedence = createServerFn({ method: "GET" })
     const allRequirements = requirements.data ?? [];
     const read = await readFragments(supabase, [
       ...allRequirements.map((r) => r.fragment_id),
+      ...(versions.data ?? []).map((v) => v.fragment_id as string | null),
       ...[...proposals.values()].flat().map((p) => p.citing_fragment_id),
     ]);
     const documentOf = new Map((documents.data ?? []).map((d) => [d.id, d]));
@@ -138,7 +140,10 @@ export const listPrecedence = createServerFn({ method: "GET" })
                 : ("notRecorded" as const)
               : null,
           clause: r?.reference_clause?.clause ?? null,
-          article: r?.fragment_id ? (read.get(r.fragment_id)?.article ?? null) : null,
+          // The article of the passage that applies: a change order's, once it amended the value.
+          article:
+            (v?.fragment_id ? read.get(v.fragment_id as string)?.article : null) ??
+            (r?.fragment_id ? (read.get(r.fragment_id)?.article ?? null) : null),
         },
       };
     };
@@ -185,7 +190,15 @@ export const listPrecedence = createServerFn({ method: "GET" })
       // What a person may group: the validated requirements of the contract and reference texts.
       candidates: allRequirements
         .filter((r) => versionOf.get(r.id)?.status === "validated")
-        .map((r) => shown(r.id, r.fragment?.document_id ?? r.reference_clause?.document_id ?? null))
+        .map((r) => {
+          // A contract requirement amended by a change order in force is shown from that piece.
+          const v = versionOf.get(r.id)?.fragment_id as string | null | undefined;
+          const amended = v && v !== r.fragment_id ? read.get(v)?.documentId : undefined;
+          return shown(
+            r.id,
+            amended ?? r.fragment?.document_id ?? r.reference_clause?.document_id ?? null,
+          );
+        })
         .filter((c) => c.source.kind !== null),
     };
   });

@@ -1291,7 +1291,7 @@ export const en = {
     editions: {
       title: "Edition that applies",
       intro:
-        "A voluntary standard applies at the edition in force on the effective date of the contract piece that cites it; a regulation or a mandatory standard at the edition in force today. The tool proposes it and says why; a person records it. Which date a contract makes applicable depends on its type (private or public works): choose another edition, with your reason, when it differs.",
+        "A voluntary standard applies at the edition in force on the effective date of the earliest contract piece that cites it; a regulation or a mandatory standard at the edition in force today. The tool proposes it and says why; a person records it. Which date a contract makes applicable depends on its type (private or public works): choose another edition, with your reason, when it differs.",
       proposed: "Proposed: {edition}.",
       bases: {
         cited_piece_date: "In force on {date}, effective date of {piece}, which cites it.",
@@ -1302,6 +1302,8 @@ export const en = {
       recorded: "Recorded: {edition}.",
       recordedHuman: "Recorded by a person: {edition}. Reason: {reason}",
       notRecorded: "Not recorded: the comparison uses an edition in force today.",
+      stale:
+        "The proposal changed since this edition was recorded (another edition, citing piece or date): the precedence waits until a person records the edition again.",
       recordProposal: "Record the proposed edition",
       other: "Another edition of {reference}",
       chooseOther: "Another edition",
@@ -1410,6 +1412,8 @@ export const en = {
       only_applicable: "The only requirement of this group that applies.",
       none_applicable: "No requirement of this group applies.",
       edition_not_in_force: "A reference text is not in force today: a person decides.",
+      edition_changed:
+        "The edition recorded for a reference text no longer matches its proposal: a person records the edition again, or decides.",
       not_quantified: "A requirement carries no value: a person decides.",
       different_quantity: "Different quantities: a person decides.",
       different_direction: "A maximum and a minimum: a person decides.",

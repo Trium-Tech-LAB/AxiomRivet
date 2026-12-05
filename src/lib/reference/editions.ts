@@ -59,6 +59,8 @@ export const listEditions = createServerFn({ method: "GET" })
               basis: record.basis as EditionBasis,
               reason: record.reason,
               decidedAt: record.decided_at,
+              // Recorded from a proposal that no longer holds: a person records it again.
+              stale: p.recorded_stale === true,
             }
           : null,
         editions: (documents.data ?? [])
