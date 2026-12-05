@@ -153,6 +153,7 @@ export const fr: Messages = {
     referenceSettings: "Réglages des normes",
     status: "État",
     appearance: "Apparence",
+    notifications: "E-mail quotidien",
   },
   search: {
     open: "Rechercher",
@@ -229,6 +230,13 @@ export const fr: Messages = {
       petrol: "Pétrole",
       graphite_lime: "Graphite et citron vert",
     },
+    failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
+  },
+  notifications: {
+    title: "E-mail quotidien",
+    intro:
+      "Chaque matin, AxiomRivet peut vous envoyer les décomptes de la vue de pilotage de chaque projet qui demande votre attention : alertes, remarques bientôt dues ou en retard, documents en attente. Il ne contient aucun contenu de document ni aucun nom de projet, seulement des décomptes et des liens. Rien n'est envoyé un jour sans rien à signaler, ni quand l'envoi d'e-mails n'est pas configuré sur ce serveur.",
+    digest: "M'envoyer l'e-mail quotidien",
     failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
   },
   guide: {
@@ -3054,6 +3062,18 @@ export const fr: Messages = {
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",
       body: "Bonjour,\n\n{inviter} vous invite à rejoindre un projet sur AxiomRivet.\n\nOuvrez ce lien pour accepter l'invitation :\n{link}\n\nLe lien sert une fois et expire le {expires}. Si vous n'attendiez pas cette invitation, ignorez cet e-mail.\n",
+    },
+    digest: {
+      subject: "AxiomRivet : ce qui demande votre attention, {date}",
+      intro:
+        "Bonjour,\n\nVoici ce qui demande votre attention le {date} dans les projets auxquels vous participez, tel que le pilotage le compte pour vous. Chaque lien ouvre la liste qu'il compte. Cet e-mail ne contient aucun contenu de document.",
+      project: "Projet {n} sur {total} : {link}",
+      alerts: "Alertes ({link}) :",
+      line: "- {label} : {count}",
+      figures: "Comptes :",
+      figure: "- {group}, {label} : {count}\n  {link}",
+      footer:
+        "Pour ne plus recevoir cet e-mail quotidien, désactivez-le dans vos réglages : {link}",
     },
     reset: {
       subject: "Réinitialiser votre mot de passe AxiomRivet",

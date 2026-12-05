@@ -104,6 +104,15 @@ leaked=$(SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" JWT_SECRET="$JWT_SECRET" ANON_KEY=
 	'grep -rlF -e "$SERVICE_ROLE_KEY" -e "$JWT_SECRET" -e "$ANON_KEY" -e "$QDRANT_API_KEY" /app/dist/client' || true)
 check "no key or secret in the client bundle" test -z "$leaked"
 
+# 6a. The signing secret of the database's tokens reaches only the one-shot digest command (R42):
+# never app.env, never the running application's environment.
+check "the database's signing secret is not in app.env" \
+	bash -c '! grep -qF -- "$1" "$2"' _ "$JWT_SECRET" "$ETC/app.env"
+# The secret goes in on standard input, held in an unexported variable: no process's environment.
+check "the database's signing secret is not in the running application's environment" \
+	test -z "$(printf '%s\n' "$JWT_SECRET" | in_app app sh -c \
+		'read -r s; for f in /proc/[0-9]*/environ; do tr "\000" "\n" <"$f" 2>/dev/null | grep -qF -- "$s" && echo "$f"; done' || true)"
+
 # 6b. The application container: never root, no capability, never privileged, read-only.
 app_id=$(axr compose ps -q app)
 check "application runs as uid $(in_app app id -u), not root" test "$(in_app app id -u)" != 0

@@ -34,6 +34,8 @@ usage: axr <command>
   restore DIR        restore a backup into this server's (fresh) database and Storage
   audit-export       print the audit chain as JSON lines (read by `pnpm audit:pull` elsewhere)
   audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
+  digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
+                     --dry-run reads as each person and sends nothing
   pnpm ARGS...       run a pnpm script of the application in its container, with its environment
   compose ARGS...    docker compose with the deployment's files and settings
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
@@ -251,6 +253,18 @@ cmd_audit_verify() {
 	fi
 }
 
+# R42: the daily digest, in a one-shot container of the application image, never in the running
+# application: it alone holds the signing secret of the database's tokens, to read as each person
+# through that person's own policies (src/lib/digest/token.server.ts). The secret goes from
+# stack.env to this container's environment by name, never on a command line; app.env never holds
+# it, and the container is removed when the command ends.
+cmd_digest() {
+	local secret
+	secret=$(sed -n 's/^JWT_SECRET=//p' "$ETC/stack.env")
+	AXR_DIGEST_JWT_SECRET="$secret" compose run --rm --no-deps -T -e AXR_DIGEST_JWT_SECRET app \
+		pnpm -s digest "$@"
+}
+
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
@@ -264,6 +278,7 @@ backup) cmd_backup ;;
 restore) cmd_restore "$@" ;;
 audit-export) in_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
+digest) cmd_digest "$@" ;;
 pnpm) in_app pnpm "$@" ;;
 selftest) "$APP/deploy/selftest.sh" ;;
 compose) compose "$@" ;;

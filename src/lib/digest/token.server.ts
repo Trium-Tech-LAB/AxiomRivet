@@ -1,0 +1,68 @@
+import { createHmac } from "node:crypto";
+
+/** How long a digest token lives: the reads of one person take seconds. */
+export const DIGEST_TOKEN_SECONDS = 300;
+
+const base64url = (value: string | Buffer) => Buffer.from(value).toString("base64url");
+
+/**
+ * R42: a short-lived token that lets the digest command read as one person, through the same
+ * policies as that person's own session, at the second-factor level the person reached when
+ * enrolling. It carries no e-mail and no session. Minted only by the operator's digest command
+ * (`axr digest`), which alone holds the signing secret; never by the web application, never
+ * stored, logged or returned. The client that uses it can only read (see `readOnlyFetch`).
+ */
+export function mintDigestToken(secret: string, userId: string, now = Date.now()): string {
+  const iat = Math.floor(now / 1000);
+  const header = base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const claims = base64url(
+    JSON.stringify({
+      sub: userId,
+      role: "authenticated",
+      aud: "authenticated",
+      aal: "aal2",
+      iat,
+      exp: iat + DIGEST_TOKEN_SECONDS,
+    }),
+  );
+  const signature = createHmac("sha256", secret).update(`${header}.${claims}`).digest("base64url");
+  return `${header}.${claims}.${signature}`;
+}
+
+/** The read functions the digest calls as a person; any other call is refused before it leaves. */
+export const DIGEST_READS = new Set([
+  "access_level",
+  "baseline_in_force",
+  "checks_as_of",
+  "change_order_retroactive",
+  "my_access",
+  "my_roles",
+  "my_work_packages",
+  "owns_project",
+  "project_members",
+  "readable_interface_items",
+  "interface_flags",
+  "register_waiting",
+  "remark_follow_up",
+  "resolved_durations",
+]);
+
+/**
+ * A fetch that lets the digest's client read only: GET and HEAD, and POST to an allowed read
+ * function. Anything else throws, so the command can never write as the person it reads for.
+ */
+export function readOnlyFetch(base: typeof fetch = fetch): typeof fetch {
+  return (input, init) => {
+    const method = (init?.method ?? "GET").toUpperCase();
+    const url = new URL(
+      typeof input === "string" ? input : input instanceof URL ? input : input.url,
+    );
+    const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
+    const allowed =
+      method === "GET" ||
+      method === "HEAD" ||
+      (method === "POST" && rpc !== undefined && DIGEST_READS.has(rpc));
+    if (!allowed) throw new Error(`digest: refused ${method} ${url.pathname}`);
+    return base(input, init);
+  };
+}

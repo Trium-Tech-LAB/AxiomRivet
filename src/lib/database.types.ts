@@ -821,6 +821,20 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"digest_sent": {
+                  Row: {
+                    "day": string,"sent_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day": string,"sent_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "day"?: string,"sent_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"document": {
                   Row: {
                     "edition_on": string | null,"file_name": string,"id": string,"imported_at": string,"in_force_on": string | null,"index_label": string | null,"language": Database["public"]['Enums']["document_language"],"meeting_number": string | null,"meeting_on": string | null,"phase": Database["public"]['Enums']["fragment_phase"],"piece_kind": Database["public"]['Enums']["piece_kind"] | null,"piece_kind_label": string | null,"project_id": string,"reference_code": string | null,"reference_title": string | null,"register_entry_id": string | null,"sha256": string,"skipped_entries": NonNullable<Json>,"source_entry_count": number | null,"storage_path": string | null,"type": Database["public"]['Enums']["document_type"],"withdrawn_on": string | null
@@ -2267,14 +2281,14 @@ isOneToOne: false
                   ]
                 },"person_preference": {
                   Row: {
-                    "accent": string,"guide_hidden": boolean,"theme": string,"updated_at": string,"user_id": string
+                    "accent": string,"digest": boolean,"guide_hidden": boolean,"locale": string | null,"theme": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accent"?: string,"guide_hidden"?: boolean,"theme"?: string,"updated_at"?: string,"user_id"?: string
+                    "accent"?: string,"digest"?: boolean,"guide_hidden"?: boolean,"locale"?: string | null,"theme"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "accent"?: string,"guide_hidden"?: boolean,"theme"?: string,"updated_at"?: string,"user_id"?: string
+                    "accent"?: string,"digest"?: boolean,"guide_hidden"?: boolean,"locale"?: string | null,"theme"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

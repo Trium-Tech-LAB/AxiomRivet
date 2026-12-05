@@ -146,6 +146,7 @@ export const en = {
     referenceSettings: "Standards settings",
     status: "Status",
     appearance: "Appearance",
+    notifications: "Daily e-mail",
     project: "Imports",
     withDesignOffice: "With the design office",
     withProjectManager: "With the project manager",
@@ -225,6 +226,13 @@ export const en = {
       petrol: "Petrol",
       graphite_lime: "Graphite and lime",
     },
+    failed: "Your choice could not be saved. Try again.",
+  },
+  notifications: {
+    title: "Daily e-mail",
+    intro:
+      "Each morning, AxiomRivet can send you the counts of the steering view of each project that needs your attention: alerts, remarks due soon or late, documents waiting. It holds no document content and no project name, only counts and links. Nothing is sent on a day with nothing to report, nor when e-mail is not set up on this server.",
+    digest: "Send me the daily e-mail",
     failed: "Your choice could not be saved. Try again.",
   },
   guide: {
@@ -3010,6 +3018,17 @@ export const en = {
     invitation: {
       subject: "Invitation to a project on AxiomRivet",
       body: "Hello,\n\n{inviter} invites you to join a project on AxiomRivet.\n\nOpen this link to accept the invitation:\n{link}\n\nThe link can be used once and expires on {expires}. If you did not expect this invitation, ignore this e-mail.\n",
+    },
+    digest: {
+      subject: "AxiomRivet: what needs attention, {date}",
+      intro:
+        "Hello,\n\nThis is what needs attention on {date} in the projects you take part in, as the steering view counts it for you. Each link opens the list it counts. This e-mail holds no document content.",
+      project: "Project {n} of {total}: {link}",
+      alerts: "Alerts ({link}):",
+      line: "- {label}: {count}",
+      figures: "Counts:",
+      figure: "- {group}, {label}: {count}\n  {link}",
+      footer: "To stop this daily e-mail, turn it off in your settings: {link}",
     },
     reset: {
       subject: "Reset your AxiomRivet password",

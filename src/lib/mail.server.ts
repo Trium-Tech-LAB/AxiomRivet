@@ -40,7 +40,7 @@ export const sendFailure = (error: unknown) =>
   (error as { code?: string } | null)?.code ?? "unknown";
 
 /** Plain text only: no HTML to escape, and never any document content (PLAN-v3 step 51). */
-async function send(to: string, subject: string, text: string) {
+export async function send(to: string, subject: string, text: string) {
   await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).sendMail({
     from: process.env.AXR_MAIL_FROM,
     to,

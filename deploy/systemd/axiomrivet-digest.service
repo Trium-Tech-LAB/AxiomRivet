@@ -1,0 +1,7 @@
+[Unit]
+Description=AxiomRivet daily digest e-mail
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/axr digest
