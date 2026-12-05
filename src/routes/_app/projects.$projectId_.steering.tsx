@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { ItemLink } from "@/components/steering/ItemLink";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import {
   FIGURE_GROUPS,
   FIGURES,
   type Figure,
-  type Item,
   itemsIn,
   NO_PACKAGE,
 } from "@/lib/steering/build";
@@ -62,68 +62,6 @@ function useFigureLabel() {
     f === "remarks_due_soon"
       ? t.plural("steering.dueSoon", days)
       : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
-}
-
-/** The screen a line opens, at its item. */
-function ItemLink({
-  item,
-  projectId,
-  children,
-}: {
-  item: Pick<Item, "kind" | "id">;
-  projectId: string;
-  children: React.ReactNode;
-}) {
-  const className = "text-link hover:underline";
-  const hash = `item-${item.id}`;
-  const params = { projectId };
-  switch (item.kind) {
-    case "document":
-      return (
-        <Link
-          to="/projects/$projectId/register"
-          params={params}
-          search={{ entry: item.id }}
-          className={className}
-        >
-          {children}
-        </Link>
-      );
-    case "remark":
-      return (
-        <Link to="/projects/$projectId/follow-up" params={params} hash={hash} className={className}>
-          {children}
-        </Link>
-      );
-    case "change_order":
-      return (
-        <Link
-          to="/projects/$projectId/change-orders"
-          params={params}
-          hash={hash}
-          className={className}
-        >
-          {children}
-        </Link>
-      );
-    case "check":
-      return (
-        <Link to="/projects/$projectId/checks" params={params} hash={hash} className={className}>
-          {children}
-        </Link>
-      );
-    case "interface":
-      return (
-        <Link
-          to="/projects/$projectId/interfaces"
-          params={params}
-          hash={hash}
-          className={className}
-        >
-          {children}
-        </Link>
-      );
-  }
 }
 
 function SteeringPage() {

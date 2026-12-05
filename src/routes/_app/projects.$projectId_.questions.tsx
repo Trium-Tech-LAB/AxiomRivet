@@ -308,6 +308,7 @@ function QuestionCard({ question: q, side }: { question: Question; side: Questio
     <article
       aria-label={title}
       className="flex flex-col gap-3 rounded-xl border px-5 py-4"
+      id={`item-${q.id}`}
       data-testid="question"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

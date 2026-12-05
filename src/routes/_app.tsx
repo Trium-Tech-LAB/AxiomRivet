@@ -14,6 +14,7 @@ import {
   BookCheck,
   BotMessageSquare,
   Calculator,
+  CalendarClock,
   ChevronDown,
   ClipboardCheck,
   Compass,
@@ -278,6 +279,10 @@ function AppLayout() {
           <Link to="/projects" activeOptions={{ exact: true }} className={item}>
             <LayoutGrid aria-hidden />
             {t("nav.projects")}
+          </Link>
+          <Link to="/deadlines" className={item}>
+            <CalendarClock aria-hidden />
+            {t("deadlines.open")}
           </Link>
           {!external && (
             <Link to="/recurring" className={item}>

@@ -852,3 +852,18 @@ feedback button (no model writes them).
 - That the index matches what a client expects of an as-built file on a real job: no user test.
 - Archives of a real job's size: built in memory, refused past 200 MiB.
 
+## R46 — My deadlines across my projects (plan v3 step 65)
+
+### What this shows, on fabricated documents
+
+- For a person in three projects (every package of one, one package of another, absent from a
+  third), the deadline lines are exactly the union of that person's own steering lists and
+  alerts, each naming its project; nothing of another package or project appears, and a design
+  office's account gets no steering line (`tests/db/deadlines.test.ts`).
+
+### What this does not show
+
+- Response time with many projects: each project is read in turn, as its steering view is.
+- An overdue question of a design office in the list (read by the questions screen's own read,
+  not exercised here).
+
