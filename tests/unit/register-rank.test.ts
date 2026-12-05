@@ -49,7 +49,10 @@ describe("ranking criteria 2 and 3 (R39)", () => {
     openItems,
     hidden: 0,
   });
-  const durations = { client_review: 14, resubmission_margin: 7 };
+  const durations = {
+    client_review: { value: 14, level: "scope" as const },
+    resubmission_margin: { value: 7, level: "entered" as const },
+  };
 
   it("subtracts the review delay and the margin from the needed-by date, naming what is missing", () => {
     expect(latestSubmission("2025-03-22", durations)).toEqual({
@@ -57,10 +60,17 @@ describe("ranking criteria 2 and 3 (R39)", () => {
       neededOn: "2025-03-22",
       reviewDays: 14,
       marginDays: 7,
+      reviewLevel: "scope",
+      marginLevel: "entered",
       missing: [],
+      // The review delay is calibrated and the feature not validated.
+      indicative: true,
     });
-    expect(latestSubmission("2025-03-22", { client_review: 14 })).toMatchObject({
+    expect(
+      latestSubmission("2025-03-22", { client_review: { value: 14, level: "entered" } }),
+    ).toMatchObject({
       on: "2025-03-08",
+      marginLevel: "none",
       missing: ["resubmission_margin"],
     });
     expect(latestSubmission(null, durations)).toBeNull();

@@ -660,3 +660,65 @@ feedback button (no model writes them).
 - Only direct prerequisites count: a document blocking a chain is not ranked above one blocking a
   single document.
 
+## R40 — Calibration of durations (plan v3 step 49, decision D8)
+
+### The statistic, chosen before any code
+
+- **Observations**, from dates people state, never from recording timestamps: the review delay
+  (deposit date of an index to the return date of that index), the reply time (return date to
+  the deposit date of the entry's next index), the review cycles (indices deposited up to the
+  first accepted return of an entry now validated). An observation ending before its start is
+  left out of the statistic and counted.
+- **Window**: per work package and document kind, the completed observations ordered by end
+  date, then start date, then source, latest first; the first K (default 10).
+- **Value**: the upper median (element floor(n/2) of the ascending sort), always a value that was
+  observed, never an average of two. The median resists the one review that took three months.
+- **Open cycles**: a cycle still open whose elapsed time already exceeds the window's median, and
+  that started no earlier than the window's oldest start, is added once at its elapsed time (a
+  lower bound of its duration). Without it a client who stopped answering would look fast. An
+  open cycle never counts towards M.
+- **Fallback**: below M completed observations (default 5), the same kind over the whole project,
+  then the value a person entered or the contract sets (with its quotation), then none, each
+  level named on screen.
+- **Margin**: (cycles - 1) x (review delay + reply time) of the entry's scope.
+
+### What this shows, on fabricated documents
+
+- On a history of three work packages (`tests/db/duration-calibration.test.ts`), each value
+  equals the median computed by hand in the test's comments: package A drawings 14 days (eight
+  completed reviews and one open review of 42 days added once), 2 cycles; package B datasheets
+  fall back to the kind over the project (four of their own, 25 days); package C drawings, with
+  none, take the project's drawings. With K = 3 and M = 3 the open review moves the value from
+  12 to 20 days, and the margin follows the cycles.
+- Below M everywhere, the value the contract sets is used and shows its quotation; a quotation
+  not in the fragment is refused.
+- An override wins, is stored with its author and reason, moves the margin, and once withdrawn
+  the calibrated value is back. A limited account cannot set a project scope.
+- The ranking follows the calibrated delays: a drawing needed later is sent first because its
+  package's history gives it 38 days, against 25 for a datasheet needed ten days earlier (with
+  the 21 days entered for both, the order would be the other way round). One entry's own value
+  moves its date alone.
+- A remark due date counted from the calibrated reply time, frozen by the export (and another
+  confirmed by a person), stays unchanged when the history moves; the new date is proposed
+  beside it, an outdated acceptance is refused, and the person's acceptance is an inserted row.
+
+- Cost: on a synthetic project of 30 packages, 2000 entries and 6000 deposits with their
+  returns, the values of every scope are computed in about 0.4 s (one pass over the history,
+  every scope's window at once), on the development machine.
+- A limited account gets the scopes of its own packages and the common one (the same values as
+  everyone), never another package's override or its reason; a cited passage only when it reads
+  the cited piece (the days always).
+
+### What this does not show
+
+- Whether the calibrated delays predict anything: no real history was measured (M0 not done).
+- With few completed observations and several long open cycles, the value can be an open
+  cycle's elapsed time, which grows by a day each day: unfrozen dates then drift and a frozen
+  date gets a new proposal each day. Bounded by M; watched once real histories exist.
+- A history entered after the fact gives returns dated before their deposits (a deposit date
+  cannot precede its approval's recording): such observations are left out and counted, so a
+  back-filled project calibrates on little until new indices are deposited.
+- The remark closing, interface agreement and change order decision durations of D8's list are
+  not calibrated: their only end dates are recording timestamps.
+- Nothing alerts yet on a proposal or an awaiting return (R41).
+

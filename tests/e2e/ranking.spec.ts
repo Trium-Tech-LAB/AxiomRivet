@@ -57,13 +57,15 @@ for (const [locale, c] of [
     // The project's delays.
     await page.goto(`/projects/${projectId}/register`);
     await expect(page.getByLabel(c.language.label)).toBeEnabled();
+    const calibration = page.getByTestId("calibration");
+    await calibration.locator("summary").click();
+    await expect(calibration.locator("summary")).toContainText(c.register.calibration.indicative);
     const durations = page.getByTestId("durations");
-    await durations.locator("summary").click();
     await durations.getByLabel(c.register.durations_.client_review).fill("14");
     await durations.getByLabel(c.register.durations_.resubmission_margin).fill("7");
     await durations.getByRole("button", { name: c.register.durations_.save }).click();
-    await expect(durations.locator("summary")).toContainText(
-      `${c.register.durations.client_review}: 14`,
+    await expect(durations.getByTestId("entered")).toContainText(
+      `${c.register.durations.client_review}: ${t("register.calibration.days", { value: 14 })}`,
     );
 
     // C is needed on site on 2027-03-22: its latest date to send is three weeks before.
@@ -91,7 +93,9 @@ for (const [locale, c] of [
         value: "2027-03-01",
         needed: "2027-03-22",
         review: 14,
+        reviewLevel: c.register.calibration.levels.entered,
         margin: 7,
+        marginLevel: c.register.calibration.levels.entered,
       }),
     );
     await expect(placed("12-PLN-B")).toHaveText(t("register.criteria.c5", { value: "12-PLN-B" }));
@@ -99,6 +103,32 @@ for (const [locale, c] of [
       .locator('[data-testid^="entry-"]')
       .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-testid")));
     expect(order.slice(0, 3)).toEqual(["entry-07-PLN-A", "entry-07-PLN-C", "entry-12-PLN-B"]);
+
+    // No history yet: the calculation notes of package 07 take the value entered, which a
+    // person overrides for them, with a reason; C's latest date to send follows.
+    await calibration.locator("summary").click();
+    await calibration.getByLabel(c.register.calibration.workPackage).selectOption({ label: "07" });
+    await calibration
+      .getByRole("button", {
+        name: `${c.register.kinds.calculation_note}, ${c.register.durations.client_review}`,
+      })
+      .click();
+    const basis = calibration.getByTestId("basis");
+    await expect(basis).toContainText(t("register.calibration.basis.entered", { m: 5, scope: 0 }));
+    await basis.getByLabel(c.register.calibration.overrideDays).fill("20");
+    await basis.getByLabel(c.register.calibration.reason).fill("Client review board monthly");
+    await basis.getByRole("button", { name: c.register.calibration.override }).click();
+    await expect(basis).toContainText("Client review board monthly");
+    await expect(placed("07-PLN-C")).toHaveText(
+      t("register.criteria.c3", {
+        value: "2027-02-23",
+        needed: "2027-03-22",
+        review: 20,
+        reviewLevel: c.register.calibration.levels.override,
+        margin: 7,
+        marginLevel: c.register.calibration.levels.entered,
+      }),
+    );
 
     // A shows what waits on it.
     await page.goto(`/projects/${projectId}/register?entry=${a}`);

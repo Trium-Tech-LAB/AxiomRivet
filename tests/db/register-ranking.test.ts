@@ -134,7 +134,10 @@ describe("R39 ranking criteria 2 and 3", () => {
       neededOn: "2027-03-22",
       reviewDays: 14,
       marginDays: 7,
+      reviewLevel: "entered",
+      marginLevel: "entered",
       missing: [],
+      indicative: false,
     });
   });
 

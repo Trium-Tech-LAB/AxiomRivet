@@ -2,6 +2,8 @@
 // criteria 1 to 5; 2 and 3 since R39). A deterministic sort, never a score: each row says which
 // criterion placed it and with what value. The model never ranks.
 
+import type { Applied, Level } from "./calibration";
+
 export const STEPS = [
   "drafting",
   "verification",
@@ -48,31 +50,53 @@ export const NO_WAITING: Waiting = { recorded: 0, openEntries: 0, openItems: 0, 
 
 /**
  * Criterion 3: the latest date to send the document, its needed-by date minus the client's review
- * delay and the resubmission margin. A delay not entered counts as zero and is named, so that the
- * row never claims a margin nobody set.
+ * delay and the resubmission margin, each as R40 resolves it for the entry (calibrated, entered,
+ * overridden) and named with its level. A delay with no value counts as zero and is named, so
+ * that the row never claims a margin nobody set.
  */
 export type LatestSubmission = {
   on: string;
   neededOn: string;
   reviewDays: number;
   marginDays: number;
+  reviewLevel: Level;
+  marginLevel: Level;
   missing: Duration[];
+  /** A calibrated value (feature not validated) counts in the date: said beside it. */
+  indicative: boolean;
 };
 
-export type Durations = Partial<Record<Duration, number | null>>;
+/** The two values the latest date to send uses, for one entry. */
+export type Durations = Partial<Record<Duration, Applied>>;
+
+const CALIBRATED_LEVELS: readonly Level[] = ["scope", "kind", "computed"];
 
 export function latestSubmission(
   neededOn: string | null,
   durations: Durations,
+  calibrationValidated = false,
 ): LatestSubmission | null {
   if (!neededOn) return null;
-  const missing = DURATIONS.filter((d) => durations[d] == null);
-  const reviewDays = durations.client_review ?? 0;
-  const marginDays = durations.resubmission_margin ?? 0;
+  const missing = DURATIONS.filter((d) => durations[d]?.value == null);
+  const reviewDays = durations.client_review?.value ?? 0;
+  const marginDays = durations.resubmission_margin?.value ?? 0;
   const on = new Date(Date.parse(`${neededOn}T00:00:00Z`) - (reviewDays + marginDays) * 86_400_000)
     .toISOString()
     .slice(0, 10);
-  return { on, neededOn, reviewDays, marginDays, missing };
+  return {
+    on,
+    neededOn,
+    reviewDays,
+    marginDays,
+    reviewLevel: durations.client_review?.level ?? "none",
+    marginLevel: durations.resubmission_margin?.level ?? "none",
+    missing,
+    indicative:
+      !calibrationValidated &&
+      [durations.client_review?.level, durations.resubmission_margin?.level].some(
+        (l) => l !== undefined && CALIBRATED_LEVELS.includes(l),
+      ),
+  };
 }
 
 export type RegisterRow = {

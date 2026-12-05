@@ -3,6 +3,8 @@ import { z } from "zod";
 import { readChains } from "../chains/import.server";
 import { type ReplySignal, readChainView, type ThreadSignal } from "../chains/view.server";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
+import { validatedFeatures } from "../validation/features";
 
 /** Follow-up statuses a person records (R37, decision D4). */
 export const FOLLOW_STATUSES = ["open", "answered", "closed", "reopened"] as const;
@@ -14,7 +16,10 @@ export const STATUS_SOURCES = [
   "note",
 ] as const;
 export type StatusSource = (typeof STATUS_SOURCES)[number];
-export const DUE_SOURCES = ["manual", "sheet", "delay"] as const;
+export const DUE_SOURCES = ["manual", "sheet", "delay", "calibrated", "frozen"] as const;
+/** How a frozen due date came to be (R40): communicated by an export, confirmed, or accepted. */
+export const DUE_ORIGINS = ["exported", "confirmed", "accepted"] as const;
+export type DueOrigin = (typeof DUE_ORIGINS)[number];
 export type DueSource = (typeof DUE_SOURCES)[number];
 
 /** The statuses a person may record next, as the database enforces them. */
@@ -55,7 +60,9 @@ const outcome = (error: { code?: string } | null) =>
             ? ("forbidden" as const)
             : error.code === "23514"
               ? ("refused" as const)
-              : ("invalid" as const),
+              : error.code === "AR111"
+                ? ("stale" as const)
+                : ("invalid" as const),
       };
 
 /**
@@ -67,15 +74,25 @@ export const getFollowUp = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [rows, comments, workPackages, members, rule, minutes, roles, access, owner] =
+    const [rows, comments, workPackages, members, rule, minutes, roles, access, owner, validated] =
       await Promise.all([
-        supabase.rpc("remark_follow_up", { p_project_id: data.projectId }),
-        supabase
-          .from("comment")
-          .select("id, ordinal, original_text, item_mark, document_id, document(file_name)")
-          .eq("project_id", data.projectId)
-          .order("document_id")
-          .order("ordinal"),
+        // Paged: PostgREST returns at most max_rows per request.
+        all((from, to) =>
+          supabase
+            .rpc("remark_follow_up", { p_project_id: data.projectId })
+            .order("comment_id")
+            .range(from, to),
+        ),
+        all((from, to) =>
+          supabase
+            .from("comment")
+            .select("id, ordinal, original_text, item_mark, document_id, document(file_name)")
+            .eq("project_id", data.projectId)
+            .order("document_id")
+            .order("ordinal")
+            .order("id")
+            .range(from, to),
+        ),
         supabase
           .from("work_package")
           .select("id, code, name")
@@ -98,8 +115,9 @@ export const getFollowUp = createServerFn({ method: "GET" })
         supabase.rpc("my_roles", { p_project_id: data.projectId }),
         supabase.rpc("access_level", { p_project_id: data.projectId }),
         supabase.rpc("owns_project", { p_project_id: data.projectId }),
+        validatedFeatures(supabase),
       ]);
-    for (const r of [rows, comments, workPackages, members, rule, minutes, roles, access, owner])
+    for (const r of [workPackages, members, rule, minutes, roles, access, owner])
       if (r.error) throw new Error(r.error.message);
 
     // The signals of v1, read from each revision chain the remark belongs to.
@@ -112,12 +130,14 @@ export const getFollowUp = createServerFn({ method: "GET" })
     }
 
     const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
-    const byId = new Map((rows.data ?? []).map((r) => [r.comment_id, r]));
+    const byId = new Map(rows.map((r) => [r.comment_id, r]));
     const myRoles = new Set((roles.data ?? []) as string[]);
     const internal = access.data === "full" || access.data === "limited";
     return {
       today: new Date().toISOString().slice(0, 10),
       internal,
+      // R40: a due date counted from the calibrated reply time is indicative until validated.
+      calibrationIndicative: !validated.has("duration_calibration/1"),
       canFollow:
         internal &&
         (owner.data === true ||
@@ -143,7 +163,7 @@ export const getFollowUp = createServerFn({ method: "GET" })
         number: d.meeting_number,
         on: d.meeting_on,
       })),
-      remarks: (comments.data ?? []).flatMap((c) => {
+      remarks: comments.flatMap((c) => {
         const r = byId.get(c.id);
         if (!r) return [];
         const status = (r.status ?? "open") as FollowStatus;
@@ -163,6 +183,12 @@ export const getFollowUp = createServerFn({ method: "GET" })
             dueOn: r.due_on,
             dueSource: r.due_source as DueSource | null,
             dueFrom: r.due_from,
+            dueDays: r.due_days,
+            dueOrigin: r.due_origin as DueOrigin | "entered" | null,
+            // R40: a frozen date the rule would now move, proposed beside it.
+            proposedOn: r.proposed_on,
+            proposedDays: r.proposed_days,
+            proposedFrom: r.proposed_from,
             status,
             recorded: r.status_at !== null,
             statusSource: r.status_source as StatusSource | null,
@@ -205,7 +231,7 @@ export const setDueRuleFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       projectId: z.uuid(),
-      basis: z.enum(["sheet", "delay"]),
+      basis: z.enum(["sheet", "delay", "calibrated"]),
       delayDays: z.number().int().min(1).max(365).nullable(),
     }),
   )
@@ -214,7 +240,7 @@ export const setDueRuleFn = createServerFn({ method: "POST" })
     const { error } = await supabase.rpc("set_remark_due_rule", {
       p_project_id: data.projectId,
       p_basis: data.basis,
-      ...(data.basis === "delay" && data.delayDays && { p_delay_days: data.delayDays }),
+      ...(data.basis !== "sheet" && data.delayDays && { p_delay_days: data.delayDays }),
     });
     return outcome(error);
   });
@@ -251,6 +277,27 @@ export const setRemarkWorkPackageFn = createServerFn({ method: "POST" })
       p_table: "comment",
       p_row_id: data.commentId,
       p_work_package_id: data.workPackageId,
+    });
+    return outcome(error);
+  });
+
+/** R40: a person confirms a date counted by the rule as communicated: it no longer moves. */
+export const confirmRemarkDueFn = createServerFn({ method: "POST" })
+  .validator(z.object({ commentId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("confirm_remark_due", { p_comment_id: data.commentId });
+    return outcome(error);
+  });
+
+/** R40: a person accepts the date proposed beside a frozen one, as it was shown to them. */
+export const acceptDueProposalFn = createServerFn({ method: "POST" })
+  .validator(z.object({ commentId: z.uuid(), expectedOn: z.iso.date() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("accept_due_proposal", {
+      p_comment_id: data.commentId,
+      p_expected_on: data.expectedOn,
     });
     return outcome(error);
   });

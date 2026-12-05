@@ -11,11 +11,15 @@ export function placedLabel(t: Translate, placed: Placed) {
     value: placed.on,
     needed: placed.neededOn,
     review: placed.reviewDays,
+    reviewLevel: t(`register.calibration.levels.${placed.reviewLevel}`),
     margin: placed.marginDays,
+    marginLevel: t(`register.calibration.levels.${placed.marginLevel}`),
   });
-  return placed.missing.length === 0
-    ? text
-    : `${text} ${t("register.criteria.c3Missing", {
-        durations: placed.missing.map((d) => t(`register.durations.${d}`)).join(", "),
-      })}`;
+  const missing =
+    placed.missing.length === 0
+      ? ""
+      : ` ${t("register.criteria.c3Missing", {
+          durations: placed.missing.map((d) => t(`register.durations.${d}`)).join(", "),
+        })}`;
+  return `${text}${missing}${placed.indicative ? ` ${t("register.criteria.c3Indicative")}` : ""}`;
 }

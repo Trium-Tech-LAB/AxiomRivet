@@ -8,6 +8,7 @@ import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
 import { heldPassage, readFragments } from "./reference/held";
 import { readReferenceSettings } from "./reference/settings.server";
+import { all } from "./tags/tags.server";
 import { featureIndicative, validatedFeatures } from "./validation/features";
 
 const COLUMNS = [
@@ -48,23 +49,55 @@ export async function buildResponseSheet(
   projectId: string,
   locale: Locale,
 ): Promise<Uint8Array> {
-  const result = await supabase
-    .from("comment")
-    .select(
-      "id, ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page, phase, document(piece_kind_label))))",
-    )
-    .eq("project_id", projectId)
-    .order("document_id")
-    .order("ordinal");
-  if (result.error) throw new Error(result.error.message);
+  // Paged: PostgREST returns at most max_rows per request.
+  const comments = await all((from, to) =>
+    supabase
+      .from("comment")
+      .select(
+        "id, ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page, phase, document(piece_kind_label))))",
+      )
+      .eq("project_id", projectId)
+      .order("document_id")
+      .order("ordinal")
+      .order("id")
+      .range(from, to),
+  );
   const validated = await validatedFeatures(supabase);
+  const readFollowUp = () =>
+    all((from, to) =>
+      supabase
+        .rpc("remark_follow_up", { p_project_id: projectId })
+        .order("comment_id")
+        .range(from, to),
+    );
+  // R40, no silent change: the due dates the project's rule counts are communicated by this
+  // export, so the dates of the remarks it writes are frozen first (an inserted row each); a later
+  // recalibration proposes a new date beside them instead of moving them. Only internal accounts
+  // read (and freeze) them.
+  const written = new Set(comments.map((c) => c.id));
+  const counted = await readFollowUp();
+  const toFreeze = counted
+    .filter(
+      (f) =>
+        written.has(f.comment_id) &&
+        f.due_on &&
+        (f.due_source === "delay" || f.due_source === "calibrated"),
+    )
+    .map((f) => f.comment_id);
+  if (toFreeze.length > 0) {
+    const frozen = await supabase.rpc("freeze_exported_due", {
+      p_project_id: projectId,
+      p_comment_ids: toFreeze,
+    });
+    if (frozen.error) throw new Error(frozen.error.message);
+  }
   const [followUp, workPackages, members] = await Promise.all([
-    supabase.rpc("remark_follow_up", { p_project_id: projectId }),
+    toFreeze.length > 0 ? readFollowUp() : Promise.resolve(counted),
     supabase.from("work_package").select("id, code").eq("project_id", projectId),
     supabase.rpc("project_members", { p_project_id: projectId }),
   ]);
-  for (const r of [followUp, workPackages, members]) if (r.error) throw new Error(r.error.message);
-  const followOf = new Map((followUp.data ?? []).map((f) => [f.comment_id, f]));
+  for (const r of [workPackages, members]) if (r.error) throw new Error(r.error.message);
+  const followOf = new Map(followUp.map((f) => [f.comment_id, f]));
   const codeOf = new Map((workPackages.data ?? []).map((w) => [w.id, w.code]));
   const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
 
@@ -79,7 +112,7 @@ export async function buildResponseSheet(
     width,
   }));
 
-  for (const comment of result.data) {
+  for (const comment of comments) {
     const assessment = comment.current_assessment[0];
     const citations = [...(assessment?.citation ?? [])].sort((a, b) => a.ordinal - b.ordinal);
     // One line per citation, numbered in citation order so that the three columns line up.
@@ -125,7 +158,13 @@ export async function buildResponseSheet(
         featureIndicative(validated, "assessment", assessment.prompt_version)
           ? t("validation.featureIndicative")
           : "",
-      ...followColumns(locale, followOf.get(comment.id), codeOf, emailOf),
+      ...followColumns(
+        locale,
+        followOf.get(comment.id),
+        codeOf,
+        emailOf,
+        !validated.has("duration_calibration/1"),
+      ),
     });
   }
 
@@ -146,9 +185,10 @@ function followColumns(
   row: FollowRow | undefined,
   codeOf: Map<string, string>,
   emailOf: Map<string, string | null>,
+  calibrationIndicative: boolean,
 ) {
   if (!row) return {};
-  const source = row.due_source as "manual" | "sheet" | "delay" | null;
+  const source = row.due_source as "manual" | "sheet" | "delay" | "calibrated" | "frozen" | null;
   const recorded = row.status_at !== null;
   const statusSource = row.status_source as
     | "review_code"
@@ -163,10 +203,27 @@ function followColumns(
     assignee: row.assignee_id ? (emailOf.get(row.assignee_id) ?? "") : "",
     dueOn: row.due_on ?? (source === null ? (row.mapped_due_text ?? "") : ""),
     dueSource:
-      source === "delay" && !row.due_from
+      (source === "delay" || source === "calibrated") && !row.due_from
         ? translate(locale, "followUp.delayNoReturn")
         : source
-          ? translate(locale, `followUp.dueSource.${source}`, { from: row.due_from ?? "" })
+          ? translate(locale, `followUp.dueSource.${source}`, {
+              from: row.due_from ?? "",
+              days: row.due_days ?? 0,
+              origin: translate(
+                locale,
+                `followUp.dueOrigin.${(row.due_origin ?? "exported") as "exported" | "confirmed" | "accepted"}`,
+              ),
+            }) +
+            (source === "calibrated" && calibrationIndicative
+              ? ` ${translate(locale, "register.calibration.indicative")}`
+              : "") +
+            (row.proposed_on
+              ? ` ${translate(locale, "followUp.proposal", {
+                  date: row.proposed_on,
+                  days: row.proposed_days ?? 0,
+                  from: row.proposed_from ?? "",
+                })}`
+              : "")
           : row.mapped_due_text
             ? translate(locale, "followUp.sheetTextOnly")
             : "",

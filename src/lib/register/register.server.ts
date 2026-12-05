@@ -17,6 +17,15 @@ import { readEntryChecklist } from "../recurring/checklist.server";
 import type { RefusalCause } from "../refusals/list";
 import { all } from "../tags/tags.server";
 import { cleanText } from "../text";
+import { validatedFeatures } from "../validation/features";
+import {
+  DurationTable,
+  type EntryOverride,
+  forEntry,
+  type Level,
+  type Resolved,
+  type ResolvedValue,
+} from "./calibration";
 import { placedLabel } from "./placed";
 import {
   type Durations,
@@ -64,19 +73,106 @@ const toRow = (
   returnDocumentId: s.return_document_id,
 });
 
-/** The project's entered durations (R39); R40 calibrates them. */
-export async function readDurations(supabase: Client, projectId: string): Promise<Durations> {
-  const { data, error } = await supabase
-    .from("project_duration_current")
-    .select("duration, days")
-    .eq("project_id", projectId);
-  if (error) throw new Error(error.message);
-  return Object.fromEntries((data ?? []).map((d) => [d.duration, d.days]));
+/** The project's durations as R40 resolves them, and each entry's own overrides. */
+export type Calibration = {
+  rows: ResolvedValue[];
+  entryOverrides: Record<string, EntryOverride[]>;
+  /** When the values were computed: they are recomputed at every read. */
+  computedAt: string;
+  /** Whether a person validated the feature (R40 ships not validated). */
+  validated: boolean;
+};
+
+export async function readCalibration(supabase: Client, projectId: string): Promise<Calibration> {
+  const [resolved, overrides, validated] = await Promise.all([
+    all((from, to) =>
+      supabase
+        .rpc("resolved_durations", { p_project_id: projectId })
+        .order("work_package_id", { nullsFirst: true })
+        .order("kind")
+        .order("duration")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("duration_override")
+        .select("entry_id, duration, value, reason, seq")
+        .eq("project_id", projectId)
+        .not("entry_id", "is", null)
+        .order("seq", { ascending: false })
+        .range(from, to),
+    ),
+    validatedFeatures(supabase),
+  ]);
+  const entryOverrides: Record<string, EntryOverride[]> = {};
+  const seen = new Set<string>();
+  for (const o of overrides) {
+    const key = `${o.entry_id}|${o.duration}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const list = entryOverrides[o.entry_id as string] ?? [];
+    entryOverrides[o.entry_id as string] = list;
+    list.push({
+      duration: o.duration as Resolved,
+      value: o.value,
+      reason: o.reason,
+    });
+  }
+  return {
+    rows: resolved.map(
+      (r): ResolvedValue => ({
+        duration: r.duration as Resolved,
+        workPackageId: r.work_package_id,
+        kind: r.kind,
+        value: r.value,
+        level: r.level as Level,
+        n: r.n,
+        total: r.total,
+        openCounted: r.open_counted,
+        excluded: r.excluded,
+        kindN: r.kind_n,
+        kindTotal: r.kind_total,
+        windowK: r.window_k,
+        minimumM: r.minimum_m,
+        calibratedValue: r.calibrated_value,
+        calibratedLevel: r.calibrated_level as ResolvedValue["calibratedLevel"],
+        enteredDays: r.entered_days,
+        enteredSource: r.entered_source as ResolvedValue["enteredSource"],
+        enteredPassage: r.entered_passage,
+        enteredFragmentId: r.entered_fragment_id,
+        overrideReason: r.override_reason,
+        overrideAt: r.override_at,
+        components: r.components as ResolvedValue["components"],
+      }),
+    ),
+    entryOverrides,
+    computedAt: new Date().toISOString(),
+    validated: validated.has("duration_calibration/1"),
+  };
 }
 
-export async function readRegister(supabase: Client, projectId: string): Promise<RegisterRow[]> {
+/** The two values of the latest date to send, for one entry. */
+export function entryDurations(
+  calibration: Calibration,
+  table: DurationTable,
+  row: { entryId: string; workPackageId: string | null; kind: string },
+): Durations {
+  const applied = forEntry(
+    table,
+    row.workPackageId,
+    row.kind,
+    calibration.entryOverrides[row.entryId] ?? [],
+  );
+  return { client_review: applied.client_review, resubmission_margin: applied.resubmission_margin };
+}
+
+export async function readRegister(
+  supabase: Client,
+  projectId: string,
+  calibrationRead?: Promise<Calibration>,
+): Promise<RegisterRow[]> {
   // Paged: PostgREST returns at most max_rows per request.
-  const [states, needed, waiting, durations] = await Promise.all([
+  const [states, needed, waiting, calibration] = await Promise.all([
     all((from, to) =>
       supabase
         .from("register_entry_state")
@@ -100,16 +196,18 @@ export async function readRegister(supabase: Client, projectId: string): Promise
         .order("entry_id")
         .range(from, to),
     ),
-    readDurations(supabase, projectId),
+    calibrationRead ?? readCalibration(supabase, projectId),
   ]);
+  const table = new DurationTable(calibration.rows);
   const neededOf = new Map(needed.map((n) => [n.entry_id as string, n]));
   const waitingOf = new Map(waiting.map((w) => [w.entry_id, w]));
   return states.map((s) => {
     const n = neededOf.get(s.entry_id ?? "");
     const w = waitingOf.get(s.entry_id ?? "");
     const neededOn = n?.needed_on ?? null;
+    const base = toRow(s);
     return {
-      ...toRow(s),
+      ...base,
       neededOn,
       neededNeed: (n?.need ?? null) as Need | null,
       waiting: w
@@ -120,13 +218,21 @@ export async function readRegister(supabase: Client, projectId: string): Promise
             hidden: w.hidden,
           }
         : NO_WAITING,
-      latestSubmit: latestSubmission(neededOn, durations),
+      latestSubmit: latestSubmission(
+        neededOn,
+        entryDurations(calibration, table, base),
+        calibration.validated,
+      ),
     };
   });
 }
 
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
-export async function readEntry(supabase: Client, entryId: string) {
+export async function readEntry(
+  supabase: Client,
+  entryId: string,
+  calibrationRead?: Promise<Calibration>,
+) {
   const state = await supabase
     .from("register_entry_state")
     .select("*")
@@ -202,10 +308,12 @@ export async function readEntry(supabase: Client, entryId: string) {
   );
   // R37b: the checklist before sending, marked at verification for the current drafting round.
   const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
-  const steering = await readSteering(supabase, state.data.project_id, entryId);
+  const base = toRow(state.data);
+  const steering = await readSteering(supabase, state.data.project_id, base, calibrationRead);
   return {
-    row: { ...toRow(state.data), ...steering.row },
+    row: { ...base, ...steering.row },
     prerequisites: steering.prerequisites,
+    durations: steering.durations,
     neededBy: steering.neededBy,
     events: events.data ?? [],
     checklist,
@@ -247,8 +355,14 @@ export type PrerequisiteEnd = {
  * the documents this entry waits on, `waitedBy` what waits on it; only rows whose both ends the
  * reader reads (RLS), the counts covering the others.
  */
-async function readSteering(supabase: Client, projectId: string, entryId: string) {
-  const [needed, waiting, durations, rows] = await Promise.all([
+async function readSteering(
+  supabase: Client,
+  projectId: string,
+  entry: { entryId: string; workPackageId: string | null; kind: string },
+  calibrationRead?: Promise<Calibration>,
+) {
+  const { entryId } = entry;
+  const [needed, waiting, calibration, rows] = await Promise.all([
     supabase
       .from("register_needed_by_current")
       .select("needed_on, need, source, note, decided_at")
@@ -260,7 +374,7 @@ async function readSteering(supabase: Client, projectId: string, entryId: string
         .order("entry_id")
         .range(from, to),
     ),
-    readDurations(supabase, projectId),
+    calibrationRead ?? readCalibration(supabase, projectId),
     all((from, to) =>
       supabase
         .from("register_prerequisite_in_force")
@@ -293,6 +407,12 @@ async function readSteering(supabase: Client, projectId: string, entryId: string
   const itemLabel = new Map((items.data ?? []).map((i) => [i.item_id as string, i.subject ?? ""]));
   const w = waiting.find((x) => x.entry_id === entryId);
   const neededOn = needed.data?.needed_on ?? null;
+  const applied = forEntry(
+    new DurationTable(calibration.rows),
+    entry.workPackageId,
+    entry.kind,
+    calibration.entryOverrides[entryId] ?? [],
+  );
   const end = (
     r: (typeof rows)[number],
     kind: "entry" | "item",
@@ -314,7 +434,13 @@ async function readSteering(supabase: Client, projectId: string, entryId: string
             hidden: w.hidden,
           }
         : NO_WAITING,
-      latestSubmit: latestSubmission(neededOn, durations),
+      latestSubmit: latestSubmission(neededOn, applied, calibration.validated),
+    },
+    durations: {
+      applied,
+      own: calibration.entryOverrides[entryId] ?? [],
+      computedAt: calibration.computedAt,
+      validated: calibration.validated,
     },
     neededBy: needed.data
       ? {

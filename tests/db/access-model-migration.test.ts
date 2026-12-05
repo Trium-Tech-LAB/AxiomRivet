@@ -463,6 +463,19 @@ describe("the catalog (design test 2)", () => {
         "set_project_duration",
         "withdraw_prerequisite",
       ],
+      // R40: calibrated durations computed over every row for internal accounts (observations
+      // filtered by the entries the reader reads), the writes of a manager or an entry's steerer,
+      // and the remark due dates frozen and proposed for the remarks the reader reads.
+      calibration: [
+        "accept_due_proposal",
+        "confirm_remark_due",
+        "duration_observations",
+        "freeze_exported_due",
+        "remark_rule_due",
+        "resolved_durations",
+        "set_calibration_setting",
+        "set_duration_override",
+      ],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",
