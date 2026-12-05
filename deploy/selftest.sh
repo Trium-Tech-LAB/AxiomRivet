@@ -47,6 +47,14 @@ loopback_only() {
 		case "$address" in 127.0.0.1 | "[::1]") ;; *) return 1 ;; esac
 	done
 }
+# The addresses a TCP port listens on: ss on Linux, lsof where there is no ss (macOS).
+listeners() {
+	if command -v ss >/dev/null; then
+		ss -Htln "sport = :$1" | awk '{print $4}'
+	else
+		lsof -nP -iTCP:"$1" -sTCP:LISTEN | awk 'NR > 1 {print $9}'
+	fi | sed 's/:[0-9]*$//' | sort -u | tr '\n' ' '
+}
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@"; }
 
 # 1. The application answers over HTTPS, with a certificate the client can verify.
@@ -55,7 +63,7 @@ check "HTTPS: $site/login answers 200 with a verified certificate" \
 
 # 2. Only loopback listeners for every port of the deployment (unless a domain is configured).
 for port in "$AXR_HTTPS_PORT" "$AXR_APP_PORT" "$AXR_SUPABASE_PORT"; do
-	addresses=$(ss -Htln "sport = :$port" | awk '{print $4}' | sed 's/:[0-9]*$//' | sort -u | tr '\n' ' ')
+	addresses=$(listeners "$port")
 	if [ "$port" = "$AXR_HTTPS_PORT" ] && [ "$AXR_HTTPS_BIND" != 127.0.0.1 ]; then
 		check "port $port listens on $AXR_HTTPS_BIND (domain option)" test -n "$addresses"
 	else
