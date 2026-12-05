@@ -667,6 +667,15 @@ describe("smoke control: possible gaps only (R27)", () => {
       p_object_label: "Fabricated zone",
     });
     expect(generic.error?.code).toBe(CHECK_VIOLATION);
+    // Nor does a requirement already checked by another rule take a smoke control one: its
+    // existing check would keep showing results unmasked.
+    const smokeOnGeneric = await db.rpc("create_check", {
+      p_deliverable_id: await smokeDeliverable(),
+      p_requirement_id: requirementId,
+      p_rule: "smoke_threshold",
+      p_object_label: "Fabricated zone",
+    });
+    expect(smokeOnGeneric.error?.code).toBe(CHECK_VIOLATION);
   });
 
   it("refuses a smoke control rule version that is not a fire safety subject", () => {

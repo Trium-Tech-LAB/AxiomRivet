@@ -511,11 +511,21 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_package uuid;
 begin
-  -- The rows whose work package decides, locked against a concurrent move (expert review).
+  -- The rows whose work package decides, locked against a concurrent move (expert review). The
+  -- requirement is locked exclusively, so that two checks added to it at once are judged one
+  -- after the other.
   select d.work_package_id into v_package from public.deliverable d
   where d.id = new.deliverable_id for share;
-  perform 1 from public.requirement r where r.id = new.requirement_id for share;
+  perform 1 from public.requirement r where r.id = new.requirement_id for no key update;
   if public.is_smoke_rule(new.rule) then
+    -- The first smoke control check makes its requirement a smoke control requirement: a check
+    -- with another rule already on it would keep showing results unmasked (automated review).
+    if exists (select 1 from public.rule_check c
+               where c.requirement_id = new.requirement_id and not public.is_smoke_rule(c.rule))
+    then
+      raise exception 'requirement % already has checks with a rule other than smoke control',
+        new.requirement_id using errcode = 'check_violation';
+    end if;
     return new;
   end if;
   if public.is_smoke_package(v_package)
