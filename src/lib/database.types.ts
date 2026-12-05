@@ -1127,14 +1127,14 @@ isOneToOne: false
                   ]
                 },"note_item_outcome": {
                   Row: {
-                    "author_id": string,"check_id": string | null,"created_at": string,"document_id": string,"id": string,"item_id": string,"kind": Database["public"]['Enums']["note_item_outcome_kind"],"project_id": string,"reason": string | null,"seq": number
+                    "author_id": string,"check_id": string | null,"created_at": string,"document_id": string,"id": string,"input_name": string | null,"item_id": string,"kind": Database["public"]['Enums']["note_item_outcome_kind"],"project_id": string,"reason": string | null,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"check_id"?: string | null,"created_at"?: string,"document_id": string,"id"?: string,"item_id": string,"kind": Database["public"]['Enums']["note_item_outcome_kind"],"project_id": string,"reason"?: string | null,"seq"?: never
+                    "author_id": string,"check_id"?: string | null,"created_at"?: string,"document_id": string,"id"?: string,"input_name"?: string | null,"item_id": string,"kind": Database["public"]['Enums']["note_item_outcome_kind"],"project_id": string,"reason"?: string | null,"seq"?: never
                   }
                   Update: {
-                    "author_id"?: string,"check_id"?: string | null,"created_at"?: string,"document_id"?: string,"id"?: string,"item_id"?: string,"kind"?: Database["public"]['Enums']["note_item_outcome_kind"],"project_id"?: string,"reason"?: string | null,"seq"?: never
+                    "author_id"?: string,"check_id"?: string | null,"created_at"?: string,"document_id"?: string,"id"?: string,"input_name"?: string | null,"item_id"?: string,"kind"?: Database["public"]['Enums']["note_item_outcome_kind"],"project_id"?: string,"reason"?: string | null,"seq"?: never
                   }
                   Relationships: [
                     {
@@ -3434,6 +3434,9 @@ isOneToOne: false
 { Args: { "p_project_id": string }; Returns: {
               "checked": number,"code": string,"document_id": string,"entry_id": string,"file_name": string,"imported_at": string,"index_label": string,"items": number,"not_applicable": number,"pending": number,"producer": string,"rejected": number,"reviewed": number,"title": string
             }[]
+                           },
+"note_superseded":
+{ Args: { "p_document_id": string }; Returns: boolean
                            },
 "order_input_changes":
 { Args: { "p_project_id": string }; Returns: {

@@ -1733,6 +1733,7 @@ export const fr: Messages = {
       not_checked: "Non vérifié par le moteur : revue requise",
       awaiting_run: "Vérification à lancer",
       to_revalidate: "À revalider",
+      not_computed: "La vérification n'a rien calculé : relancer, ou revoir",
       checked: "Vérifié par le moteur",
       reviewed: "Revu par une personne",
       not_applicable: "Sans objet",

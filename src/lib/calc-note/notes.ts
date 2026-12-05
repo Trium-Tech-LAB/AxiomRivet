@@ -27,6 +27,7 @@ export const PENDING_STATES = [
   "not_checked",
   "awaiting_run",
   "to_revalidate",
+  "not_computed",
 ] as const;
 
 /** The calculation notes the caller reads, each with its items and counts. */

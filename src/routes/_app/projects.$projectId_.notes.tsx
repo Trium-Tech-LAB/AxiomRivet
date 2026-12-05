@@ -444,25 +444,44 @@ function ItemActions({
         {reasonForm("not_applicable", t("notes.notApplicable"))}
       </div>
     );
-  if ((item.state === "awaiting_run" || item.state === "to_revalidate") && item.check_id) {
+  if (
+    (item.state === "awaiting_run" ||
+      item.state === "to_revalidate" ||
+      item.state === "not_computed") &&
+    item.check_id
+  ) {
     const checkId = item.check_id;
+    // A check that cannot settle the item gives way to a person's review.
     return (
-      <div>
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            void act(async () => {
-              const outcome = await runCheckFn({ data: { checkId } });
-              if (outcome.ok) return outcome;
-              const known = ["notValidated", "stale", "forbidden"] as const;
-              const error = known.find((k) => k === outcome.error) ?? "invalid";
-              return { ok: false as const, error };
-            })
-          }
-        >
-          {t("checks.run")}
-        </Button>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void act(async () => {
+                const outcome = await runCheckFn({ data: { checkId } });
+                if (outcome.ok) return outcome;
+                const known = ["notValidated", "stale", "forbidden"] as const;
+                const error = known.find((k) => k === outcome.error) ?? "invalid";
+                return { ok: false as const, error };
+              })
+            }
+          >
+            {t("checks.run")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void act(() => recordNoteOutcome({ data: { itemId: id, kind: "not_checked" } }))
+            }
+          >
+            {t("notes.notChecked")}
+          </Button>
+        </div>
+        {reasonForm("not_applicable", t("notes.notApplicable"))}
       </div>
     );
   }

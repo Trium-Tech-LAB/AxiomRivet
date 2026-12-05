@@ -133,6 +133,8 @@ describe("calculation note inventory (R19)", () => {
       );
       const text = new Map(fragments.map((f) => [f.id, f.text]));
       for (const item of rows) expect(text.get(item.fragment_id)).toContain(item.passage);
+      // A proposal has no decider yet.
+      expect(rows.every((i) => i.decided_by === null)).toBe(true);
       // A second run proposes nothing more: every fragment with a number has its items.
       expect(
         (await proposeNoteInventory(checker.db, new SimulatedModel(), documentId)).proposed,
@@ -287,6 +289,35 @@ describe("calculation note inventory (R19)", () => {
         }),
       ),
     ).toBe("AR071");
+    // A zone of the note's pages carries a typed value: refused too.
+    expect(
+      code(
+        await owner.db.rpc("enter_check_input", {
+          p_check_id: velocityCheck,
+          p_name: "value",
+          p_value: "2",
+          p_unit: "m/s",
+          p_source: "drawing_zone",
+          p_document_id: doc.pdf,
+          p_page: 1,
+          p_rect: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 },
+        }),
+      ),
+    ).toBe("AR071");
+    // The input the validated item fills is never entered again, even from the same note.
+    expect(
+      code(
+        await owner.db.rpc("enter_check_input", {
+          p_check_id: velocityCheck,
+          p_name: "value",
+          p_value: "4",
+          p_unit: "m/s",
+          p_source: "passage",
+          p_fragment_id: velocity.fragment_id,
+          p_passage: velocity.passage,
+        }),
+      ),
+    ).toBe("AR071");
   });
 
   it("records an item no rule covers as not checked by the engine, then its human review", async () => {
@@ -315,6 +346,47 @@ describe("calculation note inventory (R19)", () => {
     const note = await counts(owner.db, doc.pdf);
     expect(note).toMatchObject({ checked: 1, reviewed: 1, rejected: 1 });
     expect(note?.pending).toBe((note?.items ?? 0) - 3);
+  });
+
+  it("keeps an item whose check computed nothing pending, until a person takes it over", async () => {
+    const pressure = (await items(owner.db, doc.pdf)).find((i) => i.passage === "180 Pa");
+    if (!pressure) throw new Error("no item");
+    ok(
+      await checker.db.rpc("decide_note_item", {
+        p_revises_id: pressure.row_id,
+        p_status: "validated",
+      }),
+    );
+    // A pressure against a velocity requirement: the engine computes nothing.
+    const checkId = ok(
+      await owner.db.rpc("create_note_check", {
+        p_item_id: pressure.item_id,
+        p_requirement_id: requirementId,
+        p_rule: "threshold",
+        p_object_label: "CTA 01",
+        p_input_name: "value",
+      }),
+    );
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const state = async () =>
+      (await items(owner.db, doc.pdf)).find((i) => i.item_id === pressure.item_id);
+    expect(await state()).toMatchObject({ state: "not_computed", result_state: "not_verifiable" });
+    const before = await counts(owner.db, doc.pdf);
+    expect(before?.checked).toBe(1);
+    ok(
+      await checker.db.rpc("record_note_item_outcome", {
+        p_item_id: pressure.item_id,
+        p_kind: "not_checked",
+      }),
+    );
+    ok(
+      await checker.db.rpc("record_note_item_outcome", {
+        p_item_id: pressure.item_id,
+        p_kind: "reviewed",
+        p_reason: "Available pressure read against the fan curve.",
+      }),
+    );
+    expect((await state())?.state).toBe("reviewed");
   });
 
   it("keeps a note with a pending item in internal checking", async () => {
@@ -382,7 +454,7 @@ describe("calculation note inventory (R19)", () => {
       result_state: "violated",
       decided_by: null,
     });
-    expect(seen.every((i) => i.decided_by === null)).toBe(true);
+    expect(seen.every((i) => i.decided_by === null && i.reason === null)).toBe(true);
     expect(code(await do1.db.rpc("note_items", { p_document_id: doc.pdf }))).toBe("42501");
     expect(ok(await do1.db.from("derogation").select("id"))).toEqual([]);
     expect(ok(await do1.db.from("note_item").select("id"))).toEqual([]);
@@ -413,6 +485,30 @@ describe("calculation note inventory (R19)", () => {
     expect(revalidation).toEqual([
       { cause: "note_revised", reason: expect.stringContaining("index B") },
     ]);
+    // Running it again on the superseded note settles nothing.
+    await runCheck(owner.db, serviceClient(), owner.userId, velocityCheck);
+    expect((await items(owner.db, doc.pdf)).find((i) => i.check_id === velocityCheck)?.state).toBe(
+      "to_revalidate",
+    );
+    // And the superseded note takes no new check.
+    const temperature = (await items(owner.db, doc.pdf)).find((i) => i.passage === "19 °C");
+    if (!temperature) throw new Error("no item");
+    ok(
+      await checker.db.rpc("decide_note_item", {
+        p_revises_id: temperature.row_id,
+        p_status: "validated",
+      }),
+    );
+    expect(
+      code(
+        await owner.db.rpc("create_note_check", {
+          p_item_id: temperature.item_id,
+          p_requirement_id: requirementId,
+          p_rule: "threshold",
+          p_object_label: "Bureau",
+        }),
+      ),
+    ).toBe("AR005");
     expect(code(await event(checker.db, entry.internal, "verified"))).toBe("AR070");
   });
 });

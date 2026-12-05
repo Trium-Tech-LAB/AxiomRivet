@@ -1709,6 +1709,7 @@ export const en = {
       not_checked: "Not checked by the engine: review required",
       awaiting_run: "Check to run",
       to_revalidate: "To revalidate",
+      not_computed: "The check computed nothing: run again, or review",
       checked: "Checked by the engine",
       reviewed: "Reviewed by a person",
       not_applicable: "Not applicable",
