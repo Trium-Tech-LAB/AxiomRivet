@@ -78,3 +78,4 @@ call count.
 
 | Date | Step | Calls | Note |
 |---|---|---|---|
+| 2026-12-05 | Model bench (evals/MODELS.md) | 520 | OpenRouter, zero data retention, fabricated inputs only; 0.44 USD |
