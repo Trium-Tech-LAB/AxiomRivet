@@ -15,6 +15,7 @@ import type { SheetPreview } from "@/lib/comments/xlsx";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, returnIndex, sendRework } from "@/lib/office/office";
+import { markChecklistItemFn } from "@/lib/recurring/recurring";
 import { CAUSES } from "@/lib/refusals/list";
 import { refuseRemark } from "@/lib/refusals/refusals";
 import { nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
@@ -788,6 +789,14 @@ export function EntryDetail({
       />
       <Refusal error={error} />
 
+      {(row.step === "verification" || row.step === "approval") && entry.checklist.length > 0 && (
+        <EntryChecklist
+          entryId={row.entryId}
+          items={entry.checklist}
+          canMark={row.step === "verification" && has(roles, "checker")}
+        />
+      )}
+
       {returnStep && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -1297,6 +1306,66 @@ function ExchangeView({
           ))}
         </ul>
       )}
+      <Refusal error={error} />
+    </section>
+  );
+}
+
+/** R37b: the checklist before sending, marked by the checker at verification; the approver sees
+ * how many items are not marked. Never blocks a step. */
+function EntryChecklist({
+  entryId,
+  items,
+  canMark,
+}: {
+  entryId: string;
+  items: Entry["checklist"];
+  canMark: boolean;
+}) {
+  const t = useT();
+  const mark = useServerFn(markChecklistItemFn);
+  const { run, error, pending } = useAction();
+  const hydrated = useHydrated();
+  const unmarked = items.filter((i) => i.mark === null || i.mark === "cleared").length;
+  return (
+    <section
+      aria-label={t("entryChecklist.heading")}
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+      data-testid="entry-checklist"
+    >
+      <h3 className="font-medium">{t("entryChecklist.heading")}</h3>
+      <p className="text-xs text-muted-foreground">{t("entryChecklist.explain")}</p>
+      {unmarked > 0 && (
+        <p className="text-xs" data-testid="checklist-unmarked">
+          {t("entryChecklist.unmarked", { count: unmarked })}
+        </p>
+      )}
+      <ul className="flex flex-col gap-1">
+        {items.map((item) => (
+          <li key={item.itemId} className="flex flex-wrap items-center gap-2">
+            <span className="flex-1">{item.text}</span>
+            <span className="text-xs text-muted-foreground">
+              {t(`entryChecklist.marks.${item.mark ?? "cleared"}`)}
+            </span>
+            {canMark &&
+              (["handled", "not_applicable", "cleared"] as const)
+                .filter((m) => m !== (item.mark ?? "cleared"))
+                .map((m) => (
+                  <Button
+                    key={m}
+                    size="sm"
+                    variant="outline"
+                    disabled={pending || !hydrated}
+                    onClick={() =>
+                      void run(() => mark({ data: { entryId, itemId: item.itemId, mark: m } }))
+                    }
+                  >
+                    {t(`entryChecklist.marks.${m}`)}
+                  </Button>
+                ))}
+          </li>
+        ))}
+      </ul>
       <Refusal error={error} />
     </section>
   );

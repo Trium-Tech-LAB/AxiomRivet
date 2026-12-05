@@ -424,6 +424,18 @@ describe("the catalog (design test 2)", () => {
       followUp: ["assign_remark", "record_remark_status", "set_remark_due", "set_remark_due_rule"],
       // R37a: the same accounts, on a remark of a return of an entry that is not a drawing.
       novelty: ["decide_remark_novelty"],
+      // R37b: remarks put in a theme one by one through R37's follower rule; a theme renamed or
+      // turned into a checklist item by one who follows one of its remarks; the project manager by
+      // the owner or an administrator; marks by a checker at verification.
+      recurring: [
+        "assign_remark_theme",
+        "create_checklist_item",
+        "mark_checklist_item",
+        "rename_remark_theme",
+        "set_checklist_item_active",
+        "set_project_manager",
+        "unassign_remark_theme",
+      ],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

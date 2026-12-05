@@ -137,6 +137,7 @@ export const en = {
     failed: "The action failed. Nothing may have changed: check the list.",
   },
   nav: {
+    recurring: "Recurring remarks",
     main: "Project",
     projects: "Projects",
     parties: "Parties and access",
@@ -559,6 +560,8 @@ export const en = {
       explain:
         "A remark accepted at the sort for rework, sent to the design office, and linked by a person to a remark of the next return. Each remark is counted once.",
       perParty: "Per design office",
+      perTheme: "Per theme",
+      noTheme: "No confirmed theme",
       noParty: "No design office recorded",
       none: "No remark raised again.",
       columns: {
@@ -574,6 +577,89 @@ export const en = {
       refused: "This remark is no longer proposed; reload the page.",
       invalid: "The decision could not be recorded.",
     },
+  },
+  recurring: {
+    title: "Recurring remarks",
+    intro:
+      "Remarks of the project managers that come back from one deliverable or project to the next, across the projects you read. The tool proposes groups by the similarity of their words; a person confirms, names or splits each one, and only confirmed themes are counted. The occurrences of one remark on the indices of one deliverable count once.",
+    notInternal: "This screen is for the accounts of the contractor's organisation.",
+    truncated: "Only the {count} latest remarks are compared.",
+    vectors: {
+      off: "Grouped by words only (hybrid search is off).",
+      used: "Grouped by words and by the vectors of the local model.",
+      unavailable: "The local model is unavailable: grouped by words only.",
+    },
+    themes: {
+      heading: "Confirmed themes",
+      none: "No confirmed theme yet.",
+      counts: "{remarks} remarks, {deliverables} deliverables, {projects} projects",
+      perTrade: "Per trade",
+      perManager: "Per project manager",
+      noTrade: "No work package",
+      noManager: "Project manager not set",
+      rename: "Rename",
+      name: "Name of the theme",
+      save: "Save",
+      toChecklist: "Turn into a checklist item",
+    },
+    proposals: {
+      heading: "Proposed groups",
+      none: "No group proposed.",
+      explain:
+        "A proposal is not counted. Untick a remark to leave it out; confirm to create the theme with the ticked remarks.",
+      spans: "{deliverables} deliverables, {projects} projects",
+      occurrences: "{count} occurrences on the indices of one deliverable",
+      name: "Name of the theme",
+      confirm: "Confirm the theme",
+      remark: "Include this remark",
+    },
+    additions: {
+      heading: "Remarks that resemble a confirmed theme",
+      none: "No remark resembles a confirmed theme.",
+      add: "Add to {theme}",
+    },
+    checklist: {
+      heading: "Checklist before sending",
+      explain:
+        "The checker marks each item at verification, before the index is approved and deposited. An item's text is shown to every internal account of the organisation, whatever projects they read: write it without a remark's own words if they belong to one project.",
+      none: "No checklist item.",
+      text: "Text of the item",
+      trade: "Trade",
+      entryKind: "Kind of deliverable",
+      all: "All",
+      create: "Add to the checklist",
+      retired: "Retired",
+      retire: "Retire",
+      restore: "Restore",
+      fromTheme: "From the theme {theme}",
+    },
+    managers: {
+      heading: "Project managers",
+      explain:
+        "The project manager of each project, as the project's owner or administrator names it, so that themes can be counted per project manager.",
+      label: "Project manager of {project}",
+      notSet: "Not set",
+      save: "Save",
+    },
+    errors: {
+      forbidden: "Your account may not do this here.",
+      refused: "Refused: check the name or text.",
+      invalid: "This could not be recorded.",
+      wrongStep: "The entry is not at this step any more.",
+    },
+  },
+  entryChecklist: {
+    heading: "Checklist before sending",
+    explain:
+      "Points the project managers raised again and again, to handle before the index is approved and deposited. Marked by the checker for this index; a new draft starts with no mark.",
+    unmarked: "{count} checklist items not marked for this index.",
+    marks: {
+      handled: "Handled",
+      not_applicable: "Not applicable",
+      cleared: "Not marked",
+    },
+    markedBy: "{mark} by {who}",
+    note: "Note (optional)",
   },
   followUp: {
     open: "Remark follow-up",

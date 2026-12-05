@@ -140,6 +140,7 @@ export const fr: Messages = {
     failed: "L'action a échoué. Rien n'a peut-être changé : vérifiez la liste.",
   },
   nav: {
+    recurring: "Remarques récurrentes",
     main: "Projet",
     project: "Imports",
     withDesignOffice: "Chez le BE",
@@ -565,6 +566,8 @@ export const fr: Messages = {
       explain:
         "Une remarque acceptée au tri pour reprise, envoyée au bureau d'études, et reliée par une personne à une remarque du retour suivant. Chaque remarque est comptée une fois.",
       perParty: "Par bureau d'études",
+      perTheme: "Par thème",
+      noTheme: "Sans thème confirmé",
       noParty: "Aucun bureau d'études enregistré",
       none: "Aucune remarque relevée à nouveau.",
       columns: {
@@ -580,6 +583,89 @@ export const fr: Messages = {
       refused: "Cette remarque n'est plus proposée ; rechargez la page.",
       invalid: "La décision n'a pas pu être enregistrée.",
     },
+  },
+  recurring: {
+    title: "Remarques récurrentes",
+    intro:
+      "Les remarques des maîtres d'œuvre qui reviennent d'un livrable ou d'un projet à l'autre, dans les projets que vous lisez. L'outil propose des groupes selon la proximité de leurs mots ; une personne confirme, nomme ou scinde chacun, et seuls les thèmes confirmés sont comptés. Les occurrences d'une même remarque sur les indices d'un livrable comptent une fois.",
+    notInternal: "Cet écran est réservé aux comptes de l'organisation de l'entreprise.",
+    truncated: "Seules les {count} remarques les plus récentes sont comparées.",
+    vectors: {
+      off: "Groupées par les mots seulement (recherche hybride désactivée).",
+      used: "Groupées par les mots et par les vecteurs du modèle local.",
+      unavailable: "Le modèle local est indisponible : groupées par les mots seulement.",
+    },
+    themes: {
+      heading: "Thèmes confirmés",
+      none: "Aucun thème confirmé pour l'instant.",
+      counts: "{remarks} remarques, {deliverables} livrables, {projects} projets",
+      perTrade: "Par corps d'état",
+      perManager: "Par maître d'œuvre",
+      noTrade: "Sans lot",
+      noManager: "Maître d'œuvre non renseigné",
+      rename: "Renommer",
+      name: "Nom du thème",
+      save: "Enregistrer",
+      toChecklist: "En faire un point de la liste de contrôle",
+    },
+    proposals: {
+      heading: "Groupes proposés",
+      none: "Aucun groupe proposé.",
+      explain:
+        "Une proposition n'est pas comptée. Décochez une remarque pour l'écarter ; confirmez pour créer le thème avec les remarques cochées.",
+      spans: "{deliverables} livrables, {projects} projets",
+      occurrences: "{count} occurrences sur les indices d'un livrable",
+      name: "Nom du thème",
+      confirm: "Confirmer le thème",
+      remark: "Inclure cette remarque",
+    },
+    additions: {
+      heading: "Remarques proches d'un thème confirmé",
+      none: "Aucune remarque proche d'un thème confirmé.",
+      add: "Ajouter à {theme}",
+    },
+    checklist: {
+      heading: "Liste de contrôle avant envoi",
+      explain:
+        "Le vérificateur coche chaque point à la vérification, avant que l'indice soit approuvé et déposé. Le texte d'un point est visible de tous les comptes internes de l'organisation, quels que soient les projets qu'ils lisent : écrivez-le sans les mots propres d'une remarque s'ils appartiennent à un projet.",
+      none: "Aucun point dans la liste de contrôle.",
+      text: "Texte du point",
+      trade: "Corps d'état",
+      entryKind: "Type de livrable",
+      all: "Tous",
+      create: "Ajouter à la liste de contrôle",
+      retired: "Retiré",
+      retire: "Retirer",
+      restore: "Rétablir",
+      fromTheme: "Issu du thème {theme}",
+    },
+    managers: {
+      heading: "Maîtres d'œuvre",
+      explain:
+        "Le maître d'œuvre de chaque projet, tel que le propriétaire ou l'administrateur du projet le nomme, pour compter les thèmes par maître d'œuvre.",
+      label: "Maître d'œuvre de {project}",
+      notSet: "Non renseigné",
+      save: "Enregistrer",
+    },
+    errors: {
+      forbidden: "Votre compte ne peut pas faire cela ici.",
+      refused: "Refusé : vérifiez le nom ou le texte.",
+      invalid: "Cela n'a pas pu être enregistré.",
+      wrongStep: "L'entrée n'est plus à cette étape.",
+    },
+  },
+  entryChecklist: {
+    heading: "Liste de contrôle avant envoi",
+    explain:
+      "Les points que les maîtres d'œuvre relèvent encore et encore, à traiter avant que l'indice soit approuvé et déposé. Cochés par le vérificateur pour cet indice ; une nouvelle rédaction repart sans coche.",
+    unmarked: "{count} points de la liste de contrôle non cochés pour cet indice.",
+    marks: {
+      handled: "Traité",
+      not_applicable: "Sans objet",
+      cleared: "Non coché",
+    },
+    markedBy: "{mark} par {who}",
+    note: "Note (facultative)",
   },
   followUp: {
     open: "Suivi des remarques",

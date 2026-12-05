@@ -198,12 +198,26 @@ describe("remarks raised again after rework (R37a)", () => {
     ]);
     expect(raised.perParty).toEqual([{ partyId: t.X, name: "BE Exemple", count: 1 }]);
     expect(raised.counts.reRaised).toBe(1);
+    expect(raised.perTheme).toEqual([{ themeId: null, name: null, count: 1 }]);
+    // Per theme once a person put the remark in a confirmed theme (R37b).
+    const theme = await must(
+      t.owner.db.rpc("assign_remark_theme", {
+        p_theme_id: null as unknown as string,
+        p_name: "Débit d'air neuf",
+        p_comment_ids: [a.a1],
+      }),
+    );
+    expect((await reRaised(t.owner.db, t.projectId)).perTheme).toEqual([
+      { themeId: theme, name: "Débit d'air neuf", count: 1 },
+    ]);
     // A later decision on the same pair does not count it twice; a rejection takes it out.
     expect(code(await link(a.a1, b.b4, "rejected"))).toBeUndefined();
     expect(code(await link(a.a1, b.b4, "confirmed"))).toBeUndefined();
     expect((await reRaised(t.owner.db, t.projectId)).counts.reRaised).toBe(1);
     // A checker reads the same as the owner.
-    expect((await reRaised(t.checker.db, t.projectId)).remarks).toEqual(raised.remarks);
+    expect((await reRaised(t.checker.db, t.projectId)).remarks).toEqual(
+      (await reRaised(t.owner.db, t.projectId)).remarks,
+    );
     // Once linked to its earlier occurrence, b4 cannot be confirmed as new.
     expect(
       code(

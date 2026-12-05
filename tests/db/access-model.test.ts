@@ -102,6 +102,9 @@ function do1Expected(): Record<string, string[]> {
     "equipment_placement",
     "feedback",
     "feedback_triage",
+    "checklist_item",
+    "checklist_item_state",
+    "checklist_tick",
     // R12: rows of the entries its party produces; this fixture has none (design-office.test.ts).
     "index_file",
     "index_remark",
@@ -132,6 +135,7 @@ function do1Expected(): Record<string, string[]> {
     "piece_revision",
     "precedence_order",
     "precedence_rank",
+    "project_manager_label",
     // R18: precedence between reference texts and the contract, read by full internal accounts only.
     "precedence_decision",
     "precedence_group",
@@ -157,6 +161,12 @@ function do1Expected(): Record<string, string[]> {
     "remark_novelty",
     "remark_sort",
     "remark_status",
+    // R37b: themes, their remarks and the project manager's label, read by internal accounts;
+    // the checklist, published to internal accounts only; its marks, with the entry.
+    "remark_theme",
+    "remark_theme_assignment",
+    "remark_theme_current",
+    "remark_theme_name",
     "reply",
     "reply_link",
     "reply_sheet_template",
