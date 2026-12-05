@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { words } from "../../scripts/word-runs.ts";
 import { MARBLE_PASSAGE, STANDARD_MD } from "../fixtures/reference";
 
 // R17: the confidentiality guard, run in a temporary repository of its own. It refuses a tracked
@@ -114,5 +115,16 @@ describe("check-publishable on reference texts", () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/standards\/FAB-STD-0001\.md: local-only path/);
     git("rm", "-q", "--cached", "standards/FAB-STD-0001.md");
+  });
+});
+
+describe("words of a run", () => {
+  it("joins a word cut at a line end and folds ligatures, accents and case", () => {
+    expect(words("fabri-\n  cated \ufb01ve \u00c9t\u00e9 FULL\uff21")).toEqual([
+      "fabricated",
+      "five",
+      "ete",
+      "fulla",
+    ]);
   });
 });

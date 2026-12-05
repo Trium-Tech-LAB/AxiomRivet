@@ -195,6 +195,10 @@ function main(): number {
   }
   if (!deny)
     console.error("check-publishable: no deny-list (corpus/.denylist), real-term check skipped");
+  if (!fingerprints)
+    console.error(
+      "check-publishable: no fingerprints (standards/.fingerprints), reference text check skipped",
+    );
   for (const problem of problems) console.error(`check-publishable: ${problem}`);
   if (problems.length > 0) {
     console.error(

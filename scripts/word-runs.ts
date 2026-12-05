@@ -6,11 +6,14 @@ import { createHash } from "node:crypto";
 
 export const RUN_WORDS = 12;
 
-/** Normalised as for the deny-list: accents stripped, lower case. Words are letters and digits. */
+/** Normalised as for the deny-list (compatibility forms folded, accents stripped, lower case). */
 export function words(text: string): string[] {
   return (
     text
-      .normalize("NFD")
+      // A word cut by a hyphen at the end of a line is one word.
+      .replace(/(\p{L})-[ \t]*\r?\n[ \t]*(\p{L})/gu, "$1$2")
+      // NFKD: ligatures and full-width forms count as their letters.
+      .normalize("NFKD")
       .replace(/\p{M}+/gu, "")
       .toLowerCase()
       .match(/[\p{L}\p{N}]+/gu) ?? []
