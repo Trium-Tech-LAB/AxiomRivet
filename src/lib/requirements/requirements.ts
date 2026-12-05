@@ -6,13 +6,17 @@ import { REQUIREMENT_PHASES } from "../contract/kinds";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { heldPassage, readFragments } from "../reference/held";
+import { KINDS as REGISTER_KINDS, type Kind as RegisterKind } from "../register/calibration";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
 import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "./values";
 
 export type RequirementRow = {
   requirementId: string;
+  /** The register kinds of document it concerns, as last recorded (R43), or null if never. */
+  concerns: RegisterKind[] | null;
   /** Null for a requirement typed from a clause of a standard held as references only (R17). */
   fragmentId: string | null;
   /** The clause it cites instead of a passage, with its text's reference. */
@@ -130,6 +134,17 @@ export const listRequirements = createServerFn({ method: "GET" })
       ]),
     );
     const fragmentOf = new Map(owners.data.map((r) => [r.id, r.fragment_id]));
+    const concernRows = await all((from, to) =>
+      supabase
+        .from("requirement_concern")
+        .select("requirement_id, kinds")
+        .eq("project_id", data.projectId)
+        .order("seq", { ascending: false })
+        .range(from, to),
+    );
+    const concernsOf = new Map<string, RegisterKind[]>();
+    for (const c of concernRows)
+      if (!concernsOf.has(c.requirement_id)) concernsOf.set(c.requirement_id, c.kinds);
     const tradesOf = new Map(
       owners.data.map((r) => {
         const own = r.work_package_id ? tradeOf.get(r.work_package_id) : undefined;
@@ -144,6 +159,7 @@ export const listRequirements = createServerFn({ method: "GET" })
     );
     const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
       requirementId: v.requirement_id as string,
+      concerns: concernsOf.get(v.requirement_id as string) ?? null,
       fragmentId:
         (v.fragment_id as string | null) ?? fragmentOf.get(v.requirement_id as string) ?? null,
       clause: v.clause_id ? (clauseOf.get(v.clause_id) ?? null) : null,
@@ -193,6 +209,25 @@ export const listRequirements = createServerFn({ method: "GET" })
         rejected: count("rejected"),
       },
     };
+  });
+
+/** The register kinds of document a requirement concerns (R43's preset question): a new row. */
+export const setRequirementConcern = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      requirementId: z.uuid(),
+      kinds: z.array(z.enum(REGISTER_KINDS)).max(REGISTER_KINDS.length),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_requirement_concern", {
+      p_requirement_id: data.requirementId,
+      p_kinds: [...new Set(data.kinds)],
+    });
+    if (error?.code === "42501") return { ok: false as const };
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
   });
 
 export const runRequirementProposal = createServerFn({ method: "POST" })

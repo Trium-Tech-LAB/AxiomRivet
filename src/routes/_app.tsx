@@ -11,6 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Ban,
   BookCheck,
+  BotMessageSquare,
   Calculator,
   ChevronDown,
   ClipboardCheck,
@@ -147,6 +148,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/search", "search.open", Search)}
+        {link("/projects/$projectId/assistant", "assistant.open", BotMessageSquare)}
         {link("/projects/$projectId/parties", "parties.open", Users)}
       </Group>
     );
@@ -182,6 +184,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
       </Group>
       <Group label="nav.groups.tools">
         {link("/projects/$projectId/search", "search.open", Search)}
+        {link("/projects/$projectId/assistant", "assistant.open", BotMessageSquare)}
         {link("/projects/$projectId/steering", "steering.open", Compass)}
         {link("/projects/$projectId/dashboard", "dashboard.open", Gauge)}
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}

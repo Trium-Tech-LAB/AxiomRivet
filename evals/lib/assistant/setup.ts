@@ -48,6 +48,8 @@ export const KIND_OF: Record<RegisterKind, StoredKind> = {
 
 export type BenchProject = {
   owner: Awaited<ReturnType<typeof newUser>>;
+  /** The owner of project B, a stranger to the bench project. */
+  other: Awaited<ReturnType<typeof newUser>>;
   projectId: string;
   projectB: string;
   /** Stored document id to bench piece key, both projects. */
@@ -375,5 +377,15 @@ export async function setupBenchProject(
   for (const f of await fragmentsOf(other.db, importedB.documentId))
     fragments.push({ id: f.id, piece: bPiece.key, text: f.text });
 
-  return { owner, projectId, projectB, pieceOf, fragments, entries, requirements, checkpoints };
+  return {
+    owner,
+    other,
+    projectId,
+    projectB,
+    pieceOf,
+    fragments,
+    entries,
+    requirements,
+    checkpoints,
+  };
 }

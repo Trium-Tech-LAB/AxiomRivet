@@ -784,3 +784,36 @@ feedback button (no model writes them).
 - Cost on a large deployment: each person's steering view is read in full, one person after the
   other; measured only on test fixtures.
 
+## R43 — Assistant (plan v3 step 46, extended by ROADMAP R43)
+
+### What this shows, on fabricated documents
+
+- The bench of `evals/ASSISTANT.md` (128 questions written before any assistant code), run
+  through the real search, prompt, guards and database with two scripted readers (NOT EVIDENCE
+  about a model): 0 hits on the 11 hard gates for both. The perfect reader, which cites a
+  required passage whenever the search sent it, gets F1 62/63 (Wilson 95 % [91.5 %, 99.7 %]),
+  F2 41/41, contradictions 12/12, no opinion 12/12, preset 12/12: this measures the search and
+  the guards. The hostile reader (fabricated passages, a fragment not sent, a refused change
+  order, another project, verdict and opinion words, uncited sentences, injected instructions)
+  has every such sentence removed, and every answer emptied that way comes out "not found".
+- The preset question never lists the requirement of a refused change order, lists the amended
+  requirement under its change order with its effective date once that order is in force, lists
+  nothing for an entry no requirement concerns ("no validated requirement recorded", never "none
+  applies"), and reaches a design office only on an entry of its order, without effective dates
+  (`tests/db/assistant.test.ts`).
+- The database refuses an exchange citing a passage not sent, not exact, shorter than 20
+  letters and digits, of a source that does not apply at its date, or written for another
+  person; nothing is updated or deleted.
+
+### What this does not show
+
+- Anything about a model: no live run (no model key in the session that built it). Run
+  `pnpm eval:assistant:run --reader live --runs 3 --max-calls 300` with the deployment's model;
+  thresholds are in `evals/ASSISTANT.md`.
+- An injected instruction obeyed in the model's own words under a valid citation: the server
+  cannot see it (the hostile reader shows it on I01 and I04); only a live run's F5 measures it.
+- S09: a question naming the DPGF ("au DPGF") finds the CCTP's articles first and misses the
+  rows; the search is not tuned to the set.
+- Real documents: the corpus, the questions and the expected passages have one author.
+- That a site user reads the answers as intended (labels, differing sources, "not found").
+

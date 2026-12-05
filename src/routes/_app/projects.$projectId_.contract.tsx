@@ -15,6 +15,7 @@ import {
   getContract,
   linkWorkPackageFn,
   type PieceKind,
+  recordPieceReferenceFn,
   recordPrecedenceFn,
   setDocumentLanguageFn,
   setEffectiveDateFn,
@@ -120,6 +121,7 @@ function ContractPage() {
               <tr>
                 <th className="py-2 pr-4 font-medium">{t("contract.file")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.kind")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.reference")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.language")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.effectiveOn")}</th>
                 <th className="py-2 pr-4 font-medium">{t("contract.inForce")}</th>
@@ -350,6 +352,9 @@ function PieceRow({
         <PieceKindLabel kind={piece.kind} label={piece.kindLabel} />
       </td>
       <td className="py-2 pr-4">
+        <PieceReference piece={piece} canEdit={contract.canEdit} onOutcome={onOutcome} />
+      </td>
+      <td className="py-2 pr-4">
         {piece.kind === "drawing" ? (
           "–"
         ) : contract.canEdit ? (
@@ -469,5 +474,66 @@ function PieceRow({
         )}
       </td>
     </tr>
+  );
+}
+
+/**
+ * The number and index printed on a contract piece (R43: shown beside the assistant's citations).
+ * A change order's number is recorded at its import.
+ */
+function PieceReference({
+  piece,
+  canEdit,
+  onOutcome,
+}: {
+  piece: Contract["pieces"][number];
+  canEdit: boolean;
+  onOutcome: (o: Outcome) => void;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const record = useServerFn(recordPieceReferenceFn);
+  const [number, setNumber] = useState(piece.reference?.number ?? "");
+  const [index, setIndex] = useState(piece.reference?.index ?? "");
+  const shown = piece.reference
+    ? [piece.reference.number, piece.reference.index].filter(Boolean).join(" · ")
+    : "–";
+  if (piece.changeOrder || !canEdit) return <>{piece.changeOrder ? piece.kindLabel : shown}</>;
+  const changed =
+    number.trim() !== (piece.reference?.number ?? "") ||
+    index.trim() !== (piece.reference?.index ?? "");
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!number.trim()) return;
+        const done = await record({
+          data: { documentId: piece.id, number, index: index.trim() || null },
+        });
+        onOutcome(done);
+        if (done.ok) await router.invalidate();
+      }}
+    >
+      <Input
+        aria-label={t("contract.referenceNumber", { file: piece.fileName })}
+        className="h-8 w-28"
+        maxLength={100}
+        value={number}
+        onChange={(event) => setNumber(event.target.value)}
+      />
+      <Input
+        aria-label={t("contract.referenceIndex", { file: piece.fileName })}
+        className="h-8 w-14"
+        maxLength={50}
+        value={index}
+        onChange={(event) => setIndex(event.target.value)}
+      />
+      {changed && number.trim() && (
+        <Button type="submit" size="sm" variant="outline">
+          {t("contract.save")}
+        </Button>
+      )}
+    </form>
   );
 }

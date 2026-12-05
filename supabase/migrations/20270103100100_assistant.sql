@@ -44,7 +44,8 @@ create policy second_factor on public.piece_reference as restrictive for all to 
   using ((select public.require_aal2())) with check ((select public.require_aal2()));
 -- Read with its piece.
 create policy piece_reference_select on public.piece_reference for select to authenticated
-  using (public.can_read_document(document_id));
+  using (project_id in (select public.full_projects())
+    or document_id in (select public.readable_documents()));
 revoke all on public.piece_reference from anon, authenticated;
 revoke all on sequence public.piece_reference_seq_seq from anon, authenticated;
 grant select on public.piece_reference to authenticated;
@@ -513,10 +514,12 @@ create policy second_factor on public.assistant_exchange as restrictive for all 
 -- A free question is asked by an internal account of the project, for itself.
 create policy assistant_exchange_insert on public.assistant_exchange for insert to authenticated
   with check (asked_by = (select auth.uid()) and kind = 'question'
-    and public.access_level(project_id) in ('full', 'limited'));
+    and (project_id in (select public.full_projects())
+      or project_id in (select public.limited_projects())));
 -- Read by the asker while still a member, and by the project's auditors (R5b).
 create policy assistant_exchange_select on public.assistant_exchange for select to authenticated
-  using ((asked_by = (select auth.uid()) and public.access_level(project_id) is not null)
+  using ((asked_by = (select auth.uid()) and (project_id in (select public.member_projects())
+      or project_id in (select public.external_projects())))
     or public.has_role(project_id,
       array['administrator', 'compliance_officer']::public.project_role[]));
 revoke all on public.assistant_exchange from anon, authenticated;
@@ -650,7 +653,9 @@ begin
   insert into public.assistant_exchange (project_id, asked_by, kind, register_entry_id, as_of,
     recorded_at, status, model_called, prompt_version, searched, preset)
   values (e.project_id, auth.uid(), 'preset', p_entry_id, v_as_of, v_at,
-    case when jsonb_array_length(v_lines) > 0 then 'answered' else 'not_found' end,
+    -- A list held back from the caller is not "nothing applies": it says how many it withholds.
+    case when jsonb_array_length(v_lines) > 0 or v_withheld > 0 then 'answered'
+      else 'not_found' end,
     false, 'preset-1', v_searched, v_preset)
   returning id into v_id;
   return v_id;

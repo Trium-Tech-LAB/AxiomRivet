@@ -14,12 +14,14 @@ import { useT } from "@/i18n";
 import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { getProject } from "@/lib/projects";
+import { KINDS as REGISTER_KINDS, type Kind as RegisterKind } from "@/lib/register/calibration";
 import {
   decideClassRequirement,
   decideRequirement,
   listRequirements,
   type RequirementRow,
   runRequirementProposal,
+  setRequirementConcern,
 } from "@/lib/requirements/requirements";
 import {
   COMPARATORS,
@@ -489,6 +491,9 @@ function RequirementsPage() {
               passage={draft.passage}
             />
           )}
+          {selected && selected.status === "validated" && (
+            <ConcernForm key={`concern-${selected.versionId}`} selected={selected} />
+          )}
           {selected && (
             <FeedbackButton
               key={selected.versionId}
@@ -618,6 +623,68 @@ function ClassForm({
           {t("requirements.classValidate")}
         </Button>
       </div>
+    </form>
+  );
+}
+
+/**
+ * The kinds of register document a validated requirement concerns (R43): the assistant's preset
+ * question lists it on an entry of that kind in its work package. Recorded as a new row.
+ */
+function ConcernForm({ selected }: { selected: RequirementRow }) {
+  const t = useT();
+  const router = useRouter();
+  const [kinds, setKinds] = useState<RegisterKind[]>(selected.concerns ?? []);
+  const [refused, setRefused] = useState(false);
+  const changed =
+    selected.concerns === null ||
+    kinds.length !== selected.concerns.length ||
+    kinds.some((k) => !selected.concerns?.includes(k));
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+      aria-label={t("requirements.concerns.title")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setRefused(false);
+        const done = await setRequirementConcern({
+          data: { requirementId: selected.requirementId, kinds },
+        });
+        if (!done.ok) setRefused(true);
+        else await router.invalidate();
+      }}
+    >
+      <p className="font-medium">{t("requirements.concerns.title")}</p>
+      <p className="text-xs text-muted-foreground">{t("requirements.concerns.hint")}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {REGISTER_KINDS.map((k) => (
+          <label key={k} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={kinds.includes(k)}
+              onChange={(event) =>
+                setKinds(event.target.checked ? [...kinds, k] : kinds.filter((x) => x !== k))
+              }
+            />
+            {t(`register.kinds.${k}`)}
+          </label>
+        ))}
+      </div>
+      {selected.concerns === null && (
+        <p className="text-xs text-muted-foreground">{t("requirements.concerns.none")}</p>
+      )}
+      {refused && (
+        <p role="alert" className="text-destructive">
+          {t("requirements.concerns.forbidden")}
+        </p>
+      )}
+      {changed && (
+        <div>
+          <Button type="submit" size="sm" variant="outline">
+            {t("requirements.concerns.save")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

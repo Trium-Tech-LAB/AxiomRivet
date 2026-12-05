@@ -67,6 +67,8 @@ function do1Expected(): Record<string, string[]> {
   const none = [
     "account_action",
     "assessment",
+    // R43: an external account asks no free question; its preset answers are its own (none here).
+    "assistant_exchange",
     "audit_event",
     "baseline_entry",
     "bug_report",
@@ -224,6 +226,10 @@ function do1Expected(): Record<string, string[]> {
     // R27: smoke zones, read by our accounts only (smoke-control.test.ts).
     "smoke_zone",
     "submission",
+    // R43: the number of a contract piece and the kinds a requirement concerns; this fixture
+    // records none (assistant.test.ts).
+    "piece_reference",
+    "requirement_concern",
     // R21: equipment tags, read by our accounts only (tags.test.ts).
     "tag_occurrence",
     "tag_pattern",
