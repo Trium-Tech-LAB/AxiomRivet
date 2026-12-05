@@ -383,6 +383,66 @@ describe("HVAC rules through the database, the engine and Lean", () => {
     expect((await run(id)).displayed_state).toBe("satisfied");
   });
 
+  it("flags the latest result when an item is added or rejected after it, not when one is only proposed", async () => {
+    const { requirementId } = await requirement(R("volume_flow", "le", "50", "m3/h"));
+    const id = await check("sum_balance", requirementId);
+    await enterAll(id, {
+      total: ["1000", "m3/h"],
+      "part.1": ["400", "m3/h"],
+      "part.2": ["560", "m3/h"],
+    });
+    expect((await run(id)).displayed_state).toBe("satisfied");
+    const stateNow = async () => {
+      const rows = ok(await db.rpc("checks_as_of", { p_project_id: projectId }));
+      const row = rows.find((r) => r.check_id === id);
+      return [row?.state, row?.revalidation_reason];
+    };
+    const propose = async (name: string, value: string) =>
+      ok(
+        await db.rpc("enter_check_input", {
+          p_check_id: id,
+          p_name: name,
+          p_value: value,
+          p_unit: "m3/h",
+          p_source: "manual",
+        }),
+      );
+
+    // An item the last run did not read, once validated, changes the next run.
+    const added = await propose("part.3", "300");
+    expect(await stateNow()).toEqual(["satisfied", null]);
+    ok(await db.rpc("decide_check_input", { p_revises_id: added, p_status: "validated" }));
+    expect(await stateNow()).toEqual(["to_revalidate", "part.3 added: 300 m3/h"]);
+    expect((await run(id)).displayed_state).toBe("violated");
+    expect(await stateNow()).toEqual(["violated", null]);
+
+    // A new value for that item, rejected, leaves it out of the next run.
+    const replaced = await propose("part.3", "40");
+    ok(await db.rpc("decide_check_input", { p_revises_id: replaced, p_status: "rejected" }));
+    expect(await stateNow()).toEqual([
+      "to_revalidate",
+      "part.3 rejected, left out of the next run",
+    ]);
+    expect((await run(id)).displayed_state).toBe("satisfied");
+
+    // An optional input the last run did not read counts as added too.
+    const fanCase = CASES.find((c) => c.rule === "fan_pressure_vs_network");
+    if (!fanCase) throw new Error("no fan case");
+    const { density, ...withoutDensity } = fanCase.satisfied;
+    const { requirementId: fan } = await requirement(fanCase.quantity);
+    const fanCheck = await check("fan_pressure_vs_network", fan);
+    await enterAll(fanCheck, withoutDensity);
+    await run(fanCheck);
+    await enterValidated(db, fanCheck, "density", ...(density ?? ["1,2", "kg/m3"]));
+    const fanRow = ok(await db.rpc("checks_as_of", { p_project_id: projectId })).find(
+      (r) => r.check_id === fanCheck,
+    );
+    expect([fanRow?.state, fanRow?.revalidation_reason]).toEqual([
+      "to_revalidate",
+      "density added: 1,2 kg/m3",
+    ]);
+  });
+
   it("refuses an input the rule does not read, an item out of range, and a label in place of a value", async () => {
     const { requirementId } = await requirement(R("ratio", "ge", "10", "%"));
     const id = await check("supply_extract_overpressure", requirementId);

@@ -618,3 +618,36 @@ grant execute on function public.enter_check_label, public.decide_class_requirem
   to authenticated;
 create policy second_factor on public.requirement_class as restrictive for all to authenticated
   using ((select public.require_aal2())) with check ((select public.require_aal2()));
+
+-- 8. Change impact for list items, optional inputs and labels. A decided input changes what the
+--    next run reads: a validated row replaces a value or adds an item (a list item or an
+--    optional input the last snapshot did not have), and a rejected row leaves an item of the last
+--    snapshot out. Either way the latest result no longer reflects the inputs and is flagged. A
+--    proposed row changes nothing until a person decides on it (the run refuses it meanwhile).
+create or replace function public.flag_input_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'proposed' then
+    return new;
+  end if;
+  insert into public.check_revalidation (project_id, check_id, result_id, cause, cause_id, reason)
+  select r.project_id, r.check_id, r.id, 'input_value', new.id,
+    case
+      when new.status = 'rejected' then format('%s rejected, left out of the next run', new.name)
+      when not r.named then
+        format('%s added: %s', new.name, coalesce(new.label, concat_ws(' ', new.value, new.unit)))
+      when new.label is not null then format('label of %s replaced: %s', new.name, new.label)
+      else format('value of %s replaced: %s %s', new.name, new.value, new.unit)
+    end
+  from (
+    select x.*, exists (
+        select 1 from jsonb_array_elements(x.snapshot -> 'inputs') i where i ->> 'name' = new.name
+      ) as named
+    from public.check_result x where x.check_id = new.check_id
+    order by x.seq desc limit 1
+  ) r
+  where r.snapshot is not null and not (new.id = any (r.input_ids))
+    and (new.status = 'validated' or r.named);
+  return new;
+end;
+$$;

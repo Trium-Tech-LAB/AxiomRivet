@@ -28,7 +28,9 @@ smoke control rule shows only possible gaps.
   detected, the person declares the trade.
 - **Lists.** Items `prefix.N` or `prefix.N.field`, N from 1 to 100. A proposed item blocks the run
   until it is decided; a rejected item is left out of the run (a gap it leaves is refused by the
-  engine, a last item simply drops). The screen shows rejected items with their status.
+  engine, a last item simply drops). The screen shows rejected items with their status. An item
+  validated or rejected after a run (a list item, an optional input, a label) marks that result
+  "to revalidate" with the item named; a proposal alone does not.
 - **Classes.** A required class is one requirement version holding the required label and the
   scale of each component, written by the person who validates it; only that decision writes it.
   The stated class is a list of labels, items 1 to n with no gap, else not verifiable.
