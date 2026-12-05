@@ -698,7 +698,13 @@ a separate virtual machine (last rows).
 AppArmor: on a virtual machine (QEMU, Ubuntu 26.04 cloud image, x86-64, AppArmor enabled with
 `apparmor_restrict_unprivileged_userns=1`, Docker 29.1.3), bubblewrap inside the application
 container is refused under Docker's default profile and works under `axiomrivet-app`
-(`deploy/security/README.md`). AVM_RESULT
+(`deploy/security/README.md`). Then the whole install with the demonstration project on that
+machine, the image built at an earlier commit of this branch (before the drawing OCR fix) and
+loaded into it: `install.sh --demo` exits 0 after 1545 s under software emulation (no hardware
+acceleration), the status reports 9 of 9 parts healthy (Lean proves the probe in bubblewrap under
+the profile), and every selftest check passes except the engine and Lean tests, whose Lean tests
+exceed vitest's 30 s limit under emulation (about 1.3 s each natively). Run again with a 15-minute
+limit, sandbox, engine and Lean tests pass 42 of 42 under the profile, the slowest in 101 s.
 
 Not demonstrated for R33: macOS (`--evaluation`), the upgrade of a server installed with the
 earlier layout below (rehearsed on test servers only), the shared VPS itself, a cold install timed
