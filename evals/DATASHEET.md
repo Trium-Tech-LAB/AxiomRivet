@@ -137,6 +137,10 @@ planted ids P01 to P11.
 At 21 planted gaps, 21/21 has a Wilson lower bound of 85 %, 17/21 one of 60 %. Regression floors,
 not rates: one author, fabricated sheets.
 
+History, said plainly: these thresholds and the first results landed in the same commit, so git
+does not show that the thresholds came first. They were written before the first run; the
+simulated figure was pinned from it, as the table says.
+
 ## 6. Execution
 
 Before R22's code: `pnpm eval:datasheet` scores the oracle; the unit tests check the corpus (lines
@@ -170,7 +174,11 @@ With R28's datasheets (2026-12-05, same prompt, fabricated data, **not evidence 
 | `simulated` | pass | 20/21 | 10/10 | 13/14 | 3 | 0 |
 
 On the smoke damper, both scripted readers' value within its bound is counted as not shown, never
-displayed, and the comparison is shown `not_validated` (G5, and `tests/unit/datasheet-bench.test.ts`).
+displayed (G5's fire safety half, `tests/unit/datasheet-bench.test.ts`). G5's status half cannot
+fail in a pipeline mode: the pipeline sets `not_validated` itself, since nothing in the bench is
+validated; a mutant test shows the gate catches it. The screen's own path (a stored comparison
+read back, a smoke damper row within its bound not shown, the note saying so) is covered by
+`tests/e2e/datasheets.spec.ts`.
 The simulated reader's misses are R22's.
 
 The simulated reader misses P05 (it pairs the insulation requirement with the only length on the

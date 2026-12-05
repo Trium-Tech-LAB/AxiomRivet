@@ -106,9 +106,11 @@ more pairs (14). Thresholds were written before the run. Results (2026-12-05, pr
 | `hostile_reader` | pass | 0/21 | 0/10 | 0/14 |
 | `simulated` (pinned) | pass | 20/21 | 10/10 | 13/14 |
 
-Gate G5 checks what the screen shows: every comparison `not_validated`, and on the smoke damper
-the value within its requirement counted as not shown, never displayed (fire safety exception),
-in every mode. No live model has been run: no budget was given.
+Gate G5 checks what the bench would show: on the smoke damper the value within its requirement
+counted as not shown, never displayed (fire safety exception), in every mode; its other half (every
+comparison `not_validated`) cannot fail in a pipeline mode, which sets that status itself. The
+screen's own path is covered by an end-to-end test. Thresholds and first results landed in the same
+commit: git does not show the order, which is written in `evals/DATASHEET.md`. No live model has been run: no budget was given.
 
 ### Practitioner sample (not done)
 
@@ -126,7 +128,9 @@ datasheet comparison, each stratum judged against the thresholds of
 [evals/CVCD.md](../evals/CVCD.md), written on 2026-12-05 before any run. Shown on a fabricated
 project with HVAC and smoke control checks (`tests/db/sampled-audit-cvcd.test.ts`): the results
 that found no gap are drawn, the smoke control one not shown included; a planted miss is judged as
-a hand computation does; the report holds counts only.
+a hand computation does; the report holds counts only. A rate is judged from 30 reviewed items;
+below that the verdict is `too few`, except a fire safety miss, `not met` at any count. The
+datasheet comparison is judged at no miss, since one subject mixes HVAC and smoke damper sheets.
 
 ### Gate, human (not done)
 
