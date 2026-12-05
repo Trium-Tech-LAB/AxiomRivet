@@ -1283,6 +1283,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"invitation": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string,"email": string,"expires_at": string,"id": string,"locale": string,"party_id": string,"project_id": string,"role": Database["public"]['Enums']["project_role"] | null,"token_hash": string | null,"withdrawn_at": string | null,"work_package_ids": (string)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by": string,"email": string,"expires_at"?: string,"id"?: string,"locale": string,"party_id": string,"project_id": string,"role"?: Database["public"]['Enums']["project_role"] | null,"token_hash"?: string | null,"withdrawn_at"?: string | null,"work_package_ids"?: (string)[] | null
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"locale"?: string,"party_id"?: string,"project_id"?: string,"role"?: Database["public"]['Enums']["project_role"] | null,"token_hash"?: string | null,"withdrawn_at"?: string | null,"work_package_ids"?: (string)[] | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invitation_party_id_project_id_fkey"
+      columns: ["party_id","project_id"]
+isOneToOne: false
+      referencedRelation: "party"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "invitation_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"licence_declaration": {
                   Row: {
                     "content_digest": string | null,"covers_external_party": boolean,"covers_model_provider": boolean,"covers_shared_storage": boolean,"created_at": string,"created_by": string,"declared_by_name": string,"holder": string,"id": string,"licence_reference": string,"scope": string,"seq": number
@@ -3581,7 +3607,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "access_level":
+            "accept_invitation":
+{ Args: { "p_token": string }; Returns: string
+                           },
+"access_level":
 { Args: { "p_project_id": string }; Returns: string
                            },
 "account_has_role":
@@ -3689,6 +3718,9 @@ isOneToOne: false
                            },
 "create_entry_link":
 { Args: { "p_from_entry_id": string,"p_kind": Database["public"]['Enums']["entry_link_kind"],"p_origin"?: Database["public"]['Enums']["entry_link_origin"],"p_to_entry_id": string }; Returns: string
+                           },
+"create_invitation":
+{ Args: { "p_confirmed_ids"?: (string)[],"p_email": string,"p_locale"?: string,"p_party_id": string,"p_role"?: Database["public"]['Enums']["project_role"],"p_work_package_ids"?: (string)[] }; Returns: string
                            },
 "create_note_check":
 { Args: { "p_input_name"?: string,"p_item_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
@@ -4007,6 +4039,11 @@ isOneToOne: false
                            },
 "prepare_check_run":
 { Args: { "p_check_id": string }; Returns: Json
+                           },
+"project_invitations":
+{ Args: { "p_project_id": string }; Returns: {
+              "email": string,"expires_at": string,"id": string,"party_id": string,"role": Database["public"]['Enums']["project_role"],"work_package_ids": (string)[]
+            }[]
                            },
 "project_members":
 { Args: { "p_project_id": string }; Returns: {
@@ -4348,6 +4385,9 @@ isOneToOne: false
                            },
 "withdraw_entry_link":
 { Args: { "p_link_id": string,"p_reason": string }; Returns: string
+                           },
+"withdraw_invitation":
+{ Args: { "p_invitation_id": string }; Returns: undefined
                            },
 "withdraw_refusal":
 { Args: { "p_reason": string,"p_refusal_id": string }; Returns: string
