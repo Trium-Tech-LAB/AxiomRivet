@@ -759,3 +759,28 @@ feedback button (no model writes them).
   a baseline now known to differ, which is for good unless the change order is withdrawn or its
   date corrected: no acknowledgement ends it yet (to decide by the maintainer).
 
+## R42 — Daily digest (plan v3 step 51, item 3)
+
+### What this shows, on fabricated documents
+
+- The digest's numbers for a person equal those of that person's own steering view, read
+  through their own session, for a full and for a limited account; a design office's account
+  gets nothing (`tests/db/digest.test.ts`).
+- The e-mails of the fixture hold none of the project's name, its entry codes, its remark texts
+  or its file names, no verdict word, and only links under the configured public URL (database
+  test), in English and French (unit test).
+- A person who turned the digest off, and an account without a verified second factor, get
+  nothing; a second run the same day sends nothing more; a dry run records no day.
+- The command's client refuses a write and a call to a function off its list before the request
+  leaves, and a token signed with another secret is refused by the database.
+- With SMTP unset, or without the signing secret, the command says it is off and exits 0.
+
+### What this does not show
+
+- Delivery through a real SMTP server: only the local mail catcher was used (the R31 gate).
+- That the server's pinned PostgREST accepts the minted token as the local stack does:
+  `sudo axr digest --dry-run` on the server shows it (accounts read, none failed).
+- Whether a daily e-mail of counts is useful or ignored: no site user has received one.
+- Cost on a large deployment: each person's steering view is read in full, one person after the
+  other; measured only on test fixtures.
+

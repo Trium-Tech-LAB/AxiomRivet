@@ -40,13 +40,22 @@ export const sendFailure = (error: unknown) =>
   (error as { code?: string } | null)?.code ?? "unknown";
 
 /** Plain text only: no HTML to escape, and never any document content (PLAN-v3 step 51). */
-async function send(to: string, subject: string, text: string) {
+export async function send(to: string, subject: string, text: string) {
   await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).sendMail({
     from: process.env.AXR_MAIL_FROM,
     to,
     subject,
     text,
   });
+}
+
+/**
+ * Whether the SMTP server answers and accepts the credentials, before a run that claims a day
+ * per person (review S1 of R42): an outage at the hour of the digest then sends and claims
+ * nothing, and the next run sends that day's digest.
+ */
+export async function verifyMail() {
+  await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).verify();
 }
 
 const expiry = (locale: Locale, at: string) =>

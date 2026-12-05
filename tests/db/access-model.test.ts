@@ -139,6 +139,8 @@ function do1Expected(): Record<string, string[]> {
     "steering_setting",
     // R31: read through no policy at all (no grant), only by its functions.
     "invitation",
+    // R42: the days a digest was sent, claimed by the digest command alone (no grant).
+    "digest_sent",
     // R17: reference texts and the deployment's licence; this fixture holds none.
     "licence_declaration",
     // R22a: rejected suggestions, read as R12a's links (link-suggestions.test.ts).

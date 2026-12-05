@@ -31,6 +31,7 @@ import {
   ListTodo,
   LogOut,
   type LucideIcon,
+  Mail,
   MessageCircleQuestionMark,
   MessageSquare,
   Network,
@@ -306,6 +307,10 @@ function AppLayout() {
           <Link to="/settings/appearance" className={item}>
             <Palette aria-hidden />
             {t("nav.appearance")}
+          </Link>
+          <Link to="/settings/notifications" className={item}>
+            <Mail aria-hidden />
+            {t("nav.notifications")}
           </Link>
           <button type="button" className={item} onClick={() => void doSignOut()}>
             <LogOut aria-hidden />

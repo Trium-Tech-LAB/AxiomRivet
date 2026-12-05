@@ -197,7 +197,7 @@ elif docker info --format '{{range .SecurityOptions}}{{.}} {{end}}' | grep -q 'n
 fi
 
 if [ "$mode" = server ]; then
-	say "operator command and backup timer"
+	say "operator command, backup and digest timers"
 	cmp -s "$APP/deploy/axr" /usr/local/sbin/axr || install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
 	if [ -d /run/systemd/system ]; then
 		# An install of R1 ran the application and Qdrant as systemd services: they now run in
@@ -208,12 +208,20 @@ if [ "$mode" = server ]; then
 				echo "$unit (earlier layout) stopped and disabled; remove it once sudo axr selftest passes"
 			fi
 		done
-		for unit in axiomrivet-backup.service axiomrivet-backup.timer; do
+		for unit in axiomrivet-backup.service axiomrivet-backup.timer \
+			axiomrivet-digest.service axiomrivet-digest.timer; do
 			cmp -s "$APP/deploy/systemd/$unit" "/etc/systemd/system/$unit" ||
 				install -m 644 "$APP/deploy/systemd/$unit" /etc/systemd/system/
 		done
 		systemctl daemon-reload
 		systemctl enable --quiet --now axiomrivet-backup.timer
+		# The digest sends nothing while e-mail is off (AXR_SMTP_URL unset). AXR_DIGEST=off in
+		# axiomrivet.conf turns it off for everyone, and an upgrade leaves it off.
+		if [ "$(sed -n 's/^AXR_DIGEST=//p' "$ETC/axiomrivet.conf" | tail -n 1)" = off ]; then
+			systemctl disable --quiet --now axiomrivet-digest.timer 2>/dev/null || true
+		else
+			systemctl enable --quiet --now axiomrivet-digest.timer
+		fi
 	fi
 	# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker
 	# (compose.yml, the Caddyfiles, deploy/db, deploy/security) and to the database superuser (the

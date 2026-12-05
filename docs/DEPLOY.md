@@ -116,7 +116,10 @@ Other traffic, none of it carrying content:
   (snapshot.debian.org), Lean (GitHub releases), pnpm and npm packages (registry.npmjs.org),
   Rust crates (crates.io) and the embedding model (Hugging Face). Each download names only what it
   fetches. Nothing is installed on the host itself but the AppArmor profile, the `axr` command and
-  the backup timer.
+  the backup and digest timers.
+- E-mails, when you turn them on (see [Invitation and password-reset e-mails](#invitation-and-password-reset-e-mails)
+  and [The daily digest](#the-daily-digest)): links and counts, no document content and no
+  project name, through your own SMTP server.
 - The off-server anchor machine reads the audit chain: sequence numbers, ids, action names,
   digests and hashes, no document content (see [Audit anchors](#audit-anchors-off-the-server)).
 - With the domain option and Let's Encrypt, the certificate authority learns the domain name.
@@ -349,6 +352,48 @@ reachable from the server, on its port. Then `sudo axr up`.
 - Known limits: the per-minute reset limit is held in the application's memory (one application
   process, as deployed here); the link of a reset opens a first-level session in that browser
   until the code is given, as signing in with the password alone does.
+
+### The daily digest
+
+**Operator choice; on as soon as e-mail is on.** Each morning at about 06:30, Paris time,
+`axiomrivet-digest.timer` runs `axr digest`. Each person whose account is confirmed and has a
+verified second factor, and who has not turned it off on their own *Daily e-mail* page, receives
+one e-mail if a project they take part in needs attention that day: an alert of the steering view
+(R41), or a remark due soon. A day with nothing to report sends nothing, and a second run the same
+day sends nothing more (each person's day is recorded in `digest_sent` before the send; a failed
+send is not retried that day). The command first checks that the SMTP server answers: if it does
+not, nothing is claimed or sent and the command fails, so the next run sends that day's digest.
+
+- **What it holds.** Plain text in the language the person last chose on their screens (English
+  for a person who has not opened the tool since this version was installed): the date,
+  then for each project "Project n of m" with a link to its steering view, the number of each
+  alert and each non-zero count, each with a link to the list it counts. No project name, no code,
+  no document, remark, passage, party or person. A person who opens a link signs in as usual;
+  the e-mail holds no token and no link that changes anything.
+- **How it reads.** Each person's numbers are read as that person, through the same row-level
+  security as their own session, never with the service key: the command signs, for each request,
+  a token of one minute for that person with the database's signing secret (`JWT_SECRET` of
+  `/etc/axiomrivet/stack.env`) and its client can only read (GET, and calls to a fixed list of
+  read functions); anything else is refused before it leaves. A design office's account reads no
+  steering view, so it receives no digest. The secret is passed by name to a one-shot container
+  of the application image (`compose run --rm`), never to the running application and never into
+  `app.env`; `sudo axr selftest` checks both.
+- **Logs.** `axr digest` prints one line of counts (accounts, sent, nothing to send, turned off,
+  not eligible, already sent, failures by error code): never an address, an account id or a
+  project. `journalctl -u axiomrivet-digest` shows it.
+- **Check without sending.** `sudo axr digest --dry-run` reads as each person and counts under
+  `sent` what a real run would send now (a person already sent today counts under `already
+  sent`), sends nothing and records no day. Run it once after installing or upgrading: it shows
+  that the database accepts the command's tokens (no failure counted).
+- **Turn it off for everyone.** Set `AXR_DIGEST=off` in `/etc/axiomrivet/axiomrivet.conf`: the
+  command then prints `digest: off`, and `install.sh` (an upgrade included) disables the timer
+  instead of enabling it. With e-mail off (no `AXR_SMTP_URL`), the command also prints
+  `digest: off` and sends nothing.
+- Known limits: the counts are those of the morning's run, not of the moment the e-mail is read;
+  a person who belongs to many projects gets one long e-mail rather than one per project; a send
+  that fails after the SMTP check is not retried that day; an overdue remark is counted from its
+  due date, which may come from the calibrated reply time (R40, not validated), as on the
+  steering screen.
 
 ### Second factor
 
