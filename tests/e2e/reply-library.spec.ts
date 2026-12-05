@@ -62,6 +62,7 @@ const assess = (
       p_proposed_reply: reply,
       p_origin: status === "validated" ? "human" : "llm",
       p_model: status === "validated" ? undefined : "simulated",
+      p_prompt_version: status === "validated" ? undefined : "e2e",
       p_status: status,
       p_citations: [{ fragment_id: fragmentId, passage }],
     }),
