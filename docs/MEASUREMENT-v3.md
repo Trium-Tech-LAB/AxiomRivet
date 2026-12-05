@@ -47,3 +47,55 @@ opinion.
 
 No real note has been inventoried: the model's recall and precision on real notes, and the time a
 reviewer spends per note, are not measured.
+
+## R21 — Equipment tags on drawings (plan v3 step 73)
+
+### What this proves
+
+That, on a fabricated drawing, every occurrence of an equipment tag written as the project's
+pattern says (prefixes, separators, digits, suffix letters, set by an administrator or change
+manager) is listed with its page and position: from the PDF text layer when the page has one,
+from the local OCR (Tesseract, run on the machine) when it has none, or listed as unreadable
+with its reason. The tags found are reconciled with the equipment listed in the contract
+pieces of the baseline in force (DPGF and works schedule fragments) and in the validated items
+of the current calculation notes (R19): equipment found on no drawing, a tag on a drawing that
+nothing lists, and a tag on a drawing of another work package than the one that lists it. The
+counts reconcile: pages read by text layer, by OCR and unreadable add up to the pages of the
+drawings read; occurrences found add up to those matched, misplaced and extra; equipment listed
+adds up to that found and that missing. Every result is a candidate labelled "not validated,
+indicative result".
+
+### What this does not prove
+
+That a drawing shows every piece of equipment, or that a tag is in the right place: no geometry,
+no symbol, nothing of DWG, Revit or IFC is read, and a tag written otherwise than the pattern
+says is not found. Known limits, also shown on the screen: "/" separates two tags; a range
+("CTA-01 to 03") counts only its first tag; a tag split over two lines or glued to another
+("CTA-01VEX-02") is not read; the OCR of a scanned page reads horizontal text only; a prefix
+ending in a digit can be ambiguous. Vector text drawn as strokes has no text layer: the reader
+offers an "OCR on every page" mode for it, whose recall is not measured. An occurrence is
+recorded by an internal producer or checker; its found text is checked against the pattern by
+the database, not against the PDF, and the reading row names who recorded it.
+
+### How it is shown
+
+| What | How |
+|---|---|
+| On the fabricated three-page drawing (`plan-reperes-cvc.pdf`), planted tags are each listed with their page: missing (CTA-07, VEX-05), extra (VEX-09, page 1), misplaced (DSF-01, page 1, listed for another work package); a tag split over two text runs, a rotated tag, a tag written with a space and a scanned tag are found; longer codes and an annotation are not | `tests/unit/tags.test.ts`, `tests/db/tags.test.ts`; `tests/e2e/tags.spec.ts` (English and French) |
+| The scanned page goes through the local OCR only (no network call, spied); a blank page is listed as unreadable (`no_text`); an OCR failure and the OCR page cap are listed as unreadable with their reason; a page pdf.js cannot read (`text_failed`) is accepted by the database, but no fabricated PDF makes pdf.js fail on one page, so the reader's path for it is not tested | `tests/unit/tags.test.ts`, `tests/db/tags.test.ts` |
+| The counts reconcile: pages 4 = 2 text layer + 1 OCR + 1 unreadable over the two drawings; occurrences 7 = 5 matched + 1 misplaced + 1 extra; equipment 8 = 6 found + 2 missing | same |
+| The pattern is validated (bounded prefixes, separators, digit and suffix counts; no regex typed by a person) and matched in linear time on hostile input | `tests/unit/tags.test.ts`, `tests/db/tags.test.ts` |
+| A recorded occurrence that does not match the current pattern, a page listed twice or out of order, a stale pattern (`AR003`) or a document that is not a drawing (`AR080`) is refused by the database | `tests/db/tags.test.ts` |
+| An internal account limited to a work package reads the readings of its drawings only; an external design office reads nothing of R21; readings and occurrences are insert-only | `tests/db/tags.test.ts`, `tests/db/access-model.test.ts`, `tests/db/access-model-migration.test.ts` |
+
+### Pending
+
+The measurement on real drawings has **not** been done, and R27, R54, R61 and R68 must not rely
+on R21 until it is. On the real sample no equipment tag was readable in the text layer (feasibility
+warning, [ROADMAP.md](ROADMAP.md) R21), so the measurement must cover both modes. It needs: real
+drawings imported through R15 on the organisation's own deployment, the project's tag pattern,
+and, as the reference, a person's count of the tags on each drawing. From these, counts only:
+pages read by text layer, by OCR and unreadable; occurrences found per mode; recall and precision
+against the person's count, per mode (text layer, OCR on scanned pages, OCR on every page); and
+the reading time per drawing. If recall is too low, those steps fall back to the schedules and
+notes only, and say so.
