@@ -1,0 +1,320 @@
+// The datasheet comparison of R22 (step 63 of docs/PLAN-v3.md): which requirements a datasheet
+// may be compared with, one bounded model call, and the checks the server applies to what comes
+// back. Pure: the database access lives in compare.server.ts; the bench calls this directly.
+import { locatePassage, MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
+import { type DatasheetModel, LlmError, type TokenUsage } from "../llm";
+import {
+  foldUnit,
+  GROUP_SEPARATORS,
+  THRESHOLD_PATTERN,
+  thresholdWritten,
+  UNIT_KINDS,
+} from "../requirements/values";
+import { buildDatasheetPrompt } from "./prompt";
+import type {
+  ComparisonOutcome,
+  DatasheetFlag,
+  DatasheetRowKind,
+  DocumentLanguage,
+  RequirementQuantity,
+} from "./values";
+
+/** Requirements sent in one call. */
+export const MAX_REQUIREMENTS = 60;
+
+/** One decision on a requirement, in `seq` order. */
+export type RegisterVersion = {
+  id: string;
+  status: "proposed" | "validated" | "rejected";
+  text: string;
+  passage: string | null;
+  /** The document of the fragment the version cites; null when it cites a clause of a standard. */
+  documentId: string | null;
+  quantity: RequirementQuantity | null;
+};
+export type RegisterRequirement = {
+  id: string;
+  workPackageId: string | null;
+  versions: RegisterVersion[];
+};
+export type Candidate = {
+  requirementId: string;
+  versionId: string;
+  text: string;
+  passage: string;
+  quantity: RequirementQuantity | null;
+};
+
+const wordsOf = (text: string) =>
+  (
+    text
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).filter((w) => w.length >= 4);
+
+/**
+ * The requirements a datasheet may be compared with: the version in force (the latest decision
+ * that is not `proposed`, if it validates, as `requirement_decision` reads it) cites a contract
+ * document of the baseline in force, and the requirement is of the datasheet's work package or of
+ * none. A datasheet with no work package is compared with the common requirements only.
+ */
+export function selectRequirements(
+  register: RegisterRequirement[],
+  scope: { inBaseline: ReadonlySet<string>; workPackageId: string | null; datasheetText: string },
+): Candidate[] {
+  const candidates = register.flatMap((r) => {
+    const decided = r.versions.filter((v) => v.status !== "proposed").at(-1);
+    if (decided?.status !== "validated" || !decided.passage || !decided.documentId) return [];
+    if (!scope.inBaseline.has(decided.documentId)) return [];
+    if (r.workPackageId !== null && r.workPackageId !== scope.workPackageId) return [];
+    const { id: versionId, text, passage, quantity } = decided;
+    return [{ requirementId: r.id, versionId, text, passage, quantity }];
+  });
+  if (candidates.length <= MAX_REQUIREMENTS) return candidates;
+  // shortcut: past the cap, only the requirements sharing the most words with the datasheet are
+  // compared; upgrade to several calls if real work packages exceed it.
+  const sheet = new Set(wordsOf(scope.datasheetText));
+  return candidates
+    .map((c, i) => ({ c, i, score: wordsOf(c.passage).filter((w) => sheet.has(w)).length }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, MAX_REQUIREMENTS)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.c);
+}
+
+export type ComparisonRow = {
+  kind: DatasheetRowKind;
+  characteristic: {
+    fragmentId: string;
+    passage: string;
+    value: string | null;
+    unit: string | null;
+  } | null;
+  requirement: { requirementId: string; versionId: string; passage: string } | null;
+  flag: DatasheetFlag | null;
+};
+
+export type Comparison = {
+  outcome: ComparisonOutcome;
+  rows: ComparisonRow[];
+  /** Rows of the model the server dropped: a citation that fails, a row twice. */
+  removed: number;
+  sent: { fragments: string[]; requirements: string[] };
+  usage?: TokenUsage;
+};
+
+/** A value that one reading of the document's language could take for another number. */
+export function ambiguousValue(language: DocumentLanguage, value: string): boolean {
+  // English groups thousands with a comma ("2,300"); French writes decimals with one, and a
+  // point before three digits ("2.300") is a grouping a French reader could take either way.
+  return language === "english" ? value.includes(",") : /\.\d{3}(?!\d)/.test(value);
+}
+
+/** The value and unit when both are read without doubt from the passage, else null. */
+function readValue(language: DocumentLanguage, passage: string, value: string, unit: string) {
+  const v = value.trim();
+  const u = unit.trim();
+  if (!v || !u || !(foldUnit(u) in UNIT_KINDS)) return null;
+  if (!THRESHOLD_PATTERN.test(v) || ambiguousValue(language, v)) return null;
+  return thresholdWritten(passage, v, u) ? { value: v, unit: u } : null;
+}
+
+// Factors to the base unit of each dimension, as fractions, so that a bound is compared exactly.
+const FACTORS: Record<string, [bigint, bigint]> = {
+  m: [1n, 1n],
+  cm: [1n, 100n],
+  mm: [1n, 1000n],
+  m2: [1n, 1n],
+  cm2: [1n, 10_000n],
+  mm2: [1n, 1_000_000n],
+  "m3/h": [1n, 1n],
+  "m3/s": [3600n, 1n],
+  "l/s": [18n, 5n],
+  "l/h": [1n, 1000n],
+  "m/s": [1n, 1n],
+  pa: [1n, 1n],
+  kpa: [1000n, 1n],
+  bar: [100_000n, 1n],
+  w: [1n, 1n],
+  kw: [1000n, 1n],
+  "db(a)": [1n, 1n],
+};
+
+/** A written value in the base unit, as numerator and denominator. */
+function rational(written: string, unit: string): [bigint, bigint] | null {
+  const factor = FACTORS[foldUnit(unit)];
+  if (!factor || !THRESHOLD_PATTERN.test(written)) return null;
+  const [whole = "", decimals = ""] = written.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  return [BigInt(whole + decimals) * factor[0], 10n ** BigInt(decimals.length) * factor[1]];
+}
+
+/**
+ * The flag of a pair, computed here, never by the model: `gap` or `within` when the stated value
+ * and the requirement's bound (threshold widened by its tolerance, floored at zero on a minimum,
+ * as the engine reads it) are quantities of the same dimension, `to_compare` otherwise.
+ */
+export function flagOf(
+  value: string | null,
+  unit: string | null,
+  quantity: RequirementQuantity | null,
+): DatasheetFlag {
+  if (value === null || unit === null || !quantity) return "to_compare";
+  const dimension = UNIT_KINDS[foldUnit(unit)];
+  if (!dimension || dimension !== UNIT_KINDS[foldUnit(quantity.unit)]) return "to_compare";
+  const v = rational(value, unit);
+  const t = rational(quantity.threshold, quantity.unit);
+  const tol = rational(quantity.tolerance ?? "0", quantity.unit);
+  if (!v || !t || !tol) return "to_compare";
+  const maximum = quantity.comparator === "le" || quantity.comparator === "lt";
+  // bound = t ± tol over a common denominator.
+  let bound: [bigint, bigint] = [
+    t[0] * tol[1] + (maximum ? 1n : -1n) * tol[0] * t[1],
+    t[1] * tol[1],
+  ];
+  if (bound[0] < 0n) bound = [0n, 1n];
+  const left = v[0] * bound[1];
+  const right = bound[0] * v[1];
+  const meets =
+    quantity.comparator === "le"
+      ? left <= right
+      : quantity.comparator === "lt"
+        ? left < right
+        : quantity.comparator === "ge"
+          ? left >= right
+          : left > right;
+  return meets ? "within" : "gap";
+}
+
+/**
+ * One bounded call for one datasheet, then the server's checks: a characteristic cites an exact
+ * passage of a fragment sent, of at least MIN_PASSAGE_CHARS letters and digits, with a value kept
+ * only when it is written there with its unit and cannot be misread; a requirement is one sent,
+ * cited by an exact passage of its validated passage. A row whose given side fails is dropped and
+ * counted; a requirement or a characteristic appears once, pairs first. Nothing found is normal.
+ */
+export async function compareDatasheet(
+  model: DatasheetModel,
+  input: {
+    language: DocumentLanguage;
+    fragments: { id: string; text: string }[];
+    requirements: Candidate[];
+  },
+): Promise<Comparison> {
+  const sent = {
+    fragments: input.fragments.map((f) => f.id),
+    requirements: input.requirements.map((r) => r.requirementId),
+  };
+  if (input.fragments.length === 0) return { outcome: "nothing_found", rows: [], removed: 0, sent };
+  const fragments = new Map(input.fragments.map((f, i) => [`f${i + 1}`, f]));
+  const requirements = new Map(input.requirements.map((r, i) => [`r${i + 1}`, r]));
+  const aliased = {
+    language: input.language,
+    fragments: [...fragments].map(([id, f]) => ({ id, text: f.text })),
+    requirements: [...requirements].map(([id, r]) => ({ id, text: r.text, passage: r.passage })),
+  };
+  let answer: Awaited<ReturnType<DatasheetModel["compareDatasheet"]>>;
+  try {
+    answer = await model.compareDatasheet(buildDatasheetPrompt(aliased), aliased);
+  } catch (error) {
+    if (error instanceof LlmError) return { outcome: "model_error", rows: [], removed: 0, sent };
+    throw error;
+  }
+
+  let removed = 0;
+  const checked: ComparisonRow[] = [];
+  for (const row of answer.rows) {
+    let characteristic: ComparisonRow["characteristic"] = null;
+    let requirement: (ComparisonRow["requirement"] & { candidate: Candidate }) | null = null;
+    if (row.characteristic) {
+      const fragment = fragments.get(row.characteristic.fragment_id);
+      const passage = fragment && locatePassage(fragment.text, row.characteristic.passage);
+      if (fragment && passage && norm(passage).length >= MIN_PASSAGE_CHARS) {
+        const read = readValue(
+          input.language,
+          passage,
+          row.characteristic.value,
+          row.characteristic.unit,
+        );
+        characteristic = {
+          fragmentId: fragment.id,
+          passage,
+          value: read?.value ?? null,
+          unit: read?.unit ?? null,
+        };
+      }
+    }
+    if (row.requirement) {
+      const candidate = requirements.get(row.requirement.requirement_id);
+      const passage = candidate && locatePassage(candidate.passage, row.requirement.passage);
+      if (candidate && passage && norm(passage).length >= MIN_PASSAGE_CHARS)
+        requirement = {
+          requirementId: candidate.requirementId,
+          versionId: candidate.versionId,
+          passage,
+          candidate,
+        };
+    }
+    const failed =
+      (row.characteristic && !characteristic) ||
+      (row.requirement && !requirement) ||
+      (!characteristic && !requirement);
+    if (failed) {
+      removed++;
+      continue;
+    }
+    if (characteristic && requirement) {
+      const { candidate, ...cited } = requirement;
+      checked.push({
+        kind: "pair",
+        characteristic,
+        requirement: cited,
+        flag: flagOf(characteristic.value, characteristic.unit, candidate.quantity),
+      });
+    } else if (characteristic) {
+      // A characteristic without requirement is listed only when it states a value.
+      if (characteristic.value === null) {
+        removed++;
+        continue;
+      }
+      checked.push({ kind: "no_requirement", characteristic, requirement: null, flag: null });
+    } else if (requirement) {
+      const { candidate: _, ...cited } = requirement;
+      checked.push({
+        kind: "no_characteristic",
+        characteristic: null,
+        requirement: cited,
+        flag: null,
+      });
+    }
+  }
+
+  // Pairs first: a requirement or a characteristic shown in a pair is not listed again alone.
+  const order: DatasheetRowKind[] = ["pair", "no_characteristic", "no_requirement"];
+  const seenRequirement = new Set<string>();
+  const seenCharacteristic = new Set<string>();
+  const rows: ComparisonRow[] = [];
+  for (const kind of order)
+    for (const r of checked.filter((x) => x.kind === kind)) {
+      const c = r.characteristic;
+      const charKey = c && `${c.fragmentId}|${norm(c.passage)}|${c.value ?? ""}`;
+      if (
+        (r.requirement && seenRequirement.has(r.requirement.requirementId)) ||
+        (charKey && seenCharacteristic.has(charKey))
+      ) {
+        removed++;
+        continue;
+      }
+      if (r.requirement) seenRequirement.add(r.requirement.requirementId);
+      if (charKey) seenCharacteristic.add(charKey);
+      rows.push(r);
+    }
+  return {
+    outcome: rows.length > 0 ? "compared" : "nothing_found",
+    rows,
+    removed,
+    sent,
+    ...(answer.usage ? { usage: answer.usage } : {}),
+  };
+}

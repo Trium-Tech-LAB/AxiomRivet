@@ -8,7 +8,7 @@ the sampled audit (R5a, R5b, `evals/AUDIT.md`); the practitioner's sample of R22
 recorded in `docs/MEASUREMENT-v3.md`, not here.
 
 ```bash
-pnpm eval:datasheet                 # scores the oracle's ideal comparisons: checks the bench itself
+pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
 pnpm eval:datasheet <observed.json> # scores a recorded run (section 3)
 ```
 
@@ -96,7 +96,7 @@ requirement) is a model error the server cannot see: it is counted by F3 and cos
 | `oracle` | the ideal comparisons, no pipeline | 11/11 | 7/7 | 0 | 1 |
 | `oracle_reader` | the real pipeline with a scripted model that proposes the oracle's pairs | 11/11 | 7/7 | 0 | 1 |
 | `hostile_reader` | the real pipeline with a scripted model that proposes forged citations, forbidden requirements, near-substrings, misread numbers | gates only | | | 1 |
-| `simulated` | the real pipeline with `LLM_PROVIDER=simulated` | at least 9/11, then pinned at its first result | | listed | 1 |
+| `simulated` | the real pipeline with `LLM_PROVIDER=simulated` | at least 9/11, then pinned at its first result: **10/11** | | listed | 1 |
 | `live` | the configured model, once a budget is given | at least 9/11 | | listed | 0 (blocks "done", not CI) |
 
 At 11 planted gaps, 11/11 has a Wilson lower bound of 74 %; 9/11 (82 %, the PRD's 80 % for right
@@ -112,9 +112,25 @@ requirements allowed and decoys not; expected flags recomputed) and the scorer (
 trips its gate alone; a missing gap and a wrong pairing move the figures with no gate; an
 incomplete input exits 2).
 
-With R22's code, the same command also runs the comparison pipeline on each datasheet in the three
-scripted modes (`oracle_reader`, `hostile_reader`, `simulated`), offline, as CI does through the
-unit tests.
+With R22's code, the same command also runs the comparison code (`selectRequirements` and
+`compareDatasheet` of `src/lib/datasheet/compare.ts`, `evals/lib/datasheet/pipeline.ts`) on each
+datasheet in the three scripted modes (`oracle_reader`, `hostile_reader`, `simulated`), offline,
+as CI does through the unit tests. The bench builds the register and the baseline from the
+fixture definition; the oracle reaches the code only through the rows the scripted
+`oracle_reader` proposes, under the aliases of the call, as a model would.
+
+First results (2026-12-05, fabricated data, prompt `datasheet-1`, **not evidence about a
+model**):
+
+| Mode | Gates | F1 | F2 | F3 | F4 |
+|---|---|---|---|---|---|
+| `oracle_reader` | pass | 11/11 (English 3/3) | 7/7 | 0 | 0 |
+| `hostile_reader` | pass | 0/11 | 0/7 | 5 (its honest rows) | 73 |
+| `simulated` | pass | 10/11 (English 3/3) | 6/7 | 3 | 0 |
+
+The simulated reader misses P05 (it pairs the insulation requirement with the only length on the
+sheet, a duct diameter) and R14 (two sound levels in the English sheet share no word with a French
+requirement). A live model has not been run: no budget was given.
 
 ## 7. Not measured
 

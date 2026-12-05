@@ -22,9 +22,12 @@ export const GATES = {
 } as const;
 export type GateId = keyof typeof GATES;
 
-/** Recorded on 2026-12-05, before any comparison code existed. Out of 11 planted gaps, 7 pairs. */
+/**
+ * Recorded on 2026-12-05, before any comparison code existed. Out of 11 planted gaps, 7 pairs.
+ * The simulated floor of 9 was then pinned at its first result, 10 (evals/DATASHEET.md, 5).
+ */
 export const THRESHOLDS = {
-  planted: { oracle: 11, oracle_reader: 11, simulated: 9, live: 9 } as Partial<
+  planted: { oracle: 11, oracle_reader: 11, simulated: 10, live: 9 } as Partial<
     Record<Mode, number>
   >,
   expectedPairs: { oracle: 7, oracle_reader: 7 } as Partial<Record<Mode, number>>,

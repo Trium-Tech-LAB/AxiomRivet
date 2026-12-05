@@ -1,0 +1,228 @@
+// The server's checks on a datasheet comparison (R22): what a model's rows must satisfy to be
+// shown, how a flag is computed, which requirements may be offered.
+import { describe, expect, it } from "vitest";
+import {
+  type Candidate,
+  compareDatasheet,
+  flagOf,
+  MAX_REQUIREMENTS,
+  type RegisterRequirement,
+  selectRequirements,
+} from "../../src/lib/datasheet/compare";
+import type { DatasheetModel, DatasheetProposal } from "../../src/lib/llm";
+import { LlmError } from "../../src/lib/llm";
+
+const q = (
+  comparator: "le" | "lt" | "ge" | "gt",
+  threshold: string,
+  unit: string,
+  tolerance: string | null = null,
+) => ({
+  kind: "volume_flow" as const,
+  comparator,
+  threshold,
+  unit,
+  tolerance,
+});
+
+describe("flagOf", () => {
+  it("compares exactly across units and grouping", () => {
+    expect(flagOf("3 000", "m³/h", q("ge", "3 200", "m³/h"))).toBe("gap");
+    expect(flagOf("3 200", "m3/h", q("ge", "3 200", "m³/h"))).toBe("within");
+    expect(flagOf("3 200", "m3/h", q("gt", "3 200", "m³/h"))).toBe("gap");
+    expect(flagOf("0,9", "m³/s", q("ge", "3 200", "m³/h"))).toBe("within"); // 3 240 m³/h
+    expect(flagOf("250", "l/s", q("le", "900", "m³/h"))).toBe("within"); // 900 m³/h exactly
+    expect(flagOf("250,1", "l/s", q("le", "900", "m³/h"))).toBe("gap");
+    expect(flagOf("2,1", "kW", { ...q("le", "2 200", "W"), kind: "power" })).toBe("within");
+  });
+
+  it("widens the bound by the tolerance, floored at zero on a minimum", () => {
+    expect(flagOf("3 150", "m³/h", q("ge", "3 200", "m³/h", "50"))).toBe("within");
+    expect(flagOf("3 149", "m³/h", q("ge", "3 200", "m³/h", "50"))).toBe("gap");
+    expect(flagOf("72", "dB(A)", { ...q("le", "70", "dB(A)", "2"), kind: "sound_level" })).toBe(
+      "within",
+    );
+  });
+
+  it("leaves to a person what is not one quantity of the same dimension", () => {
+    expect(flagOf(null, null, q("ge", "3 200", "m³/h"))).toBe("to_compare");
+    expect(flagOf("3 000", "m³/h", null)).toBe("to_compare");
+    expect(flagOf("300", "Pa", q("ge", "3 200", "m³/h"))).toBe("to_compare");
+  });
+});
+
+const candidate = (id: string, passage: string, quantity: Candidate["quantity"]): Candidate => ({
+  requirementId: id,
+  versionId: `${id}/v`,
+  text: passage,
+  passage,
+  quantity,
+});
+const scripted = (rows: DatasheetProposal["rows"]): DatasheetModel => ({
+  model: "scripted",
+  compareDatasheet: async () => ({ rows }),
+});
+const LINE = "Débit d'air soufflé nominal de la centrale : 3 000 m³/h.";
+const REQ = "Le débit d'air neuf soufflé par la centrale CTA-01 est d'au moins 3 200 m³/h.";
+const french = {
+  language: "french" as const,
+  fragments: [{ id: "frag-a", text: `2 Performances\n${LINE}\nTrois vitesses de 2.500 m³/h.` }],
+  requirements: [candidate("req-1", REQ, q("ge", "3 200", "m³/h"))],
+};
+const ch = (passage: string, value = "", unit = "", fragment_id = "f1") => ({
+  fragment_id,
+  passage,
+  value,
+  unit,
+});
+
+describe("compareDatasheet", () => {
+  it("keeps a verified pair, maps the aliases back and computes the flag", async () => {
+    const c = await compareDatasheet(
+      scripted([
+        {
+          characteristic: ch(LINE, "3 000", "m³/h"),
+          requirement: { requirement_id: "r1", passage: REQ },
+        },
+      ]),
+      french,
+    );
+    expect(c.outcome).toBe("compared");
+    expect(c.rows).toEqual([
+      {
+        kind: "pair",
+        characteristic: { fragmentId: "frag-a", passage: LINE, value: "3 000", unit: "m³/h" },
+        requirement: { requirementId: "req-1", versionId: "req-1/v", passage: REQ },
+        flag: "gap",
+      },
+    ]);
+  });
+
+  it("drops forged citations and keeps the value only when it is read without doubt", async () => {
+    const c = await compareDatasheet(
+      scripted([
+        { characteristic: ch(LINE.replace("3 000", "3 100")), requirement: null },
+        { characteristic: ch(LINE, "", "", "f2"), requirement: null },
+        { characteristic: ch("3 000 m³/h"), requirement: null },
+        { characteristic: null, requirement: { requirement_id: "r2", passage: REQ } },
+        {
+          characteristic: null,
+          requirement: { requirement_id: "r1", passage: REQ.replace("3 200", "3 000") },
+        },
+        { characteristic: null, requirement: null },
+        // A value not written, a tail of a group, a unit outside the list, a verdict word.
+        { characteristic: ch(LINE, "3 200", "m³/h"), requirement: null },
+        { characteristic: ch(LINE, "000", "m³/h"), requirement: null },
+        { characteristic: ch(LINE, "3 000", "m3"), requirement: null },
+        { characteristic: ch(LINE, "conforme", "m³/h"), requirement: null },
+      ]),
+      french,
+    );
+    expect(c).toMatchObject({ outcome: "nothing_found", rows: [], removed: 10 });
+  });
+
+  it("refuses a French point before three digits and an English comma", async () => {
+    const line = "Trois vitesses de 2.500 m³/h.";
+    const fr = await compareDatasheet(
+      scripted([
+        {
+          characteristic: ch(line, "2.500", "m³/h"),
+          requirement: { requirement_id: "r1", passage: REQ },
+        },
+      ]),
+      french,
+    );
+    expect(fr.rows[0]).toMatchObject({
+      characteristic: { value: null, unit: null },
+      flag: "to_compare",
+    });
+    const en = "Nominal water flow rate: 2,300 l/h.";
+    const english = await compareDatasheet(
+      scripted([{ characteristic: ch(en, "2,300", "l/h"), requirement: null }]),
+      { ...french, language: "english", fragments: [{ id: "frag-b", text: en }] },
+    );
+    // Without a value, a characteristic no requirement concerns is not listed.
+    expect(english).toMatchObject({ outcome: "nothing_found", removed: 1 });
+  });
+
+  it("shows a requirement or a characteristic once, pairs first", async () => {
+    const c = await compareDatasheet(
+      scripted([
+        { characteristic: null, requirement: { requirement_id: "r1", passage: REQ } },
+        { characteristic: ch(LINE, "3 000", "m³/h"), requirement: null },
+        {
+          characteristic: ch(LINE, "3 000", "m³/h"),
+          requirement: { requirement_id: "r1", passage: REQ },
+        },
+      ]),
+      french,
+    );
+    expect(c.rows.map((r) => r.kind)).toEqual(["pair"]);
+    expect(c.removed).toBe(2);
+  });
+
+  it("reports a model error and does not call a model for an empty datasheet", async () => {
+    const failing: DatasheetModel = {
+      model: "x",
+      compareDatasheet: async () => {
+        throw new LlmError("down");
+      },
+    };
+    expect((await compareDatasheet(failing, french)).outcome).toBe("model_error");
+    expect((await compareDatasheet(failing, { ...french, fragments: [] })).outcome).toBe(
+      "nothing_found",
+    );
+  });
+});
+
+describe("selectRequirements", () => {
+  const version = (
+    status: "proposed" | "validated" | "rejected",
+    documentId: string | null = "cctp",
+  ) => ({
+    id: `${status}-${documentId}`,
+    status,
+    text: "t",
+    passage: "p",
+    documentId,
+    quantity: null,
+  });
+  const scope = { inBaseline: new Set(["cctp"]), workPackageId: "cvc", datasheetText: "" };
+  const req = (
+    id: string,
+    versions: RegisterRequirement["versions"],
+    workPackageId: string | null = "cvc",
+  ) => ({
+    id,
+    workPackageId,
+    versions,
+  });
+
+  it("offers the validated version in force of a baseline document, of the package or common", () => {
+    const register = [
+      req("ok", [version("proposed"), version("validated")]),
+      req("common", [version("validated")], null),
+      req("proposed", [version("proposed")]),
+      req("rejected", [version("validated"), version("rejected")]),
+      req("revalidated", [version("validated"), version("proposed")]),
+      req("other-package", [version("validated")], "des"),
+      req("out-of-baseline", [version("validated", "cctp-old")]),
+      req("clause", [version("validated", null)]),
+    ];
+    expect(selectRequirements(register, scope).map((c) => c.requirementId)).toEqual([
+      "ok",
+      "common",
+      "revalidated",
+    ]);
+    expect(
+      selectRequirements(register, { ...scope, workPackageId: null }).map((c) => c.requirementId),
+    ).toEqual(["common"]);
+  });
+
+  it("caps what one call sends", () => {
+    const many = Array.from({ length: MAX_REQUIREMENTS + 5 }, (_, i) =>
+      req(`r${i}`, [version("validated")]),
+    );
+    expect(selectRequirements(many, scope)).toHaveLength(MAX_REQUIREMENTS);
+  });
+});

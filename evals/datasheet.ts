@@ -1,6 +1,7 @@
 // Datasheet comparison bench (R22). See evals/DATASHEET.md.
 // Usage: pnpm eval:datasheet [observed.json]
-//   no argument: scores the oracle's ideal comparisons (checks the bench itself, NOT EVIDENCE)
+//   no argument: scores the oracle's ideal comparisons (checks the bench itself), then runs the
+//                comparison code with the scripted and simulated readers (NOT EVIDENCE)
 //   a file:      scores the comparisons of a recorded run
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -9,6 +10,7 @@ import { DS_PIECES } from "../tests/fixtures/datasheets.ts";
 import { CASES } from "./datasheet/cases.ts";
 import { FIXTURE_DIR, loadDsFragments, oracleFile } from "./lib/datasheet/bench.ts";
 import { type ObservedFile, observedFile } from "./lib/datasheet/observed.ts";
+import { PIPELINE_MODES, pipelineFile } from "./lib/datasheet/pipeline.ts";
 import { reportLines, score } from "./lib/datasheet/score.ts";
 import { EvalInputError } from "./lib/norm.ts";
 
@@ -23,7 +25,10 @@ async function main(argv: string[]): Promise<number> {
     const parsed = observedFile.safeParse(JSON.parse(readFileSync(resolve(argv[0]), "utf8")));
     if (!parsed.success) throw new EvalInputError("observed file does not match the format");
     runs.push(parsed.data);
-  } else runs.push(oracleFile(fragments));
+  } else {
+    runs.push(oracleFile(fragments));
+    for (const mode of PIPELINE_MODES) runs.push(await pipelineFile(mode, fragments));
+  }
 
   console.log("AxiomRivet datasheet comparison bench (R22), fabricated data only");
   console.log(`  oracle: sha256 ${digest(readFileSync(join(here, "datasheet/cases.ts")))}`);

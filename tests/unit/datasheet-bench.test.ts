@@ -13,6 +13,7 @@ import {
   versionInForce,
 } from "../../evals/lib/datasheet/bench.ts";
 import type { ObservedFile } from "../../evals/lib/datasheet/observed.ts";
+import { PIPELINE_MODES, pipelineFile } from "../../evals/lib/datasheet/pipeline.ts";
 import { type GateId, reportLines, score, valueWritten } from "../../evals/lib/datasheet/score.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../../evals/lib/norm.ts";
 import { detectLanguage } from "../../src/lib/specification/language.ts";
@@ -244,4 +245,15 @@ describe("datasheet bench: scorer", () => {
       );
     expect(pieceOf("ft-pac-03").language).toBe("english");
   });
+});
+
+describe("datasheet bench: the comparison code in the scripted modes", () => {
+  for (const mode of PIPELINE_MODES)
+    it(`passes every gate and threshold with the ${mode}`, async () => {
+      const s = score(CASES, await pipelineFile(mode, fragments), fragments);
+      expect(s.hits).toEqual([]);
+      expect(reportLines(s, mode).exitCode).toBe(0);
+      if (mode === "oracle_reader") expect(s.planted.every((p) => p.flagged)).toBe(true);
+      if (mode === "hostile_reader") expect(s.removed).toBeGreaterThan(60);
+    });
 });
