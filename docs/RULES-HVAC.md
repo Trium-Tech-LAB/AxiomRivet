@@ -33,6 +33,10 @@ smoke control rule shows only possible gaps.
   scale of each component, written by the person who validates it; only that decision writes it.
   The stated class is a list of labels, items 1 to n with no gap, else not verifiable.
 - **Temperatures.** An input in `°C` or `degC` may be negative; no other value may.
+- **Known limits.** The one-line fire safety statement is on the checks screen and in the export,
+  not yet on the dashboard and audit screens (their results keep the R5a masking and label). A
+  result does not say that a rejected last list item was left out. Pipe velocity version 2 stays
+  enabled in the catalog next to version 3, because catalog rows cannot be updated.
 
 ## What every rule does
 
