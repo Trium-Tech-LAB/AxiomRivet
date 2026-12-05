@@ -206,6 +206,14 @@ reads an execution document when it reads the deliverable's work package, and mi
 one of its packages or to none. A remark or a reply found by the search is read only by an
 account that reads that remark or reply.
 
+An **order** (R13, *Orders* screen) goes to one design office: deliverables it produces with a due
+date each, instructions, formats and an input package of pieces it already reads (nothing is
+shared by sending it). Every active account of that office reads the order and its package,
+whichever work packages it holds; an internal account limited to some work packages reads no
+order. The office acknowledges the order and answers its declared-hours clause; recording a new
+revision of a packaged piece shows "inputs changed since the order" on both sides, naming the piece
+as it was sent. No price, amount or rate is stored anywhere.
+
 Revoking an account or removing a work package from its list takes effect at its next request.
 A **download link already issued stays valid for up to one hour** after that (signed Storage
 links last an hour): someone who copied it can still fetch that one file until it expires.
