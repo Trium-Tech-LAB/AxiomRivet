@@ -96,6 +96,7 @@ function do1Expected(): Record<string, string[]> {
     "reply_link",
     "reply_sheet_template",
     "requirement",
+    "requirement_class",
     "requirement_scan",
     "requirement_version",
     "review_code_meaning",

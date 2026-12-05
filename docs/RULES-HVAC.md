@@ -4,12 +4,35 @@ What the rule engine (`engine/`) and the Lean checker (`lean/Check/Rules.lean`) 
 generic rule kinds of R20 and the HVAC and smoke control package of 0.9, chosen by the maintainer
 on 2026-12-04: every rule he listed except acoustics (R26, not built).
 
-**Status: engine and Lean only.** No screen sets these rules up yet, and no check stored in the
-database can use them: they need list inputs (`supply.1` ... `supply.n`) and class scales in the
-check tables, the calculation-note inventory of R19 to propose their inputs, and the display of
-R5a. Those come with the database part of R20 and with R23 to R29. Until a practitioner of the
+**Status: usable as checks (0.9).** A check can be set up, filled and run with every rule
+below on the checks screen; a person validates the requirement (a quantity, or a required class
+with its scales) and every input value first. Inputs are entered by hand or from a cited passage:
+the calculation-note inventory of R19 does not propose them yet. Until a practitioner of the
 trade reviews them (continuous improvement, ROADMAP.md), every rule ships `not_validated`, and a
 smoke control rule shows only possible gaps.
+
+## In the application
+
+- **Rules a check uses.** The rules of the table below under their engine names, and five smoke
+  control rules of their own: `smoke_threshold`, `smoke_ratio_min`, `smoke_ratio_max`,
+  `smoke_opening_velocity` (runs `duct_air_velocity_max`, flow over free area) and
+  `smoke_class_match`. They run the generic engine rule but are fire safety subjects of the
+  validation catalog (R5a): a result that finds no gap is "not shown" and a gap is a "possible
+  gap" until a validator granted fire safety validates that rule; validating the generic rule for
+  ventilation never validates it for smoke control.
+- **Which checks are smoke control.** A check whose deliverable or requirement belongs to a work
+  package of trade `smoke_control` must use a smoke control rule, and so must a check on a
+  requirement already checked by one. In a project that has a smoke control package, a
+  deliverable without a package takes no other rule. The tool knows smoke control only from these
+  facts: smoke control inside a package of trade `hvac` or `other` (a combined lot) is not
+  detected, the person declares the trade.
+- **Lists.** Items `prefix.N` or `prefix.N.field`, N from 1 to 100. A proposed item blocks the run
+  until it is decided; a rejected item is left out of the run (a gap it leaves is refused by the
+  engine, a last item simply drops). The screen shows rejected items with their status.
+- **Classes.** A required class is one requirement version holding the required label and the
+  scale of each component, written by the person who validates it; only that decision writes it.
+  The stated class is a list of labels, items 1 to n with no gap, else not verifiable.
+- **Temperatures.** An input in `°C` or `degC` may be negative; no other value may.
 
 ## What every rule does
 
