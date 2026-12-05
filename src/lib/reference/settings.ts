@@ -79,7 +79,7 @@ export const saveReferenceSettings = createServerFn({ method: "POST" })
     });
     if (error?.code === "42501") return { ok: false as const, error: "forbidden" as const };
     // An option the latest declaration does not cover.
-    if (error?.code === "AR060") return { ok: false as const, error: "notDeclared" as const };
+    if (error?.code === "AR070") return { ok: false as const, error: "notDeclared" as const };
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });

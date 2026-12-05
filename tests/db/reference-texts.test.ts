@@ -19,7 +19,7 @@ import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
 // deployment-wide, so every test that depends on them is in this one file, run in order, and the
 // public default (reference_only, both switches off) is restored at the end.
 
-const AR060 = "AR060";
+const AR070 = "AR070";
 const PERMISSION_DENIED = "42501";
 const SCAN = new Uint8Array(
   readFileSync(fileURLToPath(new URL("../fixtures/files/scan.pdf", import.meta.url))),
@@ -145,11 +145,11 @@ describe("deployment settings and the licence declaration", () => {
   it("refuses licensed_text and the model switch without a declaration that covers them", async () => {
     // The shared database keeps every earlier declaration: the latest one is what counts.
     ok(await declare(admin.db, false, false, false));
-    expect((await settings(admin.db, "licensed_text")).error?.code).toBe(AR060);
-    expect((await settings(admin.db, "reference_only", true)).error?.code).toBe(AR060);
+    expect((await settings(admin.db, "licensed_text")).error?.code).toBe(AR070);
+    expect((await settings(admin.db, "reference_only", true)).error?.code).toBe(AR070);
     ok(await declare(admin.db, true, false, false));
-    expect((await settings(admin.db, "licensed_text", true)).error?.code).toBe(AR060);
-    expect((await settings(admin.db, "licensed_text", false, true)).error?.code).toBe(AR060);
+    expect((await settings(admin.db, "licensed_text", true)).error?.code).toBe(AR070);
+    expect((await settings(admin.db, "licensed_text", false, true)).error?.code).toBe(AR070);
     expect(await readReferenceSettings(admin.db)).toEqual({
       mode: "reference_only",
       modelPassages: false,
@@ -288,13 +288,13 @@ describe("in reference_only", () => {
       p_storage_path: null as unknown as string,
       p_fragments: [fragment],
     });
-    expect(withFragment.error?.code).toBe(AR060);
+    expect(withFragment.error?.code).toBe(AR070);
     const withFile = await admin.db.rpc("import_reference_text", {
       ...base,
       p_storage_path: `${projectId}/${sha}`,
       p_fragments: [],
     });
-    expect(withFile.error?.code).toBe(AR060);
+    expect(withFile.error?.code).toBe(AR070);
     // Not even the service role writes one past the trigger.
     const document = ok(
       await admin.db.rpc("import_reference_text", {
@@ -488,7 +488,7 @@ describe("in licensed_text", () => {
       p_model: "simulated",
       p_prompt_version: "test",
     });
-    expect(forged.error?.code).toBe(AR060);
+    expect(forged.error?.code).toBe(AR070);
     // A person may still type it from the text, and validate it.
     const proposed = ok(
       await admin.db.rpc("propose_requirement", {

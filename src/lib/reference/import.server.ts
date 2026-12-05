@@ -134,7 +134,7 @@ export async function importReferenceFile(
   });
   if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
   // The operator went back to reference_only between the read of the mode and the write.
-  if (imported.error?.code === "AR060") return { ok: false, error: "referenceOnly" };
+  if (imported.error?.code === "AR070") return { ok: false, error: "referenceOnly" };
   if (imported.error) throw new Error(imported.error.message);
   return {
     ok: true,

@@ -22,7 +22,7 @@
 -- and a later declaration that covers less turns the option off at once (reference_settings()).
 -- A regulation published by the State is imported with its fragments in every mode.
 --
--- Error codes: 42501 refusal; AR060 an option or a write the settings refuse.
+-- Error codes: 42501 refusal; AR070 an option or a write the settings refuse.
 
 -- 1. Kinds ----------------------------------------------------------------------------------------
 
@@ -158,17 +158,17 @@ begin
   select l.* into v_declaration from public.licence_declaration l order by l.seq desc limit 1;
   if p_mode = 'licensed_text' and not coalesce(v_declaration.covers_shared_storage, false) then
     raise exception 'licensed_text needs a recorded licence declaration that covers storing texts'
-      using errcode = 'AR060';
+      using errcode = 'AR070';
   end if;
   if p_model_passages and (p_mode <> 'licensed_text'
       or not coalesce(v_declaration.covers_model_provider, false)) then
     raise exception 'the model switch needs licensed_text and a declaration that covers the model provider'
-      using errcode = 'AR060';
+      using errcode = 'AR070';
   end if;
   if p_external_party_reads and p_mode = 'licensed_text'
      and not coalesce(v_declaration.covers_external_party, false) then
     raise exception 'an external party reads licensed texts only under a declaration that covers it'
-      using errcode = 'AR060';
+      using errcode = 'AR070';
   end if;
   insert into public.reference_setting (mode, model_passages, external_party_reads,
     declaration_id, operator_name, created_by)
@@ -287,7 +287,7 @@ begin
     perform pg_advisory_xact_lock_shared(726180);
     if (select s.mode from public.reference_settings() s) <> 'licensed_text' then
       raise exception 'reference_only: the text of a standard is not stored, only its clauses'
-        using errcode = 'AR060';
+        using errcode = 'AR070';
     end if;
   end if;
   return new;
@@ -308,7 +308,7 @@ begin
        where f.id = new.fragment_id and public.is_standard_kind(d.piece_kind))
      and not coalesce((select s.model_passages from public.reference_settings() s), false) then
     raise exception 'the model switch is off: no passage of a standard goes to the model'
-      using errcode = 'AR060';
+      using errcode = 'AR070';
   end if;
   return new;
 end;
