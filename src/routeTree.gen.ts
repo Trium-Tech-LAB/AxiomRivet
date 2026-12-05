@@ -25,6 +25,7 @@ import { Route as AppSettingsReferencesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
+import { Route as AppProjectsProjectIdChangeOrdersRouteImport } from './routes/_app/projects.$projectId_.change-orders'
 import { Route as AppProjectsProjectIdChecksRouteImport } from './routes/_app/projects.$projectId_.checks'
 import { Route as AppProjectsProjectIdContractRouteImport } from './routes/_app/projects.$projectId_.contract'
 import { Route as AppProjectsProjectIdDashboardRouteImport } from './routes/_app/projects.$projectId_.dashboard'
@@ -126,6 +127,12 @@ const AppProjectsProjectIdChainRoute =
   AppProjectsProjectIdChainRouteImport.update({
     id: '/projects/$projectId_/chain',
     path: '/projects/$projectId/chain',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdChangeOrdersRoute =
+  AppProjectsProjectIdChangeOrdersRouteImport.update({
+    id: '/projects/$projectId_/change-orders',
+    path: '/projects/$projectId/change-orders',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdChecksRoute =
@@ -271,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
+  '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
   '/projects/$projectId/contract': typeof AppProjectsProjectIdContractRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
@@ -309,6 +317,7 @@ export interface FileRoutesByTo {
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
+  '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
   '/projects/$projectId/contract': typeof AppProjectsProjectIdContractRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
@@ -349,6 +358,7 @@ export interface FileRoutesById {
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
   '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
+  '/_app/projects/$projectId_/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/_app/projects/$projectId_/checks': typeof AppProjectsProjectIdChecksRoute
   '/_app/projects/$projectId_/contract': typeof AppProjectsProjectIdContractRoute
   '/_app/projects/$projectId_/dashboard': typeof AppProjectsProjectIdDashboardRoute
@@ -389,6 +399,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
+    | '/projects/$projectId/change-orders'
     | '/projects/$projectId/checks'
     | '/projects/$projectId/contract'
     | '/projects/$projectId/dashboard'
@@ -427,6 +438,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
+    | '/projects/$projectId/change-orders'
     | '/projects/$projectId/checks'
     | '/projects/$projectId/contract'
     | '/projects/$projectId/dashboard'
@@ -466,6 +478,7 @@ export interface FileRouteTypes {
     | '/_app/projects/'
     | '/_app/projects/$projectId_/audit'
     | '/_app/projects/$projectId_/chain'
+    | '/_app/projects/$projectId_/change-orders'
     | '/_app/projects/$projectId_/checks'
     | '/_app/projects/$projectId_/contract'
     | '/_app/projects/$projectId_/dashboard'
@@ -611,6 +624,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/chain'
       fullPath: '/projects/$projectId/chain'
       preLoaderRoute: typeof AppProjectsProjectIdChainRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/change-orders': {
+      id: '/_app/projects/$projectId_/change-orders'
+      path: '/projects/$projectId/change-orders'
+      fullPath: '/projects/$projectId/change-orders'
+      preLoaderRoute: typeof AppProjectsProjectIdChangeOrdersRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/checks': {
@@ -773,6 +793,7 @@ interface AppRouteChildren {
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
   AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
+  AppProjectsProjectIdChangeOrdersRoute: typeof AppProjectsProjectIdChangeOrdersRoute
   AppProjectsProjectIdChecksRoute: typeof AppProjectsProjectIdChecksRoute
   AppProjectsProjectIdContractRoute: typeof AppProjectsProjectIdContractRoute
   AppProjectsProjectIdDashboardRoute: typeof AppProjectsProjectIdDashboardRoute
@@ -806,6 +827,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
   AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,
+  AppProjectsProjectIdChangeOrdersRoute: AppProjectsProjectIdChangeOrdersRoute,
   AppProjectsProjectIdChecksRoute: AppProjectsProjectIdChecksRoute,
   AppProjectsProjectIdContractRoute: AppProjectsProjectIdContractRoute,
   AppProjectsProjectIdDashboardRoute: AppProjectsProjectIdDashboardRoute,

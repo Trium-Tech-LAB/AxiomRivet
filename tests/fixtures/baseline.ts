@@ -29,6 +29,26 @@ export const CCAP_DOCX = {
   precedence: ["ccap", "cctp", "dpgf"],
 } as const;
 
+/** A change order (R35) amending article 2.1 of `cctp-quantified.docx`: a lower duct velocity. */
+export const CHANGE_ORDER_DOCX = {
+  file: "fm-001.docx",
+  number: "FM-001",
+  sections: [
+    {
+      number: "1",
+      title: "Objet de la fiche modificative",
+      body: ["La présente fiche modifie le CCTP du lot ventilation de l'immeuble Les Platanes."],
+    },
+    {
+      number: "2.1",
+      title: "Gaines principales",
+      body: ["La vitesse de l'air dans les gaines principales ne dépasse pas 2,5 m/s."],
+    },
+  ],
+  passage: "La vitesse de l'air dans les gaines principales ne dépasse pas 2,5 m/s.",
+  threshold: "2,5",
+} as const;
+
 type DpgfRow = {
   row: number;
   item?: string;
@@ -132,6 +152,19 @@ export async function genBaseline(
     sections: [{ children }],
   });
   write(CCAP_DOCX.file, normalizeZip(await Packer.toBuffer(doc)));
+
+  const order: Paragraph[] = [];
+  for (const s of CHANGE_ORDER_DOCX.sections) {
+    order.push(new Paragraph(`${s.number} ${s.title}`));
+    for (const line of s.body) order.push(new Paragraph(line));
+  }
+  const orderDoc = new Document({
+    creator: "AxiomRivet fixtures",
+    lastModifiedBy: "AxiomRivet fixtures",
+    title: "Fiche modificative FM-001 (fixture)",
+    sections: [{ children: order }],
+  });
+  write(CHANGE_ORDER_DOCX.file, normalizeZip(await Packer.toBuffer(orderDoc)));
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "AxiomRivet fixtures";

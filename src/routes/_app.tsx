@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   Fan,
+  FilePen,
   FileSearch,
   FileText,
   Flag,
@@ -149,6 +150,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/register", "register.open", FileText)}
         {link("/projects/$projectId/links", "links.open", Link2)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
+        {link("/projects/$projectId/change-orders", "changeOrders.open", FilePen)}
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
         {link("/projects/$projectId/datasheets", "datasheets.open", FileSearch)}
         {link("/projects/$projectId/references", "references.open", Library)}

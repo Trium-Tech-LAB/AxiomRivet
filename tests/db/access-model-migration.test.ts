@@ -404,6 +404,13 @@ describe("the catalog (design test 2)", () => {
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
       fireSafety: ["set_fire_safety_equipment"],
+      // R35: an administrator or change manager of ours with every work package; a remark link,
+      // one of ours with the remark and the change order in scope.
+      changeOrders: [
+        "link_change_order_remark",
+        "record_change_order_status",
+        "register_change_order",
+      ],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

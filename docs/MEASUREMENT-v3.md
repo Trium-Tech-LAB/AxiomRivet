@@ -396,3 +396,41 @@ maintainer's machine and has not been measured. No real figure is written here u
 | Pieces of the baseline in force, by kind | not measured |
 | Comments assessed, cited, cited outside any CCTP | not measured |
 | Interface items proposed | not built (R40) |
+
+## R35 — Change orders and the baseline in force at a date (plan v3 step 45)
+
+### What this shows, on fabricated documents
+
+- An accepted change order (`tests/fixtures/files/fm-001.docx`, FM-001, 3 m/s lowered to
+  2,5 m/s in the main ducts) amends a validated requirement through a passage of its own text;
+  the check that used 3 m/s turns "to revalidate" with the change order named, and reads as it
+  was when read as of before (`tests/db/change-orders.test.ts`, `tests/e2e/change-orders.spec.ts`,
+  en and fr).
+- The baseline read at a date X as recorded at a time T: before and after the effective date, and
+  as recorded before the acceptance (database and contract screen).
+- A refused or withdrawn change order amends nothing; a change order accepted with an effective
+  date to come amends from that date only, and the check reads "to revalidate" when the date
+  comes without any new entry; a person who rejects the amendment brings the earlier version back.
+- A change order recorded after the fact lists the decisions made on a contract now known to have
+  been different (check results, requirement decisions, assessments, workflow decisions);
+  nothing is rewritten.
+- A passage that is not in the change order is refused by the database.
+
+### What this does not show
+
+- Nothing about real change orders: their wording, how often they amend a quantified
+  requirement, or how long a person takes to enter one. Nothing is measured.
+- No model judgement: the optional proposal of the requirements a change order touches is not
+  built.
+
+### Expert adversarial review, handled
+
+Must-fix: a future effective date left a stale check shown as current (now derived at read);
+rejecting an amended version had no effect (a change order whose latest decided version is
+rejected now contributes nothing); the decisions view and its readers bypassed the rule (one rule,
+read everywhere); the model was offered draft, refused or withdrawn change orders (only those in
+force; a citation of another is refused). Should-fix: order alerts and the retroactive list now
+compare then and now; a reading as of a time takes the statuses recorded by then; the database
+was rebuilt from the committed migration before the full suites. Notes: statuses stamped with the
+clock after the project lock, dates in UTC, a null access level refused.
+

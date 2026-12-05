@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp } from "lucide-react";
 import { useState } from "react";
+import { PieceKind as PieceKindLabel } from "@/components/project/piece";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,16 +26,24 @@ import { DOCUMENT_LANGUAGES, type DocumentLanguage } from "@/lib/specification/l
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toISOString().slice(0, 10);
+// The recording time T is entered and shown in UTC, the same on the server and in the browser.
+const utcInput = (iso: string) => iso.slice(0, 16);
+
+type Search = { on?: string; at?: string };
 
 export const Route = createFileRoute("/_app/projects/$projectId_/contract")({
-  validateSearch: (search: Record<string, unknown>): { on?: string } =>
-    typeof search.on === "string" && DATE.test(search.on) ? { on: search.on } : {},
-  loaderDeps: ({ search }) => ({ on: search.on }),
+  // `on` is the effective date X, `at` the recording time T (R35); both default to now.
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    ...(typeof search.on === "string" && DATE.test(search.on) && { on: search.on }),
+    ...(typeof search.at === "string" &&
+      !Number.isNaN(Date.parse(search.at)) && { at: new Date(search.at).toISOString() }),
+  }),
+  loaderDeps: ({ search }) => ({ on: search.on, at: search.at }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
     const [project, contract] = await Promise.all([
       getProject({ data }),
-      getContract({ data: { ...data, on: deps.on ?? today() } }),
+      getContract({ data: { ...data, on: deps.on ?? today(), recordedAt: deps.at } }),
     ]);
     return { project, contract };
   },
@@ -48,7 +57,13 @@ const select = "h-9 rounded-md border bg-background px-2 text-sm";
 function ContractPage() {
   const t = useT();
   const { project, contract } = Route.useLoaderData();
-  const { on } = Route.useSearch();
+  const { on, at } = Route.useSearch();
+  const go = (search: Search) =>
+    navigate({
+      to: "/projects/$projectId/contract",
+      params: { projectId: project.id },
+      search: { on, at, ...search },
+    });
   const navigate = useNavigate();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
@@ -67,24 +82,36 @@ function ContractPage() {
           <h2 id="pieces-title" className="text-lg font-semibold">
             {t("contract.pieces")}
           </h2>
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             <Label htmlFor="contract-on">{t("contract.inForceOn")}</Label>
             <Input
               id="contract-on"
               type="date"
               className="w-auto"
               value={on ?? today()}
+              onChange={(event) => DATE.test(event.target.value) && go({ on: event.target.value })}
+            />
+            <Label htmlFor="contract-at">{t("contract.asRecordedAt")}</Label>
+            <Input
+              id="contract-at"
+              type="datetime-local"
+              className="w-auto"
+              value={at ? utcInput(at) : ""}
               onChange={(event) =>
-                DATE.test(event.target.value) &&
-                navigate({
-                  to: "/projects/$projectId/contract",
-                  params: { projectId: project.id },
-                  search: { on: event.target.value },
+                go({
+                  at: event.target.value
+                    ? new Date(`${event.target.value}Z`).toISOString()
+                    : undefined,
                 })
               }
             />
           </div>
         </div>
+        {at && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("contract.readingAt", { at: utcInput(at).replace("T", " ") })}
+          </p>
+        )}
         {contract.pieces.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("contract.noPiece")}</p>
         ) : (
@@ -126,7 +153,10 @@ function Precedence({
   const router = useRouter();
   const record = useServerFn(recordPrecedenceFn);
   const current = contract.precedence ?? [];
-  const present = contract.pieces.flatMap((p) => (p.kind ? [p.kind as PieceKind] : []));
+  // Change orders take no rank here: their side of the precedence comes with R36.
+  const present = contract.pieces.flatMap((p) =>
+    p.kind && !p.changeOrder ? [p.kind as PieceKind] : [],
+  );
   const initial = [...new Set([...current, ...present])] as PieceKind[];
   const [order, setOrder] = useState(initial);
   const changed = contract.precedence === null || order.join() !== current.join();
@@ -317,7 +347,7 @@ function PieceRow({
         </span>
       </td>
       <td className="py-2 pr-4">
-        {piece.kind === "other" ? piece.kindLabel : piece.kind && t(`pieceKinds.${piece.kind}`)}
+        <PieceKindLabel kind={piece.kind} label={piece.kindLabel} />
       </td>
       <td className="py-2 pr-4">
         {piece.kind === "drawing" ? (
@@ -353,7 +383,7 @@ function PieceRow({
         )}
       </td>
       <td className="py-2 pr-4">
-        {contract.canEdit && piece.effectiveOn ? (
+        {contract.canEdit && piece.effectiveOn && !piece.changeOrder ? (
           <form
             className="flex items-center gap-2"
             onSubmit={(event) => {
@@ -424,7 +454,7 @@ function PieceRow({
             <span>
               {t("contract.exposure", { parties: readers.names.join(", ") })}{" "}
               <span className="font-medium">
-                {piece.kind && t(`pieceKinds.${piece.kind}`)} {piece.fileName}
+                <PieceKindLabel kind={piece.kind} label={piece.kindLabel} /> {piece.fileName}
               </span>
             </span>
             <div className="flex gap-2">

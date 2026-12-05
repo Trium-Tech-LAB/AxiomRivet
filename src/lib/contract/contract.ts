@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DOCUMENT_LANGUAGES } from "../specification/language";
 import { requireUser } from "../supabase.server";
-import { PIECE_KINDS } from "./kinds";
+import { CONTRACT_PHASES, PIECE_KINDS } from "./kinds";
 import { latestPrecedence } from "./precedence";
 
 export const TRADES = [
@@ -36,13 +36,30 @@ const outcome = (error: { code?: string } | null) =>
       };
 
 /**
- * Work packages and the contract pieces, each with its effective date and whether it is in force
- * at the effective date `on`, as recorded now. The recording date stays in the audit trail.
+ * Work packages and the contract pieces with the change orders (R35), each with its effective
+ * date and whether it is in force at the effective date `on` (valid time X), as recorded at
+ * `recordedAt` (transaction time T, now by default). A piece imported after T is not listed.
  */
 export const getContract = createServerFn({ method: "GET" })
-  .validator(z.object({ projectId: z.uuid(), on: day }))
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      on: day,
+      recordedAt: z.iso.datetime({ offset: true }).optional(),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    const at = data.recordedAt ? { p_recorded_at: data.recordedAt } : {};
+    let pieceQuery = supabase
+      .from("document")
+      .select(
+        "id, file_name, piece_kind, piece_kind_label, language, phase, imported_at, document_work_package(work_package_id)",
+      )
+      .eq("project_id", data.projectId)
+      .in("phase", CONTRACT_PHASES)
+      .order("imported_at");
+    if (data.recordedAt) pieceQuery = pieceQuery.lte("imported_at", data.recordedAt);
     const [roles, workPackages, pieces, current, atDate, precedence] = await Promise.all([
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
       supabase
@@ -50,19 +67,17 @@ export const getContract = createServerFn({ method: "GET" })
         .select("id, code, name, trade")
         .eq("project_id", data.projectId)
         .order("code"),
-      supabase
-        .from("document")
-        .select(
-          "id, file_name, piece_kind, piece_kind_label, language, document_work_package(work_package_id)",
-        )
-        .eq("project_id", data.projectId)
-        .eq("phase", "contract")
-        .order("imported_at"),
+      pieceQuery,
       supabase.rpc("baseline_in_force", {
         p_project_id: data.projectId,
         p_effective_on: ALL_DATES,
+        ...at,
       }),
-      supabase.rpc("baseline_in_force", { p_project_id: data.projectId, p_effective_on: data.on }),
+      supabase.rpc("baseline_in_force", {
+        p_project_id: data.projectId,
+        p_effective_on: data.on,
+        ...at,
+      }),
       latestPrecedence(supabase, data.projectId),
     ]);
     for (const r of [roles, workPackages, pieces, current, atDate])
@@ -79,6 +94,8 @@ export const getContract = createServerFn({ method: "GET" })
         kind: d.piece_kind,
         kindLabel: d.piece_kind_label,
         language: d.language,
+        // A change order's effective date comes from its acceptance, not from the baseline.
+        changeOrder: d.phase === "change_order",
         effectiveOn: effective.get(d.id) ?? null,
         inForce: inForce.has(d.id),
         workPackageIds: d.document_work_package.map((l) => l.work_package_id),
