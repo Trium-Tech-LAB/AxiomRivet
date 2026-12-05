@@ -268,7 +268,9 @@ describe("the catalog (design test 2)", () => {
         'subject_status', 'create_deliverable', 'feedback_export', 'triage_feedback',
         'record_sampled_audit_verdict', 'sampled_audit_report', 'decide_validation',
         'record_assessment', 'save_model_settings', 'model_settings_status',
-        'record_account_action', 'can_reissue_link'])
+        'record_account_action', 'can_reissue_link', 'require_entry_office',
+        'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
+        'send_rework_package', 'decide_index_remark_link'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -327,6 +329,15 @@ describe("the catalog (design test 2)", () => {
         "revoke_party_member",
         "set_member_scope",
         "share_document",
+      ],
+      // R12: the design office's account on its own entry, or our role and the entry's scope.
+      office: [
+        "decide_index_remark_link",
+        "deposit_index_file",
+        "design_office_work",
+        "reply_index_remark",
+        "return_index",
+        "send_rework_package",
       ],
       // Membership, ownership or the readable subject row.
       member: [
