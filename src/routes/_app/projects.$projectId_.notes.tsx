@@ -121,6 +121,7 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
     );
   return (
     <section
+      id={`item-${note.document_id}`}
       aria-label={`${note.code} ${note.index_label}`}
       data-testid="note"
       className="flex flex-col gap-3 rounded-lg border p-4"

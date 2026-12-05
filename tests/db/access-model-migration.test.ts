@@ -476,6 +476,8 @@ describe("the catalog (design test 2)", () => {
         "set_calibration_setting",
         "set_duration_override",
       ],
+      // R41: the windows of the steering view, by a manager with full access.
+      steering: ["set_steering_setting"],
       // Membership, ownership or the readable subject row.
       member: [
         "deliverable_digest",

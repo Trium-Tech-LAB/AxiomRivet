@@ -15,6 +15,7 @@ const row = (n: number, extra: Partial<RefusalRow>): RefusalRow => ({
   note: `Note ${n}`,
   entryId: `e${n}`,
   title: `Note de calcul ${n}`,
+  entryKind: "calculation_note",
   documentCode: `NDC-${n}`,
   index: "A",
   workPackageId: "wpA",

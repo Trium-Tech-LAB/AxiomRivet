@@ -185,6 +185,7 @@ function ChangeOrderCard({
   const packages = data.workPackages.filter((wp) => order.workPackageIds.includes(wp.id));
   return (
     <article
+      id={`item-${order.documentId}`}
       aria-label={title}
       className="flex flex-col gap-4 rounded-lg border p-4"
       data-testid="change-order"

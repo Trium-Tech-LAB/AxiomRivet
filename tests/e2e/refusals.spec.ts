@@ -115,7 +115,7 @@ for (const [locale, c] of [
     await page.getByRole("link", { name: c.refusals.clear }).click();
     await expect(rows).toHaveCount(2);
     await page
-      .getByLabel(c.refusals.columns.document)
+      .getByLabel(c.refusals.columns.document, { exact: true })
       .selectOption({ label: "Note NDC-RF-01 · NDC-RF-01" });
     await expect(rows).toHaveCount(1);
     await expect(rows.first().getByTestId("refusal-cause")).toHaveText(

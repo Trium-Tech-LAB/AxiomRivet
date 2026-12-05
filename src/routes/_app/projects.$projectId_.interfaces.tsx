@@ -285,6 +285,7 @@ function ItemCard({
   const code = (id: string) => data.packages.find((p) => p.id === id)?.code ?? "";
   return (
     <article
+      id={`item-${item.id}`}
       className="flex flex-col gap-2 rounded-md border p-3 text-sm"
       data-testid="interface-item"
     >

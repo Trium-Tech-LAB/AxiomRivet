@@ -341,9 +341,10 @@ describe("R40 durations calibrated on the project's history", () => {
         p_kind: "drawing",
       }),
     );
-    expect(
-      scopeRow(await resolved(p.owner.db), wp.B, "drawing", "client_review"),
-    ).toMatchObject({ value: 35, override_reason: "Package B reviewed by the fire officer" });
+    expect(scopeRow(await resolved(p.owner.db), wp.B, "drawing", "client_review")).toMatchObject({
+      value: 35,
+      override_reason: "Package B reviewed by the fire officer",
+    });
     expect(
       (await resolved(p.limited.db)).some(
         (r) => r.override_reason === "Package B reviewed by the fire officer",

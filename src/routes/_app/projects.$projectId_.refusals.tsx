@@ -12,6 +12,7 @@ import {
   CAUSES,
   filterRefusals,
   REFUSAL_KINDS,
+  REGISTER_KINDS,
   type RefusalFilter,
   type RefusalRow,
   refusalFilterSchema,
@@ -56,7 +57,7 @@ function RefusalsScreen() {
   const causes = filter.kind ? CAUSES[filter.kind] : ALL_CAUSES;
 
   const select = (
-    key: "kind" | "cause" | "party" | "wp" | "doc",
+    key: "kind" | "cause" | "party" | "wp" | "doc" | "type",
     label: MessageKey,
     options: (readonly [string, string])[],
   ) => (
@@ -126,6 +127,11 @@ function RefusalsScreen() {
           "doc",
           "refusals.columns.document",
           documents.map(([code, title]) => [code, title === code ? code : `${title} · ${code}`]),
+        )}
+        {select(
+          "type",
+          "refusals.columns.type",
+          REGISTER_KINDS.map((k) => [k, t(`register.kinds.${k}`)] as const),
         )}
         {(["from", "to"] as const).map((key) => (
           <div key={key} className="flex flex-col gap-1">

@@ -2,6 +2,16 @@
 // English identifiers; their labels live in the catalogs.
 import { z } from "zod";
 
+/** The kinds of document of the register (register_kind). */
+export const REGISTER_KINDS = [
+  "drawing",
+  "calculation_note",
+  "datasheet",
+  "method_statement",
+  "other",
+] as const;
+export type RegisterKind = (typeof REGISTER_KINDS)[number];
+
 export const REFUSAL_KINDS = ["index_returned", "remark_not_accepted"] as const;
 export type RefusalKind = (typeof REFUSAL_KINDS)[number];
 
@@ -36,6 +46,8 @@ export type RefusalRow = {
   entryId: string | null;
   /** The register entry's title, when the document has one. */
   title: string | null;
+  /** The register entry's kind of document (R41 counts per document type). */
+  entryKind: RegisterKind | null;
   documentCode: string | null;
   index: string | null;
   workPackageId: string | null;
@@ -52,6 +64,7 @@ export const refusalFilterSchema = z.object({
   party: z.uuid().optional(),
   wp: z.uuid().optional(),
   doc: z.string().max(500).optional(),
+  type: z.enum(REGISTER_KINDS).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 });
@@ -67,6 +80,7 @@ export function filterRefusals(rows: RefusalRow[], f: RefusalFilter): RefusalRow
       (!f.party || r.partyId === f.party) &&
       (!f.wp || r.workPackageId === f.wp) &&
       (!f.doc || r.documentCode === f.doc) &&
+      (!f.type || r.entryKind === f.type) &&
       (!f.from || day >= f.from) &&
       (!f.to || day <= f.to)
     );

@@ -1,0 +1,473 @@
+import { describe, expect, it } from "vitest";
+import { en } from "@/i18n/en";
+import { fr } from "@/i18n/fr";
+import { filterRefusals, type RefusalRow } from "@/lib/refusals/list";
+import {
+  ALERTS,
+  type AlertKind,
+  addDays,
+  COVERAGE,
+  coverageRows,
+  FIGURES,
+  hoursTrend,
+  itemsIn,
+  type NoteIn,
+  refusalCounts,
+  type SteeringInput,
+  steeringAlerts,
+  steeringLists,
+} from "@/lib/steering/build";
+
+// R41 (step 50 of docs/PLAN-v3.md): every figure is the length of the list it opens, per work
+// package and in total; each alert appears and disappears with its cause. Fabricated inputs.
+
+const TODAY = "2026-06-15";
+
+function input(over: Partial<SteeringInput> = {}): SteeringInput {
+  return {
+    today: TODAY,
+    dueSoonDays: 7,
+    outOfScopeDays: 14,
+    documents: [
+      {
+        entryId: "d1",
+        code: "N-1",
+        title: "Note A",
+        workPackageId: "A",
+        status: "to_do",
+        plannedOn: "2026-06-01",
+      },
+      {
+        entryId: "d2",
+        code: "N-2",
+        title: "Note B",
+        workPackageId: "B",
+        status: "in_progress",
+        plannedOn: "2026-07-01",
+      },
+      {
+        entryId: "d3",
+        code: "N-3",
+        title: "Plan A",
+        workPackageId: "A",
+        status: "validated",
+        plannedOn: "2026-06-01",
+      },
+      {
+        entryId: "d4",
+        code: "N-4",
+        title: "Common",
+        workPackageId: null,
+        status: "to_do",
+        plannedOn: null,
+      },
+    ],
+    remarks: [
+      {
+        id: "r1",
+        text: "Overdue",
+        workPackageId: "A",
+        status: "open",
+        dueOn: "2026-06-10",
+        thread: null,
+        proposedOn: null,
+      },
+      {
+        id: "r2",
+        text: "Soon",
+        workPackageId: "B",
+        status: "reopened",
+        dueOn: "2026-06-20",
+        thread: null,
+        proposedOn: null,
+      },
+      {
+        id: "r3",
+        text: "Answered",
+        workPackageId: "A",
+        status: "answered",
+        dueOn: "2026-06-01",
+        thread: null,
+        proposedOn: null,
+      },
+      {
+        id: "r4",
+        text: "Closed raised",
+        workPackageId: "B",
+        status: "closed",
+        dueOn: null,
+        thread: "raised_again",
+        proposedOn: null,
+      },
+      {
+        id: "r5",
+        text: "Proposal",
+        workPackageId: null,
+        status: "open",
+        dueOn: "2026-06-30",
+        thread: null,
+        proposedOn: "2026-06-25",
+      },
+    ],
+    outOfScope: [
+      {
+        commentId: "r1",
+        text: "Overdue",
+        workPackageId: "A",
+        flaggedAt: "2026-05-01T08:00:00Z",
+        linked: false,
+      },
+      {
+        commentId: "r2",
+        text: "Soon",
+        workPackageId: "B",
+        flaggedAt: "2026-06-10T08:00:00Z",
+        linked: false,
+      },
+      {
+        commentId: "r3",
+        text: "Answered",
+        workPackageId: "A",
+        flaggedAt: "2026-04-01T08:00:00Z",
+        linked: true,
+      },
+    ],
+    changeOrders: [
+      {
+        id: "c1",
+        number: "FM-1",
+        workPackageIds: ["A", "B"],
+        status: "accepted",
+        retroactive: 2,
+        amended: [{ requirementId: "q1", text: "Flow", checksToRevalidate: 1 }],
+      },
+      { id: "c2", number: "FM-2", workPackageIds: [], status: null, retroactive: 0, amended: [] },
+      {
+        id: "c3",
+        number: "FM-3",
+        workPackageIds: ["B"],
+        status: "refused",
+        retroactive: 0,
+        amended: [],
+      },
+    ],
+    checks: [
+      { id: "k1", label: "Duct 1", workPackageId: "A", toRevalidate: true, reason: "change order" },
+      { id: "k2", label: "Duct 2", workPackageId: "B", toRevalidate: false, reason: null },
+    ],
+    interfaces: [
+      { id: "i1", subject: "Power to AHU", sides: ["A", "B"], open: true, due: "2026-06-01" },
+      { id: "i2", subject: "Openings", sides: ["A", "C"], open: false, due: "2026-06-01" },
+      { id: "i3", subject: "Signals", sides: ["B", "C"], open: true, due: null },
+    ],
+    ...over,
+  };
+}
+
+const kinds = (i: SteeringInput) =>
+  steeringAlerts(i)
+    .map((a) => `${a.alert}:${a.id}`)
+    .sort();
+const has = (i: SteeringInput, alert: AlertKind, id: string) =>
+  steeringAlerts(i).some((a) => a.alert === alert && a.id === id);
+
+describe("R41 steering figures", () => {
+  it("counts in each cell exactly the lines of the list it opens, per package and in total", () => {
+    const lists = steeringLists(input());
+    for (const f of FIGURES) {
+      const list = lists[f];
+      // Every line is in some column, and a column's lines are those naming it.
+      for (const item of list)
+        expect(
+          item.workPackageIds.length === 0
+            ? itemsIn(list, null)
+            : item.workPackageIds.flatMap((w) => itemsIn(list, w)),
+        ).toContainEqual(item);
+      // The total is the whole list, each line once.
+      expect(new Set(list.map((i) => `${i.kind}:${i.id}`)).size).toBe(list.length);
+    }
+    const ids = (f: (typeof FIGURES)[number], col: string | null) =>
+      itemsIn(lists[f], col).map((i) => i.id);
+    expect(ids("documents_to_do", "A")).toEqual(["d1"]);
+    expect(ids("documents_to_do", null)).toEqual(["d4"]);
+    expect(lists.documents_to_do.map((i) => i.id)).toEqual(["d1", "d4"]);
+    expect(ids("documents_late", "A")).toEqual(["d1"]); // d3 validated: not late
+    expect(lists.remarks_open.map((i) => i.id)).toEqual(["r1", "r2", "r5"]);
+    expect(lists.remarks_overdue.map((i) => i.id)).toEqual(["r1"]); // r3 answered waits on them
+    expect(lists.remarks_due_soon.map((i) => i.id)).toEqual(["r2"]); // r5 is 15 days away
+    expect(lists.remarks_raised_again.map((i) => i.id)).toEqual(["r4"]);
+    expect(lists.out_of_scope_without_change_order.map((i) => i.id)).toEqual(["r1", "r2"]);
+    expect(lists.change_orders_unrecorded.map((i) => i.id)).toEqual(["c2"]);
+    expect(ids("change_orders_accepted", "A")).toEqual(["c1"]);
+    expect(ids("change_orders_accepted", "B")).toEqual(["c1"]);
+    expect(lists.checks_to_revalidate.map((i) => i.id)).toEqual(["k1"]);
+    expect(lists.interfaces_open.map((i) => i.id)).toEqual(["i1", "i3"]);
+    expect(lists.interfaces_overdue.map((i) => i.id)).toEqual(["i1"]);
+    // An item of two packages is counted under each, once in the total.
+    expect(ids("interfaces_open", "B")).toEqual(["i1", "i3"]);
+    expect(ids("interfaces_open", "C")).toEqual(["i3"]);
+  });
+
+  it("follows the due-soon window the project sets", () => {
+    expect(steeringLists(input({ dueSoonDays: 15 })).remarks_due_soon.map((i) => i.id)).toEqual([
+      "r2",
+      "r5",
+    ]);
+  });
+});
+
+describe("R41 alerts appear and disappear with their cause", () => {
+  it("lists every alert of the fixture once", () => {
+    expect(kinds(input())).toEqual(
+      [
+        "late_document:d1",
+        "overdue_remark:r1",
+        "raised_again_after_closed:r4",
+        "due_date_proposed:r5",
+        "overdue_interface:i1",
+        "change_order_amends_validated:c1",
+        "retroactive_change_order:c1",
+        "out_of_scope_without_change_order:r1",
+      ].sort(),
+    );
+    expect(new Set(steeringAlerts(input()).map((a) => a.alert))).toEqual(new Set(ALERTS));
+  });
+
+  it("drops each alert when its cause goes", () => {
+    const base = input();
+    const with_ = (over: Partial<SteeringInput>) => ({ ...base, ...over });
+    expect(
+      has(
+        with_({
+          documents: base.documents.map((d) =>
+            d.entryId === "d1" ? { ...d, status: "validated" as const } : d,
+          ),
+        }),
+        "late_document",
+        "d1",
+      ),
+    ).toBe(false);
+    expect(
+      has(
+        with_({
+          remarks: base.remarks.map((r) =>
+            r.id === "r1" ? { ...r, status: "answered" as const } : r,
+          ),
+        }),
+        "overdue_remark",
+        "r1",
+      ),
+    ).toBe(false);
+    expect(
+      has(
+        with_({
+          remarks: base.remarks.map((r) =>
+            r.id === "r4" ? { ...r, status: "reopened" as const } : r,
+          ),
+        }),
+        "raised_again_after_closed",
+        "r4",
+      ),
+    ).toBe(false);
+    expect(
+      has(
+        with_({
+          remarks: base.remarks.map((r) => (r.id === "r5" ? { ...r, proposedOn: null } : r)),
+        }),
+        "due_date_proposed",
+        "r5",
+      ),
+    ).toBe(false);
+    expect(
+      has(
+        with_({
+          interfaces: base.interfaces.map((i) => (i.id === "i1" ? { ...i, open: false } : i)),
+        }),
+        "overdue_interface",
+        "i1",
+      ),
+    ).toBe(false);
+    const c1 = base.changeOrders[0];
+    if (!c1) throw new Error("fixture");
+    const orders = (o: Partial<typeof c1>) =>
+      base.changeOrders.map((c) => (c.id === "c1" ? { ...c, ...o } : c));
+    expect(
+      has(
+        with_({
+          changeOrders: orders({
+            amended: [{ requirementId: "q1", text: "Flow", checksToRevalidate: 0 }],
+          }),
+        }),
+        "change_order_amends_validated",
+        "c1",
+      ),
+    ).toBe(false);
+    expect(
+      has(
+        with_({ changeOrders: orders({ status: "withdrawn" }) }),
+        "change_order_amends_validated",
+        "c1",
+      ),
+    ).toBe(false);
+    expect(
+      has(with_({ changeOrders: orders({ retroactive: 0 }) }), "retroactive_change_order", "c1"),
+    ).toBe(false);
+    expect(
+      has(
+        with_({ outOfScope: base.outOfScope.map((o) => ({ ...o, linked: true })) }),
+        "out_of_scope_without_change_order",
+        "r1",
+      ),
+    ).toBe(false);
+    // The flag of r2 is 5 days old: it alerts once the window is shorter.
+    expect(has(base, "out_of_scope_without_change_order", "r2")).toBe(false);
+    expect(has(with_({ outOfScopeDays: 3 }), "out_of_scope_without_change_order", "r2")).toBe(true);
+  });
+
+  it("moves days in calendar arithmetic", () => {
+    expect(addDays("2026-02-27", 2)).toBe("2026-03-01");
+    expect(addDays("2026-01-01", -1)).toBe("2025-12-31");
+  });
+});
+
+describe("R41 check coverage per party and per work package", () => {
+  const notes: NoteIn[] = [
+    {
+      documentId: "n1",
+      entryId: "e1",
+      label: "NDC-1 A",
+      party: "Office One",
+      workPackageId: "A",
+      items: [
+        { id: "x1", label: "flow", state: "checked" },
+        { id: "x2", label: "speed", state: "reviewed" },
+        { id: "x3", label: "power", state: "proposed" },
+        { id: "x4", label: "noise", state: "rejected" },
+        { id: "x5", label: "area", state: "not_applicable" },
+        { id: "x6", label: "drop", state: "to_revalidate" },
+      ],
+    },
+    {
+      documentId: "n2",
+      entryId: "e2",
+      label: "NDC-2 A",
+      party: "Office One",
+      workPackageId: "A",
+      items: [],
+    },
+    {
+      documentId: "n3",
+      entryId: "e3",
+      label: "NDC-3 A",
+      party: null,
+      workPackageId: "B",
+      items: [{ id: "y1", label: "flow", state: "awaiting_run" }],
+    },
+  ];
+
+  it("gives each of the five counts as the length of its list", () => {
+    const rows = coverageRows(notes);
+    expect(rows.map((r) => [r.party, r.workPackageId])).toEqual([
+      ["Office One", "A"],
+      [null, "B"],
+    ]);
+    const [one, ours] = rows;
+    const ids = (l: { id: string }[]) => l.map((x) => x.id);
+    expect(ids(one?.lists.notes_received ?? [])).toEqual(["n1", "n2"]);
+    expect(ids(one?.lists.items_inventoried ?? [])).toEqual(["x1", "x2", "x3", "x5", "x6"]);
+    expect(ids(one?.lists.items_engine_checked ?? [])).toEqual(["x1"]);
+    expect(ids(one?.lists.items_human_reviewed ?? [])).toEqual(["x2"]);
+    expect(ids(one?.lists.items_pending ?? [])).toEqual(["x3", "x6"]);
+    expect(ids(ours?.lists.items_pending ?? [])).toEqual(["y1"]);
+    expect(Object.keys(one?.lists ?? {})).toEqual([...COVERAGE]);
+  });
+});
+
+describe("R41 refusals and declared hours", () => {
+  const row = (n: number, over: Partial<RefusalRow>): RefusalRow => ({
+    id: `f${n}`,
+    kind: "index_returned",
+    cause: "incomplete",
+    note: null,
+    entryId: `e${n}`,
+    title: null,
+    entryKind: "calculation_note",
+    documentCode: `D-${n}`,
+    index: "A",
+    workPackageId: "A",
+    partyId: "P1",
+    at: "2026-05-20T10:00:00Z",
+    remark: null,
+    ...over,
+  });
+  const rows = [
+    row(1, {}),
+    row(2, { cause: "presentation", at: "2026-06-02T10:00:00Z", entryKind: "drawing" }),
+    row(3, { partyId: "P2", at: "2026-05-31T23:30:00Z" }),
+    row(4, {
+      kind: "remark_not_accepted",
+      cause: "outside_contract",
+      entryId: null,
+      entryKind: null,
+      partyId: null,
+    }),
+  ];
+
+  it("counts each figure with the filter of the list it opens", () => {
+    const counts = refusalCounts(rows);
+    for (const kind of ["index_returned", "remark_not_accepted"] as const)
+      for (const dimension of ["cause", "party", "type", "month"] as const)
+        for (const c of counts[kind][dimension])
+          expect(c.count).toBe(filterRefusals(rows, c.filter).length);
+    expect(counts.index_returned.cause.map((c) => [c.filter.cause, c.count])).toEqual([
+      ["incomplete", 2],
+      ["presentation", 1],
+    ]);
+    expect(counts.index_returned.month.map((c) => [c.filter.from, c.filter.to, c.count])).toEqual([
+      ["2026-06-01", "2026-06-30", 1],
+      ["2026-05-01", "2026-05-31", 2],
+    ]);
+    expect(counts.index_returned.type.map((c) => [c.filter.type, c.count])).toEqual([
+      ["calculation_note", 2],
+      ["drawing", 1],
+    ]);
+    expect(counts.remark_not_accepted.party).toEqual([]);
+  });
+
+  it("puts declared hours beside indices and remarks, by rank of index", () => {
+    const trend = hoursTrend(
+      [
+        { entryId: "e1", code: "N-1", title: "Note 1", kind: "calculation_note" },
+        { entryId: "e2", code: "N-2", title: "Note 2", kind: "calculation_note" },
+        { entryId: "e3", code: "P-1", title: "Plan", kind: "drawing" },
+      ],
+      [
+        { entryId: "e1", index: "B", at: "2026-02-01T00:00:00Z", hours: 12, remarks: 3 },
+        { entryId: "e1", index: "A", at: "2026-01-01T00:00:00Z", hours: 34.5, remarks: 10 },
+        { entryId: "e2", index: "A", at: "2026-01-05T00:00:00Z", hours: null, remarks: 4 },
+      ],
+    );
+    expect(trend.entries.map((e) => [e.code, e.indices.map((i) => i.index)])).toEqual([
+      ["N-1", ["A", "B"]],
+      ["N-2", ["A"]],
+    ]);
+    expect(trend.kinds).toEqual([
+      {
+        kind: "calculation_note",
+        ranks: [
+          { rank: 1, indices: 2, declaring: 1, hours: 34.5, remarks: 14 },
+          { rank: 2, indices: 1, declaring: 1, hours: 12, remarks: 3 },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("R41 no ratio, no percentage, no score", () => {
+  it("has no percent sign or ratio word in the steering texts of either language", () => {
+    for (const catalog of [en, fr]) {
+      const texts = JSON.stringify(catalog.steering);
+      expect(texts).not.toMatch(/%|percent|pourcent|ratio|taux|score\b/i);
+    }
+  });
+});

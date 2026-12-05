@@ -50,6 +50,7 @@ import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
 import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
+import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
 
 const IndexRoute = IndexRouteImport.update({
@@ -282,6 +283,12 @@ const AppProjectsProjectIdSmokeRoute =
     path: '/projects/$projectId/smoke',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSteeringRoute =
+  AppProjectsProjectIdSteeringRouteImport.update({
+    id: '/projects/$projectId_/steering',
+    path: '/projects/$projectId/steering',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdTagsRoute =
   AppProjectsProjectIdTagsRouteImport.update({
     id: '/projects/$projectId_/tags',
@@ -330,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
 }
 export interface FileRoutesByTo {
@@ -373,6 +381,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
 }
 export interface FileRoutesById {
@@ -418,6 +427,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
   '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
 }
 export interface FileRouteTypes {
@@ -463,6 +473,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -506,6 +517,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
   id:
     | '__root__'
@@ -550,6 +562,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/review'
     | '/_app/projects/$projectId_/search'
     | '/_app/projects/$projectId_/smoke'
+    | '/_app/projects/$projectId_/steering'
     | '/_app/projects/$projectId_/tags'
   fileRoutesById: FileRoutesById
 }
@@ -852,6 +865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSmokeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/steering': {
+      id: '/_app/projects/$projectId_/steering'
+      path: '/projects/$projectId/steering'
+      fullPath: '/projects/$projectId/steering'
+      preLoaderRoute: typeof AppProjectsProjectIdSteeringRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/tags': {
       id: '/_app/projects/$projectId_/tags'
       path: '/projects/$projectId/tags'
@@ -897,6 +917,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
   AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
+  AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
 }
 
@@ -935,6 +956,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
   AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
+  AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
 }
 
