@@ -131,7 +131,7 @@ export function ambiguousValue(language: DocumentLanguage, value: string): boole
 const SPACE = "[ \\u00a0\\u202f]";
 // A sign, a multiplier, a bound, a range or a foreign grouping just before the value changes what
 // it states ("-50 Pa", "2 x 500 W", "≤ 70 dB(A)", "200 à 500 m³/h", "1'500 m³/h").
-const MISREAD_BEFORE =
+export const MISREAD_BEFORE =
   /(?:[-\u2013\u2212'\u2019\u00d7/<>\u2264\u2265~\u2248\u00b1]|(?:^|[\s(\d])x|(?:^|[\s(])(?:à|a|to|et|and|entre|between|max|min)\.?)\s*$/iu;
 
 /**

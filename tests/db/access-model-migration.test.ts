@@ -282,7 +282,7 @@ describe("the catalog (design test 2)", () => {
         'can_read_note', 'require_note_checker', 'propose_note_item',
         'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
-        'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag'])
+        'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -369,11 +369,13 @@ describe("the catalog (design test 2)", () => {
       questions: ["answer_question", "ask_question", "close_question"],
       // R18: one of our roles with every work package; the proposal reads full accounts' groups only.
       precedence: ["create_precedence_group", "precedence_proposal", "record_precedence"],
-      // R12a: our role and the scope of the entries at both ends of the link.
+      // R12a: our role and the scope of the entries at both ends of the link; R22a: a rejected
+      // suggestion, by one of ours.
       links: [
         "clear_entry_flag",
         "create_entry_link",
         "decide_remark_impact",
+        "reject_link_suggestion",
         "withdraw_entry_link",
       ],
       // R19: one of ours with a producer or checker role and the note's scope; the readers check

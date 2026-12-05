@@ -1678,7 +1678,11 @@ export const fr: Messages = {
       specifies_equipment_of: "équipements spécifiés par",
       refers_to: "cité par",
     },
-    origins: { manual: "ajouté par une personne", template: "confirmé depuis le modèle" },
+    origins: {
+      manual: "ajouté par une personne",
+      template: "confirmé depuis le modèle",
+      suggestion: "confirmé depuis une suggestion",
+    },
     added: "{origin}, {date}",
     add: "Ajouter un lien",
     target: "Document lié",
@@ -1695,6 +1699,33 @@ export const fr: Messages = {
     note: "Note",
     caution:
       "Un lien ou un signalement indique qu'un document peut être concerné, jamais qu'il doit changer. Rien n'est modifié dans les documents liés.",
+    suggestions: {
+      title: "Liens suggérés, à confirmer ou rejeter",
+      indicative: "Non validé, résultat indicatif",
+      caution:
+        "Une suggestion ne repose que sur les preuves affichées et ne lie rien tant qu'une personne ne l'a pas confirmée. Une référence est fiable quand le projet numérote ses documents selon un schéma fixe. Une valeur n'est trouvée qu'écrite avec le même nombre et la même unité : une valeur arrondie ou convertie est manquée. Un repère ne compte que là où le lecteur de repères l'a lu sur un plan.",
+      empty: "Aucune suggestion pour ce document.",
+      sources: {
+        reference: "Référence",
+        value: "Valeur commune",
+        tag: "Repère d'équipement commun",
+      },
+      found: "{label}, dans {document}",
+      basis: "depuis {document} : {excerpt}",
+      page: "page {page}",
+      confirm: "Confirmer le lien",
+      reject: "Rejeter",
+      tags: {
+        on: "Repères d'équipement : actifs, repères lus sur {withTags} plans sur {drawings}.",
+        switchedOff: "Repères d'équipement : désactivés.",
+        noPattern: "Repères d'équipement : inactifs, le projet n'a pas de format de repère.",
+        notRead: "Repères d'équipement : inactifs, aucun plan n'a été lu pour ses repères.",
+        noTags:
+          "Repères d'équipement : inactifs, le lecteur de repères n'a lu aucun repère sur les {read} plans lus.",
+        switchOff: "Désactiver les repères d'équipement",
+        switchOn: "Activer les repères d'équipement",
+      },
+    },
     errors: {
       forbidden: "Votre rôle ne permet pas cette action.",
       wrongStage: "Ce document n'est pas à cette étape.",
