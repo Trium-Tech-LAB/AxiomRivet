@@ -6,6 +6,7 @@ import { findBannedWords } from "@/i18n/banned-words";
 import {
   AnthropicModel,
   anthropicClientOptions,
+  effortsFromEnv,
   getAssessmentModel,
   type LlmAssessment,
   LlmError,
@@ -561,5 +562,68 @@ describe("OpenRouter data policy (R1a)", () => {
   it("ping reads nothing of the answer and fails on an error status", async () => {
     await expect(openai([new Response("x", { status: 200 })]).ping()).resolves.toBeUndefined();
     await expect(openai([new Response("x", { status: 401 })]).ping()).rejects.toThrow(/401/);
+  });
+});
+
+describe("reasoning effort per task (evals/MODELS.md)", () => {
+  const bodyOf = (request?: { init: RequestInit }) => JSON.parse(String(request?.init.body));
+  const classification = { kind: "cctp", work_package: "", index: "", date: "" };
+
+  it("reads LLM_EFFORT for every task and LLM_EFFORT_<TASK> for one", () => {
+    expect(effortsFromEnv({})).toEqual({});
+    expect(effortsFromEnv({ LLM_EFFORT: "low" })).toEqual({
+      assessment: "low",
+      requirement: "low",
+      classification: "low",
+    });
+    expect(
+      effortsFromEnv({ LLM_EFFORT_ASSESSMENT: "high", LLM_EFFORT_CLASSIFICATION: "none" }),
+    ).toEqual({ assessment: "high", classification: "none" });
+  });
+
+  it("refuses an effort outside the list instead of dropping it", () => {
+    expect(() => effortsFromEnv({ LLM_EFFORT_REQUIREMENT: "hgh" })).toThrow(
+      /LLM_EFFORT_REQUIREMENT/,
+    );
+  });
+
+  it("sends each task's effort, in OpenRouter's form or OpenAI's, and nothing when unset", async () => {
+    const requests: { url: string; init: RequestInit }[] = [];
+    const efforts = { assessment: "high", classification: "none" } as const;
+    const routed = new OpenAiCompatibleModel(
+      "m",
+      "https://openrouter.ai/api/v1",
+      "k",
+      fetchStub(
+        [
+          completion(JSON.stringify(good)),
+          completion(JSON.stringify(classification)),
+          completion(
+            JSON.stringify({ is_requirement: false, text: "", passage: "", quantity: null }),
+          ),
+        ],
+        requests,
+      ),
+      async () => {},
+      efforts,
+    );
+    await routed.assess(prompt);
+    await routed.classifyPiece(prompt);
+    await routed.proposeRequirement(prompt);
+    expect(bodyOf(requests[0]).reasoning).toEqual({ effort: "high" });
+    expect(bodyOf(requests[1]).reasoning).toEqual({ effort: "none" });
+    expect(bodyOf(requests[2])).not.toHaveProperty("reasoning");
+
+    const local: { url: string; init: RequestInit }[] = [];
+    await new OpenAiCompatibleModel(
+      "m",
+      "http://127.0.0.1:11434/v1",
+      "",
+      fetchStub([completion(JSON.stringify(good))], local),
+      async () => {},
+      efforts,
+    ).assess(prompt);
+    expect(bodyOf(local[0]).reasoning_effort).toBe("high");
+    expect(bodyOf(local[0])).not.toHaveProperty("reasoning");
   });
 });

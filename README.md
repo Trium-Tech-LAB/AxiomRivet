@@ -121,6 +121,21 @@ LLM_API_KEY=...
 LLM_MODEL=deepseek-v4.1-flash
 ```
 
+On this path the reasoning effort can differ per task: `LLM_EFFORT` (`none`, `low`, `medium`,
+`high`) sets every task, `LLM_EFFORT_ASSESSMENT`, `LLM_EFFORT_REQUIREMENT` and
+`LLM_EFFORT_CLASSIFICATION` one task; unset, the provider's default applies. The model bench
+([evals/MODELS.md](evals/MODELS.md), `pnpm bench:models`) recommends, through OpenRouter:
+
+```bash
+LLM_API=openai
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=...
+LLM_MODEL=deepseek/deepseek-v4.1-flash
+LLM_EFFORT_CLASSIFICATION=none
+LLM_EFFORT_REQUIREMENT=none
+LLM_EFFORT_ASSESSMENT=high
+```
+
 A deployment administrator can instead choose the provider in the tool, under "Model settings"
 (`/settings/model`): an OpenAI-compatible base URL (a hosted provider, or Ollama, vLLM or LM Studio
 on your own network), a key, a model per task, an optional monthly cap on calls, a connection test

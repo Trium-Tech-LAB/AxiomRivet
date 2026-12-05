@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import {
   CallCapError,
+  effortsFromEnv,
   getAssessmentModel,
   loadLocalEnv,
   MeteredModel,
@@ -195,7 +196,14 @@ export async function resolveModel(
   const service = db ?? serviceClient();
   const saved = await savedProvider(service, env);
   const model = saved
-    ? new OpenAiCompatibleModel(saved.models[task], saved.baseUrl, saved.apiKey)
+    ? new OpenAiCompatibleModel(
+        saved.models[task],
+        saved.baseUrl,
+        saved.apiKey,
+        undefined,
+        undefined,
+        effortsFromEnv(env),
+      )
     : getAssessmentModel();
   return new MeteredModel(model, async () => {
     const { error } = await service.rpc("record_model_call", {
