@@ -439,7 +439,14 @@ function Drawings({
   const drawing = data.drawings.find((d) => d.documentId === documentId);
   // A tag clicked that opens no line, or several (a drawing common to every package).
   const [clicked, setClicked] = useState<{ tag: string; ids: string[] } | null>(null);
-  const [page, setPage] = useState<{ page: number; hasText: boolean } | null>(null);
+  // The page the viewer reports, kept with its drawing: a report never applies to another one,
+  // and choosing the drawing already shown keeps it (the viewer does not report it again).
+  const [reported, setPage] = useState<{
+    documentId: string;
+    page: number;
+    hasText: boolean;
+  } | null>(null);
+  const page = reported && reported.documentId === documentId ? reported : null;
   // The line being placed: placing stops when another line is shown.
   const [placing, setPlacing] = useState<string | null>(null);
   const { act, errorAlert } = useAction();
@@ -525,7 +532,6 @@ function Drawings({
             disabled={!hydrated}
             onChange={(e) => {
               setDocumentId(e.target.value);
-              setPage(null);
               setPlacing(null);
               setClicked(null);
             }}
@@ -551,7 +557,8 @@ function Drawings({
               source={{ documentId: drawing.documentId, page: 1 }}
               overlay={{
                 targets: targets(drawing),
-                onPage: (on, hasText) => setPage({ page: on, hasText }),
+                onPage: (on, hasText) =>
+                  setPage({ documentId: drawing.documentId, page: on, hasText }),
                 onPlace:
                   isPlacing && line
                     ? (on, x, y) => {
