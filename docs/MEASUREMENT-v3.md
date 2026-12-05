@@ -38,6 +38,7 @@ opinion.
 | Items are validated, corrected or rejected by an internal producer or checker only; a design office account is refused (`42501`); a decision on a stale row is refused (`AR003`) | same |
 | A validated item becomes a check: `threshold` on the fabricated 3 m/s requirement, run, `violated`, assurance `formal_proof`; a typed value or a passage of another note is refused as its input (`AR071`) | same; `tests/e2e/notes.spec.ts` (English and French) |
 | An item no rule covers: `not_checked`, then a human review with reviewer and reason | `tests/db/note-inventory.test.ts` |
+| A check whose result computed nothing (`not_verifiable`) leaves its item pending until a person reviews it; a superseded note takes no new check and a run does not clear its revalidation | same |
 | A note with a pending item, or with no inventory, does not leave internal checking: the register's `verified` event and the workflow's `validate` are refused (`AR070`); once settled, both pass | same |
 | A revised note (new index of the same entry) turns the earlier note's checks `to_revalidate`, cause `note_revised` | same |
 | The design office reads its own notes' items and results, never derogations, other parties' notes or who decided | same; `tests/db/access-model.test.ts`, `tests/db/access-model-migration.test.ts` |
