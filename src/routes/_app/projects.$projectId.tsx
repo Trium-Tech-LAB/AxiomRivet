@@ -2,12 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ExportButton } from "@/components/ExportButton";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
+import { PhaseSourcesPanel } from "@/components/project/PhaseSourcesPanel";
 import { ReplySheetPanel } from "@/components/project/ReplySheetPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
 import { MembersPanel } from "@/components/workflow/WorkflowPanel";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
 import { listWorkPackages } from "@/lib/contract/contract";
+import { getPhaseSources } from "@/lib/execution/execution";
 import { getIntake } from "@/lib/intake/intake";
 import { getProject } from "@/lib/projects";
 import { getReplyTemplate } from "@/lib/reply-sheet/functions";
@@ -17,16 +19,25 @@ import { getWorkflow } from "@/lib/workflow/workflow";
 export const Route = createFileRoute("/_app/projects/$projectId")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, specifications, commentSources, chains, workPackages, replyTemplate, intake] =
-      await Promise.all([
-        getProject({ data }),
-        listSpecifications({ data }),
-        listCommentSources({ data }),
-        listChains({ data }),
-        listWorkPackages({ data }),
-        getReplyTemplate({ data }),
-        getIntake({ data }),
-      ]);
+    const [
+      project,
+      specifications,
+      commentSources,
+      chains,
+      workPackages,
+      replyTemplate,
+      intake,
+      phaseSources,
+    ] = await Promise.all([
+      getProject({ data }),
+      listSpecifications({ data }),
+      listCommentSources({ data }),
+      listChains({ data }),
+      listWorkPackages({ data }),
+      getReplyTemplate({ data }),
+      getIntake({ data }),
+      getPhaseSources({ data }),
+    ]);
     const workflow = await getWorkflow({ data });
     return {
       project,
@@ -36,6 +47,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       workPackages,
       replyTemplate,
       intake,
+      phaseSources,
       workflow,
     };
   },
@@ -51,6 +63,7 @@ function ProjectPage() {
     workPackages,
     replyTemplate,
     intake,
+    phaseSources,
     workflow,
   } = Route.useLoaderData();
   return (
@@ -65,6 +78,7 @@ function ProjectPage() {
         workPackages={workPackages}
         intake={intake}
       />
+      <PhaseSourcesPanel projectId={project.id} sources={phaseSources} />
       <CommentsPanel projectId={project.id} sources={commentSources} />
       <ReplySheetPanel
         projectId={project.id}

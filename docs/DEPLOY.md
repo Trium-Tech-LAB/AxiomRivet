@@ -234,6 +234,13 @@ holds a remark moved to another work package, is not: the office then reads its 
 their snapshots only. A client's second-round sheet often repeats our earlier replies in a column:
 an office that reads the whole sheet reads them too.
 
+Execution documents (calculation notes, datasheets, method statements, execution drawings, each
+filed under a deliverable and an index) and site meeting minutes (R15) are never read by a design
+office and cannot be shared with one by hand. An internal account limited to some work packages
+reads an execution document when it reads the deliverable's work package, and minutes linked to
+one of its packages or to none. A remark or a reply found by the search is read only by an
+account that reads that remark or reply.
+
 Revoking an account or removing a work package from its list takes effect at its next request.
 A **download link already issued stays valid for up to one hour** after that (signed Storage
 links last an hour): someone who copied it can still fetch that one file until it expires.

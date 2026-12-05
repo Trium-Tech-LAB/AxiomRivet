@@ -28,15 +28,21 @@ import { PARTY_ICON, partyColor } from "@/components/Party";
 import { SourceProvider } from "@/components/source/SourceViewer";
 import { type MessageKey, useT } from "@/i18n";
 import { getCurrentUser, signOut } from "@/lib/auth";
+import { isExternalAccount } from "@/lib/office/office";
 import { listProjects } from "@/lib/projects";
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
     // The database refuses a session without its second factor; this only routes to it.
     if (!user.aal2) throw redirect({ to: "/second-factor" });
-    return { user };
+    const external = await isExternalAccount();
+    // R12: a design office works from its own view; our register and imports are not its screens.
+    const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register)?\/?$/);
+    if (external && ours?.[1])
+      throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
+    return { user, external };
   },
   loader: () => listProjects(),
   component: AppLayout,
@@ -62,7 +68,7 @@ function Group({ label, children }: { label?: MessageKey; children: ReactNode })
 type ProjectPath = `/projects/$projectId${"" | `/${string}`}`;
 
 /** The sections of a project, in the order of the mockup: what we hold, what waits, the tools. */
-function ProjectNav({ projectId }: { projectId: string }) {
+function ProjectNav({ projectId, external }: { projectId: string; external: boolean }) {
   const t = useT();
   const params = { projectId };
   const link = (to: ProjectPath, label: MessageKey, Icon: LucideIcon, exact = false) => (
@@ -92,6 +98,16 @@ function ProjectNav({ projectId }: { projectId: string }) {
       </Link>
     );
   };
+  // R12: a design office sees its deliverables, the contract, search and the parties.
+  if (external)
+    return (
+      <Group>
+        {link("/projects/$projectId/office", "register.open", FileText)}
+        {link("/projects/$projectId/contract", "contract.open", Landmark)}
+        {link("/projects/$projectId/search", "search.open", Search)}
+        {link("/projects/$projectId/parties", "parties.open", Users)}
+      </Group>
+    );
   return (
     <>
       <Group>
@@ -155,7 +171,7 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
 /** Every signed-in screen: the sidebar, the project bar, the source viewer beside the content. */
 function AppLayout() {
   const t = useT();
-  const { deploymentAdmin } = Route.useRouteContext();
+  const { deploymentAdmin, external } = Route.useRouteContext();
   const { projectId } = useParams({ strict: false }) as { projectId?: string };
   const doSignOut = useServerFn(signOut);
   return (
@@ -169,7 +185,7 @@ function AppLayout() {
           <Wordmark />
         </Link>
         <nav aria-label={t("nav.main")} className="flex gap-0.5 md:flex-col">
-          {projectId && <ProjectNav projectId={projectId} />}
+          {projectId && <ProjectNav projectId={projectId} external={external} />}
         </nav>
         <div className="flex flex-wrap gap-0.5 md:mt-auto md:flex-col md:pt-4">
           <Link to="/projects" activeOptions={{ exact: true }} className={item}>

@@ -29,7 +29,7 @@ export const getRegister = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), entryId: z.uuid().optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [rows, packages, roles, codes, entry] = await Promise.all([
+    const [rows, packages, roles, codes, entry, assigned, sent, parties] = await Promise.all([
       readRegister(supabase, data.projectId),
       supabase
         .from("work_package")
@@ -43,8 +43,38 @@ export const getRegister = createServerFn({ method: "GET" })
         .eq("project_id", data.projectId)
         .order("seq"),
       data.entryId ? readEntry(supabase, data.entryId) : null,
+      supabase
+        .from("register_entry_party")
+        .select("entry_id, party(kind, name)")
+        .eq("project_id", data.projectId)
+        .order("seq"),
+      supabase.from("rework_package").select("return_document_id").eq("project_id", data.projectId),
+      supabase
+        .from("party")
+        .select("id, kind, name")
+        .eq("project_id", data.projectId)
+        .order("created_at"),
     ]);
-    for (const r of [packages, roles, codes]) if (r.error) throw new Error(r.error.message);
+    for (const r of [packages, roles, codes, assigned, sent, parties])
+      if (r.error) throw new Error(r.error.message);
+    // R12: the design office producing each entry (latest assignment), and whether the remarks to
+    // rework of its last return are sent to it.
+    const officeOf = new Map<string, string | null>();
+    for (const a of assigned.data ?? [])
+      officeOf.set(a.entry_id, a.party?.kind === "internal" ? null : (a.party?.name ?? null));
+    const sentReturns = new Set((sent.data ?? []).map((p) => p.return_document_id));
+    const offices = Object.fromEntries(
+      rows
+        .filter((r) => officeOf.get(r.entryId))
+        .map((r) => [
+          r.entryId,
+          {
+            name: officeOf.get(r.entryId) ?? "",
+            toSend:
+              r.step === "drafting" && r.nextIndex && !sentReturns.has(r.returnDocumentId ?? ""),
+          },
+        ]),
+    );
     // The meaning in force of each code, and the codes seen on returns that have none.
     const meanings = new Map<string, "accepted" | "resubmit" | "refused" | null>(
       (codes.data ?? []).map((c) => [c.code, c.meaning]),
@@ -58,6 +88,11 @@ export const getRegister = createServerFn({ method: "GET" })
       roles: (roles.data ?? []) as ProjectRole[],
       codes: [...meanings].map(([code, meaning]) => ({ code, meaning })),
       entry,
+      offices,
+      parties: (parties.data ?? []).map((p) => ({
+        id: p.id,
+        name: p.kind === "internal" ? null : p.name,
+      })),
     };
   });
 
@@ -124,14 +159,8 @@ export const recordIndexEvent = createServerFn({ method: "POST" })
   .validator(
     z.object({
       entryId: z.uuid(),
-      kind: z.enum([
-        "drafted",
-        "verified",
-        "verification_returned",
-        "approved",
-        "approval_returned",
-        "deposited",
-      ]),
+      // A return goes through returnIndex (R12), with our remarks.
+      kind: z.enum(["drafted", "verified", "approved", "deposited"]),
       index: z.string().trim().max(50).optional(),
       occurredOn: z.iso.date().optional(),
       reason: z.string().trim().max(2000).optional(),
@@ -201,6 +230,18 @@ export const pinEntry = createServerFn({ method: "POST" })
       entry_id: data.entryId,
       position: data.position,
       reason: data.reason,
+    });
+    return outcome(error);
+  });
+
+/** R12: the party that produces an entry, ours or a design office's (R11 assignment). */
+export const assignEntry = createServerFn({ method: "POST" })
+  .validator(z.object({ entryId: z.uuid(), partyId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("assign_register_entry", {
+      p_entry_id: data.entryId,
+      p_party_id: data.partyId,
     });
     return outcome(error);
   });

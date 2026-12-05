@@ -14,6 +14,12 @@ import { DB_URL, ownerSql } from "./helpers";
 
 const dir = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 const FIRST = "20261207200000";
+// The last migration of R11: later steps (R15's review fragments) change what accounts read on
+// purpose, so they are applied after the comparison, before the catalog guards.
+const LAST = "20261207299999";
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort();
 const name = `axr_r11_${randomUUID().slice(0, 8)}`;
 const url = DB_URL.replace(/\/[^/?]*(\?.*)?$/, `/${name}`);
 
@@ -145,9 +151,6 @@ let relations: string[];
 beforeAll(() => {
   ownerSql(`create database ${name}`);
   psql("-c", STUBS);
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith(".sql"))
-    .sort();
   apply(files.filter((f) => f < FIRST));
   const wp = (n: number, code: string) =>
     `select public.create_work_package('${PROJECT}', '${code}', 'Lot ${code}', 'hvac') as wp${n} \\gset`;
@@ -211,7 +214,7 @@ beforeAll(() => {
   before = Object.fromEntries(
     Object.entries(ACCOUNTS).map(([who, user]) => [who, snapshot(user, relations)]),
   );
-  apply(files.filter((f) => f >= FIRST));
+  apply(files.filter((f) => f >= FIRST && f < LAST));
 }, 300_000);
 
 afterAll(() => {
@@ -228,7 +231,7 @@ describe("the access-model migrations", () => {
     expect(before.outsider?.["public.document"]).toBe("0 d41d8cd98f00b204e9800998ecf8427e");
     for (const [who, user] of Object.entries(ACCOUNTS))
       expect({ who, read: snapshot(user, relations) }).toEqual({ who, read: before[who] });
-  });
+  }, 300_000);
 
   it("keep the meaning of granting and revoking a role (expert review, M1)", () => {
     expect(writesBefore[3]).toBe("0");
@@ -247,6 +250,8 @@ describe("the access-model migrations", () => {
 });
 
 describe("the catalog (design test 2)", () => {
+  beforeAll(() => apply(files.filter((f) => f >= LAST)), 300_000);
+
   it("starts every new predicate and helper with the second-factor check", () => {
     const late = sql(`select p.proname from pg_proc p join pg_namespace n
       on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
@@ -263,7 +268,9 @@ describe("the catalog (design test 2)", () => {
         'subject_status', 'create_deliverable', 'feedback_export', 'triage_feedback',
         'record_sampled_audit_verdict', 'sampled_audit_report', 'decide_validation',
         'record_assessment', 'save_model_settings', 'model_settings_status',
-        'record_account_action', 'can_reissue_link'])
+        'record_account_action', 'can_reissue_link', 'require_entry_office',
+        'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
+        'send_rework_package', 'decide_index_remark_link'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -320,6 +327,15 @@ describe("the catalog (design test 2)", () => {
         "revoke_party_member",
         "set_member_scope",
         "share_document",
+      ],
+      // R12: the design office's account on its own entry, or our role and the entry's scope.
+      office: [
+        "decide_index_remark_link",
+        "deposit_index_file",
+        "design_office_work",
+        "reply_index_remark",
+        "return_index",
+        "send_rework_package",
       ],
       // Membership, ownership or the readable subject row.
       member: [

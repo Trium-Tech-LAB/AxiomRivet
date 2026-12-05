@@ -191,7 +191,11 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
           </span>
           <span className="line-clamp-3 text-sm">{hit.text}</span>
           <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span className="rounded bg-muted px-1.5 font-medium text-foreground">
+              {t(`search.phases.${hit.phase}`)}
+            </span>
             {[
+              ...sourceOf(hit, t, date),
               place,
               hit.article ? t("search.article", { article: hit.article }) : null,
               hit.effective_on ? t("search.from", { date: date(hit.effective_on) }) : null,
@@ -206,4 +210,31 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
       </button>
     </li>
   );
+}
+
+/** Where a hit of another phase than the contract comes from: its code, index and date. */
+function sourceOf(hit: Hit, t: ReturnType<typeof useT>, date: (iso: string) => string) {
+  const index = hit.source_index && t("search.index", { index: hit.source_index });
+  switch (hit.phase) {
+    case "execution":
+      return [
+        hit.source_code,
+        index,
+        hit.source_date && t("search.deposited", { date: date(hit.source_date) }),
+      ];
+    case "review":
+      return [
+        hit.source_code,
+        index,
+        hit.review_code,
+        hit.source_date && t("search.returned", { date: date(hit.source_date) }),
+      ];
+    case "site_meeting":
+      return [
+        hit.source_code && t("search.meeting", { number: hit.source_code }),
+        hit.source_date ? date(hit.source_date) : t("search.undated"),
+      ];
+    default:
+      return [];
+  }
 }

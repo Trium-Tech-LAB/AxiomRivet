@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { CONTRACT_PHASES } from "../contract/kinds";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
@@ -38,6 +39,7 @@ export const listRequirements = createServerFn({ method: "GET" })
           "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
         )
         .eq("project_id", data.projectId)
+        .in("phase", CONTRACT_PHASES)
         .order("document_id")
         .order("ordinal"),
       // Read as of a date: the latest row of each requirement inserted by then.

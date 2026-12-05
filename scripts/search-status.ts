@@ -1,6 +1,7 @@
 // Shows what the hybrid search runs on, and whether the index covers Postgres:
 //   pnpm search:status
 // Exits 1 when Qdrant is down or not the pinned version, or the model is missing or altered.
+import { CONTRACT_PHASES } from "../src/lib/contract/kinds.ts";
 import { MODEL_ID, QDRANT_VERSION, searchMode } from "../src/lib/search/config.ts";
 import { localEmbedder, verifyModelFiles } from "../src/lib/search/embedder.server.ts";
 import { collectionFor } from "../src/lib/search/index.server.ts";
@@ -31,7 +32,10 @@ async function main(): Promise<number> {
     if (!failed) {
       const collection = collectionFor(embedder);
       const db = serviceClient();
-      const fragments = await db.from("fragment").select("id", { count: "exact", head: true });
+      const fragments = await db
+        .from("fragment")
+        .select("id", { count: "exact", head: true })
+        .in("phase", CONTRACT_PHASES);
       const points = (await qdrant.exists(collection))
         ? (
             await (
