@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { z } from "zod";
-import { type Locale, translate } from "../../i18n";
+import { type Locale, locales, translate } from "../../i18n";
 import {
   AlreadyInChainError,
   type CommentImportResult,
@@ -244,6 +244,11 @@ export const listMappingSchema = z.object({
     .regex(/^[A-Z]{1,3}$/)
     .nullish(),
   kind: z.enum(["drawing", "calculation_note", "datasheet", "method_statement", "other"]),
+  /** When set, each row's kind is read from this column instead of `kind`. */
+  kindColumn: z
+    .string()
+    .regex(/^[A-Z]{1,3}$/)
+    .nullish(),
 });
 export type ListMapping = z.infer<typeof listMappingSchema>;
 
@@ -253,8 +258,34 @@ export const LIST_SKIP_REASONS = [
   "duplicate",
   "unknownWorkPackage",
   "invalidDate",
+  "unknownKind",
 ] as const;
 export type ListSkip = { row: number; reason: (typeof LIST_SKIP_REASONS)[number] };
+
+const foldKind = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[\s_]+/g, " ")
+    .trim();
+
+/**
+ * The register kind a list cell names: its identifier or its label in any interface language,
+ * ignoring case, accents and spacing. Anything else, an empty cell included, names no kind: the
+ * row is skipped and counted rather than given a guessed kind, since R19 inventories and guards a
+ * calculation note by its kind.
+ */
+export function kindFromCell(text: string): ListMapping["kind"] | null {
+  const folded = foldKind(text);
+  if (!folded) return null;
+  for (const kind of listMappingSchema.shape.kind.options) {
+    if (foldKind(kind) === folded) return kind;
+    for (const locale of locales)
+      if (foldKind(translate(locale, `register.kinds.${kind}`)) === folded) return kind;
+  }
+  return null;
+}
 
 /** dd/mm/yyyy, yyyy-mm-dd or a date cell, as yyyy-mm-dd; null when it is not a date. */
 function isoDate(text: string) {
@@ -297,6 +328,7 @@ export async function importRegisterList(
     const wp = text(mapping.workPackage, row);
     const planned = text(mapping.plannedOn, row);
     const plannedOn = planned ? isoDate(planned) : null;
+    const kind = mapping.kindColumn ? kindFromCell(text(mapping.kindColumn, row)) : mapping.kind;
     const reason = !code
       ? "noCode"
       : !title
@@ -307,9 +339,11 @@ export async function importRegisterList(
             ? "unknownWorkPackage"
             : planned && !plannedOn
               ? "invalidDate"
-              : null;
-    if (reason) {
-      skipped.push({ row, reason });
+              : !kind
+                ? "unknownKind"
+                : null;
+    if (reason || !kind) {
+      skipped.push({ row, reason: reason ?? "unknownKind" });
       continue;
     }
     seen.add(code);
@@ -317,7 +351,7 @@ export async function importRegisterList(
       project_id: projectId,
       code,
       title,
-      kind: mapping.kind,
+      kind,
       work_package_id: wp ? (packageOf.get(wp) ?? null) : null,
       planned_on: plannedOn,
       planned_source: plannedOn ? "imported" : null,

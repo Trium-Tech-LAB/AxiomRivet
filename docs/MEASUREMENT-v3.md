@@ -336,7 +336,8 @@ the local stack:
    linked to the smoke control package, a CCAP common to both, all three in force today (screen
    and `baseline_in_force`).
 2. A requirement of the CCTP validated by a person (3 m/s in the main ducts).
-3. The document list imported with its columns mapped, a review code `VSO` mapped to "accepted".
+3. The document list imported with its columns mapped, each row's kind read from its kind column,
+   and a review code `VSO` mapped to "accepted".
 4. A calculation note filed under its register entry at index A. Its checker's "verified" is
    refused while the note has no inventory (`AR070`). The model's inventory is proposed
    (simulated model), a person validates the velocity item and rejects the others; the threshold
@@ -370,13 +371,17 @@ the local stack:
 - A violated result is shown for one validated requirement on one object; nothing is said about
   the note, the drawing or the project as a whole.
 
-### Found while building it
+### Found while building it, and fixed
 
-A list import gives every row the same kind (drawing by default). A calculation note listed among
-drawings is therefore registered as a drawing: R19 neither inventories it nor holds back its
-verification. The scenario adds its note by hand with the kind "calculation note". Until a list can
-carry a kind per row, a mixed list must be imported once per kind, or its notes added by hand; this
-is written here, not fixed in R34.
+A list import gave every row the same kind (drawing by default), and an entry's kind cannot be
+changed afterwards. A calculation note listed among drawings was therefore registered as a
+drawing, and R19 neither inventoried it nor held back its verification. The list import now takes
+an optional kind column: each row's kind is read from it (the kind's identifier or its label in
+either interface language, ignoring case, accents and spacing), and a row whose kind is not
+recognised, an empty cell included, is skipped and listed as "kind not recognised", never given
+a guessed kind (`tests/db/register-statuses.test.ts`). The scenario imports its note this way.
+Without the column, the kind chosen for the whole list still applies, so a mixed list imported
+without it keeps the gap.
 
 ### On the real sample (pending)
 

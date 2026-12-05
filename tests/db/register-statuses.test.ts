@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { findSavedMapping } from "@/lib/comments/mapping.server";
 import { previewSheets } from "@/lib/comments/xlsx";
@@ -5,6 +6,7 @@ import { counts, list, rank, STATUSES } from "@/lib/register/rank";
 import {
   importIndexReturn,
   importRegisterList,
+  kindFromCell,
   readEntry,
   readRegister,
 } from "@/lib/register/register.server";
@@ -184,5 +186,65 @@ describe("ranking, criteria 1, 4 and 5", () => {
     const detail = await readEntry(t.owner.db, ids["R-4"] ?? "");
     expect(detail?.remarks.map((r) => r.action)).toEqual(["rework", "rework", "reply_only"]);
     expect((await stateOf(t.owner.db, ids["R-4"] ?? "")).step).toBe("drafting");
+  });
+});
+
+describe("a list whose rows carry their kind (R34)", () => {
+  it("reads labels in either language, ignoring case, accents and spacing, and names nothing else", () => {
+    expect(kindFromCell("Note de calcul")).toBe("calculation_note");
+    expect(kindFromCell("calculation NOTE")).toBe("calculation_note");
+    expect(kindFromCell("calculation_note")).toBe("calculation_note");
+    expect(kindFromCell(" fiche  technique ")).toBe("datasheet");
+    expect(kindFromCell("Procedure d'execution")).toBe("method_statement");
+    expect(kindFromCell("PLAN")).toBe("drawing");
+    for (const text of ["", "  ", "NDC", "Note", "Plans", "Synoptique"])
+      expect({ text, kind: kindFromCell(text) }).toEqual({ text, kind: null });
+  });
+
+  it("gives each entry the kind of its row, and skips and counts a row whose kind is not read", async () => {
+    const t = await registerTeam();
+    for (const code of ["CVC", "DES"])
+      await must(
+        t.owner.db.rpc("create_work_package", {
+          p_project_id: t.projectId,
+          p_code: code,
+          p_name: code,
+          p_trade: code === "CVC" ? "hvac" : "smoke_control",
+        }),
+      );
+    const mapping = {
+      sheet: REGISTER_LIST.sheet,
+      ...REGISTER_LIST.columns,
+      kind: "drawing" as const,
+      kindColumn: REGISTER_LIST.kindColumn,
+    };
+    expect(await importRegisterList(t.owner.db, t.projectId, await buildList(), mapping)).toEqual({
+      ok: true,
+      sourceRows: REGISTER_LIST.rows.length,
+      created: 5,
+      skipped: REGISTER_LIST.skipped,
+    });
+    const entries = await must(
+      t.owner.db.from("register_entry").select("code, kind").eq("project_id", t.projectId),
+    );
+    expect(Object.fromEntries(entries.map((e) => [e.code, e.kind]))).toEqual(REGISTER_LIST.kinds);
+
+    // An unknown or empty kind is never replaced by the default kind: the row is skipped.
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet(REGISTER_LIST.sheet);
+    sheet.addRow(["Code", "Désignation", "Lot", "Date prévue", "Type"]);
+    sheet.addRow(["CVC-SYN-004", "Synoptique de ventilation", "CVC", "", "Synoptique"]);
+    sheet.addRow(["CVC-NDC-005", "Note sans type", "CVC", "", ""]);
+    sheet.addRow(["CVC-PLN-006", "Plan du R+2", "CVC", "", "plan"]);
+    const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+    expect(await importRegisterList(t.owner.db, t.projectId, bytes, mapping)).toEqual({
+      ok: true,
+      sourceRows: 3,
+      created: 1,
+      skipped: [
+        { row: 2, reason: "unknownKind" },
+        { row: 3, reason: "unknownKind" },
+      ],
+    });
   });
 });

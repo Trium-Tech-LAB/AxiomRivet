@@ -164,26 +164,10 @@ for (const [locale, c] of [
     await page
       .getByLabel(c.register.list.workPackage)
       .selectOption(REGISTER_LIST.columns.workPackage);
+    // Each row's kind read from the list: the calculation note is one, so R19 guards it.
+    await page.getByLabel(c.register.list.kindColumn).selectOption(REGISTER_LIST.kindColumn);
     await page.getByRole("button", { name: c.register.list.import }).click();
     await expect(page.getByTestId("list-created")).toHaveText("5");
-    // A list import gives all its rows one kind (drawings here): the calculation note, which
-    // R19 inventories and guards by its kind, is added by hand.
-    await page.getByRole("link", { name: c.register.add.open }).click();
-    const addEntry = page
-      .locator("form")
-      .filter({ has: page.getByRole("button", { name: c.register.add.submit }) });
-    await addEntry.getByLabel(c.register.columns.code, { exact: true }).fill("CVC-NDC-010");
-    await addEntry
-      .getByLabel(c.register.columns.title, { exact: true })
-      .fill("Note de calcul des vitesses");
-    await addEntry
-      .getByLabel(c.register.columns.kind, { exact: true })
-      .selectOption("calculation_note");
-    await addEntry
-      .getByLabel(c.register.columns.workPackage, { exact: true })
-      .selectOption({ label: "CVC" });
-    await addEntry.getByRole("button", { name: c.register.add.submit }).click();
-    await expect(page.getByTestId("entry-CVC-NDC-010")).toBeVisible();
     await page.getByRole("link", { name: c.register.codes.open }).click();
     await expect(page.getByRole("table", { name: c.register.codes.open })).toBeVisible();
     await page.getByLabel(c.register.codes.code, { exact: true }).fill("VSO");
@@ -211,15 +195,15 @@ for (const [locale, c] of [
       );
 
     // 4. The calculation note, index A, read and checked before it leaves us.
-    await row("CVC-NDC-010").getByRole("button", { name: c.register.actions.recordIndex }).click();
-    await expect(row("CVC-NDC-010").getByTestId("step")).toHaveText(c.register.steps.verification);
+    await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.recordIndex }).click();
+    await expect(row("CVC-NDC-002").getByTestId("step")).toHaveText(c.register.steps.verification);
     await go(page, project);
     const execution = page.getByRole("form", { name: c.phaseSources.execution });
     await expect(async () => {
       await execution.getByLabel(c.phaseSources.entry).selectOption("");
       await execution
         .getByLabel(c.phaseSources.entry)
-        .selectOption({ label: "Note de calcul des vitesses · CVC-NDC-010" });
+        .selectOption({ label: "Note de calcul des débits · CVC-NDC-002" });
       await expect(execution.getByRole("option", { name: "A", exact: true })).toHaveCount(1, {
         timeout: 2_000,
       });
@@ -228,11 +212,11 @@ for (const [locale, c] of [
     await execution.getByLabel(c.phaseSources.file).setInputFiles(fixture(NOTE_PDF.file));
     await execution.getByRole("button", { name: c.phaseSources.import }).click();
     await expect(
-      page.getByText(`Note de calcul des vitesses · ${t("search.index", { index: "A" })}`),
+      page.getByText(`Note de calcul des débits · ${t("search.index", { index: "A" })}`),
     ).toBeVisible();
 
     // A note with no inventory does not leave internal checking.
-    expect((await by(checker, "CVC-NDC-010", "verified")).error?.code).toBe("AR070");
+    expect((await by(checker, "CVC-NDC-002", "verified")).error?.code).toBe("AR070");
 
     await go(page, `${project}/notes`);
     const note = page.getByTestId("note");
@@ -261,14 +245,14 @@ for (const [locale, c] of [
     // The checker returns the note for its velocity: it does not leave us.
     expect(
       (
-        await by(checker, "CVC-NDC-010", "verification_returned", {
+        await by(checker, "CVC-NDC-002", "verification_returned", {
           p_index: "A",
           p_reason: "Vitesse en gaine principale au-dessus de l'exigence du CCTP.",
         })
       ).error,
     ).toBeNull();
     await go(page, `${project}/register`);
-    await expect(row("CVC-NDC-010").getByTestId("step")).toHaveText(c.register.steps.drafting);
+    await expect(row("CVC-NDC-002").getByTestId("step")).toHaveText(c.register.steps.drafting);
 
     // 5. A drawing, index A: verified, approved, deposited, returned VSO, so accepted.
     await row("CVC-PLN-001").getByRole("button", { name: c.register.actions.recordIndex }).click();

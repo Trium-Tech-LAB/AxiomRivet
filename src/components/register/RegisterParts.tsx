@@ -298,6 +298,7 @@ export function ListImport({ projectId }: { projectId: string }) {
             workPackage: mapping.workPackage || null,
             plannedOn: mapping.plannedOn || null,
             kind: mapping.kind,
+            kindColumn: mapping.kindColumn || null,
           }),
         );
         const outcome = await importList({ data });
@@ -355,11 +356,13 @@ export function ListImport({ projectId }: { projectId: string }) {
           {select("title", "register.list.title", true)}
           {select("workPackage", "register.list.workPackage", false)}
           {select("plannedOn", "register.list.plannedOn", false)}
+          {select("kindColumn", "register.list.kindColumn", false)}
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-kind`}>{t("register.columns.kind")}</Label>
             <select
               id={`${id}-kind`}
               className={selectClass}
+              disabled={Boolean(mapping.kindColumn)}
               value={mapping.kind}
               onChange={(e) => setMapping({ ...mapping, kind: e.target.value })}
             >
@@ -371,6 +374,9 @@ export function ListImport({ projectId }: { projectId: string }) {
             </select>
           </div>
           <Button type="submit">{t("register.list.import")}</Button>
+          <p className="basis-full text-xs text-muted-foreground">
+            {t("register.list.kindColumnHelp")}
+          </p>
         </div>
       )}
       <Refusal error={error} />

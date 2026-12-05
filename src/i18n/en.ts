@@ -1544,6 +1544,9 @@ export const en = {
       title: "Title column",
       workPackage: "Work package column",
       plannedOn: "Planned date column",
+      kindColumn: "Kind column",
+      kindColumnHelp:
+        "When set, each row's kind is read from it (drawing, calculation note, datasheet...). A row whose kind is not recognised is skipped and listed.",
       import: "Import the list",
       sourceRows: "Rows in the file",
       created: "Documents created",
@@ -1555,6 +1558,7 @@ export const en = {
         duplicate: "code already in the register",
         unknownWorkPackage: "unknown work package",
         invalidDate: "date not readable",
+        unknownKind: "kind not recognised",
       },
     },
     codes: {
