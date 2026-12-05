@@ -1,0 +1,28 @@
+# What the application image is built from (deploy/image/Dockerfile): an allow-list, so that
+# nothing else of the checkout, above all corpus/ and standards/, ever enters an image.
+*
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!tsr.config.json
+!vite.config.ts
+!vitest.config.ts
+!components.json
+!src/
+!scripts/
+!evals/lib/
+!engine/Cargo.toml
+!engine/Cargo.lock
+!engine/src/
+!lean/
+!supabase/migrations/
+!tests/unit/
+!tests/fixtures/
+!tests/totp.ts
+!deploy/demo/
+# Never, even under an allowed directory.
+**/.env*
+**/node_modules
+**/.local
+**/*.olean
+lean/.lake

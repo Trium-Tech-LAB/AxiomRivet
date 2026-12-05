@@ -12,14 +12,17 @@ import {
   Landmark,
   LayoutGrid,
   Library,
+  Link2,
   ListChecks,
   LogOut,
   type LucideIcon,
+  MessageCircleQuestionMark,
   MessageSquare,
   Scale,
   Search,
   Send,
   Settings,
+  Stethoscope,
   UserCog,
   Users,
 } from "lucide-react";
@@ -42,7 +45,7 @@ export const Route = createFileRoute("/_app")({
     if (!user.aal2) throw redirect({ to: "/second-factor" });
     const external = await isExternalAccount();
     // R12: a design office works from its own view; our register and imports are not its screens.
-    const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register)?\/?$/);
+    const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register|\/links)?\/?$/);
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
     return { user, external };
@@ -106,6 +109,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     return (
       <Group>
         {link("/projects/$projectId/office", "register.open", FileText)}
+        {link("/projects/$projectId/questions", "questions.open", MessageCircleQuestionMark)}
         {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/search", "search.open", Search)}
@@ -116,6 +120,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     <>
       <Group>
         {link("/projects/$projectId/register", "register.open", FileText)}
+        {link("/projects/$projectId/links", "links.open", Link2)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
         {link("/projects/$projectId/references", "references.open", Library)}
@@ -129,6 +134,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {holder("design_office", "nav.withDesignOffice")}
         {holder("project_manager", "nav.withProjectManager")}
         {link("/projects/$projectId/orders", "orders.open", Send)}
+        {link("/projects/$projectId/questions", "questions.open", MessageCircleQuestionMark)}
       </Group>
       <Group label="nav.groups.tools">
         {link("/projects/$projectId/search", "search.open", Search)}
@@ -183,7 +189,7 @@ function AppLayout() {
   const doSignOut = useServerFn(signOut);
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-0.5 overflow-x-auto px-2.5 py-3 md:sticky md:top-0 md:h-screen md:overflow-y-auto md:py-4">
+      <aside className="flex flex-col gap-0.5 overflow-x-auto px-2.5 py-3 md:sticky md:top-(--preview-h) md:h-[calc(100vh-var(--preview-h))] md:overflow-y-auto md:py-4">
         <Link
           to="/projects"
           className="mb-2 flex items-center gap-2 rounded-lg px-3 py-1 text-[1.0625rem] focus-visible:outline-2 focus-visible:outline-ring md:mb-4"
@@ -215,6 +221,12 @@ function AppLayout() {
             <Link to="/settings/accounts" className={item}>
               <UserCog aria-hidden />
               {t("nav.accounts")}
+            </Link>
+          )}
+          {deploymentAdmin && (
+            <Link to="/settings/status" className={item}>
+              <Stethoscope aria-hidden />
+              {t("nav.status")}
             </Link>
           )}
           <button type="button" className={item} onClick={() => void doSignOut()}>

@@ -233,6 +233,8 @@ pnpm search:setup   # pinned Qdrant binary and embedding model, checked against 
 pnpm search:qdrant  # runs Qdrant on 127.0.0.1:6333 in the foreground (step 28)
 pnpm search:reindex # rebuilds the derived vector index from Postgres
 pnpm search:status  # pinned and running versions, model digest, points against fragments
+pnpm status         # versions and health of each part, as the status page shows them (R33)
+pnpm demo:load      # loads the fabricated demonstration project into a new account (R33)
 ```
 
 `pnpm test` and `pnpm e2e` need a built engine and Lean on PATH (elan, toolchain pinned in

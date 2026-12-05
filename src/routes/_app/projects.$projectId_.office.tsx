@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { OrderCard, OrderRefusal } from "@/components/orders/OrderCard";
 import { PartyChip } from "@/components/Party";
+import { QuestionCounts } from "@/components/questions/QuestionCounts";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,14 +18,19 @@ import {
 } from "@/lib/orders/orders";
 import type { Order } from "@/lib/orders/orders.server";
 import { getProject } from "@/lib/projects";
+import { getQuestionCounts } from "@/lib/questions/questions";
 
 // R12: what a design office sees of a project — its orders (R13), its entries, the one action due,
 // the remarks to rework we sent it and our returns. Never our sort of the project manager's remarks.
 export const Route = createFileRoute("/_app/projects/$projectId_/office")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, work] = await Promise.all([getProject({ data }), getOfficeWork({ data })]);
-    return { project, work };
+    const [project, work, questions] = await Promise.all([
+      getProject({ data }),
+      getOfficeWork({ data }),
+      getQuestionCounts({ data }),
+    ]);
+    return { project, work, questions };
   },
   component: OfficeScreen,
 });
@@ -68,10 +74,12 @@ function Refusal({ error }: { error: string | null }) {
 
 function OfficeScreen() {
   const t = useT();
-  const { project, work } = Route.useLoaderData();
+  const { project, work, questions } = Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("office.title")}</h1>
+      {/* R14: it reads only its own party's questions. */}
+      {questions && <QuestionCounts projectId={project.id} counts={Object.values(questions)[0]} />}
       {work.orders.length > 0 && (
         <section aria-label={t("office.orders")} className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">{t("office.orders")}</h2>
@@ -187,6 +195,15 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
             {rework.remarks.map((r) => (
               <li key={r.id} data-testid="rework-remark">
                 {r.text}
+                {r.impacts.map((i) => (
+                  <p key={i.entryId} className="text-muted-foreground" data-testid="rework-impact">
+                    {t("office.impact", {
+                      code: i.code,
+                      title: i.title,
+                      kind: t(`links.kinds.${i.kind}`),
+                    })}
+                  </p>
+                ))}
               </li>
             ))}
           </ol>

@@ -471,7 +471,7 @@ export function SourceProvider({ children }: { children: ReactNode }) {
               aria-valuenow={width}
               aria-valuemin={MIN_WIDTH}
               tabIndex={0}
-              className="source-divider sticky top-0 hidden h-screen lg:flex"
+              className="source-divider sticky top-(--preview-h) hidden h-[calc(100vh-var(--preview-h))] lg:flex"
               onDoubleClick={() => resize(DEFAULT_WIDTH)}
               onKeyDown={(event) => {
                 const step = event.shiftKey ? 128 : 32;
@@ -497,7 +497,7 @@ export function SourceProvider({ children }: { children: ReactNode }) {
               ref={panel}
               tabIndex={-1}
               aria-label={t("source.title")}
-              className="fixed inset-0 z-50 flex flex-col bg-background outline-none lg:sticky lg:top-0 lg:z-auto lg:h-screen"
+              className="fixed inset-x-0 top-(--preview-h) bottom-0 z-50 flex flex-col bg-background outline-none lg:sticky lg:top-(--preview-h) lg:z-auto lg:h-[calc(100vh-var(--preview-h))]"
               onKeyDown={(event) => {
                 if (event.key === "Escape") close();
               }}

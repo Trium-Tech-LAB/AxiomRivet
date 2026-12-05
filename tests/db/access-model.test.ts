@@ -79,6 +79,12 @@ function do1Expected(): Record<string, string[]> {
     "deployment_admin_grant",
     "derogation",
     "document_share",
+    // R12a: an external account reads no link, flag or impact decision; the kept impacts of its
+    // packages in its scope only (linked-documents.test.ts), none in this fixture.
+    "entry_flag",
+    "entry_flag_clearance",
+    "entry_link",
+    "entry_link_withdrawal",
     "feedback",
     "feedback_triage",
     // R12: rows of the entries its party produces; this fixture has none (design-office.test.ts).
@@ -102,12 +108,17 @@ function do1Expected(): Record<string, string[]> {
     "piece_revision",
     "precedence_order",
     "precedence_rank",
+    // R14: the questions with its party and their answers and closings; this fixture asks none
+    // (questions.test.ts).
+    "question",
+    "question_event",
     "project_member",
     "reference_clause",
     "reference_setting",
     "register_entry_party",
     "register_pin",
     "register_status_record",
+    "remark_impact",
     "remark_sort",
     "reply",
     "reply_link",
@@ -125,6 +136,7 @@ function do1Expected(): Record<string, string[]> {
     "revision",
     "revision_transition",
     "rework_package",
+    "rework_package_impact",
     "rework_package_remark",
     "rule_check",
     "sampled_audit",

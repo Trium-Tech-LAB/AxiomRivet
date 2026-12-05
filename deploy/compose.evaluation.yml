@@ -1,0 +1,13 @@
+# Evaluation on a workstation (install.sh --evaluation, docs/DEPLOY.md): Docker Desktop gives no
+# host network, so the HTTPS proxy joins the compose networks and publishes its port on the
+# workstation's loopback instead. Everything else is deploy/compose.yml.
+services:
+  proxy:
+    network_mode: !reset null
+    networks: [api, default]
+    environment:
+      AXR_HTTPS_BIND: 0.0.0.0
+      AXR_APP_UPSTREAM: app:3000
+      AXR_SUPABASE_UPSTREAM: gateway:8000
+    ports:
+      - 127.0.0.1:${AXR_HTTPS_PORT}:${AXR_HTTPS_PORT}

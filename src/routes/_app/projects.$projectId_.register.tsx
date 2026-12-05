@@ -13,6 +13,7 @@ import {
 } from "@/components/register/RegisterParts";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import { getEntryLinks } from "@/lib/links/links";
 import { getProject } from "@/lib/projects";
 import {
   counts,
@@ -39,11 +40,12 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
   loaderDeps: ({ search }) => ({ entry: search.entry }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, register] = await Promise.all([
+    const [project, register, links] = await Promise.all([
       getProject({ data }),
       getRegister({ data: { ...data, entryId: deps.entry } }),
+      deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
     ]);
-    return { project, register };
+    return { project, register, links };
   },
   component: RegisterScreen,
 });
@@ -57,7 +59,7 @@ const PANELS = [
 function RegisterScreen() {
   const t = useT();
   const locale = useLocale();
-  const { project, register } = Route.useLoaderData();
+  const { project, register, links } = Route.useLoaderData();
   const search = Route.useSearch();
   const { rows, today, workPackages, roles } = register;
   const packageName = (id: string) =>
@@ -282,6 +284,7 @@ function RegisterScreen() {
           today={today}
           office={register.offices[register.entry.row.entryId]}
           parties={register.parties}
+          links={links}
         />
       )}
     </section>

@@ -5,7 +5,7 @@ dependencies included), the crates of the rule engine, and the tools and model t
 The repository is under Apache-2.0 (`LICENSE`). A licence not known to be compatible is
 flagged below with its resolution; none is resolved by the script.
 
-Packages: 625. Flagged: 4. Unresolved: 0.
+Packages: 627. Flagged: 5. Unresolved: 0.
 
 ## Flagged
 
@@ -15,6 +15,7 @@ Packages: 625. Flagged: 4. Unresolved: 0.
 | npm | @fontsource-variable/geist | 5.3.0 | OFL-1.1 | Font under the SIL Open Font License 1.1, which allows bundling it with software under any licence; the font keeps its own licence. |
 | npm | @img/sharp-libvips-darwin-arm64 | 1.3.5 | LGPL-3.0-or-later | Prebuilt library loaded dynamically by sharp (through @huggingface/transformers), installed by the package manager and never redistributed by this repository; LGPL-3.0 permits that use. |
 | npm | duck | 0.1.12 | BSD | Its LICENSE file is the BSD 2-clause text (mammoth → lop → duck). |
+| tool | bubblewrap | Debian snapshot, see deploy/image/Dockerfile | LGPL-2.0-or-later | A separate program each check runs in, installed from Debian into the image that install.sh builds on the server, never redistributed by this repository; LGPL-2.0 permits that use. |
 
 ## Licences by count
 
@@ -22,7 +23,7 @@ Packages: 625. Flagged: 4. Unresolved: 0.
 |---|---|
 | MIT | 467 |
 | MIT OR Apache-2.0 | 38 |
-| Apache-2.0 | 27 |
+| Apache-2.0 | 28 |
 | ISC | 26 |
 | BSD-3-Clause | 22 |
 | BSD-2-Clause | 8 |
@@ -46,6 +47,7 @@ Packages: 625. Flagged: 4. Unresolved: 0.
 | BSD | 1 |
 | (MIT OR GPL-3.0-or-later) | 1 |
 | (MIT AND Zlib) | 1 |
+| LGPL-2.0-or-later | 1 |
 | PostgreSQL | 1 |
 
 ## Tools and model
@@ -56,5 +58,7 @@ Packages: 625. Flagged: 4. Unresolved: 0.
 | Qdrant | see src/lib/search/pins.json | Apache-2.0 |
 | multilingual-e5-small (ONNX export) | see src/lib/search/pins.json | MIT |
 | Tesseract OCR | system package | Apache-2.0 |
+| bubblewrap | Debian snapshot, see deploy/image/Dockerfile | LGPL-2.0-or-later |
+| Docker's seccomp and AppArmor profiles, adapted (deploy/security) | see deploy/security/README.md | Apache-2.0 |
 | PostgreSQL | Supabase self-hosting | PostgreSQL |
 | Supabase CLI and services | see docs/DEPLOY.md | MIT OR Apache-2.0 |
