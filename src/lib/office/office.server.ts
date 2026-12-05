@@ -5,16 +5,27 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type LinkEvidence, type LinkProposal, proposeLinks } from "../chains/threads";
 import type { Database } from "../database.types";
+import type { RefusalCause } from "../refusals/list";
 
 type Client = SupabaseClient<Database>;
 type LinkState = "proposed" | "confirmed" | "rejected";
 
 export type Exchange = {
-  files: { id: string; index: string; fileName: string; at: string; url: string | null }[];
+  files: {
+    id: string;
+    index: string;
+    fileName: string;
+    at: string;
+    url: string | null;
+    /** Stated by the design office for its company, under its order's clause (R12); no amount. */
+    hours: number | null;
+  }[];
   returns: {
     eventId: string;
     index: string;
     kind: "verification_returned" | "approval_returned";
+    /** Its cause in the register of refusals (R12b); null once withdrawn. */
+    cause: RefusalCause | null;
     reason: string | null;
     at: string;
     remarks: {
@@ -50,10 +61,10 @@ export async function readExchanges(
 ): Promise<Map<string, Exchange>> {
   const out = new Map<string, Exchange>(entryIds.map((id) => [id, noExchange()]));
   if (entryIds.length === 0) return out;
-  const [files, events, remarks, replies, packages, decided] = await Promise.all([
+  const [files, events, remarks, replies, packages, decided, causes] = await Promise.all([
     supabase
       .from("index_file")
-      .select("id, entry_id, index_label, file_name, storage_path, created_at")
+      .select("id, entry_id, index_label, file_name, storage_path, created_at, declared_hours")
       .in("entry_id", entryIds)
       .order("created_at"),
     supabase
@@ -84,7 +95,17 @@ export async function readExchanges(
           .in("entry_id", entryIds)
           .order("seq")
       : null,
+    supabase
+      .from("refusal")
+      .select("event_id, cause, refusal_withdrawal(id)")
+      .in("entry_id", entryIds)
+      .eq("kind", "index_returned"),
   ]);
+  const causeOf = new Map(
+    must(causes)
+      .filter((c) => c.refusal_withdrawal.length === 0)
+      .map((c) => [c.event_id, c.cause as RefusalCause]),
+  );
   const commentIds = must(packages).flatMap((p) =>
     p.rework_package_remark.map((r) => r.comment_id),
   );
@@ -108,6 +129,7 @@ export async function readExchanges(
       fileName: f.file_name,
       at: f.created_at,
       url: urls[i] ?? null,
+      hours: f.declared_hours,
     });
   });
   for (const e of must(events))
@@ -115,6 +137,7 @@ export async function readExchanges(
       eventId: e.id,
       index: e.index_label,
       kind: e.kind as Exchange["returns"][number]["kind"],
+      cause: causeOf.get(e.id) ?? null,
       reason: e.reason,
       at: e.created_at,
       remarks: must(remarks)

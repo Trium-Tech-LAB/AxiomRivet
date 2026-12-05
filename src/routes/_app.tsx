@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Ban,
   BookCheck,
   ChevronDown,
   ClipboardCheck,
@@ -15,6 +16,7 @@ import {
   type LucideIcon,
   MessageSquare,
   Search,
+  Send,
   Settings,
   UserCog,
   Users,
@@ -102,6 +104,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
     return (
       <Group>
         {link("/projects/$projectId/office", "register.open", FileText)}
+        {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/search", "search.open", Search)}
         {link("/projects/$projectId/parties", "parties.open", Users)}
@@ -122,10 +125,12 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
       <Group label="nav.groups.waiting">
         {holder("design_office", "nav.withDesignOffice")}
         {holder("project_manager", "nav.withProjectManager")}
+        {link("/projects/$projectId/orders", "orders.open", Send)}
       </Group>
       <Group label="nav.groups.tools">
         {link("/projects/$projectId/search", "search.open", Search)}
         {link("/projects/$projectId/dashboard", "dashboard.open", Gauge)}
+        {link("/projects/$projectId/refusals", "refusals.open", Ban)}
         {link("/projects/$projectId/feedback", "feedbackAdmin.open", Flag)}
         {link("/projects/$projectId/audit", "sampledAudit.open", BookCheck)}
         {link("/projects/$projectId/parties", "parties.open", Users)}

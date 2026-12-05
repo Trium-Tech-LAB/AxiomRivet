@@ -90,6 +90,14 @@ function do1Expected(): Record<string, string[]> {
     "model_call",
     "model_settings",
     "model_settings_secret",
+    // R13: the orders to its party, their packages, acknowledgements and clause decisions; this
+    // fixture sends none (orders.test.ts). A piece's revision: never read by an external party.
+    "party_order",
+    "party_order_ack",
+    "party_order_clause",
+    "party_order_entry",
+    "party_order_piece",
+    "piece_revision",
     "precedence_order",
     "precedence_rank",
     "project_member",
@@ -100,6 +108,10 @@ function do1Expected(): Record<string, string[]> {
     "reply",
     "reply_link",
     "reply_sheet_template",
+    // R12b: the returns of the entries its party produces, never our remarks not accepted; this
+    // fixture returns none (refusals.test.ts).
+    "refusal",
+    "refusal_withdrawal",
     "requirement",
     "requirement_scan",
     "requirement_version",
