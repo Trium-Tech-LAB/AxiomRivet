@@ -442,6 +442,8 @@ function Drawings({
   const [page, setPage] = useState<{ page: number; hasText: boolean } | null>(null);
   const [placing, setPlacing] = useState(false);
   const { act, errorAlert } = useAction();
+  // A choice before hydration would be lost.
+  const hydrated = useHydrated();
   const line = data.lines.find((l) => l.id === selected);
 
   const open = (tag: string, ids: string[]) => {
@@ -511,6 +513,7 @@ function Drawings({
             id={`${id}-drawing`}
             className={`${selectClass} w-fit`}
             value={documentId}
+            disabled={!hydrated}
             onChange={(e) => {
               setDocumentId(e.target.value);
               setPage(null);
@@ -574,7 +577,11 @@ function Drawings({
                     <ul>
                       {clicked.ids.map((lineId) => (
                         <li key={lineId}>
-                          <Button variant="link" onClick={() => open(clicked.tag, [lineId])}>
+                          <Button
+                            variant="link"
+                            disabled={!hydrated}
+                            onClick={() => open(clicked.tag, [lineId])}
+                          >
                             {clicked.tag}{" "}
                             {packageCode(
                               data,
@@ -608,6 +615,7 @@ function Drawings({
                     variant="outline"
                     size="sm"
                     className="justify-start"
+                    disabled={!hydrated}
                     onClick={() => setSelected(l.id)}
                   >
                     {l.tag} &middot; {l.designation}
