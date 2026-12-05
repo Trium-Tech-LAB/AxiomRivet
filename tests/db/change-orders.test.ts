@@ -231,9 +231,19 @@ describe("change orders (R35)", () => {
         }),
       ).map((f) => f.piece_kind);
     expect(await offered()).not.toContain("change_order");
+    // Nor cited as a contract source.
+    const cite = () =>
+      owner.db.rpc("record_precedence_order", {
+        p_project_id: s.projectId,
+        p_ranks: [{ piece_kind: "cctp" }],
+        p_citation_fragment_id: order.fragmentId,
+        p_citation_passage: "portée à 2,5 m/s",
+      });
+    expect(code(await cite())).toBe("AR040");
     done(await status(owner.db, order.documentId, "submitted"));
     done(await status(owner.db, order.documentId, "accepted", day(30)));
     expect(await offered()).not.toContain("change_order");
+    expect(code(await cite())).toBe("AR040");
 
     const versionId = ok(
       await amend(owner.db, s.requirementId, order.fragmentId, "portée à 2,5 m/s"),
@@ -264,6 +274,7 @@ describe("change orders (R35)", () => {
     // Corrected to today: in force, offered to the model, and the amended version applies.
     done(await status(owner.db, order.documentId, "accepted", day(0)));
     expect(await offered()).toContain("change_order");
+    done(await cite());
     expect(await decision()).toBe(versionId);
     expect((await at())?.state).toBe("to_revalidate");
 
