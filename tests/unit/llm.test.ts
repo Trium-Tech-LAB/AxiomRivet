@@ -575,6 +575,7 @@ describe("reasoning effort per task (evals/MODELS.md)", () => {
       assessment: "low",
       requirement: "low",
       classification: "low",
+      datasheet: "low",
       inventory: "low",
     });
     expect(

@@ -1,5 +1,5 @@
 // The only LLM call site of the project (CLAUDE.md, deviation 3): one bounded call per comment
-// (assessment) or per fragment (requirement proposal, step 20),
+// (assessment), per fragment (requirement proposal, step 20) or per datasheet (R22),
 // no tool, structured output validated by Zod. Model, effort and key come from the environment,
 // unless a deployment administrator saved a provider (src/lib/model-settings, R1a).
 
@@ -11,6 +11,8 @@ import { z } from "zod";
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
 import { simulatedNoteInventory } from "./calc-note/simulated";
 import { PIECE_KINDS } from "./contract/kinds";
+import { simulatedComparison } from "./datasheet/simulated";
+import type { DatasheetInput } from "./datasheet/values";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 
@@ -144,6 +146,40 @@ const MAX_TOKENS = 16000;
 const PING_MAX_TOKENS = 16;
 const PING_PROMPT = "Reply with OK.";
 
+/**
+ * R22: the rows one bounded call proposes for one datasheet, each a characteristic it states (a
+ * cited passage of one of its fragments, with the value and unit as written, empty when none), a
+ * requirement offered by the server (its id and a passage of its validated text), or both. The
+ * server checks every citation and computes every flag; the model writes no free text.
+ */
+export const datasheetComparisonSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        characteristic: z
+          .object({
+            fragment_id: z.string().max(100),
+            passage: z.string().max(2000),
+            value: z.string().max(30),
+            unit: z.string().max(20),
+          })
+          .nullable(),
+        requirement: z
+          .object({ requirement_id: z.string().max(100), passage: z.string().max(2000) })
+          .nullable(),
+      }),
+    )
+    .max(120),
+});
+export type DatasheetProposal = z.infer<typeof datasheetComparisonSchema>;
+export type DatasheetAnswer = DatasheetProposal & { usage?: TokenUsage };
+
+/** What the datasheet comparison needs from a model (R22). */
+export interface DatasheetModel {
+  readonly model: string;
+  compareDatasheet(prompt: Prompt, input: DatasheetInput): Promise<DatasheetAnswer>;
+}
+
 /** What the bulk intake needs from a model (R8). */
 export interface ClassificationModel {
   readonly model: string;
@@ -154,6 +190,7 @@ export interface ClassificationModel {
 export type ModelClient = AssessmentModel &
   RequirementModel &
   ClassificationModel &
+  DatasheetModel &
   InventoryModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
@@ -195,6 +232,10 @@ export class AnthropicModel implements ModelClient {
 
   async classifyPiece(prompt: Prompt) {
     return this.call(prompt, pieceClassificationSchema);
+  }
+
+  async compareDatasheet(prompt: Prompt): Promise<DatasheetAnswer> {
+    return this.call(prompt, datasheetComparisonSchema);
   }
 
   async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
@@ -258,6 +299,10 @@ export class SimulatedModel implements ModelClient {
     fragment: CandidateFragment,
   ): Promise<RequirementAnswer> {
     return simulatedRequirement(fragment.text);
+  }
+
+  async compareDatasheet(_prompt: Prompt, input: DatasheetInput): Promise<DatasheetProposal> {
+    return simulatedComparison(input);
   }
 
   /** The reader's values of the fragment, as items: it measures the pipeline, not a model. */
@@ -338,6 +383,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.classifyPiece(...args);
   }
 
+  async compareDatasheet(
+    ...args: Parameters<ModelClient["compareDatasheet"]>
+  ): Promise<DatasheetAnswer> {
+    await this.before();
+    return this.inner.compareDatasheet(...args);
+  }
+
   async proposeNoteItems(
     ...args: Parameters<ModelClient["proposeNoteItems"]>
   ): Promise<NoteInventoryAnswer> {
@@ -387,12 +439,19 @@ export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 /** The calls of a model client; each may run at its own effort (evals/MODELS.md). */
-export const LLM_TASKS = ["assessment", "requirement", "classification", "inventory"] as const;
+export const LLM_TASKS = [
+  "assessment",
+  "requirement",
+  "classification",
+  "datasheet",
+  "inventory",
+] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
- * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION) for one.
+ * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET) for
+ * one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
  */
@@ -492,6 +551,15 @@ export class OpenAiCompatibleModel implements ModelClient {
       pieceClassificationSchema,
       schemaInstruction(pieceClassificationSchema),
       "classification",
+    );
+  }
+
+  async compareDatasheet(prompt: Prompt): Promise<DatasheetAnswer> {
+    return this.call(
+      prompt,
+      datasheetComparisonSchema,
+      schemaInstruction(datasheetComparisonSchema),
+      "datasheet",
     );
   }
 

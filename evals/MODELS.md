@@ -2,7 +2,8 @@
 
 Compares models and reasoning efforts, through OpenRouter, on the three tasks that call a model
 today: piece classification (R8 intake), requirement proposal (step 20) and comment assessment.
-The R43 assistant and the datasheet comparison have no model call yet: they are not benched.
+The R43 assistant has no model call yet; the datasheet comparison (R22) has one but is benched
+in `evals/DATASHEET.md`, not here.
 
 ```bash
 pnpm bench:models --dry-run                 # the number of calls and a pessimistic cost estimate

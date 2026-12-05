@@ -6,6 +6,7 @@ import {
   Calculator,
   ChevronDown,
   ClipboardCheck,
+  FileSearch,
   FileText,
   Flag,
   FolderUp,
@@ -126,6 +127,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/links", "links.open", Link2)}
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
+        {link("/projects/$projectId/datasheets", "datasheets.open", FileSearch)}
         {link("/projects/$projectId/references", "references.open", Library)}
         {link("/projects/$projectId/precedence", "precedence.open", Layers)}
         {link("/projects/$projectId", "nav.project", FolderUp, true)}
