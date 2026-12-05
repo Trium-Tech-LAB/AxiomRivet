@@ -77,6 +77,8 @@ function do1Expected(): Record<string, string[]> {
     "comment_ocr",
     // R22: an external account reads no datasheet comparison (datasheet.test.ts).
     "datasheet_comparison",
+    // R28: nor a fire-safety marking of a datasheet (datasheet.test.ts).
+    "datasheet_fire_safety",
     "datasheet_row",
     "deliverable",
     "deployment_admin_grant",
