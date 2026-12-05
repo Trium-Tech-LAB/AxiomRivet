@@ -507,3 +507,54 @@ remark is no longer late; the policies use the set predicates; service-role refu
 every act. Left open: an assignment that a later change of package or scope makes stale is not
 flagged.
 
+
+## R37a — Remarks across indices
+
+### What this shows, on fabricated documents
+
+- Fabricated indices A and B of an invented calculation note, imported as execution documents of
+  their register entry, with planted remarks on each return (`tests/db/across-setup.ts`). On
+  return B: the remark naming page 1, whose paragraphs read the same in both indices (other white
+  space only), is proposed, with the paragraphs compared shown beside it; the remark on paragraph
+  2.1, rewritten, is not; a remark without a location, a remark linked to its earlier occurrence
+  and a remark whose sheet line names another document are not, and each is counted by reason;
+  the first index and a drawing are listed as not compared (`tests/db/across-indices.test.ts`,
+  `tests/e2e/across.spec.ts`, en and fr).
+- Nothing is counted before a person confirms: not the service role, not a design office, not a
+  direct insert; a confirmation called directly must name a previous return of the same document,
+  both texts of the entry and the remark's own index, and is refused for a remark linked to an
+  earlier occurrence or about another document. A confirmation the comparison no longer proposes
+  is listed so a person can reject it, and leaves the count once the remark is linked to an
+  earlier occurrence.
+- A remark accepted for rework, sent to the design office and linked by a person to a remark of
+  return B is counted once, per remark and per design office (the design office of the entry when
+  the package was sent); a rejected link, a reply-only remark or a link to an earlier return
+  counts nothing; a checker reads the same as the owner.
+- Locating a remark, and comparing a passage, are unit-tested on invented text
+  (`tests/unit/across-compare.test.ts`): a range, several places, or a place in another piece
+  (CCTP, drawing, standard) give no location; a quote the annotated page does not hold (another
+  paging) and a page listed without text are not compared; a re-layout reads as modified or
+  absent, never as unchanged.
+
+### What this does not show
+
+- Nothing about real returns: how many remarks carry a usable location, how often the text layers
+  of two indices line up, or the share of proposals a person confirms. Nothing is measured.
+- The count per theme waits for R37b, which builds the themes.
+- The passage comparison is attested by the application server; the database checks the evidence
+  of a confirmation (indices, texts, chain) but cannot read a text layer.
+- A sheet line names printed page numbers, the text layer counts the file's pages: an offset can
+  make a partial location point to the wrong page, which is why it is labelled partial.
+
+### Expert adversarial review, handled
+
+The write boundary held: no decision without a signed-in person, insert-only, no read by an
+outsider or a design office. Must-fix: an annotation whose quote was on no paragraph of its page
+fell back to the whole page and could read unchanged under a reliable label (now absent unless the
+page holds the quote); a non-owner internal account saw no decided thread link, so no re-raised
+remark (a read policy on `thread_link` for internal accounts, a limited one reading both remarks);
+the database confirmed any remark with any evidence (now checked as above). Should-fix: the sheet's
+reviewed-document column respected; a confirmation no longer proposed listed and taken out of the
+count once linked to an earlier occurrence; ranges, several places and places in other pieces give
+no location, and the compared passage is shown; pages listed without text not compared; a link to
+an earlier return no longer counts as re-raised; a repeated decision with new evidence is recorded.

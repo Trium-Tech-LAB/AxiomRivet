@@ -12,7 +12,7 @@ export type AcrossProject = Team & {
   X: string;
   entry: string;
   a: Record<"a1" | "a2" | "a3", string>;
-  b: Record<"b1" | "b2" | "b3" | "b4", string>;
+  b: Record<"b1" | "b2" | "b3" | "b4" | "b5", string>;
   drawingRemark: string;
 };
 
@@ -27,6 +27,8 @@ export const REMARKS = {
     "§2.1 : justifier la vitesse adoptée.",
     "Ajouter une conclusion signée.",
     "Reprendre le débit d'air neuf du hall, point toujours ouvert.",
+    // A line of the same sheet about another document (its reviewed-document column).
+    "Page 1 : préciser la légende.",
   ],
 };
 
@@ -98,6 +100,7 @@ async function importReturn(t: Team, code: string, index: string, remarks: strin
         ordinal: i + 1,
         anchor: { kind: "cell", sheet: "Visa", cell: `C${i + 3}` },
         original_text: text,
+        reviewed_document: text === "Page 1 : préciser la légende." ? "PLN-AX-01" : null,
       })),
       p_document_code: code,
       p_revision: index,
@@ -160,8 +163,14 @@ export async function acrossProject(): Promise<AcrossProject> {
 
   // Index B, returned with four planted remarks.
   await officeDeposit(t, "B");
-  const [b1, b2, b3, b4] = await importReturn(t, "NDC-AX-01", "B", REMARKS.b);
-  const b = { b1: b1 as string, b2: b2 as string, b3: b3 as string, b4: b4 as string };
+  const [b1, b2, b3, b4, b5] = (await importReturn(t, "NDC-AX-01", "B", REMARKS.b)) as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  const b = { b1, b2, b3, b4, b5 };
   await importText(t, "A", TEXT_A);
   await importText(t, "B", TEXT_B);
 

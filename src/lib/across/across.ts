@@ -20,7 +20,7 @@ export const getAcross = createServerFn({ method: "GET" })
     const internal = access.data === "full" || access.data === "limited";
     if (!internal) return { internal: false as const };
     const myRoles = new Set((roles.data ?? []) as string[]);
-    const [returns, raised] = await Promise.all([
+    const [compared, raised] = await Promise.all([
       compareReturns(supabase, data.projectId),
       reRaised(supabase, data.projectId),
     ]);
@@ -31,7 +31,8 @@ export const getAcross = createServerFn({ method: "GET" })
         ["administrator", "change_manager", "checker", "approver", "producer"].some((r) =>
           myRoles.has(r),
         ),
-      returns,
+      returns: compared.returns,
+      noLongerProposed: compared.noLongerProposed,
       ...raised,
     };
   });

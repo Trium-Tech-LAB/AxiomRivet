@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { decideNoveltyFn, getAcross } from "@/lib/across/across";
-import type { Candidate, ReturnComparison } from "@/lib/across/across.server";
+import type { Candidate, NoLongerProposed, ReturnComparison } from "@/lib/across/across.server";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/across")({
   loader: ({ params }) => getAcross({ data: { projectId: params.projectId } }),
@@ -35,6 +35,9 @@ function AcrossPage() {
             <li>{t("across.counts.reRaised", { count: data.counts.reRaised })}</li>
           </ul>
           <Novelty returns={data.returns} canDecide={data.canDecide} />
+          {data.noLongerProposed.length > 0 && (
+            <Stale items={data.noLongerProposed} canDecide={data.canDecide} />
+          )}
           <ReRaisedList data={data} />
         </>
       )}
@@ -70,16 +73,23 @@ function Novelty({ returns, canDecide }: { returns: ReturnComparison[]; canDecid
               ) : (
                 <ul className="flex flex-col gap-2">
                   {r.candidates.map((c) => (
-                    <CandidateRow key={c.commentId} candidate={c} canDecide={canDecide} />
+                    <CandidateRow
+                      key={c.commentId}
+                      candidate={c}
+                      toIndex={r.toIndex}
+                      canDecide={canDecide}
+                    />
                   ))}
                 </ul>
               )}
               <p className="text-xs text-muted-foreground">
                 {t("across.novelty.notProposed", {
                   earlier: r.counts.earlierOccurrence,
+                  otherDocument: r.counts.otherDocument,
                   noLocation: r.counts.noLocation,
                   modified: r.counts.modified,
                   absent: r.counts.absent,
+                  noText: r.counts.noText,
                 })}
               </p>
             </>
@@ -90,8 +100,8 @@ function Novelty({ returns, canDecide }: { returns: ReturnComparison[]; canDecid
   );
 }
 
-function CandidateRow({ candidate, canDecide }: { candidate: Candidate; canDecide: boolean }) {
-  const t = useT();
+/** Records a person's decision on a remark, shows a refusal, reloads the page on success. */
+function useDecide(commentId: string) {
   const router = useRouter();
   const hydrated = useHydrated();
   const { projectId } = Route.useParams();
@@ -101,15 +111,70 @@ function CandidateRow({ candidate, canDecide }: { candidate: Candidate; canDecid
     setPending(true);
     setError(null);
     try {
-      const outcome = await decideNoveltyFn({
-        data: { projectId, commentId: candidate.commentId, decision },
-      });
+      const outcome = await decideNoveltyFn({ data: { projectId, commentId, decision } });
       if (!outcome.ok) setError(outcome.error);
       else await router.invalidate();
     } finally {
       setPending(false);
     }
   };
+  return { decide, error, busy: pending || !hydrated };
+}
+
+function Stale({ items, canDecide }: { items: NoLongerProposed[]; canDecide: boolean }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-medium">{t("across.novelty.noLongerProposed.heading")}</h3>
+      <p className="text-sm text-muted-foreground">
+        {t("across.novelty.noLongerProposed.explain")}
+      </p>
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <StaleRow key={item.commentId} item={item} canDecide={canDecide} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function StaleRow({ item, canDecide }: { item: NoLongerProposed; canDecide: boolean }) {
+  const t = useT();
+  const { decide, error, busy } = useDecide(item.commentId);
+  return (
+    <li className="flex flex-col gap-1 rounded-md border p-2 text-sm" data-testid="no-longer">
+      <p className="whitespace-pre-wrap">{item.text}</p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>
+          {t("across.novelty.noLongerProposed.item", { code: item.documentCode, to: item.toIndex })}
+        </span>
+        <Badge>{t("across.novelty.state.confirmed")}</Badge>
+        {canDecide && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide("rejected")}>
+            {t("across.novelty.reject")}
+          </Button>
+        )}
+      </div>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(`across.errors.${error}`)}</AlertDescription>
+        </Alert>
+      )}
+    </li>
+  );
+}
+
+function CandidateRow({
+  candidate,
+  toIndex,
+  canDecide,
+}: {
+  candidate: Candidate;
+  toIndex: string;
+  canDecide: boolean;
+}) {
+  const t = useT();
+  const { decide, error, busy } = useDecide(candidate.commentId);
   const loc = candidate.location;
   const where =
     loc.kind === "section"
@@ -119,6 +184,12 @@ function CandidateRow({ candidate, canDecide }: { candidate: Candidate; canDecid
   return (
     <li className="flex flex-col gap-1 rounded-md bg-muted/40 p-2 text-sm" data-testid="candidate">
       <p className="whitespace-pre-wrap">{candidate.text}</p>
+      <figure className="border-l-2 pl-2 text-xs text-muted-foreground">
+        <figcaption>{t("across.novelty.passage", { to: toIndex })}</figcaption>
+        <blockquote className="line-clamp-4 whitespace-pre-wrap" data-testid="passage">
+          {candidate.passage.join("\n")}
+        </blockquote>
+      </figure>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{where}</span>
         <Badge variant="outline">{t(`across.novelty.reliability.${loc.reliability}`)}</Badge>
@@ -131,19 +202,14 @@ function CandidateRow({ candidate, canDecide }: { candidate: Candidate; canDecid
               <Button
                 size="sm"
                 variant="outline"
-                disabled={pending || !hydrated}
+                disabled={busy}
                 onClick={() => decide("confirmed")}
               >
                 {t("across.novelty.confirm")}
               </Button>
             )}
             {state !== "rejected" && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={pending || !hydrated}
-                onClick={() => decide("rejected")}
-              >
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide("rejected")}>
                 {t("across.novelty.reject")}
               </Button>
             )}

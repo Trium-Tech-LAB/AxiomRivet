@@ -4,25 +4,16 @@ import { readChainView } from "../chains/view.server";
 import type { Anchor } from "../comments/types";
 import type { Database, Json } from "../database.types";
 import {
+  type BlankPages,
   comparePassage,
   type IndexFragment,
   type Location,
   locate,
-  type PassageState,
 } from "./compare";
 
 type Client = SupabaseClient<Database>;
 
 /** Why a return, or a remark of it, is not compared with the previous index. */
-export type NotCompared =
-  | "drawing"
-  | "firstIndex"
-  | "noText"
-  | "noLocation"
-  | "earlierOccurrence"
-  | "absent"
-  | "modified";
-
 export type NoveltyDecision = "confirmed" | "rejected";
 
 export type Candidate = {
@@ -30,8 +21,30 @@ export type Candidate = {
   ordinal: number;
   text: string;
   location: Location;
+  /** The paragraphs compared, as they read in the reviewed index. */
+  passage: string[];
   decision: NoveltyDecision | null;
 };
+
+/** A remark a person confirmed that the server no longer proposes (a link to an earlier
+ * occurrence, a text imported again): listed so that a person can reject it. */
+export type NoLongerProposed = {
+  commentId: string;
+  documentCode: string;
+  toIndex: string;
+  text: string;
+  evidence: Json;
+};
+
+export const NOT_PROPOSED = [
+  "earlierOccurrence",
+  "otherDocument",
+  "noLocation",
+  "modified",
+  "absent",
+  "noText",
+] as const;
+export type NotProposed = (typeof NOT_PROPOSED)[number];
 
 export type ReturnComparison = {
   returnId: string;
@@ -44,7 +57,7 @@ export type ReturnComparison = {
   documentIds: { previous: string; reviewed: string } | null;
   candidates: Candidate[];
   /** Remarks of a compared return that are not candidates, counted per reason. */
-  counts: Record<"noLocation" | "earlierOccurrence" | "absent" | "modified", number>;
+  counts: Record<NotProposed, number>;
 };
 
 /** The evidence stored with a person's decision: what the server showed when it was taken. */
@@ -56,7 +69,26 @@ export type NoveltyEvidence = {
   documentIds: { previous: string; reviewed: string };
 };
 
-const emptyCounts = () => ({ noLocation: 0, earlierOccurrence: 0, absent: 0, modified: 0 });
+const emptyCounts = () =>
+  Object.fromEntries(NOT_PROPOSED.map((k) => [k, 0])) as Record<NotProposed, number>;
+
+const sameCode = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
+
+/** Pages the import listed as without text (the reader's `pageWithoutText`). */
+function blankPages(skipped: Json): Set<number> {
+  const pages = new Set<number>();
+  if (Array.isArray(skipped))
+    for (const item of skipped)
+      if (
+        item &&
+        typeof item === "object" &&
+        !Array.isArray(item) &&
+        item.reason === "pageWithoutText" &&
+        typeof item.page === "number"
+      )
+        pages.add(item.page);
+  return pages;
+}
 
 /**
  * For each return of the project the caller reads (RLS applies), the remarks proposed as new on a
@@ -66,19 +98,19 @@ const emptyCounts = () => ({ noLocation: 0, earlierOccurrence: 0, absent: 0, mod
 export async function compareReturns(
   supabase: Client,
   projectId: string,
-): Promise<ReturnComparison[]> {
+): Promise<{ returns: ReturnComparison[]; noLongerProposed: NoLongerProposed[] }> {
   const [chains, entries, documents, decisions] = await Promise.all([
     readChains(supabase, projectId),
     supabase.from("register_entry").select("id, code, kind").eq("project_id", projectId),
     supabase
       .from("document")
-      .select("id, register_entry_id, index_label, imported_at")
+      .select("id, register_entry_id, index_label, imported_at, skipped_entries")
       .eq("project_id", projectId)
       .eq("type", "execution_document")
       .order("imported_at"),
     supabase
       .from("remark_novelty")
-      .select("comment_id, decision, seq")
+      .select("comment_id, decision, evidence, seq")
       .eq("project_id", projectId)
       .order("seq"),
   ]);
@@ -86,11 +118,15 @@ export async function compareReturns(
   const entryByCode = new Map((entries.data ?? []).map((e) => [e.code, e]));
   // The latest import of each entry and index.
   const textOf = new Map<string, string>();
-  for (const d of documents.data ?? [])
+  const blankOf = new Map<string, Set<number>>();
+  for (const d of documents.data ?? []) {
+    blankOf.set(d.id, blankPages(d.skipped_entries));
     if (d.register_entry_id && d.index_label)
       textOf.set(`${d.register_entry_id}|${d.index_label}`, d.id);
-  const decisionOf = new Map<string, NoveltyDecision>();
-  for (const d of decisions.data ?? []) decisionOf.set(d.comment_id, d.decision);
+  }
+  const decisionOf = new Map<string, { decision: NoveltyDecision; evidence: Json }>();
+  for (const d of decisions.data ?? [])
+    decisionOf.set(d.comment_id, { decision: d.decision, evidence: d.evidence });
 
   const fragmentCache = new Map<string, Promise<IndexFragment[]>>();
   const fragmentsOf = (documentId: string) => {
@@ -111,6 +147,7 @@ export async function compareReturns(
   };
 
   const out: ReturnComparison[] = [];
+  const proposed = new Set<string>();
   for (const chain of chains) {
     const entry = entryByCode.get(chain.documentCode) ?? null;
     const view = await readChainView(supabase, projectId, chain.documentCode);
@@ -141,17 +178,25 @@ export async function compareReturns(
         continue;
       }
       base.documentIds = { previous: previousText, reviewed: reviewedText };
+      const blank: BlankPages = {
+        previous: blankOf.get(previousText) ?? new Set(),
+        reviewed: blankOf.get(reviewedText) ?? new Set(),
+      };
       const [before, now, anchors] = await Promise.all([
         fragmentsOf(previousText),
         fragmentsOf(reviewedText),
         supabase
           .from("comment")
-          .select("id, ordinal, anchor, original_text")
+          .select("id, ordinal, anchor, original_text, reviewed_document")
           .eq("document_id", ret.documentId)
           .order("ordinal"),
       ]);
       if (anchors.error) throw new Error(anchors.error.message);
       for (const c of anchors.data) {
+        if (c.reviewed_document && !sameCode(c.reviewed_document, chain.documentCode)) {
+          base.counts.otherDocument++;
+          continue;
+        }
         if (linkedTo.has(c.id)) {
           base.counts.earlierOccurrence++;
           continue;
@@ -161,23 +206,56 @@ export async function compareReturns(
           base.counts.noLocation++;
           continue;
         }
-        const state: PassageState = comparePassage(location, before, now);
+        const { state, passage } = comparePassage(location, before, now, blank);
         if (state !== "unchanged") {
           base.counts[state]++;
           continue;
         }
+        proposed.add(c.id);
         base.candidates.push({
           commentId: c.id,
           ordinal: c.ordinal,
           text: c.original_text,
           location,
-          decision: decisionOf.get(c.id) ?? null,
+          passage,
+          decision: decisionOf.get(c.id)?.decision ?? null,
         });
       }
       out.push(base);
     }
   }
-  return out;
+  const stale = [...decisionOf].filter(
+    ([id, d]) => d.decision === "confirmed" && !proposed.has(id),
+  );
+  const staleTexts =
+    stale.length === 0
+      ? []
+      : ((
+          await supabase
+            .from("comment")
+            .select("id, original_text")
+            .in(
+              "id",
+              stale.map(([id]) => id),
+            )
+        ).data ?? []);
+  const staleText = new Map(staleTexts.map((c) => [c.id, c.original_text]));
+  const noLongerProposed = stale.flatMap(([commentId, d]) => {
+    const e = (d.evidence ?? {}) as { documentCode?: unknown; toIndex?: unknown };
+    const text = staleText.get(commentId);
+    return text === undefined
+      ? []
+      : [
+          {
+            commentId,
+            documentCode: typeof e.documentCode === "string" ? e.documentCode : "",
+            toIndex: typeof e.toIndex === "string" ? e.toIndex : "",
+            text,
+            evidence: d.evidence,
+          },
+        ];
+  });
+  return { returns: out, noLongerProposed };
 }
 
 /** The evidence of a remark that is a candidate now; null when it no longer is. */
@@ -210,7 +288,7 @@ export async function decideNovelty(
   commentId: string,
   decision: NoveltyDecision,
 ) {
-  const evidence = evidenceOf(await compareReturns(supabase, projectId), commentId);
+  const evidence = evidenceOf((await compareReturns(supabase, projectId)).returns, commentId);
   if (decision === "confirmed" && !evidence)
     return { error: { code: "23514", message: "not a candidate" } };
   const result = await supabase.rpc("decide_remark_novelty", {

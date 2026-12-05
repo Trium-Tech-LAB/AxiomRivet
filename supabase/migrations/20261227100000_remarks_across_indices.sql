@@ -51,7 +51,12 @@ revoke insert, update, delete, truncate on public.remark_novelty from service_ro
 /**
  * A person confirms or rejects that a remark of a return is new on a passage not modified since
  * the previous index. Only a remark of a client's return of a register entry that is not a
- * drawing; the same decision twice in a row is recorded once.
+ * drawing, about that entry. A confirmation must carry evidence that names the previous index (a
+ * return of the same chain), the reviewed index (the remark's own), and the execution documents
+ * of the entry holding their texts, and the remark must have no confirmed earlier occurrence. The
+ * passage comparison itself is attested by the application server, which recomputes it before
+ * calling; the database cannot read a text layer. The same decision on the same evidence twice
+ * in a row is recorded once.
  */
 create function public.decide_remark_novelty(
   p_comment_id uuid, p_decision public.novelty_decision, p_evidence jsonb
@@ -59,28 +64,75 @@ create function public.decide_remark_novelty(
 language plpgsql security definer set search_path = '' as $$
 declare
   v_project uuid;
+  v_code text;
+  v_revision text;
+  v_entry uuid;
+  v_returned_at timestamptz;
+  v_evidence jsonb := coalesce(p_evidence, '{}');
   v_latest public.remark_novelty;
   v_id uuid;
+  uuid_shape constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 begin
   perform public.require_aal2();
   v_project := public.require_remark_follower(p_comment_id);
-  if not exists (
-    select 1 from public.comment c
-    join public.review_return rr on rr.document_id = c.document_id
-    join public.submission s on s.id = rr.submission_id
-    join public.register_entry e on e.project_id = s.project_id and e.code = s.document_code
-    where c.id = p_comment_id and e.kind <> 'drawing'
-  ) then
-    raise exception 'a remark of a return of a document that is not a drawing'
+  select s.document_code, s.revision, e.id, rr.created_at
+  into v_code, v_revision, v_entry, v_returned_at
+  from public.comment c
+  join public.review_return rr on rr.document_id = c.document_id
+  join public.submission s on s.id = rr.submission_id
+  join public.register_entry e on e.project_id = s.project_id and e.code = s.document_code
+  where c.id = p_comment_id and e.kind <> 'drawing'
+    and (c.reviewed_document is null
+      or upper(btrim(c.reviewed_document)) = upper(btrim(s.document_code)));
+  if v_entry is null then
+    raise exception 'a remark of a return of a document that is not a drawing, about it'
       using errcode = 'check_violation';
+  end if;
+  if p_decision = 'confirmed' then
+    if jsonb_typeof(v_evidence -> 'location') is distinct from 'object'
+      or coalesce(v_evidence ->> 'toIndex', '') <> v_revision
+      or coalesce(v_evidence ->> 'fromIndex', '') in ('', v_revision)
+      or coalesce(v_evidence -> 'documentIds' ->> 'previous', '') !~ uuid_shape
+      or coalesce(v_evidence -> 'documentIds' ->> 'reviewed', '') !~ uuid_shape then
+      raise exception 'a confirmation names the two indices and their texts'
+        using errcode = 'check_violation';
+    end if;
+    if not exists (
+      select 1 from public.submission s2 join public.review_return r2 on r2.submission_id = s2.id
+      where s2.project_id = v_project and s2.document_code = v_code
+        and s2.revision = v_evidence ->> 'fromIndex' and r2.created_at < v_returned_at
+    ) or not exists (
+      select 1 from public.document d
+      where d.id = (v_evidence -> 'documentIds' ->> 'previous')::uuid
+        and d.type = 'execution_document' and d.register_entry_id = v_entry
+        and d.index_label = v_evidence ->> 'fromIndex'
+    ) or not exists (
+      select 1 from public.document d
+      where d.id = (v_evidence -> 'documentIds' ->> 'reviewed')::uuid
+        and d.type = 'execution_document' and d.register_entry_id = v_entry
+        and d.index_label = v_revision
+    ) then
+      raise exception 'the previous index must be a return of the same document, with its text'
+        using errcode = 'check_violation';
+    end if;
+    if exists (
+      select 1 from (
+        select distinct on (x.from_comment_id) x.decision from public.thread_link x
+        where x.to_comment_id = p_comment_id order by x.from_comment_id, x.seq desc
+      ) l where l.decision = 'confirmed'
+    ) then
+      raise exception 'a remark with a confirmed earlier occurrence is not new'
+        using errcode = 'check_violation';
+    end if;
   end if;
   select n.* into v_latest from public.remark_novelty n
   where n.comment_id = p_comment_id order by n.seq desc limit 1;
-  if v_latest.id is not null and v_latest.decision = p_decision then
+  if v_latest.id is not null and v_latest.decision = p_decision
+    and v_latest.evidence = v_evidence then
     return v_latest.id;
   end if;
   insert into public.remark_novelty (project_id, comment_id, decision, evidence, decided_by)
-  values (v_project, p_comment_id, p_decision, coalesce(p_evidence, '{}'), auth.uid())
+  values (v_project, p_comment_id, p_decision, v_evidence, auth.uid())
   returning id into v_id;
   return v_id;
 end;
@@ -126,7 +178,7 @@ language sql stable security invoker set search_path = '' as $$
     join public.submission s2 on s2.id = r2.submission_id
     join public.register_entry e on e.id = k.entry_id
     where d.decision = 'confirmed' and s2.document_code = e.code
-      and r2.document_id <> c.document_id
+      and r2.document_id <> c.document_id and r2.created_at > k.created_at
     order by s2.created_at limit 1
   ) l on true
   where c.project_id = p_project_id
@@ -145,8 +197,26 @@ language sql stable security invoker set search_path = '' as $$
        select n.decision from public.remark_novelty n where n.comment_id = c.id
        order by n.seq desc limit 1
      ) d on d.decision = 'confirmed'
-     where c.project_id = p_project_id),
+     where c.project_id = p_project_id
+       -- A remark a person later linked to an earlier occurrence is no longer new.
+       and not exists (
+         select 1 from (
+           select distinct on (x.from_comment_id) x.decision from public.thread_link x
+           where x.to_comment_id = c.id order by x.from_comment_id, x.seq desc
+         ) l where l.decision = 'confirmed'
+       )),
     (select count(*) from public.re_raised_remarks(p_project_id));
 $$;
 revoke execute on function public.across_index_counts from public, anon;
 grant execute on function public.across_index_counts to authenticated;
+
+-- 3. Thread links readable by the project's internal accounts ----------------------------------
+
+-- The revision chains (v1) let only the owner read the decided links, so a checker saw a decided
+-- pair as still proposed and no re-raised remark. Read, never written, by internal accounts: a
+-- limited one reads a link when it reads both remarks.
+create policy thread_link_member_select on public.thread_link for select to authenticated
+  using (project_id in (select public.full_projects())
+    or (project_id in (select public.limited_projects())
+      and exists (select 1 from public.comment c where c.id = from_comment_id)
+      and exists (select 1 from public.comment c where c.id = to_comment_id)));

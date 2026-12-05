@@ -60,9 +60,17 @@ for (const [locale, c] of [
     await expect(candidate).toContainText(t("across.novelty.location.page", { page: 1 }));
     await expect(candidate).toContainText(c.across.novelty.reliability.partial);
     await expect(candidate).toContainText(c.across.novelty.state.proposed);
+    await expect(candidate.getByTestId("passage")).toContainText("La note traite du réseau");
     await expect(
       main.getByText(
-        t("across.novelty.notProposed", { earlier: 1, noLocation: 1, modified: 1, absent: 0 }),
+        t("across.novelty.notProposed", {
+          earlier: 1,
+          otherDocument: 1,
+          noLocation: 1,
+          modified: 1,
+          absent: 0,
+          noText: 0,
+        }),
       ),
     ).toBeVisible();
     await expect(main.getByText(c.across.novelty.notCompared.drawing)).toBeVisible();

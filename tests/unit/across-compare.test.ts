@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { comparePassage, type IndexFragment, locate, normalize } from "@/lib/across/compare";
+import {
+  comparePassage as compareWithPassage,
+  type IndexFragment,
+  locate,
+  normalize,
+} from "@/lib/across/compare";
+
+const comparePassage = (...args: Parameters<typeof compareWithPassage>) =>
+  compareWithPassage(...args).state;
 
 // R37a: where a remark points, and whether that passage changed between two indices.
 // Fabricated paragraphs of an invented note.
@@ -46,13 +54,29 @@ describe("where a remark points", () => {
       reliability: "partial",
     });
     expect(locate(cell, "Voir p. 12, hypothèses.")).toMatchObject({ kind: "page", page: 12 });
-    expect(locate(cell, "§2.1 : justifier la vitesse (page 2).")).toEqual({
+    expect(locate(cell, "§2.1 : justifier la vitesse.")).toEqual({
       kind: "section",
       article: "2.1",
       reliability: "partial",
     });
     expect(locate(cell, "Article 3 incomplet.")).toMatchObject({ kind: "section", article: "3" });
     expect(locate(cell, "Revoir la section 2.1.")).toMatchObject({ article: "2.1" });
+  });
+
+  it("is nowhere for several places, a range, or a place in another piece", () => {
+    for (const text of [
+      "Pages 3 à 5 : reprendre.",
+      "p. 3 et 7 : incohérence.",
+      "§2.1 : justifier la vitesse (page 2).",
+      "Paragraphe 3 de la page 2.",
+      "Article 3.2 du CCTP non respecté.",
+      "CCTP page 12 : débit différent.",
+      "Voir plan page 4.",
+      "Articles 2-4 à compléter.",
+    ])
+      expect(locate(cell, text), text).toBeNull();
+    // A French preposition is not a piece.
+    expect(locate(cell, "Page 2 : vitesse en gaine trop haute.")).toMatchObject({ page: 2 });
   });
 
   it("is nowhere for a line without a page or section, a duct section, or a BCF topic", () => {
@@ -91,6 +115,33 @@ describe("whether the passage changed", () => {
   it("says absent for a page or section the reviewed index does not have", () => {
     expect(comparePassage(locate(cell, "Page 9 : x") ?? fail(), indexA, indexB)).toBe("absent");
     expect(comparePassage(locate(cell, "§7.4 : x") ?? fail(), indexA, indexB)).toBe("absent");
+  });
+
+  it("says absent when the annotated page does not hold the quote (another paging)", () => {
+    // The annotated file lacks the cover page: its page 1 is the index's page 2, whose quoted
+    // paragraph changed; page 1 of the index is unchanged.
+    const quoted = locate(pdf(1, "vitesse en gaine reste sous 4"), "x") ?? fail();
+    expect(comparePassage(quoted, indexA, indexB)).toBe("absent");
+    // A quote spanning two paragraphs of the page compares the whole page.
+    const spanning = locate(pdf(1, "de la note le débit"), "x") ?? fail();
+    expect(comparePassage(spanning, indexA, indexB)).toBe("unchanged");
+  });
+
+  it("does not compare a page without text in either index", () => {
+    const blank = { previous: new Set([1]), reviewed: new Set<number>() };
+    expect(comparePassage(locate(cell, "Page 1 : x") ?? fail(), indexA, indexB, blank)).toBe(
+      "noText",
+    );
+    expect(comparePassage(locate(pdf(1, "objet"), "x") ?? fail(), indexA, indexB, blank)).toBe(
+      "noText",
+    );
+  });
+
+  it("returns the compared paragraphs as they read in the reviewed index", () => {
+    expect(
+      compareWithPassage(locate(pdf(2, "Réseau de soufflage"), "x") ?? fail(), indexA, indexB)
+        .passage,
+    ).toEqual(["2 Réseau de soufflage"]);
   });
 
   it("reads a re-layout as modified, never as unchanged", () => {

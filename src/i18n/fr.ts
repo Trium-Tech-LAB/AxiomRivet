@@ -514,7 +514,7 @@ export const fr: Messages = {
     intro:
       "Deux questions posées à chaque retour, auxquelles l'outil répond par des propositions qu'une personne confirme ou rejette. Seul ce qu'une personne a confirmé est compté.",
     reliability:
-      "Jusqu'où s'y fier : une annotation sur le PDF (page et zone) situe une remarque de façon fiable ; une ligne de fiche qui cite une page ou une section dans son texte ne la situe que partiellement ; une remarque sans emplacement n'est jamais proposée. Les indices sont comparés sur leur couche texte, page par page et paragraphe par paragraphe : fiable sur les notes et pièces écrites au texte natif, peu fiable après une remise en page (beaucoup de passages lus alors comme modifiés), et non fait sur les plans.",
+      "Jusqu'où s'y fier : une annotation sur le PDF (page et zone) situe une remarque de façon fiable ; une ligne de fiche qui cite une seule page ou section dans son texte ne la situe que partiellement (la numérotation imprimée peut différer des pages du fichier) ; une remarque sans emplacement unique (aucun, plusieurs, une plage, ou un endroit d'une autre pièce comme le CCTP) n'est jamais proposée. Les indices sont comparés sur leur couche texte, page par page et paragraphe par paragraphe : fiable sur les notes et pièces écrites au texte natif, peu fiable après une remise en page (beaucoup de passages lus alors comme modifiés), et non fait sur les plans.",
     notInternal: "Cet écran est réservé aux comptes de l'organisation de l'entreprise.",
     counts: {
       newOnUnchanged: "Remarques nouvelles sur un passage inchangé, confirmées : {count}",
@@ -534,7 +534,14 @@ export const fr: Messages = {
         noEntry: "Aucune entrée du registre ne porte ce code : non comparé.",
       },
       notProposed:
-        "Non proposées : {earlier} avec une occurrence antérieure, {noLocation} sans emplacement, {modified} sur un passage modifié, {absent} sur un passage absent de l'indice.",
+        "Non proposées : {earlier} avec une occurrence antérieure, {otherDocument} sur un autre document, {noLocation} sans emplacement unique, {modified} sur un passage modifié, {absent} sur un passage absent de l'indice, {noText} sur une page sans texte.",
+      passage: "Passage comparé, tel qu'il se lit à l'indice {to}",
+      noLongerProposed: {
+        heading: "Confirmées auparavant, plus proposées",
+        explain:
+          "Une personne a confirmé ces remarques ; la comparaison ne les propose plus (reliées à une occurrence antérieure, ou texte importé à nouveau). Rejetez-en une pour la retirer du compte.",
+        item: "{code}, indice {to}",
+      },
       none: "Aucune proposition pour ce retour.",
       location: {
         annotation: "Page {page}, annotation sur le PDF",

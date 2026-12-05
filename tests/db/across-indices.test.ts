@@ -26,7 +26,7 @@ beforeAll(async () => {
 
 describe("new remarks on an unchanged passage (R37a)", () => {
   it("proposes a remark on an unchanged paragraph, never one on a modified paragraph or without a location", async () => {
-    const returns = await compareReturns(t.owner.db, t.projectId);
+    const { returns } = await compareReturns(t.owner.db, t.projectId);
     const returnB = returns.find((r) => r.documentCode === "NDC-AX-01" && r.toIndex === "B");
     expect(returnB).toMatchObject({ fromIndex: "A", notCompared: null });
     expect(returnB?.candidates.map((c) => c.commentId)).toEqual([b.b1]);
@@ -35,13 +35,20 @@ describe("new remarks on an unchanged passage (R37a)", () => {
       page: 1,
       reliability: "partial",
     });
-    // b2 modified, b3 without a location, b4 linked to a1 by the chains' proposal.
+    // b2 modified, b3 without a location, b4 linked to a1 by the chains' proposal, b5 about
+    // another document.
     expect(returnB?.counts).toEqual({
-      noLocation: 1,
       earlierOccurrence: 1,
-      absent: 0,
+      otherDocument: 1,
+      noLocation: 1,
       modified: 1,
+      absent: 0,
+      noText: 0,
     });
+    expect(returnB?.candidates[0]?.passage).toEqual([
+      "1  Objet de la note",
+      "La note traite du réseau de soufflage du niveau 2.",
+    ]);
     // The first index has nothing to compare with; a drawing is listed as not compared.
     expect(
       returns.find((r) => r.documentCode === "NDC-AX-01" && r.toIndex === "A")?.notCompared,
@@ -98,6 +105,37 @@ describe("new remarks on an unchanged passage (R37a)", () => {
       ),
     ).toBe(CHECK_VIOLATION);
 
+    // Called directly, a confirmation must name a previous return of the same document, both texts
+    // of the entry, the remark's own index, and the remark must be about that document.
+    const { returns } = await compareReturns(t.owner.db, t.projectId);
+    const evidence = returns.find((r) => r.toIndex === "B")?.documentIds;
+    const forged = (from: string, to: string, ids = evidence) => ({
+      documentCode: "NDC-AX-01",
+      fromIndex: from,
+      toIndex: to,
+      location: { kind: "page", page: 1, reliability: "partial" },
+      documentIds: ids ? { previous: ids.previous, reviewed: ids.reviewed } : {},
+    });
+    const swapped = evidence && { previous: evidence.reviewed, reviewed: evidence.previous };
+    for (const [id, ev] of [
+      [b.b1, {}],
+      [b.b1, forged("A", "A")],
+      [b.b1, forged("A", "B", swapped)],
+      // A remark of the first index, said to follow index B.
+      [a.a1, forged("B", "A", swapped)],
+      // About another document.
+      [b.b5, forged("A", "B")],
+    ] as const)
+      expect(
+        code(
+          await t.owner.db.rpc("decide_remark_novelty", {
+            p_comment_id: id,
+            p_decision: "confirmed",
+            p_evidence: ev,
+          }),
+        ),
+      ).toBe(CHECK_VIOLATION);
+
     expect(code(await decideNovelty(t.checker.db, t.projectId, b.b1, "rejected"))).toBeUndefined();
     expect(Number((await counts(t.owner.db))?.new_on_unchanged)).toBe(0);
     expect(code(await decideNovelty(t.owner.db, t.projectId, b.b1, "confirmed"))).toBeUndefined();
@@ -117,7 +155,9 @@ describe("new remarks on an unchanged passage (R37a)", () => {
       decided_by: t.owner.userId,
       evidence: { fromIndex: "A", toIndex: "B", location: { kind: "page", page: 1 } },
     });
-    const returnB = (await compareReturns(t.owner.db, t.projectId)).find((r) => r.toIndex === "B");
+    const returnB = (await compareReturns(t.owner.db, t.projectId)).returns.find(
+      (r) => r.toIndex === "B",
+    );
     expect(returnB?.candidates[0]?.decision).toBe("confirmed");
     // Updates and deletes are refused: decisions are inserted rows.
     expect(
@@ -162,7 +202,48 @@ describe("remarks raised again after rework (R37a)", () => {
     expect(code(await link(a.a1, b.b4, "rejected"))).toBeUndefined();
     expect(code(await link(a.a1, b.b4, "confirmed"))).toBeUndefined();
     expect((await reRaised(t.owner.db, t.projectId)).counts.reRaised).toBe(1);
+    // A checker reads the same as the owner.
+    expect((await reRaised(t.checker.db, t.projectId)).remarks).toEqual(raised.remarks);
+    // Once linked to its earlier occurrence, b4 cannot be confirmed as new.
+    expect(
+      code(
+        await t.owner.db.rpc("decide_remark_novelty", {
+          p_comment_id: b.b4,
+          p_decision: "confirmed",
+          p_evidence: {
+            documentCode: "NDC-AX-01",
+            fromIndex: "A",
+            toIndex: "B",
+            location: { kind: "page", page: 1 },
+            documentIds: (await compareReturns(t.owner.db, t.projectId)).returns.find(
+              (r) => r.toIndex === "B",
+            )?.documentIds,
+          },
+        }),
+      ),
+    ).toBe(CHECK_VIOLATION);
     expect(code(await link(a.a1, b.b4, "rejected"))).toBeUndefined();
     expect((await reRaised(t.owner.db, t.projectId)).counts.reRaised).toBe(0);
+  });
+});
+
+describe("a confirmation the comparison no longer proposes (R37a)", () => {
+  it("leaves the count once linked to an earlier occurrence, and is listed for a person to reject", async () => {
+    expect(Number((await counts(t.owner.db))?.new_on_unchanged)).toBe(1);
+    const linked = await t.owner.db.from("thread_link").insert({
+      project_id: t.projectId,
+      from_comment_id: a.a2,
+      to_comment_id: b.b1,
+      decision: "confirmed",
+    });
+    expect(linked.error).toBeNull();
+    expect(Number((await counts(t.owner.db))?.new_on_unchanged)).toBe(0);
+    const compared = await compareReturns(t.checker.db, t.projectId);
+    expect(compared.returns.find((r) => r.toIndex === "B")?.candidates).toEqual([]);
+    expect(compared.noLongerProposed).toEqual([
+      expect.objectContaining({ commentId: b.b1, documentCode: "NDC-AX-01", toIndex: "B" }),
+    ]);
+    expect(code(await decideNovelty(t.checker.db, t.projectId, b.b1, "rejected"))).toBeUndefined();
+    expect((await compareReturns(t.owner.db, t.projectId)).noLongerProposed).toEqual([]);
   });
 });
