@@ -74,7 +74,7 @@ export async function readEntry(supabase: Client, entryId: string) {
   if (state.error) throw new Error(state.error.message);
   if (!state.data) return null;
   const documentId = state.data.return_document_id;
-  const [events, remarks, sorts, refused] = await Promise.all([
+  const [events, remarks, sorts, refused, links, impacts] = await Promise.all([
     supabase
       .from("register_index_event")
       .select("id, index_label, kind, occurred_on, reason, created_at")
@@ -83,7 +83,7 @@ export async function readEntry(supabase: Client, entryId: string) {
     documentId
       ? supabase
           .from("comment")
-          .select("id, ordinal, original_text")
+          .select("id, ordinal, original_text, reviewed_document")
           .eq("document_id", documentId)
           .order("ordinal")
       : null,
@@ -101,8 +101,24 @@ export async function readEntry(supabase: Client, entryId: string) {
           .eq("kind", "remark_not_accepted")
           .eq("comment.document_id", documentId)
       : null,
+    // R12a: the links in force of the entry are the possible impacts of each of its remarks.
+    documentId
+      ? supabase
+          .from("entry_link")
+          .select("id, from_entry_id, to_entry_id, kind, entry_link_withdrawal(id)")
+          .or(`from_entry_id.eq.${entryId},to_entry_id.eq.${entryId}`)
+          .order("seq")
+      : null,
+    documentId
+      ? supabase
+          .from("remark_impact")
+          .select("comment_id, link_id, kept")
+          .eq("entry_id", entryId)
+          .order("seq")
+      : null,
   ]);
-  for (const r of [events, remarks, sorts, refused]) if (r?.error) throw new Error(r.error.message);
+  for (const r of [events, remarks, sorts, refused, links, impacts])
+    if (r?.error) throw new Error(r.error.message);
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
   const refusedOf = new Map(
     (refused?.data ?? [])
@@ -110,6 +126,19 @@ export async function readEntry(supabase: Client, entryId: string) {
       .map((r) => [r.comment_id, r.cause as RefusalCause]),
   );
   const exchange = (await readExchanges(supabase, [entryId], true)).get(entryId) ?? noExchange();
+  const inForce = (links?.data ?? []).filter((l) => l.entry_link_withdrawal.length === 0);
+  const others = inForce.map((l) =>
+    l.from_entry_id === entryId ? l.to_entry_id : l.from_entry_id,
+  );
+  const named = others.length
+    ? await supabase.from("register_entry").select("id, code, title").in("id", others)
+    : { data: [], error: null };
+  if (named.error) throw new Error(named.error.message);
+  const nameOf = new Map((named.data ?? []).map((e) => [e.id, e]));
+  // Latest decision per remark and link.
+  const keptOf = new Map(
+    (impacts?.data ?? []).map((i) => [`${i.comment_id}>${i.link_id}`, i.kept]),
+  );
   return {
     row: toRow(state.data),
     events: events.data ?? [],
@@ -120,6 +149,17 @@ export async function readEntry(supabase: Client, entryId: string) {
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
       notAccepted: refusedOf.get(r.id) ?? null,
+      // A remark about another document of the sheet has no impact through this entry's links.
+      impacts:
+        r.reviewed_document && r.reviewed_document !== state.data?.code
+          ? []
+          : inForce.map((l, i) => ({
+              linkId: l.id,
+              kind: l.kind,
+              code: nameOf.get(others[i] ?? "")?.code ?? "",
+              title: nameOf.get(others[i] ?? "")?.title ?? "",
+              kept: keptOf.get(`${r.id}>${l.id}`) ?? null,
+            })),
     })),
   };
 }

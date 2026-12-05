@@ -187,6 +187,15 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
             {rework.remarks.map((r) => (
               <li key={r.id} data-testid="rework-remark">
                 {r.text}
+                {r.impacts.map((i) => (
+                  <p key={i.entryId} className="text-muted-foreground" data-testid="rework-impact">
+                    {t("office.impact", {
+                      code: i.code,
+                      title: i.title,
+                      kind: t(`links.kinds.${i.kind}`),
+                    })}
+                  </p>
+                ))}
               </li>
             ))}
           </ol>

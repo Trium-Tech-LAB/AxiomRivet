@@ -1,6 +1,7 @@
 import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { LinksPanel } from "@/components/links/LinksPanel";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
+import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, returnIndex, sendRework } from "@/lib/office/office";
 import { CAUSES } from "@/lib/refusals/list";
 import { refuseRemark } from "@/lib/refusals/refusals";
@@ -679,6 +681,7 @@ export function EntryDetail({
   today,
   office,
   parties,
+  links,
 }: {
   projectId: string;
   entry: Entry;
@@ -686,11 +689,13 @@ export function EntryDetail({
   today: string;
   office?: Office;
   parties: Register["parties"];
+  links: EntryLinks | null;
 }) {
   const t = useT();
   const id = useId();
   const giveBack = useServerFn(returnIndex);
   const sort = useServerFn(sortRemarks);
+  const impact = useServerFn(decideImpact);
   const status = useServerFn(recordStatus);
   const pin = useServerFn(pinEntry);
   const assign = useServerFn(assignEntry);
@@ -814,6 +819,7 @@ export function EntryDetail({
       )}
 
       <ExchangeView exchange={entry.exchange} office={office} roles={roles} />
+      {links && <LinksPanel projectId={projectId} links={links} roles={roles} />}
 
       {entry.remarks.length > 0 && (
         <>
@@ -853,7 +859,52 @@ export function EntryDetail({
                       }
                     />
                   </td>
-                  <td className="py-2 pr-3">{remark.text}</td>
+                  <td className="py-2 pr-3">
+                    {remark.text}
+                    {remark.impacts.length > 0 && (
+                      <ul
+                        className="mt-1 flex flex-col gap-1 text-xs"
+                        aria-label={t("register.sort.impacts")}
+                      >
+                        {remark.impacts.map((i) => (
+                          <li
+                            key={i.linkId}
+                            className="flex flex-wrap items-center gap-1"
+                            data-testid="possible-impact"
+                          >
+                            <span className="text-muted-foreground">
+                              {t("register.sort.impacts")}:
+                            </span>
+                            <span className="font-mono">{i.code}</span>
+                            <span>({t(`links.kinds.${i.kind}`)})</span>
+                            {i.kept !== null && (
+                              <span className="font-semibold" data-testid="impact-decision">
+                                {t(i.kept ? "register.sort.kept" : "register.sort.dropped")}
+                              </span>
+                            )}
+                            {([true, false] as const).map((kept) => (
+                              <Button
+                                key={String(kept)}
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-2 text-xs"
+                                disabled={pending}
+                                onClick={() =>
+                                  run(() =>
+                                    impact({
+                                      data: { commentId: remark.id, linkId: i.linkId, kept },
+                                    }),
+                                  )
+                                }
+                              >
+                                {t(kept ? "register.sort.keep" : "register.sort.drop")}
+                              </Button>
+                            ))}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
                   <td className="py-2 pr-3 whitespace-nowrap" data-testid="sort">
                     {t(`register.sort.${remark.action}`)}
                     {remark.action === "to_sort" && remark.proposed && (
@@ -1143,6 +1194,11 @@ function ExchangeView({
             office: office?.name ?? t("register.holders.design_office"),
             date: date.format(new Date(rework.at)),
           })}
+          {rework.remarks.flatMap((r) => r.impacts).length > 0 &&
+            ` · ${rework.remarks
+              .flatMap((r) => r.impacts)
+              .map((i) => t("register.office.impact", { code: i.code }))
+              .join(", ")}`}
         </p>
       )}
       {returns.map((r) => (
