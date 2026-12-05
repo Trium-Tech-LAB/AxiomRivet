@@ -188,6 +188,22 @@ describe("R41 steering view", () => {
     expect(alertOf(await steering(p.owner.db), "out_of_scope_without_change_order", remark)).toBe(
       true,
     );
+    // Correcting the reply keeps the flag: its clock does not restart.
+    await must(
+      p.owner.db.rpc("record_assessment", {
+        p_comment_id: remark,
+        p_technical_merit: "justified",
+        p_contract_status: "potentially_out_of_scope",
+        p_proposed_reply: "Demande a examiner, hors marche.",
+        p_origin: "human",
+        p_status: "validated",
+        p_revises_id: flag,
+        p_citations: [{ fragment_id: fragment.id, passage: fragment.text }],
+      }),
+    );
+    expect(alertOf(await steering(p.owner.db), "out_of_scope_without_change_order", remark)).toBe(
+      true,
+    );
     const order = await must(
       p.owner.db.rpc("import_change_order", {
         p_project_id: p.projectId,

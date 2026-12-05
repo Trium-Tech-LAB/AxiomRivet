@@ -114,21 +114,21 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
         commentId: "r1",
         text: "Overdue",
         workPackageId: "A",
-        flaggedAt: "2026-05-01T08:00:00Z",
+        flaggedOn: "2026-05-01",
         linked: false,
       },
       {
         commentId: "r2",
         text: "Soon",
         workPackageId: "B",
-        flaggedAt: "2026-06-10T08:00:00Z",
+        flaggedOn: "2026-06-10",
         linked: false,
       },
       {
         commentId: "r3",
         text: "Answered",
         workPackageId: "A",
-        flaggedAt: "2026-04-01T08:00:00Z",
+        flaggedOn: "2026-04-01",
         linked: true,
       },
     ],
@@ -336,6 +336,7 @@ describe("R41 check coverage per party and per work package", () => {
       documentId: "n1",
       entryId: "e1",
       label: "NDC-1 A",
+      partyId: "P1",
       party: "Office One",
       workPackageId: "A",
       items: [
@@ -351,6 +352,7 @@ describe("R41 check coverage per party and per work package", () => {
       documentId: "n2",
       entryId: "e2",
       label: "NDC-2 A",
+      partyId: "P1",
       party: "Office One",
       workPackageId: "A",
       items: [],
@@ -359,6 +361,7 @@ describe("R41 check coverage per party and per work package", () => {
       documentId: "n3",
       entryId: "e3",
       label: "NDC-3 A",
+      partyId: null,
       party: null,
       workPackageId: "B",
       items: [{ id: "y1", label: "flow", state: "awaiting_run" }],
@@ -445,6 +448,8 @@ describe("R41 refusals and declared hours", () => {
         { entryId: "e1", index: "B", at: "2026-02-01T00:00:00Z", hours: 12, remarks: 3 },
         { entryId: "e1", index: "A", at: "2026-01-01T00:00:00Z", hours: 34.5, remarks: 10 },
         { entryId: "e2", index: "A", at: "2026-01-05T00:00:00Z", hours: null, remarks: 4 },
+        // Index A of e1 returned and deposited again: one index, hours added, remarks once.
+        { entryId: "e1", index: "A", at: "2026-01-20T00:00:00Z", hours: 2, remarks: 10 },
       ],
     );
     expect(trend.entries.map((e) => [e.code, e.indices.map((i) => i.index)])).toEqual([
@@ -455,7 +460,7 @@ describe("R41 refusals and declared hours", () => {
       {
         kind: "calculation_note",
         ranks: [
-          { rank: 1, indices: 2, declaring: 1, hours: 34.5, remarks: 14 },
+          { rank: 1, indices: 2, declaring: 1, hours: 36.5, remarks: 14 },
           { rank: 2, indices: 1, declaring: 1, hours: 12, remarks: 3 },
         ],
       },

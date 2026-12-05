@@ -749,4 +749,13 @@ feedback button (no model writes them).
   revision chain), the interface register and one retroactivity query per change order on every
   load; measured only on test fixtures.
 - Hours are those declared by a design office and are only added up, never checked.
+- Known limits for an account limited to some work packages, inherited from the policies of
+  earlier steps and left as they are: a remark linked to a change order filed only under a
+  package it does not read shows as having no change order (it is told of no link it may not
+  read); a check made stale by such a change order is not counted as to revalidate for it (R35
+  reads a change order the reader does not read as not in force), while the coverage of the
+  same note, computed for every reader, can show the item pending.
+- A retroactive change order stays in the alerts for as long as it lists decisions recorded on
+  a baseline now known to differ, which is for good unless the change order is withdrawn or its
+  date corrected: no acknowledgement ends it yet (to decide by the maintainer).
 

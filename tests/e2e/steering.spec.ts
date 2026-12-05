@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { type Locale, translate } from "../../src/i18n";
+import { type Locale, translatePlural } from "../../src/i18n";
 import { findBannedWords } from "../../src/i18n/banned-words";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
@@ -36,8 +36,6 @@ for (const [locale, c] of [
     page,
   }) => {
     test.setTimeout(180_000);
-    const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
-      translate(locale, key, values);
     const owner = await newUser();
     const projectId = (
       await must(owner.db.from("project").insert({ name: "Steering" }).select("id").single())
@@ -96,7 +94,7 @@ for (const [locale, c] of [
     await page.getByLabel(c.steering.settings.dueSoonDays).fill("12");
     await page.getByRole("button", { name: c.steering.settings.save }).click();
     await expect(
-      page.getByRole("rowheader", { name: t("steering.figures.remarks_due_soon", { days: 12 }) }),
+      page.getByRole("rowheader", { name: translatePlural(locale, "steering.dueSoon", 12) }),
     ).toBeVisible();
 
     // No verdict word and no percentage on the screen.

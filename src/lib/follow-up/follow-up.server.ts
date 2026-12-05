@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readChains } from "../chains/import.server";
 import { type ReplySignal, readChainView, type ThreadSignal } from "../chains/view.server";
 import type { Database } from "../database.types";
+import { parisToday } from "../register/rank";
 import { all } from "../tags/tags.server";
 import { validatedFeatures } from "../validation/features";
 import type { DueOrigin, DueSource, FollowStatus, StatusSource } from "./follow-up";
@@ -73,7 +74,8 @@ export async function readFollowUp(supabase: SupabaseClient<Database>, projectId
   const myRoles = new Set((roles.data ?? []) as string[]);
   const internal = access.data === "full" || access.data === "limited";
   return {
-    today: new Date().toISOString().slice(0, 10),
+    // Today in Paris, as the register and the steering view compare dates (R41).
+    today: parisToday(),
     internal,
     // R40: a due date counted from the calibrated reply time is indicative until validated.
     calibrationIndicative: !validated.has("duration_calibration/1"),

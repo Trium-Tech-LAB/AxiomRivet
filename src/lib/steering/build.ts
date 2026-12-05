@@ -104,8 +104,8 @@ export type OutOfScopeIn = {
   commentId: string;
   text: string;
   workPackageId: string | null;
-  /** When a person validated the flag (the current assessment), ISO timestamp. */
-  flaggedAt: string;
+  /** The day (in Paris) a person flagged it, the start of its latest unbroken flag. */
+  flaggedOn: string;
   linked: boolean;
 };
 export type ChangeOrderIn = {
@@ -226,7 +226,7 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
         id: o.commentId,
         label: o.text.slice(0, 200),
         detail: null,
-        on: o.flaggedAt.slice(0, 10),
+        on: o.flaggedOn,
         workPackageIds: one(o.workPackageId),
       })),
     change_orders_unrecorded: orders(null),
@@ -291,13 +291,13 @@ export function steeringAlerts(input: SteeringInput): Alert[] {
       alerts.push({ ...changeOrderItem(o), alert: "retroactive_change_order" });
   }
   for (const o of input.outOfScope)
-    if (!o.linked && o.flaggedAt.slice(0, 10) < limit)
+    if (!o.linked && o.flaggedOn < limit)
       alerts.push({
         kind: "remark",
         id: o.commentId,
         label: o.text.slice(0, 200),
         detail: null,
-        on: o.flaggedAt.slice(0, 10),
+        on: o.flaggedOn,
         workPackageIds: one(o.workPackageId),
         alert: "out_of_scope_without_change_order",
       });
@@ -329,7 +329,8 @@ export type NoteIn = {
   documentId: string;
   entryId: string;
   label: string;
-  /** The name of the design office that produced it, or null for our own. */
+  /** The design office that produced it, or null for our own. */
+  partyId: string | null;
   party: string | null;
   workPackageId: string | null;
   items: { id: string; label: string; state: string }[];
@@ -343,19 +344,25 @@ export type CoverageLine = {
   label: string;
 };
 export type CoverageRow = {
+  partyId: string | null;
   party: string | null;
   workPackageId: string | null;
   lists: Record<CoverageFigure, CoverageLine[]>;
 };
 
+/** The key of a coverage row: party and work package ids, never a name. */
+export const coverageKey = (r: { partyId: string | null; workPackageId: string | null }) =>
+  `${r.partyId ?? "ours"}|${r.workPackageId ?? "none"}`;
+
 /** One row per (party, work package) holding notes; each figure is the length of its list. */
 export function coverageRows(notes: NoteIn[]): CoverageRow[] {
   const rows = new Map<string, CoverageRow>();
   for (const note of notes) {
-    const key = `${note.party ?? ""}|${note.workPackageId ?? ""}`;
+    const key = coverageKey(note);
     let row = rows.get(key);
     if (!row) {
       row = {
+        partyId: note.partyId,
         party: note.party,
         workPackageId: note.workPackageId,
         lists: {
@@ -466,11 +473,19 @@ export type HoursRank = {
  * document type, the same added up by rank of index. Labelled "declared" on the screen.
  */
 export function hoursTrend(entries: HoursEntryIn[], indices: HoursIndexIn[]) {
-  const byEntry = new Map<string, HoursIndexIn[]>();
+  // An index returned and deposited again has several deposits: one index, its hours added up,
+  // its remarks counted once, placed by its first deposit.
+  const grouped = new Map<string, HoursIndexIn>();
   for (const i of [...indices].sort(
     (a, b) => a.at.localeCompare(b.at) || a.index.localeCompare(b.index),
-  ))
-    byEntry.set(i.entryId, [...(byEntry.get(i.entryId) ?? []), i]);
+  )) {
+    const key = `${i.entryId}\u0000${i.index}`;
+    const seen = grouped.get(key);
+    if (!seen) grouped.set(key, { ...i });
+    else if (i.hours !== null) seen.hours = Math.round(((seen.hours ?? 0) + i.hours) * 10) / 10;
+  }
+  const byEntry = new Map<string, HoursIndexIn[]>();
+  for (const i of grouped.values()) byEntry.set(i.entryId, [...(byEntry.get(i.entryId) ?? []), i]);
   const perEntry: HoursEntry[] = entries
     .filter((e) => byEntry.has(e.entryId))
     .map((e) => ({

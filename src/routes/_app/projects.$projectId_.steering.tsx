@@ -15,6 +15,7 @@ import {
   type Column,
   type CoverageFigure,
   type CoverageLine,
+  coverageKey,
   FIGURE_GROUPS,
   FIGURES,
   type Figure,
@@ -42,6 +43,15 @@ export const Route = createFileRoute("/_app/projects/$projectId_/steering")({
 });
 
 type Data = Extract<Awaited<ReturnType<typeof getSteering>>, { allowed: true }>;
+
+/** The label of a figure; the due-soon window reads in days, singular or plural. */
+function useFigureLabel() {
+  const t = useT();
+  return (f: Figure, days: number) =>
+    f === "remarks_due_soon"
+      ? t.plural("steering.dueSoon", days)
+      : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
+}
 
 /** The screen a line opens, at its item. */
 function ItemLink({
@@ -177,6 +187,7 @@ function Alerts({ data }: { data: Data }) {
 
 function Figures({ data }: { data: Data }) {
   const t = useT();
+  const figureLabel = useFigureLabel();
   const { projectId } = Route.useParams();
   const { figure, wp } = Route.useSearch();
   const columns: { key: string; column: Column | typeof TOTAL; label: string }[] = [
@@ -219,7 +230,7 @@ function Figures({ data }: { data: Data }) {
               {figures.map((f) => (
                 <tr key={f} className="border-t">
                   <th scope="row" className="px-3 py-2 text-left font-normal">
-                    {t(`steering.figures.${f}`, { days: data.dueSoonDays })}
+                    {figureLabel(f, data.dueSoonDays)}
                   </th>
                   {columns.map((c) => (
                     <td key={c.key} className="px-3 py-2 text-right tabular-nums">
@@ -247,7 +258,7 @@ function Figures({ data }: { data: Data }) {
       {figure && open && opened && (
         <section aria-label={t("steering.list")} className="rounded-xl border p-4 text-sm">
           <h3 className="mb-2 font-semibold">
-            {t(`steering.figures.${figure}`, { days: data.dueSoonDays })} · {open.label}
+            {figureLabel(figure, data.dueSoonDays)} · {open.label}
           </h3>
           {opened.length === 0 ? (
             <p className="text-muted-foreground">{t("steering.empty")}</p>
@@ -287,15 +298,20 @@ function Settings({ data }: { data: Data }) {
       onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
-        const outcome = await save({
-          data: {
-            projectId,
-            dueSoonDays: Number(dueSoon),
-            outOfScopeDays: Number(outOfScope),
-          },
-        });
-        if (outcome.ok) await router.invalidate();
-        else setError(outcome.error);
+        try {
+          const outcome = await save({
+            data: {
+              projectId,
+              dueSoonDays: Number(dueSoon),
+              outOfScopeDays: Number(outOfScope),
+            },
+          });
+          if (outcome.ok) await router.invalidate();
+          else setError(outcome.error);
+        } catch {
+          // The validator refused a value outside its range.
+          setError("invalid");
+        }
       }}
     >
       <h2 className="w-full font-semibold">{t("steering.settings.title")}</h2>
@@ -379,8 +395,7 @@ function Coverage({ data }: { data: Data }) {
   const t = useT();
   const { projectId } = Route.useParams();
   const { coverage, row } = Route.useSearch();
-  const keyOf = (r: { party: string | null; workPackageId: string | null }) =>
-    `${r.party ?? ""}|${r.workPackageId ?? ""}`;
+  const keyOf = coverageKey;
   const codeOf = (wp: string | null) =>
     wp === null
       ? t("steering.noPackage")

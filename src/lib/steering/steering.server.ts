@@ -113,8 +113,34 @@ export async function readSteeringInput(
     [...linked.entries()].filter(([, on]) => on).map(([key]) => key.split(":")[0]),
   );
 
+  // An out-of-scope flag counts from the first row of its latest unbroken run of human, validated
+  // `potentially_out_of_scope` assessments: correcting the reply does not restart its clock.
+  const flagRows = await allIn(
+    outOfScope.map((a) => a.comment_id),
+    (chunk, from, to) =>
+      supabase
+        .from("assessment")
+        .select("comment_id, seq, origin, status, contract_status, created_at")
+        .in("comment_id", chunk)
+        .is("run_id", null)
+        .order("seq", { ascending: false })
+        .range(from, to),
+  );
+  const flaggedSince = new Map<string, string>();
+  const runOver = new Set<string>();
+  for (const a of flagRows) {
+    if (runOver.has(a.comment_id)) continue;
+    if (
+      a.origin === "human" &&
+      a.status === "validated" &&
+      a.contract_status === "potentially_out_of_scope"
+    )
+      flaggedSince.set(a.comment_id, a.created_at);
+    else runOver.add(a.comment_id);
+  }
+
   // Checks: the states as the checks screen shows them now, with each check's package.
-  const [states, checks] = await Promise.all([
+  const [states, checks, decisions] = await Promise.all([
     all((from, to) =>
       supabase.rpc("checks_as_of", { p_project_id: projectId }).order("check_id").range(from, to),
     ),
@@ -124,6 +150,15 @@ export async function readSteeringInput(
         .select("id, requirement_id, deliverable(title, work_package_id)")
         .eq("project_id", projectId)
         .order("id")
+        .range(from, to),
+    ),
+    // The version of each requirement that applies today (R35's one definition).
+    all((from, to) =>
+      supabase
+        .from("requirement_decision")
+        .select("id, requirement_id, change_order_id")
+        .eq("project_id", projectId)
+        .order("requirement_id")
         .range(from, to),
     ),
   ]);
@@ -141,12 +176,20 @@ export async function readSteeringInput(
       },
     ];
   });
-  const staleOfRequirement = new Map<string, number>();
-  for (const s of checkIn)
-    if (s.toRevalidate) {
-      const req = checkOf.get(s.id)?.requirement_id;
-      if (req) staleOfRequirement.set(req, (staleOfRequirement.get(req) ?? 0) + 1);
-    }
+  // A check is stale because of a change order's amendment when its result used another version
+  // than the one that applies now and that version is the change order's (not any other cause).
+  const decisionOf = new Map(decisions.map((d) => [d.requirement_id as string, d]));
+  const resultVersion = new Map(states.map((st) => [st.check_id, st.requirement_version_id]));
+  const staleByAmendment = (requirementId: string, changeOrderId: string) => {
+    const decision = decisionOf.get(requirementId);
+    if (!decision || decision.change_order_id !== changeOrderId) return 0;
+    return checkIn.filter(
+      (c) =>
+        c.toRevalidate &&
+        checkOf.get(c.id)?.requirement_id === requirementId &&
+        resultVersion.get(c.id) !== decision.id,
+    ).length;
+  };
 
   // Change orders: latest status, retroactive decisions, amended requirements.
   const statusOf_ = new Map<string, ChangeOrderStatus>();
@@ -169,7 +212,7 @@ export async function readSteeringInput(
         retroactive: retroactive.length,
         amended: [...amended.values()].map((a) => ({
           ...a,
-          checksToRevalidate: staleOfRequirement.get(a.requirementId) ?? 0,
+          checksToRevalidate: staleByAmendment(a.requirementId, o.document_id),
         })),
       };
     }),
@@ -207,7 +250,8 @@ export async function readSteeringInput(
           commentId: a.comment_id,
           text: remark.text,
           workPackageId: remark.workPackageId,
-          flaggedAt: a.created_at,
+          // The day in Paris, as every other date of the view.
+          flaggedOn: parisToday(new Date(flaggedSince.get(a.comment_id) ?? a.created_at)),
           linked: linkedRemarks.has(a.comment_id),
         },
       ];
@@ -228,8 +272,10 @@ export async function readSteeringInput(
 
 /** The calculation notes the caller reads, each with its items' states (R19 coverage). */
 export async function readNotes(supabase: Client, projectId: string): Promise<NoteIn[]> {
-  const [notes, entries] = await Promise.all([
-    supabase.rpc("note_list", { p_project_id: projectId }),
+  const [notes, entries, producers, parties] = await Promise.all([
+    all((from, to) =>
+      supabase.rpc("note_list", { p_project_id: projectId }).order("document_id").range(from, to),
+    ),
     all((from, to) =>
       supabase
         .from("register_entry")
@@ -238,16 +284,31 @@ export async function readNotes(supabase: Client, projectId: string): Promise<No
         .order("id")
         .range(from, to),
     ),
+    // The producing party of each entry: its latest assignment, as note_list names it.
+    all((from, to) =>
+      supabase
+        .from("register_entry_party")
+        .select("entry_id, party_id, seq")
+        .eq("project_id", projectId)
+        .order("seq")
+        .range(from, to),
+    ),
+    supabase.from("party").select("id, kind, name").eq("project_id", projectId),
   ]);
   const packageOf = new Map(entries.map((e) => [e.id, e.work_package_id]));
+  const producerOf = new Map(producers.map((r) => [r.entry_id, r.party_id]));
+  const partyOf = new Map(must(parties).map((x) => [x.id, x]));
   return Promise.all(
-    must(notes).map(async (n) => {
+    notes.map(async (n) => {
       const items = must(await supabase.rpc("note_items", { p_document_id: n.document_id }));
+      const party = partyOf.get(producerOf.get(n.entry_id) ?? "");
+      const office = party && party.kind !== "internal" ? party : null;
       return {
         documentId: n.document_id,
         entryId: n.entry_id,
         label: `${n.code} ${n.index_label ?? ""}`.trim(),
-        party: n.producer,
+        partyId: office?.id ?? null,
+        party: office?.name ?? null,
         workPackageId: packageOf.get(n.entry_id) ?? null,
         items: items.map((i) => ({
           id: i.item_id,

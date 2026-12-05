@@ -43,7 +43,7 @@ export const disagrees = (status: FollowStatus, thread: ThreadSignal | null) =>
 
 /**
  * A due date passed while the remark waits on us (open or reopened): an answered remark waits on
- * the reviewer. Dates are compared as written, today in UTC.
+ * the reviewer. Dates are compared as written, today in Paris.
  */
 export const isLate = (dueOn: string | null, status: FollowStatus, today: string) =>
   dueOn !== null && (status === "open" || status === "reopened") && dueOn < today;
