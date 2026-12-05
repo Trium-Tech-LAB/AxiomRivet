@@ -153,8 +153,13 @@ describe("calculation note inventory (R19)", () => {
   });
 
   it("refuses a citation that is not an exact passage of that same note", async () => {
-    const [pdfFragment] = ok(
-      await owner.db.from("fragment").select("id, text").eq("document_id", doc.pdf).limit(1),
+    const pdfFragment = ok(
+      await owner.db
+        .from("fragment")
+        .select("id, text")
+        .eq("document_id", doc.pdf)
+        .limit(1)
+        .single(),
     );
     const propose = (documentId: string, passage: string, db = checker.db) =>
       db.rpc("propose_note_item", {
@@ -262,8 +267,13 @@ describe("calculation note inventory (R19)", () => {
       ),
     ).toBe("AR071");
     const xlsxFragment = ok(
-      await owner.db.from("fragment").select("id, text").eq("document_id", doc.xlsx).limit(1),
-    )[0];
+      await owner.db
+        .from("fragment")
+        .select("id, text")
+        .eq("document_id", doc.xlsx)
+        .limit(1)
+        .single(),
+    );
     expect(
       code(
         await owner.db.rpc("enter_check_input", {
@@ -332,7 +342,10 @@ describe("calculation note inventory (R19)", () => {
       await owner.db.from("rule_check").select("deliverable_id").eq("id", externalCheck).single(),
     );
     const revisionId = ok(
-      await owner.db.rpc("submit_revision", { p_deliverable_id: deliverable_id, p_label: "A" }),
+      await owner.db.rpc("submit_revision", {
+        p_deliverable_id: deliverable_id ?? "",
+        p_label: "A",
+      }),
     );
     const { content_digest } = ok(
       await owner.db.from("revision").select("content_digest").eq("id", revisionId).single(),
