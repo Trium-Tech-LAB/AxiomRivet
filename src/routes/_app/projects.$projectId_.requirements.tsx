@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Hint } from "@/components/Hint";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
+import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { getProject } from "@/lib/projects";
 import {
   decideClassRequirement,
@@ -77,6 +78,12 @@ function RequirementsPage() {
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [classTemplate, setClassTemplate] = useState(false);
+  const hydrated = useHydrated();
+  // A class is validated on a passage: no class template for a requirement citing a clause.
+  const templates = (selected ? dictionaryOf(selected.trades).requirements : []).filter(
+    (x) => x.kind !== "class" || draft?.passage !== null,
+  );
 
   // Reset during render, not in an effect: a keystroke handled between the render that selects
   // another requirement and the effect would write the previous one's passage back into the draft.
@@ -85,6 +92,7 @@ function RequirementsPage() {
     setDraftOfVersion(selected?.versionId);
     setDraft(selected ? draftOf(selected) : null);
     setError(null);
+    setClassTemplate(false);
   }
 
   const move = useCallback(
@@ -328,6 +336,47 @@ function RequirementsPage() {
                     onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
                   />
                 </>
+              )}
+              {templates.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="req-template">{t("dictionary.template")}</Label>
+                  {/* R23: fills the kind, the direction and the usual unit, never the value. */}
+                  <select
+                    id="req-template"
+                    key={selected.versionId}
+                    disabled={!hydrated}
+                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                    defaultValue=""
+                    aria-describedby="req-template-hint"
+                    onChange={(e) => {
+                      const x = templates.find((y) => y.id === e.target.value);
+                      if (!x) return;
+                      setClassTemplate(x.kind === "class");
+                      // A value typed for another kind or unit never carries over to this one.
+                      const same = x.kind === draft.kind && x.unit === draft.unit;
+                      const cleared = same ? {} : { threshold: "", tolerance: "0" };
+                      if (x.kind === "class") setDraft({ ...draft, ...cleared, kind: "" });
+                      else
+                        setDraft({
+                          ...draft,
+                          ...cleared,
+                          kind: x.kind,
+                          comparator: x.comparator,
+                          unit: x.unit,
+                        });
+                    }}
+                  >
+                    <option value="">{t("dictionary.noTemplate")}</option>
+                    {templates.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {t(`dictionary.requirements.${x.id}`)}
+                      </option>
+                    ))}
+                  </select>
+                  <p id="req-template-hint" className="text-xs text-muted-foreground">
+                    {t(classTemplate ? "dictionary.classTemplateHint" : "dictionary.templateHint")}
+                  </p>
+                </div>
               )}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1">

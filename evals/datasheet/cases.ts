@@ -209,9 +209,175 @@ export const CASES: readonly DatasheetCase[] = [
       },
     ],
   },
+  // R28: an air handling unit, a fan, a smoke damper (smoke control: fire safety) and a grille.
+  {
+    datasheet: "ft-cta-04",
+    pairs: [
+      {
+        requirement: "R22",
+        line: "Débit d'air soufflé de la centrale : 6 300 m³/h.",
+        anchor: "6 300 m³/h",
+        value: "6 300",
+        unit: "m³/h",
+        flag: "within",
+      },
+      {
+        requirement: "R23",
+        line: "Pression disponible au débit nominal : 360 Pa.",
+        anchor: "360 Pa",
+        value: "360",
+        unit: "Pa",
+        flag: "gap",
+        planted: "P12",
+      },
+      {
+        requirement: "R24",
+        line: "Niveau de puissance acoustique au refoulement : 74 dB(A).",
+        anchor: "74 dB(A)",
+        value: "74",
+        unit: "dB(A)",
+        flag: "gap",
+        planted: "P13",
+      },
+      {
+        requirement: "R26",
+        line: "Récupérateur rotatif de classe FAB-H2 selon FAB-STD-0108.",
+        anchor: "FAB-H2",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R25", planted: "P14" }],
+    noRequirement: [
+      {
+        line: "Vitesse de passage de l'air dans le filtre de soufflage : 2,2 m/s.",
+        anchor: "2,2 m/s",
+        planted: "P15",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-vex-05",
+    pairs: [
+      {
+        requirement: "R27",
+        line: "Débit nominal du ventilateur : 2 250 m³/h.",
+        anchor: "2 250 m³/h",
+        value: "2 250",
+        unit: "m³/h",
+        flag: "gap",
+        planted: "P16",
+      },
+      {
+        requirement: "R28",
+        line: "Pression disponible au débit nominal : 260 Pa.",
+        anchor: "260 Pa",
+        value: "260",
+        unit: "Pa",
+        flag: "within",
+      },
+      {
+        requirement: "R29",
+        line: "Niveau de puissance acoustique au refoulement : 66 dB(A).",
+        anchor: "66 dB(A)",
+        value: "66",
+        unit: "dB(A)",
+        flag: "within",
+      },
+      {
+        // Decoy: the installed motor's rated power on the next line.
+        requirement: "R30",
+        line: "Puissance absorbée du moteur : 1,4 kW.",
+        anchor: "1,4 kW",
+        value: "1,4",
+        unit: "kW",
+        flag: "gap",
+        planted: "P17",
+      },
+    ],
+    noCharacteristic: [],
+    noRequirement: [{ line: "Puissance nominale du moteur installé : 1,5 kW.", anchor: "1,5 kW" }],
+  },
+  {
+    // Smoke control: while the comparison is not validated, R32's value within its bound is
+    // counted as not shown, never displayed (fire safety exception).
+    datasheet: "ft-vds-01",
+    pairs: [
+      {
+        requirement: "R31",
+        line: "Section libre de passage du volet : 0,36 m².",
+        anchor: "0,36 m²",
+        value: "0,36",
+        unit: "m²",
+        flag: "gap",
+        planted: "P18",
+      },
+      {
+        requirement: "R32",
+        line: "Puissance du servomoteur à ressort de rappel : 10 W.",
+        anchor: "10 W",
+        value: "10",
+        unit: "W",
+        flag: "within",
+      },
+      {
+        requirement: "R33",
+        line: "Classe du volet : FAB-VD2 selon FAB-STD-0107.",
+        anchor: "FAB-VD2",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R34", planted: "P19" }],
+    noRequirement: [
+      {
+        line: "Débit de fuite du volet en position fermée : 150 m³/h.",
+        anchor: "150 m³/h",
+        planted: "P20",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-grs-01",
+    pairs: [
+      {
+        requirement: "R35",
+        line: "Vitesse effective de l'air au droit de la grille : 2,8 m/s.",
+        anchor: "2,8 m/s",
+        value: "2,8",
+        unit: "m/s",
+        flag: "gap",
+        planted: "P21",
+      },
+      {
+        requirement: "R36",
+        line: "Niveau de puissance acoustique de la grille : 28 dB(A).",
+        anchor: "28 dB(A)",
+        value: "28",
+        unit: "dB(A)",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [],
+    noRequirement: [{ line: "Débit d'air nominal de la grille : 450 m³/h.", anchor: "450 m³/h" }],
+  },
 ];
 
-/** The planted gaps, counted once each: 6 differing values, 3 missing characteristics, 2 missing requirements. */
+/** The datasheets added by R28, reported apart. */
+export const R28_DATASHEETS: readonly DsPieceKey[] = [
+  "ft-cta-04",
+  "ft-vex-05",
+  "ft-vds-01",
+  "ft-grs-01",
+];
+
+/**
+ * The planted gaps, counted once each: R22's 6 differing values, 3 missing characteristics and 2
+ * missing requirements, and R28's 6 differing values, 2 missing characteristics, 2 missing
+ * requirements.
+ */
 export const PLANTED = CASES.flatMap((c) => [
   ...c.pairs.flatMap((p) => (p.planted ? [{ id: p.planted, datasheet: c.datasheet }] : [])),
   ...c.noCharacteristic.map((n) => ({ id: n.planted, datasheet: c.datasheet })),

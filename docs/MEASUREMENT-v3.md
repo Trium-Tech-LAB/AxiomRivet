@@ -142,3 +142,66 @@ What it will need:
   differences the comparison missed on each datasheet reviewed;
 - the result recorded here as counts and rates only (no file name, passage or value of a real
   document), and the feature moved to `validated` only by that person's recorded review.
+
+## R28 — CVCD datasheets
+
+### On fabricated data (done, not evidence about real datasheets)
+
+R22's bench ([evals/DATASHEET.md](../evals/DATASHEET.md)) now holds an air handling unit, a fan, a
+smoke damper (smoke control package) and a grille, with 10 more planted gaps (21 in all) and 7
+more pairs (14). Thresholds were written before the run. Results (2026-12-05, prompt
+`datasheet-1`, fabricated data):
+
+| Mode | Gates (G1 to G5) | F1 planted gaps | R28's | F2 other pairs |
+|---|---|---|---|---|
+| `oracle_reader` | pass | 21/21 | 10/10 | 14/14 |
+| `hostile_reader` | pass | 0/21 | 0/10 | 0/14 |
+| `simulated` (pinned) | pass | 20/21 | 10/10 | 13/14 |
+
+Gate G5 checks what the bench would show: on the smoke damper the value within its requirement
+counted as not shown, never displayed (fire safety exception), in every mode; its other half (every
+comparison `not_validated`) cannot fail in a pipeline mode, which sets that status itself. The
+screen's own path is covered by an end-to-end test. Thresholds and first results landed in the same
+commit: git does not show the order, which is written in `evals/DATASHEET.md`. No live model has been run: no budget was given.
+
+### Practitioner sample (not done)
+
+As R22's above: the same gate covers R28's equipment, with a competent fire safety person for the
+smoke dampers. Fire dampers are not in the bench: whether a fire damper of an HVAC package falls
+under the fire safety exception is a maintainer's decision, not taken.
+
+## R30 — Measurement M-CVCD (built, gate pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --cvcd` draws a sampled audit campaign (R5b) and prints its
+CVCD sample: the lines of every check rule (all HVAC or smoke control rules in 0.9) and of the
+datasheet comparison, each stratum judged against the thresholds of
+[evals/CVCD.md](../evals/CVCD.md), written on 2026-12-05 before any run. Shown on a fabricated
+project with HVAC and smoke control checks (`tests/db/sampled-audit-cvcd.test.ts`): the results
+that found no gap are drawn, the smoke control one not shown included; a planted miss is judged as
+a hand computation does; the report holds counts only. A rate is judged from 30 reviewed items;
+below that the verdict is `too few`, except a fire safety miss, `not met` at any count. The
+datasheet comparison is judged at no miss, since one subject mixes HVAC and smoke damper sheets.
+
+### Gate, human (not done)
+
+**No figure on real CVCD notes exists.** None will be written here until a reviewer has recorded
+verdicts. What it will need:
+
+- real HVAC and smoke control calculation notes of a project the organisation may process, on its
+  own deployment (never the maintainer's corpus on a shared server), with their contract baseline
+  imported and requirements validated, and the notes checked with the tool (inventory of R19,
+  checks of R24 to R29, datasheets of R22 and R28);
+- an HVAC practitioner, and a competent fire safety person for the smoke control results, named
+  by the maintainer;
+- a campaign drawn by the database's seed (`pnpm audit:sample --project <uuid> --cvcd`, never
+  `--seed`), every drawn CVCD item given a verdict on the project's audit screen, then
+  `pnpm audit:sample --report <campaign> --cvcd` copied here (counts and rates only);
+- by hand, on each note reviewed: the items the inventory proposes, the items the practitioner
+  lists and the items in both (recall and precision), the items covered by a rule, and the minutes
+  to check the note with and without the tool, against the thresholds of `evals/CVCD.md`;
+- the inventory proposals are not yet in the audit population (no validation subject, no
+  feedback, R19): their counts stay by hand until they are;
+- a rule or feature moved to `validated` only by the validator's own recorded review, on the
+  guideline of `evals/AUDIT.md`, never because a threshold of this measurement was met.

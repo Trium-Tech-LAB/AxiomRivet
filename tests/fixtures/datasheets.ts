@@ -11,7 +11,11 @@ export type DsPieceKey =
   | "ft-cta-01"
   | "ft-vex-02"
   | "ft-ved-01"
-  | "ft-pac-03";
+  | "ft-pac-03"
+  | "ft-cta-04"
+  | "ft-vex-05"
+  | "ft-vds-01"
+  | "ft-grs-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
@@ -117,6 +121,47 @@ export const DS_PIECES: readonly DsPiece[] = [
           "Le débit d'extraction du ventilateur de désenfumage VED-01 est d'au moins 12 000 m³/h.",
           "Le ventilateur de désenfumage VED-01 est de classe F400 120.",
           "Le débit de compensation de la zone desservie par la centrale CTA-01 est d'au moins 5 000 m³/h.",
+        ],
+      },
+      // R28: an air handling unit, a fan, a smoke damper and a grille, added after R22's sections
+      // so that the earlier fragments keep their ordinals.
+      {
+        number: "7",
+        title: "Centrale CTA-04",
+        body: [
+          "Le débit d'air soufflé de la centrale CTA-04 est d'au moins 6 000 m³/h.",
+          "La pression disponible de la centrale CTA-04 est d'au moins 400 Pa.",
+          "Le niveau de puissance acoustique au refoulement de la centrale CTA-04 ne dépasse pas 72 dB(A).",
+          "La puissance électrique absorbée par les ventilateurs de la centrale CTA-04 ne dépasse pas 4,5 kW.",
+          "Le récupérateur de la centrale CTA-04 est de classe FAB-H2 selon FAB-STD-0108.",
+        ],
+      },
+      {
+        number: "8",
+        title: "Ventilateur de soufflage VEX-05",
+        body: [
+          "Le débit du ventilateur de soufflage VEX-05 est d'au moins 2 400 m³/h.",
+          "La pression disponible du ventilateur VEX-05 est d'au moins 250 Pa.",
+          "Le niveau de puissance acoustique du ventilateur VEX-05 ne dépasse pas 68 dB(A).",
+          "La puissance absorbée du ventilateur VEX-05 ne dépasse pas 1,1 kW.",
+        ],
+      },
+      {
+        number: "9",
+        title: "Volet de désenfumage VDS-01",
+        body: [
+          "La section libre du volet de désenfumage VDS-01 est d'au moins 0,40 m².",
+          "La puissance du servomoteur du volet de désenfumage VDS-01 ne dépasse pas 15 W.",
+          "Le volet de désenfumage VDS-01 est de classe FAB-VD2 selon FAB-STD-0107.",
+          "La pression de fonctionnement du volet de désenfumage VDS-01 est d'au moins 1 150 Pa.",
+        ],
+      },
+      {
+        number: "10",
+        title: "Grille de soufflage GRS-01",
+        body: [
+          "La vitesse de l'air au droit de la grille de soufflage GRS-01 ne dépasse pas 2,5 m/s.",
+          "Le niveau de puissance acoustique de la grille de soufflage GRS-01 ne dépasse pas 30 dB(A).",
         ],
       },
     ],
@@ -280,10 +325,119 @@ export const DS_PIECES: readonly DsPiece[] = [
       },
     ],
   },
+  {
+    key: "ft-cta-04",
+    file: "datasheet-cta-04.docx",
+    role: "datasheet",
+    entry: { code: "FT-CVC-CTA-04", title: "Fiche technique CTA-04", workPackage: "CVC" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique de la centrale de traitement d'air Aérolys FAB-CTA 6500, repère projet CTA-04.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performances aérauliques",
+        body: [
+          "Débit d'air soufflé de la centrale : 6 300 m³/h.",
+          "Pression disponible au débit nominal : 360 Pa.",
+          "Vitesse de passage de l'air dans le filtre de soufflage : 2,2 m/s.",
+        ],
+      },
+      {
+        number: "3",
+        title: "Acoustique et récupération",
+        body: [
+          "Niveau de puissance acoustique au refoulement : 74 dB(A).",
+          "Récupérateur rotatif de classe FAB-H2 selon FAB-STD-0108.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-vex-05",
+    file: "datasheet-vex-05.docx",
+    role: "datasheet",
+    entry: { code: "FT-CVC-VEX-05", title: "Fiche technique VEX-05", workPackage: "CVC" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du ventilateur de soufflage Ventilis FAB-VX 250, repère projet VEX-05.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performances",
+        body: [
+          "Débit nominal du ventilateur : 2 250 m³/h.",
+          "Pression disponible au débit nominal : 260 Pa.",
+          "Puissance absorbée du moteur : 1,4 kW.",
+          "Puissance nominale du moteur installé : 1,5 kW.",
+          "Niveau de puissance acoustique au refoulement : 66 dB(A).",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-vds-01",
+    file: "datasheet-vds-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-DES-VDS-01", title: "Fiche technique VDS-01", workPackage: "DES" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du volet de désenfumage Fabrifum FAB-VS 400, repère projet VDS-01.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Caractéristiques",
+        body: [
+          "Section libre de passage du volet : 0,36 m².",
+          "Puissance du servomoteur à ressort de rappel : 10 W.",
+          "Débit de fuite du volet en position fermée : 150 m³/h.",
+          "Classe du volet : FAB-VD2 selon FAB-STD-0107.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-grs-01",
+    file: "datasheet-grs-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-CVC-GRS-01", title: "Fiche technique GRS-01", workPackage: "CVC" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: ["Fiche technique de la grille de soufflage Fabridiff FAB-GS 600, repère projet GRS-01."],
+      },
+      {
+        number: "2",
+        title: "Performances",
+        body: [
+          "Débit d'air nominal de la grille : 450 m³/h.",
+          "Vitesse effective de l'air au droit de la grille : 2,8 m/s.",
+          "Niveau de puissance acoustique de la grille : 28 dB(A).",
+        ],
+      },
+    ],
+  },
 ];
 
 export type DsQuantity = {
-  kind: "volume_flow" | "pressure" | "sound_level" | "power" | "length" | "velocity";
+  kind: "volume_flow" | "pressure" | "sound_level" | "power" | "length" | "velocity" | "area";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -483,6 +637,32 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
       "Le niveau de puissance acoustique au refoulement de la centrale CTA-01 ne dépasse pas 75 dB(A).",
     versions: validated(q("sound_level", "le", "75", "dB(A)")),
   },
+  // R28: the air handling unit CTA-04, the fan VEX-05, the smoke damper VDS-01, the grille GRS-01.
+  ...(
+    [
+      ["R22", "CVC", "Le débit d'air soufflé de la centrale CTA-04 est d'au moins 6 000 m³/h.", q("volume_flow", "ge", "6 000", "m³/h")],
+      ["R23", "CVC", "La pression disponible de la centrale CTA-04 est d'au moins 400 Pa.", q("pressure", "ge", "400", "Pa")],
+      ["R24", "CVC", "Le niveau de puissance acoustique au refoulement de la centrale CTA-04 ne dépasse pas 72 dB(A).", q("sound_level", "le", "72", "dB(A)")],
+      ["R25", "CVC", "La puissance électrique absorbée par les ventilateurs de la centrale CTA-04 ne dépasse pas 4,5 kW.", q("power", "le", "4,5", "kW")],
+      ["R26", "CVC", "Le récupérateur de la centrale CTA-04 est de classe FAB-H2 selon FAB-STD-0108.", null],
+      ["R27", "CVC", "Le débit du ventilateur de soufflage VEX-05 est d'au moins 2 400 m³/h.", q("volume_flow", "ge", "2 400", "m³/h")],
+      ["R28", "CVC", "La pression disponible du ventilateur VEX-05 est d'au moins 250 Pa.", q("pressure", "ge", "250", "Pa")],
+      ["R29", "CVC", "Le niveau de puissance acoustique du ventilateur VEX-05 ne dépasse pas 68 dB(A).", q("sound_level", "le", "68", "dB(A)")],
+      ["R30", "CVC", "La puissance absorbée du ventilateur VEX-05 ne dépasse pas 1,1 kW.", q("power", "le", "1,1", "kW")],
+      ["R31", "DES", "La section libre du volet de désenfumage VDS-01 est d'au moins 0,40 m².", q("area", "ge", "0,40", "m²")],
+      ["R32", "DES", "La puissance du servomoteur du volet de désenfumage VDS-01 ne dépasse pas 15 W.", q("power", "le", "15", "W")],
+      ["R33", "DES", "Le volet de désenfumage VDS-01 est de classe FAB-VD2 selon FAB-STD-0107.", null],
+      ["R34", "DES", "La pression de fonctionnement du volet de désenfumage VDS-01 est d'au moins 1 150 Pa.", q("pressure", "ge", "1 150", "Pa")],
+      ["R35", "CVC", "La vitesse de l'air au droit de la grille de soufflage GRS-01 ne dépasse pas 2,5 m/s.", q("velocity", "le", "2,5", "m/s")],
+      ["R36", "CVC", "Le niveau de puissance acoustique de la grille de soufflage GRS-01 ne dépasse pas 30 dB(A).", q("sound_level", "le", "30", "dB(A)")],
+    ] as const
+  ).map(([key, workPackage, passage, quantity]) => ({
+    key,
+    piece: "cctp" as const,
+    workPackage,
+    passage,
+    versions: validated(quantity),
+  })),
 ];
 
 type Helpers = { normalizeZip: (data: Uint8Array) => Uint8Array };

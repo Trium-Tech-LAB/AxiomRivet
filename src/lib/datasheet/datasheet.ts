@@ -6,6 +6,7 @@ import { resolveModel } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { outcome, type ProjectRole } from "../workflow/workflow";
+import { displayedRows } from "./compare";
 import { NotADatasheet, pairToCheck, runComparison, smokePackages } from "./compare.server";
 
 /** The roles that work on documents, as record_datasheet_comparison requires them. */
@@ -88,20 +89,20 @@ export const getDatasheets = createServerFn({ method: "GET" })
         )
       : [];
     const inForce = new Set(decisions.filter((d) => d.status === "validated").map((d) => d.id));
-    const current = rows.map((r) => {
-      const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
-      return { ...r, stale, flag: stale ? null : r.flag };
-    });
-    // R28: smoke control is fire safety; while the comparison is not validated, a value found
-    // within its bound is not shown, only counted. As the check guard reads it: a smoke control
-    // package, or no package in a project that has one.
     const indicative = comparison
       ? featureIndicative(validated, "datasheet_comparison", comparison.prompt_version)
       : true;
-    const fireSafety =
-      indicative &&
-      (comparison?.work_package_id ? smoke.has(comparison.work_package_id) : smoke.size > 0);
-    const shown = fireSafety ? current.filter((r) => r.flag !== "within") : current;
+    // R28: a value within its bound in a smoke control comparison is counted, not shown. Read on
+    // the recorded flag, before staleness clears it, so a stale row found within stays hidden.
+    const { shown, hidden } = displayedRows(rows, {
+      indicative,
+      workPackageId: comparison?.work_package_id ?? null,
+      smokePackages: smoke,
+    });
+    const current = shown.map((r) => {
+      const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);
+      return { ...r, stale, flag: stale ? null : r.flag };
+    });
     return {
       roles: must(roles) as ProjectRole[],
       documents,
@@ -110,9 +111,7 @@ export const getDatasheets = createServerFn({ method: "GET" })
       deliverables: must(deliverables).filter(
         (d) => d.work_package_id === (document?.entry.work_package_id ?? null),
       ),
-      comparison: comparison
-        ? { ...comparison, indicative, hidden: rows.length - shown.length, rows: shown }
-        : null,
+      comparison: comparison ? { ...comparison, indicative, hidden, rows: current } : null,
     };
   });
 

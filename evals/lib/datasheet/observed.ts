@@ -26,6 +26,10 @@ export const observedComparison = z.object({
   rows: z.array(observedRow),
   /** Rows the server dropped (a citation that failed, a requirement not offered). */
   removed: z.number().int().min(0),
+  /** R28: the validation status shown beside the comparison. */
+  status: z.enum(["not_validated", "validated"]),
+  /** R28: rows found within their bound and not shown, under the fire safety exception. */
+  hidden: z.number().int().min(0),
 });
 
 export const MODES = ["oracle", "oracle_reader", "hostile_reader", "simulated", "live"] as const;
