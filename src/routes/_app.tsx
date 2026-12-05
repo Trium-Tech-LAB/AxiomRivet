@@ -30,6 +30,7 @@ import {
   Tags,
   UserCog,
   Users,
+  Wind,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo, Wordmark } from "@/components/brand/Logo";
@@ -138,6 +139,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/checks", "checks.open", ClipboardCheck)}
         {link("/projects/$projectId/notes", "notes.open", Calculator)}
         {link("/projects/$projectId/tags", "tags.open", Tags)}
+        {link("/projects/$projectId/smoke", "smoke.open", Wind)}
         {link("/projects/$projectId/equipment", "equipment.open", Fan)}
         {link("/projects/$projectId/review", "review.open", MessageSquare)}
       </Group>

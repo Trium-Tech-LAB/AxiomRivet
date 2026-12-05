@@ -163,6 +163,8 @@ function do1Expected(): Record<string, string[]> {
     "sampled_audit_item",
     "sampled_audit_stratum",
     "sampled_audit_verdict",
+    // R27: smoke zones, read by our accounts only (smoke-control.test.ts).
+    "smoke_zone",
     "submission",
     // R21: equipment tags, read by our accounts only (tags.test.ts).
     "tag_occurrence",

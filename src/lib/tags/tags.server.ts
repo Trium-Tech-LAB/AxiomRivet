@@ -326,7 +326,7 @@ export async function tagOverview(db: Client, projectId: string) {
     currentPattern(db, projectId),
     db.rpc("my_roles", { p_project_id: projectId }),
     db.rpc("my_access", { p_project_id: projectId }),
-    db.from("work_package").select("id, code").eq("project_id", projectId).order("code"),
+    db.from("work_package").select("id, code, trade").eq("project_id", projectId).order("code"),
   ]);
   for (const r of [roles, access, packages]) if (r.error) throw new Error(r.error.message);
   const external = (access.data ?? []).some((a) => a.party_kind !== "internal");
