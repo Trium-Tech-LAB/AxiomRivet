@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { OrderCard, OrderRefusal } from "@/components/orders/OrderCard";
 import { PartyChip } from "@/components/Party";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -9,10 +10,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { depositIndex, getOfficeWork, replyRemark } from "@/lib/office/office";
+import {
+  acknowledgeOrderFn,
+  decideClauseFn,
+  type OrderRefusal as OrderError,
+} from "@/lib/orders/orders";
+import type { Order } from "@/lib/orders/orders.server";
 import { getProject } from "@/lib/projects";
 
-// R12: what a design office sees of a project — its entries, the one action due, the remarks to
-// rework we sent it and our returns. Never our sort of the project manager's remarks.
+// R12: what a design office sees of a project — its orders (R13), its entries, the one action due,
+// the remarks to rework we sent it and our returns. Never our sort of the project manager's remarks.
 export const Route = createFileRoute("/_app/projects/$projectId_/office")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
@@ -22,7 +29,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/office")({
   component: OfficeScreen,
 });
 
-type Work = Awaited<ReturnType<typeof getOfficeWork>>[number];
+type Work = Awaited<ReturnType<typeof getOfficeWork>>["entries"][number];
 
 function useAction() {
   const router = useRouter();
@@ -65,18 +72,85 @@ function OfficeScreen() {
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("office.title")}</h1>
-      {work.length === 0 && <p className="text-sm text-muted-foreground">{t("office.empty")}</p>}
-      {work.map((w) => (
+      {work.orders.length > 0 && (
+        <section aria-label={t("office.orders")} className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">{t("office.orders")}</h2>
+          {[...work.orders].reverse().map((order) => (
+            <OfficeOrder key={order.id} order={order} />
+          ))}
+        </section>
+      )}
+      {work.entries.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("office.empty")}</p>
+      )}
+      {work.entries.map((w) => (
         <OfficeEntry key={w.entryId} projectId={project.id} work={w} />
       ))}
     </section>
   );
 }
 
+/** An order to the office: acknowledge it, and answer its declared-hours clause if it has one. */
+function OfficeOrder({ order }: { order: Order }) {
+  const t = useT();
+  const router = useRouter();
+  const acknowledge = useServerFn(acknowledgeOrderFn);
+  const decide = useServerFn(decideClauseFn);
+  const [error, setError] = useState<OrderError | null>(null);
+  const [pending, setPending] = useState(false);
+  const act = async (action: () => Promise<{ ok: true } | { ok: false; error: OrderError }>) => {
+    setPending(true);
+    const done = await action();
+    setPending(false);
+    setError(done.ok ? null : done.error);
+    if (done.ok) await router.invalidate();
+  };
+  const data = { orderId: order.id };
+  return (
+    <OrderCard order={order} title={t("orders.number", { number: order.number })}>
+      {order.hoursClause && !order.clause && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p className="basis-full">{t("office.clause")}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => void act(() => decide({ data: { ...data, decision: "accepted" } }))}
+          >
+            {t("office.accept")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => void act(() => decide({ data: { ...data, decision: "refused" } }))}
+          >
+            {t("office.refuse")}
+          </Button>
+        </div>
+      )}
+      {!order.acknowledgedAt && (
+        <div>
+          <Button
+            size="sm"
+            disabled={pending}
+            onClick={() => void act(() => acknowledge({ data }))}
+          >
+            {t("office.acknowledge")}
+          </Button>
+        </div>
+      )}
+      <OrderRefusal error={error} />
+    </OrderCard>
+  );
+}
+
 function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
   const t = useT();
   const id = useId();
-  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
+  const locale = useLocale();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const deposit = useServerFn(depositIndex);
   const reply = useServerFn(replyRemark);
   const { run, error, pending } = useAction();
@@ -145,6 +219,22 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
             <Label htmlFor={`${id}-file`}>{t("office.file")}</Label>
             <Input id={`${id}-file`} name="file" type="file" required />
           </div>
+          {/* R12: only when the entry's order carries the declared-hours clause, accepted. */}
+          {work.hours && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-hours`}>{t("office.hours")}</Label>
+              <Input
+                id={`${id}-hours`}
+                name="hours"
+                type="number"
+                min={0}
+                max={10000}
+                step={0.5}
+                inputMode="decimal"
+                className="w-28"
+              />
+            </div>
+          )}
           <Button disabled={pending}>{t("office.deposit", { index })}</Button>
         </form>
       )}
@@ -207,6 +297,12 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
                   f.fileName
                 )}{" "}
                 <span className="text-muted-foreground">{date.format(new Date(f.at))}</span>
+                {f.hours !== null && (
+                  <span className="text-muted-foreground" data-testid="declared-hours">
+                    {" "}
+                    · {t("register.office.hours", { hours: number.format(f.hours) })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

@@ -994,7 +994,9 @@ function ExchangeView({
   roles: ProjectRole[];
 }) {
   const t = useT();
-  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
+  const locale = useLocale();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const decide = useServerFn(decideRemarkLink);
   const { run, error, pending } = useAction();
   const { files, returns, rework, links } = exchange;
@@ -1017,6 +1019,12 @@ function ExchangeView({
                 f.fileName
               )}{" "}
               <span className="text-muted-foreground">{date.format(new Date(f.at))}</span>
+              {f.hours !== null && (
+                <span className="text-muted-foreground" data-testid="declared-hours">
+                  {" "}
+                  · {t("register.office.hours", { hours: number.format(f.hours) })}
+                </span>
+              )}
             </li>
           ))}
         </ul>
