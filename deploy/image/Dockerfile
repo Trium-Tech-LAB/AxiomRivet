@@ -95,8 +95,8 @@ RUN pnpm build
 # ---------------------------------------------------------------------------------------------
 # What runs: Node, bubblewrap (each check of the engine and of Lean runs confined in it, see
 # src/lib/checks/sandbox.server.ts; curl is what the sandbox test shows refused the network),
-# the build, the engine, Lean and the model. No compiler, no
-# package manager cache, no secret.
+# Tesseract with its French and English data (the drawing around a remark, src/lib/ocr/), the
+# build, the engine, Lean and the model. No compiler, no package manager cache, no secret.
 FROM docker.io/library/node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS app
 ARG DEBIAN_SNAPSHOT
 RUN rm -f /etc/apt/sources.list.d/debian.sources && \
@@ -105,8 +105,10 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources && \
 	done >/etc/apt/sources.list && \
 	echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/$DEBIAN_SNAPSHOT trixie-security main" \
 		>>/etc/apt/sources.list && \
-	apt-get update -qq && apt-get install -y -qq --no-install-recommends bubblewrap curl >/dev/null && \
-	rm -rf /var/lib/apt/lists/* && test -x /usr/bin/bwrap && test -x /usr/bin/prlimit
+	apt-get update -qq && apt-get install -y -qq --no-install-recommends bubblewrap curl \
+		tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra >/dev/null && \
+	rm -rf /var/lib/apt/lists/* && test -x /usr/bin/bwrap && test -x /usr/bin/prlimit && \
+	tesseract --list-langs 2>/dev/null | grep -qx fra && tesseract --list-langs 2>/dev/null | grep -qx eng
 COPY --from=build /opt/pnpm /opt/pnpm
 RUN ln -s /opt/pnpm/bin/pnpm.cjs /usr/local/bin/pnpm
 COPY --from=lean /opt/lean /opt/lean
