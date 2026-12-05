@@ -217,8 +217,9 @@ commit: git does not show the order, which is written in `evals/DATASHEET.md`. N
 ### Practitioner sample (not done)
 
 As R22's above: the same gate covers R28's equipment, with a competent fire safety person for the
-smoke dampers. Fire dampers are not in the bench: whether a fire damper of an HVAC package falls
-under the fire safety exception is a maintainer's decision, not taken.
+smoke dampers. Fire dampers are not in the bench. The maintainer decided on 2026-12-05 that a fire
+or smoke damper of an HVAC package falls under the fire safety exception (built after R28, see
+[BUILD-STATUS.md](BUILD-STATUS.md)); that choice is shown on fabricated datasheets only.
 
 ## R30 — Measurement M-CVCD (built, gate pending)
 
@@ -322,3 +323,71 @@ here.
 | Participant | Comments in the sheet | Import with mapping | Written replies | Stops (screen, step, kind, duration, help) | Fixed |
 |---|---|---|---|---|---|
 | — | not run | not run | not run | not run | — |
+
+## R34 — Demonstrator, verification scenario (plan v3 step 54, first half)
+
+### What this shows, on fabricated documents
+
+One project carried through what version 1.0 holds, by one Playwright scenario
+(`tests/e2e/verification-scenario.spec.ts`), in English and in French, about 30 seconds each on
+the local stack:
+
+1. A baseline of three pieces over two work packages: a CCTP linked to the HVAC package, a DPGF
+   linked to the smoke control package, a CCAP common to both, all three in force today (screen
+   and `baseline_in_force`).
+2. A requirement of the CCTP validated by a person (3 m/s in the main ducts).
+3. The document list imported with its columns mapped, a review code `VSO` mapped to "accepted".
+4. A calculation note filed under its register entry at index A. Its checker's "verified" is
+   refused while the note has no inventory (`AR070`). The model's inventory is proposed
+   (simulated model), a person validates the velocity item and rejects the others; the threshold
+   check of 4 m/s in the note against the 3 m/s of the CCTP is `violated`, proved by Lean, labelled
+   "not validated, indicative result". The checker returns the note: it does not leave us.
+5. A drawing at index A, verified, approved, deposited, then returned by the project manager with
+   `VSO`: its status reads "validated" (code mapped to accepted), its remark is listed.
+6. The project manager's review sheet imported and its template mapped once (reply, contract
+   status, date).
+7. Draft replies for all six comments (the sheet's five and the drawing's one); a person writes
+   two replies, flags one remark "possibly outside the contract" and validates both.
+8. The replies written into the project manager's own sheet: the two validated replies, the
+   contract status label on the flagged row, the other rows marked not validated, the remarks left
+   as written.
+9. `pnpm audit:verify` recomputes the audit chain of the local database and verifies it.
+
+### What this does not show
+
+- **Nothing about real documents.** Every file is a fabricated fixture; no figure here describes
+  a real project. The real-sample counts below are pending.
+- **No model judgement.** The scenario runs with the simulated model, which never proposes
+  "possibly outside the contract": the flag in step 7 is a person's decision. Whether a real model
+  proposes that flag well is not measured (M0, R5, not done).
+- The checker's and approver's actions are recorded through the database functions, from their own
+  accounts, not through their screens; the v2 demonstrator (`tests/e2e/demonstrator.spec.ts`)
+  shows the three-account workflow on screen.
+- The invitation and reset e-mails (R31), the guided first project (R32) and the one-command
+  install with its demonstration project (R33) have their own end-to-end tests and are not
+  repeated here. Change orders, interfaces, steering, alerts, the assistant and the daily digest
+  are the second half of step 54 (R48), after 1.1 and 1.2 are built.
+- A violated result is shown for one validated requirement on one object; nothing is said about
+  the note, the drawing or the project as a whole.
+
+### Found while building it
+
+A list import gives every row the same kind (drawing by default). A calculation note listed among
+drawings is therefore registered as a drawing: R19 neither inventories it nor holds back its
+verification. The scenario adds its note by hand with the kind "calculation note". Until a list can
+carry a kind per row, a mixed list must be imported once per kind, or its notes added by hand; this
+is written here, not fixed in R34.
+
+### On the real sample (pending)
+
+`pnpm measure <project id> --contract-counts` prints, as counts only, the pieces of the baseline
+in force by kind, the comments assessed and cited, and those whose current assessment cites no
+CCTP fragment ([evals/README.md](../evals/README.md)). Interface items are counted once R40
+exists. It has run on a fabricated project only, to check it works; the real sample lives on the
+maintainer's machine and has not been measured. No real figure is written here until it is.
+
+| Figure | Real sample |
+|---|---|
+| Pieces of the baseline in force, by kind | not measured |
+| Comments assessed, cited, cited outside any CCTP | not measured |
+| Interface items proposed | not built (R40) |

@@ -311,7 +311,7 @@ for (const locale of ["en", "fr"] as const) {
         );
         await page.getByRole("button", { name: t("comments.import") }).click();
         await expect(page.getByRole("heading", { level: 3, name: VISA_XLSX.file })).toBeVisible();
-        await page.getByRole("link", { name: t("review.open") }).click();
+        await page.getByRole("link", { name: t("review.open"), exact: true }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("review.title") }),
         ).toBeVisible();

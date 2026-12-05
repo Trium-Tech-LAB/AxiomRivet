@@ -3,6 +3,7 @@
 //   pnpm measure <project id> [--rows current|legacy|<run id>]
 //   pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]
 //   pnpm measure <project id> --ocr-gate   (step 15 gate: local rendering and OCR, no model call)
+//   pnpm measure <project id> --contract-counts   (R34: baseline pieces and citations, no model call)
 // Only counts, ratios and durations are printed: never a file name, a comment, a passage, an e-mail.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -19,6 +20,7 @@ import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
 import type { IndexDeps } from "../src/lib/search/index.server.ts";
 import type { Db } from "../tests/db/helpers.ts";
 import type { AxisAgreement } from "./lib/agreement.ts";
+import { contractCounts, formatContract } from "./lib/contract-counts.ts";
 import {
   collect,
   type Figures,
@@ -191,6 +193,7 @@ function parse(argv: string[]) {
         "max-calls": { type: "string" },
         "ocr-gate": { type: "boolean" },
         "search-compare": { type: "boolean" },
+        "contract-counts": { type: "boolean" },
       },
     });
   } catch (error) {
@@ -211,11 +214,15 @@ function parse(argv: string[]) {
   const maxCalls = integer("max-calls", text("max-calls"), 0);
   const ocrGate = values["ocr-gate"] === true;
   const searchCompare = values["search-compare"] === true;
-  if (ocrGate && searchCompare)
-    throw new MeasureInputError("--ocr-gate and --search-compare are separate reports");
+  const contract = values["contract-counts"] === true;
+  if ([ocrGate, searchCompare, contract].filter(Boolean).length > 1)
+    throw new MeasureInputError(
+      "--ocr-gate, --search-compare and --contract-counts are separate reports",
+    );
   for (const [flag, on] of [
     ["--ocr-gate", ocrGate],
     ["--search-compare", searchCompare],
+    ["--contract-counts", contract],
   ] as const)
     if (on && (repeat !== undefined || values.rows !== undefined))
       throw new MeasureInputError(`${flag} is a report of its own: no --rows, no --repeat`);
@@ -235,6 +242,7 @@ function parse(argv: string[]) {
     maxCalls,
     ocrGate,
     searchCompare,
+    contract,
   };
 }
 
@@ -397,6 +405,11 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     if (args.ocrGate) {
       // No model call: the drawings are rendered and read on this machine.
       for (const line of formatGate(await ocrGate(db, args.projectId))) io.out(line);
+      return 0;
+    }
+    if (args.contract) {
+      // No model call: counts of what the project already holds.
+      for (const line of formatContract(await contractCounts(db, args.projectId))) io.out(line);
       return 0;
     }
     if (args.searchCompare) {
