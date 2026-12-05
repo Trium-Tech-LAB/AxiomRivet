@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONTRACT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { serviceClient } from "../service.server";
 import { RRF_K, VECTOR_DEPTH } from "./config";
@@ -58,7 +59,8 @@ export async function vectorCandidates(
     const fragments = await serviceClient()
       .from("fragment")
       .select("id", { count: "exact", head: true })
-      .eq("project_id", projectId);
+      .eq("project_id", projectId)
+      .in("phase", CONTRACT_PHASES);
     if (fragments.error) throw new Error(fragments.error.message);
     const points = (await qdrant.exists(collection))
       ? await qdrant.count(collection, projectId)
@@ -76,6 +78,7 @@ export async function vectorCandidates(
       .from("fragment")
       .select("id, section_path, article, page, text, sheet, row_number, document(piece_kind)")
       .eq("project_id", projectId)
+      .in("phase", CONTRACT_PHASES)
       .in(
         "id",
         hits.map((h) => h.id),

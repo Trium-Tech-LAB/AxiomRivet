@@ -1,0 +1,217 @@
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useId, useState } from "react";
+import { PartyChip } from "@/components/Party";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { type MessageKey, useLocale, useT } from "@/i18n";
+import { depositIndex, getOfficeWork, replyRemark } from "@/lib/office/office";
+import { getProject } from "@/lib/projects";
+
+// R12: what a design office sees of a project — its entries, the one action due, the remarks to
+// rework we sent it and our returns. Never our sort of the project manager's remarks.
+export const Route = createFileRoute("/_app/projects/$projectId_/office")({
+  loader: async ({ params }) => {
+    const data = { projectId: params.projectId };
+    const [project, work] = await Promise.all([getProject({ data }), getOfficeWork({ data })]);
+    return { project, work };
+  },
+  component: OfficeScreen,
+});
+
+type Work = Awaited<ReturnType<typeof getOfficeWork>>[number];
+
+function useAction() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    setPending(true);
+    setError(null);
+    try {
+      const result = await action();
+      if (!result.ok) {
+        setError(result.error);
+        return false;
+      }
+      await router.invalidate();
+      return true;
+    } finally {
+      setPending(false);
+    }
+  };
+  return { run, error, pending };
+}
+
+function Refusal({ error }: { error: string | null }) {
+  const t = useT();
+  if (!error) return null;
+  const key = `register.errors.${error}` as MessageKey;
+  return (
+    <Alert variant="destructive" role="status">
+      <AlertDescription>
+        {t(key) === key ? t(`import.errors.${error}` as MessageKey) : t(key)}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function OfficeScreen() {
+  const t = useT();
+  const { project, work } = Route.useLoaderData();
+  return (
+    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("office.title")}</h1>
+      {work.length === 0 && <p className="text-sm text-muted-foreground">{t("office.empty")}</p>}
+      {work.map((w) => (
+        <OfficeEntry key={w.entryId} projectId={project.id} work={w} />
+      ))}
+    </section>
+  );
+}
+
+function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
+  const t = useT();
+  const id = useId();
+  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
+  const deposit = useServerFn(depositIndex);
+  const reply = useServerFn(replyRemark);
+  const { run, error, pending } = useAction();
+  const [index, setIndex] = useState(work.suggested);
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const { files, returns, rework } = work.exchange;
+  return (
+    <article
+      aria-label={work.title}
+      className="flex flex-col gap-4 rounded-xl border px-5 py-4"
+      data-testid="office-entry"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">{work.title}</h2>
+          <div className="font-mono text-xs text-muted-foreground">
+            {work.code}
+            {work.index && ` · ${t("office.index")} ${work.index}`}
+          </div>
+        </div>
+        <PartyChip party={work.holder ?? "us"}>
+          <span data-testid="office-holder">{t(`office.holders.${work.holder ?? "done"}`)}</span>
+        </PartyChip>
+      </div>
+
+      {rework && (
+        <div>
+          <p className="text-sm font-medium">
+            {t.plural("office.rework", rework.remarks.length, {
+              date: date.format(new Date(rework.at)),
+            })}
+          </p>
+          <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm">
+            {rework.remarks.map((r) => (
+              <li key={r.id} data-testid="rework-remark">
+                {r.text}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {work.due && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            form.set("projectId", projectId);
+            form.set("entryId", work.entryId);
+            await run(() => deposit({ data: form }));
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-index`}>{t("office.index")}</Label>
+            <Input
+              id={`${id}-index`}
+              name="index"
+              className="w-20"
+              required
+              value={index}
+              onChange={(e) => setIndex(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-file`}>{t("office.file")}</Label>
+            <Input id={`${id}-file`} name="file" type="file" required />
+          </div>
+          <Button disabled={pending}>{t("office.deposit", { index })}</Button>
+        </form>
+      )}
+      <Refusal error={error} />
+
+      {returns.map((r) => (
+        <div key={r.eventId} className="rounded-lg border px-4 py-3 text-sm" data-testid="return">
+          <div className="font-medium">
+            {t(`register.events.${r.kind}`)} · {t("office.index")} {r.index} ·{" "}
+            {date.format(new Date(r.at))}
+          </div>
+          {r.reason && <p className="text-muted-foreground">{r.reason}</p>}
+          <ol className="mt-2 flex list-decimal flex-col gap-3 pl-5">
+            {r.remarks.map((m) => (
+              <li key={m.id} data-testid="remark">
+                {m.body}
+                {m.replies.map((x) => (
+                  <p key={x.id} className="mt-1 border-l-2 pl-3" data-testid="reply">
+                    {x.body}
+                  </p>
+                ))}
+                <form
+                  className="mt-1 flex gap-2"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const body = replies[m.id]?.trim();
+                    if (body && (await run(() => reply({ data: { remarkId: m.id, body } }))))
+                      setReplies({ ...replies, [m.id]: "" });
+                  }}
+                >
+                  <Textarea
+                    aria-label={t("office.reply")}
+                    rows={1}
+                    className="min-h-9"
+                    value={replies[m.id] ?? ""}
+                    onChange={(e) => setReplies({ ...replies, [m.id]: e.target.value })}
+                  />
+                  <Button size="sm" variant="outline" disabled={pending}>
+                    {t("office.send")}
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+
+      {files.length > 0 && (
+        <div className="text-sm">
+          <h3 className="font-medium">{t("office.files")}</h3>
+          <ul className="mt-1 flex flex-col gap-1">
+            {files.map((f) => (
+              <li key={f.id} data-testid="file">
+                {t("office.index")} {f.index} ·{" "}
+                {f.url ? (
+                  <a href={f.url} className="text-link underline">
+                    {f.fileName}
+                  </a>
+                ) : (
+                  f.fileName
+                )}{" "}
+                <span className="text-muted-foreground">{date.format(new Date(f.at))}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </article>
+  );
+}
