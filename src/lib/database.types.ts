@@ -821,6 +821,164 @@ isOneToOne: false
       referencedColumns: ["id","entry_id"]
     }
                   ]
+                },"index_file": {
+                  Row: {
+                    "author_id": string,"byte_size": number,"created_at": string,"entry_id": string,"event_id": string,"file_name": string,"id": string,"index_label": string,"project_id": string,"sha256": string,"storage_path": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"byte_size": number,"created_at"?: string,"entry_id": string,"event_id": string,"file_name": string,"id"?: string,"index_label": string,"project_id": string,"sha256": string,"storage_path": string
+                  }
+                  Update: {
+                    "author_id"?: string,"byte_size"?: number,"created_at"?: string,"entry_id"?: string,"event_id"?: string,"file_name"?: string,"id"?: string,"index_label"?: string,"project_id"?: string,"sha256"?: string,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "index_file_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "index_file_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "index_file_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: true
+      referencedRelation: "register_index_event"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "index_file_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"index_remark": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"entry_id": string,"event_id": string,"id": string,"index_label": string,"ordinal": number,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"created_at"?: string,"entry_id": string,"event_id": string,"id"?: string,"index_label": string,"ordinal": number,"project_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"entry_id"?: string,"event_id"?: string,"id"?: string,"index_label"?: string,"ordinal"?: number,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "index_remark_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "index_remark_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "index_remark_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "register_index_event"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "index_remark_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"index_remark_link": {
+                  Row: {
+                    "author_id": string,"created_at": string,"decision": Database["public"]['Enums']["link_decision"],"entry_id": string,"evidence": NonNullable<Json>,"from_remark_id": string,"id": string,"project_id": string,"score": number | null,"seq": number,"to_remark_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"decision": Database["public"]['Enums']["link_decision"],"entry_id": string,"evidence"?: NonNullable<Json>,"from_remark_id": string,"id"?: string,"project_id": string,"score"?: number | null,"seq"?: never,"to_remark_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"decision"?: Database["public"]['Enums']["link_decision"],"entry_id"?: string,"evidence"?: NonNullable<Json>,"from_remark_id"?: string,"id"?: string,"project_id"?: string,"score"?: number | null,"seq"?: never,"to_remark_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "index_remark_link_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "index_remark_link_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "index_remark_link_from_remark_id_entry_id_fkey"
+      columns: ["from_remark_id","entry_id"]
+isOneToOne: false
+      referencedRelation: "index_remark"
+      referencedColumns: ["id","entry_id"]
+    },{
+      foreignKeyName: "index_remark_link_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "index_remark_link_to_remark_id_entry_id_fkey"
+      columns: ["to_remark_id","entry_id"]
+isOneToOne: false
+      referencedRelation: "index_remark"
+      referencedColumns: ["id","entry_id"]
+    }
+                  ]
+                },"index_remark_reply": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"entry_id": string,"id": string,"project_id": string,"remark_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"created_at"?: string,"entry_id": string,"id"?: string,"project_id": string,"remark_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"entry_id"?: string,"id"?: string,"project_id"?: string,"remark_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "index_remark_reply_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "index_remark_reply_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "index_remark_reply_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "index_remark_reply_remark_id_entry_id_fkey"
+      columns: ["remark_id","entry_id"]
+isOneToOne: false
+      referencedRelation: "index_remark"
+      referencedColumns: ["id","entry_id"]
+    }
+                  ]
                 },"intake_file": {
                   Row: {
                     "batch_id": string,"byte_size": number,"created_at": string,"created_by": string,"dated_on": string | null,"file_name": string,"id": string,"kind": Database["public"]['Enums']["piece_kind"] | null,"kind_label": string | null,"model": string | null,"ordinal": number,"origin": Database["public"]['Enums']["intake_origin"] | null,"path": string,"piece_index": string | null,"project_id": string,"prompt_version": string | null,"read_error": string | null,"seq": number,"sha256": string,"sheets": Json | null,"work_package_ids": (string)[]

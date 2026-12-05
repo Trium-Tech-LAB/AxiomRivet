@@ -1,0 +1,158 @@
+// R12: what passes between us and the design office on its entries, read with the caller's own
+// session: the files of its indices, our returns with their remarks and its replies, and the
+// package of the project manager's remarks to rework. The policies decide what each side reads;
+// nothing here reads our sort of the project manager's remarks (remark_sort).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { type LinkEvidence, type LinkProposal, proposeLinks } from "../chains/threads";
+import type { Database } from "../database.types";
+
+type Client = SupabaseClient<Database>;
+type LinkState = "proposed" | "confirmed" | "rejected";
+
+export type Exchange = {
+  files: { id: string; index: string; fileName: string; at: string; url: string | null }[];
+  returns: {
+    eventId: string;
+    index: string;
+    kind: "verification_returned" | "approval_returned";
+    reason: string | null;
+    at: string;
+    remarks: {
+      id: string;
+      ordinal: number;
+      body: string;
+      replies: { id: string; body: string; at: string }[];
+    }[];
+  }[];
+  /** The latest package of the project manager's remarks to rework. */
+  rework: {
+    id: string;
+    returnDocumentId: string;
+    at: string;
+    remarks: { id: string; text: string }[];
+  } | null;
+  /** Ours only: our remarks raised again on a later return, proposed or decided. */
+  links: (LinkProposal & { state: LinkState; evidence: LinkEvidence })[];
+};
+
+export const noExchange = (): Exchange => ({ files: [], returns: [], rework: null, links: [] });
+
+const must = <T>(result: { data: T | null; error: { message: string } | null }) => {
+  if (result.error) throw new Error(result.error.message);
+  return result.data ?? ([] as T);
+};
+
+/** The exchange of each entry, keyed by entry id. `links`: compute thread proposals (our side). */
+export async function readExchanges(
+  supabase: Client,
+  entryIds: string[],
+  links: boolean,
+): Promise<Map<string, Exchange>> {
+  const out = new Map<string, Exchange>(entryIds.map((id) => [id, noExchange()]));
+  if (entryIds.length === 0) return out;
+  const [files, events, remarks, replies, packages, decided] = await Promise.all([
+    supabase
+      .from("index_file")
+      .select("id, entry_id, index_label, file_name, storage_path, created_at")
+      .in("entry_id", entryIds)
+      .order("created_at"),
+    supabase
+      .from("register_index_event")
+      .select("id, entry_id, index_label, kind, reason, created_at, seq")
+      .in("entry_id", entryIds)
+      .in("kind", ["verification_returned", "approval_returned"])
+      .order("seq"),
+    supabase
+      .from("index_remark")
+      .select("id, entry_id, event_id, ordinal, body")
+      .in("entry_id", entryIds)
+      .order("ordinal"),
+    supabase
+      .from("index_remark_reply")
+      .select("id, remark_id, body, created_at")
+      .in("entry_id", entryIds)
+      .order("seq"),
+    supabase
+      .from("rework_package")
+      .select("id, entry_id, return_document_id, created_at, rework_package_remark(comment_id)")
+      .in("entry_id", entryIds)
+      .order("created_at"),
+    links
+      ? supabase
+          .from("index_remark_link")
+          .select("from_remark_id, to_remark_id, decision, score, evidence")
+          .in("entry_id", entryIds)
+          .order("seq")
+      : null,
+  ]);
+  const commentIds = must(packages).flatMap((p) =>
+    p.rework_package_remark.map((r) => r.comment_id),
+  );
+  const comments = commentIds.length
+    ? must(await supabase.from("comment").select("id, original_text").in("id", commentIds))
+    : [];
+  const textOf = new Map(comments.map((c) => [c.id, c.original_text]));
+
+  const urls = await Promise.all(
+    must(files).map(async (f) => {
+      const signed = await supabase.storage
+        .from("documents")
+        .createSignedUrl(f.storage_path, 60 * 60, { download: f.file_name });
+      return signed.data?.signedUrl ?? null;
+    }),
+  );
+  must(files).forEach((f, i) => {
+    out.get(f.entry_id)?.files.push({
+      id: f.id,
+      index: f.index_label,
+      fileName: f.file_name,
+      at: f.created_at,
+      url: urls[i] ?? null,
+    });
+  });
+  for (const e of must(events))
+    out.get(e.entry_id)?.returns.push({
+      eventId: e.id,
+      index: e.index_label,
+      kind: e.kind as Exchange["returns"][number]["kind"],
+      reason: e.reason,
+      at: e.created_at,
+      remarks: must(remarks)
+        .filter((r) => r.event_id === e.id)
+        .map((r) => ({
+          id: r.id,
+          ordinal: r.ordinal,
+          body: r.body,
+          replies: must(replies)
+            .filter((x) => x.remark_id === r.id)
+            .map((x) => ({ id: x.id, body: x.body, at: x.created_at })),
+        })),
+    });
+  for (const p of must(packages)) {
+    const exchange = out.get(p.entry_id);
+    if (exchange)
+      exchange.rework = {
+        id: p.id,
+        returnDocumentId: p.return_document_id,
+        at: p.created_at,
+        remarks: p.rework_package_remark.map((r) => ({
+          id: r.comment_id,
+          text: textOf.get(r.comment_id) ?? "",
+        })),
+      };
+  }
+  if (links) {
+    const decision = new Map<string, "confirmed" | "rejected">();
+    for (const d of decided ? must(decided) : [])
+      decision.set(`${d.from_remark_id}>${d.to_remark_id}`, d.decision);
+    for (const exchange of out.values()) {
+      const rounds = exchange.returns.map((r) =>
+        r.remarks.map((m) => ({ id: m.id, page: null, rect: null, text: m.body })),
+      );
+      for (let i = 0; i + 1 < rounds.length; i++)
+        for (const p of proposeLinks(rounds[i] ?? [], rounds[i + 1] ?? []))
+          exchange.links.push({ ...p, state: decision.get(`${p.fromId}>${p.toId}`) ?? "proposed" });
+    }
+  }
+  return out;
+}
