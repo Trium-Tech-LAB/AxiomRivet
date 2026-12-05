@@ -8,6 +8,10 @@ import { useT } from "@/i18n";
 import { GUIDE_STEPS, type GuideStep, type getGuideProgress } from "@/lib/guide";
 import { savePreferences } from "@/lib/preferences";
 
+/** Where focus goes when the guide is hidden or shown again. */
+export const SHOW_GUIDE_ID = "show-guide";
+export const GUIDE_TITLE_ID = "guide-title";
+
 type Progress = Awaited<ReturnType<typeof getGuideProgress>>;
 
 // Where each step is done: the imports page at its section, or the comments screen.
@@ -47,6 +51,8 @@ export function FirstProjectGuide({
     try {
       await save({ data: { guideHidden: true } });
       await router.invalidate();
+      // The guide is gone: focus goes to the button that brings it back, not to the page's start.
+      requestAnimationFrame(() => document.getElementById(SHOW_GUIDE_ID)?.focus());
     } finally {
       setPending(false);
     }
@@ -54,12 +60,12 @@ export function FirstProjectGuide({
 
   return (
     <section
-      aria-labelledby="guide-title"
+      aria-labelledby={GUIDE_TITLE_ID}
       data-testid="first-project-guide"
       className="mx-5 mb-3 flex flex-col gap-3 rounded-xl border bg-background p-4"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="guide-title" className="text-sm font-semibold">
+        <h2 id={GUIDE_TITLE_ID} tabIndex={-1} className="text-sm font-semibold outline-none">
           {t("guide.title")}
         </h2>
         <span className="text-sm text-muted-foreground">

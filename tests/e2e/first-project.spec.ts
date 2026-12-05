@@ -101,11 +101,15 @@ for (const locale of ["en", "fr"] as const) {
     await expect(guide).toHaveCount(0);
     await page.getByRole("button", { name: t("guide.show"), exact: true }).click();
     await expect(guide).toContainText(t("guide.stepOf", { step: 5, total: 5 }));
+    // Focus follows: to the guide's title when it is shown again.
+    await expect(guide.getByRole("heading", { name: t("guide.title") })).toBeFocused();
 
     // Hidden with the keyboard: the control is reachable and named.
     const hide = guide.getByRole("button", { name: t("guide.hide") });
     await hide.focus();
     await page.keyboard.press("Enter");
     await expect(guide).toHaveCount(0);
+    // ... and to the button that brings it back when it is hidden.
+    await expect(page.getByRole("button", { name: t("guide.show"), exact: true })).toBeFocused();
   });
 }
