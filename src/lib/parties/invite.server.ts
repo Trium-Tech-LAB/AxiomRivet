@@ -1,5 +1,10 @@
+import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Locale } from "@/i18n";
 import type { Database } from "../database.types";
+import { mailEnabled, sendFailure, sendInvitation, sha256 } from "../mail.server";
+
+type ProjectRole = Database["public"]["Enums"]["project_role"];
 
 type Db = SupabaseClient<Database>;
 
@@ -12,13 +17,15 @@ export function refusal(code: string | undefined) {
       return "partyRule" as const;
     case "AR032":
       return "staleList" as const;
+    case "AR034":
+      return "tooMany" as const;
     case "P0002":
       return "noAccount" as const;
     default:
       return "invalid" as const;
   }
 }
-// shortcut: serialises invitations in this process only; a deployment runs one application
+// shortcut: serialises new links in this process only; a deployment runs one application
 // process (docs/DEPLOY.md). Several processes would need a lock in the database instead.
 let queue: Promise<unknown> = Promise.resolve();
 function serialised<T>(task: () => Promise<T>): Promise<T> {
@@ -30,19 +37,15 @@ function serialised<T>(task: () => Promise<T>): Promise<T> {
 const linkOf = (hashedToken: string, type: "invite" | "recovery") =>
   `/invite?token_hash=${hashedToken}${type === "recovery" ? "&type=recovery" : ""}`;
 
-/** Whether the caller is an administrator of the project; checked before the service role acts. */
-async function isAdministrator(supabase: Db, projectId: string) {
-  const roles = await supabase.rpc("my_roles", { p_project_id: projectId });
-  return roles.data?.includes("administrator") ?? false;
-}
-
 /**
- * Adds an account to a party. A new e-mail gets an account and an invitation link, returned as a
- * path for the administrator to copy (no e-mail is sent); an account that exists just joins (the
- * database refuses one that has not opened another project's invitation yet). The caller's own
- * session decides; the service role only creates or deletes the account and issues the link.
+ * Invites an address to a party (R31): the invitation grants the party, its work packages and
+ * the role only when the person accepts it, signed in under that address with the second factor.
+ * The answer is the same whether the address has an account or not. The caller's own session
+ * creates the invitation; the service role then stores the SHA-256 of a fresh random token, so
+ * that session never reads it. With e-mail set up, only the mailbox receives the link; without
+ * it, or if sending fails, the administrator gets the link to hand over.
  */
-export function inviteAs(
+export async function inviteAs(
   supabase: Db,
   service: Db,
   input: {
@@ -50,65 +53,51 @@ export function inviteAs(
     email: string;
     workPackageIds: string[] | null;
     confirmedIds: string[] | null;
+    role: ProjectRole | null;
+    locale: Locale;
   },
-) {
-  return serialised(() => invite(supabase, service, input));
-}
-
-async function invite(
-  supabase: Db,
-  service: Db,
-  input: {
-    partyId: string;
-    email: string;
-    workPackageIds: string[] | null;
-    confirmedIds: string[] | null;
-  },
-) {
-  const party = await supabase
-    .from("party")
-    .select("project_id")
-    .eq("id", input.partyId)
-    .maybeSingle();
-  if (!party.data || !(await isAdministrator(supabase, party.data.project_id)))
-    return { ok: false as const, error: "forbidden" as const };
-  const add = () =>
-    supabase.rpc("add_party_member", {
-      p_party_id: input.partyId,
-      p_email: input.email,
-      p_work_package_ids: input.workPackageIds ?? undefined,
-      p_confirmed_ids: input.confirmedIds ?? undefined,
+): Promise<
+  | { ok: true; link: string | null; mail: "sent" | "off" | "failed" }
+  | { ok: false; error: ReturnType<typeof refusal> }
+> {
+  const created = await supabase.rpc("create_invitation", {
+    p_party_id: input.partyId,
+    p_email: input.email,
+    p_work_package_ids: input.workPackageIds ?? undefined,
+    p_confirmed_ids: input.confirmedIds ?? undefined,
+    p_role: input.role ?? undefined,
+    p_locale: input.locale,
+  });
+  if (created.error) return { ok: false, error: refusal(created.error.code) };
+  const token = randomBytes(32).toString("base64url");
+  const issued = await service
+    .from("invitation")
+    .update({ token_hash: sha256(token) })
+    .eq("id", created.data)
+    .is("token_hash", null)
+    .select("email, expires_at")
+    .single();
+  if (issued.error) throw new Error(issued.error.message);
+  const path = `/join?token=${token}`;
+  if (!mailEnabled()) return { ok: true, link: path, mail: "off" };
+  const { data: inviter } = await supabase.auth.getUser();
+  try {
+    await sendInvitation(input.locale, issued.data.email, {
+      inviter: inviter.user?.email ?? "",
+      path,
+      expiresAt: issued.data.expires_at,
     });
-  const admin = service.auth.admin;
-  const first = await add();
-  if (first.error?.code !== "P0002") {
-    if (first.error) return { ok: false as const, error: refusal(first.error.code) };
-    // Not yet opened: this project is its only one (the database checked), so a fresh link
-    // opens nothing else. An account that has signed in already signs in as usual.
-    const account = await admin.getUserById(first.data);
-    if (account.error) throw new Error(account.error.message);
-    if (account.data.user.email_confirmed_at) return { ok: true as const, link: null };
-    const link = await admin.generateLink({ type: "invite", email: input.email });
-    if (link.error) throw new Error(link.error.message);
-    return { ok: true as const, link: linkOf(link.data.properties.hashed_token, "invite") };
+    return { ok: true, link: null, mail: "sent" };
+  } catch (error) {
+    console.error("invitation e-mail not sent:", sendFailure(error));
+    return { ok: true, link: path, mail: "failed" };
   }
-  // No account with this e-mail: create it with its invitation, then add it.
-  const start = Date.now();
-  const created = await admin.generateLink({ type: "invite", email: input.email });
-  if (created.error) throw new Error(created.error.message);
-  const second = await add();
-  if (second.error) {
-    // Delete only an account this call created, never one another process created meanwhile.
-    if (Date.parse(created.data.user.created_at) >= start - 1_000)
-      await admin.deleteUser(created.data.user.id);
-    return { ok: false as const, error: refusal(second.error.code) };
-  }
-  return { ok: true as const, link: linkOf(created.data.properties.hashed_token, "invite") };
 }
 
 /**
- * A new link for an account of this project that has not finished opening: an invitation not
- * yet accepted (its link lasts an hour), or an invited account whose password may have been
+ * A new link for an account of this project that has not finished opening, from the copied-link
+ * invitations of R11 (before R31, an invitation created the account at once): one not yet
+ * accepted (its link lasts an hour), or an invited account whose password may have been
  * refused before it set its second factor. Only for an account that came from an invitation and
  * holds nothing beyond it (can_reissue_link); any other account goes to the server's operator.
  */

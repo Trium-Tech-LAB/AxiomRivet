@@ -17,14 +17,19 @@ export async function passSecondFactor(page: Page, locale: Locale, secret?: stri
   await expect(shown.or(code).first()).toBeVisible();
   const key = (await shown.count()) ? await shown.textContent() : secret;
   if (!key) throw new Error("this account has a second factor: give its key (totpSecret)");
+  await code.fill(await freshCode(page, key));
+  await page.getByRole("button", { name: t("secondFactor.verify") }).click();
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(t("secondFactor.title"));
+  return key;
+}
+
+/** A code of `key` that no earlier step of this run used: waits for the next one if needed. */
+export async function freshCode(page: Page, key: string) {
   let step = Math.floor(Date.now() / 30_000);
   while (step <= (lastStep.get(key) ?? -1)) {
     await page.waitForTimeout(1_000);
     step = Math.floor(Date.now() / 30_000);
   }
   lastStep.set(key, step);
-  await code.fill(totp(key, step * 30_000));
-  await page.getByRole("button", { name: t("secondFactor.verify") }).click();
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(t("secondFactor.title"));
-  return key;
+  return totp(key, step * 30_000);
 }
