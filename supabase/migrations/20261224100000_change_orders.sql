@@ -213,8 +213,7 @@ declare
   v_document_id uuid;
   v_work_package_id uuid;
 begin
-  perform public.require_role(p_project_id,
-    array['administrator', 'change_manager']::public.project_role[]);
+  -- register_change_order checks the role; a refusal there rolls the whole import back.
   insert into public.document (project_id, type, file_name, sha256, storage_path, piece_kind,
     phase, language)
   values (p_project_id, 'specification', p_file_name, p_sha256, p_storage_path, 'change_order',
@@ -302,12 +301,14 @@ begin
   perform 1 from public.change_order c where c.document_id = p_document_id for update;
   select s.status into v_previous from public.change_order_status_entry s
   where s.document_id = p_document_id order by s.seq desc limit 1;
-  if not (
-    (v_previous is null and p_status in ('draft', 'submitted'))
-    or (v_previous = 'draft' and p_status in ('submitted', 'withdrawn'))
-    or (v_previous = 'submitted' and p_status in ('accepted', 'refused', 'withdrawn'))
-    or (v_previous = 'accepted' and p_status in ('accepted', 'withdrawn'))
-  ) then
+  -- Written as a case so that a missing previous status never yields null (null would pass).
+  if p_status is null or not (case coalesce(v_previous::text, 'none')
+    when 'none' then p_status in ('draft', 'submitted')
+    when 'draft' then p_status in ('submitted', 'withdrawn')
+    when 'submitted' then p_status in ('accepted', 'refused', 'withdrawn')
+    when 'accepted' then p_status in ('accepted', 'withdrawn')
+    else false
+  end) then
     raise exception 'a change order goes from % to % only through its statuses',
       coalesce(v_previous::text, 'none'), p_status using errcode = 'AR045';
   end if;

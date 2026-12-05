@@ -70,6 +70,10 @@ function do1Expected(): Record<string, string[]> {
     "audit_event",
     "baseline_entry",
     "bug_report",
+    // R35: an external account reads no change order, status or remark link.
+    "change_order",
+    "change_order_remark",
+    "change_order_status_entry",
     "check_input",
     "check_result",
     "check_revalidation",

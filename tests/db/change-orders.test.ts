@@ -196,9 +196,10 @@ describe("change orders (R35)", () => {
     );
     await pause();
     done(await status(owner.db, order.documentId, "accepted", day(-30)));
-    expect(await inForce(owner.db, s.projectId, day(-10))).toEqual(["change_order", "cctp"]);
+    // The CCTP is in force from today (its import), the change order now from 30 days ago.
+    expect(await inForce(owner.db, s.projectId, day(-10))).toEqual(["change_order"]);
     // As recorded before the correction, 10 days ago it was not in force.
-    expect(await inForce(owner.db, s.projectId, day(-10), acceptedFuture)).toEqual(["cctp"]);
+    expect(await inForce(owner.db, s.projectId, day(-10), acceptedFuture)).toEqual([]);
 
     const listed = ok(
       await owner.db.rpc("change_order_retroactive", { p_document_id: order.documentId }),
@@ -285,7 +286,7 @@ describe("change orders (R35)", () => {
     const s = await projectWithAirVelocity(owner.db);
     const order = await importOrder(owner.db, s.projectId, "FM-04");
     const spec = ok(
-      await owner.db.from("fragment").select("document_id").eq("id", s.air.fragment_id).single(),
+      await owner.db.from("fragment").select("document_id").eq("id", s.air.fragment_id as string).single(),
     ).document_id;
     const comment = ok(
       await owner.db
