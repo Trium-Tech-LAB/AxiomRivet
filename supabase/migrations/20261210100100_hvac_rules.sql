@@ -511,12 +511,14 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_package uuid;
 begin
-  -- The rows whose work package decides, locked against a concurrent move (expert review). The
-  -- requirement is locked exclusively, so that two checks added to it at once are judged one
-  -- after the other.
+  -- Two checks added to one requirement at once are judged one after the other: a lock per
+  -- requirement for the transaction, taken first. A row lock on the requirement here deadlocked
+  -- concurrent check creations upgrading their shared locks.
+  perform pg_advisory_xact_lock(726177, hashtext(new.requirement_id::text));
+  -- The rows whose work package decides, locked against a concurrent move (expert review).
   select d.work_package_id into v_package from public.deliverable d
   where d.id = new.deliverable_id for share;
-  perform 1 from public.requirement r where r.id = new.requirement_id for no key update;
+  perform 1 from public.requirement r where r.id = new.requirement_id for share;
   if public.is_smoke_rule(new.rule) then
     -- The first smoke control check makes its requirement a smoke control requirement: a check
     -- with another rule already on it would keep showing results unmasked (automated review).
