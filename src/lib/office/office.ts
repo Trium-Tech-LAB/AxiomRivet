@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { hoursOffered, readOrders } from "../orders/orders.server";
+import { CAUSES } from "../refusals/list";
 import { nextIndexName } from "../register/rank";
 import { serviceClient } from "../service.server";
 import { readUpload, sha256 } from "../specification/import.server";
@@ -16,7 +18,11 @@ export const isExternalAccount = createServerFn({ method: "GET" }).handler(async
   return data === true;
 });
 
-/** The design office's own view: its entries, the one action due, our returns, the rework. */
+/**
+ * The design office's own view: its orders (R13), its entries, the one action due, our returns,
+ * the rework, and whether a deposit states its hours (the entry's order carries the accepted
+ * clause).
+ */
 export const getOfficeWork = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
@@ -24,7 +30,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
     const work = await supabase.rpc("design_office_work", { p_project_id: data.projectId });
     if (work.error) throw new Error(work.error.message);
     const ids = work.data.map((w) => w.entry_id);
-    const [entries, deposited, exchanges] = await Promise.all([
+    const [entries, deposited, exchanges, orders] = await Promise.all([
       supabase.from("register_entry").select("id, code, title, kind").in("id", ids),
       supabase
         .from("register_index_event")
@@ -32,9 +38,11 @@ export const getOfficeWork = createServerFn({ method: "GET" })
         .in("entry_id", ids)
         .eq("kind", "deposited"),
       readExchanges(supabase, ids, false),
+      readOrders(supabase, data.projectId),
     ]);
+    const hours = hoursOffered(orders);
     for (const r of [entries, deposited]) if (r.error) throw new Error(r.error.message);
-    return work.data.map((w) => {
+    const entriesOf = work.data.map((w) => {
       const entry = entries.data?.find((e) => e.id === w.entry_id);
       return {
         entryId: w.entry_id,
@@ -50,8 +58,10 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             ? w.index_label
             : nextIndexName(w.index_label),
         exchange: exchanges.get(w.entry_id) ?? noExchange(),
+        hours: hours.has(w.entry_id),
       };
     });
+    return { orders, entries: entriesOf };
   });
 
 /**
@@ -68,6 +78,13 @@ export const depositIndex = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     const entryId = z.uuid().parse(data.get("entryId"));
     const index = z.string().trim().min(1).max(50).parse(data.get("index"));
+    // Offered only under the order's accepted clause; the database checks it again.
+    const hours = z.coerce
+      .number()
+      .min(0)
+      .max(10000)
+      .optional()
+      .parse(data.get("hours") || undefined);
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
     const work = await supabase.rpc("design_office_work", { p_project_id: upload.projectId });
@@ -90,6 +107,7 @@ export const depositIndex = createServerFn({ method: "POST" })
       p_file_name: cleanText(upload.file.name).trim().slice(0, 255) || "index",
       p_sha256: digest,
       p_byte_size: upload.bytes.length,
+      p_declared_hours: hours,
     });
     return outcome(error);
   });
@@ -105,12 +123,13 @@ export const replyRemark = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
-/** Our return of an index at verification or approval, with its reason and our remarks. */
+/** Our return of an index at verification or approval: its cause (R12b), reason and remarks. */
 export const returnIndex = createServerFn({ method: "POST" })
   .validator(
     z.object({
       entryId: z.uuid(),
       kind: z.enum(["verification_returned", "approval_returned"]),
+      cause: z.enum(CAUSES.index_returned),
       reason: z.string().trim().min(1).max(2000),
       remarks: z.array(z.string().trim().min(1).max(4000)).max(200),
     }),
@@ -122,6 +141,7 @@ export const returnIndex = createServerFn({ method: "POST" })
       p_kind: data.kind,
       p_reason: data.reason,
       p_remarks: data.remarks,
+      p_cause: data.cause,
     });
     return outcome(error);
   });

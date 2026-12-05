@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
@@ -12,6 +12,8 @@ import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 import { decideRemarkLink, returnIndex, sendRework } from "@/lib/office/office";
+import { CAUSES } from "@/lib/refusals/list";
+import { refuseRemark } from "@/lib/refusals/refusals";
 import { nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
 import {
   assignEntry,
@@ -468,6 +470,9 @@ export function RowAction({
   const record = useServerFn(recordIndexEvent);
   const send = useServerFn(sendRework);
   const { run, error, pending } = useAction();
+  // A click before hydration would submit the form natively and be lost.
+  const hydrated = useHydrated();
+  const busy = pending || !hydrated;
   const [index, setIndex] = useState(
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
@@ -480,7 +485,7 @@ export function RowAction({
     action = office.toSend && has(roles, "producer", "change_manager", "checker", "approver") && (
       <Button
         size="sm"
-        disabled={pending}
+        disabled={busy}
         onClick={() => run(() => send({ data: { entryId: row.entryId } }))}
       >
         {t("register.office.send", { office: office.name })}
@@ -502,20 +507,20 @@ export function RowAction({
           value={index}
           onChange={(e) => setIndex(e.target.value)}
         />
-        <Button size="sm" disabled={pending}>
+        <Button size="sm" disabled={busy}>
           {t("register.actions.recordIndex")}
         </Button>
       </form>
     );
   else if (row.step === "verification" && has(roles, "checker"))
     action = (
-      <Button size="sm" disabled={pending} onClick={() => act("verified")}>
+      <Button size="sm" disabled={busy} onClick={() => act("verified")}>
         {t("register.actions.verify")}
       </Button>
     );
   else if (row.step === "approval" && has(roles, "approver"))
     action = (
-      <Button size="sm" disabled={pending} onClick={() => act("approved")}>
+      <Button size="sm" disabled={busy} onClick={() => act("approved")}>
         {t("register.actions.approve")}
       </Button>
     );
@@ -537,7 +542,7 @@ export function RowAction({
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-        <Button size="sm" disabled={pending}>
+        <Button size="sm" disabled={busy}>
           {t("register.actions.deposit")}
         </Button>
       </form>
@@ -692,6 +697,7 @@ export function EntryDetail({
   const { run, error, pending } = useAction();
   const [selected, setSelected] = useState<string[]>([]);
   const [reason, setReason] = useState("");
+  const [cause, setCause] = useState("");
   const [remarks, setRemarks] = useState("");
   const [recorded, setRecorded] = useState({ status: "", reason: "" });
   const [pinned, setPinned] = useState({ position: "", reason: "" });
@@ -749,11 +755,34 @@ export function EntryDetail({
               .filter(Boolean);
             void run(() =>
               giveBack({
-                data: { entryId: row.entryId, kind: returnStep, reason, remarks: lines },
+                data: {
+                  entryId: row.entryId,
+                  kind: returnStep,
+                  cause: cause as (typeof CAUSES.index_returned)[number],
+                  reason,
+                  remarks: lines,
+                },
               }),
             );
           }}
         >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-cause`}>{t("refusals.columns.cause")}</Label>
+            <select
+              id={`${id}-cause`}
+              className={selectClass}
+              required
+              value={cause}
+              onChange={(e) => setCause(e.target.value)}
+            >
+              <option value="" />
+              {CAUSES.index_returned.map((c) => (
+                <option key={c} value={c}>
+                  {t(`refusals.causes.${c}`)}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-reason`}>{t("register.actions.reason")}</Label>
             <Input
@@ -847,6 +876,15 @@ export function EntryDetail({
                         {t(`register.sort.${action}`)}
                       </Button>
                     ))}
+                    {remark.notAccepted ? (
+                      <div className="text-xs text-muted-foreground" data-testid="not-accepted">
+                        {t("refusals.notAccepted")} · {t(`refusals.causes.${remark.notAccepted}`)}
+                      </div>
+                    ) : (
+                      remark.action === "reply_only" && (
+                        <NotAccepted commentId={remark.id} onRefusal={run} pending={pending} />
+                      )
+                    )}
                   </td>
                 </tr>
               ))}
@@ -983,6 +1021,76 @@ export function EntryDetail({
   );
 }
 
+/** R12b: we do not accept a remark sorted reply_only, with its cause and a free text. */
+function NotAccepted({
+  commentId,
+  onRefusal,
+  pending,
+}: {
+  commentId: string;
+  onRefusal: (action: () => Promise<Outcome>) => Promise<boolean>;
+  pending: boolean;
+}) {
+  const t = useT();
+  const id = useId();
+  const refuse = useServerFn(refuseRemark);
+  const [cause, setCause] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <details className="text-sm">
+      <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">
+        {t("refusals.notAccepted")}
+      </summary>
+      <form
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onRefusal(() =>
+            refuse({
+              data: {
+                commentId,
+                cause: cause as (typeof CAUSES.remark_not_accepted)[number],
+                note: note || undefined,
+              },
+            }),
+          );
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-cause`}>{t("refusals.columns.cause")}</Label>
+          <select
+            id={`${id}-cause`}
+            className={selectClass}
+            required
+            value={cause}
+            onChange={(e) => setCause(e.target.value)}
+          >
+            <option value="" />
+            {CAUSES.remark_not_accepted.map((c) => (
+              <option key={c} value={c}>
+                {t(`refusals.causes.${c}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-note`}>{t("refusals.columns.note")}</Label>
+          <Input
+            id={`${id}-note`}
+            className="w-64"
+            required={cause === "other"}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
+        <Button size="sm" variant="outline" disabled={pending}>
+          {t("refusals.record")}
+        </Button>
+      </form>
+    </details>
+  );
+}
+
 /** R12: the indices the design office deposited, our returns with their remarks and its replies. */
 function ExchangeView({
   exchange,
@@ -994,7 +1102,9 @@ function ExchangeView({
   roles: ProjectRole[];
 }) {
   const t = useT();
-  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
+  const locale = useLocale();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const decide = useServerFn(decideRemarkLink);
   const { run, error, pending } = useAction();
   const { files, returns, rework, links } = exchange;
@@ -1017,6 +1127,12 @@ function ExchangeView({
                 f.fileName
               )}{" "}
               <span className="text-muted-foreground">{date.format(new Date(f.at))}</span>
+              {f.hours !== null && (
+                <span className="text-muted-foreground" data-testid="declared-hours">
+                  {" "}
+                  · {t("register.office.hours", { hours: number.format(f.hours) })}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -1034,6 +1150,7 @@ function ExchangeView({
           <div className="font-medium">
             {t(`register.events.${r.kind}`)} · {t("register.columns.index")} {r.index}
           </div>
+          {r.cause && <p data-testid="cause">{t(`refusals.causes.${r.cause}`)}</p>}
           {r.reason && <p className="text-muted-foreground">{r.reason}</p>}
           <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5">
             {r.remarks.map((m) => (

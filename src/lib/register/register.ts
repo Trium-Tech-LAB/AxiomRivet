@@ -7,7 +7,7 @@ import { ImportError } from "../import-error";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { outcome, type ProjectRole } from "../workflow/workflow";
-import { STATUSES } from "./rank";
+import { parisToday, STATUSES } from "./rank";
 import {
   exportRegister,
   importIndexReturn,
@@ -19,7 +19,7 @@ import {
 
 export type { IndexReturnResult, ListSkip } from "./register.server";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => parisToday();
 const formData = (data: unknown) => {
   if (!(data instanceof FormData)) throw new Error("Expected form data");
   return data;

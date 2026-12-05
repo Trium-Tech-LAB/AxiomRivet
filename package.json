@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "eval": "tsx evals/eval.ts",
     "eval:assistant": "tsx evals/assistant.ts",
+    "bench:models": "tsx evals/models.ts",
     "measure": "tsx evals/measure.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
     "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",

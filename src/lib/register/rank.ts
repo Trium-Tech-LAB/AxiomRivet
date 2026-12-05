@@ -57,6 +57,10 @@ export type RegisterRow = {
 /** A recorded status wins over the derived one, which stays shown beside it. */
 export const statusOf = (row: RegisterRow): Status => row.recordedStatus ?? row.derivedStatus;
 
+/** Today in Paris, as the database bounds a deposit date (register_deposit_dates), never UTC. */
+export const parisToday = (now = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+
 /** `today` as yyyy-mm-dd: a planned date before it, on an entry not validated, is late. */
 export const isLate = (row: RegisterRow, today: string) =>
   row.plannedOn !== null && row.plannedOn < today && statusOf(row) !== "validated";
