@@ -66,7 +66,8 @@ export const placeTag = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    // The page exists in the stored file, read with the account's own rights.
+    // The page exists in the stored file, read with the account's own rights. A file pdf-lib
+    // cannot parse (a malformed scan) is left to the database's bound: the viewer showed it.
     const { data: document } = await supabase
       .from("document")
       .select("storage_path")
@@ -81,9 +82,10 @@ export const placeTag = createServerFn({ method: "POST" })
       updateMetadata: false,
     }).then(
       (pdf) => pdf.getPageCount(),
-      () => 0,
+      () => null,
     );
-    if (data.page > pages) return { ok: false as const, error: "noPage" as Refusal };
+    if (pages !== null && data.page > pages)
+      return { ok: false as const, error: "noPage" as Refusal };
     const { error } = await supabase.rpc("place_equipment_tag", {
       p_equipment_id: data.equipmentId,
       p_document_id: data.documentId,

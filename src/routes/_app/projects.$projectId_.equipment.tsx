@@ -440,11 +440,18 @@ function Drawings({
   // A tag clicked that opens no line, or several (a drawing common to every package).
   const [clicked, setClicked] = useState<{ tag: string; ids: string[] } | null>(null);
   const [page, setPage] = useState<{ page: number; hasText: boolean } | null>(null);
-  const [placing, setPlacing] = useState(false);
+  // The line being placed: placing stops when another line is shown.
+  const [placing, setPlacing] = useState<string | null>(null);
   const { act, errorAlert } = useAction();
   // A choice before hydration would be lost.
   const hydrated = useHydrated();
   const line = data.lines.find((l) => l.id === selected);
+  const canPlace =
+    !!line &&
+    !!drawing &&
+    data.canWrite &&
+    (drawing.workPackageId === null || drawing.workPackageId === line.workPackageId);
+  const isPlacing = canPlace && placing !== null && placing === line?.id;
 
   const open = (tag: string, ids: string[]) => {
     setClicked(ids.length === 1 ? null : { tag, ids });
@@ -458,7 +465,9 @@ function Drawings({
           key: o.id,
           label: o.tag,
           rect: o.rect,
-          active: line?.key === o.key,
+          active:
+            line?.key === o.key &&
+            (d.workPackageId === null || d.workPackageId === line.workPackageId),
           onClick: () =>
             open(
               o.tag,
@@ -487,7 +496,7 @@ function Drawings({
     drawing && page ? drawing.occurrences.filter((o) => o.page === page.page).length : 0;
   const notice = !drawing
     ? null
-    : page?.hasText === false
+    : page?.hasText === false && onPage === 0
       ? t("equipment.viewer.noText")
       : drawing.pages === null
         ? t("equipment.viewer.notRead")
@@ -517,7 +526,8 @@ function Drawings({
             onChange={(e) => {
               setDocumentId(e.target.value);
               setPage(null);
-              setPlacing(false);
+              setPlacing(null);
+              setClicked(null);
             }}
           >
             {data.drawings.map((d) => (
@@ -543,9 +553,9 @@ function Drawings({
                 targets: targets(drawing),
                 onPage: (on, hasText) => setPage({ page: on, hasText }),
                 onPlace:
-                  placing && line
+                  isPlacing && line
                     ? (on, x, y) => {
-                        setPlacing(false);
+                        setPlacing(null);
                         void act(() =>
                           placeTag({
                             data: {
@@ -599,12 +609,9 @@ function Drawings({
               <LinePanel
                 data={data}
                 line={line}
-                placing={placing}
-                canPlace={
-                  data.canWrite &&
-                  (drawing.workPackageId === null || drawing.workPackageId === line.workPackageId)
-                }
-                onPlace={() => setPlacing(!placing)}
+                placing={isPlacing}
+                canPlace={canPlace}
+                onPlace={() => setPlacing(isPlacing ? null : line.id)}
               />
             ) : (
               <nav aria-label={t("equipment.panel.list")} className="flex flex-col gap-1">
