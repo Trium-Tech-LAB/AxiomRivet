@@ -125,6 +125,8 @@ describe("a result of rule version 1", () => {
       proof: { status: "proved", reason: null, toolchain: "Lean (version 4.36.0, release)" },
       snapshotDigest: "a".repeat(64),
       createdAt: "2026-12-03T10:00:00.000Z",
+      computed: null,
+      ranks: null,
     });
   });
 

@@ -4,13 +4,7 @@ import { z } from "zod";
 import { ENGINE_RULES, type EngineRuleId } from "./rules";
 import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
 
-export {
-  ENGINE_RULES,
-  type EngineRuleId,
-  RULE_INPUTS,
-  RULES,
-  type RuleId,
-} from "./rules";
+export { ENGINE_RULES, type EngineRuleId, RULES, type RuleId } from "./rules";
 
 /** The compiled rule engine (`pnpm engine:build`); ENGINE_BIN overrides it. */
 export const engineBinary = () =>

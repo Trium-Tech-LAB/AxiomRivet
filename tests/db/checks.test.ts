@@ -340,7 +340,8 @@ describe("checks: validated values, results, assurance", () => {
     expect(shown.tolerance).toEqual({ value: "0", unit: "m/s" });
   });
 
-  it("binds a minimum air velocity to the duct rule, never to the pipe rule (step 31)", async () => {
+  // Step 31 kept the pipe rule a maximum; its version 3 (R29, 0.9) takes a minimum too.
+  it("binds a minimum velocity to the duct rule and to the pipe rule (step 31, R29)", async () => {
     const { db: own, userId: ownId } = await newUser();
     const s = await projectWithAirVelocity(own);
     ok(
@@ -364,7 +365,7 @@ describe("checks: validated values, results, assurance", () => {
       p_rule: "pipe_water_velocity_max",
       p_object_label: "Pipe P1",
     });
-    expect(pipe.error?.code).toBe(CHECK_VIOLATION);
+    expect(pipe.error).toBeNull();
     const { checkId } = await ductCheck(own, s.projectId, s.requirementId);
     await runCheck(own, serviceClient(), ownId, checkId);
     const result = ok(

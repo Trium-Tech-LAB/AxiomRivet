@@ -34,18 +34,18 @@ with the maintainer's OK.
 | R17 | Standards imported per deployment | built, review pending | Regulations and standards as pieces of phase `reference` (kinds `regulation`, `mandatory_standard`, `voluntary_standard`), `.md` and native-text PDF split by clause, scanned PDF refused; `reference_only` by default (a standard keeps reference, dates and clause numbers; the database refuses its fragments and file), `licensed_text` and the model switch refused without a covering licence declaration, both audited; requirements typed from a clause and checked like any other; one rule (`mayReachModel`) in both prompt builders, standards never indexed nor cited by an assessment; external reading only when allowed and shared; guard: `standards/` local-only, database files listed, 12-word fingerprints. Not built: the edition proposal (excluded by ROADMAP), the CSV of references and typed values, correcting a text's reference or dates after import, deleting stored files after a switch back. Expert review pending |
 | R18 | Precedence, contract side | to do | |
 | R19 | Calculation-note inventory | to do | |
-| R20 | Generic rule kinds | in progress | Engine and Lean built on fabricated data ([RULES-HVAC.md](RULES-HVAC.md)); database, screens and inventory to do |
+| R20 | Generic rule kinds | built | Engine and Lean ([RULES-HVAC.md](RULES-HVAC.md)); checks set up on screen with list inputs, labels and required classes (PR 18), adversarial review of the fire safety boundary handled. Not done: "not checked by the engine" for kind 5 items of a note (needs the R19 inventory) |
 | R21 | Equipment tags on drawings | to do | |
 | R22 | Datasheet compared with the contract | to do | |
 | R22a | Suggested links between documents | to do | Added by the maintainer, 2026-12-04 |
 | R22b | Equipment list | to do | Added by the maintainer, 2026-12-04 |
-| R23 | CVCD dictionary | in progress | Units and dimensions in the engine and Lean; templates, deliverables and catalog labels to do |
-| R24 | Ventilation rules | in progress | Engine and Lean built on fabricated data ([RULES-HVAC.md](RULES-HVAC.md)); database, screens and inventory to do |
-| R25 | Pressure drops and fan duty | in progress | Engine and Lean built on fabricated data ([RULES-HVAC.md](RULES-HVAC.md)); database, screens and inventory to do. Linear loss per metre taken from the note (Colebrook not recomputed) |
+| R23 | CVCD dictionary | in progress | Units and dimensions in the engine and Lean; quantity kinds and input labels in both catalogs (PR 18); templates, deliverables and inventory hints per trade to do |
+| R24 | Ventilation rules | built | Checks on screen and in the export (PR 18), satisfied and violated proved by Lean through the database. Not done: inputs proposed by the R19 inventory |
+| R25 | Pressure drops and fan duty | built | Checks on screen (PR 18). Linear loss per metre taken from the note (Colebrook not recomputed) |
 | R26 | Acoustics | not built | Left out by the maintainer, 2026-12-04 |
-| R27 | Smoke control | in progress | Engine and Lean built on fabricated data ([RULES-HVAC.md](RULES-HVAC.md)); database, screens and inventory to do; zone reconciliation and the fire safety statements to do |
+| R27 | Smoke control | in progress | Five smoke control rules, fire safety subjects: possible gaps only, statement on the checks screen and in the export (PR 18). To do: reconciliation of zones, fans and devices (needs the R19 inventory and R21) |
 | R28 | CVCD datasheets | to do | |
-| R29 | Heat losses and loads, water flows and pipe velocities | in progress | Kept in 0.9 by the maintainer, 2026-12-04. Engine and Lean built on fabricated data ([RULES-HVAC.md](RULES-HVAC.md)); database, screens and inventory to do; minimum pipe velocity added (rule version 3) |
+| R29 | Heat losses and loads, water flows and pipe velocities | built | Checks on screen (PR 18); pipe velocity version 3 (minimum) in the catalog |
 | R30 | Measurement M-CVCD | to do | Gate, human: real notes and a reviewer |
 | R31 | Invitation and reset e-mails | to do | No SMTP given: copy-link invitations |
 | R32 | Guided first project, user test | to do | Gate, human: user test before publication |

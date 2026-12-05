@@ -15,11 +15,12 @@ import {
   decideInput,
   decideNotApplicable,
   enterInput,
+  enterLabel,
   listChecks,
   readAsOf,
   runCheckFn,
 } from "@/lib/checks/checks";
-import { RULES, type RuleId } from "@/lib/checks/rules";
+import { inputLabel, parseInputName, RULE_GROUPS, type RuleId } from "@/lib/checks/rules";
 import { getProject } from "@/lib/projects";
 import { getWorkflow } from "@/lib/workflow/workflow";
 
@@ -46,9 +47,66 @@ type Data = Awaited<ReturnType<typeof listChecks>>;
 type Check = Data["deliverables"][number]["checks"][number];
 type Outcome =
   | { ok: true }
-  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" };
+  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" | "workPackage" };
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+
+/**
+ * The input names a check shows: required and optional single inputs, then each list with its
+ * items so far and one empty item to add (at most 100, the engine's limit).
+ */
+function inputSlots(check: Check) {
+  const { required, optional, lists } = check.spec;
+  const slots: { name: string; optional: boolean; label: boolean }[] = [
+    ...required.map((name) => ({ name, optional: false, label: false })),
+    ...optional.map((name) => ({ name, optional: true, label: false })),
+  ];
+  for (const { prefix, fields } of lists) {
+    const items = check.inputs
+      .map((i) => parseInputName(i.name))
+      .filter((p) => p.base === prefix && p.item !== null)
+      .map((p) => p.item ?? 0);
+    const last = Math.min(Math.max(0, ...items) + 1, 100);
+    for (let n = 1; n <= last; n++)
+      for (const name of fields.length > 0
+        ? fields.map((f) => `${prefix}.${n}.${f}`)
+        : [`${prefix}.${n}`])
+        slots.push({ name, optional: false, label: prefix === "stated_class" });
+  }
+  return slots;
+}
+
+/**
+ * Fire safety (ROADMAP.md, "Fire safety: what the tool must never claim"): the one-line statement,
+ * the full statement one action away, and the counts of possible gaps and of results not shown.
+ */
+function FireSafetyBar({ checks }: { checks: Check[] }) {
+  const t = useT();
+  const smoke = checks.filter((c) => c.smokeRule);
+  const count = (state: string) => smoke.filter((c) => c.result?.state === state).length;
+  return (
+    <div
+      data-testid="fire-safety"
+      className="flex flex-col gap-1 rounded-md border border-amber-500/60 bg-amber-50 p-3 text-sm dark:bg-amber-950/30"
+    >
+      <details>
+        <summary className="cursor-pointer font-medium">
+          {t("checks.fireSafetyLine")}{" "}
+          <span className="text-muted-foreground">({t("checks.fireSafetyMore")})</span>
+        </summary>
+        <p className="mt-2 text-muted-foreground">{t("validation.fireSafety")}</p>
+      </details>
+      {smoke.length > 0 && (
+        <p data-testid="fire-safety-counts" className="text-muted-foreground">
+          {t("checks.possibleGaps", { count: count("possible_gap") })}
+          {" \u00b7 "}
+          {t("checks.notShown", { count: count("not_shown_fire_safety") })}{" "}
+          <span className="text-xs">({t("checks.notShownHint")})</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Runs a server action, shows its refusal, reloads the page data on success. */
 function useAction() {
@@ -91,16 +149,31 @@ function ChecksPage() {
         onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
-          const title = String(new FormData(form).get("title") ?? "");
-          void act(() => createDeliverable({ data: { projectId: project.id, title } })).then(() =>
-            form.reset(),
-          );
+          const fields = new FormData(form);
+          const title = String(fields.get("title") ?? "");
+          const workPackageId = String(fields.get("workPackage") ?? "") || undefined;
+          void act(() =>
+            createDeliverable({ data: { projectId: project.id, title, workPackageId } }),
+          ).then(() => form.reset());
         }}
       >
         <div className="flex flex-col gap-1">
           <Label htmlFor="deliverable-title">{t("checks.deliverableTitle")}</Label>
           <Input id="deliverable-title" name="title" required className="w-72" />
         </div>
+        {checks.workPackages.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="deliverable-package">{t("checks.workPackage")}</Label>
+            <select id="deliverable-package" name="workPackage" className={selectClass}>
+              <option value="">{t("checks.noWorkPackage")}</option>
+              {checks.workPackages.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.code} {w.name} ({t(`trades.${w.trade}`)})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <Button type="submit" disabled={pending}>
           {t("checks.addDeliverable")}
         </Button>
@@ -115,7 +188,14 @@ function ChecksPage() {
             className="flex flex-col gap-4 rounded-lg border p-4"
           >
             <h2 className="text-lg font-semibold">{deliverable.title}</h2>
-            <NewCheck deliverableId={deliverable.id} requirements={checks.requirements} />
+            {(deliverable.smokeControl || deliverable.checks.some((c) => c.smokeRule)) && (
+              <FireSafetyBar checks={deliverable.checks} />
+            )}
+            <NewCheck
+              deliverableId={deliverable.id}
+              smokeControl={deliverable.smokeControl}
+              requirements={checks.requirements}
+            />
             {deliverable.checks.map((check) => (
               <CheckCard
                 key={check.id}
@@ -137,13 +217,18 @@ function ChecksPage() {
 
 function NewCheck({
   deliverableId,
+  smokeControl,
   requirements,
 }: {
   deliverableId: string;
+  smokeControl: boolean;
   requirements: Data["requirements"];
 }) {
   const t = useT();
   const { act, pending, errorAlert } = useAction();
+  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter(
+    (g) => !smokeControl || g === "smoke_control",
+  );
   if (requirements.length === 0)
     return <p className="text-sm text-muted-foreground">{t("checks.noRequirement")}</p>;
   return (
@@ -170,19 +255,27 @@ function NewCheck({
           {requirements.map((r) => (
             <option key={r.id} value={r.id}>
               {r.text}
+              {r.requiredClass
+                ? ` (${r.requiredClass.required.join(" ")})`
+                : r.threshold && ` (${r.comparator} ${r.threshold} ${r.unit})`}
             </option>
           ))}
         </select>
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`rule-${deliverableId}`}>{t("checks.rule")}</Label>
-        <select id={`rule-${deliverableId}`} name="rule" className={selectClass}>
-          {RULES.map((rule) => (
-            <option key={rule} value={rule}>
-              {t(`checks.rules.${rule}`)}
-            </option>
+        <select id={`rule-${deliverableId}`} name="rule" className={`${selectClass} max-w-md`}>
+          {groups.map((group) => (
+            <optgroup key={group} label={t(`checks.ruleGroups.${group}`)}>
+              {RULE_GROUPS[group].map((rule) => (
+                <option key={rule} value={rule}>
+                  {t(`checks.rules.${rule}`)}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
+        {smokeControl && <p className="text-xs text-muted-foreground">{t("checks.smokeOnly")}</p>}
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`object-${deliverableId}`}>{t("checks.object")}</Label>
@@ -247,18 +340,34 @@ function CheckCard({
         </div>
       )}
       <h4 className="text-sm font-semibold">{t("checks.values")}</h4>
+      {check.spec.lists.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("checks.listHint")}
+          {check.spec.lists.some((l) => l.prefix === "stated_class") && ` ${t("checks.classHint")}`}
+        </p>
+      )}
+      {check.requirement?.requiredClass && (
+        <p className="text-sm" data-testid="required-class">
+          {t("checks.requiredClass")}: {check.requirement.requiredClass.required.join(" ")}
+        </p>
+      )}
       <ul className="flex flex-col gap-3">
-        {check.inputNames.map((name) => {
+        {inputSlots(check).map(({ name, optional, label: labelInput }) => {
           const input = check.inputs.find((i) => i.name === name);
           return (
             <li key={name} className="flex flex-col gap-2 text-sm" data-testid={`input-${name}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-32 font-medium">{t(`checks.inputs.${name as "flow"}`)}</span>
+                <span className="w-44 font-medium">
+                  {inputLabel(t, name)}
+                  {optional && (
+                    <span className="ml-1 font-normal text-muted-foreground">
+                      ({t("checks.optional")})
+                    </span>
+                  )}
+                </span>
                 {input ? (
                   <>
-                    <span>
-                      {input.value} {input.unit}
-                    </span>
+                    <span>{input.label ?? `${input.value} ${input.unit}`}</span>
                     <Badge variant={input.status === "validated" ? "default" : "outline"}>
                       {t(`checks.status.${input.status}`)}
                     </Badge>
@@ -286,7 +395,7 @@ function CheckCard({
                         <Button
                           size="sm"
                           disabled={pending}
-                          aria-label={`${t("checks.validate")} ${t(`checks.inputs.${name as "flow"}`)}`}
+                          aria-label={`${t("checks.validate")} ${inputLabel(t, name)}`}
                           onClick={() =>
                             void act(() =>
                               decideInput({ data: { inputId: input.id, status: "validated" } }),
@@ -312,7 +421,12 @@ function CheckCard({
                   </>
                 ) : null}
               </div>
-              <InputForm checkId={check.id} name={name} fragments={fragments} />
+              <InputForm
+                checkId={check.id}
+                name={name}
+                labelInput={labelInput}
+                fragments={fragments}
+              />
             </li>
           );
         })}
@@ -355,7 +469,9 @@ function CheckCard({
                 variant={
                   result.state === "violated" || result.state === "possible_gap"
                     ? "destructive"
-                    : "default"
+                    : result.state === "satisfied"
+                      ? "default"
+                      : "outline"
                 }
               >
                 {t(`checks.states.${result.state}`)}
@@ -377,6 +493,32 @@ function CheckCard({
                 <dt className="text-muted-foreground">{t("checks.computed")}</dt>
                 <dd data-testid="check-value">
                   {result.valueNum}/{result.valueDen} ≈ {result.valueDecimal} {result.unit}
+                </dd>
+              </>
+            )}
+            {result.computed && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.recomputed")}</dt>
+                <dd data-testid="check-recomputed">
+                  {result.computed.num}/{result.computed.den} ≈ {result.computed.decimal}{" "}
+                  {result.computed.unit}
+                </dd>
+              </>
+            )}
+            {result.ranks && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.ranks")}</dt>
+                <dd data-testid="check-ranks">
+                  {result.ranks.map(([stated, required]) => `${stated} / ${required}`).join(", ")}
+                </dd>
+              </>
+            )}
+            {result.effectiveBound && !result.tolerance && (
+              <>
+                <dt className="text-muted-foreground">{t("checks.bound")}</dt>
+                <dd data-testid="check-bound">
+                  {result.effectiveBound.num}/{result.effectiveBound.den} ≈{" "}
+                  {result.effectiveBound.decimal} {result.effectiveBound.unit}
                 </dd>
               </>
             )}
@@ -431,16 +573,19 @@ function CheckCard({
 function InputForm({
   checkId,
   name,
+  labelInput,
   fragments,
 }: {
   checkId: string;
   name: string;
+  /** A component of a stated class: a label, no value or unit. */
+  labelInput: boolean;
   fragments: Data["fragments"];
 }) {
   const t = useT();
   const { act, pending, errorAlert } = useAction();
   const [source, setSource] = useState<"manual" | "passage">("manual");
-  const label = t(`checks.inputs.${name as "flow"}`);
+  const label = inputLabel(t, name);
   const id = `${checkId}-${name}`;
   return (
     <form
@@ -450,30 +595,44 @@ function InputForm({
         event.preventDefault();
         const form = event.currentTarget;
         const data = new FormData(form);
+        const from = {
+          checkId,
+          name,
+          source,
+          fragmentId: source === "passage" ? String(data.get("fragment")) : undefined,
+          passage: source === "passage" ? String(data.get("passage") ?? "") : undefined,
+          note: String(data.get("note") ?? "") || undefined,
+        };
         void act(() =>
-          enterInput({
-            data: {
-              checkId,
-              name,
-              value: String(data.get("value") ?? ""),
-              unit: String(data.get("unit") ?? ""),
-              source,
-              fragmentId: source === "passage" ? String(data.get("fragment")) : undefined,
-              passage: source === "passage" ? String(data.get("passage") ?? "") : undefined,
-              note: String(data.get("note") ?? "") || undefined,
-            },
-          }),
+          labelInput
+            ? enterLabel({ data: { ...from, label: String(data.get("label") ?? "") } })
+            : enterInput({
+                data: {
+                  ...from,
+                  value: String(data.get("value") ?? ""),
+                  unit: String(data.get("unit") ?? ""),
+                },
+              }),
         ).then(() => form.reset());
       }}
     >
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-value`}>{`${label} — ${t("checks.value")}`}</Label>
-        <Input id={`${id}-value`} name="value" required className="w-28" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-unit`}>{`${label} — ${t("checks.unit")}`}</Label>
-        <Input id={`${id}-unit`} name="unit" required className="w-20" />
-      </div>
+      {labelInput ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-label`}>{`${label} — ${t("checks.label")}`}</Label>
+          <Input id={`${id}-label`} name="label" required maxLength={40} className="w-28" />
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-value`}>{`${label} — ${t("checks.value")}`}</Label>
+            <Input id={`${id}-value`} name="value" required className="w-28" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-unit`}>{`${label} — ${t("checks.unit")}`}</Label>
+            <Input id={`${id}-unit`} name="unit" required className="w-20" />
+          </div>
+        </>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-source`}>{`${label} — ${t("checks.source")}`}</Label>
         <select
@@ -510,7 +669,7 @@ function InputForm({
         </div>
       )}
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        {`${t("checks.enter")} — ${label}`}
+        {`${t(labelInput ? "checks.enterLabel" : "checks.enter")} — ${label}`}
       </Button>
       {errorAlert}
     </form>

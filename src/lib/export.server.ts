@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
-import { resultView } from "./checks/rules";
+import { inputLabel, isSmokeRule, resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
 import { mayReachModel } from "./reference/passages";
@@ -243,16 +243,36 @@ async function addChecksSheet(
         ).data ?? decision)
       : decision;
     const tolerance = result ? resultView(result).tolerance : null;
+    // A class requirement: its required class and scales, as the person validated them.
+    const requiredClass = requirement?.id
+      ? (
+          await supabase
+            .from("requirement_class")
+            .select("required, scales")
+            .eq("requirement_version_id", requirement.id)
+            .maybeSingle()
+        ).data
+      : null;
     const values = (inputs.data ?? [])
       .filter((i) => i.check_id === check.id)
       .map(
         (i) =>
-          `${translate(locale, `checks.inputs.${i.name as "flow"}`)}: ${i.value} ${i.unit} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${i.passage ? ` "${i.passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`,
+          `${inputLabel((key, vars) => translate(locale, key, vars), i.name as string)}: ${i.label ?? `${i.value} ${i.unit}`} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${i.passage ? ` "${i.passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`,
       );
     sheet.addRow({
       deliverable: titleOf.get(check.deliverable_id ?? "") ?? "",
       object: check.object_label ?? "",
-      requirement: requirement?.text ?? "",
+      requirement: [
+        requirement?.text ?? "",
+        requiredClass &&
+          `${t("checks.requiredClass")}: ${requiredClass.required.join(" ")} (${(
+            requiredClass.scales as string[][]
+          )
+            .map((scale) => scale.join(" < "))
+            .join("; ")})`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
       article: requirement?.fragment_id
         ? (fragmentOf.get(requirement.fragment_id)?.article ?? "")
         : (clauseOf.get(requirement?.clause_id ?? "") ?? ""),
@@ -281,5 +301,11 @@ async function addChecksSheet(
               result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated",
             ),
     });
+  }
+  // Fire safety (ROADMAP.md): every export of smoke control checks repeats the statement in full.
+  if ((checks.data ?? []).some((c) => isSmokeRule(c.rule))) {
+    sheet.addRow({});
+    sheet.addRow({ deliverable: t("checks.fireSafetyLine") });
+    sheet.addRow({ deliverable: t("validation.fireSafety") });
   }
 }
