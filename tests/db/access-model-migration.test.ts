@@ -277,7 +277,8 @@ describe("the catalog (design test 2)", () => {
         'import_reference_text', 'propose_clause_requirement', 'decide_requirement',
         'question_side_on', 'question_side_in_scope', 'ask_question', 'answer_question',
         'close_question', 'create_entry_link', 'withdraw_entry_link', 'clear_entry_flag',
-        'decide_remark_impact'])
+        'decide_remark_impact', 'precedence_proposal', 'create_precedence_group',
+        'record_precedence'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -361,6 +362,8 @@ describe("the catalog (design test 2)", () => {
       ],
       // R14: an account of the question's party, or one of ours with every work package and a role.
       questions: ["answer_question", "ask_question", "close_question"],
+      // R18: one of our roles with every work package; the proposal reads full accounts' groups only.
+      precedence: ["create_precedence_group", "precedence_proposal", "record_precedence"],
       // R12a: our role and the scope of the entries at both ends of the link.
       links: [
         "clear_entry_flag",
