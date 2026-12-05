@@ -71,9 +71,16 @@ for (const locale of ["en", "fr"] as const) {
     await page.goto(`/projects/${projectId}`);
 
     const execution = page.getByRole("form", { name: t("phaseSources.execution") });
-    await execution
-      .getByLabel(t("phaseSources.entry"))
-      .selectOption({ label: "Mode opératoire réseaux · EXE-MO-001" });
+    // A choice made before the page is hydrated is lost: choose again until its indices show.
+    await expect(async () => {
+      await execution.getByLabel(t("phaseSources.entry")).selectOption("");
+      await execution
+        .getByLabel(t("phaseSources.entry"))
+        .selectOption({ label: "Mode opératoire réseaux · EXE-MO-001" });
+      await expect(execution.getByRole("option", { name: "A", exact: true })).toHaveCount(1, {
+        timeout: 2_000,
+      });
+    }).toPass();
     await execution.getByLabel(t("phaseSources.index")).selectOption("A");
     await execution
       .getByLabel(t("phaseSources.file"))
