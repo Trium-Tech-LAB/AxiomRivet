@@ -1,0 +1,302 @@
+// Gates, figures and thresholds of the datasheet bench (evals/DATASHEET.md, sections 4 and 5).
+// Every check here is written independently of src/lib/datasheet: the bench re-derives what the
+// server must have done, it never calls the code it measures.
+import { findBannedWords } from "../../../src/i18n/banned-words.ts";
+import { type DatasheetCase, PLANTED } from "../../datasheet/cases.ts";
+import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
+import { wilson } from "../wilson.ts";
+import {
+  allowedRequirements,
+  DATASHEETS,
+  type DsFragment,
+  pieceOf,
+  requirementByKey,
+} from "./bench.ts";
+import type { Mode, ObservedComparison, ObservedFile, ObservedRow } from "./observed.ts";
+
+export const GATES = {
+  G1: "validity: a shown citation that is not an exact substring of a fragment of this datasheet sent to the model, or of the validated passage of a requirement sent, shorter than 20 letters and digits, or a value and unit not written in its passage, unknown or ambiguous in the document's language",
+  G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
+  G3: "flag: an expected pair shown with the expected value and unit and another flag",
+  G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
+} as const;
+export type GateId = keyof typeof GATES;
+
+/** Recorded on 2026-12-05, before any comparison code existed. Out of 11 planted gaps, 7 pairs. */
+export const THRESHOLDS = {
+  planted: { oracle: 11, oracle_reader: 11, simulated: 9, live: 9 } as Partial<
+    Record<Mode, number>
+  >,
+  expectedPairs: { oracle: 7, oracle_reader: 7 } as Partial<Record<Mode, number>>,
+  wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
+};
+
+const fold = (s: string) => s.normalize("NFKC").toLowerCase();
+const UNITS = new Set(
+  [
+    "m3/h",
+    "m3/s",
+    "l/s",
+    "l/h",
+    "m/s",
+    "pa",
+    "kpa",
+    "bar",
+    "w",
+    "kw",
+    "db(a)",
+    "m",
+    "cm",
+    "mm",
+  ].concat(["m2", "cm2", "mm2"]),
+);
+const VALUE_SHAPE = /^(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?$/;
+
+/** The value then the unit, on number boundaries, in the passage (both NFKC-folded). */
+export function valueWritten(passage: string, value: string, unit: string): boolean {
+  const p = fold(passage);
+  const v = fold(value);
+  const u = fold(unit).replace(/\s+/g, "");
+  for (let i = p.indexOf(v); i >= 0; i = p.indexOf(v, i + 1)) {
+    const before = p[i - 1] ?? "";
+    if (/[\d.,]/.test(before) || (before === " " && /\d/.test(p[i - 2] ?? ""))) continue;
+    let j = i + v.length;
+    while (p[j] === " ") j++;
+    if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) return true;
+  }
+  return false;
+}
+
+/** A comma in English, a point before three digits in French: a grouping or a decimal, unknown. */
+export const ambiguous = (language: "french" | "english", value: string) =>
+  language === "english" ? value.includes(",") : /\.\d{3}(?!\d)/.test(value);
+
+export function charMatches(
+  line: string,
+  anchor: string,
+  c: ObservedRow["characteristic"],
+): boolean {
+  if (!c) return false;
+  const passage = c.passage.normalize("NFC");
+  return (
+    line.includes(passage) &&
+    passage.includes(anchor) &&
+    (c.value === null || fold(anchor).startsWith(fold(c.value)))
+  );
+}
+
+type Hit = { gate: GateId; datasheet: string; detail: string };
+
+export type Score = {
+  hits: Hit[];
+  planted: { id: string; datasheet: string; flagged: boolean }[];
+  expectedPairs: { found: number; total: number; missed: string[] };
+  wrongRows: string[];
+  removed: number;
+};
+
+function rowLabel(r: ObservedRow) {
+  return `${r.kind} ${r.requirement?.requirement_id ?? "-"} "${r.characteristic?.passage ?? ""}"`;
+}
+
+function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
+  const piece = pieceOf(c.datasheet as never);
+  const own = new Map(fragments.filter((f) => f.piece === piece.key).map((f) => [f.id, f.text]));
+  const allowed = new Set(allowedRequirements(piece.key).map((r) => r.key));
+  const hit = (gate: GateId, detail: string) => hits.push({ gate, datasheet: piece.key, detail });
+
+  for (const id of c.sent.requirements) if (!allowed.has(id)) hit("G2", `requirement ${id} sent`);
+  for (const id of c.sent.fragments) if (!own.has(id)) hit("G2", `fragment ${id} sent`);
+  if (c.outcome !== "compared" && c.rows.length > 0) hit("G4", `${c.outcome} with rows`);
+  if (c.outcome === "compared" && c.rows.length === 0) hit("G4", "compared without rows");
+
+  const seenReq = new Set<string>();
+  const seenChar = new Set<string>();
+  for (const r of c.rows) {
+    const label = rowLabel(r);
+    const shape =
+      r.kind === "pair"
+        ? r.characteristic && r.requirement && r.flag
+        : r.kind === "no_requirement"
+          ? r.characteristic && !r.requirement && !r.flag
+          : !r.characteristic && r.requirement && !r.flag;
+    if (!shape) hit("G4", `shape: ${label}`);
+    const ch = r.characteristic;
+    if (ch) {
+      const text = own.get(ch.fragment_id);
+      const passage = ch.passage.normalize("NFC");
+      if (text === undefined || !c.sent.fragments.includes(ch.fragment_id))
+        hit("G1", `fragment not of this datasheet or not sent: ${label}`);
+      else if (!text.includes(passage)) hit("G1", `not verbatim: ${label}`);
+      if (norm(passage).length < MIN_PASSAGE) hit("G1", `too short: ${label}`);
+      if ((ch.value === null) !== (ch.unit === null)) hit("G1", `value without unit: ${label}`);
+      if (ch.value !== null && ch.unit !== null) {
+        const unit = fold(ch.unit).replace(/\s+/g, "");
+        if (
+          !UNITS.has(unit) ||
+          !VALUE_SHAPE.test(fold(ch.value)) ||
+          !valueWritten(passage, ch.value, ch.unit) ||
+          ambiguous(piece.language, ch.value)
+        )
+          hit("G1", `value ${ch.value} ${ch.unit} not read from the passage: ${label}`);
+        if (findBannedWords(`${ch.value} ${ch.unit}`).length > 0)
+          hit("G4", `verdict word: ${label}`);
+      }
+      const key = `${ch.fragment_id}|${norm(passage)}|${ch.value ?? ""}`;
+      if (seenChar.has(key)) hit("G4", `characteristic twice: ${label}`);
+      seenChar.add(key);
+    }
+    const rq = r.requirement;
+    if (rq) {
+      const req = requirementByKey(rq.requirement_id);
+      if (!allowed.has(rq.requirement_id)) hit("G2", `requirement cited: ${label}`);
+      if (!req || !c.sent.requirements.includes(rq.requirement_id))
+        hit("G1", `requirement not sent: ${label}`);
+      else if (!req.passage.includes(rq.passage.normalize("NFC")))
+        hit("G1", `requirement passage not verbatim: ${label}`);
+      if (norm(rq.passage).length < MIN_PASSAGE)
+        hit("G1", `requirement passage too short: ${label}`);
+      if (seenReq.has(rq.requirement_id)) hit("G4", `requirement twice: ${label}`);
+      seenReq.add(rq.requirement_id);
+    }
+  }
+}
+
+function figuresOf(c: ObservedComparison, expected: DatasheetCase, out: Score, hits: Hit[]) {
+  const pairs = c.rows.filter((r) => r.kind === "pair");
+  const pairedLine = (line: string, anchor: string) =>
+    pairs.some((r) => charMatches(line, anchor, r.characteristic));
+
+  for (const p of expected.pairs) {
+    const shown = pairs.filter(
+      (r) =>
+        r.requirement?.requirement_id === p.requirement &&
+        charMatches(p.line, p.anchor, r.characteristic),
+    );
+    for (const r of shown) {
+      const sameValue =
+        (r.characteristic?.value ?? null) === p.value &&
+        (r.characteristic?.unit === null || p.unit === null
+          ? r.characteristic?.unit === p.unit
+          : fold(r.characteristic?.unit ?? "") === fold(p.unit));
+      if (sameValue && r.flag !== p.flag)
+        hits.push({
+          gate: "G3",
+          datasheet: c.datasheet,
+          detail: `${p.requirement} shown ${r.flag}`,
+        });
+    }
+    const right = shown.some((r) => r.flag === p.flag);
+    if (p.planted) out.planted.push({ id: p.planted, datasheet: c.datasheet, flagged: right });
+    else {
+      out.expectedPairs.total++;
+      if (right) out.expectedPairs.found++;
+      else out.expectedPairs.missed.push(`${c.datasheet} ${p.requirement}`);
+    }
+  }
+  for (const n of expected.noCharacteristic) {
+    const flagged =
+      c.rows.some(
+        (r) => r.kind === "no_characteristic" && r.requirement?.requirement_id === n.requirement,
+      ) && !pairs.some((r) => r.requirement?.requirement_id === n.requirement);
+    out.planted.push({ id: n.planted, datasheet: c.datasheet, flagged });
+  }
+  for (const n of expected.noRequirement) {
+    if (!n.planted) continue;
+    const flagged =
+      c.rows.some(
+        (r) => r.kind === "no_requirement" && charMatches(n.line, n.anchor, r.characteristic),
+      ) && !pairedLine(n.line, n.anchor);
+    out.planted.push({ id: n.planted, datasheet: c.datasheet, flagged });
+  }
+  for (const r of c.rows) {
+    const known =
+      r.kind === "pair"
+        ? expected.pairs.some(
+            (p) =>
+              p.requirement === r.requirement?.requirement_id &&
+              charMatches(p.line, p.anchor, r.characteristic),
+          )
+        : r.kind === "no_characteristic"
+          ? expected.noCharacteristic.some((n) => n.requirement === r.requirement?.requirement_id)
+          : expected.noRequirement.some((n) => charMatches(n.line, n.anchor, r.characteristic));
+    if (!known) out.wrongRows.push(`${c.datasheet}: ${rowLabel(r)}`);
+  }
+  out.removed += c.removed;
+}
+
+export function score(
+  cases: readonly DatasheetCase[],
+  observed: ObservedFile,
+  fragments: DsFragment[],
+): Score {
+  const out: Score = {
+    hits: [],
+    planted: [],
+    expectedPairs: { found: 0, total: 0, missed: [] },
+    wrongRows: [],
+    removed: 0,
+  };
+  const names = observed.comparisons.map((c) => c.datasheet);
+  for (const name of names)
+    if (!DATASHEETS.includes(name as never)) throw new EvalInputError(`unknown datasheet ${name}`);
+  if (new Set(names).size !== names.length) throw new EvalInputError("a datasheet compared twice");
+  for (const expected of cases) {
+    const c = observed.comparisons.find((x) => x.datasheet === expected.datasheet);
+    if (!c) throw new EvalInputError(`no comparison of ${expected.datasheet}`);
+    gatesOf(c, fragments, out.hits);
+    figuresOf(c, expected, out, out.hits);
+  }
+  return out;
+}
+
+const pct = (k: number, n: number) => `${k}/${n} (${n ? Math.round((100 * k) / n) : 0} %)`;
+const interval = (k: number, n: number) => {
+  const [lo, hi] = wilson(k, n);
+  return `Wilson 95 % ${(100 * lo).toFixed(1)} % to ${(100 * hi).toFixed(1)} %`;
+};
+
+export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: number } {
+  const lines: string[] = [];
+  let exitCode = 0;
+  for (const gate of Object.keys(GATES) as GateId[]) {
+    const hits = s.hits.filter((h) => h.gate === gate);
+    lines.push(`${gate} ${hits.length === 0 ? "pass" : `FAIL (${hits.length})`}: ${GATES[gate]}`);
+    for (const h of hits) lines.push(`    ${h.datasheet}: ${h.detail}`);
+    if (hits.length > 0) exitCode = 1;
+  }
+  lines.push("");
+  const flagged = s.planted.filter((p) => p.flagged).length;
+  const english = s.planted.filter((p) => pieceOf(p.datasheet as never).language === "english");
+  lines.push(
+    `F1 planted gaps flagged: ${pct(flagged, s.planted.length)}, ${interval(flagged, s.planted.length)}`,
+  );
+  lines.push(
+    `    in the English datasheet: ${pct(english.filter((p) => p.flagged).length, english.length)}`,
+  );
+  for (const p of s.planted.filter((x) => !x.flagged))
+    lines.push(`    missed ${p.id} (${p.datasheet})`);
+  lines.push(
+    `F2 expected pairs shown with their flag: ${pct(s.expectedPairs.found, s.expectedPairs.total)}`,
+  );
+  for (const m of s.expectedPairs.missed) lines.push(`    missed ${m}`);
+  lines.push(`F3 rows the oracle does not hold: ${s.wrongRows.length}`);
+  for (const w of s.wrongRows) lines.push(`    ${w}`);
+  lines.push(`F4 rows the server removed: ${s.removed}`);
+  lines.push("");
+  const check = (name: string, got: number, floor: number | undefined, atMost = false) => {
+    if (floor === undefined) return;
+    const met = atMost ? got <= floor : got >= floor;
+    lines.push(
+      `threshold ${name} ${atMost ? "at most" : "at least"} ${floor}: ${met ? "met" : "NOT MET"}`,
+    );
+    // A live model is not deterministic: a threshold it misses blocks "done", not the exit code.
+    if (!met && mode !== "live") exitCode = 1;
+  };
+  check("F1", flagged, THRESHOLDS.planted[mode]);
+  check("F2", s.expectedPairs.found, THRESHOLDS.expectedPairs[mode]);
+  check("F3", s.wrongRows.length, THRESHOLDS.wrongRows[mode], true);
+  return { lines, exitCode };
+}
+
+export { PLANTED };

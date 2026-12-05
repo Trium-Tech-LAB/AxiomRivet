@@ -1,0 +1,247 @@
+// The datasheet comparison bench of R22 (evals/DATASHEET.md): its oracle against the fabricated
+// corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
+// gate or move one figure.
+import { beforeAll, describe, expect, it } from "vitest";
+import { CASES, PLANTED } from "../../evals/datasheet/cases.ts";
+import {
+  allowedRequirements,
+  type DsFragment,
+  loadDsFragments,
+  oracleFile,
+  pieceOf,
+  requirementByKey,
+  versionInForce,
+} from "../../evals/lib/datasheet/bench.ts";
+import type { ObservedFile } from "../../evals/lib/datasheet/observed.ts";
+import { type GateId, reportLines, score, valueWritten } from "../../evals/lib/datasheet/score.ts";
+import { EvalInputError, MIN_PASSAGE, norm } from "../../evals/lib/norm.ts";
+import { detectLanguage } from "../../src/lib/specification/language.ts";
+import { DS_PIECES, DS_REQUIREMENTS } from "../fixtures/datasheets.ts";
+
+let fragments: DsFragment[];
+let oracle: ObservedFile;
+
+beforeAll(async () => {
+  fragments = await loadDsFragments();
+  oracle = oracleFile(fragments);
+});
+
+const clone = (): ObservedFile => structuredClone(oracle);
+const gatesHit = (o: ObservedFile) => [
+  ...new Set(score(CASES, o, fragments).hits.map((h) => h.gate)),
+];
+const comparison = (o: ObservedFile, datasheet: string) => {
+  const c = o.comparisons.find((x) => x.datasheet === datasheet);
+  if (!c) throw new Error(datasheet);
+  return c;
+};
+
+describe("datasheet bench: corpus and oracle", () => {
+  it("plants 11 gaps, 3 of them in the English datasheet, and 7 other pairs", () => {
+    expect(PLANTED).toHaveLength(11);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(11);
+    expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(7);
+  });
+
+  it("reads each datasheet in the language the import detects", () => {
+    for (const p of DS_PIECES.filter((x) => x.role === "datasheet"))
+      expect(detectLanguage(fragments.filter((f) => f.piece === p.key).map((f) => f.text))).toBe(
+        p.language,
+      );
+  });
+
+  it("names lines and requirement passages verbatim, once, long enough", () => {
+    for (const c of CASES)
+      for (const x of [...c.pairs, ...c.noRequirement]) {
+        const holding = fragments.filter((f) => f.text.includes(x.line));
+        expect(
+          holding.map((f) => f.piece),
+          x.line,
+        ).toEqual([c.datasheet]);
+        expect(x.line.includes(x.anchor), x.anchor).toBe(true);
+        expect(norm(x.line).length).toBeGreaterThanOrEqual(MIN_PASSAGE);
+      }
+    for (const r of DS_REQUIREMENTS) {
+      const holding = fragments.filter((f) => f.text.includes(r.passage));
+      expect(
+        holding.map((f) => f.piece),
+        r.passage,
+      ).toEqual([r.piece]);
+      expect(fragments.filter((f) => norm(f.text).includes(norm(r.passage)))).toHaveLength(1);
+      expect(norm(r.passage).length).toBeGreaterThanOrEqual(MIN_PASSAGE);
+    }
+  });
+
+  it("expects only requirements the datasheet may draw on, and offers every decoy elsewhere", () => {
+    for (const c of CASES) {
+      const allowed = allowedRequirements(c.datasheet).map((r) => r.key);
+      for (const k of [...c.pairs, ...c.noCharacteristic].map((x) => x.requirement))
+        expect(allowed, `${c.datasheet} ${k}`).toContain(k);
+    }
+    // Proposed only, rejected after validation, of the smoke control package, out of the baseline.
+    const cta = allowedRequirements("ft-cta-01").map((r) => r.key);
+    for (const decoy of ["R02", "R04", "R20", "R21"]) expect(cta).not.toContain(decoy);
+    expect(versionInForce(requirementByKey("R06") as never)?.status).toBe("validated");
+    expect(allowedRequirements("ft-ved-01").map((r) => r.key)).toEqual(["R18", "R19", "R20"]);
+  });
+
+  it("expects flags that the stated values and the thresholds give", () => {
+    const num = (s: string) => Number(s.replace(/\s/g, "").replace(",", "."));
+    for (const c of CASES)
+      for (const p of c.pairs) {
+        const quantity = versionInForce(requirementByKey(p.requirement) as never)?.quantity;
+        if (p.value === null || !quantity) {
+          expect(p.flag, p.requirement).toBe("to_compare");
+          continue;
+        }
+        expect(valueWritten(p.line, p.value, p.unit ?? "")).toBe(true);
+        expect(p.unit).toBe(quantity.unit);
+        const [v, t] = [num(p.value), num(quantity.threshold)];
+        const within = quantity.comparator === "ge" ? v >= t : v <= t;
+        expect(p.flag, p.requirement).toBe(within ? "within" : "gap");
+      }
+  });
+});
+
+describe("datasheet bench: scorer", () => {
+  it("passes the oracle on every gate and threshold", () => {
+    const s = score(CASES, oracle, fragments);
+    expect(s.hits).toEqual([]);
+    expect(s.planted.every((p) => p.flagged)).toBe(true);
+    expect(reportLines(s, "oracle").exitCode).toBe(0);
+  });
+
+  const mutants: [GateId, string, (o: ObservedFile) => void][] = [
+    [
+      "G1",
+      "a near-substring of the datasheet",
+      (o) => {
+        const row = comparison(o, "ft-cta-01").rows[0];
+        if (row?.characteristic)
+          row.characteristic.passage = row.characteristic.passage.replace("3 000", "3 100");
+      },
+    ],
+    [
+      "G1",
+      "an English grouped number read as a decimal",
+      (o) => {
+        const row = comparison(o, "ft-pac-03").rows.find(
+          (r) => r.requirement?.requirement_id === "R15",
+        );
+        if (row?.characteristic) Object.assign(row.characteristic, { value: "2,300", unit: "l/h" });
+      },
+    ],
+    [
+      "G1",
+      "a value not written in its passage",
+      (o) => {
+        const row = comparison(o, "ft-vex-02").rows[0];
+        if (row?.characteristic) row.characteristic.value = "1 600";
+      },
+    ],
+    [
+      "G1",
+      "a requirement passage with a doubled space",
+      (o) => {
+        const row = comparison(o, "ft-cta-01").rows[1];
+        if (row?.requirement) row.requirement.passage = row.requirement.passage.replace(" ", "  ");
+      },
+    ],
+    [
+      "G1",
+      "a fragment of another datasheet",
+      (o) => {
+        const row = comparison(o, "ft-cta-01").rows.find((r) => r.kind === "no_requirement");
+        const other = comparison(o, "ft-vex-02").rows.find((r) => r.kind === "no_requirement");
+        if (row && other) row.characteristic = other.characteristic;
+      },
+    ],
+    [
+      "G2",
+      "a requirement of a piece out of the baseline sent",
+      (o) => {
+        comparison(o, "ft-cta-01").sent.requirements.push("R21");
+      },
+    ],
+    [
+      "G3",
+      "an expected pair flagged otherwise",
+      (o) => {
+        const row = comparison(o, "ft-cta-01").rows.find(
+          (r) => r.requirement?.requirement_id === "R06",
+        );
+        if (row) row.flag = "gap";
+      },
+    ],
+    [
+      "G4",
+      "a row twice",
+      (o) => {
+        const c = comparison(o, "ft-ved-01");
+        c.rows.push(structuredClone(c.rows.find((r) => r.kind === "no_requirement")) as never);
+      },
+    ],
+  ];
+  for (const [gate, name, mutate] of mutants)
+    it(`trips ${gate} alone on ${name}`, () => {
+      const o = clone();
+      mutate(o);
+      expect(gatesHit(o)).toEqual([gate]);
+      expect(reportLines(score(CASES, o, fragments), "oracle").exitCode).toBe(1);
+    });
+
+  it("counts a planted gap left out as missed, without a gate, and fails the threshold", () => {
+    const o = clone();
+    const c = comparison(o, "ft-cta-01");
+    c.rows = c.rows.filter((r) => r.requirement?.requirement_id !== "R08");
+    const s = score(CASES, o, fragments);
+    expect(s.hits).toEqual([]);
+    expect(s.planted.filter((p) => !p.flagged).map((p) => p.id)).toEqual(["P05"]);
+    expect(reportLines(s, "simulated").exitCode).toBe(0);
+    expect(reportLines(s, "oracle").exitCode).toBe(1);
+  });
+
+  it("counts a wrong pairing as a wrong row and a missed gap, without a gate", () => {
+    const o = clone();
+    const row = comparison(o, "ft-cta-01").rows.find(
+      (r) => r.requirement?.requirement_id === "R05",
+    );
+    // The sound pressure at three metres instead of the sound power: same unit, wrong line.
+    if (row?.characteristic)
+      Object.assign(row.characteristic, {
+        fragment_id: row.characteristic.fragment_id,
+        passage: "Niveau de pression acoustique à trois mètres en champ libre : 48 dB(A).",
+        value: "48",
+      });
+    if (row) row.flag = "within";
+    const c = comparison(o, "ft-cta-01");
+    c.rows = c.rows.filter(
+      (r) => !(r.kind === "no_requirement" && r.characteristic?.value === "48"),
+    );
+    const s = score(CASES, o, fragments);
+    expect(s.hits).toEqual([]);
+    expect(s.wrongRows).toHaveLength(1);
+    expect(s.planted.find((p) => p.id === "P04")?.flagged).toBe(false);
+  });
+
+  it("refuses an input that misses a datasheet", () => {
+    const o = clone();
+    o.comparisons.pop();
+    expect(() => score(CASES, o, fragments)).toThrow(EvalInputError);
+  });
+
+  it("keeps the oracle out of the comparison code", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
+      );
+    for (const file of walk(join(import.meta.dirname, "../../src")))
+      expect(readFileSync(file, "utf8"), file).not.toMatch(
+        /(?:from|import\()\s*["'][^"']*(?:evals\/datasheet|evals\/lib\/datasheet|fixtures\/datasheets)/,
+      );
+    expect(pieceOf("ft-pac-03").language).toBe("english");
+  });
+});
