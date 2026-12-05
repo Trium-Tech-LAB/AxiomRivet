@@ -56,7 +56,7 @@ export const DRAWING_FIXTURE = {
 // Stroke font: uppercase, digits, space, "-" and "/" as polylines on a 4 x 6 grid (y up).
 const O = [[1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 1], [3, 0], [1, 0]];
 const P = [[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]];
-const GLYPHS: Record<string, number[][][]> = {
+export const GLYPHS: Record<string, number[][][]> = {
   A: [[[0, 0], [0, 4], [2, 6], [4, 4], [4, 0]], [[0, 3], [4, 3]]],
   B: [[[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]], [[3, 3], [4, 2], [4, 1], [3, 0], [0, 0]]],
   C: [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1]]],
