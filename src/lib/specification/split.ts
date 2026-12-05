@@ -270,6 +270,50 @@ function splitByStyles(paragraphs: DocxParagraph[]): FragmentDraft[] {
   return builder.done();
 }
 
+/** A Markdown heading: its level and its title, a clause number such as 4.2 or A.1 first if any. */
+const MD_HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
+const MD_CLAUSE = /^((?:[A-Z]|\d{1,4})(?:\.\d{1,4}){0,7})\.?\s+\S/;
+
+/**
+ * A Markdown text (R17 reference texts): one fragment per heading, its clause number as the
+ * article; numbered lines when it has no heading, else capped blocks. Rejects bytes that are not
+ * UTF-8 text.
+ */
+export function splitMarkdown(bytes: Uint8Array): FragmentDraft[] {
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new ImportError("unsupportedFormat");
+  }
+  if (text.includes("\u0000")) throw new ImportError("unsupportedFormat");
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => cleanText(line).trim())
+    .filter(Boolean);
+  let fragments: FragmentDraft[];
+  if (lines.some((line) => MD_HEADING.test(line))) {
+    const builder = new FragmentBuilder();
+    for (const line of lines) {
+      const heading = MD_HEADING.exec(line);
+      if (!heading?.[1] || !heading[2]) builder.append(line, null);
+      else
+        builder.heading(
+          heading[1].length,
+          heading[2],
+          MD_CLAUSE.exec(heading[2])?.[1] ?? null,
+          null,
+        );
+    }
+    fragments = builder.done();
+  } else {
+    const plain = lines.map((line) => ({ text: line, page: null }));
+    fragments = splitNumbered(plain) ?? splitBlocks(plain);
+  }
+  if (fragments.length === 0) throw new ImportError("emptyDocument");
+  return fragments;
+}
+
 /** Sections from numbered headings; null when the text has none. */
 function splitNumbered(lines: Line[]): FragmentDraft[] | null {
   const builder = new FragmentBuilder();

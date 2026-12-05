@@ -80,6 +80,8 @@ export async function indexDocument(
       .from("fragment")
       .select("id, project_id, text")
       .eq("document_id", documentId)
+      // R17: no regulation or standard (phase reference) enters the index, whatever the settings.
+      .in("phase", CONTRACT_PHASES)
       .order("ordinal")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);

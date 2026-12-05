@@ -1,9 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findBannedWords } from "@/i18n/banned-words";
 import { locatePassage } from "../assessment/verify";
-import { CONTRACT_PHASES } from "../contract/kinds";
+import { REQUIREMENT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { LlmError, type RequirementAnswer, type RequirementModel, type TokenUsage } from "../llm";
+import { mayReachModel } from "../reference/passages";
+import { readReferenceSettings } from "../reference/settings.server";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
 import { foldUnit, THRESHOLD_PATTERN, UNIT_KINDS } from "./values";
 
@@ -85,12 +87,13 @@ export async function proposeRequirements(
   if (roles.error) throw new Error(roles.error.message);
   if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
     throw new Error("only a change manager, an approver or a compliance officer proposes");
-  const [fragments, scanned, existing] = await Promise.all([
+  const [settings, fragments, scanned, existing] = await Promise.all([
+    readReferenceSettings(supabase),
     supabase
       .from("fragment")
       .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
       .eq("project_id", projectId)
-      .in("phase", CONTRACT_PHASES)
+      .in("phase", REQUIREMENT_PHASES)
       .order("document_id")
       .order("ordinal"),
     supabase
@@ -105,7 +108,10 @@ export async function proposeRequirements(
     ...(scanned.data ?? []).map((s) => s.fragment_id),
     ...(existing.data ?? []).map((s) => s.fragment_id),
   ]);
-  const todo = (fragments.data ?? []).filter((f) => !done.has(f.id));
+  // Regulations like contract pieces; a standard only while the model switch is on (R17).
+  const todo = (fragments.data ?? []).filter(
+    (f) => !done.has(f.id) && mayReachModel(f.document.piece_kind, settings),
+  );
   const batch: Fragment[] = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
   const run: ProposalRun = {
     proposed: 0,
@@ -120,12 +126,15 @@ export async function proposeRequirements(
     try {
       run.calls++;
       answer = await model.proposeRequirement(
-        buildRequirementPrompt({
-          text: fragment.text,
-          article: fragment.article,
-          sectionPath: fragment.section_path,
-          pieceKind: fragment.document.piece_kind,
-        }),
+        buildRequirementPrompt(
+          {
+            text: fragment.text,
+            article: fragment.article,
+            sectionPath: fragment.section_path,
+            pieceKind: fragment.document.piece_kind,
+          },
+          settings,
+        ),
         {
           id: fragment.id,
           text: fragment.text,
