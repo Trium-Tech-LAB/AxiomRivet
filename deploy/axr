@@ -259,8 +259,16 @@ cmd_audit_verify() {
 # stack.env to this container's environment by name, never on a command line; app.env never holds
 # it, and the container is removed when the command ends.
 cmd_digest() {
+	if [ "${AXR_DIGEST:-on}" = off ]; then
+		echo "digest: off (AXR_DIGEST=off in axiomrivet.conf)"
+		return 0
+	fi
 	local secret
 	secret=$(sed -n 's/^JWT_SECRET=//p' "$ETC/stack.env")
+	[ -n "$secret" ] || {
+		echo "axr: no JWT_SECRET in $ETC/stack.env" >&2
+		exit 1
+	}
 	AXR_DIGEST_JWT_SECRET="$secret" compose run --rm --no-deps -T -e AXR_DIGEST_JWT_SECRET app \
 		pnpm -s digest "$@"
 }

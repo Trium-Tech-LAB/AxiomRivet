@@ -215,8 +215,13 @@ if [ "$mode" = server ]; then
 		done
 		systemctl daemon-reload
 		systemctl enable --quiet --now axiomrivet-backup.timer
-		# The digest sends nothing while e-mail is off (AXR_SMTP_URL unset): enabled either way.
-		systemctl enable --quiet --now axiomrivet-digest.timer
+		# The digest sends nothing while e-mail is off (AXR_SMTP_URL unset). AXR_DIGEST=off in
+		# axiomrivet.conf turns it off for everyone, and an upgrade leaves it off.
+		if [ "$(sed -n 's/^AXR_DIGEST=//p' "$ETC/axiomrivet.conf" | tail -n 1)" = off ]; then
+			systemctl disable --quiet --now axiomrivet-digest.timer 2>/dev/null || true
+		else
+			systemctl enable --quiet --now axiomrivet-digest.timer
+		fi
 	fi
 	# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker
 	# (compose.yml, the Caddyfiles, deploy/db, deploy/security) and to the database superuser (the

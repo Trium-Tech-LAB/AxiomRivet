@@ -4,6 +4,7 @@ import { translate } from "@/i18n";
 import { findBannedWords } from "@/i18n/banned-words";
 import { type DigestProject, digestProject } from "@/lib/digest/build";
 import { digestFor, personClient, runDigest } from "@/lib/digest/run.server";
+import { DIGEST_READS } from "@/lib/digest/token.server";
 import { send } from "@/lib/mail.server";
 import { parisToday } from "@/lib/register/rank";
 import { FIGURES } from "@/lib/steering/build";
@@ -188,6 +189,15 @@ describe("R42 daily digest", () => {
       `select count(*) from public.digest_sent where day = '${other}' and user_id in ('${p.owner.userId}', '${p.limited.userId}')`,
     );
     expect(claimed).toBe("0");
+  });
+
+  it("calls only read functions that cannot write", () => {
+    // A function of the list redefined as volatile would turn an allowed call into a write path.
+    const kinds = ownerSql(
+      `select string_agg(distinct proname || ':' || provolatile::text, ',') from pg_proc where pronamespace = 'public'::regnamespace and proname in (${[...DIGEST_READS].map((n) => `'${n}'`).join(", ")})`,
+    ).split(",");
+    expect(new Set(kinds.map((k) => k.split(":")[0]))).toEqual(DIGEST_READS);
+    expect(kinds.filter((k) => !k.endsWith(":s"))).toEqual([]);
   });
 
   it("is not readable by any account, and the service role cannot rewrite a sent day", async () => {

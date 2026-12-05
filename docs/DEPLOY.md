@@ -361,16 +361,18 @@ verified second factor, and who has not turned it off on their own *Daily e-mail
 one e-mail if a project they take part in needs attention that day: an alert of the steering view
 (R41), or a remark due soon. A day with nothing to report sends nothing, and a second run the same
 day sends nothing more (each person's day is recorded in `digest_sent` before the send; a failed
-send is not retried that day).
+send is not retried that day). The command first checks that the SMTP server answers: if it does
+not, nothing is claimed or sent and the command fails, so the next run sends that day's digest.
 
-- **What it holds.** Plain text in the language the person last used on their screens: the date,
+- **What it holds.** Plain text in the language the person last chose on their screens (English
+  for a person who has not opened the tool since this version was installed): the date,
   then for each project "Project n of m" with a link to its steering view, the number of each
   alert and each non-zero count, each with a link to the list it counts. No project name, no code,
   no document, remark, passage, party or person. A person who opens a link signs in as usual;
   the e-mail holds no token and no link that changes anything.
 - **How it reads.** Each person's numbers are read as that person, through the same row-level
-  security as their own session, never with the service key: the command signs a token of five
-  minutes for that person with the database's signing secret (`JWT_SECRET` of
+  security as their own session, never with the service key: the command signs, for each request,
+  a token of one minute for that person with the database's signing secret (`JWT_SECRET` of
   `/etc/axiomrivet/stack.env`) and its client can only read (GET, and calls to a fixed list of
   read functions); anything else is refused before it leaves. A design office's account reads no
   steering view, so it receives no digest. The secret is passed by name to a one-shot container
@@ -380,11 +382,18 @@ send is not retried that day).
   not eligible, already sent, failures by error code): never an address, an account id or a
   project. `journalctl -u axiomrivet-digest` shows it.
 - **Check without sending.** `sudo axr digest --dry-run` reads as each person and counts under
-  `sent` what a real run would send, sends nothing and records no day.
-- **Turn it off for everyone.** `sudo systemctl disable --now axiomrivet-digest.timer`. With
-  e-mail off (no `AXR_SMTP_URL`), the command prints `digest: off` and sends nothing.
+  `sent` what a real run would send now (a person already sent today counts under `already
+  sent`), sends nothing and records no day. Run it once after installing or upgrading: it shows
+  that the database accepts the command's tokens (no failure counted).
+- **Turn it off for everyone.** Set `AXR_DIGEST=off` in `/etc/axiomrivet/axiomrivet.conf`: the
+  command then prints `digest: off`, and `install.sh` (an upgrade included) disables the timer
+  instead of enabling it. With e-mail off (no `AXR_SMTP_URL`), the command also prints
+  `digest: off` and sends nothing.
 - Known limits: the counts are those of the morning's run, not of the moment the e-mail is read;
-  a person who belongs to many projects gets one long e-mail rather than one per project.
+  a person who belongs to many projects gets one long e-mail rather than one per project; a send
+  that fails after the SMTP check is not retried that day; an overdue remark is counted from its
+  due date, which may come from the calibrated reply time (R40, not validated), as on the
+  steering screen.
 
 ### Second factor
 

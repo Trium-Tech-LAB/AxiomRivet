@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { locales } from "@/i18n";
 import { findBannedWords } from "@/i18n/banned-words";
 import { type DigestProject, needsAttention, renderDigest } from "@/lib/digest/build";
 import { DIGEST_TOKEN_SECONDS, mintDigestToken, readOnlyFetch } from "@/lib/digest/token.server";
@@ -60,6 +61,13 @@ describe("digest client guard", () => {
       ["/auth/v1/user", "PUT"],
     ] as const)
       expect(() => guarded(`${api}${path}`, { method })).toThrow(/digest: refused/);
+    // A Request carries its own method (review M1).
+    expect(() =>
+      guarded(new Request(`${api}/rest/v1/person_preference`, { method: "POST" })),
+    ).toThrow(/digest: refused POST/);
+    expect(() =>
+      guarded(new Request(`${api}/rest/v1/person_preference`, { method: "DELETE" }), {}),
+    ).toThrow(/digest: refused DELETE/);
     expect(seen).toHaveLength(count);
   });
 });
@@ -101,6 +109,24 @@ describe("digest text", () => {
       expect(text).toContain("https://a.example.test/settings/notifications");
       expect(text).not.toContain("figure=checks");
       expect(findBannedWords(`${subject}\n${text}`)).toEqual([]);
+    }
+  });
+
+  it("every alert and figure, in every locale: no verdict word, no placeholder left", () => {
+    const every = project({
+      alerts: Object.fromEntries(ALERTS.map((k) => [k, 2])) as DigestProject["alerts"],
+      figures: Object.fromEntries(FIGURES.map((f) => [f, 3])) as DigestProject["figures"],
+    });
+    for (const locale of locales) {
+      const { subject, text } = renderDigest(
+        locale,
+        [every, every],
+        "2026-12-05",
+        "https://a.test",
+      );
+      expect(findBannedWords(`${subject}\n${text}`)).toEqual([]);
+      expect(`${subject}\n${text}`).not.toMatch(/\{[a-z]+\}/);
+      for (const f of FIGURES) expect(text).toContain(`?figure=${f}&wp=all`);
     }
   });
 });

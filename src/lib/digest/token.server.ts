@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 
-/** How long a digest token lives: the reads of one person take seconds. */
-export const DIGEST_TOKEN_SECONDS = 300;
+/** How long a digest token lives: one is minted for each request (review S2). */
+export const DIGEST_TOKEN_SECONDS = 60;
 
 const base64url = (value: string | Buffer) => Buffer.from(value).toString("base64url");
 
@@ -53,7 +53,10 @@ export const DIGEST_READS = new Set([
  */
 export function readOnlyFetch(base: typeof fetch = fetch): typeof fetch {
   return (input, init) => {
-    const method = (init?.method ?? "GET").toUpperCase();
+    // A Request carries its own method; an init's method wins over it, as in fetch (review M1).
+    const method = (
+      init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")
+    ).toUpperCase();
     const url = new URL(
       typeof input === "string" ? input : input instanceof URL ? input : input.url,
     );

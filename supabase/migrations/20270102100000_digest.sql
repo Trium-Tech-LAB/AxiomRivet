@@ -6,7 +6,7 @@
 
 alter table public.person_preference
   add column digest boolean not null default true,
-  add column locale text check (locale ~ '^[a-z]{2}$');
+  add column locale text check (locale ~ '^[a-z]{2}(-[A-Z]{2})?$');
 grant update (digest, locale) on public.person_preference to authenticated;
 
 create table public.digest_sent (

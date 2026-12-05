@@ -35,16 +35,29 @@ export type DigestRun = {
 };
 
 /** A client that reads as one person, through that person's policies, and cannot write. */
-export function personClient(secret: string, userId: string, now = Date.now()): Client {
-  const token = mintDigestToken(secret, userId, now);
+export function personClient(secret: string, userId: string, now = Date.now): Client {
+  // A token per request, so a person with many projects never outlives one (review S2).
   return createClient<Database>(supabaseUrl, supabasePublishableKey, {
-    accessToken: async () => token,
+    accessToken: async () => mintDigestToken(secret, userId, now()),
     global: { fetch: readOnlyFetch() },
   });
 }
 
 /** The numbers of each project the person follows that needs attention, in project order. */
 export async function digestFor(client: Client, day: string): Promise<DigestProject[]> {
+  try {
+    return await readDigest(client, day);
+  } catch (failure) {
+    // A read refused (token, guard or policy) is reported as `read`, with the database's code
+    // when it gave one: codes carry no content (review S4).
+    const code = (failure as { code?: unknown } | null)?.code;
+    throw Object.assign(new Error("read"), {
+      code: typeof code === "string" && code !== "" ? `read_${code}` : "read",
+    });
+  }
+}
+
+async function readDigest(client: Client, day: string): Promise<DigestProject[]> {
   const rows = await all<{ id: string }>((from, to) =>
     client.from("project").select("id").order("created_at").order("id").range(from, to),
   );
@@ -73,7 +86,11 @@ async function allUsers(service: Client): Promise<User[]> {
  * second factor: the token read is at that level, so an account without one would read more
  * than its own session could (review of R31, S4, the same rule as the password reset).
  */
-async function eligible(service: Client, user: User, now: number): Promise<boolean> {
+async function eligible(service: Client, listed: User, now: number): Promise<boolean> {
+  // Read again: an account disabled since the run listed it is not read for (review nit).
+  const fresh = await service.auth.admin.getUserById(listed.id);
+  if (fresh.error || !fresh.data.user) return false;
+  const user = fresh.data.user;
   if (!user.email || !user.email_confirmed_at) return false;
   const banned = (user as User & { banned_until?: string | null }).banned_until;
   if (banned && Date.parse(banned) > now) return false;
@@ -125,12 +142,24 @@ export async function runDigest(run: DigestRun): Promise<DigestReport> {
         report.notEligible += 1;
         continue;
       }
-      const projects = await digestFor(personClient(run.secret, user.id, now()), run.day);
+      const projects = await digestFor(personClient(run.secret, user.id, now), run.day);
       if (projects.length === 0) {
         report.nothing += 1;
         continue;
       }
       if (run.dryRun) {
+        // Counts what a real run would send now: a day already claimed counts as sent.
+        const { data: sent, error: seen } = await run.service
+          .from("digest_sent")
+          .select("day")
+          .eq("user_id", user.id)
+          .eq("day", run.day)
+          .maybeSingle();
+        if (seen) throw Object.assign(new Error("claim"), { code: seen.code });
+        if (sent) {
+          report.alreadySent += 1;
+          continue;
+        }
         const { subject, text } = renderDigest("en", projects, run.day, run.publicUrl);
         await run.send(user.email as string, subject, text);
         report.sent += 1;

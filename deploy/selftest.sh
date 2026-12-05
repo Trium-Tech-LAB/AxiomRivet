@@ -98,23 +98,26 @@ check "Qdrant without the API key refused ($code)" \
 check "Qdrant with the API key answers" \
 	test "$(in_app -e QDRANT_API_KEY app sh -c 'curl -s -o /dev/null -w "%{http_code}" --max-time 10 -H "api-key: $QDRANT_API_KEY" http://127.0.0.1:6333/collections')" = 200
 
-# 6. No key or secret in what the browser downloads (the build inside the image).
-leaked=$(SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" JWT_SECRET="$JWT_SECRET" ANON_KEY="$ANON_KEY" \
-	in_app -e SERVICE_ROLE_KEY -e JWT_SECRET -e ANON_KEY -e QDRANT_API_KEY app sh -c \
-	'grep -rlF -e "$SERVICE_ROLE_KEY" -e "$JWT_SECRET" -e "$ANON_KEY" -e "$QDRANT_API_KEY" /app/dist/client' || true)
-check "no key or secret in the client bundle" test -z "$leaked"
+# 6. No key or secret in what the browser downloads (the build inside the image). The grep runs
+# in a one-shot container of the image, the secrets on its standard input: never on a command
+# line, never in the running application.
+secrets() { printf '%s\n' "$SERVICE_ROLE_KEY" "$JWT_SECRET" "$ANON_KEY" "$QDRANT_API_KEY"; }
+secrets | axr compose run --rm --no-deps -T --entrypoint grep app -rlFf /dev/stdin /app/dist/client >/dev/null
+check "no key or secret in the client bundle" test "$?" = 1
 
 # 6a. The signing secret of the database's tokens reaches only the one-shot digest command (R42):
-# never app.env, never the running application's environment.
-check "the database's signing secret is not in app.env" \
-	bash -c '! grep -qF -- "$1" "$2"' _ "$JWT_SECRET" "$ETC/app.env"
-# The secret goes in on standard input, held in an unexported variable: no process's environment.
+# never app.env, never the running application's environment. Compared on the host, the secret
+# given to grep as a pattern file (printf is a builtin: no command line holds it).
+app_id=$(axr compose ps -q app)
+no_secret_in() { ! grep -qFf <(printf '%s\n' "$JWT_SECRET") "$@"; }
+app_environment() { docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app_id"; }
+check "the database's signing secret is not in app.env" no_secret_in "$ETC/app.env"
+env_now=$(app_environment) && test -n "$env_now"
+check "the running application's environment is readable" test "$?" = 0
 check "the database's signing secret is not in the running application's environment" \
-	test -z "$(printf '%s\n' "$JWT_SECRET" | in_app app sh -c \
-		'read -r s; for f in /proc/[0-9]*/environ; do tr "\000" "\n" <"$f" 2>/dev/null | grep -qF -- "$s" && echo "$f"; done' || true)"
+	no_secret_in <<<"$env_now"
 
 # 6b. The application container: never root, no capability, never privileged, read-only.
-app_id=$(axr compose ps -q app)
 check "application runs as uid $(in_app app id -u), not root" test "$(in_app app id -u)" != 0
 check "application container has no capability, is not privileged and its root is read-only" \
 	test "$(docker inspect -f '{{.HostConfig.Privileged}} {{.HostConfig.CapDrop}} {{.HostConfig.CapAdd}} {{.HostConfig.ReadonlyRootfs}}' "$app_id")" = "false [ALL] [] true"

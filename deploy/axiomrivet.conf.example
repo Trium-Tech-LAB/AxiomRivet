@@ -31,3 +31,7 @@ AXR_SUPABASE_PORT=8311
 AXR_DATA=/var/lib/axiomrivet
 AXR_BACKUP_DIR=/var/backups/axiomrivet
 AXR_BACKUP_KEEP=14
+
+# The daily digest e-mail (R42): on as soon as e-mail is on (app.env). "off" stops it for
+# everyone, and an upgrade keeps it off.
+#AXR_DIGEST=off

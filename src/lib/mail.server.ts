@@ -49,6 +49,15 @@ export async function send(to: string, subject: string, text: string) {
   });
 }
 
+/**
+ * Whether the SMTP server answers and accepts the credentials, before a run that claims a day
+ * per person (review S1 of R42): an outage at the hour of the digest then sends and claims
+ * nothing, and the next run sends that day's digest.
+ */
+export async function verifyMail() {
+  await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).verify();
+}
+
 const expiry = (locale: Locale, at: string) =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: "long",
