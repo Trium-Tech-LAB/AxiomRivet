@@ -50,6 +50,8 @@ export type RegisterRow = {
   pinnedPosition: number | null;
   pinReason: string | null;
   openRework: number;
+  /** The client's return of the current index, when it came back. */
+  returnDocumentId?: string | null;
 };
 
 /** A recorded status wins over the derived one, which stays shown beside it. */
