@@ -532,6 +532,8 @@ export const en = {
     },
     matrix: {
       heading: "Your work packages against the others",
+      headingAll: "Every work package against the others",
+      packages: "Work packages",
       explain:
         "Each cell counts the validated items between two packages, then the proposals still to decide. A question mark means an item has a flag. Open a cell to read its list.",
       ours: "Your packages",
@@ -2521,6 +2523,8 @@ export const en = {
     alerts: {
       title: "Alerts",
       none: "No alert.",
+      perPackage: "Alerts per work package",
+      kind: "Alert",
       kinds: {
         late_document: "Late document",
         overdue_remark: "Overdue remark",

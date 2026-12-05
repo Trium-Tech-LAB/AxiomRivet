@@ -539,6 +539,8 @@ export const fr: Messages = {
     },
     matrix: {
       heading: "Vos lots face aux autres",
+      headingAll: "Chaque lot face aux autres",
+      packages: "Lots",
       explain:
         "Chaque case compte les éléments validés entre deux lots, puis les propositions à décider. Un point d'interrogation signale un élément à régler. Ouvrez une case pour lire sa liste.",
       ours: "Vos lots",
@@ -2562,6 +2564,8 @@ export const fr: Messages = {
     alerts: {
       title: "Alertes",
       none: "Aucune alerte.",
+      perPackage: "Alertes par lot",
+      kind: "Alerte",
       kinds: {
         late_document: "Document en retard",
         overdue_remark: "Remarque en retard",

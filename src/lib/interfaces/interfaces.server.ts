@@ -62,7 +62,7 @@ export type EntryLinkAcross = {
 /**
  * R38: the interface register of a project as the caller reads it. Rows of the screen are the
  * packages in the caller's scope (D2, one contractor's side; for an account reading the whole
- * project that is every package), columns every package.
+ * project, the coordinator of R44, that is every package), columns every package.
  */
 export async function readInterfaces(supabase: Client, projectId: string) {
   const [packages, level, mine, validated] = await Promise.all([
@@ -350,6 +350,8 @@ export async function readInterfaces(supabase: Client, projectId: string) {
   return {
     packages: packages.map(({ id, code, name, trade }) => ({ id, code, name, trade })),
     rows,
+    // An account reading every package coordinates them all (D2, R44): every row, every column.
+    coordinator: level.data === "full",
     items,
     entryLinks: across,
     entries: registerEntries.map((e) => ({

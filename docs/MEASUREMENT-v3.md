@@ -822,3 +822,17 @@ feedback button (no model writes them).
 - Real documents: the corpus, the questions and the expected passages have one author.
 - That a site user reads the answers as intended (labels, differing sources, "not found").
 
+## R44 — Coordination view (plan v3 step 56)
+
+### What this shows, on fabricated documents
+
+- On three work packages, the coordinator (an account reading the whole project) sees every
+  interface cell, every alert and every register line per package, each count equal to the
+  list it opens; an account limited to one package reads nothing that belongs only to the two
+  others, the assistant's sources included (`tests/db/coordination.test.ts`).
+
+### What this does not show
+
+- Who holds each package (our own or another contractor's): not modelled; the coordinator is
+  whoever reads the whole project.
+- That a coordinator finds the screens enough on a real project of many packages: no user test.
