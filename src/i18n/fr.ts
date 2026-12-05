@@ -1148,6 +1148,76 @@ export const fr: Messages = {
       passageNotInFragment: "Ce passage n'est pas copié à l'identique du texte de cette clause.",
     },
   },
+  precedence: {
+    open: "Primauté",
+    title: "Primauté entre réglementation, normes et marché",
+    intro:
+      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : une du marché tel que signé, et celles de la réglementation ou des normes. L'outil propose la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
+    create: "Regrouper des exigences",
+    subject: "Objet et grandeur",
+    subjectHint: "Par exemple : gaine de soufflage de la zone 2, vitesse d'air.",
+    members:
+      "Exigences validées : au plus une du marché, au moins une d'un texte réglementaire ou d'une norme",
+    noCandidates: "Aucune exigence validée pour l'instant.",
+    createSubmit: "Regrouper",
+    created: "Groupe enregistré.",
+    list: "Groupes",
+    empty: "Aucun groupe pour l'instant.",
+    source: "Source",
+    requirement: "Exigence",
+    value: "Valeur",
+    applicability: "Application",
+    valueShown: "{comparator} {threshold} {unit}",
+    toleranceShown: "tolérance {tolerance} {unit}",
+    noValue: "Pas de valeur",
+    contractSource: "{kind}, article {article}",
+    referenceSource: "{reference}, clause {clause}, édition {edition}",
+    noEdition: "non renseignée",
+    withheld: "Passage non affiché selon les réglages du déploiement pour les normes.",
+    applicable: "Applicable",
+    appliesBadge: "S'applique",
+    notApplicable: {
+      notValidated: "Non applicable : non validée",
+      notCited: "Non applicable : citée par aucune pièce de la base contractuelle en vigueur",
+      outOfBaseline: "Non applicable : sa pièce n'est pas dans la base contractuelle en vigueur",
+    },
+    citedBy: "Citée par {kind}, article {article}",
+    proposal: "Proposition",
+    reasons: {
+      more_demanding:
+        "La valeur la plus exigeante s'applique : le marché n'abaisse jamais une réglementation ou une norme obligatoire, et il prévaut là où il est plus exigeant.",
+      equal_values:
+        "Valeurs égales : l'exigence de la réglementation s'applique d'abord, puis celle du marché.",
+      only_applicable: "La seule exigence de ce groupe qui s'applique.",
+      none_applicable: "Aucune exigence de ce groupe ne s'applique.",
+      edition_not_in_force:
+        "Un texte de référence n'est pas en vigueur aujourd'hui : une personne décide.",
+      not_quantified: "Une exigence ne porte pas de valeur : une personne décide.",
+      different_quantity: "Grandeurs différentes : une personne décide.",
+      different_direction: "Un maximum et un minimum : une personne décide.",
+      different_unit: "Unités différentes : une personne décide.",
+      different_tolerance: "Tolérances différentes : une personne décide.",
+    },
+    decidedRule: "S'applique par la règle, enregistré par {who} le {date}.",
+    decidedHuman: "Décidé par {who} le {date} : {reason}",
+    someone: "un ancien membre",
+    stale: "Modifié depuis l'enregistrement : enregistrez à nouveau.",
+    record: "Enregistrer",
+    choose: "Exigence qui s'applique",
+    why: "Pourquoi",
+    recordHuman: "Enregistrer la décision",
+    decideOtherwise: "Décider autrement, avec une raison",
+    overridden: "Une personne a décidé autrement que la proposition de la règle.",
+    recorded: "Enregistré.",
+    errors: {
+      forbidden:
+        "Seuls un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistrent une primauté.",
+      invalidGroup:
+        "Refusé : regroupez au moins deux exigences, au plus une du marché tel que signé et au moins une d'un texte réglementaire ou d'une norme.",
+      refused:
+        "Refusé : choisissez une exigence qui s'applique, et dites pourquoi quand la règle ne décide pas.",
+    },
+  },
   referenceSettings: {
     title: "Réglementation et normes",
     intro:

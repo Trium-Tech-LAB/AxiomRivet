@@ -11,6 +11,7 @@ import {
   FolderUp,
   Gauge,
   Landmark,
+  Layers,
   LayoutGrid,
   Library,
   Link2,
@@ -126,6 +127,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
         {link("/projects/$projectId/contract", "contract.open", Landmark)}
         {link("/projects/$projectId/requirements", "requirements.open", ListChecks)}
         {link("/projects/$projectId/references", "references.open", Library)}
+        {link("/projects/$projectId/precedence", "precedence.open", Layers)}
         {link("/projects/$projectId", "nav.project", FolderUp, true)}
       </Group>
       <Group label="nav.groups.ours">
