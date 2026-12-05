@@ -843,14 +843,14 @@ isOneToOne: false
                   ]
                 },"licence_declaration": {
                   Row: {
-                    "covers_external_party": boolean,"covers_model_provider": boolean,"covers_shared_storage": boolean,"created_at": string,"created_by": string,"declared_by_name": string,"holder": string,"id": string,"licence_reference": string,"scope": string,"seq": number
+                    "content_digest": string | null,"covers_external_party": boolean,"covers_model_provider": boolean,"covers_shared_storage": boolean,"created_at": string,"created_by": string,"declared_by_name": string,"holder": string,"id": string,"licence_reference": string,"scope": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "covers_external_party": boolean,"covers_model_provider": boolean,"covers_shared_storage": boolean,"created_at"?: string,"created_by": string,"declared_by_name": string,"holder": string,"id"?: string,"licence_reference": string,"scope": string,"seq"?: never
+                    "content_digest"?: never,"covers_external_party": boolean,"covers_model_provider": boolean,"covers_shared_storage": boolean,"created_at"?: string,"created_by": string,"declared_by_name": string,"holder": string,"id"?: string,"licence_reference": string,"scope": string,"seq"?: never
                   }
                   Update: {
-                    "covers_external_party"?: boolean,"covers_model_provider"?: boolean,"covers_shared_storage"?: boolean,"created_at"?: string,"created_by"?: string,"declared_by_name"?: string,"holder"?: string,"id"?: string,"licence_reference"?: string,"scope"?: string,"seq"?: never
+                    "content_digest"?: never,"covers_external_party"?: boolean,"covers_model_provider"?: boolean,"covers_shared_storage"?: boolean,"created_at"?: string,"created_by"?: string,"declared_by_name"?: string,"holder"?: string,"id"?: string,"licence_reference"?: string,"scope"?: string,"seq"?: never
                   }
                   Relationships: [
                     
@@ -1275,14 +1275,14 @@ isOneToOne: false
                   ]
                 },"reference_setting": {
                   Row: {
-                    "created_at": string,"created_by": string,"declaration_id": string | null,"external_party_reads": boolean,"id": string,"mode": Database["public"]['Enums']["reference_mode"],"model_passages": boolean,"operator_name": string,"seq": number
+                    "content_digest": string | null,"created_at": string,"created_by": string,"declaration_id": string | null,"external_party_reads": boolean,"id": string,"mode": Database["public"]['Enums']["reference_mode"],"model_passages": boolean,"operator_name": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"declaration_id"?: string | null,"external_party_reads": boolean,"id"?: string,"mode": Database["public"]['Enums']["reference_mode"],"model_passages": boolean,"operator_name": string,"seq"?: never
+                    "content_digest"?: never,"created_at"?: string,"created_by": string,"declaration_id"?: string | null,"external_party_reads": boolean,"id"?: string,"mode": Database["public"]['Enums']["reference_mode"],"model_passages": boolean,"operator_name": string,"seq"?: never
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"declaration_id"?: string | null,"external_party_reads"?: boolean,"id"?: string,"mode"?: Database["public"]['Enums']["reference_mode"],"model_passages"?: boolean,"operator_name"?: string,"seq"?: never
+                    "content_digest"?: never,"created_at"?: string,"created_by"?: string,"declaration_id"?: string | null,"external_party_reads"?: boolean,"id"?: string,"mode"?: Database["public"]['Enums']["reference_mode"],"model_passages"?: boolean,"operator_name"?: string,"seq"?: never
                   }
                   Relationships: [
                     {
@@ -2842,6 +2842,9 @@ isOneToOne: false
 "fold_label":
 { Args: { "p_label": string }; Returns: string
                            },
+"fragment_held":
+{ Args: { "p_fragment_id": string }; Returns: boolean
+                           },
 "full_projects":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -3255,6 +3258,9 @@ isOneToOne: false
                            },
 "url_origin":
 { Args: { "p_url": string }; Returns: string
+                           },
+"utf8_sha256":
+{ Args: { "p_text": string }; Returns: string
                            },
 "validated_requirement_version":
 { Args: { "p_requirement_id": string }; Returns: string
