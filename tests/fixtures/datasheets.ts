@@ -153,7 +153,7 @@ export const DS_PIECES: readonly DsPiece[] = [
           "La section libre du volet de désenfumage VDS-01 est d'au moins 0,40 m².",
           "La puissance du servomoteur du volet de désenfumage VDS-01 ne dépasse pas 15 W.",
           "Le volet de désenfumage VDS-01 est de classe FAB-VD2 selon FAB-STD-0107.",
-          "La pression de fonctionnement du volet de désenfumage VDS-01 est d'au moins 1 000 Pa.",
+          "La pression de fonctionnement du volet de désenfumage VDS-01 est d'au moins 1 150 Pa.",
         ],
       },
       {
@@ -652,7 +652,7 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
       ["R31", "DES", "La section libre du volet de désenfumage VDS-01 est d'au moins 0,40 m².", q("area", "ge", "0,40", "m²")],
       ["R32", "DES", "La puissance du servomoteur du volet de désenfumage VDS-01 ne dépasse pas 15 W.", q("power", "le", "15", "W")],
       ["R33", "DES", "Le volet de désenfumage VDS-01 est de classe FAB-VD2 selon FAB-STD-0107.", null],
-      ["R34", "DES", "La pression de fonctionnement du volet de désenfumage VDS-01 est d'au moins 1 000 Pa.", q("pressure", "ge", "1 000", "Pa")],
+      ["R34", "DES", "La pression de fonctionnement du volet de désenfumage VDS-01 est d'au moins 1 150 Pa.", q("pressure", "ge", "1 150", "Pa")],
       ["R35", "CVC", "La vitesse de l'air au droit de la grille de soufflage GRS-01 ne dépasse pas 2,5 m/s.", q("velocity", "le", "2,5", "m/s")],
       ["R36", "CVC", "Le niveau de puissance acoustique de la grille de soufflage GRS-01 ne dépasse pas 30 dB(A).", q("sound_level", "le", "30", "dB(A)")],
     ] as const
