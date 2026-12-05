@@ -74,4 +74,13 @@ describe("chain and follow-up screens: no verdict word", () => {
       for (const text of texts) expect(findBannedWords(text)).toEqual([]);
     },
   );
+
+  it.each(Object.entries(catalogs))(
+    "has none in the recurring remarks and checklist sections of %s (R37b)",
+    (_locale, catalog) => {
+      const texts = [...leaves(catalog.recurring), ...leaves(catalog.entryChecklist)];
+      expect(texts.length).toBeGreaterThan(0);
+      for (const text of texts) expect(findBannedWords(text)).toEqual([]);
+    },
+  );
 });

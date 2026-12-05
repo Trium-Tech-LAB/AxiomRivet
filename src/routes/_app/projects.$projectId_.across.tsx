@@ -248,6 +248,16 @@ function ReRaisedList({ data }: { data: Loaded }) {
               ))}
             </ul>
           </div>
+          <div className="flex flex-col gap-1 text-sm">
+            <h3 className="font-medium">{t("across.reRaised.perTheme")}</h3>
+            <ul data-testid="re-raised-per-theme">
+              {data.perTheme.map((p) => (
+                <li key={p.themeId ?? "none"}>
+                  {p.name ?? t("across.reRaised.noTheme")}: {p.count}
+                </li>
+              ))}
+            </ul>
+          </div>
           <table className="w-full text-left text-sm" data-testid="re-raised">
             <thead>
               <tr className="border-b">

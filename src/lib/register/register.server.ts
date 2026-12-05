@@ -13,6 +13,7 @@ import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { noExchange, readExchanges } from "../office/office.server";
+import { readEntryChecklist } from "../recurring/checklist.server";
 import type { RefusalCause } from "../refusals/list";
 import { cleanText } from "../text";
 import {
@@ -139,9 +140,12 @@ export async function readEntry(supabase: Client, entryId: string) {
   const keptOf = new Map(
     (impacts?.data ?? []).map((i) => [`${i.comment_id}>${i.link_id}`, i.kept]),
   );
+  // R37b: the checklist before sending, marked at verification for the current drafting round.
+  const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
   return {
     row: toRow(state.data),
     events: events.data ?? [],
+    checklist,
     exchange,
     remarks: (remarks?.data ?? []).map((r) => ({
       id: r.id,

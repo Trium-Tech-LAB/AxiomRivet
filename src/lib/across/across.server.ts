@@ -308,6 +308,8 @@ export type ReRaised = {
   raisedAsId: string;
   raisedAsText: string;
   sentAt: string;
+  themeId: string | null;
+  themeName: string | null;
 };
 
 /**
@@ -324,12 +326,25 @@ export async function reRaised(supabase: Client, projectId: string) {
   const ids = [...new Set(list.flatMap((r) => [r.comment_id, r.raised_as_id]))];
   const partyIds = [...new Set(list.flatMap((r) => (r.party_id ? [r.party_id] : [])))];
   const entryIds = [...new Set(list.map((r) => r.entry_id))];
-  const [comments, parties, entries] = await Promise.all([
+  const [comments, parties, entries, themes, names] = await Promise.all([
     supabase.from("comment").select("id, original_text").in("id", ids),
     supabase.from("party").select("id, name").in("id", partyIds),
     supabase.from("register_entry").select("id, code").in("id", entryIds),
+    // R37b: the confirmed theme of each re-raised remark.
+    supabase
+      .from("remark_theme_current")
+      .select("comment_id, theme_id")
+      .in(
+        "comment_id",
+        list.map((r) => r.comment_id),
+      ),
+    supabase.from("remark_theme_name").select("theme_id, name, seq").order("seq"),
   ]);
-  for (const r of [comments, parties, entries]) if (r.error) throw new Error(r.error.message);
+  for (const r of [comments, parties, entries, themes, names])
+    if (r.error) throw new Error(r.error.message);
+  const themeOf = new Map((themes.data ?? []).map((t) => [t.comment_id, t.theme_id as string]));
+  const themeName = new Map<string, string>();
+  for (const n of names.data ?? []) themeName.set(n.theme_id, n.name);
   const textOf = new Map((comments.data ?? []).map((c) => [c.id, c.original_text]));
   const nameOf = new Map((parties.data ?? []).map((p) => [p.id, p.name]));
   const codeOf = new Map((entries.data ?? []).map((e) => [e.id, e.code]));
@@ -342,6 +357,8 @@ export async function reRaised(supabase: Client, projectId: string) {
     raisedAsId: r.raised_as_id,
     raisedAsText: textOf.get(r.raised_as_id) ?? "",
     sentAt: r.sent_at,
+    themeId: themeOf.get(r.comment_id) ?? null,
+    themeName: themeName.get(themeOf.get(r.comment_id) ?? "") ?? null,
   }));
   const perParty = new Map<
     string,
@@ -353,10 +370,21 @@ export async function reRaised(supabase: Client, projectId: string) {
     row.count++;
     perParty.set(key, row);
   }
+  const perTheme = new Map<
+    string,
+    { themeId: string | null; name: string | null; count: number }
+  >();
+  for (const r of remarks) {
+    const key = r.themeId ?? "";
+    const row = perTheme.get(key) ?? { themeId: r.themeId, name: r.themeName, count: 0 };
+    row.count++;
+    perTheme.set(key, row);
+  }
   const total = counts.data?.[0];
   return {
     remarks,
     perParty: [...perParty.values()].sort((a, b) => b.count - a.count),
+    perTheme: [...perTheme.values()].sort((a, b) => b.count - a.count),
     counts: {
       newOnUnchanged: Number(total?.new_on_unchanged ?? 0),
       reRaised: Number(total?.re_raised ?? 0),

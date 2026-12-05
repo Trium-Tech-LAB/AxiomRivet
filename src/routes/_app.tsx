@@ -34,6 +34,7 @@ import {
   MessageSquare,
   Palette,
   Repeat,
+  Repeat2,
   Scale,
   Search,
   Send,
@@ -268,6 +269,12 @@ function AppLayout() {
             <LayoutGrid aria-hidden />
             {t("nav.projects")}
           </Link>
+          {!external && (
+            <Link to="/recurring" className={item}>
+              <Repeat2 aria-hidden />
+              {t("nav.recurring")}
+            </Link>
+          )}
           {deploymentAdmin && (
             <Link to="/settings/model" className={item}>
               <Settings aria-hidden />
