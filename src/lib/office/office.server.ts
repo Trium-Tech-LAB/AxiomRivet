@@ -11,7 +11,15 @@ type Client = SupabaseClient<Database>;
 type LinkState = "proposed" | "confirmed" | "rejected";
 
 export type Exchange = {
-  files: { id: string; index: string; fileName: string; at: string; url: string | null }[];
+  files: {
+    id: string;
+    index: string;
+    fileName: string;
+    at: string;
+    url: string | null;
+    /** Stated by the design office for its company, under its order's clause (R12); no amount. */
+    hours: number | null;
+  }[];
   returns: {
     eventId: string;
     index: string;
@@ -56,7 +64,7 @@ export async function readExchanges(
   const [files, events, remarks, replies, packages, decided, causes] = await Promise.all([
     supabase
       .from("index_file")
-      .select("id, entry_id, index_label, file_name, storage_path, created_at")
+      .select("id, entry_id, index_label, file_name, storage_path, created_at, declared_hours")
       .in("entry_id", entryIds)
       .order("created_at"),
     supabase
@@ -121,6 +129,7 @@ export async function readExchanges(
       fileName: f.file_name,
       at: f.created_at,
       url: urls[i] ?? null,
+      hours: f.declared_hours,
     });
   });
   for (const e of must(events))
