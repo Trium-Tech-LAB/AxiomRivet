@@ -131,6 +131,8 @@ services:
     restart: unless-stopped
     networks: [internal, api, default]
     depends_on: [auth, rest, storage]
+    environment:
+      AXR_CONFIG: ${AXR_GATEWAY_CONFIG:?}
     ports:
       - 127.0.0.1:${AXR_SUPABASE_PORT:?}:8000
     volumes:
@@ -227,6 +229,8 @@ services:
       AXR_TLS: ${AXR_TLS:?}
       AXR_APP_UPSTREAM: 127.0.0.1:${AXR_APP_PORT:?}
       AXR_SUPABASE_UPSTREAM: 127.0.0.1:${AXR_SUPABASE_PORT}
+      # The Caddyfile's digest: a changed file recreates the container (deploy/axr).
+      AXR_CONFIG: ${AXR_PROXY_CONFIG:?}
     volumes:
       - ./caddy/proxy.Caddyfile:/etc/caddy/Caddyfile:ro
       - ${AXR_DATA}/caddy:/data

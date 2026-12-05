@@ -59,6 +59,12 @@ fi
 export AXR_UID AXR_GID
 QDRANT_API_KEY=$(sed -n 's/^QDRANT_API_KEY=//p' "$ETC/app.env")
 export QDRANT_API_KEY
+# Compose recreates a container when its own settings change, not when a file it mounts does: the
+# digest of each Caddyfile is one of its settings, so an upgrade's routes and headers apply, and
+# an unchanged file leaves the container as it is.
+AXR_GATEWAY_CONFIG=$(openssl dgst -sha256 -r "$APP/deploy/caddy/gateway.Caddyfile" | cut -c1-16)
+AXR_PROXY_CONFIG=$(openssl dgst -sha256 -r "$APP/deploy/caddy/proxy.Caddyfile" | cut -c1-16)
+export AXR_GATEWAY_CONFIG AXR_PROXY_CONFIG
 
 compose() {
 	docker compose --project-directory "$APP/deploy" -f "$APP/deploy/compose.yml" \

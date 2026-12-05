@@ -156,7 +156,7 @@ fi
 
 if [ "$mode" = server ]; then
 	say "operator command and backup timer"
-	install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
+	cmp -s "$APP/deploy/axr" /usr/local/sbin/axr || install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
 	if [ -d /run/systemd/system ]; then
 		# An install of R1 ran the application and Qdrant as systemd services: they now run in
 		# Docker, on the same ports and data. The old units are stopped and disabled, not deleted.
