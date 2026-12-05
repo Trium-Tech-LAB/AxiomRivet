@@ -32,7 +32,7 @@ export async function all<T>(
 /** Ids per request in an `in` filter: the list travels in the URL. */
 const CHUNK = 100;
 /** Every row of a query filtered on `ids`, chunk by chunk. */
-async function allIn<T>(
+export async function allIn<T>(
   ids: string[],
   page: (
     chunk: string[],
@@ -171,7 +171,7 @@ export async function listings(
     all((from, to) =>
       db
         .from("note_item")
-        .select("item_id, seq, status, quantity, passage, inputs, fragment_id, document_id")
+        .select("id, item_id, seq, status, quantity, passage, inputs, fragment_id, document_id")
         .eq("project_id", projectId)
         .order("seq")
         .range(from, to),
@@ -208,6 +208,7 @@ export async function listings(
       out.push({
         tag,
         source: "note",
+        noteItemId: i.id,
         documentId: i.document_id,
         label: n?.label ?? "",
         page: null,
@@ -227,31 +228,29 @@ export async function listings(
 export async function currentDocuments(
   db: Client,
   projectId: string,
-  kind: "drawing" | "calculation_note",
+  kind?: Database["public"]["Enums"]["register_kind"],
 ) {
   const [rows, states] = await Promise.all([
-    all((from, to) =>
-      db
+    all((from, to) => {
+      const q = db
         .from("document")
         .select(
-          "id, file_name, index_label, imported_at, register_entry!inner(id, code, kind, work_package_id)",
+          "id, file_name, index_label, imported_at, language, register_entry!inner(id, code, kind, work_package_id)",
         )
         .eq("project_id", projectId)
-        .eq("type", "execution_document")
-        .eq("register_entry.kind", kind)
+        .eq("type", "execution_document");
+      return (kind ? q.eq("register_entry.kind", kind) : q)
         .order("imported_at")
         .order("id")
-        .range(from, to),
-    ),
-    all((from, to) =>
-      db
+        .range(from, to);
+    }),
+    all((from, to) => {
+      const q = db
         .from("register_entry_state")
         .select("entry_id, index_label")
-        .eq("project_id", projectId)
-        .eq("kind", kind)
-        .order("entry_id")
-        .range(from, to),
-    ),
+        .eq("project_id", projectId);
+      return (kind ? q.eq("kind", kind) : q).order("entry_id").range(from, to);
+    }),
   ]);
   const currentIndex = new Map(states.map((s) => [s.entry_id, s.index_label]));
   const chosen = new Map<string, (typeof rows)[number]>();
@@ -264,6 +263,8 @@ export async function currentDocuments(
   return [...chosen.values()].map((d) => ({
     id: d.id,
     entryId: d.register_entry.id,
+    kind: d.register_entry.kind,
+    language: d.language,
     fileName: d.file_name,
     index: d.index_label,
     label: [d.register_entry.code, d.index_label].filter(Boolean).join(" "),

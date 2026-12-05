@@ -26,6 +26,7 @@ import { Route as AppProjectsProjectIdChecksRouteImport } from './routes/_app/pr
 import { Route as AppProjectsProjectIdContractRouteImport } from './routes/_app/projects.$projectId_.contract'
 import { Route as AppProjectsProjectIdDashboardRouteImport } from './routes/_app/projects.$projectId_.dashboard'
 import { Route as AppProjectsProjectIdDatasheetsRouteImport } from './routes/_app/projects.$projectId_.datasheets'
+import { Route as AppProjectsProjectIdEquipmentRouteImport } from './routes/_app/projects.$projectId_.equipment'
 import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/projects.$projectId_.feedback'
 import { Route as AppProjectsProjectIdLinksRouteImport } from './routes/_app/projects.$projectId_.links'
 import { Route as AppProjectsProjectIdNotesRouteImport } from './routes/_app/projects.$projectId_.notes'
@@ -131,6 +132,12 @@ const AppProjectsProjectIdDatasheetsRoute =
   AppProjectsProjectIdDatasheetsRouteImport.update({
     id: '/projects/$projectId_/datasheets',
     path: '/projects/$projectId/datasheets',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdEquipmentRoute =
+  AppProjectsProjectIdEquipmentRouteImport.update({
+    id: '/projects/$projectId_/equipment',
+    path: '/projects/$projectId/equipment',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdFeedbackRoute =
@@ -247,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/contract': typeof AppProjectsProjectIdContractRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
   '/projects/$projectId/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
+  '/projects/$projectId/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
@@ -281,6 +289,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/contract': typeof AppProjectsProjectIdContractRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
   '/projects/$projectId/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
+  '/projects/$projectId/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
@@ -317,6 +326,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/contract': typeof AppProjectsProjectIdContractRoute
   '/_app/projects/$projectId_/dashboard': typeof AppProjectsProjectIdDashboardRoute
   '/_app/projects/$projectId_/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
+  '/_app/projects/$projectId_/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/_app/projects/$projectId_/feedback': typeof AppProjectsProjectIdFeedbackRoute
   '/_app/projects/$projectId_/links': typeof AppProjectsProjectIdLinksRoute
   '/_app/projects/$projectId_/notes': typeof AppProjectsProjectIdNotesRoute
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/contract'
     | '/projects/$projectId/dashboard'
     | '/projects/$projectId/datasheets'
+    | '/projects/$projectId/equipment'
     | '/projects/$projectId/feedback'
     | '/projects/$projectId/links'
     | '/projects/$projectId/notes'
@@ -387,6 +398,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/contract'
     | '/projects/$projectId/dashboard'
     | '/projects/$projectId/datasheets'
+    | '/projects/$projectId/equipment'
     | '/projects/$projectId/feedback'
     | '/projects/$projectId/links'
     | '/projects/$projectId/notes'
@@ -422,6 +434,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/contract'
     | '/_app/projects/$projectId_/dashboard'
     | '/_app/projects/$projectId_/datasheets'
+    | '/_app/projects/$projectId_/equipment'
     | '/_app/projects/$projectId_/feedback'
     | '/_app/projects/$projectId_/links'
     | '/_app/projects/$projectId_/notes'
@@ -569,6 +582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdDatasheetsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/equipment': {
+      id: '/_app/projects/$projectId_/equipment'
+      path: '/projects/$projectId/equipment'
+      fullPath: '/projects/$projectId/equipment'
+      preLoaderRoute: typeof AppProjectsProjectIdEquipmentRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/feedback': {
       id: '/_app/projects/$projectId_/feedback'
       path: '/projects/$projectId/feedback'
@@ -697,6 +717,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdContractRoute: typeof AppProjectsProjectIdContractRoute
   AppProjectsProjectIdDashboardRoute: typeof AppProjectsProjectIdDashboardRoute
   AppProjectsProjectIdDatasheetsRoute: typeof AppProjectsProjectIdDatasheetsRoute
+  AppProjectsProjectIdEquipmentRoute: typeof AppProjectsProjectIdEquipmentRoute
   AppProjectsProjectIdFeedbackRoute: typeof AppProjectsProjectIdFeedbackRoute
   AppProjectsProjectIdLinksRoute: typeof AppProjectsProjectIdLinksRoute
   AppProjectsProjectIdNotesRoute: typeof AppProjectsProjectIdNotesRoute
@@ -728,6 +749,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdContractRoute: AppProjectsProjectIdContractRoute,
   AppProjectsProjectIdDashboardRoute: AppProjectsProjectIdDashboardRoute,
   AppProjectsProjectIdDatasheetsRoute: AppProjectsProjectIdDatasheetsRoute,
+  AppProjectsProjectIdEquipmentRoute: AppProjectsProjectIdEquipmentRoute,
   AppProjectsProjectIdFeedbackRoute: AppProjectsProjectIdFeedbackRoute,
   AppProjectsProjectIdLinksRoute: AppProjectsProjectIdLinksRoute,
   AppProjectsProjectIdNotesRoute: AppProjectsProjectIdNotesRoute,

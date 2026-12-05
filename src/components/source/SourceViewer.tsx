@@ -20,7 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { loadPdf, PdfPage } from "@/components/review/PdfPage";
+import { loadPdf, type PageTarget, PdfPage } from "@/components/review/PdfPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -31,6 +31,14 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const FIT = ZOOMS.indexOf(1);
 
 type View<K extends SourceView["kind"]> = Extract<SourceView, { kind: K }>;
+
+/** What a screen lays over the pages of a PDF (R22b): clickable tags, a tag to place by hand. */
+export type PdfOverlay = {
+  targets: (page: number) => PageTarget[];
+  onPlace?: (page: number, x: number, y: number) => void;
+  /** The page shown, and whether it has a text layer, once read. */
+  onPage?: (page: number, hasText: boolean) => void;
+};
 
 /** Column number to its letters: 1 is A, 27 is AA. */
 function letters(column: number): string {
@@ -122,7 +130,15 @@ function Bar({
   );
 }
 
-function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void }) {
+function PdfSource({
+  view,
+  onClose,
+  overlay,
+}: {
+  view: View<"pdf">;
+  onClose?: () => void;
+  overlay?: PdfOverlay;
+}) {
   const t = useT();
   const [page, setPage] = useState(view.page);
   const [pages, setPages] = useState<number | null>(null);
@@ -268,6 +284,9 @@ function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void 
             rect={page === view.page ? view.rect : null}
             scale={ZOOMS[zoom]}
             query={query}
+            targets={overlay?.targets(page)}
+            onPlace={overlay?.onPlace && ((x, y) => overlay.onPlace?.(page, x, y))}
+            onText={overlay?.onPage && ((hasText) => overlay.onPage?.(page, hasText))}
           />
         </div>
       </div>
@@ -372,7 +391,15 @@ function TextSource({ view, onClose }: { view: View<"text">; onClose?: () => voi
  * (beside the item, in the split view of `SourceProvider`) or embedded where the screen already
  * has a source column.
  */
-export function SourceViewer({ source, onClose }: { source: Source; onClose?: () => void }) {
+export function SourceViewer({
+  source,
+  onClose,
+  overlay,
+}: {
+  source: Source;
+  onClose?: () => void;
+  overlay?: PdfOverlay;
+}) {
   const t = useT();
   const read = useServerFn(getSource);
   const [view, setView] = useState<SourceView | null | undefined>(undefined);
@@ -404,7 +431,7 @@ export function SourceViewer({ source, onClose }: { source: Source; onClose?: ()
           <p className="p-4 text-sm text-muted-foreground">{t("source.unavailable")}</p>
         </>
       ) : view.kind === "pdf" ? (
-        <PdfSource key={key} view={view} onClose={onClose} />
+        <PdfSource key={key} view={view} onClose={onClose} overlay={overlay} />
       ) : view.kind === "sheet" ? (
         <SheetSource key={key} view={view} onClose={onClose} />
       ) : (

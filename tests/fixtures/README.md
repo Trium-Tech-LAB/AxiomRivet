@@ -114,6 +114,19 @@ Fictional project "Collège des Saules", work packages CVC and DES.
 - `datasheet-cctp.docx`: numbered paragraphs, 36 requirement sentences tagged with equipment (`CTA-01`, `VEX-02`, `PAC-03`, `VED-01`, and for R28 `CTA-04`, `VEX-05`, `VDS-01`, `GRS-01`), among them a proposed-only one, one rejected after validation, one of the smoke control package that names `CTA-01`, and one that concerns no datasheet.
 - `datasheet-cctp-old.docx`: a contract piece taken out of the baseline, one requirement on `CTA-01`.
 - `datasheet-cta-01.docx`, `datasheet-vex-02.docx`, `datasheet-ved-01.docx` (French) and `datasheet-pac-03-en.docx` (English): invented manufacturers and models; planted differing values, missing characteristics and characteristics without a requirement; decoys (maximum against nominal flow, sound pressure against sound power, a diameter against an insulation thickness, an English grouped number `2,300`, an injected instruction).
+
+## Suggested links bench (R22a)
+
+Ground truth: `tests/fixtures/suggestions.ts` (register entries, document lines, note items with
+their decisions, drawing labels, tag pattern); planted links and decoys in
+`evals/suggestions/cases.ts`; design in `evals/SUGGESTIONS.md`. Fictional project "Groupe scolaire
+des Aulnes", work packages CVC and DES.
+
+- `suggest-ndc-cvc-001.docx`, `suggest-ndc-des-002.docx`: calculation notes citing a drawing and a datasheet by code, with the values of their inventory items (one proposed, one rejected) and the equipment tags they name.
+- `suggest-ft-cvc-301.docx`, `suggest-ft-cvc-302.docx`, `suggest-ft-des-401.docx`: datasheets; the second holds only decoys (longer codes, a rounded and a converted value, the number with another unit, inside a longer number, in a range, written ambiguously).
+- `suggest-lst-cvc-501.docx` (an equipment list filed as `other`) and `suggest-mod-cvc-601.docx` (a method statement citing a datasheet by its title).
+- `suggest-pln-cvc-101.pdf`, `suggest-pln-cvc-102.pdf`, `suggest-pln-des-201.pdf`: one A3 page each, tags on the text layer (none on the second) and a FreeText reviewer's note (the third cites a note's code).
+
 - R28: `datasheet-cta-04.docx` (air handling unit), `datasheet-vex-05.docx` (fan), `datasheet-vds-01.docx` (smoke damper, smoke control package) and `datasheet-grs-01.docx` (grille), French, invented manufacturers and models, classes under invented references `FAB-STD-...`; planted differing values, missing characteristics and characteristics without a requirement, and values within their bound (the smoke damper's is hidden by the fire safety exception).
 
 ## Smoke control (R27)

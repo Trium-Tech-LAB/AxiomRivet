@@ -10,6 +10,8 @@ export type Listing = {
   label: string;
   page: number | null;
   fragmentId: string;
+  /** A note's listing: the validated item's row. */
+  noteItemId?: string;
   passage: string;
   /** Empty: the piece is common to every work package. */
   workPackageIds: string[];
