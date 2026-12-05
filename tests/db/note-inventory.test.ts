@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { proposeNoteInventory } from "@/lib/calc-note/propose.server";
 import { runCheck } from "@/lib/checks/run.server";
+import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { importExecutionFile } from "@/lib/execution/import.server";
-import { SimulatedModel } from "@/lib/llm";
+import { type InventoryModel, SimulatedModel } from "@/lib/llm";
 import { NOTE_DOCX, NOTE_DWG, NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
 import { SCAN_PDF } from "../fixtures/expected";
 import { addExternal } from "./access-setup";
@@ -122,8 +123,18 @@ describe("calculation note inventory (R19)", () => {
   });
 
   it("proposes the inventory of both notes with exact citations, and validates nothing", async () => {
+    // R23: the model reads the hints of the note's package's trade (HVAC), never smoke control's.
+    const prompts: string[] = [];
+    const simulated = new SimulatedModel();
+    const recording: InventoryModel = {
+      model: simulated.model,
+      proposeNoteItems: (prompt, fragment, candidates) => {
+        prompts.push(prompt.user);
+        return simulated.proposeNoteItems(prompt, fragment, candidates);
+      },
+    };
     for (const documentId of [doc.pdf, doc.xlsx]) {
-      const run = await proposeNoteInventory(checker.db, new SimulatedModel(), documentId);
+      const run = await proposeNoteInventory(checker.db, recording, documentId);
       expect(run.proposed).toBeGreaterThan(0);
       expect(run.refused).toEqual([]);
       const rows = await items(checker.db, documentId);
@@ -140,6 +151,9 @@ describe("calculation note inventory (R19)", () => {
         (await proposeNoteInventory(checker.db, new SimulatedModel(), documentId)).proposed,
       ).toBe(0);
     }
+    const hints = JSON.stringify(dictionaryOf(["hvac"]).inventoryHints);
+    expect(prompts.length).toBeGreaterThan(0);
+    expect(prompts.every((p) => p.endsWith(`Hints: ${hints}`))).toBe(true);
     const pdf = await items(checker.db, doc.pdf);
     expect(pdf.find((i) => i.passage === "4 m/s")).toMatchObject({ value: "4", unit: "m/s" });
     // The workbook's items keep their sheet and cell; a formula is shown, never computed.

@@ -105,6 +105,22 @@ export type Comparison = {
   usage?: TokenUsage;
 };
 
+/**
+ * R28: smoke control is fire safety. While the comparison is not validated, a value found within
+ * its bound is counted, never shown. As the check guard reads it: a comparison of a smoke control
+ * package, or of no package in a project that has one.
+ */
+export function displayedRows<T extends { flag: DatasheetFlag | null }>(
+  rows: T[],
+  scope: { indicative: boolean; workPackageId: string | null; smokePackages: ReadonlySet<string> },
+): { shown: T[]; hidden: number } {
+  const { indicative, workPackageId, smokePackages } = scope;
+  const fireSafety =
+    indicative && (workPackageId ? smokePackages.has(workPackageId) : smokePackages.size > 0);
+  const shown = fireSafety ? rows.filter((r) => r.flag !== "within") : rows;
+  return { shown, hidden: rows.length - shown.length };
+}
+
 /** A value that one reading of the document's language could take for another number. */
 export function ambiguousValue(language: DocumentLanguage, value: string): boolean {
   // English groups thousands with a comma ("2,300"); French writes decimals with one, and a

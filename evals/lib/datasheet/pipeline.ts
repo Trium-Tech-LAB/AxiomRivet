@@ -4,6 +4,7 @@
 // the code only through what the scripted `oracle_reader` proposes, as a model would.
 import {
   compareDatasheet,
+  displayedRows,
   type RegisterRequirement,
   selectRequirements,
 } from "../../../src/lib/datasheet/compare.ts";
@@ -14,6 +15,7 @@ import {
   type DatasheetProposal,
   SimulatedModel,
 } from "../../../src/lib/llm.ts";
+import { featureIndicative } from "../../../src/lib/validation/features.ts";
 import { DS_PIECES, DS_REQUIREMENTS, type DsPieceKey } from "../../../tests/fixtures/datasheets.ts";
 import { CASES } from "../../datasheet/cases.ts";
 import { DATASHEETS, type DsFragment, pieceOf, requirementByKey } from "./bench.ts";
@@ -41,6 +43,8 @@ const REGISTER: RegisterRequirement[] = DS_REQUIREMENTS.map((r) => ({
   })),
 }));
 const IN_BASELINE = new Set<string>(DS_PIECES.filter((p) => p.inForce).map((p) => p.key));
+/** The smoke control package of the fabricated project (work package ids are the codes here). */
+const SMOKE_PACKAGES = new Set(["DES"]);
 
 const fragmentAlias = (input: DatasheetInput, line: string) =>
   input.fragments.find((f) => f.text.includes(line))?.id ?? "f0";
@@ -177,11 +181,25 @@ export async function pipelineFile(
       fragments: own.map((f) => ({ id: f.id, text: f.text })),
       requirements,
     });
+    // What the screen shows: nothing is validated in the bench (R5a), so every comparison is
+    // indicative and the fire safety exception applies to the smoke control package (R28).
+    const indicative = featureIndicative(
+      new Set(),
+      "datasheet_comparison",
+      DATASHEET_PROMPT_VERSION,
+    );
+    const { shown, hidden } = displayedRows(result.rows, {
+      indicative,
+      workPackageId: piece.entry?.workPackage ?? null,
+      smokePackages: SMOKE_PACKAGES,
+    });
     comparisons.push({
       datasheet,
       outcome: result.outcome,
       sent: result.sent,
-      rows: result.rows.map((r) => ({
+      status: indicative ? "not_validated" : "validated",
+      hidden,
+      rows: shown.map((r) => ({
         kind: r.kind,
         characteristic: r.characteristic && {
           fragment_id: r.characteristic.fragmentId,

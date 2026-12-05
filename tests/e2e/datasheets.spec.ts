@@ -108,3 +108,64 @@ for (const locale of ["en", "fr"] as const) {
     await expect(flow.getByText(t("feedback.sent"))).toBeVisible();
   });
 }
+
+// R28 (Done when): a smoke damper of the smoke control package shows possible gaps only; its value
+// within its requirement is counted as not shown, never displayed (fire safety exception).
+async function seedSmokeDamper() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const wp: { CVC: string; DES: string } = { CVC: "", DES: "" };
+  for (const [code, trade] of [
+    ["CVC", "hvac"],
+    ["DES", "smoke_control"],
+  ] as const) {
+    const r = await db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: code,
+      p_name: code,
+      p_trade: trade,
+    });
+    if (r.error) throw r.error;
+    wp[code] = r.data;
+  }
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R31", "R32", "R33", "R34"])
+    await writeRequirement(db, cctp.documentId, key, wp);
+  await datasheet(db, projectId, "FT-DES-VDS-01", wp.DES, "datasheet-vds-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`smoke damper datasheet shows possible gaps only (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedSmokeDamper();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}/datasheets`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    // The planted gap: 0,36 m² stated against at least 0,40 m².
+    const area = comparison
+      .getByTestId("datasheet-row")
+      .filter({ hasText: "Section libre de passage du volet : 0,36 m²." });
+    await expect(area.getByText(t("datasheets.flags.gap"), { exact: true })).toBeVisible();
+    // The actuator's 10 W, within its 15 W, is counted and never displayed.
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+    await expect(comparison.getByText("Puissance du servomoteur")).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+  });
+}
