@@ -11,9 +11,10 @@
 # other proxy site, no other container, no port outside 127.0.0.1 unless
 # /etc/axiomrivet/axiomrivet.conf says so.
 #
-# With --evaluation, on a workstation (Linux, or macOS with Docker Desktop) and without root: the
-# settings and data go to ~/.axiomrivet, and the site to https://localhost:8443 (docs/DEPLOY.md,
-# "Evaluation on a workstation").
+# With --evaluation, on a workstation (Linux, or macOS with Docker Desktop or colima) and without
+# root: the settings and data go to ~/.axiomrivet, and the site to https://localhost:8443, or the
+# port given with --port (docs/DEPLOY.md, "Evaluation on a workstation"). The install stops before
+# starting anything if a port it needs is already used by another program.
 set -euo pipefail
 
 started=$(date +%s)
@@ -26,6 +27,7 @@ die() {
 APP=$(cd "$(dirname "$0")/.." && pwd -P)
 mode=server
 demo=
+port=
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--demo)
@@ -36,7 +38,13 @@ while [ $# -gt 0 ]; do
 		fi
 		;;
 	--evaluation) mode=evaluation ;;
-	*) die "unknown option $1 (usage: install.sh [--evaluation] [--demo [EMAIL]])" ;;
+	--port)
+		[ $# -gt 1 ] && [ "$2" -ge 1024 ] 2>/dev/null && [ "$2" -le 65535 ] ||
+			die "--port needs a port number from 1024 to 65535"
+		port=$2
+		shift
+		;;
+	*) die "unknown option $1 (usage: install.sh [--evaluation [--port PORT]] [--demo [EMAIL]])" ;;
 	esac
 	shift
 done
@@ -49,6 +57,8 @@ else
 	[ "$(id -u)" != 0 ] || die "--evaluation runs as your own account, not root"
 	ETC=$HOME/.axiomrivet/etc
 fi
+[ -z "$port" ] || [ "$mode" = evaluation ] ||
+	die "--port is for --evaluation; on a server, set AXR_HTTPS_PORT and AXR_PUBLIC_URL in $ETC/axiomrivet.conf"
 export AXR_APP="$APP" AXR_ETC="$ETC"
 axr() { "$APP/deploy/axr" "$@"; }
 
@@ -84,10 +94,33 @@ if [ ! -f "$ETC/axiomrivet.conf" ]; then
 		} >>"$ETC/axiomrivet.conf"
 	fi
 fi
+# --port, at the first install or later: the HTTPS port and the address shown to the user.
+if [ -n "$port" ]; then
+	sed -i.bak -e "s|^AXR_HTTPS_PORT=.*|AXR_HTTPS_PORT=$port|" \
+		-e "s|^AXR_PUBLIC_URL=https://localhost:[0-9]*$|AXR_PUBLIC_URL=https://localhost:$port|" \
+		"$ETC/axiomrivet.conf"
+	rm -f "$ETC/axiomrivet.conf.bak"
+fi
 set -a
 # shellcheck source=/dev/null
 . "$ETC/axiomrivet.conf"
 set +a
+
+# On a workstation, every port the deployment publishes must be free, or already this deployment's.
+# Otherwise its address would lead to another program (an SSH tunnel to a server on the same port,
+# say) while the install reports success. A server's ports are the operator's (and an upgrade from
+# the R1 layout finds its own services on them until it stops them below).
+if [ "$mode" = evaluation ]; then
+	ours=$(docker ps --filter label=com.docker.compose.project=axiomrivet --format '{{.Ports}}')
+	for p in "$AXR_HTTPS_PORT" "$AXR_APP_PORT" "$AXR_SUPABASE_PORT"; do
+		case "$ours" in *":$p->"*) continue ;; esac
+		if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+			hint="set another port for it in $ETC/axiomrivet.conf"
+			[ "$p" != "$AXR_HTTPS_PORT" ] || hint="run again with --port PORT"
+			die "port $p on 127.0.0.1 is already used by another program (lsof -nP -iTCP:$p -sTCP:LISTEN); $hint"
+		fi
+	done
+fi
 
 say "secrets (generated once, readable by $(id -un) only)"
 umask 077
@@ -152,6 +185,15 @@ if [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = Y ]; then
 	else
 		echo "unchanged"
 	fi
+elif docker info --format '{{range .SecurityOptions}}{{.}} {{end}}' | grep -q 'name=apparmor'; then
+	# Docker runs in a virtual machine that enforces AppArmor (colima, Lima): the profile must be
+	# loaded there, which this machine cannot do. Probe it with the proxy's pinned image.
+	say "AppArmor profile axiomrivet-app in Docker's virtual machine"
+	probe=$(sed -n 's/^ *image: *\(caddy:.*\)$/\1/p' "$APP/deploy/compose.yml" | head -n 1)
+	docker image inspect "$probe" >/dev/null 2>&1 || docker pull -q "$probe" >/dev/null
+	docker run --rm --security-opt apparmor=axiomrivet-app --entrypoint true "$probe" >/dev/null 2>&1 ||
+		die "Docker's virtual machine enforces AppArmor and has no profile axiomrivet-app. Load $APP/deploy/security/axiomrivet-app.apparmor into it (colima: colima ssh [-p PROFILE] -- sudo apparmor_parser -r -W $APP/deploy/security/axiomrivet-app.apparmor), then run install.sh again"
+	echo "loaded"
 fi
 
 if [ "$mode" = server ]; then
