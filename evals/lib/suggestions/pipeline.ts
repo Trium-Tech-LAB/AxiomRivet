@@ -10,8 +10,9 @@ import {
 import { PLANTED, type Scenario } from "../../suggestions/cases.ts";
 import { type Corpus, locate, type ObservedRun, type Place } from "./bench.ts";
 
-export function codeRun(scenario: Scenario, corpus: Corpus): ObservedRun {
-  const input: SuggestInput = {
+/** What the server would give the suggestion code for this scenario, every pair at once. */
+export function codeInput(scenario: Scenario, corpus: Corpus): SuggestInput {
+  return {
     entries: SG_ENTRIES.map((e) => ({ id: e.key, code: e.code, title: e.title, kind: e.kind })),
     documents: SG_ENTRIES.map((e) => ({
       id: e.key,
@@ -48,7 +49,10 @@ export function codeRun(scenario: Scenario, corpus: Corpus): ObservedRun {
       evidence: l.evidence.map((e) => e.key),
     })),
   };
-  const result = suggestLinks(input);
+}
+
+export function codeRun(scenario: Scenario, corpus: Corpus): ObservedRun {
+  const result = suggestLinks(codeInput(scenario, corpus));
   const place = (p: {
     documentId: string;
     fragmentId: string | null;

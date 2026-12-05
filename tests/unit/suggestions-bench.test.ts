@@ -9,9 +9,10 @@ import {
   oracleRun,
   scenarioOf,
 } from "../../evals/lib/suggestions/bench.ts";
-import { codeRun } from "../../evals/lib/suggestions/pipeline.ts";
+import { codeInput, codeRun } from "../../evals/lib/suggestions/pipeline.ts";
 import { type GateId, score, writesValue } from "../../evals/lib/suggestions/score.ts";
 import { PLANTED, SCENARIOS } from "../../evals/suggestions/cases.ts";
+import { suggestLinks } from "../../src/lib/links/suggest.ts";
 import { SG_ENTRIES, SG_ITEMS } from "../fixtures/suggestions.ts";
 
 let corpus: Corpus;
@@ -141,6 +142,18 @@ describe("suggested links bench: the suggestion code", () => {
       expect(result.hits, scenario.name).toEqual([]);
       expect(result.f1.found, scenario.name).toBe(scenario.expected.length);
       expect(result.f2.found, scenario.name).toBe(result.f2.of);
+    }
+  });
+
+  it("finds for one entry exactly the pairs touching it that it finds for all (the screen's focus)", () => {
+    for (const scenario of SCENARIOS) {
+      const input = codeInput(scenario, corpus);
+      const every = suggestLinks(input).suggestions;
+      for (const e of SG_ENTRIES)
+        expect(
+          suggestLinks({ ...input, focus: e.key }).suggestions,
+          `${scenario.name} ${e.key}`,
+        ).toEqual(every.filter((s) => s.fromId === e.key || s.toId === e.key));
     }
   });
 });
