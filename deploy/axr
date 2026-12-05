@@ -198,7 +198,9 @@ cmd_restore() {
 		exit 1
 	fi
 	local rows
-	rows=$(psql_admin -tA -c "select (select count(*) from auth.users) + (select count(*) from public.audit_event)")
+	# A fresh install holds no account, and only the audit events its migrations wrote (catalog
+	# rows, with no actor): the dump brings the same ones back.
+	rows=$(psql_admin -tA -c "select (select count(*) from auth.users) + (select count(*) from public.audit_event where actor_id is not null)")
 	if [ "$rows" != 0 ]; then
 		echo "axr: this database already holds accounts or audit events; restore only into a fresh install" >&2
 		exit 1
