@@ -3216,6 +3216,21 @@ export const fr: Messages = {
       empty: "Aucun fichier stocké à mettre dans une archive.",
     },
   },
+  deadlines: {
+    open: "Mes échéances",
+    title: "Mes échéances sur mes projets",
+    intro:
+      "Ce qui est en retard ou proche de l'échéance dans chaque projet que vous lisez, tel que le pilotage de chaque projet vous le liste, avec ses alertes et les questions en retard. Chaque ligne nomme son projet et ouvre son élément.",
+    none: "Rien en retard ni proche de l'échéance dans vos projets.",
+    alert: "Alerte",
+    questionsOverdue: "Questions en retard",
+    figures: {
+      documents_late: "Documents en retard",
+      remarks_overdue: "Remarques en retard",
+      remarks_due_soon: "Remarques à échéance proche (fenêtre de chaque projet)",
+      interfaces_overdue: "Éléments d'interface en retard",
+    },
+  },
   mail: {
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",

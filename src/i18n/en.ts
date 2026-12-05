@@ -3170,6 +3170,21 @@ export const en = {
       empty: "No stored file to put in an archive.",
     },
   },
+  deadlines: {
+    open: "My deadlines",
+    title: "My deadlines across my projects",
+    intro:
+      "What is late or due soon in every project you read, as each project's steering view lists it for you, with its alerts and the overdue questions. Each line names its project and opens its item.",
+    none: "Nothing late or due soon in your projects.",
+    alert: "Alert",
+    questionsOverdue: "Overdue questions",
+    figures: {
+      documents_late: "Late documents",
+      remarks_overdue: "Overdue remarks",
+      remarks_due_soon: "Remarks due soon (each project's window)",
+      interfaces_overdue: "Overdue interface items",
+    },
+  },
   mail: {
     invitation: {
       subject: "Invitation to a project on AxiomRivet",
