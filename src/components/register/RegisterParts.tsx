@@ -702,7 +702,9 @@ export function EntryDetail({
     (row.step === "approval" && has(roles, "approver") && "approval_returned") ||
     null;
   const sortSome = async (ids: string[], action: "reply_only" | "rework") => {
-    if (await run(() => sort({ data: { commentIds: ids, action } }))) setSelected([]);
+    // Only the remarks just sorted leave the selection: one ticked meanwhile stays ticked.
+    if (await run(() => sort({ data: { commentIds: ids, action } })))
+      setSelected((current) => current.filter((c) => !ids.includes(c)));
   };
 
   return (
