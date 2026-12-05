@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildPrompt } from "@/lib/assessment/prompt";
+import { looksLikeStandard } from "@/lib/intake/classify";
 import type { CandidateFragment } from "@/lib/llm";
+import { heldPassage } from "@/lib/reference/held";
 import { clausesOf } from "@/lib/reference/import.server";
 import { mayReachModel, PassageWithheld } from "@/lib/reference/passages";
 import { buildRequirementPrompt } from "@/lib/requirements/prompt";
@@ -86,5 +88,40 @@ describe("what reaches the model provider", () => {
     expect(buildRequirementPrompt({ ...fragment, pieceKind: "regulation" }).user).toContain(
       MARBLE_PASSAGE,
     );
+  });
+});
+
+describe("failing closed on passages (expert review)", () => {
+  const read = new Map([
+    ["c", { article: "1", pieceKind: "cctp" }],
+    ["s", { article: "2.1", pieceKind: "mandatory_standard" }],
+  ]);
+
+  it("withholds a passage whose fragment is not read, and a standard's in an export while off", () => {
+    expect(heldPassage(read, "c", "P")).toBe("P");
+    expect(heldPassage(read, "missing", "P")).toBeNull();
+    expect(heldPassage(read, "missing", "P", { modelPassages: true })).toBeNull();
+    expect(heldPassage(read, "s", "P")).toBe("P");
+    expect(heldPassage(read, "s", "P", { modelPassages: false })).toBeNull();
+    expect(heldPassage(read, "s", "P", { modelPassages: true })).toBe("P");
+    expect(heldPassage(read, null, "P", { modelPassages: false })).toBe("P");
+    expect(heldPassage(read, "c", null)).toBeNull();
+  });
+
+  it("sends a dropped file that opens with a standard's reference to the references screen", () => {
+    for (const [path, sample] of [
+      ["lot/NF EN 12101-6.pdf", ""],
+      ["DTU_68.3.pdf", ""],
+      ["iso-1234.docx", ""],
+      ["lot/piece.pdf", "NF EN 1234-5 Fabricated invented title"],
+      ["lot/piece.pdf", "  ISO 9999 invented"],
+    ] as [string, string][])
+      expect(looksLikeStandard(path, sample), path + sample).toBe(true);
+    for (const [path, sample] of [
+      ["CCTP lot CVC.pdf", "1 Objet. Les gaines respectent la NF EN 12237."],
+      ["note.docx", "Note de calcul"],
+      ["ENTREE-12.pdf", ""],
+    ] as [string, string][])
+      expect(looksLikeStandard(path, sample), path + sample).toBe(false);
   });
 });

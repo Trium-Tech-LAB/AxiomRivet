@@ -7,12 +7,14 @@ import { translate } from "@/i18n";
 import { runCheck } from "@/lib/checks/run.server";
 import { buildResponseSheet } from "@/lib/export.server";
 import { type Prompt, SimulatedModel } from "@/lib/llm";
+import { readFragments } from "@/lib/reference/held";
 import { importReferenceFile, type ReferenceOptions } from "@/lib/reference/import.server";
 import { readReferenceSettings } from "@/lib/reference/settings.server";
 import { proposeRequirements } from "@/lib/requirements/propose.server";
+import { readSource } from "@/lib/source/read.server";
 import { MARBLE_PASSAGE, md, REGULATION_MD, STANDARD_MD, standardPdf } from "../fixtures/reference";
-import { addExternal } from "./access-setup";
-import { ductCheck, ok } from "./checks-setup";
+import { addExternal, piece } from "./access-setup";
+import { done, ductCheck, ok } from "./checks-setup";
 import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
 
 // R17: regulations and standards imported per deployment. The mode and the switches are
@@ -21,6 +23,9 @@ import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
 
 const AR070 = "AR070";
 const PERMISSION_DENIED = "42501";
+const CHECK_VIOLATION = "23514";
+/** A check input's passage, quoted as the export carries it: a run of MARBLE_PASSAGE. */
+const INPUT_PASSAGE = "fabricated pressure of 1234 Pa";
 const SCAN = new Uint8Array(
   readFileSync(fileURLToPath(new URL("../fixtures/files/scan.pdf", import.meta.url))),
 );
@@ -150,6 +155,8 @@ describe("deployment settings and the licence declaration", () => {
     ok(await declare(admin.db, true, false, false));
     expect((await settings(admin.db, "licensed_text", true)).error?.code).toBe(AR070);
     expect((await settings(admin.db, "licensed_text", false, true)).error?.code).toBe(AR070);
+    // Nor an external party's reading in reference_only: it would reach a standard's stored file.
+    expect((await settings(admin.db, "reference_only", false, true)).error?.code).toBe(AR070);
     expect(await readReferenceSettings(admin.db)).toEqual({
       mode: "reference_only",
       modelPassages: false,
@@ -175,19 +182,21 @@ describe("deployment settings and the licence declaration", () => {
     const declared = ok(
       await admin.db
         .from("licence_declaration")
-        .select("declared_by_name, created_at")
+        .select("declared_by_name, content_digest, created_at")
         .eq("id", declarationId)
         .single(),
     );
     expect(declared.declared_by_name).toBe("Fabricated Operator");
+    expect(declared.content_digest).toMatch(/^[0-9a-f]{64}$/);
     const set = ok(
       await admin.db
         .from("reference_setting")
-        .select("operator_name, declaration_id, created_at")
+        .select("operator_name, declaration_id, content_digest, created_at")
         .eq("id", settingId)
         .single(),
     );
     expect([set.operator_name, set.declaration_id]).toEqual(["Fabricated Operator", declarationId]);
+    expect(set.content_digest).toMatch(/^[0-9a-f]{64}$/);
     expect(await readReferenceSettings(admin.db)).toEqual({
       mode: "licensed_text",
       modelPassages: true,
@@ -426,8 +435,117 @@ describe("in reference_only", () => {
   });
 });
 
+describe("a decision on a requirement", () => {
+  const passage = "Les gaines fabriquees respectent une vitesse de 4 m/s.";
+  let proposedId: string;
+  let otherFragmentId: string;
+  let limited: User;
+
+  const fragmentOf = async (documentId: string) =>
+    ok(await admin.db.from("fragment").select("id").eq("document_id", documentId).single()).id;
+
+  beforeAll(async () => {
+    const packageA = ok(
+      await admin.db
+        .from("work_package")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("code", "A")
+        .single(),
+    ).id;
+    const packageB = ok(
+      await admin.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "B",
+        p_name: "Lot B",
+        p_trade: "hvac",
+      }),
+    );
+    const inB = await fragmentOf(
+      (await piece(admin.db, projectId, "cctp", [packageB], passage)) as string,
+    );
+    otherFragmentId = await fragmentOf(
+      (await piece(admin.db, projectId, "cctp", [packageB], passage)) as string,
+    );
+    proposedId = ok(
+      await admin.db.rpc("propose_requirement", {
+        p_fragment_id: inB,
+        p_text: "Typed by a person.",
+        p_passage: passage,
+        p_origin: "human",
+      }),
+    );
+    const { requirement_id } = ok(
+      await admin.db
+        .from("requirement_version")
+        .select("requirement_id")
+        .eq("id", proposedId)
+        .single(),
+    );
+    done(
+      await admin.db.rpc("set_work_package", {
+        p_table: "requirement",
+        p_row_id: requirement_id,
+        p_work_package_id: packageB,
+      }),
+    );
+    limited = await newUser();
+    const internal = ok(
+      await admin.db
+        .from("party")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("kind", "internal")
+        .single(),
+    ).id;
+    ok(
+      await admin.db.rpc("add_party_member", {
+        p_party_id: internal,
+        p_email: limited.email,
+        p_work_package_ids: [packageA],
+      }),
+    );
+    ok(
+      await admin.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: limited.email,
+        p_role: "change_manager",
+      }),
+    );
+  });
+
+  it("is refused to an account limited to another work package", async () => {
+    const decided = await limited.db.rpc("decide_requirement", {
+      p_revises_id: proposedId,
+      p_status: "rejected",
+      p_text: "Typed by a person.",
+      p_passage: passage,
+    });
+    expect(decided.error?.code).toBe(PERMISSION_DENIED);
+  });
+
+  it("keeps the requirement on its own document", async () => {
+    const repointed = await admin.db.rpc("decide_requirement", {
+      p_revises_id: proposedId,
+      p_status: "validated",
+      p_text: "Typed by a person.",
+      p_passage: passage,
+      p_fragment_id: otherFragmentId,
+      p_quantity_kind: "velocity",
+      p_comparator: "le",
+      p_threshold: "4",
+      p_unit: "m/s",
+    });
+    expect(repointed.error?.code).toBe(CHECK_VIOLATION);
+  });
+});
+
 describe("in licensed_text", () => {
   let standardId: string;
+  let pdfId: string;
+  let marbleFragmentId: string;
+  let validatedId: string;
+  let checkId: string;
 
   /** A model that records each prompt it is sent. */
   class Recording extends SimulatedModel {
@@ -461,6 +579,7 @@ describe("in licensed_text", () => {
       { name: "FAB-STD-0012.pdf", type: "application/pdf", bytes: await standardPdf() },
       { kind: "mandatory_standard", reference: "FAB-STD-0012" },
     );
+    pdfId = pdf.documentId;
     expect([pdf.stored, pdf.clauseCount]).toEqual([true, 4]);
     expect(pdf.fragmentCount).toBeGreaterThanOrEqual(4);
   });
@@ -480,6 +599,7 @@ describe("in licensed_text", () => {
         .eq("article", "2.1")
         .single(),
     );
+    marbleFragmentId = fragment.id;
     const forged = await admin.db.rpc("propose_requirement", {
       p_fragment_id: fragment.id,
       p_text: "Forged.",
@@ -498,7 +618,7 @@ describe("in licensed_text", () => {
         p_origin: "human",
       }),
     );
-    ok(
+    validatedId = ok(
       await admin.db.rpc("decide_requirement", {
         p_revises_id: proposed,
         p_status: "validated",
@@ -517,12 +637,24 @@ describe("in licensed_text", () => {
         .eq("id", proposed)
         .single(),
     );
-    const { checkId } = await ductCheck(admin.db, projectId, version.requirement_id);
+    ({ checkId } = await ductCheck(admin.db, projectId, version.requirement_id));
     await runCheck(admin.db, serviceClient(), admin.userId, checkId);
-    // Nor does the export of the checks carry its passage.
+    ok(
+      await admin.db.rpc("enter_check_input", {
+        p_check_id: checkId,
+        p_name: "flow",
+        p_value: "1234",
+        p_unit: "m3/h",
+        p_source: "passage",
+        p_fragment_id: marbleFragmentId,
+        p_passage: INPUT_PASSAGE,
+      }),
+    );
+    // Nor does the export of the checks carry its passage, the requirement's or a value's.
     const cells = await checkCells(admin.db);
     expect(cells.some((c) => c.includes("Typed by a person."))).toBe(true);
     expect(cells.some((c) => c.includes(MARBLE_PASSAGE))).toBe(false);
+    expect(cells.some((c) => c.includes(`"${INPUT_PASSAGE}"`))).toBe(false);
   });
 
   it("sends them once the operator turns the switch on under a declaration that covers it", async () => {
@@ -530,13 +662,46 @@ describe("in licensed_text", () => {
     const model = new Recording();
     await proposeRequirements(admin.db, model, projectId);
     expect(model.prompts.some((p) => /fabricated rivet/i.test(p.user))).toBe(true);
-    expect((await checkCells(admin.db)).some((c) => c.includes(MARBLE_PASSAGE))).toBe(true);
+    const cells = await checkCells(admin.db);
+    expect(cells.some((c) => c.includes(MARBLE_PASSAGE))).toBe(true);
+    expect(cells.some((c) => c.includes(`"${INPUT_PASSAGE}"`))).toBe(true);
   });
 
   it("hides a standard's fragments again once back in reference_only", async () => {
+    const { storage_path: path } = ok(
+      await admin.db.from("document").select("storage_path").eq("id", pdfId).single(),
+    );
+    if (!path) throw new Error("the standard's file is stored in licensed_text");
+    expect((await admin.db.storage.from("documents").download(path)).error).toBeNull();
+    expect(await readSource(admin.db, { documentId: pdfId })).not.toBeNull();
     ok(await settings(admin.db, "reference_only"));
     expect(await fragmentCount(admin.db, standardId)).toBe(0);
     expect(await clausesOf(admin.db, standardId)).toHaveLength(5);
+    // Its stored file is no longer read, nor its passages shown, exported or cited anew.
+    expect((await admin.db.storage.from("documents").download(path)).error).not.toBeNull();
+    expect(await readSource(admin.db, { documentId: pdfId })).toBeNull();
+    expect((await readFragments(admin.db, [marbleFragmentId])).size).toBe(0);
+    const cells = await checkCells(admin.db);
+    expect(cells.some((c) => c.includes("Typed by a person."))).toBe(true);
+    expect(cells.some((c) => c.includes(MARBLE_PASSAGE))).toBe(false);
+    expect(cells.some((c) => c.includes(`"${INPUT_PASSAGE}"`))).toBe(false);
+    const decided = await admin.db.rpc("decide_requirement", {
+      p_revises_id: validatedId,
+      p_status: "rejected",
+      p_text: "Typed by a person.",
+      p_passage: MARBLE_PASSAGE,
+    });
+    expect(decided.error?.code).toBe(AR070);
+    const entered = await admin.db.rpc("enter_check_input", {
+      p_check_id: checkId,
+      p_name: "flow",
+      p_value: "1234",
+      p_unit: "m3/h",
+      p_source: "passage",
+      p_fragment_id: marbleFragmentId,
+      p_passage: INPUT_PASSAGE,
+    });
+    expect(entered.error?.code).toBe(AR070);
     // A new import of a standard keeps references only again.
     const again = await imported(admin.db, markdown("FAB-STD-0013.md", STANDARD_MD), {
       kind: "voluntary_standard",
