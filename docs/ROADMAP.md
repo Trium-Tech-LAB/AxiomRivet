@@ -1,7 +1,8 @@
 # Roadmap by trade
 
-**Status: approved up to version 1.2 (steps R1 to R48)** by the maintainer on 2026-12-04; steps
-R49 to R78 (versions 1.3 to 1.6) are not approved and nothing is built from them. This document
+**Status: approved up to version 1.2 (steps R1 to R48)** by the maintainer on 2026-12-04, and
+**version 1.3 (steps R49 to R56)** on 2026-12-06; steps R57 to R78 (versions 1.4 to 1.6) are not
+approved and nothing is built from them. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
