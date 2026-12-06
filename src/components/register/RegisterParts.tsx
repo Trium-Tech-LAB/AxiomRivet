@@ -652,13 +652,31 @@ export function RowAction({
         {t("register.codes.open")}
       </Link>
     );
+  // An action the person's roles do not allow is named, with the role it waits for, rather than
+  // left as an empty cell (audit of 1.2).
+  const awaited = action ? undefined : AWAITED_ROLES[row.step];
   return (
     <div className="flex flex-col gap-1">
       {action}
+      {awaited && !(row.step === "drafting" && office) && (
+        <span className="text-xs text-muted-foreground" data-testid="awaited-role">
+          {t("register.actions.awaitedRole", {
+            roles: awaited.map((r) => t(`workflow.roles.${r}`)).join(t("register.actions.or")),
+          })}
+        </span>
+      )}
       <Refusal error={error} />
     </div>
   );
 }
+
+/** The roles each step of an index waits for, when the person looking holds none of them. */
+const AWAITED_ROLES: Partial<Record<RegisterRow["step"], ProjectRole[]>> = {
+  drafting: ["producer"],
+  verification: ["checker"],
+  approval: ["approver"],
+  deposit: ["producer", "change_manager"],
+};
 
 /**
  * The project manager's return of an index. With the project's saved mapping, choosing the file

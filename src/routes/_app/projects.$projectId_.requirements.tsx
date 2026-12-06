@@ -1,4 +1,5 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Hint } from "@/components/Hint";
@@ -16,6 +17,7 @@ import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { getProject } from "@/lib/projects";
 import { KINDS as REGISTER_KINDS, type Kind as RegisterKind } from "@/lib/register/calibration";
 import {
+  addRequirement,
   decideClassRequirement,
   decideRequirement,
   listRequirements,
@@ -260,6 +262,7 @@ function RequirementsPage() {
                     {t("requirements.refusedCitation")}
                   </Badge>
                 )}
+                {!reading && <ManualRequirement fragmentId={f.id} text={f.text} />}
               </li>
             ))}
           </ol>
@@ -684,6 +687,85 @@ function ConcernForm({ selected }: { selected: RequirementRow }) {
             {t("requirements.concerns.save")}
           </Button>
         </div>
+      )}
+    </form>
+  );
+}
+
+/** A requirement the model missed, entered by hand on this fragment (audit of 1.2). */
+function ManualRequirement({ fragmentId, text }: { fragmentId: string; text: string }) {
+  const t = useT();
+  const router = useRouter();
+  const add = useServerFn(addRequirement);
+  // A click before hydration would be lost.
+  const hydrated = useHydrated();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!open)
+    return (
+      <div className="mt-2">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2"
+          disabled={!hydrated}
+          onClick={() => setOpen(true)}
+        >
+          {t("requirements.manual.open")}
+        </Button>
+      </div>
+    );
+  return (
+    <form
+      className="mt-2 flex flex-col gap-2"
+      aria-label={t("requirements.manual.open")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        setPending(true);
+        setError(null);
+        try {
+          const outcome = await add({
+            data: {
+              fragmentId,
+              text: String(form.get("text") ?? ""),
+              passage: String(form.get("passage") ?? ""),
+            },
+          });
+          if (!outcome.ok) setError(t(`requirements.errors.${outcome.error}`));
+          else {
+            setOpen(false);
+            await router.invalidate();
+          }
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <Label htmlFor={`manual-text-${fragmentId}`}>{t("requirements.manual.text")}</Label>
+      <Textarea id={`manual-text-${fragmentId}`} name="text" required maxLength={2000} rows={2} />
+      <Label htmlFor={`manual-passage-${fragmentId}`}>{t("requirements.manual.passage")}</Label>
+      <Textarea
+        id={`manual-passage-${fragmentId}`}
+        name="passage"
+        required
+        maxLength={4000}
+        rows={2}
+        defaultValue={text}
+      />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={pending}>
+          {t("requirements.manual.add")}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+          {t("requirements.manual.cancel")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
       )}
     </form>
   );

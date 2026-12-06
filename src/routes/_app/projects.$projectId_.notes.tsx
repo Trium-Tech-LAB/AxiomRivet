@@ -362,6 +362,16 @@ function ItemActions({
     const spec = ruleInputs(rule);
     return (
       <div className="flex flex-col gap-2">
+        {/* Why no rule can be run here, rather than a missing form (audit of 1.2). */}
+        {!data.canCheck ? (
+          <p className="text-xs text-muted-foreground" data-testid="check-needs-role">
+            {t("notes.checkNeedsProducer")}
+          </p>
+        ) : data.requirements.length === 0 ? (
+          <p className="text-xs text-muted-foreground" data-testid="check-needs-requirement">
+            {t("notes.checkNeedsRequirement")}
+          </p>
+        ) : null}
         {data.canCheck && data.requirements.length > 0 && (
           <form
             className="flex flex-wrap items-end gap-2"

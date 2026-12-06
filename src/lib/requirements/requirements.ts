@@ -236,7 +236,7 @@ export const runRequirementProposal = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     let model: ModelClient;
     try {
-      model = await resolveModel("default");
+      model = await resolveModel("requirement_extraction");
     } catch (error) {
       if (error instanceof NoProviderError)
         return { ok: false as const, error: "noProvider" as const };
@@ -258,6 +258,34 @@ const quantitySchema = z.object({
   tolerance: z.string().trim().regex(THRESHOLD_PATTERN),
   unit: z.string().trim().min(1).max(20),
 });
+
+/**
+ * A requirement the model missed, entered by a person on one fragment of a contract piece: the
+ * cited passage must be an exact extract of that fragment (invariant 2, checked by the database).
+ * It enters as proposed, with origin `human`, and is validated like any other.
+ */
+export const addRequirement = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      fragmentId: z.uuid(),
+      text: z.string().trim().min(1).max(2000),
+      passage: z.string().trim().min(1).max(4000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("propose_requirement", {
+      p_fragment_id: data.fragmentId,
+      p_text: data.text,
+      p_passage: data.passage.normalize("NFC"),
+      p_origin: "human",
+    });
+    if (error?.code === "23514")
+      return { ok: false as const, error: "passageNotInFragment" as const };
+    if (error?.code === "42501") return { ok: false as const, error: "forbidden" as const };
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
 
 export const decideRequirement = createServerFn({ method: "POST" })
   .validator(

@@ -114,7 +114,7 @@ export const proposeInventory = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     let model: ModelClient;
     try {
-      model = await resolveModel("default");
+      model = await resolveModel("note_inventory");
     } catch (error) {
       if (error instanceof NoProviderError)
         return { ok: false as const, error: "noProvider" as const };

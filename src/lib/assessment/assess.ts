@@ -12,7 +12,7 @@ export const runAssessment = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     let model: ModelClient;
     try {
-      model = await resolveModel("default");
+      model = await resolveModel("reply_proposal");
     } catch (error) {
       if (error instanceof NoProviderError)
         return { ok: false as const, error: "noProvider" as const };
