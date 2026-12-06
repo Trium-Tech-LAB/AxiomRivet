@@ -76,7 +76,7 @@ export const getDatasheets = createServerFn({ method: "GET" })
           await supabase
             .from("datasheet_row")
             .select(
-              "id, kind, passage, value, unit, requirement_id, requirement_version_id, requirement_passage, flag",
+              "id, kind, passage, fragment_id, value, unit, requirement_id, requirement_version_id, requirement_passage, flag, requirement_version(fragment_id)",
             )
             .eq("comparison_id", comparison.id)
             .order("ordinal"),

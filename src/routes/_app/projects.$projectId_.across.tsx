@@ -1,5 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -186,9 +187,16 @@ function CandidateRow({
       <p className="whitespace-pre-wrap">{candidate.text}</p>
       <figure className="border-l-2 pl-2 text-xs text-muted-foreground">
         <figcaption>{t("across.novelty.passage", { to: toIndex })}</figcaption>
-        <blockquote className="line-clamp-4 whitespace-pre-wrap" data-testid="passage">
-          {candidate.passage.join("\n")}
-        </blockquote>
+        <div className="flex items-start gap-2">
+          <blockquote className="line-clamp-4 whitespace-pre-wrap" data-testid="passage">
+            {candidate.passage.join("\n")}
+          </blockquote>
+          {candidate.fragmentId && (
+            <SourceButton
+              source={{ fragmentId: candidate.fragmentId, passage: candidate.passage[0] }}
+            />
+          )}
+        </div>
       </figure>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{where}</span>

@@ -23,6 +23,7 @@ export type Candidate = {
   location: Location;
   /** The paragraphs compared, as they read in the reviewed index. */
   passage: string[];
+  fragmentId: string | null;
   decision: NoveltyDecision | null;
 };
 
@@ -128,18 +129,18 @@ export async function compareReturns(
   for (const d of decisions.data ?? [])
     decisionOf.set(d.comment_id, { decision: d.decision, evidence: d.evidence });
 
-  const fragmentCache = new Map<string, Promise<IndexFragment[]>>();
+  const fragmentCache = new Map<string, Promise<(IndexFragment & { id: string })[]>>();
   const fragmentsOf = (documentId: string) => {
     let found = fragmentCache.get(documentId);
     if (!found) {
       found = (async () => {
         const rows = await supabase
           .from("fragment")
-          .select("page, article, text, ordinal")
+          .select("id, page, article, text, ordinal")
           .eq("document_id", documentId)
           .order("ordinal");
         if (rows.error) throw new Error(rows.error.message);
-        return rows.data.map((f) => ({ page: f.page, article: f.article, text: f.text }));
+        return rows.data.map((f) => ({ id: f.id, page: f.page, article: f.article, text: f.text }));
       })();
       fragmentCache.set(documentId, found);
     }
@@ -218,6 +219,8 @@ export async function compareReturns(
           text: c.original_text,
           location,
           passage,
+          // The first paragraph compared, for the source viewer.
+          fragmentId: now.find((f) => f.text === passage[0])?.id ?? null,
           decision: decisionOf.get(c.id)?.decision ?? null,
         });
       }

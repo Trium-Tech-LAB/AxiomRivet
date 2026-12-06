@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { PieceKind } from "@/components/project/piece";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -263,9 +264,14 @@ function GroupCard({ group }: { group: Group }) {
               <td className="py-2 pr-3">
                 <p>{m.text}</p>
                 {m.passage ? (
-                  <blockquote className="mt-1 border-l-2 pl-2 text-xs text-muted-foreground">
-                    {m.passage}
-                  </blockquote>
+                  <div className="mt-1 flex items-start gap-2">
+                    <blockquote className="border-l-2 pl-2 text-xs text-muted-foreground">
+                      {m.passage}
+                    </blockquote>
+                    {m.fragmentId && (
+                      <SourceButton source={{ fragmentId: m.fragmentId, passage: m.passage }} />
+                    )}
+                  </div>
                 ) : (
                   m.source.phase === "reference" &&
                   m.source.kind !== "regulation" &&

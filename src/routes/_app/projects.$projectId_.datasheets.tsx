@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -213,8 +214,11 @@ function RowCard({
         {row.passage && (
           <>
             <dt className="text-muted-foreground">{t("datasheets.characteristic")}</dt>
-            <dd>
+            <dd className="flex items-start gap-2">
               <q>{row.passage}</q>
+              {row.fragment_id && (
+                <SourceButton source={{ fragmentId: row.fragment_id, passage: row.passage }} />
+              )}
             </dd>
           </>
         )}
@@ -229,8 +233,16 @@ function RowCard({
         {row.requirement_passage && (
           <>
             <dt className="text-muted-foreground">{t("datasheets.requirement")}</dt>
-            <dd>
+            <dd className="flex items-start gap-2">
               <q>{row.requirement_passage}</q>
+              {row.requirement_version?.fragment_id && (
+                <SourceButton
+                  source={{
+                    fragmentId: row.requirement_version.fragment_id,
+                    passage: row.requirement_passage,
+                  }}
+                />
+              )}
             </dd>
           </>
         )}

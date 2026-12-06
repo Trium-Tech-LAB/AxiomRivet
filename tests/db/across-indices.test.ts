@@ -45,6 +45,8 @@ describe("new remarks on an unchanged passage (R37a)", () => {
       absent: 0,
       noText: 0,
     });
+    // The viewer opens the first paragraph compared, a fragment of the reviewed index.
+    expect(returnB?.candidates[0]?.fragmentId).toEqual(expect.any(String));
     expect(returnB?.candidates[0]?.passage).toEqual([
       "1  Objet de la note",
       "La note traite du réseau de soufflage du niveau 2.",

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { LinksPanel } from "@/components/links/LinksPanel";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -1292,6 +1293,9 @@ function ExchangeView({
                 </a>
               ) : (
                 f.fileName
+              )}{" "}
+              {/\.(pdf|xlsx|docx)$/i.test(f.fileName) && (
+                <SourceButton source={{ indexFileId: f.id }} className="align-middle" />
               )}{" "}
               <span className="text-muted-foreground">{date.format(new Date(f.at))}</span>
               {f.hours !== null && (

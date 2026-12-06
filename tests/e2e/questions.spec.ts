@@ -89,6 +89,12 @@ for (const locale of ["en", "fr"] as const) {
     });
     await expect(asked.getByTestId("question-status")).toHaveText(t("questions.statuses.open"));
     await expect(asked.getByText(PASSAGE)).toBeVisible();
+    // The cited passage opens the source viewer (audit of 1.2).
+    const viewer = page.getByRole("complementary", { name: t("source.title") });
+    await asked.getByRole("button", { name: t("source.open") }).click();
+    await expect(viewer).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
     await expect(page.getByTestId("question-overdue")).toHaveCount(1);
 
     // Our side: the party's counts equal the lists they open.

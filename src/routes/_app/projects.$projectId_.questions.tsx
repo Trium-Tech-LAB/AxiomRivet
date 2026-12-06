@@ -1,6 +1,7 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -244,8 +245,9 @@ function NewQuestion({ loaded, onDone }: { loaded: Loaded; onDone: () => void })
       {kind === "passage" && fragment && (
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-passage`}>{t("questions.passage")}</Label>
-          <p className="text-xs text-muted-foreground">
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
             {t("questions.passageOf", { file: fragment.fileName })}
+            <SourceButton source={{ fragmentId: fragment.id, passage }} />
           </p>
           <Textarea
             id={`${id}-passage`}
@@ -337,9 +339,14 @@ function QuestionCard({ question: q, side }: { question: Question; side: Questio
         <span className="text-muted-foreground">({t("questions.entered")})</span>
       </p>
       {q.link.kind === "passage" && (
-        <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-line text-muted-foreground">
-          {q.link.passage}
-        </blockquote>
+        <div className="flex items-start gap-2">
+          <blockquote className="border-l-2 pl-3 text-sm whitespace-pre-line text-muted-foreground">
+            {q.link.passage}
+          </blockquote>
+          {q.link.fragmentId && (
+            <SourceButton source={{ fragmentId: q.link.fragmentId, passage: q.link.passage }} />
+          )}
+        </div>
       )}
       <p className="text-sm whitespace-pre-line" data-testid="question-body">
         {q.body}

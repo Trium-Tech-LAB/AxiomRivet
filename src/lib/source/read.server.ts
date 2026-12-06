@@ -14,7 +14,8 @@ type Db = SupabaseClient<Database>;
 export type Source =
   | { fragmentId: string; passage?: string }
   | { documentId: string; page?: number; rect?: number[] }
-  | { intakeFileId: string };
+  | { intakeFileId: string }
+  | { indexFileId: string };
 
 export type SourceView = { fileName: string } & (
   | {
@@ -100,6 +101,23 @@ async function resolve(db: Db, source: Source): Promise<Target | null> {
       rect: source.rect ?? null,
       passage: "",
       documentId: data.id,
+    };
+  }
+  if ("indexFileId" in source) {
+    // A file a design office deposited on an index (R12), read under the same row and storage
+    // policies as its download link.
+    const { data } = await db
+      .from("index_file")
+      .select("file_name, storage_path")
+      .eq("id", source.indexFileId)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      ...none,
+      fileName: data.file_name,
+      path: data.storage_path,
+      passage: "",
+      documentId: null,
     };
   }
   const { data } = await db

@@ -61,6 +61,12 @@ for (const [locale, c] of [
     await expect(candidate).toContainText(c.across.novelty.reliability.partial);
     await expect(candidate).toContainText(c.across.novelty.state.proposed);
     await expect(candidate.getByTestId("passage")).toContainText("La note traite du réseau");
+    // The passage compared opens the source viewer (audit of 1.2).
+    const viewer = page.getByRole("complementary", { name: t("source.title") });
+    await candidate.getByRole("button", { name: t("source.open") }).click();
+    await expect(viewer).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
     await expect(
       main.getByText(
         t("across.novelty.notProposed", {
