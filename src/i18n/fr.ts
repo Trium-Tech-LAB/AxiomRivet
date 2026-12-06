@@ -2307,7 +2307,7 @@ export const fr: Messages = {
     office: {
       unread: "Pas encore lu par l'outil",
       read: "Lire ce dépôt",
-      readWho: "Un producteur, vérificateur ou approbateur le lit.",
+      readWho: "Le propriétaire du projet le lit, comme tout import.",
       send: "Envoyer à {office}",
       remarks: "Remarques, une par ligne",
       exchange: "Avec le BE",

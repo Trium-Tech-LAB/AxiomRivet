@@ -25,6 +25,8 @@ export type Exchange = {
      * reader cannot tell (an external account reads no execution document).
      */
     read: boolean | null;
+    /** Whether the reader may read it now: imports are the project owner's (document_insert). */
+    canRead: boolean;
   }[];
   returns: {
     eventId: string;
@@ -75,7 +77,9 @@ export async function readExchanges(
   const [files, events, remarks, replies, packages, decided, causes] = await Promise.all([
     supabase
       .from("index_file")
-      .select("id, entry_id, index_label, file_name, storage_path, created_at, declared_hours")
+      .select(
+        "id, project_id, entry_id, index_label, file_name, storage_path, created_at, declared_hours",
+      )
       .in("entry_id", entryIds)
       .order("created_at"),
     supabase
@@ -155,6 +159,14 @@ export async function readExchanges(
   const readKeys = imported
     ? new Set(imported.map((d) => `${d.register_entry_id}/${d.index_label}`))
     : null;
+  const projectIds = [...new Set(must(files).map((f) => f.project_id))];
+  const owned = new Set<string>();
+  if (readKeys)
+    for (const projectId of projectIds) {
+      const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+      if (owner.error) throw new Error(owner.error.message);
+      if (owner.data === true) owned.add(projectId);
+    }
   const urls = await Promise.all(
     must(files).map(async (f) => {
       const signed = await supabase.storage
@@ -172,6 +184,7 @@ export async function readExchanges(
       url: urls[i] ?? null,
       hours: f.declared_hours,
       read: readKeys ? readKeys.has(`${f.entry_id}/${f.index_label}`) : null,
+      canRead: owned.has(f.project_id),
     });
   });
   for (const e of must(events))

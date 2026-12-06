@@ -2269,7 +2269,7 @@ export const en = {
     office: {
       unread: "Not read by the tool yet",
       read: "Read this deposit",
-      readWho: "A producer, checker or approver reads it.",
+      readWho: "The project owner reads it, as every import.",
       send: "Send to {office}",
       remarks: "Remarks, one per line",
       exchange: "With the design office",

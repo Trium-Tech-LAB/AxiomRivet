@@ -1285,7 +1285,7 @@ function ExchangeView({
               {f.read === false && (
                 <span className="ml-2 inline-flex items-center gap-2" data-testid="deposit-unread">
                   <Badge variant="outline">{t("register.office.unread")}</Badge>
-                  {reviewer ? (
+                  {f.canRead ? (
                     <Button
                       size="sm"
                       variant="outline"
