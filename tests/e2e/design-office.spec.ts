@@ -104,6 +104,12 @@ for (const [locale, c] of [
     // Typed before hydration, a controlled field would be emptied by it.
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("index-file")).toContainText("note-a.pdf");
+    // The deposit opens in the source viewer, not only as a download (audit of 1.2).
+    const viewer = page.getByRole("complementary", { name: c.source.title });
+    await page.getByTestId("index-file").getByRole("button", { name: c.source.open }).click();
+    await expect(viewer).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
     await page
       .getByLabel(c.refusals.columns.cause)
       .selectOption({ label: c.refusals.causes.calculation_to_redo });

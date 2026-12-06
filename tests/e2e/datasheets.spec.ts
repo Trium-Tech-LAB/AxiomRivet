@@ -94,6 +94,15 @@ for (const locale of ["en", "fr"] as const) {
         "Le débit d'air neuf soufflé par la centrale CTA-01 est d'au moins 3 200 m³/h.",
       ),
     ).toBeVisible();
+    // Each side of the pair opens the source viewer (audit of 1.2: plain text before).
+    const viewer = page.getByRole("complementary", { name: t("source.title") });
+    await flow
+      .getByRole("button", { name: t("source.open") })
+      .first()
+      .click();
+    await expect(viewer).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
     await expect(
       comparison.getByRole("region", { name: t("datasheets.noRequirement") }),
     ).toBeVisible();

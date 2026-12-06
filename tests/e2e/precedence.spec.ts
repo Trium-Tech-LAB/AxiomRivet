@@ -133,6 +133,15 @@ for (const locale of ["en", "fr"] as const) {
     const applying = velocity.locator('[data-testid="precedence-member"][data-applies="true"]');
     await expect(applying).toContainText(CONTRACT);
     await expect(applying).toContainText(t("precedence.appliesBadge"));
+    // The passage of the applying requirement opens the source viewer (audit of 1.2).
+    const viewer = page.getByRole("complementary", { name: t("source.title") });
+    await applying
+      .getByRole("button", { name: t("source.open") })
+      .first()
+      .click();
+    await expect(viewer).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
 
     // A velocity against a pressure: the rule asks a person, who records which applies and why.
     await createGroup("Main duct, velocity and pressure", [CONTRACT, DECREE]);

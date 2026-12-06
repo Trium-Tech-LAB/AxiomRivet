@@ -124,6 +124,8 @@ export const listPrecedence = createServerFn({ method: "GET" })
             : null,
         // A passage only where R17 lets this caller read it.
         passage: v ? heldPassage(read, v.fragment_id as string | null, v.passage) : null,
+        // The viewer opens it under the same rules (read.server.ts checks R17 again).
+        fragmentId: (v?.fragment_id as string | null | undefined) ?? null,
         source: {
           phase: document?.phase ?? null,
           kind: (document?.piece_kind ?? null) as PieceKind | null,

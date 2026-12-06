@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readDepositFile } from "@/lib/execution/import.server";
 import { readExchanges } from "@/lib/office/office.server";
+import { readSource } from "@/lib/source/read.server";
 import { NOTE_DOCX, NOTE_PDF } from "../fixtures/calc-notes";
 import { addExternal } from "./access-setup";
 import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
@@ -83,5 +84,17 @@ describe("a deposited calculation note", () => {
       error: "depositSameAsEarlier",
     });
     expect((await event(t.checker.db, t.other, "verified")).error?.code).toBe(NOTE_UNSETTLED);
+  });
+
+  it("opens in the source viewer for those who read the deposit, never for others", async () => {
+    const [file] = await exchange(t.note);
+    if (!file) throw new Error("no deposit");
+    // Audit of 1.2: a deposit was a download link only.
+    for (const reader of [t.owner.db, t.checker.db, t.office.db]) {
+      const view = await readSource(reader, { indexFileId: file.id });
+      expect(view?.kind).toBe("pdf");
+      expect(view?.fileName).toBe(NOTE_PDF.file);
+    }
+    expect(await readSource(t.outsider.db, { indexFileId: file.id })).toBeNull();
   });
 });
