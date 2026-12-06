@@ -9,6 +9,9 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
+  // On a CI runner a test that fails is run once more and, if it then passes, reported as flaky
+  // (a local auth server reset a connection in the first GitHub run). Never locally.
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: remote ?? "http://localhost:3000",
     ignoreHTTPSErrors: remote !== undefined,

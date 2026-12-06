@@ -55,8 +55,10 @@ for (const locale of ["en", "fr"] as const) {
 
     // The person switches the tag source off: the drawing keeps only its reference.
     await panel.getByRole("link", { name: t("links.suggestions.tags.switchOff") }).click();
+    // The suggestions are computed again on the server: slower on a shared CI runner.
     await expect(panel.getByTestId("tag-source")).toContainText(
       t("links.suggestions.tags.switchedOff"),
+      { timeout: 20_000 },
     );
     await expect(drawing.getByTestId("suggestion-evidence")).toHaveCount(1);
     await panel.getByRole("link", { name: t("links.suggestions.tags.switchOn") }).click();
