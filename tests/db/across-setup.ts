@@ -86,7 +86,7 @@ async function officeDeposit(
   );
   // Read and its inventory settled before it is verified (R19).
   const velocity = index === "A" ? "5" : "4";
-  await settleByHand(t.checker.db, await importText(t, index, fragments), {
+  await settleByHand(t.checker.db, await importText(t, index, fragments, file.sha), {
     quantity: "Duct velocity",
     value: velocity,
     unit: "m/s",
@@ -128,17 +128,19 @@ async function importReturn(t: Team, code: string, index: string, remarks: strin
   return rows.map((r) => r.id);
 }
 
+/** The deposited bytes of an index read as its note: their digest and stored path. */
 const importText = (
   t: Omit<AcrossProject, "a" | "b" | "drawingRemark">,
   index: string,
   fragments: typeof TEXT_A,
+  sha: string,
 ) =>
   must(
     t.owner.db.rpc("import_execution_document", {
       p_project_id: t.projectId,
       p_file_name: `note-${index}.pdf`,
-      p_sha256: digest(),
-      p_storage_path: `${t.projectId}/${digest()}`,
+      p_sha256: sha,
+      p_storage_path: `${t.projectId}/${sha}`,
       p_fragments: fragments,
       p_entry_id: t.entry,
       p_index: index,
