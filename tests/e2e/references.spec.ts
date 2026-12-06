@@ -135,3 +135,55 @@ test("regulations and standards: the operator's settings screen (fr)", async ({ 
     page.getByRole("button", { name: t("referenceSettings.declaration.save") }),
   ).toBeEnabled();
 });
+
+test("regulations and standards: a CSV of references, clauses and values (fr)", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+    translate("fr", key, vars);
+  await signUp(page, "fr");
+  await page.getByLabel(t("projects.name")).fill(`E2E ${randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: t("projects.create") }).click();
+  await page.getByRole("link", { name: t("references.open") }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t("references.title") })).toBeVisible();
+
+  const csv = [
+    "kind;reference;title;edition_on;clause;requirement;quantity_kind;comparator;threshold;unit",
+    "voluntary_standard;FAB-STD-0501;Fabricated grille standard;2024-02-01;3.1;;;;;",
+    "voluntary_standard;FAB-STD-0501;;2024-02-01;3.2;Grille face velocity;velocity;≤;2,5;m/s",
+    "regulation;FAB-REG-0501;Fabricated order;;7;Smoke extract in every corridor;;;;",
+    "voluntary_standard;FAB-STD-0501;;2024-02-01;3.3;;velocity;le;;",
+  ].join("\n");
+  await page.getByLabel(t("references.csv.file"), { exact: true }).setInputFiles({
+    name: "references.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+  await page.getByRole("button", { name: t("references.csv.submit") }).click();
+  await expect(page.getByTestId("csv-counts")).toHaveText(
+    t("references.csv.done", {
+      rows: 4,
+      created: 1,
+      found: 0,
+      clauses: 2,
+      proposed: 1,
+      already: 0,
+      refused: 2,
+    }),
+  );
+  const refused = page.getByTestId("csv-refused").getByRole("listitem");
+  await expect(refused).toHaveText([
+    `${t("references.csv.line", { line: 4 })} ${t("references.csv.lineErrors.regulationFile")}`,
+    `${t("references.csv.line", { line: 5 })} ${t("references.csv.lineErrors.quantity")}`,
+  ]);
+  const standard = page.getByTestId("reference-text").filter({ hasText: "FAB-STD-0501" });
+  await expect(standard.getByTestId("reference-stored")).toHaveText(t("references.referencesOnly"));
+  await expect(standard.getByTestId("reference-clauses")).toContainText("2");
+
+  // The typed value waits for a person on the requirements screen, citing its clause.
+  await page.getByRole("link", { name: t("requirements.open") }).click();
+  await expect(page.getByTestId("requirement-clause").first()).toHaveText(
+    t("references.citesClause", { clause: "3.2", reference: "FAB-STD-0501" }),
+  );
+});

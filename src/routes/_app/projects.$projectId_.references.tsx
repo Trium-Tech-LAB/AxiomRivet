@@ -13,7 +13,9 @@ import { getProject } from "@/lib/projects";
 import { listEditions, recordEditionFn } from "@/lib/reference/editions";
 import { REFERENCE_KINDS } from "@/lib/reference/kinds";
 import {
+  type CsvImportResult,
   importReference,
+  importReferenceCsvFn,
   listReferences,
   type ReferenceImportResult,
   typeReferenceRequirement,
@@ -60,6 +62,7 @@ function ReferencesPage() {
         </AlertDescription>
       </Alert>
       <ImportForm projectId={project.id} />
+      <CsvImportForm projectId={project.id} />
       <section aria-labelledby="reference-list" className="flex flex-col gap-4">
         <h2 id="reference-list" className="text-lg font-semibold">
           {t("references.list")}
@@ -223,6 +226,104 @@ function EditionRow({ projectId, edition }: { projectId: string; edition: Editio
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * The CSV of references, clauses and typed values (R17): what a person types from their licensed
+ * copy, many lines at once. Every line is counted: taken, already there, or refused with its line.
+ */
+function CsvImportForm({ projectId }: { projectId: string }) {
+  const t = useT();
+  const router = useRouter();
+  const upload = useServerFn(importReferenceCsvFn);
+  const hydrated = useHydrated();
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<
+    CsvImportResult | { ok: false; error: "missingFile" | "fileTooLarge" } | null
+  >(null);
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const data = new FormData();
+    data.set("projectId", projectId);
+    const file = form.get("file");
+    if (file instanceof File) data.set("file", file);
+    setPending(true);
+    setOutcome(null);
+    try {
+      setOutcome(await upload({ data }));
+      await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-md border p-4"
+      aria-labelledby="reference-csv"
+      onSubmit={onSubmit}
+    >
+      <h2 id="reference-csv" className="text-lg font-semibold">
+        {t("references.csv.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("references.csv.intro")}</p>
+      <p className="font-mono text-xs break-all text-muted-foreground">
+        {t("references.csv.columns")}
+      </p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="reference-csv-file">{t("references.csv.file")}</Label>
+        <Input id="reference-csv-file" name="file" type="file" accept=".csv,text/csv" required />
+      </div>
+      {outcome && (
+        <Alert
+          variant={outcome.ok ? "default" : "destructive"}
+          role="status"
+          data-testid="csv-outcome"
+        >
+          <AlertDescription>
+            {!outcome.ok ? (
+              outcome.error === "missingFile" || outcome.error === "fileTooLarge" ? (
+                t(`import.errors.${outcome.error}`)
+              ) : (
+                t(`references.csv.errors.${outcome.error}`, {
+                  missing: "missing" in outcome ? (outcome.missing ?? []).join(", ") : "",
+                })
+              )
+            ) : (
+              <>
+                <p data-testid="csv-counts">
+                  {t("references.csv.done", {
+                    rows: outcome.rows,
+                    created: outcome.textsCreated,
+                    found: outcome.textsFound,
+                    clauses: outcome.clauses,
+                    proposed: outcome.requirementsProposed,
+                    already: outcome.requirementsAlready,
+                    refused: outcome.refused.length,
+                  })}
+                </p>
+                {outcome.refused.length > 0 && (
+                  <ul className="mt-1 list-disc pl-5" data-testid="csv-refused">
+                    {outcome.refused.map((r) => (
+                      <li key={`${r.line}-${r.error}`}>
+                        {t("references.csv.line", { line: r.line })}{" "}
+                        {t(`references.csv.lineErrors.${r.error}`)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      <div>
+        <Button type="submit" variant="outline" disabled={pending || !hydrated}>
+          {pending ? t("references.importing") : t("references.csv.submit")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
