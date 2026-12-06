@@ -156,6 +156,9 @@ export const fr: Messages = {
     notifications: "E-mail quotidien",
   },
   search: {
+    hybrid:
+      "Trouvés par les mots et par le sens : texte intégral, et les vecteurs du modèle local pour le marché et ses fiches modificatives.",
+    hybridFallback: "La recherche par vecteurs est indisponible : trouvés par les mots seulement.",
     open: "Rechercher",
     title: "Rechercher",
     query: "Rechercher dans les pièces du projet",

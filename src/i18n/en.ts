@@ -153,6 +153,9 @@ export const en = {
     groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
   },
   search: {
+    hybrid:
+      "Found by words and by meaning: full text, and the vectors of the local model for the contract and its change orders.",
+    hybridFallback: "The vector search is unavailable: found by words only.",
     open: "Search",
     title: "Search",
     query: "Search the project's documents",
