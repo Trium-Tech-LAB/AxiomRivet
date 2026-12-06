@@ -153,6 +153,47 @@ describe("hybrid search", () => {
     }
   });
 
+  it("brings a change order's fragments only while the order is in force", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, TEXTS);
+    await indexDocument(db, spec.documentId, deps);
+    const order = await db.rpc("import_change_order", {
+      p_project_id: projectId,
+      p_file_name: "fm-01.pdf",
+      p_sha256: digest(),
+      p_storage_path: `${projectId}/fm-${randomUUID()}`,
+      p_fragments: [
+        { ordinal: 0, article: "1", page: 1, text: `Les gaines de soufflage sont en inox.` },
+      ],
+      p_number: "FM-01",
+    });
+    if (order.error) throw order.error;
+    await indexDocument(db, order.data, deps);
+    const fragment = await db.from("fragment").select("id").eq("document_id", order.data).single();
+    if (fragment.error) throw fragment.error;
+    const ids = async () =>
+      (await vectorCandidates(db, projectId, "gaines de soufflage", deps)).map((r) => r.id);
+
+    // Imported, not accepted: indexed, never proposed (a citation of it would be refused).
+    expect(await ids()).not.toContain(fragment.data.id);
+    const submitted = await db.rpc("record_change_order_status", {
+      p_document_id: order.data,
+      p_status: "submitted",
+      p_reason: "Recorded submitted",
+    });
+    expect(submitted.error).toBeNull();
+    expect(await ids()).not.toContain(fragment.data.id);
+    const accepted = await db.rpc("record_change_order_status", {
+      p_document_id: order.data,
+      p_status: "accepted",
+      p_reason: "Recorded accepted",
+      p_effective_on: new Date().toISOString().slice(0, 10),
+    });
+    expect(accepted.error).toBeNull();
+    expect(await ids()).toContain(fragment.data.id);
+  });
+
   it("falls back, without stopping, on an answer of Qdrant it does not expect", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
