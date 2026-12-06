@@ -276,6 +276,15 @@ export const fr: Messages = {
     },
   },
   specification: {
+    pendingLinks: {
+      title: "En attente de votre confirmation",
+      item: "{file} n'est pas encore rattaché au lot {code} : {parties} le lira dès qu'il le sera.",
+      someone: "un intervenant externe",
+      leave: "Laisser non rattaché",
+      failed: "Le rattachement a été refusé. Rattachez la pièce depuis l'écran Contrat.",
+    },
+    failed:
+      "L'import n'a pas abouti. Réessayez ; si l'échec se répète, utilisez le bouton Un problème ?.",
     title: "Pièces du marché",
     fragments: "Fragments",
     file: "Fichier (PDF, .docx, .xlsx)",

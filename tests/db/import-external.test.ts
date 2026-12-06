@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { importChangeOrderFile } from "@/lib/change-orders/import.server";
+import { importSpecificationFile } from "@/lib/specification/import.server";
+import { CCAP_DOCX, CHANGE_ORDER_DOCX } from "../fixtures/baseline";
+import { CCTP_NUMBERED } from "../fixtures/expected";
+import { addExternal, ok } from "./access-setup";
+import { type Db, newUser } from "./helpers";
+import { must } from "./register-setup";
+
+// Independent audit of 1.2 (2026-12-06), bug 1: once a design office held a work package,
+// importing a contract piece into that package failed without a word (the import linked it
+// without the confirmation R11 asks for, AR032). The piece is now imported, linked to the other
+// packages, and the package the office holds waits for a person's confirmation.
+
+const FILES = join(import.meta.dirname, "../fixtures/files");
+const file = (name: string, type = "application/pdf") => ({
+  name,
+  type,
+  bytes: new Uint8Array(readFileSync(join(FILES, name))),
+});
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+async function projectWithOffice() {
+  const [owner, office, producer] = await Promise.all([newUser(), newUser(), newUser()]);
+  const { id: projectId } = await must(
+    owner.db.from("project").insert({ name: "Import with an office" }).select("id").single(),
+  );
+  const wp = (code: string) =>
+    must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: code,
+        p_name: `Lot ${code}`,
+        p_trade: "hvac",
+      }),
+    );
+  const [A, B] = [await wp("A"), await wp("B")];
+  const party = await must(
+    owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE Exemple" }),
+  );
+  await addExternal(owner.db, party, office.email, [A]);
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: producer.email,
+      p_role: "producer",
+    }),
+  );
+  return { owner, office, producer, projectId, A, B };
+}
+
+const linked = async (db: Db, documentId: string) =>
+  (
+    await must(
+      db.from("document_work_package").select("work_package_id").eq("document_id", documentId),
+    )
+  ).map((r) => r.work_package_id);
+
+describe("importing a contract piece into a package a design office holds", () => {
+  it("imports it, links the other packages, and waits for the confirmation", async () => {
+    const t = await projectWithOffice();
+    const result = await importSpecificationFile(
+      t.owner.db,
+      t.projectId,
+      file(CCTP_NUMBERED.file),
+      {
+        kind: "cctp",
+        workPackageIds: [t.A, t.B],
+      },
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result.pendingLinks).toEqual([{ workPackageId: t.A, readers: ["BE Exemple"] }]);
+    expect(await linked(t.owner.db, result.documentId)).toEqual([t.B]);
+    // Not read by the office until a person confirms.
+    const seen = await t.office.db.from("document").select("id").eq("id", result.documentId);
+    expect(seen.data).toEqual([]);
+    await ok(
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: result.documentId,
+        p_work_package_id: t.A,
+        p_confirm_external: true,
+      }),
+    );
+    expect((await linked(t.owner.db, result.documentId)).sort()).toEqual([t.A, t.B].sort());
+  });
+
+  it("links a piece the office would not read without asking (a CCAP)", async () => {
+    const t = await projectWithOffice();
+    const result = await importSpecificationFile(
+      t.owner.db,
+      t.projectId,
+      file(CCAP_DOCX.file, DOCX),
+      {
+        kind: "ccap",
+        workPackageIds: [t.A],
+      },
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result.pendingLinks).toEqual([]);
+    expect(await linked(t.owner.db, result.documentId)).toEqual([t.A]);
+  });
+
+  it("imports a change order into that package without failing", async () => {
+    const t = await projectWithOffice();
+    const result = await importChangeOrderFile(
+      t.owner.db,
+      t.projectId,
+      file(CHANGE_ORDER_DOCX.file, DOCX),
+      { number: "FM-01", workPackageIds: [t.A] },
+    );
+    if (!result.ok) throw new Error(result.error);
+    // A design office does not read change orders by default: linked without asking.
+    expect(result.pendingLinks).toEqual([]);
+    expect(await linked(t.owner.db, result.documentId)).toEqual([t.A]);
+  });
+
+  it("still refuses work packages to a role that may not link them, before storing anything", async () => {
+    const t = await projectWithOffice();
+    const result = await importSpecificationFile(
+      t.producer.db,
+      t.projectId,
+      file(CCTP_NUMBERED.file),
+      { kind: "cctp", workPackageIds: [t.B] },
+    );
+    expect(result).toEqual({ ok: false, error: "forbidden" });
+    const documents = await must(
+      t.owner.db.from("document").select("id").eq("project_id", t.projectId),
+    );
+    expect(documents).toEqual([]);
+  });
+});

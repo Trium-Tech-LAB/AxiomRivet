@@ -272,6 +272,15 @@ export const en = {
     },
   },
   specification: {
+    pendingLinks: {
+      title: "Waiting for your confirmation",
+      item: "{file} is not linked to {code} yet: {parties} will read it once it is linked.",
+      someone: "an external party",
+      leave: "Leave unlinked",
+      failed: "The link was refused. Link it from the contract screen.",
+    },
+    failed:
+      "The import did not go through. Try again; if it fails again, use the “A problem?” button.",
     title: "Contract documents",
     fragments: "Fragments",
     file: "File (PDF, .docx, .xlsx)",

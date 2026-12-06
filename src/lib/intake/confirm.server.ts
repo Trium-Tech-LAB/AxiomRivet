@@ -4,6 +4,7 @@ import { PIECE_KINDS } from "../contract/kinds";
 import type { Database } from "../database.types";
 import {
   importSpecificationFile,
+  type PendingLink,
   pieceSchema,
   sha256,
   type UploadErrorCode,
@@ -38,6 +39,9 @@ export type ConfirmOutcome = {
   id: string;
   ok: boolean;
   duplicate?: boolean;
+  documentId?: string;
+  /** Packages left unlinked until a person confirms what an external party will read (R11). */
+  pendingLinks?: PendingLink[];
   error?: UploadErrorCode | "expired" | "laterIndexMissing";
 };
 
@@ -117,7 +121,13 @@ export async function confirmIntake(
     );
     if (result.ok) {
       documentOf.set(item.id, result.documentId);
-      outcomes.push({ id: item.id, ok: true, duplicate: result.duplicate });
+      outcomes.push({
+        id: item.id,
+        ok: true,
+        duplicate: result.duplicate,
+        documentId: result.documentId,
+        pendingLinks: result.pendingLinks,
+      });
     } else outcomes.push({ id: item.id, ok: false, error: result.error });
   }
   return outcomes;

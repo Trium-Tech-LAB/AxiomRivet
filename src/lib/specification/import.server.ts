@@ -49,8 +49,17 @@ export const pieceSchema = z
   .refine((p) => !p.dpgf || p.kind === "dpgf");
 export type PieceOptions = z.input<typeof pieceSchema>;
 
+/** A work package the piece was not linked to: an external party holding it would read it. */
+export type PendingLink = { workPackageId: string; readers: string[] };
+
 export type SpecificationImportResult =
-  | { ok: true; documentId: string; duplicate: boolean; fragmentCount: number }
+  | {
+      ok: true;
+      documentId: string;
+      duplicate: boolean;
+      fragmentCount: number;
+      pendingLinks: PendingLink[];
+    }
   | { ok: false; error: UploadErrorCode };
 
 export function sha256(bytes: Uint8Array): string {
@@ -111,7 +120,23 @@ export async function importSpecificationFile(
   if (existing.error) throw new Error(existing.error.message);
   if (existing.data) {
     const fragmentCount = existing.data.fragment[0]?.count ?? 0;
-    return { ok: true, documentId: existing.data.id, duplicate: true, fragmentCount };
+    return {
+      ok: true,
+      documentId: existing.data.id,
+      duplicate: true,
+      fragmentCount,
+      pendingLinks: [],
+    };
+  }
+  // Linking a work package needs the administrator or change manager role: refused before
+  // anything is stored, as when the import linked them itself.
+  if (piece.workPackageIds.length > 0) {
+    const allowed = await supabase.rpc("has_role", {
+      p_project_id: projectId,
+      p_roles: ["administrator", "change_manager"],
+    });
+    if (allowed.error) throw new Error(allowed.error.message);
+    if (!allowed.data) return { ok: false, error: "forbidden" };
   }
 
   let read: Awaited<ReturnType<typeof readPiece>>;
@@ -151,7 +176,9 @@ export async function importSpecificationFile(
     p_piece_kind: piece.kind,
     p_piece_kind_label: piece.kind === "other" ? (piece.kindLabel ?? undefined) : undefined,
     p_effective_on: piece.effectiveOn ?? undefined,
-    p_work_package_ids: piece.workPackageIds,
+    // Linked one by one below: a package an external party holds waits for the person's
+    // confirmation of what that party will read (R11), instead of failing the whole import.
+    p_work_package_ids: [],
     p_source_entry_count: read.reconciliation?.sourceEntries,
     p_skipped_entries: read.reconciliation?.skipped,
     p_superseded_by: piece.supersededBy ?? undefined,
@@ -163,6 +190,7 @@ export async function importSpecificationFile(
   // The intake purge may have listed these bytes as unconfirmed before the document existed and
   // removed them since: stored again, they stay, as no later purge lists a document's bytes.
   await store();
+  const pendingLinks = await linkWorkPackages(supabase, imported.data, piece.workPackageIds);
   if (searchMode() === "hybrid") {
     // The vector index is derived: when it cannot be fed now, the hybrid search reports the
     // project's index as stale and falls back to full text until `pnpm search:reindex`.
@@ -175,5 +203,38 @@ export async function importSpecificationFile(
     documentId: imported.data,
     duplicate: false,
     fragmentCount: read.fragments.length,
+    pendingLinks,
   };
+}
+
+/**
+ * Links a new piece to its work packages. A package an external party holds is not linked: it is
+ * returned with the parties that would read the piece, for the person to confirm on screen
+ * (`linkWorkPackageFn` with `confirmExternal`), as the contract screen does.
+ */
+export async function linkWorkPackages(
+  supabase: Client,
+  documentId: string,
+  workPackageIds: string[],
+): Promise<PendingLink[]> {
+  const pending: PendingLink[] = [];
+  for (const workPackageId of workPackageIds) {
+    const exposure = await supabase.rpc("link_exposure", {
+      p_document_id: documentId,
+      p_work_package_id: workPackageId,
+    });
+    if (exposure.error) throw new Error(exposure.error.message);
+    if (exposure.data.length > 0) {
+      pending.push({ workPackageId, readers: exposure.data.map((p) => p.name) });
+      continue;
+    }
+    const linked = await supabase.rpc("link_document_work_package", {
+      p_document_id: documentId,
+      p_work_package_id: workPackageId,
+    });
+    // A party granted the package meanwhile: asked like the others.
+    if (linked.error?.code === "AR032") pending.push({ workPackageId, readers: [] });
+    else if (linked.error) throw new Error(linked.error.message);
+  }
+  return pending;
 }
