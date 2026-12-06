@@ -173,6 +173,14 @@ describe("feedback on the smoke control reconciliation (R27, fire safety)", () =
         zone_id: null,
       }),
     );
+    // A tag read on the drawing (the reading above), by the limited account of its package.
+    await must(
+      sendSmoke(t.limited.db, t.docs.drawing, {
+        list: "drawings_extra",
+        tag: "VED-11",
+        zone_id: null,
+      }),
+    );
     const row = await must(
       t.owner.db
         .from("feedback")
@@ -205,6 +213,20 @@ describe("feedback on the smoke control reconciliation (R27, fire safety)", () =
         zone_id: zoneId,
       }),
       sendSmoke(t.owner.db, t.projectId, { list: "drawings_missing", tag: null, zone_id: zoneId }),
+      // An item of the note without its zone; an extra with a zone; a drawing's extra on a piece
+      // that is not that drawing, or a tag that drawing does not show.
+      sendSmoke(t.owner.db, t.docs.note, { list: "not_sought", tag: "VED-11", zone_id: null }),
+      sendSmoke(t.owner.db, t.docs.drawing, {
+        list: "drawings_extra",
+        tag: "VED-11",
+        zone_id: zoneId,
+      }),
+      sendSmoke(t.owner.db, t.docs.cctp, { list: "drawings_extra", tag: "VED-11", zone_id: null }),
+      sendSmoke(t.owner.db, t.docs.drawing, {
+        list: "drawings_extra",
+        tag: "Free text",
+        zone_id: null,
+      }),
       // A list that does not exist (items found are never listed), a malformed tag or zone.
       sendSmoke(t.owner.db, t.docs.note, { list: "schedules_found", tag: "VED-11", zone_id: null }),
       sendSmoke(t.owner.db, t.docs.note, { list: "not_sought", tag: "<b>", zone_id: null }),
@@ -225,6 +247,15 @@ describe("feedback on the smoke control reconciliation (R27, fire safety)", () =
       }),
     ];
     for (const r of await Promise.all(refused)) expect(code(r)).toBe(DENIED);
+    // A document the caller does not read gets the same refusal as one that does not exist.
+    for (const anchor of [t.docs.noteCvc, crypto.randomUUID()]) {
+      const r = await sendSmoke(t.limited.db, anchor, {
+        list: "schedules_extra",
+        tag: "VED-11",
+        zone_id: null,
+      });
+      expect([code(r), r.error?.message]).toEqual([DENIED, "result not found"]);
+    }
     // Not drawn in the sampled audit: computed when read, nothing a seed can draw again.
     expect((await population()).some((r) => r.result_kind === "smoke_reconciliation_item")).toBe(
       false,

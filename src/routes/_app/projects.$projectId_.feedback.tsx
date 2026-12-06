@@ -156,6 +156,19 @@ function ReportCard({ report }: { report: Report }) {
           <Badge variant="outline">{t("feedbackAdmin.reviewed")}</Badge>
         )}
       </div>
+      <p className="text-xs text-muted-foreground" data-testid="feedback-subject">
+        {t("feedbackAdmin.subject")}: <code>{report.subjectId}</code>
+      </p>
+      {report.detail && (
+        <p className="text-xs text-muted-foreground" data-testid="feedback-detail">
+          {t("feedbackAdmin.detail")}:{" "}
+          <code>
+            {Object.entries(report.detail)
+              .map(([key, value]) => `${key}=${value === null ? "-" : String(value)}`)
+              .join(" · ")}
+          </code>
+        </p>
+      )}
       {report.comment && <p>{report.comment}</p>}
       {report.triage?.regressionTest && (
         <p data-testid="regression-test">

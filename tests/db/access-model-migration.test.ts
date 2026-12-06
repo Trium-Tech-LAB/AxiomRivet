@@ -493,6 +493,7 @@ describe("the catalog (design test 2)", () => {
         "record_assessment",
         "report_bug",
         "send_feedback",
+        "send_item_feedback",
         "stage_intake",
       ],
       // The caller's own access, called by the policies.

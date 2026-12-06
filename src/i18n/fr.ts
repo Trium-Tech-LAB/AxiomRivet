@@ -1411,6 +1411,8 @@ export const fr: Messages = {
     decision: "Tri",
     decisions: { confirmed: "Confirmé", rejected: "Rejeté", duplicate: "Doublon" },
     regressionTest: "Test de non-régression",
+    subject: "Résultat signalé",
+    detail: "Ce qui était affiché",
     regressionHint:
       "Chemin du test fabriqué issu du signalement confirmé, par exemple tests/unit/x.test.ts",
     commentReviewed: "Commentaire relu : il peut sortir du déploiement",

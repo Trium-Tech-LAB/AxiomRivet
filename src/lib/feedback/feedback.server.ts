@@ -129,6 +129,10 @@ export async function readFeedback(db: Db, projectId: string) {
         kind: f.subject_kind,
         subjectKey: f.subject_key,
         subjectVersion: f.subject_version,
+        // The stored result reported, or the row a computed one was computed from, and what that
+        // computed result was when reported.
+        subjectId: f.subject_id,
+        detail: f.detail as Record<string, string | number | boolean | null> | null,
         category: f.category,
         comment: f.comment,
         createdAt: f.created_at,

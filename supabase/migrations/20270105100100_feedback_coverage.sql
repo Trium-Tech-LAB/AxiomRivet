@@ -10,7 +10,10 @@
 -- the smoke control reconciliation (R27, `smoke_reconciliation`, fire safety). send_item_feedback
 -- names the row the value is computed from (the project, or a document) and a locator, checks both
 -- under the caller's rights, and keeps what was displayed in `feedback.detail`, written by the
--- server, never by the caller. They are not drawn in the sampled audit: a value computed when read
+-- server from rows it checks again: the duration recomputed, a smoke item's zone on the note and a
+-- drawing's tag among that drawing's read tags. One item cannot be checked again, a tag on a
+-- listing that no zone names (`schedules_extra`): the listing is parsed when the screen reads it,
+-- so that tag is kept as the person reported it, on a listing the caller reads. They are not drawn in the sampled audit: a value computed when read
 -- has no population a seed can draw again (evals/AUDIT.md says so).
 
 -- 1. What a computed result was when the person reported it --------------------------------------
@@ -192,15 +195,30 @@ begin
         end if;
         v_project := p_anchor_id;
       else
-        -- An item: the note that lists it, or the schedule or drawing that shows it.
-        perform public.require_scope_of('document', p_anchor_id);
+        -- An item: the note that lists it, or the schedule or drawing that shows it, read by the
+        -- caller (one refusal whether it does not exist or is not readable).
         select d.project_id into v_project from public.document d where d.id = p_anchor_id;
-      end if;
-      if v_zone is not null and (not exists (
-          select 1 from public.smoke_zone z
-          where z.id = v_zone and z.document_id = p_anchor_id
-            and v_tag = any (z.fans || z.devices))) then
-        raise exception 'result not found' using errcode = 'insufficient_privilege';
+        if v_project is null or not public.can_read_document(p_anchor_id) then
+          raise exception 'result not found' using errcode = 'insufficient_privilege';
+        end if;
+        if v_list in ('not_sought', 'schedules_missing', 'drawings_missing') then
+          -- An item of a calculation note: the zone of that note that lists the tag.
+          if v_zone is null or not exists (
+              select 1 from public.smoke_zone z
+              where z.id = v_zone and z.document_id = p_anchor_id
+                and v_tag = any (z.fans || z.devices)) then
+            raise exception 'result not found' using errcode = 'insufficient_privilege';
+          end if;
+        elsif v_zone is not null then
+          raise exception 'result not found' using errcode = 'insufficient_privilege';
+        elsif v_list = 'drawings_extra' and not exists (
+            select 1 from public.tag_occurrence o
+            where o.document_id = p_anchor_id and o.tag = v_tag) then
+          -- A tag read on that drawing.
+          raise exception 'result not found' using errcode = 'insufficient_privilege';
+        end if;
+        -- schedules_extra: the listing's rows are parsed when the screen reads them, not stored,
+        -- so the tag is kept as the person reported it, on a listing the caller reads.
       end if;
       v_key := 'smoke_reconciliation';
       v_detail := jsonb_build_object('list', v_list, 'tag', v_tag, 'zone_id', v_zone,

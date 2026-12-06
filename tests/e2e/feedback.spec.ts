@@ -92,6 +92,9 @@ for (const locale of ["en", "fr"] as const) {
       });
       await expect(report).toContainText("Fabricated: wrong threshold");
       await expect(report.getByTestId("triage-decision")).toHaveText(t("feedbackAdmin.untriaged"));
+      await expect(report.getByTestId("feedback-subject")).toContainText(
+        t("feedbackAdmin.subject"),
+      );
       await expect(page.getByRole("region", { name: t("feedbackAdmin.bugs") })).toContainText(
         "Fabricated: the list jumped",
       );

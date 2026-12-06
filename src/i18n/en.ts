@@ -1387,6 +1387,8 @@ export const en = {
     decision: "Triage",
     decisions: { confirmed: "Confirmed", rejected: "Rejected", duplicate: "Duplicate" },
     regressionTest: "Regression test",
+    subject: "Result reported",
+    detail: "What was displayed",
     regressionHint:
       "Path of the fabricated test the confirmed report became, such as tests/unit/x.test.ts",
     commentReviewed: "Comment reviewed: it may leave the deployment",

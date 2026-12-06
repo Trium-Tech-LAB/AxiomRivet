@@ -230,8 +230,10 @@ export const addNoteItem = createServerFn({ method: "POST" })
       .eq("document_id", data.documentId)
       .like("text", `%${likeEscaped(passage)}%`)
       .order("ordinal")
-      .limit(1);
+      .limit(50);
     if (error) throw new Error(error.message);
+    // `like` folds nothing but may still match where `includes` does not (escaping aside): keep
+    // the first fragment that holds the passage exactly.
     const fragment = (fragments ?? []).find((f) => f.text.includes(passage));
     if (!fragment) return { ok: false as const, error: "passage" as const };
     const { error: refused } = await supabase.rpc("propose_note_item", {
