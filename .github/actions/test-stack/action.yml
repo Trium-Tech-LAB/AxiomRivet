@@ -1,0 +1,52 @@
+# Everything the test suites need on a GitHub runner, as CLAUDE.md lists it: dependencies, the
+# local Supabase stack (native runtime, no Docker), the rule engine's sandbox (bubblewrap), Lean
+# at the pinned toolchain, the OCR languages, the embedding model checked against its pins, and
+# the Playwright browser. Qdrant runs as a service container of the calling job.
+name: test-stack
+description: Prepares a runner for pnpm test and pnpm e2e
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: System packages (sandbox, OCR)
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q bubblewrap tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng
+        # Ubuntu 24.04 confines unprivileged user namespaces, which bubblewrap needs.
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+    - name: Lean (pinned toolchain)
+      shell: bash
+      run: |
+        curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+          | sh -s -- -y --default-toolchain "$(cat lean/lean-toolchain)"
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          engine/target
+        key: cargo-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+    - name: Rule engine
+      shell: bash
+      run: pnpm engine:build
+    - name: Embedding model (checked against src/lib/search/pins.json)
+      shell: bash
+      run: pnpm search:setup --model-only
+    - name: Supabase CLI
+      uses: supabase/setup-cli@v1
+      with:
+        version: 3.5.0
+    - name: Local Supabase (all migrations)
+      shell: bash
+      # The server and the tests read the service role key from `supabase status` themselves.
+      run: supabase start --runtime native
+    - name: Browser
+      shell: bash
+      run: pnpm exec playwright install --with-deps chromium

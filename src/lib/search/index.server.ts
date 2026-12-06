@@ -57,7 +57,14 @@ async function upsertFragments(
 
 async function ensureCollection(qdrant: Qdrant, embedder: Embedder): Promise<string> {
   const collection = collectionFor(embedder);
-  if (!(await qdrant.exists(collection))) await qdrant.create(collection, embedder.dimension);
+  if (!(await qdrant.exists(collection)))
+    try {
+      await qdrant.create(collection, embedder.dimension);
+    } catch (error) {
+      // Two imports at once both see no collection: the second creation is refused (409), and
+      // the collection the first one created serves both.
+      if (!(await qdrant.exists(collection))) throw error;
+    }
   return collection;
 }
 

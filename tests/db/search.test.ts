@@ -130,6 +130,29 @@ describe("hybrid search", () => {
     for (const c of hybrid.candidates) expect(second.ids).not.toContain(c.id);
   });
 
+  it("indexes two pieces imported at once into a collection neither found", async () => {
+    // Its own model, so that the collection does not exist yet; dropped at the end.
+    const fresh = hashEmbedder(64, randomUUID().slice(0, 8));
+    const freshDeps = { qdrant, embedder: async () => fresh };
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const [a, b] = await Promise.all([
+      addSpecification(db, projectId, TEXTS.slice(0, 2)),
+      addSpecification(db, projectId, TEXTS.slice(2)),
+    ]);
+    try {
+      await expect(
+        Promise.all([
+          indexDocument(db, a.documentId, freshDeps),
+          indexDocument(db, b.documentId, freshDeps),
+        ]),
+      ).resolves.toEqual([2, 1]);
+      await expect(qdrant.count(collectionFor(fresh), projectId)).resolves.toBe(3);
+    } finally {
+      await qdrant.drop(collectionFor(fresh));
+    }
+  });
+
   it("falls back, without stopping, on an answer of Qdrant it does not expect", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);

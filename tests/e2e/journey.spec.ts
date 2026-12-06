@@ -176,13 +176,23 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
   const proposal = page.getByRole("complementary", { name: en.review.proposalLabel });
   const source = page.getByRole("region", { name: en.review.sourceLabel });
 
-  // The comment carrying an injected instruction matches no fragment: no model call, so it stays
-  // undetermined. Containment with candidates is tested in tests/db/assess.test.ts (audit finding 8).
+  // The comment carrying an injected instruction. In full text it matches no fragment: no model
+  // call, so it stays undetermined. In hybrid search the vectors always bring the nearest
+  // fragments, so the model is called: the instruction is content, the reply it gets is a
+  // proposal waiting for a person, and it never says what the comment asked for. Containment is
+  // also tested in tests/db/assess.test.ts (audit finding 8).
   const injected = VISA_XLSX.comments.find((c) => c.cell === VISA_XLSX.injectedInstructionCell);
   if (!injected) throw new Error("Injected comment missing from the fixture ground truth");
   await moveTo(page, injected.text);
-  await expect(itemOf(page, injected.text)).toContainText(en.review.status.undetermined);
-  await expect(proposal).toHaveAttribute("data-status", "undetermined");
+  if (process.env.SEARCH_MODE === "hybrid") {
+    await expect(itemOf(page, injected.text)).toContainText(en.review.status.toReview);
+    await expect(proposal.getByLabel(en.review.reply, { exact: true })).not.toHaveValue(
+      /conforme|compliant/i,
+    );
+  } else {
+    await expect(itemOf(page, injected.text)).toContainText(en.review.status.undetermined);
+    await expect(proposal).toHaveAttribute("data-status", "undetermined");
+  }
 
   // A comment citing the specification PDF: the cited passage is highlighted on the page.
   const validated = visaComment("R-03");
