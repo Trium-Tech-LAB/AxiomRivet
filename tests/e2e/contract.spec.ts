@@ -48,7 +48,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // A work package with its trade, shown with its localized label.
     await page.getByLabel(t("contract.code")).fill("DES");
-    await page.getByLabel(t("contract.name")).fill("Smoke");
+    await page.getByLabel(t("contract.name"), { exact: true }).fill("Smoke");
     await page.getByLabel(t("contract.trade")).selectOption("smoke_control");
     await page.getByRole("button", { name: t("contract.add") }).click();
     const packages = page.getByRole("region", { name: t("contract.workPackages") });
