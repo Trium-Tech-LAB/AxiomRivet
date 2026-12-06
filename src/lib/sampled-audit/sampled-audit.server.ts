@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { fireSafetyOf, isFireSafety } from "../datasheet/compare.server";
+import { allIn } from "../tags/tags.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
 type Db = SupabaseClient<Database>;
@@ -158,16 +159,31 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .from("interface_citation")
       .select("version_id, fragment_id, passage, interface_item_version(subject)")
       .in("version_id", ids("interface_item_version")),
-    db.from("note_item").select("id, quantity, value, unit, passage").in("id", ids("note_item")),
+    db
+      .from("note_item")
+      .select("id, quantity, value, unit, passage, fragment_id")
+      .in("id", ids("note_item")),
     db
       .from("precedence_decision")
       .select("id, reason_code, applies_version_id, members, precedence_group(subject)")
       .in("id", ids("precedence_decision")),
     db
       .from("tag_reading")
-      .select("id, page_count, occurrence_count, document(file_name)")
+      .select("id, document_id, page_count, occurrence_count, document(file_name)")
       .in("id", ids("tag_reading")),
   ]);
+  // A drawn tag reading is reviewed with every tag it recorded, each opening the drawing at its
+  // place, so two readings with equal counts are told apart (Codex review of PR 42).
+  const occurrences = await allIn(ids("tag_reading"), (chunk, from, to) =>
+    db
+      .from("tag_occurrence")
+      .select("reading_id, tag, page, rect")
+      .in("reading_id", chunk)
+      .order("page")
+      .order("tag")
+      .order("id")
+      .range(from, to),
+  );
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
   // A precedence is reviewed with what it compared (the members as recorded) and what it chose.
@@ -244,17 +260,31 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       },
     ]),
   );
-  // R19, R21: what the reviewer reads of each drawn result, as written by the tool.
-  const summaryOf = new Map<string, string>([
-    ...must(noteItems).map(
-      (n) => [n.id, `${n.quantity}: ${n.value} ${n.unit ?? ""} « ${n.passage} »`.trim()] as const,
-    ),
-    ...must(tagReadings).map(
-      (r) =>
-        [r.id, `${r.document?.file_name ?? ""}: ${r.occurrence_count} / ${r.page_count}`] as const,
-    ),
-  ]);
+  // R19: the item as the model proposed it, its passage opened in the note.
+  const noteItem = new Map(
+    must(noteItems).map((n) => [
+      n.id,
+      {
+        summary: `${n.quantity}: ${n.value} ${n.unit ?? ""}`.trim(),
+        passage: n.passage,
+        fragmentId: n.fragment_id,
+      },
+    ]),
+  );
   const comment = byId(must(comments));
+  const tagReading = new Map(
+    must(tagReadings).map((r) => [
+      r.id,
+      {
+        documentId: r.document_id,
+        fileName: r.document?.file_name ?? null,
+        pages: r.page_count,
+        occurrences: occurrences
+          .filter((o) => o.reading_id === r.id)
+          .map((o) => ({ tag: o.tag, page: o.page, rect: o.rect })),
+      },
+    ]),
+  );
 
   return {
     allowed: true as const,
@@ -323,8 +353,9 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
               }
             : null,
           interface: n ?? null,
-          summary: summaryOf.get(i.result_id) ?? null,
+          noteItem: noteItem.get(i.result_id) ?? null,
           precedence: precedence.get(i.result_id) ?? null,
+          tagReading: tagReading.get(i.result_id) ?? null,
         };
       }),
     },

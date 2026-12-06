@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { createAudit, readAudits } from "@/lib/sampled-audit/sampled-audit.server";
 import { TAG_ENGINE } from "@/lib/tags/read.server";
 import { type Db, newUser, serviceClient } from "./helpers";
 import { must } from "./register-setup";
@@ -141,6 +142,29 @@ describe("feedback on a reading of a drawing's tags (R21)", () => {
       new Map([
         [found, "finding"],
         [none, "not_found"],
+      ]),
+    );
+    // Drawn, a reading is reviewed with each tag it recorded and its place (Codex review, PR 42).
+    const created = await createAudit(t.owner.db, {
+      projectId: t.projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+    });
+    if (!created.ok) throw new Error(`audit refused: ${created.error}`);
+    const audit = await readAudits(t.owner.db, t.projectId, created.id);
+    if (!audit.allowed || !audit.audit) throw new Error("audit not read");
+    const shown = new Map(
+      audit.audit.items
+        .filter((i) => i.kind === "tag_reading")
+        .map((i) => [
+          i.tagReading?.occurrences.map((o) => [o.tag, o.page]),
+          i.tagReading?.documentId,
+        ]),
+    );
+    expect([...shown]).toEqual(
+      expect.arrayContaining([
+        [[["VED-11", 1]], t.docs.drawing],
+        [[], t.docs.drawing],
       ]),
     );
   });
