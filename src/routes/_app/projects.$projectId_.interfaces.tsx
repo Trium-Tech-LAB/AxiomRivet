@@ -817,7 +817,10 @@ function NewItemForm({
             className="rounded-md border bg-background px-2 py-1"
             value={sideA}
             onChange={(e) => {
-              setSideA(e.target.value);
+              const a = e.target.value;
+              setSideA(a);
+              // Side B never equals side A: take another package when A takes B's.
+              if (sideB === a) setSideB(data.packages.find((p) => p.id !== a)?.id ?? "");
               setAssigns("");
             }}
           >

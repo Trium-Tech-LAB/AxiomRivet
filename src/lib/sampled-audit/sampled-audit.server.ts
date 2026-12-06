@@ -161,7 +161,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     db.from("note_item").select("id, quantity, value, unit, passage").in("id", ids("note_item")),
     db
       .from("precedence_decision")
-      .select("id, reason_code, applies_version_id")
+      .select("id, reason_code, applies_version_id, members, precedence_group(subject)")
       .in("id", ids("precedence_decision")),
     db
       .from("tag_reading")
@@ -170,9 +170,17 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   ]);
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
-  const [objects, comments] = await Promise.all([
+  // A precedence is reviewed with what it compared (the members as recorded) and what it chose.
+  type Member = { version_id: string; applicable: boolean; piece_kind: string };
+  const membersOf = (d: { members: unknown }) => (d.members ?? []) as Member[];
+  const memberVersions = must(precedences).flatMap((d) => membersOf(d).map((m) => m.version_id));
+  const [objects, comments, compared] = await Promise.all([
     db.from("rule_check").select("id, object_label").in("id", checkIds),
     db.from("comment").select("id, original_text").in("id", commentIds),
+    db
+      .from("requirement_version")
+      .select("id, fragment_id, text, passage, comparator, threshold, unit")
+      .in("id", memberVersions),
   ]);
   const byId = <T extends { id: string | null }>(list: T[]) =>
     new Map(list.map((x) => [x.id as string, x]));
@@ -212,7 +220,30 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     comparisons.filter((c) => isFireSafety(fireSafety, c.document_id)).map((c) => c.id),
   );
   const object = byId(must(objects));
-  const precedenceReason = new Map(must(precedences).map((d) => [d.id, d.reason_code]));
+  const comparedVersion = byId(must(compared));
+  const precedence = new Map(
+    must(precedences).map((d) => [
+      d.id,
+      {
+        subject: d.precedence_group?.subject ?? null,
+        reason: d.reason_code,
+        members: membersOf(d).map((m) => {
+          const v = comparedVersion.get(m.version_id);
+          return {
+            applies: m.version_id === d.applies_version_id,
+            applicable: m.applicable,
+            pieceKind: m.piece_kind,
+            // Null when the reviewer does not read that requirement (RLS): the row is still listed.
+            text: v?.text ?? null,
+            passage: v?.passage ?? null,
+            fragmentId: v?.fragment_id ?? null,
+            value: v?.comparator && v.threshold ? `${v.threshold} ${v.unit ?? ""}`.trim() : null,
+            comparator: v?.comparator ?? null,
+          };
+        }),
+      },
+    ]),
+  );
   // R19, R21: what the reviewer reads of each drawn result, as written by the tool.
   const summaryOf = new Map<string, string>([
     ...must(noteItems).map(
@@ -293,7 +324,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
             : null,
           interface: n ?? null,
           summary: summaryOf.get(i.result_id) ?? null,
-          precedenceReason: precedenceReason.get(i.result_id) ?? null,
+          precedence: precedence.get(i.result_id) ?? null,
         };
       }),
     },

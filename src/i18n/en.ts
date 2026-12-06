@@ -1423,6 +1423,7 @@ export const en = {
       "A random sample of the results of each enabled rule and feature over a period, results that found no gap included, so that a competent person can count what the tool missed. Only counts leave this deployment.",
     forbidden: "Only the project's administrators and regulatory officers run its audits.",
     draw: "Draw a sample",
+    notApplicable: "Not applicable",
     from: "From",
     to: "To",
     fromHint:

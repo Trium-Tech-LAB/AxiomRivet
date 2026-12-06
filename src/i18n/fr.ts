@@ -1449,6 +1449,7 @@ export const fr: Messages = {
       "Un échantillon aléatoire des résultats de chaque règle et fonction activée sur une période, y compris ceux qui n'ont trouvé aucun écart, pour qu'une personne compétente compte ce que l'outil a manqué. Seuls des comptes sortent de ce déploiement.",
     forbidden:
       "Seuls les administrateurs et les responsables réglementaires du projet mènent ses audits.",
+    notApplicable: "Non applicable",
     draw: "Tirer un échantillon",
     from: "Du",
     to: "Au",

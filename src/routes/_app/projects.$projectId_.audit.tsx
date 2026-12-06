@@ -266,10 +266,44 @@ function ItemCard({ item }: { item: Item }) {
         </Badge>
       </div>
       {item.summary && <p data-testid="audit-summary">{item.summary}</p>}
-      {item.precedenceReason && (
-        <p data-testid="audit-summary">
-          {t(`precedence.reasons.${item.precedenceReason as "more_demanding"}`)}
-        </p>
+      {item.precedence && (
+        <div className="flex flex-col gap-1" data-testid="audit-precedence">
+          {item.precedence.subject && <p className="font-medium">{item.precedence.subject}</p>}
+          <p data-testid="audit-summary">
+            {t(`precedence.reasons.${item.precedence.reason as "more_demanding"}`)}
+          </p>
+          <ul className="flex flex-col gap-1">
+            {item.precedence.members.map((m, index) => (
+              <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: the recorded order of the members
+                key={index}
+                className="flex flex-wrap items-start gap-2"
+              >
+                {m.applies ? (
+                  <Badge>{t("precedence.appliesBadge")}</Badge>
+                ) : (
+                  !m.applicable && (
+                    <Badge variant="outline">{t("sampledAudit.notApplicable")}</Badge>
+                  )
+                )}
+                <span className="text-muted-foreground">
+                  {t(`pieceKinds.${m.pieceKind as "cctp"}`)}
+                </span>
+                {m.value && m.comparator && (
+                  <span>
+                    {t(`requirements.comparators.${m.comparator as "le"}`)} {m.value}
+                  </span>
+                )}
+                {m.passage && <q>{m.passage}</q>}
+                {m.fragmentId && (
+                  <SourceButton
+                    source={{ fragmentId: m.fragmentId, passage: m.passage ?? undefined }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {item.check && (
         <p>

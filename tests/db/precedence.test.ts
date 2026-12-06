@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
+import { createAudit, readAudits } from "@/lib/sampled-audit/sampled-audit.server";
 import { piece } from "./access-setup";
 import { done, ductCheck, ok } from "./checks-setup";
 import { type Db, digest, newUser, serviceClient } from "./helpers";
@@ -505,5 +506,22 @@ describe("feedback on a precedence the rule decided (continuous improvement)", (
       }),
     ).filter((r) => r.result_kind === "precedence_decision");
     expect(population.map((r) => [r.result_id, r.stratum])).toEqual([[ruled, "finding"]]);
+    // Drawn, it is reviewed with what it compared and what it chose (Codex review of PR 42).
+    const created = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+    });
+    if (!created.ok) throw new Error(`audit refused: ${created.error}`);
+    const read = await readAudits(owner.db, projectId, created.id);
+    if (!read.allowed || !read.audit) throw new Error("audit not read");
+    const drawn = read.audit.items.find((i) => i.kind === "precedence_decision");
+    expect(drawn?.precedence?.reason).toBe("more_demanding");
+    expect(drawn?.precedence?.members.map((m) => [m.pieceKind, m.applies, m.value]).sort()).toEqual(
+      [
+        ["cctp", false, "6 m/s"],
+        ["regulation", true, "5 m/s"],
+      ],
+    );
   });
 });
