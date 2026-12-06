@@ -47,7 +47,7 @@ for (const locale of ["en", "fr"] as const) {
 
     await page.getByRole("link", { name: t("contract.open") }).click();
     await page.getByLabel(t("contract.code")).fill("DES");
-    await page.getByLabel(t("contract.name")).fill("Smoke");
+    await page.getByLabel(t("contract.name"), { exact: true }).fill("Smoke");
     await page.getByLabel(t("contract.trade")).selectOption("smoke_control");
     await page.getByRole("button", { name: t("contract.add") }).click();
     await expect(page.getByRole("cell", { name: "Smoke", exact: true })).toBeVisible();

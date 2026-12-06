@@ -10,6 +10,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import {
   Archive,
+  BadgeCheck,
   Ban,
   BookCheck,
   BotMessageSquare,
@@ -290,6 +291,12 @@ function AppLayout() {
             <Link to="/recurring" className={item}>
               <Repeat2 aria-hidden />
               {t("nav.recurring")}
+            </Link>
+          )}
+          {!external && (
+            <Link to="/settings/validations" className={item}>
+              <BadgeCheck aria-hidden />
+              {t("validations.open")}
             </Link>
           )}
           {deploymentAdmin && (

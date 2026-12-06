@@ -730,6 +730,8 @@ export const en = {
       perManager: "Deliverables per project manager",
       noTrade: "No work package",
       noManager: "Project manager not set",
+      members: "Remarks in this theme ({count} shown)",
+      takeOut: "Take out of the theme",
       rename: "Rename",
       name: "Name of the theme",
       save: "Save",
@@ -1090,6 +1092,9 @@ export const en = {
     members: "Members and roles",
     email: "E-mail of the account",
     role: "Role",
+    revoke: "Remove",
+    confirmRevoke:
+      "Remove the role {role} from {email}? The audit trail keeps the grant and its removal.",
     noSelfGrant:
       "Nobody grants a role to themself: another administrator grants yours, so that each role is given by a second person.",
     grant: "Grant",
@@ -1503,6 +1508,9 @@ export const en = {
   contract: {
     open: "Contract",
     title: "Contract",
+    rename: "Rename",
+    renameWorkPackage: "Name of work package {code}",
+    cancel: "Cancel",
     workPackages: "Work packages",
     noWorkPackage: "No work package.",
     addWorkPackage: "Add a work package",
@@ -2575,6 +2583,57 @@ export const en = {
     openEntry: "Open",
     more: { one: "{count} more in the register", other: "{count} more in the register" },
   },
+  validations: {
+    open: "Validations",
+    title: "Validation of rules and proposals",
+    intro:
+      'Every rule and every model-based feature this deployment runs, with its status. A result of anything not validated carries the label "not validated, indicative result". Only a person holding the validator role records a decision, with the scope reviewed and the basis; the tool records who declared it and cannot check their competence.',
+    forbidden: "Validation statuses are read by the contractor's accounts.",
+    you: "Your account holds the validator role.",
+    youFireSafety: "Your account holds the validator role, fire safety included.",
+    notValidator:
+      "Your account does not hold the validator role: the operator grants it (docs/DEPLOY.md). You read the statuses.",
+    kinds: { rule: "Rule", feature: "Model-based feature" },
+    version: "version {version}",
+    fireSafety: "Fire safety",
+    statuses: {
+      not_validated: "Not validated",
+      validated: "Validated",
+      withdrawn: "Withdrawn",
+    },
+    decidedBy: "Declared by {name} on {date}",
+    scopeShown: "scope: {scope}",
+    basisShown: "basis: {basis}",
+    decide: "Record a decision",
+    status: "Status",
+    scope: "Scope reviewed",
+    basis: "Basis (feedback reviewed, audit results)",
+    record:
+      "Recorded under your name, in the audit trail; a later decision replaces it, this one stays readable.",
+    save: "Record",
+    cancel: "Cancel",
+    errors: {
+      forbidden:
+        "Your account cannot record this decision: the validator role, and fire safety for a fire safety subject, are needed.",
+      scopeAndBasis: "Validated needs the scope reviewed and the basis.",
+      failed: "The decision could not be recorded.",
+    },
+    features: {
+      assessment: "Proposed replies to remarks",
+      assistant: "Assistant answers",
+      assistant_preset: "Assistant: requirements per document kind",
+      datasheet_comparison: "Datasheet comparison",
+      datasheet_comparison_fire_safety: "Datasheet comparison, fire safety values",
+      duration_calibration: "Calibrated durations",
+      interface_proposal: "Proposed interface items",
+      note_inventory: "Calculation-note inventory",
+      piece_classification: "Classification of imported pieces",
+      precedence: "Precedence decided by the rule",
+      requirement_proposal: "Proposed requirements",
+      smoke_reconciliation: "Smoke control reconciliation",
+      tag_reading: "Tags read on a drawing",
+    },
+  },
   steering: {
     open: "Steering",
     title: "Steering",
@@ -2749,6 +2808,21 @@ export const en = {
       annotated_pdf: "Client's annotated PDF",
       bcf: "Client's BCF topics",
     },
+    rename: "Rename",
+    partyName: "Name of the party",
+    cancel: "Cancel",
+    shares: {
+      title: "Pieces shared one by one",
+      intro:
+        "Beyond the pieces of its work packages, a piece may be opened to this party on its own. The CCAP, the DPGF, the client's returns and the texts of standards are never shared this way.",
+      none: "No piece shared one by one.",
+      piece: "Piece to share",
+      share: "Share with this party",
+      withdraw: "Withdraw the share",
+      confirm: "Share {piece} with {party}? Its accounts will read the piece and its passages.",
+      confirmWithdraw:
+        "Withdraw the share of {piece} with {party}? Its accounts no longer read it, unless one of its work packages opens it.",
+    },
     newParty: "New design office",
     create: "Create",
     noMembers: "No account yet.",
@@ -2793,6 +2867,8 @@ export const en = {
       withdraw: "Withdraw",
     },
     errors: {
+      notShareable:
+        "This piece is never shared: the CCAP, the DPGF and the client's returns stay ours.",
       forbidden:
         "Only an administrator of the project with access to every work package can do this.",
       partyRule:

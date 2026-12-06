@@ -742,6 +742,8 @@ export const fr: Messages = {
       perManager: "Livrables par maître d'œuvre",
       noTrade: "Sans lot",
       noManager: "Maître d'œuvre non renseigné",
+      members: "Remarques de ce thème ({count} affichées)",
+      takeOut: "Retirer du thème",
       rename: "Renommer",
       name: "Nom du thème",
       save: "Enregistrer",
@@ -1105,6 +1107,9 @@ export const fr: Messages = {
     members: "Membres et rôles",
     email: "E-mail du compte",
     role: "Rôle",
+    revoke: "Retirer",
+    confirmRevoke:
+      "Retirer le rôle {role} à {email} ? La piste d'audit garde l'attribution et son retrait.",
     noSelfGrant:
       "Personne ne s'attribue un rôle : un autre administrateur vous attribue le vôtre, pour qu'un rôle soit toujours donné par une seconde personne.",
     grant: "Attribuer",
@@ -1531,6 +1536,9 @@ export const fr: Messages = {
   contract: {
     open: "Contrat",
     title: "Contrat",
+    rename: "Renommer",
+    renameWorkPackage: "Nom du lot {code}",
+    cancel: "Annuler",
     workPackages: "Lots",
     noWorkPackage: "Aucun lot.",
     addWorkPackage: "Ajouter un lot",
@@ -2616,6 +2624,58 @@ export const fr: Messages = {
     openEntry: "Ouvrir",
     more: { one: "{count} autre au registre", other: "{count} autres au registre" },
   },
+  validations: {
+    open: "Validations",
+    title: "Validation des règles et des propositions",
+    intro:
+      "Chaque règle et chaque fonction fondée sur le modèle que ce déploiement fait tourner, avec son statut. Un résultat de ce qui n'est pas validé porte la mention « non validée, résultat indicatif ». Seule une personne qui a le rôle de validateur enregistre une décision, avec le périmètre relu et sa base ; l'outil enregistre qui l'a déclarée et ne peut pas vérifier sa compétence.",
+    forbidden: "Les statuts de validation sont lus par les comptes de l'entreprise.",
+    you: "Votre compte a le rôle de validateur.",
+    youFireSafety: "Votre compte a le rôle de validateur, sécurité incendie comprise.",
+    notValidator:
+      "Votre compte n'a pas le rôle de validateur : l'exploitant l'attribue (docs/DEPLOY.md). Vous lisez les statuts.",
+    kinds: { rule: "Règle", feature: "Fonction fondée sur le modèle" },
+    version: "version {version}",
+    fireSafety: "Sécurité incendie",
+    statuses: {
+      not_validated: "Non validée",
+      validated: "Validée",
+      withdrawn: "Retirée",
+    },
+    decidedBy: "Déclarée par {name} le {date}",
+    scopeShown: "périmètre : {scope}",
+    basisShown: "base : {basis}",
+    decide: "Enregistrer une décision",
+    status: "Statut",
+    scope: "Périmètre relu",
+    basis: "Base (retours relus, résultats d'audit)",
+    record:
+      "Enregistrée à votre nom, dans la piste d'audit ; une décision suivante la remplace, celle-ci reste lisible.",
+    save: "Enregistrer",
+    cancel: "Annuler",
+    errors: {
+      forbidden:
+        "Votre compte ne peut pas enregistrer cette décision : il faut le rôle de validateur, et la sécurité incendie pour un sujet de sécurité incendie.",
+      scopeAndBasis: "« Validée » demande le périmètre relu et la base.",
+      failed: "La décision n'a pas pu être enregistrée.",
+    },
+    features: {
+      assessment: "Réponses proposées aux remarques",
+      assistant: "Réponses de l'assistant",
+      assistant_preset: "Assistant : exigences par type de document",
+      datasheet_comparison: "Comparaison des fiches techniques",
+      datasheet_comparison_fire_safety:
+        "Comparaison des fiches techniques, valeurs de sécurité incendie",
+      duration_calibration: "Durées calibrées",
+      interface_proposal: "Points d'interface proposés",
+      note_inventory: "Inventaire des notes de calcul",
+      piece_classification: "Classement des pièces importées",
+      precedence: "Primauté décidée par la règle",
+      requirement_proposal: "Exigences proposées",
+      smoke_reconciliation: "Rapprochement du désenfumage",
+      tag_reading: "Repères lus sur un plan",
+    },
+  },
   steering: {
     open: "Pilotage",
     title: "Pilotage",
@@ -2791,6 +2851,21 @@ export const fr: Messages = {
       annotated_pdf: "PDF annoté du MOE",
       bcf: "Sujets BCF du MOE",
     },
+    rename: "Renommer",
+    partyName: "Nom de la partie",
+    cancel: "Annuler",
+    shares: {
+      title: "Pièces partagées une à une",
+      intro:
+        "En plus des pièces de ses lots, une pièce peut être ouverte à cette partie à elle seule. Le CCAP, la DPGF, les retours du client et les textes des normes ne sont jamais partagés ainsi.",
+      none: "Aucune pièce partagée une à une.",
+      piece: "Pièce à partager",
+      share: "Partager avec cette partie",
+      withdraw: "Retirer le partage",
+      confirm: "Partager {piece} avec {party} ? Ses comptes liront la pièce et ses passages.",
+      confirmWithdraw:
+        "Retirer le partage de {piece} avec {party} ? Ses comptes ne la lisent plus, sauf si l'un de ses lots l'ouvre.",
+    },
     newParty: "Nouveau BE",
     create: "Créer",
     noMembers: "Aucun compte.",
@@ -2835,6 +2910,8 @@ export const fr: Messages = {
       withdraw: "Retirer",
     },
     errors: {
+      notShareable:
+        "Cette pièce n'est jamais partagée : le CCAP, la DPGF et les retours du client restent chez nous.",
       forbidden: "Seul un administrateur du projet qui accède à tous les lots peut le faire.",
       partyRule:
         "Refusé : un compte appartient à un seul intervenant du projet, et un compte externe à une liste de lots.",

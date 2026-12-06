@@ -143,6 +143,18 @@ export const createWorkPackageFn = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/** Renames a work package (administrators and change managers); its code stays. */
+export const renameWorkPackageFn = createServerFn({ method: "POST" })
+  .validator(z.object({ workPackageId: z.uuid(), name: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("rename_work_package", {
+      p_work_package_id: data.workPackageId,
+      p_name: data.name,
+    });
+    return outcome(error);
+  });
+
 /**
  * Links a piece to a work package. When an external party holds that package and would read the
  * piece, the parties are returned first and the link waits for `confirmExternal` (R11).
