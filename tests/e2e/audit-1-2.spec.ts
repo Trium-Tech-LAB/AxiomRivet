@@ -191,3 +191,44 @@ test("bug 2: a note the office deposits is read from the register before it can 
   await page.getByRole("button", { name: c.register.actions.verify }).first().click();
   await expect(page.getByText(c.register.errors.noteNotSettled).first()).toBeVisible();
 });
+
+test("an in-house design office records its note with its file; it is read before it is verified", async ({
+  page,
+}) => {
+  // Maintainer, 2026-12-06: an internal or an external design office follows the same principle.
+  test.setTimeout(300_000);
+  const p = await projectWithOffice();
+  // No party holds this entry: our own accounts produce it.
+  const entryId = await newEntry(p.owner.db, p.projectId, "NDC-CVC-02", { work_package_id: p.cvc });
+  const entryUrl = `/projects/${p.projectId}/register?entry=${entryId}`;
+
+  await signIn(page, p.owner);
+  await page.goto(entryUrl);
+  await page.waitForLoadState("networkidle");
+  const row = page.getByTestId("entry-NDC-CVC-02");
+  await row.getByLabel(c.register.actions.indexFile).setInputFiles({
+    name: NOTE_PDF.file,
+    mimeType: "application/pdf",
+    buffer: fixture(NOTE_PDF.file),
+  });
+  await row.getByRole("button", { name: c.register.actions.recordIndex }).click();
+  await expect
+    .poll(
+      async () =>
+        must(
+          await p.owner.db
+            .from("document")
+            .select("type, index_label")
+            .eq("register_entry_id", entryId),
+        ),
+      { timeout: 30_000 },
+    )
+    .toEqual([{ type: "execution_document", index_label: "A" }]);
+
+  // Read at once, it still waits for its inventory, as an external office's note does.
+  await signIn(page, p.checker);
+  await page.goto(entryUrl);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: c.register.actions.verify }).first().click();
+  await expect(page.getByText(c.register.errors.noteNotSettled).first()).toBeVisible();
+});

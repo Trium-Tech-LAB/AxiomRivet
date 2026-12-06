@@ -219,7 +219,9 @@ for (const [locale, c] of [
     );
 
     // Index B, through to the visa.
-    await expect(row("CVC-NDC-002").getByLabel(c.register.actions.index)).toHaveValue("B");
+    await expect(
+      row("CVC-NDC-002").getByLabel(c.register.actions.index, { exact: true }),
+    ).toHaveValue("B");
     await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.recordIndex }).click();
     await expectRow("CVC-NDC-002", "B", c.register.holders.us, c.register.steps.verification);
     await by(checker, "CVC-NDC-002", "verified");

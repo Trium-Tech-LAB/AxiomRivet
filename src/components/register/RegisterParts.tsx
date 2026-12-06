@@ -16,6 +16,7 @@ import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
+import { importExecution } from "@/lib/execution/execution";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/office/office";
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
@@ -561,6 +562,7 @@ export function RowAction({
 }) {
   const t = useT();
   const record = useServerFn(recordIndexEvent);
+  const importFile = useServerFn(importExecution);
   const send = useServerFn(sendRework);
   const { run, error, pending } = useAction();
   // A click before hydration would submit the form natively and be lost.
@@ -570,6 +572,20 @@ export function RowAction({
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
   const [date, setDate] = useState(today);
+  // An in-house design office records its index with its file, as an external one deposits it:
+  // the file is imported as the execution document of that index, so a note is read (R19).
+  const [indexFile, setIndexFile] = useState<File | null>(null);
+  const draftWithFile = (file: File) =>
+    run(async () => {
+      const recorded = await record({ data: { entryId: row.entryId, kind: "drafted", index } });
+      if (!recorded.ok) return recorded;
+      const form = new FormData();
+      form.set("projectId", projectId);
+      form.set("file", file);
+      form.set("options", JSON.stringify({ entryId: row.entryId, index }));
+      const imported = await importFile({ data: form });
+      return imported.ok ? { ok: true as const } : { ok: false as const, error: imported.error };
+    });
   const act = (kind: Parameters<typeof record>[0]["data"]["kind"], extra = {}) =>
     run(() => record({ data: { entryId: row.entryId, kind, ...extra } }));
 
@@ -590,7 +606,7 @@ export function RowAction({
         className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
-          void act("drafted", { index });
+          void (indexFile ? draftWithFile(indexFile) : act("drafted", { index }));
         }}
       >
         <Input
@@ -599,6 +615,14 @@ export function RowAction({
           required
           value={index}
           onChange={(e) => setIndex(e.target.value)}
+        />
+        <Input
+          type="file"
+          aria-label={t("register.actions.indexFile")}
+          title={t("register.actions.indexFileHint")}
+          className="h-8 w-44 text-xs"
+          accept=".pdf,.docx,.xlsx"
+          onChange={(e) => setIndexFile(e.target.files?.[0] ?? null)}
         />
         <Button size="sm" disabled={busy}>
           {t("register.actions.recordIndex")}

@@ -2122,6 +2122,9 @@ export const en = {
       or: " or ",
       index: "Index",
       recordIndex: "Record index",
+      indexFile: "File of the index (optional)",
+      indexFileHint:
+        "Imported as the execution document of this index, so that it is read: a calculation note is verified only once its inventory is settled.",
       verify: "Verified",
       approve: "Approve",
       returnIt: "Return",

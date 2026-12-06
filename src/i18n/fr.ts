@@ -2159,6 +2159,9 @@ export const fr: Messages = {
       or: " ou ",
       index: "Indice",
       recordIndex: "Enregistrer l'indice",
+      indexFile: "Fichier de l'indice (facultatif)",
+      indexFileHint:
+        "Importé comme document d'exécution de cet indice, pour être lu : une note de calcul n'est vérifiée qu'une fois son inventaire réglé.",
       verify: "Vérifié",
       approve: "Approuver",
       returnIt: "Renvoyer",
