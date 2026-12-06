@@ -131,3 +131,40 @@ describe("importing a contract piece into a package a design office holds", () =
     expect(documents).toEqual([]);
   });
 });
+
+// Bug 3 of the same audit: the office read its CCTP as out of the contract baseline.
+describe("the contract baseline as a design office reads it", () => {
+  it("shows its pieces in force, and nothing of the pieces it does not read", async () => {
+    const t = await projectWithOffice();
+    const cctp = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+      workPackageIds: [t.B],
+    });
+    const ccap = await importSpecificationFile(
+      t.owner.db,
+      t.projectId,
+      file(CCAP_DOCX.file, DOCX),
+      { kind: "ccap", workPackageIds: [t.A] },
+    );
+    if (!cctp.ok || !ccap.ok) throw new Error("import refused");
+    const inForce = async () =>
+      (await must(t.office.db.rpc("baseline_in_force", { p_project_id: t.projectId }))).map(
+        (r) => r.document_id,
+      );
+    // Package B is not the office's: nothing.
+    expect(await inForce()).toEqual([]);
+    await ok(
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: cctp.documentId,
+        p_work_package_id: t.A,
+        p_confirm_external: true,
+      }),
+    );
+    // Its CCTP is in force for it, as for us; the CCAP of its package stays unread.
+    expect(await inForce()).toEqual([cctp.documentId]);
+    const ours = (await must(t.owner.db.rpc("baseline_in_force", { p_project_id: t.projectId })))
+      .map((r) => r.document_id)
+      .sort();
+    expect(ours).toEqual([cctp.documentId, ccap.documentId].sort());
+  });
+});
