@@ -71,6 +71,7 @@ describe("specification import", () => {
       documentId: first.documentId,
       duplicate: true,
       fragmentCount: expectedPairs.length,
+      pendingLinks: [],
     });
     expect(await fragmentsOf(db, first.documentId)).toHaveLength(expectedPairs.length);
     const documents = await db.from("document").select("id").eq("project_id", projectId);

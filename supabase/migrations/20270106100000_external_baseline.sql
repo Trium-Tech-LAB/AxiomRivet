@@ -50,6 +50,7 @@ create function public.external_pieces_in_force(p_project_id uuid)
 returns table (document_id uuid, piece_kind public.piece_kind, imported_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
 begin
+  perform public.require_aal2();
   if public.access_level(p_project_id) is distinct from 'external' then
     return;
   end if;
