@@ -123,7 +123,7 @@ LLM_MODEL=deepseek-v4.1-flash
 
 On this path the reasoning effort can differ per task: `LLM_EFFORT` (`none`, `low`, `medium`,
 `high`) sets every task, `LLM_EFFORT_ASSESSMENT`, `LLM_EFFORT_REQUIREMENT`,
-`LLM_EFFORT_CLASSIFICATION` and `LLM_EFFORT_INVENTORY` (calculation notes, R19) one task; unset, the provider's default applies. The model bench
+`LLM_EFFORT_CLASSIFICATION`, `LLM_EFFORT_INVENTORY` (calculation notes, R19) and `LLM_EFFORT_SORT` (sort of returned remarks) one task; unset, the provider's default applies. The model bench
 ([evals/MODELS.md](evals/MODELS.md), `pnpm bench:models`) recommends, through OpenRouter:
 
 ```bash
