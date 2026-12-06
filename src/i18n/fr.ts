@@ -1762,6 +1762,41 @@ export const fr: Messages = {
     voluntary_standard: "Norme d'application volontaire",
   },
   references: {
+    csv: {
+      title: "Importer un CSV de références, d'articles et de valeurs",
+      intro:
+        "Pour les références seules : une ligne par article, saisie depuis votre propre exemplaire sous licence. Une exigence sur une ligne est proposée, puis validée sur l'écran Exigences. Ne collez jamais le texte d'une norme. Le format est décrit dans docs/DEPLOY.md.",
+      columns:
+        "kind; reference; title; edition_on; in_force_on; withdrawn_on; clause; requirement; quantity_kind; comparator; threshold; unit",
+      file: "Fichier CSV (virgule ou point-virgule)",
+      submit: "Importer le CSV",
+      done: "{rows} lignes lues : {created} textes ajoutés, {found} déjà dans le projet, {clauses} articles ajoutés, {proposed} exigences proposées, {already} déjà saisies, {refused} lignes refusées.",
+      line: "Ligne {line} :",
+      errors: {
+        empty: "Le fichier est vide.",
+        tooLarge: "Le fichier dépasse 2 Mo.",
+        tooManyRows: "Le fichier dépasse 5 000 lignes : découpez-le.",
+        header: "La première ligne doit nommer les colonnes ; il manque : {missing}.",
+        forbidden:
+          "Vos rôles dans ce projet ne permettent pas d'importer des références ni de saisir des exigences.",
+      },
+      lineErrors: {
+        fieldCount: "plus de champs que de colonnes.",
+        kind: "kind vaut regulation, mandatory_standard ou voluntary_standard.",
+        reference: "référence absente, ou référence ou titre trop long.",
+        clause: "le numéro d'article manque ou n'en est pas un (comme 5.2.1).",
+        date: "une date n'est pas écrite aaaa-mm-jj.",
+        dates: "retiré avant d'être entré en vigueur.",
+        requirement: "l'exigence dépasse 2 000 caractères.",
+        quantity:
+          "une valeur demande l'exigence, quantity_kind, comparator (le, lt, ge, gt), threshold et unit.",
+        conflict:
+          "une autre ligne donne à cette référence et cette édition un autre titre ou d'autres dates.",
+        clauseUnknown: "ce texte a été importé auparavant sans cet article.",
+        regulationFile:
+          "un règlement s'importe d'abord depuis son fichier ; le CSV complète ensuite ses articles.",
+      },
+    },
     editions: {
       title: "Édition applicable",
       intro:

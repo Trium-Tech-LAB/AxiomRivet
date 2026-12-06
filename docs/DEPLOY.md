@@ -188,6 +188,20 @@ what it no longer covers. Before declaring, answer these questions from the lice
 
 External reading needs a declaration that covers an external party in either mode.
 
+**References from a CSV file.** The same screen imports a list of references, clauses and typed
+values from a CSV file (UTF-8, `,` or `;` separator, at most 5,000 rows and 2 MiB), so that a
+deployment holding no file of a standard can still record what applies. Columns, in any order:
+`kind` (`regulation`, `mandatory_standard` or `voluntary_standard`), `reference` and `clause` are
+required; `title`, `edition_on`, `in_force_on`, `withdrawn_on` (dates `yyyy-mm-dd`),
+`requirement`, `quantity_kind`, `comparator` (`le`, `lt`, `ge`, `gt` or the signs), `threshold`
+and `unit` are optional, the last four together or not at all. Lines with the same kind, reference
+and edition form one text. A standard not imported yet is created with its reference, dates and
+clause numbers only, as in `reference_only`; a regulation must be imported from its file first.
+Each `requirement` becomes a proposed requirement of its clause, typed by a person, validated on
+the *Requirements* screen like any other. Every line is counted: taken, already there (running the
+same file twice adds nothing), or refused with its number and reason. Write the requirement in
+your own words: the CSV must not carry the text of a standard either.
+
 Dropping a folder on the import screen sends the first characters of each file the rules cannot
 classify to the model. A file whose name or first line starts with a standard's reference (NF,
 EN, ISO, IEC, DTU followed by a number) is set aside for the *Regulations and standards* screen

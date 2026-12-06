@@ -3,9 +3,11 @@ import { z } from "zod";
 import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "../requirements/values";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { type CsvImportResult, importReferenceCsv } from "./csv.server";
 import { importReferenceFile, type ReferenceImportResult, referenceSchema } from "./import.server";
 import { readReferenceSettings } from "./settings.server";
 
+export type { CsvImportResult } from "./csv.server";
 export type { ReferenceImportResult } from "./import.server";
 
 export const importReference = createServerFn({ method: "POST" })
@@ -25,6 +27,26 @@ export const importReference = createServerFn({ method: "POST" })
       reference,
     );
   });
+
+/** The CSV of references, clauses and typed values (R17, docs/DEPLOY.md). */
+export const importReferenceCsvFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new Error("Expected form data");
+    return data;
+  })
+  .handler(
+    async ({
+      data,
+    }): Promise<CsvImportResult | { ok: false; error: "missingFile" | "fileTooLarge" }> => {
+      const { supabase } = await requireUser();
+      const upload = await readUpload(data);
+      if (upload.error !== null) return { ok: false, error: upload.error };
+      return importReferenceCsv(supabase, upload.projectId, {
+        name: upload.file.name,
+        bytes: upload.bytes,
+      });
+    },
+  );
 
 /** The reference texts of a project, each with its clause numbers, and the settings in force. */
 export const listReferences = createServerFn({ method: "GET" })

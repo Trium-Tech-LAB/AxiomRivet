@@ -1732,6 +1732,40 @@ export const en = {
     voluntary_standard: "Voluntary standard",
   },
   references: {
+    csv: {
+      title: "Import a CSV of references, clauses and values",
+      intro:
+        "For references only: one line per clause, typed from your own licensed copy. A requirement on a line is proposed, then validated on the Requirements screen. Never paste the text of a standard. The format is described in docs/DEPLOY.md.",
+      columns:
+        "kind; reference; title; edition_on; in_force_on; withdrawn_on; clause; requirement; quantity_kind; comparator; threshold; unit",
+      file: "CSV file (comma or semicolon)",
+      submit: "Import the CSV",
+      done: "{rows} lines read: {created} texts added, {found} already in the project, {clauses} clauses added, {proposed} requirements proposed, {already} already typed, {refused} lines refused.",
+      line: "Line {line}:",
+      errors: {
+        empty: "The file is empty.",
+        tooLarge: "The file is larger than 2 MB.",
+        tooManyRows: "The file has more than 5,000 lines: split it.",
+        header: "The first line must name the columns; missing: {missing}.",
+        forbidden:
+          "Your roles in this project do not allow importing references or typing requirements.",
+      },
+      lineErrors: {
+        fieldCount: "more fields than columns.",
+        kind: "kind is regulation, mandatory_standard or voluntary_standard.",
+        reference: "reference missing, or reference or title too long.",
+        clause: "the clause number is missing or not a clause number (such as 5.2.1).",
+        date: "a date is not written yyyy-mm-dd.",
+        dates: "withdrawn before it came into force.",
+        requirement: "the requirement is longer than 2,000 characters.",
+        quantity:
+          "a value needs the requirement, quantity_kind, comparator (le, lt, ge, gt), threshold and unit.",
+        conflict: "another line gives this reference and edition another title or other dates.",
+        clauseUnknown: "this text was imported earlier without this clause.",
+        regulationFile:
+          "a regulation is imported from its file first; the CSV then adds to its clauses.",
+      },
+    },
     editions: {
       title: "Edition that applies",
       intro:
