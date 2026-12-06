@@ -601,7 +601,30 @@ export const fr: Messages = {
         register_entry: "Document",
         change_order: "Fiche modificative",
       },
+      remove: "Retirer le lien vers {label}",
+      removeShort: "Retirer",
     },
+    remarks: {
+      label: "Lier une remarque (mots de son texte)",
+      find: "Chercher",
+      none: "Aucune remarque de ces deux lots, ou sans lot, ne contient ces mots.",
+      linked: "Déjà liée",
+    },
+    create: {
+      heading: "Noter une interface à partir de ce passage",
+      explain:
+        "Pour une interface que le modèle n'a pas proposée. Vous la notez validée, avec le passage ci-dessous pour source ; elle prend ensuite un état, une échéance et des liens comme toute interface validée.",
+      hint: "Pour noter une interface que le modèle n'a pas proposée, cherchez un passage d'une pièce du marché ou d'une fiche modificative en vigueur dans la recherche et choisissez « Noter une interface à partir de ce passage ».",
+      openSearch: "Ouvrir la recherche",
+      sideA: "Votre lot",
+      sideB: "Autre lot",
+      passage: "Passage cité, tel qu'écrit dans {file}",
+      passageHelp:
+        "Réduisez-le aux mots utiles : il doit rester une citation exacte de la pièce, sinon l'interface est refusée.",
+      record: "Noter l'interface",
+      cancel: "Annuler",
+    },
+    fromSearch: "Noter une interface à partir de ce passage",
     errors: {
       forbidden:
         "Refusé : il faut un rôle de gestionnaire des modifications ou d'approbateur et les deux lots dans votre périmètre.",

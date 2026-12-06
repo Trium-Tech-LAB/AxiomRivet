@@ -589,7 +589,30 @@ export const en = {
       add: "Link",
       changeOrder: "Change order {number}",
       kinds: { comment: "Remark", register_entry: "Document", change_order: "Change order" },
+      remove: "Remove the link to {label}",
+      removeShort: "Remove",
     },
+    remarks: {
+      label: "Link a remark (words of its text)",
+      find: "Find",
+      none: "No remark of these two packages, or of no package, contains these words.",
+      linked: "Already linked",
+    },
+    create: {
+      heading: "Record an interface from this passage",
+      explain:
+        "For an interface the model did not propose. You record it as validated, with the passage below as its source; it then takes a status, a due date and links like any validated item.",
+      hint: "To record an interface the model did not propose, find a passage of a contract piece or change order in force on the search screen and choose “Record an interface from this passage” on it.",
+      openSearch: "Open the search",
+      sideA: "Your work package",
+      sideB: "Other work package",
+      passage: "Passage cited, as written in {file}",
+      passageHelp:
+        "Shorten it to the words that matter: it must stay an exact quotation of the piece, or the item is refused.",
+      record: "Record the interface",
+      cancel: "Cancel",
+    },
+    fromSearch: "Record an interface from this passage",
     errors: {
       forbidden:
         "Refused: you need a change manager or approver role and both packages in your scope.",
