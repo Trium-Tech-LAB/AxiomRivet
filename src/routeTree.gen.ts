@@ -26,6 +26,7 @@ import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.mod
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings.notifications'
 import { Route as AppSettingsReferencesRouteImport } from './routes/_app/settings.references'
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
+import { Route as AppSettingsValidationsRouteImport } from './routes/_app/settings.validations'
 import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
 import { Route as AppProjectsProjectIdAsBuiltRouteImport } from './routes/_app/projects.$projectId_.as-built'
 import { Route as AppProjectsProjectIdAssistantRouteImport } from './routes/_app/projects.$projectId_.assistant'
@@ -141,6 +142,11 @@ const AppSettingsReferencesRoute = AppSettingsReferencesRouteImport.update({
 const AppSettingsStatusRoute = AppSettingsStatusRouteImport.update({
   id: '/settings/status',
   path: '/settings/status',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsValidationsRoute = AppSettingsValidationsRouteImport.update({
+  id: '/settings/validations',
+  path: '/settings/validations',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProjectsProjectIdAcrossRoute =
@@ -346,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/references': typeof AppSettingsReferencesRoute
   '/settings/status': typeof AppSettingsStatusRoute
+  '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
@@ -395,6 +402,7 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/references': typeof AppSettingsReferencesRoute
   '/settings/status': typeof AppSettingsStatusRoute
+  '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
@@ -446,6 +454,7 @@ export interface FileRoutesById {
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/references': typeof AppSettingsReferencesRoute
   '/_app/settings/status': typeof AppSettingsStatusRoute
+  '/_app/settings/validations': typeof AppSettingsValidationsRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/across': typeof AppProjectsProjectIdAcrossRoute
   '/_app/projects/$projectId_/as-built': typeof AppProjectsProjectIdAsBuiltRoute
@@ -497,6 +506,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/references'
     | '/settings/status'
+    | '/settings/validations'
     | '/projects/'
     | '/projects/$projectId/across'
     | '/projects/$projectId/as-built'
@@ -546,6 +556,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/references'
     | '/settings/status'
+    | '/settings/validations'
     | '/projects'
     | '/projects/$projectId/across'
     | '/projects/$projectId/as-built'
@@ -596,6 +607,7 @@ export interface FileRouteTypes {
     | '/_app/settings/notifications'
     | '/_app/settings/references'
     | '/_app/settings/status'
+    | '/_app/settings/validations'
     | '/_app/projects/'
     | '/_app/projects/$projectId_/across'
     | '/_app/projects/$projectId_/as-built'
@@ -759,6 +771,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/status'
       fullPath: '/settings/status'
       preLoaderRoute: typeof AppSettingsStatusRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/validations': {
+      id: '/_app/settings/validations'
+      path: '/settings/validations'
+      fullPath: '/settings/validations'
+      preLoaderRoute: typeof AppSettingsValidationsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/across': {
@@ -991,6 +1010,7 @@ interface AppRouteChildren {
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsReferencesRoute: typeof AppSettingsReferencesRoute
   AppSettingsStatusRoute: typeof AppSettingsStatusRoute
+  AppSettingsValidationsRoute: typeof AppSettingsValidationsRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsProjectIdAcrossRoute: typeof AppProjectsProjectIdAcrossRoute
   AppProjectsProjectIdAsBuiltRoute: typeof AppProjectsProjectIdAsBuiltRoute
@@ -1035,6 +1055,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsReferencesRoute: AppSettingsReferencesRoute,
   AppSettingsStatusRoute: AppSettingsStatusRoute,
+  AppSettingsValidationsRoute: AppSettingsValidationsRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsProjectIdAcrossRoute: AppProjectsProjectIdAcrossRoute,
   AppProjectsProjectIdAsBuiltRoute: AppProjectsProjectIdAsBuiltRoute,

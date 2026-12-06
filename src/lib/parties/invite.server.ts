@@ -15,6 +15,8 @@ export function refusal(code: string | undefined) {
       return "forbidden" as const;
     case "AR030":
       return "partyRule" as const;
+    case "AR031":
+      return "notShareable" as const;
     case "AR032":
       return "staleList" as const;
     case "AR034":

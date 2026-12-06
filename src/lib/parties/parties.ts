@@ -17,7 +17,7 @@ export const getParties = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [parties, members, workPackages, roles, invitations] = await Promise.all([
+    const [parties, members, workPackages, roles, invitations, pieces, shares] = await Promise.all([
       supabase
         .from("party")
         .select("id, name, kind")
@@ -32,12 +32,27 @@ export const getParties = createServerFn({ method: "GET" })
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
       // Empty unless the caller administers the project.
       supabase.rpc("project_invitations", { p_project_id: data.projectId }),
+      // The pieces a piece-by-piece share may open (public.shareable_kind), standards excepted:
+      // their texts follow the deployment's licence switches (R17), not a share.
+      supabase
+        .from("document")
+        .select("id, file_name, piece_kind")
+        .eq("project_id", data.projectId)
+        .eq("type", "specification")
+        .not("piece_kind", "in", `(${UNSHARED_KINDS.join(",")})`)
+        .order("file_name"),
+      supabase
+        .from("document_share")
+        .select("document_id, party_id, action")
+        .eq("project_id", data.projectId)
+        .order("seq"),
     ]);
-    for (const r of [parties, members, workPackages, roles, invitations])
+    for (const r of [parties, members, workPackages, roles, invitations, pieces, shares])
       if (r.error) throw new Error(r.error.message);
     return {
       // The database decides; this only hides the forms from those it would refuse.
       canManage: (roles.data ?? []).includes("administrator"),
+      canShare: (roles.data ?? []).some((r) => r === "administrator" || r === "change_manager"),
       workPackages: workPackages.data ?? [],
       parties: (parties.data ?? []).map((p) => ({
         ...p,
@@ -51,8 +66,59 @@ export const getParties = createServerFn({ method: "GET" })
             workPackageIds: m.work_package_ids ?? [],
           })),
         invitations: (invitations.data ?? []).filter((i) => i.party_id === p.id),
+        // The latest decision per piece wins (insert-only rows, in order).
+        sharedIds: [
+          ...(shares.data ?? [])
+            .filter((x) => x.party_id === p.id)
+            .reduce(
+              (m, x) => m.set(x.document_id, x.action === "share"),
+              new Map<string, boolean>(),
+            ),
+        ]
+          .filter(([, shared]) => shared)
+          .map(([id]) => id),
+      })),
+      shareable: (pieces.data ?? []).map((d) => ({
+        id: d.id,
+        fileName: d.file_name,
+        pieceKind: d.piece_kind,
       })),
     };
+  });
+
+/** Never shared piece by piece: the database refuses the first two, R17 governs the others. */
+const UNSHARED_KINDS = [
+  "ccap",
+  "dpgf",
+  "regulation",
+  "mandatory_standard",
+  "voluntary_standard",
+] as const;
+
+export const renamePartyFn = createServerFn({ method: "POST" })
+  .validator(z.object({ partyId: z.uuid(), name: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("rename_party", {
+      p_party_id: data.partyId,
+      p_name: data.name,
+    });
+    return outcome(error);
+  });
+
+/** Shares one piece with an external party beyond its work packages, or withdraws the share. */
+export const shareDocumentFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({ documentId: z.uuid(), partyId: z.uuid(), action: z.enum(["share", "withdraw"]) }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("share_document", {
+      p_document_id: data.documentId,
+      p_party_id: data.partyId,
+      p_action: data.action,
+    });
+    return outcome(error);
   });
 
 export const createPartyFn = createServerFn({ method: "POST" })

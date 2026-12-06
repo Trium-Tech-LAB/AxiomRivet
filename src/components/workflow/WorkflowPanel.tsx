@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import {
   grantRole,
   PROJECT_ROLES,
   type ProjectRole,
+  revokeRole,
   submitRevision,
 } from "@/lib/workflow/workflow";
 
@@ -201,6 +202,8 @@ function Decision({
 export function MembersPanel({ projectId, workflow }: { projectId: string; workflow: Workflow }) {
   const t = useT();
   const { act, pending, errorAlert } = useAction();
+  // A click before hydration would be lost.
+  const hydrated = useHydrated();
   return (
     <section aria-labelledby="members-title" className="flex flex-col gap-3">
       <h2 id="members-title" className="text-lg font-semibold">
@@ -208,8 +211,31 @@ export function MembersPanel({ projectId, workflow }: { projectId: string; workf
       </h2>
       <ul className="text-sm">
         {workflow.members.map((m) => (
-          <li key={`${m.user_id}-${m.role}`}>
+          <li
+            key={`${m.user_id}-${m.role}`}
+            className="flex flex-wrap items-center gap-2"
+            data-testid="member-role"
+          >
             {m.email} — {t(`workflow.roles.${m.role}`)}
+            {has(workflow, "administrator") &&
+              !(m.user_id === workflow.userId && m.role === "administrator") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2"
+                  disabled={pending || !hydrated}
+                  onClick={() => {
+                    const role = t(`workflow.roles.${m.role}`);
+                    if (!window.confirm(t("workflow.confirmRevoke", { role, email: m.email })))
+                      return;
+                    void act(() =>
+                      revokeRole({ data: { projectId, userId: m.user_id, role: m.role } }),
+                    );
+                  }}
+                >
+                  {t("workflow.revoke")}
+                </Button>
+              )}
           </li>
         ))}
       </ul>

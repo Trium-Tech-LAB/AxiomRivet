@@ -15,8 +15,10 @@ import {
   type PartyRefusal,
   readListFn,
   reissueLinkFn,
+  renamePartyFn,
   revokeMemberFn,
   setScopeFn,
+  shareDocumentFn,
   withdrawInvitationFn,
 } from "@/lib/parties/parties";
 import { getProject } from "@/lib/projects";
@@ -126,6 +128,7 @@ function PartyCard({
           {party.kind === "internal" ? t("parties.kinds.internal") : party.name}
         </h2>
         <Badge variant="secondary">{t(`parties.kinds.${party.kind}`)}</Badge>
+        {party.kind !== "internal" && loaded.canManage && <RenameParty party={party} />}
       </div>
       {party.kind !== "internal" && (
         <p className="text-sm text-muted-foreground">{t("parties.externalReads")}</p>
@@ -150,6 +153,7 @@ function PartyCard({
         </ul>
       )}
       {party.invitations.length > 0 && <PendingInvitations party={party} loaded={loaded} />}
+      {party.kind !== "internal" && <SharedPieces party={party} loaded={loaded} />}
       {loaded.canManage && (
         <AccessForm
           party={party}
@@ -174,6 +178,146 @@ function PartyCard({
           </p>
         ))}
     </section>
+  );
+}
+
+/** An external party's name, renamed by an administrator; its accounts and history stay. */
+function RenameParty({ party }: { party: Party }) {
+  const t = useT();
+  const router = useRouter();
+  const rename = useServerFn(renamePartyFn);
+  const hydrated = useHydrated();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<PartyRefusal | null>(null);
+  if (!editing)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2"
+        disabled={!hydrated}
+        onClick={() => setEditing(true)}
+      >
+        {t("parties.rename")}
+      </Button>
+    );
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const name = String(new FormData(event.currentTarget).get("name") ?? "");
+        const done = await rename({ data: { partyId: party.id, name } });
+        setError(done.ok ? null : done.error);
+        if (done.ok) {
+          setEditing(false);
+          await router.invalidate();
+        }
+      }}
+    >
+      <Input
+        name="name"
+        required
+        maxLength={200}
+        defaultValue={party.name ?? ""}
+        aria-label={t("parties.partyName")}
+        className="h-8 w-64"
+      />
+      <Button type="submit" size="sm">
+        {t("parties.save")}
+      </Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
+        {t("parties.cancel")}
+      </Button>
+      <ErrorAlert error={error} />
+    </form>
+  );
+}
+
+/**
+ * Pieces shared one by one with an external party, beyond what its work packages open (R11): an
+ * administrator or change manager shares or withdraws each; the CCAP, the DPGF and the client's
+ * returns are never shared.
+ */
+function SharedPieces({ party, loaded }: { party: Party; loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const share = useServerFn(shareDocumentFn);
+  const hydrated = useHydrated();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<PartyRefusal | null>(null);
+  const shared = loaded.shareable.filter((d) => party.sharedIds.includes(d.id));
+  const others = loaded.shareable.filter((d) => !party.sharedIds.includes(d.id));
+  async function act(documentId: string, action: "share" | "withdraw", fileName: string) {
+    const question =
+      action === "share" ? "parties.shares.confirm" : "parties.shares.confirmWithdraw";
+    if (!window.confirm(t(question, { piece: fileName, party: party.name ?? "" }))) return;
+    setPending(true);
+    try {
+      const done = await share({ data: { documentId, partyId: party.id, action } });
+      setError(done.ok ? null : done.error);
+      if (done.ok) await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 text-sm" data-testid="shared-pieces">
+      <h3 className="font-medium">{t("parties.shares.title")}</h3>
+      <p className="text-muted-foreground">{t("parties.shares.intro")}</p>
+      {shared.length === 0 ? (
+        <p className="text-muted-foreground">{t("parties.shares.none")}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {shared.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-2" data-testid="shared-piece">
+              <span>{d.fileName}</span>
+              {loaded.canShare && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2"
+                  disabled={pending}
+                  onClick={() => void act(d.id, "withdraw", d.fileName)}
+                >
+                  {t("parties.shares.withdraw")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {loaded.canShare && others.length > 0 && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const id = String(new FormData(event.currentTarget).get("piece") ?? "");
+            const piece = others.find((d) => d.id === id);
+            if (piece) void act(piece.id, "share", piece.fileName);
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`share-${party.id}`}>{t("parties.shares.piece")}</Label>
+            <select
+              id={`share-${party.id}`}
+              name="piece"
+              className="h-9 max-w-md rounded-md border bg-background px-2 text-sm"
+            >
+              {others.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fileName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" size="sm" variant="outline" disabled={pending || !hydrated}>
+            {t("parties.shares.share")}
+          </Button>
+        </form>
+      )}
+      <ErrorAlert error={error} />
+    </div>
   );
 }
 

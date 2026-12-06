@@ -126,12 +126,20 @@ describe("recurring remarks (R37b)", () => {
       { id: own },
     ]);
 
-    // A remark a person takes out of a theme is not proposed for it again.
+    // A remark a person takes out of a theme is not proposed for it again. The screen lists the
+    // theme's remarks to take one out (audit of 1.2: the action had no screen).
+    const before = await readRecurring(p.owner.db, env);
+    expect(before.themes.find((x) => x.id === theme)?.members.map((m) => m.commentId)).toContain(
+      p.remarks.first,
+    );
     expect(
       code(await p.owner.db.rpc("unassign_remark_theme", { p_comment_ids: [p.remarks.first] })),
     ).toBeUndefined();
     const after = await readRecurring(p.owner.db, env);
     expect(after.additions.flatMap((x) => x.unit.commentIds)).not.toContain(p.remarks.first);
+    expect(
+      (after.themes.find((x) => x.id === theme)?.members ?? []).map((m) => m.commentId),
+    ).not.toContain(p.remarks.first);
     await must(
       p.owner.db.rpc("assign_remark_theme", {
         p_theme_id: theme,

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp } from "lucide-react";
 import { useState } from "react";
@@ -17,6 +17,7 @@ import {
   type PieceKind,
   recordPieceReferenceFn,
   recordPrecedenceFn,
+  renameWorkPackageFn,
   setDocumentLanguageFn,
   setEffectiveDateFn,
   TRADES,
@@ -246,16 +247,18 @@ function WorkPackages({
             <tr>
               <th className="py-2 pr-4 font-medium">{t("contract.code")}</th>
               <th className="py-2 pr-4 font-medium">{t("contract.name")}</th>
-              <th className="py-2 font-medium">{t("contract.trade")}</th>
+              <th className="py-2 pr-4 font-medium">{t("contract.trade")}</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {contract.workPackages.map((wp) => (
-              <tr key={wp.id} className="border-t">
-                <td className="py-2 pr-4 font-medium">{wp.code}</td>
-                <td className="py-2 pr-4">{wp.name}</td>
-                <td className="py-2">{t(`trades.${wp.trade}`)}</td>
-              </tr>
+              <WorkPackageRow
+                key={wp.id}
+                workPackage={wp}
+                canEdit={contract.canEdit}
+                onOutcome={onOutcome}
+              />
             ))}
           </tbody>
         </table>
@@ -312,6 +315,84 @@ function WorkPackages({
         </form>
       )}
     </section>
+  );
+}
+
+/** A work package, its name renamed in place; its code, which documents and accounts use, stays. */
+function WorkPackageRow({
+  workPackage,
+  canEdit,
+  onOutcome,
+}: {
+  workPackage: Contract["workPackages"][number];
+  canEdit: boolean;
+  onOutcome: (o: Outcome) => void;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const rename = useServerFn(renameWorkPackageFn);
+  const hydrated = useHydrated();
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const label = t("contract.renameWorkPackage", { code: workPackage.code });
+  return (
+    <tr className="border-t">
+      <td className="py-2 pr-4 font-medium">{workPackage.code}</td>
+      <td className="py-2 pr-4">
+        {editing ? (
+          <form
+            className="flex items-center gap-2"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const name = String(new FormData(event.currentTarget).get("name") ?? "");
+              setPending(true);
+              try {
+                const result = await rename({ data: { workPackageId: workPackage.id, name } });
+                onOutcome(result);
+                if (result.ok) {
+                  setEditing(false);
+                  await router.invalidate();
+                }
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            <Input
+              name="name"
+              required
+              maxLength={200}
+              defaultValue={workPackage.name}
+              aria-label={label}
+              className="h-8 w-56"
+            />
+            <Button type="submit" size="sm" disabled={pending}>
+              {t("contract.save")}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
+              {t("contract.cancel")}
+            </Button>
+          </form>
+        ) : (
+          workPackage.name
+        )}
+      </td>
+      <td className="py-2 pr-4">{t(`trades.${workPackage.trade}`)}</td>
+      <td className="py-2">
+        {canEdit && !editing && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2"
+            disabled={!hydrated}
+            onClick={() => setEditing(true)}
+            aria-label={label}
+          >
+            {t("contract.rename")}
+          </Button>
+        )}
+      </td>
+    </tr>
   );
 }
 

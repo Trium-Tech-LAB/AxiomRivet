@@ -18,7 +18,9 @@ type Client = SupabaseClient<Database>;
 
 /** Remarks read for the proposals, latest first: past this, the oldest are left out and the
  * screen says so. */
-export const MAX_REMARKS = 3000;
+export /** Remarks listed per theme, to take one out: the counts above cover all of them. */
+const MEMBERS_SHOWN = 50;
+const MAX_REMARKS = 3000;
 /** Cosine similarity of the local model's vectors that also makes two remarks similar, when
  * hybrid search is on. Not measured on real remarks. */
 export const MIN_VECTOR_SIMILARITY = 0.88;
@@ -217,6 +219,11 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
         perTrade: axis("trade"),
         perManager: axis("manager"),
         sample: samples.filter((x) => x.theme_id === c.theme_id).map((x) => x.original_text),
+        // The remarks this person reads in the theme, latest first: each can be taken out of it.
+        members: rows
+          .filter((r) => themeOf.get(r.id) === c.theme_id)
+          .slice(0, MEMBERS_SHOWN)
+          .map((r) => ({ commentId: r.id, text: r.original_text })),
       };
     })
     .sort((a, b) => b.deliverables - a.deliverables || b.occurrences - a.occurrences);

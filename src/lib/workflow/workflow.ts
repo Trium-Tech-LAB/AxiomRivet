@@ -134,6 +134,19 @@ export const grantRole = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/** Removes a role from a member (administrators; nobody removes their own administrator role). */
+export const revokeRole = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), userId: z.uuid(), role: z.enum(PROJECT_ROLES) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("revoke_role", {
+      p_project_id: data.projectId,
+      p_user_id: data.userId,
+      p_role: data.role,
+    });
+    return outcome(error);
+  });
+
 export const submitRevision = createServerFn({ method: "POST" })
   .validator(z.object({ deliverableId: z.uuid(), label: z.string().trim().min(1).max(40) }))
   .handler(async ({ data }) => {

@@ -13,6 +13,7 @@ import {
   renameThemeFn,
   setChecklistItemActiveFn,
   setProjectManagerFn,
+  unassignThemeFn,
 } from "@/lib/recurring/recurring";
 
 export const Route = createFileRoute("/_app/recurring")({
@@ -121,6 +122,31 @@ function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
           <li key={text}>{text}</li>
         ))}
       </ul>
+      {theme.members.length > 0 && (
+        <details className="text-xs" data-testid="theme-members">
+          <summary className="cursor-pointer">
+            {t("recurring.themes.members", { count: theme.members.length })}
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1">
+            {theme.members.map((m) => (
+              <li key={m.commentId} className="flex items-start justify-between gap-2">
+                <span className="text-muted-foreground">{m.text}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 shrink-0 px-2"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => unassignThemeFn({ data: { commentIds: [m.commentId] } }))
+                  }
+                >
+                  {t("recurring.themes.takeOut")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="grid gap-2 text-xs sm:grid-cols-2">
         <div>
           <p className="font-medium">{t("recurring.themes.perTrade")}</p>
