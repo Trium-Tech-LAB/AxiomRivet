@@ -20,6 +20,11 @@ export type Exchange = {
     url: string | null;
     /** Stated by the design office for its company, under its order's clause (R12); no amount. */
     hours: number | null;
+    /**
+     * Whether a document of that index is imported, so the tool reads it (R15, R19); null when the
+     * reader cannot tell (an external account reads no execution document).
+     */
+    read: boolean | null;
   }[];
   returns: {
     eventId: string;
@@ -134,6 +139,22 @@ export async function readExchanges(
   const entryOf = new Map(impacted.map((e) => [e.id, e]));
   const textOf = new Map(must(comments).map((c) => [c.id, c.original_text]));
 
+  // An execution document of the entry at that index: the deposit, or a file imported by hand.
+  const fileEntries = [...new Set(must(files).map((f) => f.entry_id))];
+  const imported = links
+    ? fileEntries.length
+      ? must(
+          await supabase
+            .from("document")
+            .select("register_entry_id, index_label")
+            .in("register_entry_id", fileEntries)
+            .eq("type", "execution_document"),
+        )
+      : []
+    : null;
+  const readKeys = imported
+    ? new Set(imported.map((d) => `${d.register_entry_id}/${d.index_label}`))
+    : null;
   const urls = await Promise.all(
     must(files).map(async (f) => {
       const signed = await supabase.storage
@@ -150,6 +171,7 @@ export async function readExchanges(
       at: f.created_at,
       url: urls[i] ?? null,
       hours: f.declared_hours,
+      read: readKeys ? readKeys.has(`${f.entry_id}/${f.index_label}`) : null,
     });
   });
   for (const e of must(events))

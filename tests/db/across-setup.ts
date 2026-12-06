@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { addExternal } from "./access-setup";
+import { settleByHand } from "./deposit-setup";
 import { digest, newUser, serviceClient } from "./helpers";
 import { deposit, event, must, newEntry, registerTeam, TODAY } from "./register-setup";
 
@@ -68,7 +69,11 @@ async function stored(projectId: string, text: string) {
   return { sha, size: bytes.length };
 }
 
-async function officeDeposit(t: Omit<AcrossProject, "a" | "b" | "drawingRemark">, index: string) {
+async function officeDeposit(
+  t: Omit<AcrossProject, "a" | "b" | "drawingRemark">,
+  index: string,
+  fragments: typeof TEXT_A,
+) {
   const file = await stored(t.projectId, `index ${index} ${randomUUID()}`);
   await must(
     t.office.db.rpc("deposit_index_file", {
@@ -79,6 +84,14 @@ async function officeDeposit(t: Omit<AcrossProject, "a" | "b" | "drawingRemark">
       p_byte_size: file.size,
     }),
   );
+  // Read and its inventory settled before it is verified (R19).
+  const velocity = index === "A" ? "5" : "4";
+  await settleByHand(t.checker.db, await importText(t, index, fragments), {
+    quantity: "Duct velocity",
+    value: velocity,
+    unit: "m/s",
+    passage: `${velocity} m/s`,
+  });
   for (const [db, kind, extra] of [
     [t.checker.db, "verified", {}],
     [t.approver.db, "approved", {}],
@@ -154,7 +167,7 @@ export async function acrossProject(): Promise<AcrossProject> {
   const t = { ...team, office, X, entry };
 
   // Index A, returned with three remarks; two accepted for rework and sent to the office.
-  await officeDeposit(t, "A");
+  await officeDeposit(t, "A", TEXT_A);
   const [a1, a2, a3] = await importReturn(t, "NDC-AX-01", "A", REMARKS.a);
   const a = { a1: a1 as string, a2: a2 as string, a3: a3 as string };
   await must(t.owner.db.rpc("sort_remarks", { p_comment_ids: [a.a1, a.a3], p_action: "rework" }));
@@ -162,7 +175,7 @@ export async function acrossProject(): Promise<AcrossProject> {
   await must(t.owner.db.rpc("send_rework_package", { p_entry_id: t.entry }));
 
   // Index B, returned with four planted remarks.
-  await officeDeposit(t, "B");
+  await officeDeposit(t, "B", TEXT_B);
   const [b1, b2, b3, b4, b5] = (await importReturn(t, "NDC-AX-01", "B", REMARKS.b)) as [
     string,
     string,
@@ -171,8 +184,6 @@ export async function acrossProject(): Promise<AcrossProject> {
     string,
   ];
   const b = { b1, b2, b3, b4, b5 };
-  await importText(t, "A", TEXT_A);
-  await importText(t, "B", TEXT_B);
 
   // A drawing of the contractor's own, returned once.
   const drawing = await must(

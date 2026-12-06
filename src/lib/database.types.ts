@@ -5184,6 +5184,11 @@ isOneToOne: false
               "document_id": string,"effective_on": string,"entry_id": string,"piece_kind": Database["public"]['Enums']["piece_kind"]
             }[]
                            },
+"baseline_rows":
+{ Args: { "p_effective_on": string,"p_project_id": string,"p_recorded_at": string }; Returns: {
+              "document_id": string,"effective_on": string,"entry_id": string,"imported_at": string,"piece_kind": Database["public"]['Enums']["piece_kind"]
+            }[]
+                           },
 "blocking_results":
 { Args: { "p_revision_id": string }; Returns: string[]
                            },
@@ -5446,6 +5451,11 @@ isOneToOne: false
       } },
 "entry_party":
 { Args: { "p_entry_id": string }; Returns: string
+                           },
+"external_pieces_in_force":
+{ Args: { "p_project_id": string }; Returns: {
+              "document_id": string,"imported_at": string,"piece_kind": Database["public"]['Enums']["piece_kind"]
+            }[]
                            },
 "external_projects":
 { Args: Record<PropertyKey, never>; Returns: string[]
@@ -6062,7 +6072,7 @@ isOneToOne: false
                            },
 "search_project_fragments":
 { Args: { "p_effective_on"?: string,"p_limit"?: number,"p_phase"?: Database["public"]['Enums']["fragment_phase"],"p_piece_kind"?: Database["public"]['Enums']["piece_kind"],"p_project_id": string,"p_query": string,"p_work_package_id"?: string }; Returns: {
-              "article": string,"document_id": string,"effective_on": string,"file_name": string,"id": string,"page": number,"phase": Database["public"]['Enums']["fragment_phase"],"piece_index": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"piece_kind_label": string,"rank": number,"review_code": string,"row_number": number,"sheet": string,"source_code": string,"source_date": string,"source_index": string,"text": string,"work_package_ids": (string)[]
+              "article": string,"document_id": string,"effective_on": string,"file_name": string,"id": string,"in_force": boolean,"page": number,"phase": Database["public"]['Enums']["fragment_phase"],"piece_index": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"piece_kind_label": string,"rank": number,"review_code": string,"row_number": number,"sheet": string,"source_code": string,"source_date": string,"source_index": string,"text": string,"work_package_ids": (string)[]
             }[]
                            },
 "send_feedback":

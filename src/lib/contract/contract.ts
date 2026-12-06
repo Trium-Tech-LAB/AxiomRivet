@@ -61,7 +61,7 @@ export const getContract = createServerFn({ method: "GET" })
       .in("phase", CONTRACT_PHASES)
       .order("imported_at");
     if (data.recordedAt) pieceQuery = pieceQuery.lte("imported_at", data.recordedAt);
-    const [roles, workPackages, pieces, current, atDate, precedence, references] =
+    const [roles, workPackages, pieces, current, atDate, precedence, references, external] =
       await Promise.all([
         supabase.rpc("my_roles", { p_project_id: data.projectId }),
         supabase
@@ -91,17 +91,20 @@ export const getContract = createServerFn({ method: "GET" })
             .order("seq", { ascending: false })
             .range(from, to),
         ),
+        supabase.rpc("is_external_account"),
       ]);
     const referenceOf = new Map<string, { number: string; index: string | null }>();
     for (const r of references)
       if (!referenceOf.has(r.document_id))
         referenceOf.set(r.document_id, { number: r.number, index: r.index_label });
-    for (const r of [roles, workPackages, pieces, current, atDate])
+    for (const r of [roles, workPackages, pieces, current, atDate, external])
       if (r.error) throw new Error(r.error.message);
     const effective = new Map((current.data ?? []).map((r) => [r.document_id, r.effective_on]));
     const inForce = new Set((atDate.data ?? []).map((r) => r.document_id));
     return {
       canEdit: (roles.data ?? []).some((r) => r === "administrator" || r === "change_manager"),
+      // D5: a design office reads the baseline as it stands, never at a date.
+      datesWithheld: external.data === true,
       workPackages: workPackages.data ?? [],
       precedence,
       pieces: (pieces.data ?? []).map((d) => ({

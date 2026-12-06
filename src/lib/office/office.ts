@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { readDepositFile } from "../execution/import.server";
 import { hoursOffered, readOrders } from "../orders/orders.server";
 import { CAUSES } from "../refusals/list";
 import { nextIndexName } from "../register/rank";
@@ -172,4 +173,17 @@ export const decideRemarkLink = createServerFn({ method: "POST" })
       p_score: data.score,
     });
     return outcome(error);
+  });
+
+/** Our side reads a deposited file: imported as the execution document of its index (R15). */
+export const readDepositFn = createServerFn({ method: "POST" })
+  .validator(z.object({ fileId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const result = await readDepositFile(supabase, data.fileId);
+    if (result.ok) return { ok: true as const };
+    return {
+      ok: false as const,
+      error: result.error === "unknownEntry" ? ("wrongStage" as const) : result.error,
+    };
   });

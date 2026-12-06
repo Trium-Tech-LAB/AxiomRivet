@@ -5,6 +5,7 @@ import { LinksPanel } from "@/components/links/LinksPanel";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +15,7 @@ import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
-import { decideRemarkLink, returnIndex, sendRework } from "@/lib/office/office";
+import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/office/office";
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
 import { CAUSES } from "@/lib/refusals/list";
 import { refuseRemark } from "@/lib/refusals/refusals";
@@ -1253,6 +1254,7 @@ function ExchangeView({
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const decide = useServerFn(decideRemarkLink);
+  const readDeposit = useServerFn(readDepositFn);
   const { run, error, pending } = useAction();
   const { files, returns, rework, links } = exchange;
   if (!files.length && !returns.length && !rework) return null;
@@ -1278,6 +1280,23 @@ function ExchangeView({
                 <span className="text-muted-foreground" data-testid="declared-hours">
                   {" "}
                   · {t("register.office.hours", { hours: number.format(f.hours) })}
+                </span>
+              )}
+              {f.read === false && (
+                <span className="ml-2 inline-flex items-center gap-2" data-testid="deposit-unread">
+                  <Badge variant="outline">{t("register.office.unread")}</Badge>
+                  {reviewer ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => run(() => readDeposit({ data: { fileId: f.id } }))}
+                    >
+                      {t("register.office.read")}
+                    </Button>
+                  ) : (
+                    <span className="text-muted-foreground">{t("register.office.readWho")}</span>
+                  )}
                 </span>
               )}
             </li>

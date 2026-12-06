@@ -162,6 +162,18 @@ describe("the contract baseline as a design office reads it", () => {
     );
     // Its CCTP is in force for it, as for us; the CCAP of its package stays unread.
     expect(await inForce()).toEqual([cctp.documentId]);
+    // D5 holds: no baseline row, no effective date, no past state for an external account.
+    for (const table of ["baseline_entry", "change_order_status_entry"] as const)
+      expect(await must(t.office.db.from(table).select("id"))).toEqual([]);
+    const rows = await must(
+      t.office.db.rpc("baseline_in_force", {
+        p_project_id: t.projectId,
+        p_recorded_at: "2001-01-01T00:00:00Z",
+      }),
+    );
+    expect(rows).toEqual([
+      { document_id: cctp.documentId, piece_kind: "cctp", effective_on: null, entry_id: null },
+    ]);
     const ours = (await must(t.owner.db.rpc("baseline_in_force", { p_project_id: t.projectId })))
       .map((r) => r.document_id)
       .sort();

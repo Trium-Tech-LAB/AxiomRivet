@@ -223,3 +223,54 @@ export async function importMinutesFile(
       }),
   );
 }
+
+const TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/**
+ * Reads a file the design office deposited (R12, `index_file`): its stored bytes, checked against
+ * the digest recorded at the deposit, are imported as the execution document of that entry and
+ * index, as if a person had uploaded them again (R15), with the caller's own rights. Independent
+ * audit of 1.2, bug 2: the deposit was otherwise never read by the inventory (R19), the datasheet
+ * comparison (R22) or the tag reading (R21).
+ */
+export async function readDepositFile(
+  supabase: Client,
+  fileId: string,
+): Promise<PhaseImportResult | { ok: false; error: "depositSameAsEarlier" }> {
+  const row = await supabase
+    .from("index_file")
+    .select("project_id, entry_id, index_label, file_name, sha256, storage_path")
+    .eq("id", fileId)
+    .maybeSingle();
+  if (row.error) throw new Error(row.error.message);
+  if (!row.data) return { ok: false, error: "forbidden" };
+  const stored = await supabase.storage.from("documents").download(row.data.storage_path);
+  if (stored.error) return { ok: false, error: "forbidden" };
+  const bytes = new Uint8Array(await stored.data.arrayBuffer());
+  // Bytes that are not the deposited ones are never read in their place.
+  if (sha256(bytes) !== row.data.sha256) return { ok: false, error: "forbidden" };
+  const extension = row.data.file_name.split(".").pop()?.toLowerCase() ?? "";
+  const result = await importExecutionFile(
+    supabase,
+    row.data.project_id,
+    { name: row.data.file_name, type: TYPES[extension] ?? "", bytes },
+    { entryId: row.data.entry_id, index: row.data.index_label },
+  );
+  if (!result.ok || !result.duplicate) return result;
+  // The same bytes already in the project as another document: they are not this index's read.
+  const earlier = await supabase
+    .from("document")
+    .select("register_entry_id, index_label, type")
+    .eq("id", result.documentId)
+    .single();
+  if (earlier.error) throw new Error(earlier.error.message);
+  const same =
+    earlier.data.type === "execution_document" &&
+    earlier.data.register_entry_id === row.data.entry_id &&
+    earlier.data.index_label === row.data.index_label;
+  return same ? result : { ok: false, error: "depositSameAsEarlier" };
+}

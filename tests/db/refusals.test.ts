@@ -64,7 +64,11 @@ beforeAll(async () => {
     must(team.owner.db.rpc("create_party", { p_project_id: team.projectId, p_name: name }));
   const X = await party("BE Exemple X");
   const Y = await party("BE Exemple Y");
-  const entry = await newEntry(team.owner.db, team.projectId, "NDC-RF-A", { work_package_id: A });
+  const entry = await newEntry(team.owner.db, team.projectId, "NDC-RF-A", {
+    work_package_id: A,
+    // A drawing: what is tested is the remark, not the reading of a note (R19).
+    kind: "drawing",
+  });
   const ours = await newEntry(team.owner.db, team.projectId, "NDC-RF-US", { work_package_id: A });
   await must(team.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: X }));
   await addExternal(team.owner.db, X, do1.email, [A]);

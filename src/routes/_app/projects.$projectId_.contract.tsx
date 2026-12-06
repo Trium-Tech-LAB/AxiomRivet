@@ -83,30 +83,38 @@ function ContractPage() {
           <h2 id="pieces-title" className="text-lg font-semibold">
             {t("contract.pieces")}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Label htmlFor="contract-on">{t("contract.inForceOn")}</Label>
-            <Input
-              id="contract-on"
-              type="date"
-              className="w-auto"
-              value={on ?? today()}
-              onChange={(event) => DATE.test(event.target.value) && go({ on: event.target.value })}
-            />
-            <Label htmlFor="contract-at">{t("contract.asRecordedAt")}</Label>
-            <Input
-              id="contract-at"
-              type="datetime-local"
-              className="w-auto"
-              value={at ? utcInput(at) : ""}
-              onChange={(event) =>
-                go({
-                  at: event.target.value
-                    ? new Date(`${event.target.value}Z`).toISOString()
-                    : undefined,
-                })
-              }
-            />
-          </div>
+          {contract.datesWithheld ? (
+            <p className="text-sm text-muted-foreground" data-testid="dates-withheld">
+              {t("contract.datesWithheld")}
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Label htmlFor="contract-on">{t("contract.inForceOn")}</Label>
+              <Input
+                id="contract-on"
+                type="date"
+                className="w-auto"
+                value={on ?? today()}
+                onChange={(event) =>
+                  DATE.test(event.target.value) && go({ on: event.target.value })
+                }
+              />
+              <Label htmlFor="contract-at">{t("contract.asRecordedAt")}</Label>
+              <Input
+                id="contract-at"
+                type="datetime-local"
+                className="w-auto"
+                value={at ? utcInput(at) : ""}
+                onChange={(event) =>
+                  go({
+                    at: event.target.value
+                      ? new Date(`${event.target.value}Z`).toISOString()
+                      : undefined,
+                  })
+                }
+              />
+            </div>
+          )}
         </div>
         {at && (
           <p role="status" className="text-sm text-muted-foreground">

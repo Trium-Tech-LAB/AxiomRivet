@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/i18n";
 import { listWorkPackages, PIECE_KINDS } from "@/lib/contract/contract";
+import { isExternalAccount } from "@/lib/office/office";
 import { getProject } from "@/lib/projects";
 import { PHASES, searchFragmentsFn, searchSchema } from "@/lib/search/screen";
 
@@ -19,12 +20,13 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, workPackages, hits] = await Promise.all([
+    const [project, workPackages, hits, external] = await Promise.all([
       getProject({ data }),
       listWorkPackages({ data }),
       searchFragmentsFn({ data: { ...data, ...deps } }),
+      isExternalAccount(),
     ]);
-    return { project, workPackages, hits };
+    return { project, workPackages, hits, external };
   },
   component: SearchScreen,
 });
@@ -34,7 +36,7 @@ const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function SearchScreen() {
   const t = useT();
-  const { workPackages, hits } = Route.useLoaderData();
+  const { workPackages, hits, external } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const set = (patch: Partial<typeof search>) =>
@@ -124,17 +126,24 @@ function SearchScreen() {
                 ))}
               </select>
             </label>
-            <span className="flex items-center gap-2">
-              <label htmlFor="search-on">{t("search.date")}</label>
-              <Input
-                id="search-on"
-                type="date"
-                className="h-9 w-auto"
-                disabled={!hydrated}
-                value={search.on ?? ""}
-                onChange={(e) => set({ on: e.target.value || undefined })}
-              />
-            </span>
+            {external ? (
+              // D5: a design office reads the baseline as it stands, with no effective date.
+              <span className="text-muted-foreground" data-testid="dates-withheld">
+                {t("search.datesWithheld")}
+              </span>
+            ) : (
+              <span className="flex items-center gap-2">
+                <label htmlFor="search-on">{t("search.date")}</label>
+                <Input
+                  id="search-on"
+                  type="date"
+                  className="h-9 w-auto"
+                  disabled={!hydrated}
+                  value={search.on ?? ""}
+                  onChange={(e) => set({ on: e.target.value || undefined })}
+                />
+              </span>
+            )}
           </div>
         </form>
       </search>
@@ -205,7 +214,7 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
               place,
               hit.article ? t("search.article", { article: hit.article }) : null,
               hit.effective_on ? t("search.from", { date: date(hit.effective_on) }) : null,
-              hit.phase === "contract" && !hit.effective_on ? t("search.notInForce") : null,
+              hit.phase === "contract" && !hit.in_force ? t("search.notInForce") : null,
               packages,
             ]
               .filter(Boolean)

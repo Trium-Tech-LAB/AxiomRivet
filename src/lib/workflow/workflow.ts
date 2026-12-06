@@ -28,6 +28,8 @@ function refusal(code: string | undefined) {
       return "blocking" as const;
     case "AR005":
       return "wrongStage" as const;
+    case "AR070":
+      return "noteNotSettled" as const;
     case "P0002":
       return "noAccount" as const;
     default:
