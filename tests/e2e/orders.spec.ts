@@ -99,6 +99,7 @@ for (const locale of ["en", "fr"] as const) {
     await page.waitForLoadState("networkidle");
     await page.getByText(t("register.more")).click();
     await page.getByLabel(t("register.office.producedBy")).selectOption({ label: office });
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: t("register.office.assign") }).click();
     await expect(page.getByLabel(t("register.office.producedBy"))).toHaveValue(/.+/);
 

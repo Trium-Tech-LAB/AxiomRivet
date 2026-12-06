@@ -12,7 +12,7 @@ import { SourceViewer } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useLocale, useT } from "@/i18n";
+import { modelName, useLocale, useT } from "@/i18n";
 import { runAssessment } from "@/lib/assessment/assess";
 import { CONTRACT_STATUS, reasonLabel, TECHNICAL_MERIT } from "@/lib/assessment/values";
 import { citesSeveralPieces } from "@/lib/contract/precedence";
@@ -439,7 +439,9 @@ function ReviewScreen() {
               <div className="flex items-center justify-between">
                 <StatusMark status={status} />
                 <span className="text-xs text-muted-foreground">
-                  {t(`review.origin.${assessment.origin}`, { model: assessment.model ?? "" })}
+                  {t(`review.origin.${assessment.origin}`, {
+                    model: modelName(t, assessment.model),
+                  })}
                 </span>
               </div>
               {assessment.indicative && (

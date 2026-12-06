@@ -425,6 +425,8 @@ export const fr: Messages = {
     returnSummary: "Ind. {revision} (code {code}) : {comments} remarques",
     open: "Ouvrir la chaîne",
     back: "Retour au projet",
+    noCode:
+      "Aucun document indiqué : ouvrez la chaîne d'un document depuis le panneau Chaînes de révisions du projet.",
     screenTitle: "Chaîne {code}",
     revisionHeader: "Ind. {revision}",
     reviewCodeLine: "Code de visa : {code}",
@@ -911,6 +913,7 @@ export const fr: Messages = {
       invalid: "L'enregistrement n'a pas abouti.",
     },
   },
+  models: { simulated: "modèle simulé, aucun fournisseur appelé" },
   review: {
     drawing: {
       caption:
@@ -919,7 +922,7 @@ export const fr: Messages = {
       none: "aucun mot lu",
     },
     open: "Commentaires",
-    title: "Revue",
+    title: "Commentaires",
     filter: "Afficher",
     filters: {
       all: "Toutes les remarques",
@@ -2071,6 +2074,7 @@ export const fr: Messages = {
     detailLabel: "Document",
     more: "Plus",
     nextIndex: "indice suivant",
+    nextIndexHeading: "Indice suivant",
     late: "En retard",
     recorded: "saisi : {reason}",
     derived: "calculé : {status}",
@@ -2122,7 +2126,7 @@ export const fr: Messages = {
       c3Missing: "Sans valeur : {durations}.",
       c3Indicative: "Délais calibrés : non validé, résultat indicatif.",
       c4: "Remarques à reprendre : {value}",
-      c5: "Date, code : {value}",
+      c5: "Départage par date puis code : {value}",
     },
     durations: {
       client_review: "délai de visa",
@@ -2140,9 +2144,9 @@ export const fr: Messages = {
     events: {
       drafted: "Indice reçu",
       verified: "Vérifié",
-      verification_returned: "Renvoyé à la vérification",
+      verification_returned: "Rejeté à la vérification",
       approved: "Approuvé",
-      approval_returned: "Renvoyé à l'approbation",
+      approval_returned: "Rejeté à l'approbation",
       deposited: "Déposé",
     },
     actions: {
@@ -2285,7 +2289,7 @@ export const fr: Messages = {
       workPackage: "Valeurs du lot",
       common: "Commun au marché (sans lot)",
       kind: "Type",
-      noValue: "aucune",
+      noValue: "aucune valeur",
       days: "{value} j",
       cycles: { one: "{count} cycle", other: "{count} cycles" },
       levels: {
@@ -2379,6 +2383,8 @@ export const fr: Messages = {
       raisedAgain: "Relevée à nouveau",
       producedBy: "Produit par",
       assign: "Attribuer",
+      confirmAssign:
+        "Confier ce livrable à {party} ? Il apparaîtra dans les livrables de cette partie.",
       hours: "{hours} h, déclarées par le BE",
       impact: "impact possible sur {code}",
     },
@@ -2387,6 +2393,7 @@ export const fr: Messages = {
     title: "Livrables",
     empty: "Aucun livrable ne vous est confié sur ce projet.",
     deposit: "Déposer l'indice {index}",
+    depositAgain: "Redéposer l'indice {index} repris",
     index: "Indice",
     file: "Fichier",
     submit: "Déposer",
@@ -2694,6 +2701,7 @@ export const fr: Messages = {
       scopeAndBasis: "« Validée » demande le périmètre relu et la base.",
       failed: "La décision n'a pas pu être enregistrée.",
     },
+    versioned: "{name}, version {version}",
     features: {
       assessment: "Réponses proposées aux remarques",
       assistant: "Réponses de l'assistant",

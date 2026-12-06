@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useLocale, useT } from "@/i18n";
+import { useDateFormat, useT } from "@/i18n";
 import {
   createPrecedenceGroup,
   listPrecedence,
@@ -220,7 +220,7 @@ function CreateGroup({ projectId, candidates }: { projectId: string; candidates:
 
 function GroupCard({ group }: { group: Group }) {
   const t = useT();
-  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
+  const date = useDateFormat();
   const decision = group.decision;
   const applying = group.members.find(
     (m) => decision && !decision.stale && m.requirementId === decision.appliesRequirementId,

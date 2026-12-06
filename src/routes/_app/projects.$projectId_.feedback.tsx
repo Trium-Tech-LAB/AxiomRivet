@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { subjectLabel } from "@/components/validation/subject";
 import { type MessageKey, useT } from "@/i18n";
 import { exportFeedbackFn, getFeedback, triageFeedbackFn } from "@/lib/feedback/feedback";
 import { TRIAGE_DECISIONS } from "@/lib/feedback/values";
@@ -75,7 +76,7 @@ function FeedbackPage() {
                   >
                     {t("feedbackAdmin.countLine", {
                       kind: t(`feedbackAdmin.kinds.${c.subject_kind}`),
-                      subject: `${c.subject_key} ${c.subject_version ?? ""}`.trim(),
+                      subject: subjectLabel(t, c.subject_kind, c.subject_key, c.subject_version),
                       category: t(`feedback.categories.${c.category}`),
                       triage:
                         c.triage === "untriaged"

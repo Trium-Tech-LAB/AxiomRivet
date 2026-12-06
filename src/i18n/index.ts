@@ -79,6 +79,23 @@ export function useLocale() {
   return useContext(LocaleContext);
 }
 
+/**
+ * Dates and times as the screens show them: the user's locale, in the deployment's time zone
+ * (Europe/Paris, as the register and the digest count days), so that the server's rendering and
+ * the browser's agree whatever the browser's own zone (no hydration mismatch).
+ */
+export function useDateFormat(options: Intl.DateTimeFormatOptions = { dateStyle: "short" }) {
+  return new Intl.DateTimeFormat(useContext(LocaleContext), {
+    ...options,
+    timeZone: "Europe/Paris",
+  });
+}
+
+/** A model's name as shown: the deterministic stand-in is named for what it is, not by its id. */
+export function modelName(t: ReturnType<typeof useT>, model: string | null | undefined) {
+  return model === "simulated" ? t("models.simulated") : (model ?? "");
+}
+
 export function useT() {
   const locale = useContext(LocaleContext);
   const t = (key: MessageKey, vars?: Record<string, string | number>) =>

@@ -201,7 +201,7 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
   // The specification file name is shown above the cited section; the origin names the model.
   await expect(source).toContainText(CCTP_NUMBERED.file);
   await expect(proposal).toContainText(
-    translate("en", "review.origin.llm", { model: "simulated" }),
+    translate("en", "review.origin.llm", { model: en.models.simulated }),
   );
 
   // Validate with V, reject with X, correct with E then Ctrl+Enter.

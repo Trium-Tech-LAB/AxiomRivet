@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useLocale, useT } from "@/i18n";
+import { modelName, useDateFormat, useT } from "@/i18n";
 import {
   getDatasheets,
   makeCheckFromPair,
@@ -49,7 +49,7 @@ function Datasheets() {
   const id = useId();
   const router = useRouter();
   const hydrated = useHydrated();
-  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short", timeStyle: "short" });
+  const date = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const errorText = useErrorText();
   const { documents, document, comparison, roles, deliverables, fireSafety } =
     Route.useLoaderData();
@@ -126,7 +126,7 @@ function Datasheets() {
           <p className="text-xs text-muted-foreground">
             {t("datasheets.meta", {
               date: date.format(new Date(comparison.created_at)),
-              model: comparison.model,
+              model: modelName(t, comparison.model),
               requirements: comparison.requirement_count,
               removed: comparison.removed,
             })}

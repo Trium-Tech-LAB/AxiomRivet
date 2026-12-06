@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WorkflowPanel } from "@/components/workflow/WorkflowPanel";
 import { useT } from "@/i18n";
+import { articleBefore } from "@/lib/article";
 import {
   createCheck,
   createDeliverable,
@@ -318,7 +319,7 @@ function CheckCard({
           </p>
           <div className="mt-1 flex items-start gap-2">
             <blockquote className="border-l-2 pl-3 text-muted-foreground">
-              {check.requirement.article && (
+              {articleBefore(check.requirement.article, check.requirement.passage ?? "") && (
                 <span className="mr-2">{check.requirement.article}</span>
               )}
               {check.requirement.passage}
