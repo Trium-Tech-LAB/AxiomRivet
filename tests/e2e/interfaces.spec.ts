@@ -125,7 +125,9 @@ for (const [locale, c] of [
       .fill("Alimentation des ventilateurs");
     // A passage that is not an exact quotation is refused by the database.
     const passage = form.locator("#new-item-passage");
-    await expect(form.getByText(c.interfaces.create.passage.split("{file}")[0] as string)).toBeVisible();
+    await expect(
+      form.getByText(c.interfaces.create.passage.split("{file}")[0] as string),
+    ).toBeVisible();
     await passage.fill("Le raccordement est a la charge du lot 07.");
     await form.getByRole("button", { name: c.interfaces.create.record }).click();
     await expect(form.getByRole("alert")).toBeVisible();

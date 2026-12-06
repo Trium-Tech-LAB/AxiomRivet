@@ -2998,6 +2998,20 @@ export const en = {
     noInventory: "No inventory yet: the note does not leave internal checking until it has one.",
     propose: "Propose the inventory",
     proposing: "Proposing\u2026",
+    add: {
+      open: "Add a calculation the model missed",
+      heading: "A calculation the model missed",
+      explain:
+        "Copy the passage of the note that states it. The item is listed as proposed, by you, and is then validated, checked or reviewed like any other.",
+      quantity: "What the note computes",
+      value: "Value written in the note",
+      unit: "Unit",
+      passage: "Passage of the note",
+      passageHelp:
+        "An exact quotation of the note, as it reads in the source viewer; otherwise the item is refused.",
+      submit: "Add",
+      cancel: "Cancel",
+    },
     proposed:
       "{proposed} items proposed from {examined} fragments, {refused} refused, {remaining} fragments left.",
     more: "Continue",
@@ -3041,6 +3055,7 @@ export const en = {
     reasoned: "Reason: {reason}",
     checkLabel: "{rule} \u00b7 {object}",
     errors: {
+      passage: "Refused: the passage is not an exact quotation of this note.",
       pending: "Refused: the note still has pending items.",
       citation: "Refused: a value of a note's check is cited from that note.",
       state: "Refused: this item is not in a state that allows it.",

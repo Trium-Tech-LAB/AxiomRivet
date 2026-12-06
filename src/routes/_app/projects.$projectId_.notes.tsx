@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
 import {
+  addNoteItem,
   createNoteCheck,
   decideNoteItem,
   getNotes,
@@ -28,6 +29,7 @@ type Data = Awaited<ReturnType<typeof getNotes>>;
 type Note = Data["notes"][number];
 type Item = Note["items"][number];
 type Refusal =
+  | "passage"
   | "pending"
   | "citation"
   | "state"
@@ -171,6 +173,7 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
         </div>
       )}
       {errorAlert}
+      {data.canDecide && <AddItemForm documentId={note.document_id} />}
       <ul className="flex flex-col gap-3">
         {note.items.map((item) => (
           <ItemCard key={item.item_id} item={item} data={data} />
@@ -487,4 +490,88 @@ function ItemActions({
     );
   }
   return null;
+}
+
+/** A calculation the model missed, added by hand from a passage of the note. */
+function AddItemForm({ documentId }: { documentId: string }) {
+  const t = useT();
+  const { act, busy, errorAlert } = useAction();
+  const [open, setOpen] = useState(false);
+  const [quantity, setQuantity] = useState("");
+  const [value, setValue] = useState("");
+  const [unit, setUnit] = useState("");
+  const [passage, setPassage] = useState("");
+  if (!open)
+    return (
+      <div>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(true)}>
+          {t("notes.add.open")}
+        </Button>
+      </div>
+    );
+  const id = `add-${documentId}`;
+  const ready = quantity.trim() !== "" && value.trim() !== "" && passage.trim() !== "";
+  return (
+    <form
+      aria-label={t("notes.add.heading")}
+      data-testid="note-add-item"
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const outcome = await act(() =>
+          addNoteItem({ data: { documentId, quantity, value, unit, passage } }),
+        );
+        if (outcome.ok) {
+          setQuantity("");
+          setValue("");
+          setUnit("");
+          setPassage("");
+          setOpen(false);
+        }
+      }}
+    >
+      <h3 className="font-medium">{t("notes.add.heading")}</h3>
+      <p className="text-muted-foreground">{t("notes.add.explain")}</p>
+      <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-quantity`}>{t("notes.add.quantity")}</Label>
+          <Input
+            id={`${id}-quantity`}
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-value`}>{t("notes.add.value")}</Label>
+          <Input
+            id={`${id}-value`}
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-unit`}>{t("notes.add.unit")}</Label>
+          <Input id={`${id}-unit`} value={unit} onChange={(e) => setUnit(e.target.value)} />
+        </div>
+      </div>
+      <Label htmlFor={`${id}-passage`}>{t("notes.add.passage")}</Label>
+      <textarea
+        id={`${id}-passage`}
+        className="min-h-20 rounded-md border bg-background px-3 py-2"
+        value={passage}
+        onChange={(e) => setPassage(e.target.value)}
+      />
+      <p className="text-xs text-muted-foreground">{t("notes.add.passageHelp")}</p>
+      {errorAlert}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={busy || !ready}>
+          {t("notes.add.submit")}
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+          {t("notes.add.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
 }

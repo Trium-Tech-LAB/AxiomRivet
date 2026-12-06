@@ -180,3 +180,53 @@ export const createNoteCheck = createServerFn({ method: "POST" })
     });
     return outcome(error);
   });
+
+/** Escapes the wildcards of a LIKE pattern, so that the passage is matched as written. */
+const likeEscaped = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * A calculation the model missed, added by a person: the passage is found among the note's own
+ * fragments (an exact substring, invariant 2, checked again by the database) and the item is
+ * proposed with origin `manual`, to be validated like any other.
+ */
+export const addNoteItem = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      documentId: z.uuid(),
+      quantity: z.string().trim().min(1).max(200),
+      /** Written with a point or a comma as decimal mark, digits grouped by spaces or not. */
+      value: z
+        .string()
+        .transform((v) => v.replace(/[\s  ]/g, "").replace(",", "."))
+        .pipe(z.string().regex(/^-?[0-9]{1,12}([.][0-9]{1,12})?$/)),
+      unit: z.string().trim().max(20),
+      passage: z.string().min(1).max(2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const passage = data.passage.trim();
+    if (passage === "") return { ok: false as const, error: "passage" as const };
+    const { data: fragments, error } = await supabase
+      .from("fragment")
+      .select("id, text")
+      .eq("document_id", data.documentId)
+      .like("text", `%${likeEscaped(passage)}%`)
+      .order("ordinal")
+      .limit(1);
+    if (error) throw new Error(error.message);
+    const fragment = (fragments ?? []).find((f) => f.text.includes(passage));
+    if (!fragment) return { ok: false as const, error: "passage" as const };
+    const { error: refused } = await supabase.rpc("propose_note_item", {
+      p_document_id: data.documentId,
+      p_quantity: data.quantity,
+      p_value: data.value,
+      p_unit: data.unit,
+      p_inputs: [],
+      p_fragment_id: fragment.id,
+      p_passage: passage,
+      p_origin: "manual",
+    });
+    if (refused?.code === "AR071") return { ok: false as const, error: "passage" as const };
+    return outcome(refused);
+  });

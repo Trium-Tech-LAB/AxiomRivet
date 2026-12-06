@@ -3042,6 +3042,20 @@ export const fr: Messages = {
       "Pas encore d'inventaire : la note ne sort pas de la vérification interne sans lui.",
     propose: "Proposer l'inventaire",
     proposing: "Proposition\u2026",
+    add: {
+      open: "Ajouter un calcul oublié par le modèle",
+      heading: "Un calcul oublié par le modèle",
+      explain:
+        "Copiez le passage de la note qui l'énonce. L'élément est listé comme proposé, par vous, puis validé, vérifié ou revu comme tout autre.",
+      quantity: "Ce que la note calcule",
+      value: "Valeur écrite dans la note",
+      unit: "Unité",
+      passage: "Passage de la note",
+      passageHelp:
+        "Une citation exacte de la note, telle qu'elle se lit dans la visionneuse ; sinon l'élément est refusé.",
+      submit: "Ajouter",
+      cancel: "Annuler",
+    },
     proposed:
       "{proposed} éléments proposés depuis {examined} fragments, {refused} refusés, {remaining} fragments restants.",
     more: "Continuer",
@@ -3085,6 +3099,7 @@ export const fr: Messages = {
     reasoned: "Motif : {reason}",
     checkLabel: "{rule} \u00b7 {object}",
     errors: {
+      passage: "Refusé : le passage n'est pas une citation exacte de cette note.",
       pending: "Refusé : la note a encore des éléments en attente.",
       citation: "Refusé : une valeur d'une vérification de note est citée depuis cette note.",
       state: "Refusé : l'état de cet élément ne le permet pas.",
