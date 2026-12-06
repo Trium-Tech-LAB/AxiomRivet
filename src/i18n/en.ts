@@ -168,6 +168,8 @@ export const en = {
     page: "p. {page}",
     article: "art. {article}",
     from: "from {date}",
+    datesWithheld:
+      "Pieces of the contract baseline as recorded today; their effective dates are not shown to a design office.",
     notInForce: "Out of the baseline",
     results: { one: "{count} result", other: "{count} results" },
     none: "No result.",
@@ -272,6 +274,17 @@ export const en = {
     },
   },
   specification: {
+    pendingLinks: {
+      title: "Waiting for your confirmation",
+      item: "{file} is not linked to {code} yet: {parties} will read it once it is linked.",
+      someone: "an external party",
+      unlinked:
+        "A piece left unlinked is common to every internal account of the project; no design office reads it.",
+      leave: "Leave unlinked",
+      failed: "The link was refused. Link it from the contract screen.",
+    },
+    failed:
+      "The import did not go through. Try again; if it fails again, use the “A problem?” button.",
     title: "Contract documents",
     fragments: "Fragments",
     file: "File (PDF, .docx, .xlsx)",
@@ -1095,6 +1108,8 @@ export const en = {
       blocking: "A result blocks the approval: grant a reasoned derogation or return the revision.",
       wrongStage:
         "This revision is not at this stage, or a check has no result on its current values.",
+      noteNotSettled:
+        "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       noAccount: "No account has this e-mail.",
       invalid: "This action was refused.",
     },
@@ -1494,6 +1509,8 @@ export const en = {
     referenceIndex: "Index of {file}",
     kind: "Kind",
     effectiveOn: "Effective from",
+    datesWithheld:
+      "Pieces of the contract baseline as recorded today; their effective dates are not shown to a design office.",
     inForceOn: "In force on",
     asRecordedAt: "As recorded at (UTC)",
     readingAt: "Read as recorded at {at} UTC: what was entered later is not counted.",
@@ -2235,6 +2252,10 @@ export const en = {
       stale: "Refused.",
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
+      noteNotSettled:
+        "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
+      depositSameAsEarlier:
+        "This file is identical to a document already imported for another entry or index: ask the design office for the file of this index, or return the index.",
       noAccount: "Refused.",
       invalid: "Refused.",
       duplicate: "This code is already in the register.",
@@ -2250,6 +2271,9 @@ export const en = {
       citationAmbiguous: "This passage is in several places of the contract: quote more of it.",
     },
     office: {
+      unread: "Not read by the tool yet",
+      read: "Read this deposit",
+      readWho: "The project owner reads it, as every import.",
       send: "Send to {office}",
       remarks: "Remarks, one per line",
       exchange: "With the design office",
@@ -2446,6 +2470,8 @@ export const en = {
     errors: {
       forbidden: "Your role does not allow this.",
       wrongStage: "This document is not at that step.",
+      noteNotSettled:
+        "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       linkRule:
         "Refused: these documents are already linked so, or this was already withdrawn or cleared.",
       invalid: "Refused.",
@@ -3041,7 +3067,8 @@ export const en = {
       not_checked: "Not checked by the engine: review required",
       awaiting_run: "Check to run",
       to_revalidate: "To revalidate",
-      not_computed: "The check computed nothing: run again, or review",
+      not_computed:
+        "No result kept: the engine could not compute it, or the formal proof did not confirm it (reason on the Checks screen). Run again, or review",
       checked: "Checked by the engine",
       reviewed: "Reviewed by a person",
       not_applicable: "Not applicable",

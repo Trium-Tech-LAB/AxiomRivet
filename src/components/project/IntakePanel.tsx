@@ -12,6 +12,7 @@ import { type MessageKey, useT } from "@/i18n";
 import { type PieceKind as Kind, PIECE_KINDS } from "@/lib/contract/kinds";
 import { planIntake, type RowState } from "@/lib/intake/classify";
 import { confirmIntakeFn, type getIntake, stageIntake } from "@/lib/intake/intake";
+import { PendingLinks } from "./PendingLinks";
 import { COLUMNS } from "./SpecificationPanel";
 
 type Intake = NonNullable<Awaited<ReturnType<typeof getIntake>>>;
@@ -504,6 +505,22 @@ function Confirmation({
           </span>
         )}
       </div>
+      {outcomes && (
+        <PendingLinks
+          pieces={outcomes.flatMap((o) =>
+            o.ok && o.documentId && o.pendingLinks?.length
+              ? [
+                  {
+                    documentId: o.documentId,
+                    fileName: intake.rows.find((r) => r.id === o.id)?.fileName ?? "",
+                    pendingLinks: o.pendingLinks,
+                  },
+                ]
+              : [],
+          )}
+          workPackages={workPackages}
+        />
+      )}
     </div>
   );
 }

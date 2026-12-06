@@ -171,6 +171,8 @@ export const fr: Messages = {
     page: "p. {page}",
     article: "art. {article}",
     from: "depuis le {date}",
+    datesWithheld:
+      "Pièces de la base contractuelle telle qu'enregistrée aujourd'hui ; leurs dates d'effet ne sont pas communiquées à un bureau d'études.",
     notInForce: "Hors base contractuelle",
     results: { one: "{count} résultat", other: "{count} résultats" },
     none: "Aucun résultat.",
@@ -276,6 +278,17 @@ export const fr: Messages = {
     },
   },
   specification: {
+    pendingLinks: {
+      title: "En attente de votre confirmation",
+      item: "{file} n'est pas encore rattaché au lot {code} : {parties} le lira dès qu'il le sera.",
+      someone: "un intervenant externe",
+      unlinked:
+        "Une pièce laissée non rattachée est commune à tous les comptes internes du projet ; aucun bureau d'études ne la lit.",
+      leave: "Laisser non rattaché",
+      failed: "Le rattachement a été refusé. Rattachez la pièce depuis l'écran Contrat.",
+    },
+    failed:
+      "L'import n'a pas abouti. Réessayez ; si l'échec se répète, utilisez le bouton Un problème ?.",
     title: "Pièces du marché",
     fragments: "Fragments",
     file: "Fichier (PDF, .docx, .xlsx)",
@@ -1113,6 +1126,8 @@ export const fr: Messages = {
         "Un résultat bloque l'approbation : accordez une dérogation motivée ou retournez la révision.",
       wrongStage:
         "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
+      noteNotSettled:
+        "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       noAccount: "Aucun compte n'a cet e-mail.",
       invalid: "Cette action a été refusée.",
     },
@@ -1522,6 +1537,8 @@ export const fr: Messages = {
     referenceIndex: "Indice de {file}",
     kind: "Type",
     effectiveOn: "En vigueur depuis",
+    datesWithheld:
+      "Pièces de la base contractuelle telle qu'enregistrée aujourd'hui ; leurs dates d'effet ne sont pas communiquées à un bureau d'études.",
     inForceOn: "En vigueur le",
     asRecordedAt: "Tel qu'enregistré le (UTC)",
     readingAt: "Lu tel qu'enregistré le {at} UTC : ce qui a été saisi ensuite n'est pas compté.",
@@ -2271,6 +2288,10 @@ export const fr: Messages = {
       stale: "Refusé.",
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteNotSettled:
+        "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
+      depositSameAsEarlier:
+        "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez au BE le fichier de cet indice, ou renvoyez l'indice.",
       noAccount: "Refusé.",
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
@@ -2286,6 +2307,9 @@ export const fr: Messages = {
       citationAmbiguous: "Ce passage figure à plusieurs endroits du marché : citez-en davantage.",
     },
     office: {
+      unread: "Pas encore lu par l'outil",
+      read: "Lire ce dépôt",
+      readWho: "Le propriétaire du projet le lit, comme tout import.",
       send: "Envoyer à {office}",
       remarks: "Remarques, une par ligne",
       exchange: "Avec le BE",
@@ -2487,6 +2511,8 @@ export const fr: Messages = {
     errors: {
       forbidden: "Votre rôle ne permet pas cette action.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteNotSettled:
+        "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       linkRule: "Refusé : ces documents sont déjà liés ainsi, ou c'était déjà retiré ou levé.",
       invalid: "Refusé.",
     },
@@ -3085,7 +3111,8 @@ export const fr: Messages = {
       not_checked: "Non vérifié par le moteur : revue requise",
       awaiting_run: "Vérification à lancer",
       to_revalidate: "À revalider",
-      not_computed: "La vérification n'a rien calculé : relancer, ou revoir",
+      not_computed:
+        "Aucun résultat retenu : le moteur n'a pas pu calculer, ou la preuve formelle ne l'a pas confirmé (motif sur l'écran Vérifications). Relancer, ou revoir",
       checked: "Vérifié par le moteur",
       reviewed: "Revu par une personne",
       not_applicable: "Sans objet",

@@ -38,7 +38,11 @@ export async function newEntry(
   db: Db,
   projectId: string,
   code: string,
-  extra: { planned_on?: string; work_package_id?: string } = {},
+  extra: {
+    planned_on?: string;
+    work_package_id?: string;
+    kind?: "drawing" | "calculation_note" | "datasheet" | "method_statement" | "other";
+  } = {},
 ) {
   const row = await must(
     db

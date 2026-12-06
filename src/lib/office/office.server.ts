@@ -20,6 +20,13 @@ export type Exchange = {
     url: string | null;
     /** Stated by the design office for its company, under its order's clause (R12); no amount. */
     hours: number | null;
+    /**
+     * Whether these bytes are imported as a document of that index, so the tool reads them (R15,
+     * R19); null when the reader cannot tell (an external account reads no execution document).
+     */
+    read: boolean | null;
+    /** Whether the reader may read it now: imports are the project owner's (document_insert). */
+    canRead: boolean;
   }[];
   returns: {
     eventId: string;
@@ -70,7 +77,9 @@ export async function readExchanges(
   const [files, events, remarks, replies, packages, decided, causes] = await Promise.all([
     supabase
       .from("index_file")
-      .select("id, entry_id, index_label, file_name, storage_path, created_at, declared_hours")
+      .select(
+        "id, project_id, entry_id, index_label, file_name, sha256, storage_path, created_at, declared_hours",
+      )
       .in("entry_id", entryIds)
       .order("created_at"),
     supabase
@@ -134,6 +143,31 @@ export async function readExchanges(
   const entryOf = new Map(impacted.map((e) => [e.id, e]));
   const textOf = new Map(must(comments).map((c) => [c.id, c.original_text]));
 
+  // An execution document of the entry at that index holding these very bytes: a later deposit
+  // under the same index is unread until its own bytes are imported.
+  const fileEntries = [...new Set(must(files).map((f) => f.entry_id))];
+  const imported = links
+    ? fileEntries.length
+      ? must(
+          await supabase
+            .from("document")
+            .select("register_entry_id, index_label, sha256")
+            .in("register_entry_id", fileEntries)
+            .eq("type", "execution_document"),
+        )
+      : []
+    : null;
+  const readKeys = imported
+    ? new Set(imported.map((d) => `${d.register_entry_id}/${d.index_label}/${d.sha256}`))
+    : null;
+  const projectIds = [...new Set(must(files).map((f) => f.project_id))];
+  const owned = new Set<string>();
+  if (readKeys)
+    for (const projectId of projectIds) {
+      const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+      if (owner.error) throw new Error(owner.error.message);
+      if (owner.data === true) owned.add(projectId);
+    }
   const urls = await Promise.all(
     must(files).map(async (f) => {
       const signed = await supabase.storage
@@ -150,6 +184,8 @@ export async function readExchanges(
       at: f.created_at,
       url: urls[i] ?? null,
       hours: f.declared_hours,
+      read: readKeys ? readKeys.has(`${f.entry_id}/${f.index_label}/${f.sha256}`) : null,
+      canRead: owned.has(f.project_id),
     });
   });
   for (const e of must(events))

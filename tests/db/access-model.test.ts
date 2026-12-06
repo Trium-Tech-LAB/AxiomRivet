@@ -305,9 +305,20 @@ describe("an external account (DO1, scoped to A)", () => {
       expect((await t.do1.db.rpc(fn, { p_project_id: t.projectId })).error?.code).toBe(
         PERMISSION_DENIED,
       );
-    expect(await must(t.do1.db.rpc("baseline_in_force", { p_project_id: t.projectId }))).toEqual(
-      [],
-    );
+    // D5: the pieces it reads in force as recorded now, never a date nor a baseline row; the
+    // same whatever date is asked (audit of 1.2, bug 3).
+    for (const on of [undefined, "2001-01-01", "2099-01-01"]) {
+      const rows = await must(
+        t.do1.db.rpc("baseline_in_force", {
+          p_project_id: t.projectId,
+          ...(on && { p_effective_on: on }),
+        }),
+      );
+      expect(sorted(rows.map((r) => r.document_id))).toEqual(
+        sorted([t.docs.cctpA, t.docs.drawingA]),
+      );
+      expect(rows.every((r) => r.effective_on === null && r.entry_id === null)).toBe(true);
+    }
     expect(await must(t.do1.db.rpc("checks_as_of", { p_project_id: t.projectId }))).toEqual([]);
     expect(await must(t.do1.db.rpc("requirements_as_of", { p_project_id: t.projectId }))).toEqual(
       [],
@@ -568,12 +579,14 @@ describe("search (R9)", () => {
       expect(lim.every((d) => limited.includes(d) && owner.includes(d))).toBe(true);
       expect(ext.every((d) => external.includes(d) && owner.includes(d))).toBe(true);
     }
-    // D5: no effective date and no contract piece at a date for an external account.
-    expect(await search(t.do1.db, { p_effective_on: "2099-01-01" })).toEqual([]);
+    // D5: no effective date for an external account; the baseline as it stands, whatever date
+    // is asked, its CCTP in force (audit of 1.2, bug 3).
+    expect(await search(t.do1.db, { p_effective_on: "2001-01-01" })).toEqual(external);
     const rowsDo1 = await must(
       t.do1.db.rpc("search_project_fragments", { p_project_id: t.projectId, p_query: TERM }),
     );
     expect(rowsDo1.every((r) => r.effective_on === null && r.piece_index === null)).toBe(true);
+    expect(rowsDo1.every((r) => r.in_force)).toBe(true);
     expect(rowsDo1.every((r) => r.work_package_ids.every((w) => w === wp.A))).toBe(true);
     const fragments = await must(
       t.do1.db.rpc("search_fragments", { p_project_id: t.projectId, p_query: TERM }),

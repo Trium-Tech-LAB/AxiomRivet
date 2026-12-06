@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { PendingLinks, type PendingPiece } from "@/components/project/PendingLinks";
 import { FragmentLocation } from "@/components/project/piece";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -92,72 +93,83 @@ function ImportForm({
   const router = useRouter();
   const upload = useServerFn(importChangeOrder);
   const [pending, setPending] = useState(false);
+  const [waiting, setWaiting] = useState<PendingPiece | null>(null);
   return (
-    <form
-      aria-label={t("changeOrders.importTitle")}
-      className="flex flex-col gap-3 rounded-lg border p-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const values = new FormData(form);
-        const body = new FormData();
-        body.set("projectId", projectId);
-        const file = values.get("file");
-        if (file instanceof File) body.set("file", file);
-        body.set(
-          "changeOrder",
-          JSON.stringify({
-            number: String(values.get("number") ?? ""),
-            workPackageIds: values.getAll("workPackage"),
-          }),
-        );
-        setPending(true);
-        try {
-          const outcome = await upload({ data: body });
-          if (outcome.ok) {
-            onNotice({ kind: "done", key: "changeOrders.imported" });
-            form.reset();
-            await router.invalidate();
-          } else
-            onNotice({
-              kind: "error",
-              key: (outcome.error === "duplicateNumber" || outcome.error === "notChangeOrder"
-                ? `changeOrders.errors.${outcome.error}`
-                : `import.errors.${outcome.error}`) as MessageKey,
-            });
-        } finally {
-          setPending(false);
-        }
-      }}
-    >
-      <h2 className="text-lg font-semibold">{t("changeOrders.importTitle")}</h2>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-file`}>{t("changeOrders.file")}</Label>
-          <Input id={`${id}-file`} name="file" type="file" accept=".pdf,.docx" required />
+    <>
+      <form
+        aria-label={t("changeOrders.importTitle")}
+        className="flex flex-col gap-3 rounded-lg border p-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const values = new FormData(form);
+          const body = new FormData();
+          body.set("projectId", projectId);
+          const file = values.get("file");
+          if (file instanceof File) body.set("file", file);
+          body.set(
+            "changeOrder",
+            JSON.stringify({
+              number: String(values.get("number") ?? ""),
+              workPackageIds: values.getAll("workPackage"),
+            }),
+          );
+          setPending(true);
+          try {
+            setWaiting(null);
+            const outcome = await upload({ data: body });
+            if (outcome.ok) {
+              if (outcome.pendingLinks.length > 0)
+                setWaiting({
+                  documentId: outcome.documentId,
+                  fileName: file instanceof File ? file.name : "",
+                  pendingLinks: outcome.pendingLinks,
+                });
+              onNotice({ kind: "done", key: "changeOrders.imported" });
+              form.reset();
+              await router.invalidate();
+            } else
+              onNotice({
+                kind: "error",
+                key: (outcome.error === "duplicateNumber" || outcome.error === "notChangeOrder"
+                  ? `changeOrders.errors.${outcome.error}`
+                  : `import.errors.${outcome.error}`) as MessageKey,
+              });
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        <h2 className="text-lg font-semibold">{t("changeOrders.importTitle")}</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-file`}>{t("changeOrders.file")}</Label>
+            <Input id={`${id}-file`} name="file" type="file" accept=".pdf,.docx" required />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-number`}>{t("changeOrders.number")}</Label>
+            <Input id={`${id}-number`} name="number" required maxLength={100} className="w-40" />
+          </div>
+          {data.workPackages.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">{t("changeOrders.workPackages")}</legend>
+              <div className="flex h-9 flex-wrap items-center gap-3 text-sm">
+                {data.workPackages.map((wp) => (
+                  <label key={wp.id} className="flex items-center gap-1">
+                    <input type="checkbox" name="workPackage" value={wp.id} />
+                    {wp.code}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <Button type="submit" disabled={pending}>
+            {t("changeOrders.importSubmit")}
+          </Button>
         </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-number`}>{t("changeOrders.number")}</Label>
-          <Input id={`${id}-number`} name="number" required maxLength={100} className="w-40" />
-        </div>
-        {data.workPackages.length > 0 && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">{t("changeOrders.workPackages")}</legend>
-            <div className="flex h-9 flex-wrap items-center gap-3 text-sm">
-              {data.workPackages.map((wp) => (
-                <label key={wp.id} className="flex items-center gap-1">
-                  <input type="checkbox" name="workPackage" value={wp.id} />
-                  {wp.code}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        <Button type="submit" disabled={pending}>
-          {t("changeOrders.importSubmit")}
-        </Button>
-      </div>
-    </form>
+      </form>
+      {waiting && <PendingLinks pieces={[waiting]} workPackages={data.workPackages} />}
+    </>
   );
 }
 

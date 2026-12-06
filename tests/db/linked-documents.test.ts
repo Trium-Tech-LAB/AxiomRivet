@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readEntryLinks } from "@/lib/links/links.server";
+import { NOTE_PDF } from "../fixtures/calc-notes";
 import { addExternal, ok } from "./access-setup";
+import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
 import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { event, must, registerTeam, TODAY } from "./register-setup";
 
@@ -211,7 +213,9 @@ describe("a new index of the note", () => {
   it("flags every linked entry through the depositing person's act, and changes none", async () => {
     const linked = [t.schematic, t.drawing1, t.drawing2];
     const before = snapshot(linked);
-    const deposited = await must(deposit(t.do1.db, t.note, "A"));
+    const deposited = await must(
+      depositFile(t.do1.db, t.projectId, t.note, "A", NOTE_PDF.file, fixtureBytes(NOTE_PDF.file)),
+    );
     const flags = await must(
       t.owner.db
         .from("entry_flag")
@@ -233,7 +237,10 @@ describe("a new index of the note", () => {
     // The office reads none of them; a limited account none outside its scope.
     expect(await ids(t.do1.db, "entry_flag")).toEqual([]);
     expect(await ids(t.limitedB.db, "entry_flag")).toEqual([]);
-    // The same index deposited on the project manager's GED raises no second flag.
+    // The same index deposited on the project manager's GED raises no second flag; the note is
+    // read and its inventory settled before it is verified.
+    expect((await event(t.checker.db, t.note, "verified")).error?.code).toBe("AR070");
+    await readAndSettle(t.owner.db, t.checker.db, deposited);
     for (const [db, kind, extra] of [
       [t.checker.db, "verified", {}],
       [t.approver.db, "approved", {}],

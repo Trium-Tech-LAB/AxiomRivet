@@ -13,6 +13,7 @@ import type { getIntake } from "@/lib/intake/intake";
 import { importSpecification, type listSpecifications } from "@/lib/specification/import";
 import { AnchorLabel } from "./CommentsPanel";
 import { IntakePanel } from "./IntakePanel";
+import { PendingLinks } from "./PendingLinks";
 import { FragmentLocation, PieceKind } from "./piece";
 
 type Specifications = Awaited<ReturnType<typeof listSpecifications>>;
@@ -50,6 +51,8 @@ export function SpecificationPanel({
     quantity: "",
   });
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [importedName, setImportedName] = useState("");
+  const [crashed, setCrashed] = useState(false);
   const [pending, setPending] = useState(false);
   const workbook = kind === "dpgf" && file?.name.toLowerCase().endsWith(".xlsx");
   const columns = sheets?.find((s) => s.name === sheet)?.columns ?? [];
@@ -118,6 +121,8 @@ export function SpecificationPanel({
             }),
           );
           setPending(true);
+          setCrashed(false);
+          setImportedName(file?.name ?? "");
           try {
             setOutcome(await importSpecification({ data }));
             form.reset();
@@ -125,6 +130,10 @@ export function SpecificationPanel({
             setSheets(null);
             setKind("cctp");
             await router.invalidate();
+          } catch {
+            // Never a silent failure: the person is told the import did not go through.
+            setOutcome(null);
+            setCrashed(true);
           } finally {
             setPending(false);
           }
@@ -235,6 +244,23 @@ export function SpecificationPanel({
                 )
               : t(`import.errors.${outcome.error}`)}
           </AlertDescription>
+        </Alert>
+      )}
+      {outcome?.ok && outcome.pendingLinks.length > 0 && (
+        <PendingLinks
+          pieces={[
+            {
+              documentId: outcome.documentId,
+              fileName: importedName,
+              pendingLinks: outcome.pendingLinks,
+            },
+          ]}
+          workPackages={workPackages}
+        />
+      )}
+      {crashed && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{t("specification.failed")}</AlertDescription>
         </Alert>
       )}
       {specifications.map((document) => (

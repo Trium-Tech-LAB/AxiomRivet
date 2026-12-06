@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { reissueAs } from "@/lib/parties/invite.server";
+import { NOTE_PDF } from "../fixtures/calc-notes";
 import { totp } from "../totp";
 import { addExternal, ok } from "./access-setup";
+import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
 import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
@@ -239,7 +241,12 @@ describe("the project manager's remarks to rework", () => {
 
   it("travel as one package that opens the next index", async () => {
     const office = t.do1.db;
-    await must(deposit(office, t.entry, "A", "index A, third draft"));
+    // A calculation note: our side reads the deposit and settles its inventory before verifying.
+    const third = await must(
+      depositFile(office, t.projectId, t.entry, "A", NOTE_PDF.file, fixtureBytes(NOTE_PDF.file)),
+    );
+    expect((await event(t.checker.db, t.entry, "verified")).error?.code).toBe("AR070");
+    await readAndSettle(t.owner.db, t.checker.db, third);
     for (const [db, kind, extra] of [
       [t.checker.db, "verified", {}],
       [t.approver.db, "approved", {}],

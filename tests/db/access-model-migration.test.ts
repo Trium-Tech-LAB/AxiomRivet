@@ -519,6 +519,8 @@ describe("the catalog (design test 2)", () => {
         "readable_documents",
         "readable_entries",
       ],
+      // Audit of 1.2, bug 3: an external account's own readable pieces in force now, no date.
+      externalBaseline: ["external_pieces_in_force"],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",
