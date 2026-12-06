@@ -1,5 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -254,6 +255,9 @@ function ItemCard({ item, data }: { item: Item; data: Data }) {
           {item.assurance && ` · ${t(`checks.assurance.${item.assurance}`)}`}
           {item.indicative && ` · ${t("notes.indicative")}`}
         </p>
+      )}
+      {item.origin === "llm" && !data.external && item.proposalId && (
+        <FeedbackButton kind="note_item" subjectId={item.proposalId} />
       )}
       {data.canDecide && <ItemActions item={item} data={data} act={act} busy={busy} />}
       {errorAlert}

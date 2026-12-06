@@ -465,3 +465,45 @@ describe("a change of what applies", () => {
     expect((await state(onRegulation.checkId))?.state).toBe("to_revalidate");
   });
 });
+
+describe("feedback on a precedence the rule decided (continuous improvement)", () => {
+  it("takes a report on the rule's decision, never on a person's, and draws only the rule's", async () => {
+    const projectId = await newProject();
+    const cctp = await contract(projectId, "Air velocity in main ducts is at most 6 m/s.", {
+      threshold: "6",
+    });
+    const regulation = await reference(projectId, "regulation", "FAB-REG-0301", {
+      threshold: "5",
+    });
+    const groupId = ok(await group(projectId, [cctp.requirementId, regulation.requirementId]));
+    const ruled = ok(await record(groupId));
+    const overridden = ok(await record(groupId, cctp.requirementId, "Fabricated reason."));
+    const send = (db: Db, id: string) =>
+      db.rpc("send_feedback", {
+        p_subject_kind: "precedence_decision",
+        p_subject_id: id,
+        p_category: "wrong",
+      });
+    ok(await send(owner.db, ruled));
+    // A person's decision is not a result of the rule; a stranger reads neither.
+    expect((await send(owner.db, overridden)).error?.code).toBe(PERMISSION_DENIED);
+    expect((await send(stranger.db, ruled)).error?.code).toBe(PERMISSION_DENIED);
+    const sent = ok(
+      await owner.db
+        .from("feedback")
+        .select("subject_key, subject_version, validation_kind, detail")
+        .eq("subject_id", ruled),
+    );
+    expect(sent).toEqual([
+      { subject_key: "precedence", subject_version: 1, validation_kind: "feature", detail: null },
+    ]);
+    const population = ok(
+      await serviceClient().rpc("audit_population", {
+        p_project_id: projectId,
+        p_period_start: "2000-01-01T00:00:00Z",
+        p_period_end: "2100-01-01T00:00:00Z",
+      }),
+    ).filter((r) => r.result_kind === "precedence_decision");
+    expect(population.map((r) => [r.result_id, r.stratum])).toEqual([[ruled, "finding"]]);
+  });
+});

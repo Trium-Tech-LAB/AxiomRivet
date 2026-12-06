@@ -124,6 +124,9 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     intakes,
     datasheetRows,
     interfaces,
+    noteItems,
+    precedences,
+    tagReadings,
   ] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
@@ -155,6 +158,15 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .from("interface_citation")
       .select("version_id, fragment_id, passage, interface_item_version(subject)")
       .in("version_id", ids("interface_item_version")),
+    db.from("note_item").select("id, quantity, value, unit, passage").in("id", ids("note_item")),
+    db
+      .from("precedence_decision")
+      .select("id, reason_code, applies_version_id")
+      .in("id", ids("precedence_decision")),
+    db
+      .from("tag_reading")
+      .select("id, page_count, occurrence_count, document(file_name)")
+      .in("id", ids("tag_reading")),
   ]);
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
@@ -200,6 +212,17 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     comparisons.filter((c) => isFireSafety(fireSafety, c.document_id)).map((c) => c.id),
   );
   const object = byId(must(objects));
+  const precedenceReason = new Map(must(precedences).map((d) => [d.id, d.reason_code]));
+  // R19, R21: what the reviewer reads of each drawn result, as written by the tool.
+  const summaryOf = new Map<string, string>([
+    ...must(noteItems).map(
+      (n) => [n.id, `${n.quantity}: ${n.value} ${n.unit ?? ""} « ${n.passage} »`.trim()] as const,
+    ),
+    ...must(tagReadings).map(
+      (r) =>
+        [r.id, `${r.document?.file_name ?? ""}: ${r.occurrence_count} / ${r.page_count}`] as const,
+    ),
+  ]);
   const comment = byId(must(comments));
 
   return {
@@ -269,6 +292,8 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
               }
             : null,
           interface: n ?? null,
+          summary: summaryOf.get(i.result_id) ?? null,
+          precedenceReason: precedenceReason.get(i.result_id) ?? null,
         };
       }),
     },

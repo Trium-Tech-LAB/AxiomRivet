@@ -4,6 +4,7 @@ import { RULES } from "../checks/rules";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import { proposeNoteInventory } from "./propose.server";
 
 /** Maps a database refusal to a code the screen translates. */
@@ -54,6 +55,21 @@ export const getNotes = createServerFn({ method: "GET" })
     for (const r of [notes, roles, decisions, members])
       if (r.error) throw new Error(r.error.message);
     const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
+    // The model's own proposal of each item, the result a person reports on (a design office
+    // reads no note_item row and sends no feedback).
+    const proposals = external
+      ? []
+      : await all((from, to) =>
+          supabase
+            .from("note_item")
+            .select("id, item_id")
+            .eq("project_id", data.projectId)
+            .eq("origin", "llm")
+            .is("revises_id", null)
+            .order("seq")
+            .range(from, to),
+        );
+    const proposalOf = new Map(proposals.map((p) => [p.item_id, p.id]));
     const withItems = await Promise.all(
       (notes.data ?? []).map(async (note) => {
         const items = await supabase.rpc("note_items", { p_document_id: note.document_id });
@@ -62,6 +78,7 @@ export const getNotes = createServerFn({ method: "GET" })
           ...note,
           items: (items.data ?? []).map((i) => ({
             ...i,
+            proposalId: i.item_id ? (proposalOf.get(i.item_id) ?? null) : null,
             decidedBy: i.decided_by ? (emailOf.get(i.decided_by) ?? null) : null,
             anchor: i.anchor as {
               sheet?: string;

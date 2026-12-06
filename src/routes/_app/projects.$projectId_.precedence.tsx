@@ -1,6 +1,7 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { PieceKind } from "@/components/project/piece";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -316,6 +317,9 @@ function GroupCard({ group }: { group: Group }) {
                   reason: decision.reason ?? "",
                 })}
           </p>
+        )}
+        {decision?.basis === "rule" && (
+          <FeedbackButton kind="precedence_decision" subjectId={decision.id} />
         )}
         {decision?.basis === "human" &&
           group.ruled &&

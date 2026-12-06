@@ -265,6 +265,12 @@ function ItemCard({ item }: { item: Item }) {
             : t("sampledAudit.notReviewed")}
         </Badge>
       </div>
+      {item.summary && <p data-testid="audit-summary">{item.summary}</p>}
+      {item.precedenceReason && (
+        <p data-testid="audit-summary">
+          {t(`precedence.reasons.${item.precedenceReason as "more_demanding"}`)}
+        </p>
+      )}
       {item.check && (
         <p>
           {item.check.object && <span className="font-medium">{item.check.object} · </span>}

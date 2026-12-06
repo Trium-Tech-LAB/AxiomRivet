@@ -172,6 +172,7 @@ export const listPrecedence = createServerFn({ method: "GET" })
           })),
           decision: latest
             ? {
+                id: latest.id,
                 appliesRequirementId: latest.applies_requirement_id,
                 basis: latest.basis,
                 reasonCode: latest.reason_code as PrecedenceReason,

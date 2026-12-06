@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -8,8 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
+import type { SMOKE_LISTS } from "@/lib/feedback/values";
 import type { Kind, ZoneItem } from "@/lib/smoke/reconcile";
 import { getSmoke, recordSmokeZone } from "@/lib/smoke/smoke";
+
+type SmokeList = (typeof SMOKE_LISTS)[number];
 
 export const Route = createFileRoute("/_app/projects/$projectId_/smoke")({
   // The zone drawings are off unless switched on for the view by `drawings=on` (never stored).
@@ -228,15 +232,26 @@ function Reconciliation({ data }: { data: Data }) {
   const c = r.counts;
   const kind = (k: Kind) => t(`smoke.kinds.${k}`);
   const item = (i: ZoneItem) => t("smoke.item", { zone: i.zone, kind: kind(i.kind), tag: i.tag });
-  const missing = (testId: string, title: string, items: ZoneItem[]) => (
-    <List testId={testId} title={title} count={items.length}>
+  // Fire safety: a report is offered on each possible gap listed and on each list as a whole
+  // (for what it missed), never on an item found, which is counted and not listed.
+  const missing = (testId: string, title: string, list: SmokeList, items: ZoneItem[]) => (
+    <List testId={testId} title={title} count={items.length} list={list} projectId={projectId}>
       {items.map((i) => (
-        <li key={`${i.id}-${i.tag}`} data-testid={`item-${i.tag}`} className="flex gap-2">
-          <span>{item(i)}</span>
-          <span className="text-muted-foreground">
-            {i.note} « {i.passage} »
+        <li key={`${i.id}-${i.tag}`} data-testid={`item-${i.tag}`} className="flex flex-col gap-1">
+          <span className="flex gap-2">
+            <span>{item(i)}</span>
+            <span className="text-muted-foreground">
+              {i.note} « {i.passage} »
+            </span>
+            <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
           </span>
-          <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
+          <FeedbackButton
+            computed={{
+              kind: "smoke_reconciliation_item",
+              anchorId: i.documentId,
+              locator: { list, tag: i.tag, zone_id: i.id },
+            }}
+          />
         </li>
       ))}
     </List>
@@ -289,47 +304,83 @@ function Reconciliation({ data }: { data: Data }) {
           {t(c.drawings.switchedOn ? "smoke.drawingsBack" : "smoke.drawingsOn")}
         </Link>
       </section>
-      {missing("smoke-not-sought", t("smoke.lists.notSought"), r.notSought)}
-      {missing("smoke-schedules-missing", t("smoke.lists.schedulesMissing"), r.schedules.missing)}
+      {missing("smoke-not-sought", t("smoke.lists.notSought"), "not_sought", r.notSought)}
+      {missing(
+        "smoke-schedules-missing",
+        t("smoke.lists.schedulesMissing"),
+        "schedules_missing",
+        r.schedules.missing,
+      )}
       <List
         testId="smoke-schedules-extra"
         title={t("smoke.lists.schedulesExtra")}
         count={r.schedules.extra.length}
+        list="schedules_extra"
+        projectId={projectId}
       >
         {r.schedules.extra.map((l) => (
-          <li key={`${l.fragmentId}-${l.tag}`} data-testid={`item-${l.tag}`} className="flex gap-2">
-            <span>
-              {l.kinds.map(kind).join(" / ")} {l.tag}
+          <li
+            key={`${l.fragmentId}-${l.tag}`}
+            data-testid={`item-${l.tag}`}
+            className="flex flex-col gap-1"
+          >
+            <span className="flex gap-2">
+              <span>
+                {l.kinds.map(kind).join(" / ")} {l.tag}
+              </span>
+              <span className="text-muted-foreground">
+                {l.label}
+                {l.page !== null && ` · ${t("smoke.page", { page: l.page })}`}
+              </span>
+              <SourceButton source={{ fragmentId: l.fragmentId, passage: l.passage }} />
             </span>
-            <span className="text-muted-foreground">
-              {l.label}
-              {l.page !== null && ` · ${t("smoke.page", { page: l.page })}`}
-            </span>
-            <SourceButton source={{ fragmentId: l.fragmentId, passage: l.passage }} />
+            <FeedbackButton
+              computed={{
+                kind: "smoke_reconciliation_item",
+                anchorId: l.documentId,
+                locator: { list: "schedules_extra", tag: l.tag, zone_id: null },
+              }}
+            />
           </li>
         ))}
       </List>
       {c.drawings.on && (
         <>
-          {missing("smoke-drawings-missing", t("smoke.lists.drawingsMissing"), r.drawings.missing)}
+          {missing(
+            "smoke-drawings-missing",
+            t("smoke.lists.drawingsMissing"),
+            "drawings_missing",
+            r.drawings.missing,
+          )}
           <List
             testId="smoke-drawings-extra"
             title={t("smoke.lists.drawingsExtra")}
             count={r.drawings.extra.length}
+            list="drawings_extra"
+            projectId={projectId}
           >
             {r.drawings.extra.map((o) => (
               <li
                 key={`${o.documentId}-${o.page}-${o.rect.join(",")}`}
                 data-testid={`item-${o.tag}`}
-                className="flex gap-2"
+                className="flex flex-col gap-1"
               >
-                <span>
-                  {o.kinds.map(kind).join(" / ")} {o.tag}
+                <span className="flex gap-2">
+                  <span>
+                    {o.kinds.map(kind).join(" / ")} {o.tag}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {o.drawing} · {t("smoke.page", { page: o.page })}
+                  </span>
+                  <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
                 </span>
-                <span className="text-muted-foreground">
-                  {o.drawing} · {t("smoke.page", { page: o.page })}
-                </span>
-                <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
+                <FeedbackButton
+                  computed={{
+                    kind: "smoke_reconciliation_item",
+                    anchorId: o.documentId,
+                    locator: { list: "drawings_extra", tag: o.tag, zone_id: null },
+                  }}
+                />
               </li>
             ))}
           </List>
@@ -371,11 +422,16 @@ function List({
   testId,
   title,
   count,
+  list,
+  projectId,
   children,
 }: {
   testId: string;
   title: string;
   count: number;
+  /** A list of possible gaps: reported as a whole (what it missed) on the project. */
+  list?: SmokeList;
+  projectId?: string;
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -384,6 +440,17 @@ function List({
       <h3 className="font-medium">
         {title} ({count})
       </h3>
+      {list && projectId && (
+        <div data-testid={`${testId}-feedback`}>
+          <FeedbackButton
+            computed={{
+              kind: "smoke_reconciliation_item",
+              anchorId: projectId,
+              locator: { list, tag: null, zone_id: null },
+            }}
+          />
+        </div>
+      )}
       {count === 0 ? (
         <p className="text-muted-foreground">{t("smoke.lists.empty")}</p>
       ) : (

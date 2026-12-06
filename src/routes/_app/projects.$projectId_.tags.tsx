@@ -1,5 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -391,6 +392,7 @@ function DrawingLine({ drawing: d, data }: { drawing: Data["drawings"][number]; 
             })
           : t("tags.drawings.notRead")}
       </span>
+      {reading && <FeedbackButton kind="tag_reading" subjectId={reading.id} />}
       {data.canRead && data.pattern && (
         <div className="flex flex-wrap items-center gap-3">
           <Button
