@@ -2659,6 +2659,8 @@ export const fr: Messages = {
     inProgress: { one: "{count} entrée ouverte", other: "{count} entrées ouvertes" },
     validated: "{done} entrées terminées sur {total} au registre.",
     emptyRegister: "Le registre est vide : ajoutez les documents attendus.",
+    designOfficeHint:
+      "BE : votre bureau d'études interne ou un BE externe, même circuit (commande, dépôt, vérification, retour).",
     todo: "À traiter en premier",
     index: "indice {index}",
     due: "prévu le {date}",

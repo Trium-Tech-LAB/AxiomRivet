@@ -2617,6 +2617,8 @@ export const en = {
     inProgress: { one: "{count} entry open", other: "{count} entries open" },
     validated: "{done} of {total} register entries finished.",
     emptyRegister: "The register is empty: add the expected documents.",
+    designOfficeHint:
+      "Design office: your in-house one or an external one, same circuit (order, deposit, check, return).",
     todo: "To act on first",
     index: "index {index}",
     due: "planned {date}",

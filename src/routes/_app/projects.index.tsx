@@ -43,7 +43,8 @@ function Projects() {
           {projects.map((project) => (
             <li key={project.id}>
               <Link
-                to="/projects/$projectId"
+                // A project opens on today's work; a design office is sent to its own view.
+                to="/projects/$projectId/today"
                 params={{ projectId: project.id }}
                 className="flex justify-between px-4 py-3 hover:bg-muted focus-visible:bg-muted"
               >
