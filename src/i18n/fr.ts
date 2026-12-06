@@ -1441,6 +1441,7 @@ export const fr: Messages = {
       tag_reading: "Repères lus sur un plan",
       duration_value: "Durée calibrée",
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
+      remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
     decision: "Tri",
@@ -2026,6 +2027,7 @@ export const fr: Messages = {
       interface_proposal: "Points d'interface proposés",
       assistant: "Assistant",
       datasheet_comparison: "Comparaison de fiches techniques",
+      remark_sort: "Tri des remarques retournées",
     },
     apiKey: "Clé d'API",
     apiKeyHint:
@@ -2175,6 +2177,11 @@ export const fr: Messages = {
       reply_only: "Réponse seule",
       rework: "À reprendre",
       proposed: "proposé : {action}",
+      proposedBy: "Tri proposé par le modèle, à confirmer",
+      pending: {
+        one: "Le modèle propose un tri pour {count} remarque.",
+        other: "Le modèle propose un tri pour {count} remarques.",
+      },
       selection: "Sélection",
       select: "Sélectionner {remark}",
       impacts: "Impacts possibles",
@@ -2722,6 +2729,7 @@ export const fr: Messages = {
       requirement_proposal: "Exigences proposées",
       smoke_reconciliation: "Rapprochement du désenfumage",
       tag_reading: "Repères lus sur un plan",
+      remark_sort: "Tri proposé des remarques retournées",
     },
   },
   steering: {

@@ -17,6 +17,7 @@ import {
   readEntry,
   readRegister,
 } from "./register.server";
+import { sortReturnInBackground } from "./sort.server";
 
 export type { IndexReturnResult, ListSkip } from "./register.server";
 
@@ -269,7 +270,7 @@ export const importReturn = createServerFn({ method: "POST" })
     const returnedOn = z.iso.date().safeParse(data.get("returnedOn"));
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
-    return importIndexReturn(
+    const imported = await importIndexReturn(
       supabase,
       upload.projectId,
       entryId,
@@ -278,6 +279,8 @@ export const importReturn = createServerFn({ method: "POST" })
       code.success ? code.data : null,
       returnedOn.success ? returnedOn.data : today(),
     );
+    if (imported.ok) await sortReturnInBackground(supabase, upload.projectId, imported.documentId);
+    return imported;
   });
 
 /** The register as one sheet, in ranked order, in the locale active now. */

@@ -128,6 +128,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     noteItems,
     precedences,
     tagReadings,
+    remarkSorts,
   ] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
@@ -171,6 +172,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .from("tag_reading")
       .select("id, document_id, page_count, occurrence_count, document(file_name)")
       .in("id", ids("tag_reading")),
+    db.from("remark_sort").select("id, comment_id, action").in("id", ids("remark_sort")),
   ]);
   // A drawn tag reading is reviewed with every tag it recorded, each opening the drawing at its
   // place, so two readings with equal counts are told apart (Codex review of PR 42).
@@ -185,7 +187,10 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .range(from, to),
   );
   const checkIds = must(checks).map((c) => c.check_id as string);
-  const commentIds = must(assessments).map((a) => a.comment_id);
+  const commentIds = [
+    ...must(assessments).map((a) => a.comment_id),
+    ...must(remarkSorts).map((s) => s.comment_id),
+  ];
   // A precedence is reviewed with what it compared (the members as recorded) and what it chose.
   type Member = { version_id: string; applicable: boolean; piece_kind: string };
   const membersOf = (d: { members: unknown }) => (d.members ?? []) as Member[];
@@ -272,6 +277,13 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     ]),
   );
   const comment = byId(must(comments));
+  // The model's proposed sort, reviewed with the remark it sorted.
+  const remarkSort = new Map(
+    must(remarkSorts).map((s) => [
+      s.id,
+      { comment: comment.get(s.comment_id)?.original_text ?? null, action: s.action },
+    ]),
+  );
   const tagReading = new Map(
     must(tagReadings).map((r) => [
       r.id,
@@ -356,6 +368,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
           noteItem: noteItem.get(i.result_id) ?? null,
           precedence: precedence.get(i.result_id) ?? null,
           tagReading: tagReading.get(i.result_id) ?? null,
+          remarkSort: remarkSort.get(i.result_id) ?? null,
         };
       }),
     },

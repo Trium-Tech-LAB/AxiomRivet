@@ -173,6 +173,21 @@ for (const [locale, c] of [
     await expect(row("CVC-NDC-002").getByTestId("status")).toHaveText(
       c.register.statuses.in_progress,
     );
+    // The model proposes a sort in the background (simulated here): a proposal to confirm, labelled
+    // not validated, with its feedback button; the remark stays to sort.
+    const proposal = detail
+      .getByTestId("remark")
+      .filter({ hasText: "Reprendre la note." })
+      .getByTestId("sort-proposal");
+    await expect(proposal).toContainText(
+      c.register.sort.proposed.replace("{action}", c.register.sort.rework),
+      { timeout: 15_000 },
+    );
+    await expect(proposal).toContainText(c.validation.featureIndicative);
+    await expect(proposal.getByRole("button", { name: c.feedback.button })).toBeVisible();
+    await expect(
+      detail.getByTestId("remark").filter({ hasText: "Justifier" }).getByTestId("sort-proposal"),
+    ).toHaveCount(0);
 
     // The sort at intake: one reply, one rework (a selection).
     await detail

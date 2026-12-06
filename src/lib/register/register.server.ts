@@ -17,7 +17,7 @@ import { readEntryChecklist } from "../recurring/checklist.server";
 import type { RefusalCause } from "../refusals/list";
 import { all } from "../tags/tags.server";
 import { cleanText } from "../text";
-import { validatedFeatures } from "../validation/features";
+import { featureIndicative, validatedFeatures } from "../validation/features";
 import {
   DurationTable,
   type EntryOverride,
@@ -42,6 +42,7 @@ import {
   type Step,
   statusOf,
 } from "./rank";
+import { pendingSorts } from "./sort.server";
 
 type Client = SupabaseClient<Database>;
 type StateRow = Database["public"]["Views"]["register_entry_state"]["Row"];
@@ -257,7 +258,7 @@ export async function readEntry(
     documentId
       ? supabase
           .from("remark_sort_state")
-          .select("comment_id, action, proposed_action")
+          .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
           .eq("document_id", documentId)
       : null,
     // R12b: the remarks of that return we do not accept, refusals in force only.
@@ -287,6 +288,9 @@ export async function readEntry(
   for (const r of [events, remarks, sorts, refused, links, impacts])
     if (r?.error) throw new Error(r.error.message);
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
+  const validated = sorts?.data?.some((s) => s.proposal_id)
+    ? await validatedFeatures(supabase)
+    : new Set<string>();
   const refusedOf = new Map(
     (refused?.data ?? [])
       .filter((r) => r.refusal_withdrawal.length === 0)
@@ -323,6 +327,18 @@ export async function readEntry(
       text: r.original_text,
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
+      // The model's latest proposal, reported on through its own row (not validated until a
+      // person's review validates its prompt version).
+      proposal: sortOf.get(r.id)?.proposal_id
+        ? {
+            id: sortOf.get(r.id)?.proposal_id as string,
+            indicative: featureIndicative(
+              validated,
+              "remark_sort",
+              sortOf.get(r.id)?.proposal_prompt_version ?? null,
+            ),
+          }
+        : null,
       notAccepted: refusedOf.get(r.id) ?? null,
       // Only a remark that can travel to the design office (send_rework_package's filter) has
       // possible impacts through this entry's links.
@@ -338,6 +354,8 @@ export async function readEntry(
               kept: keptOf.get(`${r.id}>${l.id}`) ?? null,
             })),
     })),
+    /** Remarks of this return the model is still sorting, in this server process. */
+    sortPending: documentId ? pendingSorts(documentId) : 0,
   };
 }
 

@@ -23,6 +23,7 @@ by an **enabled** version of a rule or feature (`validation_subject.enabled`), f
 | Calculation-note item proposed by the model (R19) | `note_inventory`, prompt version | `finding`; only the model's own row, never a person's decision copied from it |
 | Precedence decided by the rule (R18, R36) | `precedence`, version 1 | `finding`; a person's decision with a reason is not drawn |
 | Tags read on a drawing (R21) | `tag_reading`, engine version | `finding`: tags found; `not_found`: none |
+| Proposed sort of a returned remark (audit of 1.2) | `remark_sort`, prompt version | `finding` |
 
 Two results take feedback but are **not drawn**, because they are computed when a screen is read
 and never stored, so no seed could draw the same population again: a calibrated duration (R40,

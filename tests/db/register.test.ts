@@ -364,6 +364,8 @@ describe("the sort of remarks at intake", () => {
             comment_id,
             action: "rework" as const,
             origin: "model" as const,
+            model: "simulated",
+            prompt_version: "sort-1",
           })),
         )
         .select("id"),

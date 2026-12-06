@@ -27,7 +27,8 @@ export function featureIndicative(
     | "datasheet_comparison_fire_safety"
     | "interface_proposal"
     | "assistant"
-    | "assistant_preset",
+    | "assistant_preset"
+    | "remark_sort",
   promptVersion: string | null,
 ): boolean {
   const number = /^[a-z]+-([0-9]{1,6})$/.exec(promptVersion ?? "")?.[1];

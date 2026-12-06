@@ -1,6 +1,7 @@
 import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { LinksPanel } from "@/components/links/LinksPanel";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
@@ -939,6 +940,7 @@ export function EntryDetail({
 
       {entry.remarks.length > 0 && (
         <>
+          <SortPending count={entry.sortPending} />
           <div className="flex items-center gap-2 text-sm">
             <span>{t("register.sort.selection")}</span>
             {(["reply_only", "rework"] as const).map((action) => (
@@ -1021,13 +1023,24 @@ export function EntryDetail({
                       </ul>
                     )}
                   </td>
-                  <td className="py-2 pr-3 whitespace-nowrap" data-testid="sort">
-                    {t(`register.sort.${remark.action}`)}
+                  <td className="py-2 pr-3 whitespace-nowrap">
+                    <span data-testid="sort">{t(`register.sort.${remark.action}`)}</span>
                     {remark.action === "to_sort" && remark.proposed && (
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-muted-foreground" data-testid="sort-proposal">
                         {t("register.sort.proposed", {
                           action: t(`register.sort.${remark.proposed}`),
                         })}
+                        {remark.proposal && (
+                          <>
+                            <div>{t("register.sort.proposedBy")}</div>
+                            {remark.proposal.indicative && (
+                              <div>{t("validation.featureIndicative")}</div>
+                            )}
+                            <div className="mt-1 whitespace-normal">
+                              <FeedbackButton kind="remark_sort" subjectId={remark.proposal.id} />
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </td>
@@ -1469,5 +1482,22 @@ function EntryChecklist({
       </ul>
       <Refusal error={error} />
     </section>
+  );
+}
+
+/** Remarks the model is still sorting: the register reloads until it is done. */
+function SortPending({ count }: { count: number }) {
+  const t = useT();
+  const router = useRouter();
+  useEffect(() => {
+    if (count === 0) return;
+    const timer = setInterval(() => void router.invalidate(), 3000);
+    return () => clearInterval(timer);
+  }, [count, router]);
+  if (count === 0) return null;
+  return (
+    <p role="status" className="text-sm text-muted-foreground" data-testid="sort-pending">
+      {t.plural("register.sort.pending", count)}
+    </p>
   );
 }

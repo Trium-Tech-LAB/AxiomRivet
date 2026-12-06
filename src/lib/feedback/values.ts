@@ -13,6 +13,7 @@ export const RESULT_KINDS = [
   "tag_reading",
   "duration_value",
   "smoke_reconciliation_item",
+  "remark_sort",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = ["duration_value", "smoke_reconciliation_item"] as const;

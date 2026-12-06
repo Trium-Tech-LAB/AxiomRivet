@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { sortReturnInBackground } from "../register/sort.server";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import {
@@ -24,12 +25,14 @@ export const importChainReturn = createServerFn({ method: "POST" })
     const fields = returnFieldsSchema.parse(JSON.parse(String(data.get("fields") ?? "{}")));
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false, error: upload.error };
-    return importChainFile(
+    const imported = await importChainFile(
       supabase,
       upload.projectId,
       { name: upload.file.name, type: upload.file.type, bytes: upload.bytes },
       fields,
     );
+    if (imported.ok) await sortReturnInBackground(supabase, upload.projectId, imported.documentId);
+    return imported;
   });
 
 export const listChains = createServerFn({ method: "GET" })

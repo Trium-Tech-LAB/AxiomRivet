@@ -276,6 +276,16 @@ function ItemCard({ item }: { item: Item }) {
           />
         </p>
       )}
+      {item.remarkSort && (
+        <p className="flex flex-col gap-1" data-testid="audit-summary">
+          <q>{item.remarkSort.comment}</q>
+          <span className="font-medium">
+            {t("register.sort.proposed", {
+              action: t(`register.sort.${item.remarkSort.action}`),
+            })}
+          </span>
+        </p>
+      )}
       {item.tagReading && (
         <div className="flex flex-col gap-1" data-testid="audit-tag-reading">
           <p className="flex items-center gap-2" data-testid="audit-summary">
