@@ -23,17 +23,46 @@ describe("demonstration project", () => {
     const first = await loadDemo(email);
     expect(first.state).toBe("loaded");
     if (first.state !== "loaded") return;
-    expect(first.documents).toBe(8);
+    // R33's eight, then the quantified CCTP, the change order and the note read (audit of 1.2).
+    expect(first.documents).toBe(11);
     expect(first.password.length).toBeGreaterThanOrEqual(24);
 
     const admin = serviceClient();
     const project = await admin.from("project").select("name").eq("id", first.projectId).single();
     expect(project.data?.name).toBe(DEMO_PROJECT);
     const loaded = await snapshot(first.projectId);
-    expect(loaded.documents).toHaveLength(8);
+    expect(loaded.documents).toHaveLength(11);
     const kinds = loaded.documents.map((d) => d.piece_kind).sort();
     expect(kinds.filter((k) => k === "drawing")).toHaveLength(2);
     expect(loaded.documents.reduce((n, d) => n + (d.comment[0]?.count ?? 0), 0)).toBeGreaterThan(0);
+
+    // The work of 0.7 to 1.2: a register, a note read for its inventory, a design office.
+    const entries = await admin
+      .from("register_entry_state")
+      .select("code, holder, planned_on")
+      .eq("project_id", first.projectId)
+      .order("code");
+    expect(entries.error).toBeNull();
+    expect(entries.data?.map((e) => e.code)).toEqual([
+      "FT-CVC-201",
+      "NDC-CVC-001",
+      "NDC-DES-001",
+      "PLN-CVC-101",
+    ]);
+    expect(entries.data?.find((e) => e.code === "NDC-DES-001")?.holder).toBe("design_office");
+    const note = await admin
+      .from("document")
+      .select("type, index_label, fragment(count)")
+      .eq("project_id", first.projectId)
+      .eq("type", "execution_document")
+      .single();
+    expect(note.data).toMatchObject({ type: "execution_document", index_label: "A" });
+    expect(note.data?.fragment[0]?.count ?? 0).toBeGreaterThan(0);
+    const orders = await admin
+      .from("change_order")
+      .select("number")
+      .eq("project_id", first.projectId);
+    expect(orders.data).toEqual([{ number: "FM-001" }]);
 
     // The loading factor is gone: the owner enrols their own at the first sign-in.
     const user = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });

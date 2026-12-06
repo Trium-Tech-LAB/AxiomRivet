@@ -251,6 +251,9 @@ export function MembersPanel({ projectId, workflow }: { projectId: string; workf
           <Button type="submit" size="sm" disabled={pending}>
             {t("workflow.grant")}
           </Button>
+          <p className="basis-full text-xs text-muted-foreground" data-testid="no-self-grant">
+            {t("workflow.noSelfGrant")}
+          </p>
         </form>
       )}
       {errorAlert}

@@ -3,6 +3,11 @@ import type { Database } from "../database.types";
 /** Tasks that may have their own model (R1a); `default` serves every call without an override. */
 export const MODEL_TASKS = [
   "default",
+  "reply_proposal",
+  "requirement_extraction",
+  "piece_classification",
+  "note_inventory",
+  "interface_proposal",
   "assistant",
   "datasheet_comparison",
 ] as const satisfies readonly Database["public"]["Enums"]["model_task"][];

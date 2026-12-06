@@ -47,6 +47,7 @@ import {
   Settings,
   Signpost,
   Stethoscope,
+  Sun,
   Tags,
   UserCog,
   Users,
@@ -157,6 +158,7 @@ function ProjectNav({ projectId, external }: { projectId: string; external: bool
   return (
     <>
       <Group>
+        {link("/projects/$projectId/today", "today.open", Sun)}
         {link("/projects/$projectId/register", "register.open", FileText)}
         {link("/projects/$projectId/as-built", "asBuilt.open", Archive)}
         {link("/projects/$projectId/links", "links.open", Link2)}

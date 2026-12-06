@@ -56,6 +56,7 @@ import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/pr
 import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
 import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
+import { Route as AppProjectsProjectIdTodayRouteImport } from './routes/_app/projects.$projectId_.today'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -322,6 +323,12 @@ const AppProjectsProjectIdTagsRoute =
     path: '/projects/$projectId/tags',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdTodayRoute =
+  AppProjectsProjectIdTodayRouteImport.update({
+    id: '/projects/$projectId_/today',
+    path: '/projects/$projectId/today',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -370,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
+  '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -418,6 +426,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
+  '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -468,6 +477,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
+  '/_app/projects/$projectId_/today': typeof AppProjectsProjectIdTodayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/smoke'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
+    | '/projects/$projectId/today'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -566,6 +577,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/smoke'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
+    | '/projects/$projectId/today'
   id:
     | '__root__'
     | '/'
@@ -615,6 +627,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/smoke'
     | '/_app/projects/$projectId_/steering'
     | '/_app/projects/$projectId_/tags'
+    | '/_app/projects/$projectId_/today'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -958,6 +971,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdTagsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/today': {
+      id: '/_app/projects/$projectId_/today'
+      path: '/projects/$projectId/today'
+      fullPath: '/projects/$projectId/today'
+      preLoaderRoute: typeof AppProjectsProjectIdTodayRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -1002,6 +1022,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
   AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
+  AppProjectsProjectIdTodayRoute: typeof AppProjectsProjectIdTodayRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1045,6 +1066,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
   AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
+  AppProjectsProjectIdTodayRoute: AppProjectsProjectIdTodayRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

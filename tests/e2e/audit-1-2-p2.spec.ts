@@ -1,0 +1,89 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+import { en } from "../../src/i18n/en";
+import { fr } from "../../src/i18n/fr";
+import { passSecondFactor } from "./second-factor";
+
+// Gaps of the independent audit of 1.2 (2026-12-06) that are not blocking bugs, on the
+// demonstration project, in French as the audit ran them: the "Today" screen of the mockup, the
+// demonstration's register, a requirement entered by hand, and actions a role holds back said so
+// instead of hidden.
+
+const c = fr;
+const root = fileURLToPath(new URL("../../", import.meta.url));
+
+/** Loads the demonstration project into a new account; returns the password printed once. */
+function loadDemo(email: string) {
+  const out = execFileSync("pnpm", ["exec", "tsx", "scripts/demo-load.ts", "--email", email], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, LLM_PROVIDER: "simulated" },
+  });
+  const password = out.trim().split("\n").at(-1);
+  if (!password || password.length < 24) throw new Error("demo-load printed no password");
+  return password;
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByLabel(en.language.label)).toBeEnabled();
+  await page.getByLabel(en.language.label).selectOption("fr");
+  await expect(page.getByLabel(c.language.label)).toBeEnabled();
+  await page.getByLabel(c.auth.email).fill(email);
+  await page.getByLabel(c.auth.password).fill(password);
+  await page.getByRole("button", { name: c.auth.signIn, exact: true }).click();
+  await passSecondFactor(page, "fr");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
+}
+
+test.skip(process.env.E2E_BASE_URL !== undefined, "loads the demonstration project locally");
+
+test("the demonstration opens on today's work, and held-back actions say which role they need", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const email = `e2e-${randomUUID()}@example.test`;
+  await signIn(page, email, loadDemo(email));
+
+  // The demonstration project carries a French name, and its register is filled.
+  const project = page.getByRole("main").getByRole("link").first();
+  await expect(project).toContainText("Résidence des Tilleuls");
+  await project.click();
+
+  // The imports page says that nobody grants a role to themself.
+  await expect(page.getByTestId("no-self-grant")).toHaveText(c.workflow.noSelfGrant);
+
+  // "Aujourd'hui": one late entry, the ventilation drawing planned three days ago.
+  await page.getByRole("link", { name: c.today.open, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.today.title);
+  await expect(page.getByTestId("today-late")).toContainText("1");
+  const todo = page.getByRole("region", { name: c.today.todo });
+  await expect(todo.getByText("Note de calcul ventilation", { exact: false })).toBeVisible();
+
+  // Each figure opens the register list it counts.
+  await page.getByTestId("today-late").click();
+  await expect(page).toHaveURL(/status=late/);
+  await expect(page.getByTestId("entry-PLN-CVC-101")).toBeVisible();
+  await expect(page.locator('[data-testid^="entry-"]')).toHaveCount(1);
+
+  // Index A of the ventilation note waits for a check: this account is not a checker, and the
+  // register says so instead of an empty action column.
+  await page.goto(page.url().replace(/\?.*$/, ""));
+  const note = page.getByTestId("entry-NDC-CVC-001");
+  await expect(note.getByTestId("awaited-role")).toContainText(c.workflow.roles.checker);
+
+  // A requirement the model missed, entered by hand on a fragment of the CCTP: it is proposed,
+  // and cites the fragment's text.
+  await page.getByRole("link", { name: c.requirements.open, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const statement = `Exigence saisie ${randomUUID().slice(0, 6)}`;
+  await page.getByRole("button", { name: c.requirements.manual.open }).first().click();
+  const form = page.getByRole("form", { name: c.requirements.manual.open });
+  await form.getByLabel(c.requirements.manual.text).fill(statement);
+  await form.getByRole("button", { name: c.requirements.manual.add }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText(statement)).toBeVisible();
+});

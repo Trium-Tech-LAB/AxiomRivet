@@ -1105,6 +1105,8 @@ export const fr: Messages = {
     members: "Membres et rôles",
     email: "E-mail du compte",
     role: "Rôle",
+    noSelfGrant:
+      "Personne ne s'attribue un rôle : un autre administrateur vous attribue le vôtre, pour qu'un rôle soit toujours donné par une seconde personne.",
     grant: "Attribuer",
     roles: {
       change_manager: "Responsable des modifications",
@@ -1288,6 +1290,13 @@ export const fr: Messages = {
     },
   },
   requirements: {
+    manual: {
+      open: "Saisir une exigence sur ce passage",
+      text: "Exigence, dans vos mots",
+      passage: "Passage exact de la pièce qu'elle cite",
+      add: "Ajouter comme proposée",
+      cancel: "Annuler",
+    },
     amendedBy: "Modifiée par la fiche modificative {number}",
     amendedByNotInForce:
       "Modifiée par la fiche modificative {number}, pas en vigueur aujourd'hui : la version validée précédente s'applique.",
@@ -1961,6 +1970,11 @@ export const fr: Messages = {
     modelsHint: "Un remplacement vide utilise le modèle par défaut.",
     tasks: {
       default: "Par défaut",
+      reply_proposal: "Réponses proposées aux remarques",
+      requirement_extraction: "Exigences proposées depuis les pièces",
+      piece_classification: "Classement des pièces importées",
+      note_inventory: "Inventaire des notes de calcul",
+      interface_proposal: "Points d'interface proposés",
       assistant: "Assistant",
       datasheet_comparison: "Comparaison de fiches techniques",
     },
@@ -2089,6 +2103,8 @@ export const fr: Messages = {
       deposited: "Déposé",
     },
     actions: {
+      awaitedRole: "Attend un compte qui a le rôle {roles} ; le vôtre ne le permet pas.",
+      or: " ou ",
       index: "Indice",
       recordIndex: "Enregistrer l'indice",
       verify: "Vérifié",
@@ -2576,6 +2592,29 @@ export const fr: Messages = {
       callCap: "Le plafond mensuel d'appels au modèle est atteint.",
       invalid: "Refusé.",
     },
+  },
+  today: {
+    open: "Aujourd'hui",
+    title: "Aujourd'hui",
+    imports: "Imports",
+    figures: "Entrées ouvertes du registre par détenteur, et entrées en retard",
+    holders: {
+      us: "Chez nous",
+      design_office: "Chez le BE",
+      project_manager: "Chez le MOE",
+    },
+    late: "En retard",
+    byStep: { one: "Notre travail : {count} entrée", other: "Notre travail : {count} entrées" },
+    nothingOurs: "Rien n'attend de notre côté dans le registre.",
+    inProgress: { one: "{count} entrée ouverte", other: "{count} entrées ouvertes" },
+    validated: "{done} entrées terminées sur {total} au registre.",
+    emptyRegister: "Le registre est vide : ajoutez les documents attendus.",
+    todo: "À traiter en premier",
+    index: "indice {index}",
+    due: "prévu le {date}",
+    lateOne: "En retard",
+    openEntry: "Ouvrir",
+    more: { one: "{count} autre au registre", other: "{count} autres au registre" },
   },
   steering: {
     open: "Pilotage",
@@ -3121,6 +3160,10 @@ export const fr: Messages = {
     validate: "Valider",
     correct: "Valider corrigé",
     reject: "Rejeter",
+    checkNeedsProducer:
+      "Vérifier cette valeur par une règle demande le rôle producteur ; avec le vôtre, revoyez-la ou marquez-la non vérifiée.",
+    checkNeedsRequirement:
+      "Aucune exigence validée portant sur une grandeur pour la vérifier : validez-en une sur l'écran Exigences.",
     checkWith: "Vérifier par une règle",
     requirement: "Exigence validée",
     rule: "Règle",

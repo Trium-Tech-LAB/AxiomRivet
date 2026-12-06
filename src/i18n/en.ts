@@ -1090,6 +1090,8 @@ export const en = {
     members: "Members and roles",
     email: "E-mail of the account",
     role: "Role",
+    noSelfGrant:
+      "Nobody grants a role to themself: another administrator grants yours, so that each role is given by a second person.",
     grant: "Grant",
     roles: {
       change_manager: "Change manager",
@@ -1265,6 +1267,13 @@ export const en = {
     },
   },
   requirements: {
+    manual: {
+      open: "Enter a requirement on this passage",
+      text: "Requirement, in your words",
+      passage: "Exact passage of the piece it cites",
+      add: "Add as proposed",
+      cancel: "Cancel",
+    },
     amendedBy: "Amended by change order {number}",
     amendedByNotInForce:
       "Amended by change order {number}, not in force today: the earlier validated version applies.",
@@ -1927,6 +1936,11 @@ export const en = {
     modelsHint: "An empty override uses the default model.",
     tasks: {
       default: "Default",
+      reply_proposal: "Proposed replies to remarks",
+      requirement_extraction: "Requirements proposed from pieces",
+      piece_classification: "Classification of imported pieces",
+      note_inventory: "Calculation note inventory",
+      interface_proposal: "Interface items proposed",
       assistant: "Assistant",
       datasheet_comparison: "Datasheet comparison",
     },
@@ -2053,6 +2067,8 @@ export const en = {
       deposited: "Deposited",
     },
     actions: {
+      awaitedRole: "Waits for an account with the role {roles}; yours does not allow it.",
+      or: " or ",
       index: "Index",
       recordIndex: "Record index",
       verify: "Verified",
@@ -2535,6 +2551,29 @@ export const en = {
       callCap: "The month's model call cap is reached.",
       invalid: "Refused.",
     },
+  },
+  today: {
+    open: "Today",
+    title: "Today",
+    imports: "Imports",
+    figures: "Open register entries per holder, and late entries",
+    holders: {
+      us: "With us",
+      design_office: "With the design office",
+      project_manager: "With the project manager",
+    },
+    late: "Late",
+    byStep: { one: "Our work: {count} entry", other: "Our work: {count} entries" },
+    nothingOurs: "Nothing waits on us in the register.",
+    inProgress: { one: "{count} entry open", other: "{count} entries open" },
+    validated: "{done} of {total} register entries finished.",
+    emptyRegister: "The register is empty: add the expected documents.",
+    todo: "To act on first",
+    index: "index {index}",
+    due: "planned {date}",
+    lateOne: "Late",
+    openEntry: "Open",
+    more: { one: "{count} more in the register", other: "{count} more in the register" },
   },
   steering: {
     open: "Steering",
@@ -3077,6 +3116,10 @@ export const en = {
     validate: "Validate",
     correct: "Validate as corrected",
     reject: "Reject",
+    checkNeedsProducer:
+      "Checking this value by a rule needs the producer role; with yours, review it or mark it not checked.",
+    checkNeedsRequirement:
+      "No validated requirement with a quantity to check it against: validate one on the Requirements screen.",
     checkWith: "Check with a rule",
     requirement: "Validated requirement",
     rule: "Rule",

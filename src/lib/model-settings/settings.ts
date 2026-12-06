@@ -7,7 +7,7 @@ import {
   saveModelSettings,
   testConnection,
 } from "./settings.server";
-import { MODEL_TASKS, plainBaseUrl } from "./tasks";
+import { MODEL_TASKS, OVERRIDE_TASKS, plainBaseUrl } from "./tasks";
 
 const modelName = z.string().trim().min(1).max(200);
 
@@ -36,10 +36,11 @@ export const updateModelSettings = createServerFn({ method: "POST" })
             .max(500)
             .refine(plainBaseUrl),
           defaultModel: modelName,
-          taskModels: z.object({
-            assistant: modelName.optional(),
-            datasheet_comparison: modelName.optional(),
-          }),
+          taskModels: z.object(
+            Object.fromEntries(
+              OVERRIDE_TASKS.map((task) => [task, modelName.optional()]),
+            ) as Record<(typeof OVERRIDE_TASKS)[number], z.ZodOptional<typeof modelName>>,
+          ),
         })
         .nullable(),
       monthlyCallCap: z.int().min(1).max(100_000_000).nullable(),
