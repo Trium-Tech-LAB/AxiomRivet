@@ -211,6 +211,21 @@ describe("a free question", () => {
         p_comment: "",
       }),
     );
+    // Another member of the project, who neither asked nor audits, cannot (1.2 audit, expert).
+    const colleague = await newUser();
+    must(
+      await b.owner.db.rpc("grant_role", {
+        p_project_id: b.projectId,
+        p_email: colleague.email,
+        p_role: "checker",
+      }),
+    );
+    const notAsker = await colleague.db.rpc("send_feedback", {
+      p_subject_kind: "assistant_exchange",
+      p_subject_id: row.id,
+      p_category: "wrong",
+    });
+    expect(notAsker.error?.code).toBe("42501");
   });
 
   it("gives another project's user nothing: no source, no passage, no exchange", async () => {

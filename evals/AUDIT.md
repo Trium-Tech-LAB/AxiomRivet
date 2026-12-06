@@ -16,7 +16,22 @@ by an **enabled** version of a rule or feature (`validation_subject.enabled`), f
 | Check result | its rule version | `finding`: violated or possible gap; `no_gap`: satisfied, or not shown under the fire safety exception; `other`: not verifiable |
 | Assessment proposal (model) | `assessment`, prompt version | `finding`: possibly outside the contract or open to interpretation; `no_gap`: in the contract; `other`: undetermined |
 | Requirement proposal (model) | `requirement_proposal`, prompt version | `finding` |
-| Assistant answer (R43, not built) | the assistant | `not_found` for "not found" answers |
+| Piece classification (model, R8) | `piece_classification`, prompt version | `finding` |
+| Datasheet comparison row (model, R22, R28) | `datasheet_comparison`, prompt version | `finding`: a gap; `no_gap`: within its bound (not shown in a fire safety datasheet while not validated); `other`: to compare |
+| Interface proposal (model, R38) | `interface_proposal`, prompt version | `finding` |
+| Assistant answer to a free question (R43) | `assistant`, prompt version | `not_found`: "not found"; `other`: the fixed "no opinion" sentence; `finding`: an answer |
+| Calculation-note item proposed by the model (R19) | `note_inventory`, prompt version | `finding`; only the model's own row, never a person's decision copied from it |
+| Precedence decided by the rule (R18, R36) | `precedence`, version 1 | `finding`; a person's decision with a reason is not drawn |
+| Tags read on a drawing (R21) | `tag_reading`, engine version | `finding`: tags found; `not_found`: none |
+
+Two results take feedback but are **not drawn**, because they are computed when a screen is read
+and never stored, so no seed could draw the same population again: a calibrated duration (R40,
+`duration_calibration`) and an item of the smoke control reconciliation (R27,
+`smoke_reconciliation`, fire safety). Their reports keep what was displayed (`feedback.detail`),
+checked again by the server, except the tag of a listing row that no zone names (`schedules_extra`),
+kept as the person reported it because the listing is parsed only when the screen reads it.
+Measuring the calibrated durations would take a backtest of calibrated against observed delays, a
+separate evaluation the maintainer has not decided.
 
 Human decisions (validated assessments, a `not_applicable` decision) are not results of a rule or
 feature and are not drawn. Objects nobody ever checked produce no result: they are outside the

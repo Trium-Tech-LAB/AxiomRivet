@@ -88,4 +88,53 @@ for (const locale of ["en", "fr"] as const) {
     }).split(" \u00b7 ");
     await expect(note.getByTestId("note-counts")).toContainText(checkedCount);
   });
+
+  test(`a calculation the model missed is added by hand (${locale})`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
+      translate(locale, key, values);
+    const owner = await newUser();
+    const { projectId } = await projectWithAirVelocity(owner.db);
+    const entryId = await newEntry(owner.db, projectId, "NDC-MAN");
+    const drafted = await event(owner.db, entryId, "drafted", { index: "A" });
+    if (drafted.error) throw new Error(drafted.error.message);
+    const bytes = new Uint8Array(
+      readFileSync(fileURLToPath(new URL(`../fixtures/files/${NOTE_PDF.file}`, import.meta.url))),
+    );
+    const imported = await importExecutionFile(
+      owner.db,
+      projectId,
+      { name: NOTE_PDF.file, type: "application/pdf", bytes },
+      { entryId, index: "A" },
+    );
+    if (!imported.ok) throw new Error(imported.error);
+
+    await signIn(page, locale, owner);
+    await page.goto(`/projects/${projectId}/notes`);
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    const note = page.getByTestId("note");
+    await note.getByRole("button", { name: t("notes.add.open") }).click();
+    const form = note.getByTestId("note-add-item");
+    await form.getByLabel(t("notes.add.quantity")).fill("Température de soufflage en hiver");
+    await form.getByLabel(t("notes.add.value")).fill("19");
+    await form.getByLabel(t("notes.add.unit")).fill("°C");
+    // A passage the note does not contain is refused.
+    await form.getByLabel(t("notes.add.passage")).fill("Température de soufflage en été");
+    await form.getByRole("button", { name: t("notes.add.submit") }).click();
+    await expect(form.getByText(t("notes.errors.passage"))).toBeVisible();
+    await form.getByLabel(t("notes.add.passage")).fill("Température de soufflage en hiver");
+    await form.getByRole("button", { name: t("notes.add.submit") }).click();
+    await expect(form).toHaveCount(0);
+
+    const item = note.getByRole("listitem", { name: "Température de soufflage en hiver" });
+    await expect(item.getByText(t("notes.states.proposed"))).toBeVisible();
+    await expect(item.getByText(t("notes.fromModel"))).toHaveCount(0);
+    await item.getByRole("button", { name: t("notes.validate"), exact: true }).click();
+    await expect(item.getByText(t("notes.states.validated"))).toBeVisible();
+    const rows = await owner.db.from("note_item").select("origin, model, status").order("seq");
+    expect(rows.data).toEqual([
+      { origin: "manual", model: null, status: "proposed" },
+      { origin: "manual", model: null, status: "validated" },
+    ]);
+  });
 }

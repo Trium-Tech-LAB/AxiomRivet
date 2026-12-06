@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Refusal, useAction } from "@/components/register/RegisterParts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -240,6 +241,15 @@ function ScopeDetail({
         </span>{" "}
         {row && basisText(t, row)}
       </p>
+      {row && ["scope", "kind", "computed"].includes(row.level) && (
+        <FeedbackButton
+          computed={{
+            kind: "duration_value",
+            anchorId: projectId,
+            locator: { duration, kind, work_package_id: workPackageId },
+          }}
+        />
+      )}
       {(CALIBRATED as readonly string[]).includes(duration) && row && (
         <Observations
           projectId={projectId}

@@ -601,7 +601,30 @@ export const fr: Messages = {
         register_entry: "Document",
         change_order: "Fiche modificative",
       },
+      remove: "Retirer le lien vers {label}",
+      removeShort: "Retirer",
     },
+    remarks: {
+      label: "Lier une remarque (mots de son texte)",
+      find: "Chercher",
+      none: "Aucune remarque de ces deux lots, ou sans lot, ne contient ces mots.",
+      linked: "Déjà liée",
+    },
+    create: {
+      heading: "Noter une interface à partir de ce passage",
+      explain:
+        "Pour une interface que le modèle n'a pas proposée. Vous la notez validée, avec le passage ci-dessous pour source ; elle prend ensuite un état, une échéance et des liens comme toute interface validée.",
+      hint: "Pour noter une interface que le modèle n'a pas proposée, cherchez un passage d'une pièce du marché ou d'une fiche modificative en vigueur dans la recherche et choisissez « Noter une interface à partir de ce passage ».",
+      openSearch: "Ouvrir la recherche",
+      sideA: "Votre lot",
+      sideB: "Autre lot",
+      passage: "Passage cité, tel qu'écrit dans {file}",
+      passageHelp:
+        "Réduisez-le aux mots utiles : il doit rester une citation exacte de la pièce, sinon l'interface est refusée.",
+      record: "Noter l'interface",
+      cancel: "Annuler",
+    },
+    fromSearch: "Noter une interface à partir de ce passage",
     errors: {
       forbidden:
         "Refusé : il faut un rôle de gestionnaire des modifications ou d'approbateur et les deux lots dans votre périmètre.",
@@ -1378,11 +1401,18 @@ export const fr: Messages = {
       datasheet_row: "Comparaison de fiche technique",
       interface_item_version: "Proposition d'interface",
       assistant_exchange: "Réponse de l'assistant",
+      note_item: "Proposition d'élément de note de calcul",
+      precedence_decision: "Préséance décidée par la règle",
+      tag_reading: "Repères lus sur un plan",
+      duration_value: "Durée calibrée",
+      smoke_reconciliation_item: "Élément du rapprochement désenfumage",
     },
     untriaged: "Non trié",
     decision: "Tri",
     decisions: { confirmed: "Confirmé", rejected: "Rejeté", duplicate: "Doublon" },
     regressionTest: "Test de non-régression",
+    subject: "Résultat signalé",
+    detail: "Ce qui était affiché",
     regressionHint:
       "Chemin du test fabriqué issu du signalement confirmé, par exemple tests/unit/x.test.ts",
     commentReviewed: "Commentaire relu : il peut sortir du déploiement",
@@ -1419,6 +1449,9 @@ export const fr: Messages = {
       "Un échantillon aléatoire des résultats de chaque règle et fonction activée sur une période, y compris ceux qui n'ont trouvé aucun écart, pour qu'une personne compétente compte ce que l'outil a manqué. Seuls des comptes sortent de ce déploiement.",
     forbidden:
       "Seuls les administrateurs et les responsables réglementaires du projet mènent ses audits.",
+    tagsRead: "Repères lus : {count} ; pages : {pages}",
+    onPage: "p. {page}",
+    notApplicable: "Non applicable",
     draw: "Tirer un échantillon",
     from: "Du",
     to: "Au",
@@ -3019,6 +3052,20 @@ export const fr: Messages = {
       "Pas encore d'inventaire : la note ne sort pas de la vérification interne sans lui.",
     propose: "Proposer l'inventaire",
     proposing: "Proposition\u2026",
+    add: {
+      open: "Ajouter un calcul oublié par le modèle",
+      heading: "Un calcul oublié par le modèle",
+      explain:
+        "Copiez le passage de la note qui l'énonce. L'élément est listé comme proposé, par vous, puis validé, vérifié ou revu comme tout autre.",
+      quantity: "Ce que la note calcule",
+      value: "Valeur écrite dans la note",
+      unit: "Unité",
+      passage: "Passage de la note",
+      passageHelp:
+        "Une citation exacte de la note, telle qu'elle se lit dans la visionneuse ; sinon l'élément est refusé.",
+      submit: "Ajouter",
+      cancel: "Annuler",
+    },
     proposed:
       "{proposed} éléments proposés depuis {examined} fragments, {refused} refusés, {remaining} fragments restants.",
     more: "Continuer",
@@ -3062,6 +3109,7 @@ export const fr: Messages = {
     reasoned: "Motif : {reason}",
     checkLabel: "{rule} \u00b7 {object}",
     errors: {
+      passage: "Refusé : le passage n'est pas une citation exacte de cette note.",
       pending: "Refusé : la note a encore des éléments en attente.",
       citation: "Refusé : une valeur d'une vérification de note est citée depuis cette note.",
       state: "Refusé : l'état de cet élément ne le permet pas.",

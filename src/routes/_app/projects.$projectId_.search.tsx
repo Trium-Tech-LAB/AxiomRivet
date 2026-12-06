@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
-import { FileSearch, MessageCircleQuestionMark, Search } from "lucide-react";
+import { FileSearch, MessageCircleQuestionMark, Search, Waypoints } from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
 import { useOpenSource } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
@@ -174,6 +174,9 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
   // R14: a question may cite a passage of a piece a design office can read (never the CCAP or DPGF).
   const params = Route.useParams();
   const citable = hit.piece_kind !== null && hit.piece_kind !== "ccap" && hit.piece_kind !== "dpgf";
+  // R38: an interface item cites a contract piece or a change order (the database checks it is
+  // in force and binds a side).
+  const interfaceSource = hit.phase === "contract" || hit.phase === "change_order";
   return (
     <li className="flex items-start">
       <button
@@ -221,6 +224,18 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
           className="m-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <MessageCircleQuestionMark aria-hidden className="size-4" />
+        </Link>
+      )}
+      {interfaceSource && (
+        <Link
+          to="/projects/$projectId/interfaces"
+          params={params}
+          search={{ fragment: hit.id }}
+          title={t("interfaces.fromSearch")}
+          aria-label={t("interfaces.fromSearch")}
+          className="m-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Waypoints aria-hidden className="size-4" />
         </Link>
       )}
     </li>

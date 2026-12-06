@@ -192,6 +192,64 @@ describe("R40 durations calibrated on the project's history", () => {
     expect(await resolved(p.do1.db)).toEqual([]);
   });
 
+  it("takes a report on a calibrated value, keeps what was shown, refuses what is not one", async () => {
+    const send = (db: Db, wpId: string | null, kind: string, duration: string) =>
+      db.rpc("send_item_feedback", {
+        p_subject_kind: "duration_value",
+        p_anchor_id: p.projectId,
+        p_locator: { duration, kind, work_package_id: wpId },
+        p_category: "wrong",
+      });
+    const id = await must(send(p.owner.db, wp.A, "drawing", "client_review"));
+    // Computed again by the database for today (Paris), not taken from the caller.
+    const shown = scopeRow(
+      await must(p.owner.db.rpc("resolved_durations", { p_project_id: p.projectId })),
+      wp.A,
+      "drawing",
+      "client_review",
+    );
+    const row = await must(
+      p.owner.db
+        .from("feedback")
+        .select("subject_kind, subject_id, subject_key, subject_version, detail")
+        .eq("id", id)
+        .single(),
+    );
+    expect(row).toMatchObject({
+      subject_kind: "duration_value",
+      subject_id: p.projectId,
+      subject_key: "duration_calibration",
+      subject_version: 1,
+      detail: {
+        duration: "client_review",
+        kind: "drawing",
+        work_package_id: wp.A,
+        value: shown?.value,
+        level: "scope",
+        window_k: 10,
+        minimum_m: 5,
+      },
+    });
+    // The fallback to the kind is a calibrated value too; a duration with no value is not.
+    await must(send(p.owner.db, wp.B, "datasheet", "client_review"));
+    expect(code(await send(p.owner.db, wp.A, "drawing", "reply_time"))).toBe("42501");
+    // A limited account (package A) reports on its package, not on another; an office nothing.
+    await must(send(p.limited.db, wp.A, "drawing", "client_review"));
+    expect(code(await send(p.limited.db, wp.B, "datasheet", "client_review"))).toBe("42501");
+    expect(code(await send(p.do1.db, wp.A, "drawing", "client_review"))).toBe("42501");
+    // A locator that is not one, and the stored path, are refused alike.
+    expect(code(await send(p.owner.db, "not-a-uuid", "drawing", "client_review"))).toBe("42501");
+    expect(
+      code(
+        await p.owner.db.rpc("send_feedback", {
+          p_subject_kind: "duration_value",
+          p_subject_id: p.projectId,
+          p_category: "wrong",
+        }),
+      ),
+    ).toBe("42501");
+  });
+
   it("follows the window K and the minimum M a manager records", async () => {
     expect(
       code(

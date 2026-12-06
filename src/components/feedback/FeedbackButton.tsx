@@ -4,19 +4,36 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
-import { sendFeedbackFn } from "@/lib/feedback/feedback";
-import { FEEDBACK_CATEGORIES, type RESULT_KINDS } from "@/lib/feedback/values";
+import { sendFeedbackFn, sendItemFeedbackFn } from "@/lib/feedback/feedback";
+import {
+  type COMPUTED_KINDS,
+  FEEDBACK_CATEGORIES,
+  type RESULT_KINDS,
+  type SMOKE_LISTS,
+} from "@/lib/feedback/values";
+
+type Stored = Exclude<(typeof RESULT_KINDS)[number], (typeof COMPUTED_KINDS)[number]>;
+
+/** A value computed when read: the row it is computed from and which value it is. */
+export type ComputedSubject =
+  | {
+      kind: "duration_value";
+      anchorId: string;
+      locator: { duration: string; kind: string; work_package_id: string | null };
+    }
+  | {
+      kind: "smoke_reconciliation_item";
+      anchorId: string;
+      locator: { list: (typeof SMOKE_LISTS)[number]; tag: string | null; zone_id: string | null };
+    };
 
 /** Wrong, missed or unclear, with an optional comment, on one result. */
-export function FeedbackButton({
-  kind,
-  subjectId,
-}: {
-  kind: (typeof RESULT_KINDS)[number];
-  subjectId: string;
-}) {
+export function FeedbackButton(
+  props: { kind: Stored; subjectId: string } | { computed: ComputedSubject },
+) {
   const t = useT();
-  const send = useServerFn(sendFeedbackFn);
+  const sendStored = useServerFn(sendFeedbackFn);
+  const sendComputed = useServerFn(sendItemFeedbackFn);
   const id = useId();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -51,14 +68,14 @@ export function FeedbackButton({
             const form = new FormData(event.currentTarget);
             setPending(true);
             try {
-              const result = await send({
-                data: {
-                  kind,
-                  subjectId,
-                  category: String(form.get("category")) as (typeof FEEDBACK_CATEGORIES)[number],
-                  comment: String(form.get("comment") ?? ""),
-                },
-              });
+              const category = String(form.get("category")) as (typeof FEEDBACK_CATEGORIES)[number];
+              const comment = String(form.get("comment") ?? "");
+              const result =
+                "computed" in props
+                  ? await sendComputed({ data: { ...props.computed, category, comment } })
+                  : await sendStored({
+                      data: { kind: props.kind, subjectId: props.subjectId, category, comment },
+                    });
               setOutcome(result.ok ? "sent" : "failed");
               if (result.ok) setOpen(false);
             } finally {

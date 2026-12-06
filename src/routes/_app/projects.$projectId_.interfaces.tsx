@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
@@ -10,9 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import {
+  createInterfaceFn,
   decideInterfaceFn,
+  findInterfaceRemarks,
   getInterfaces,
   type InterfaceError,
+  interfacesSearch,
   linkInterfaceFn,
   runInterfaceProposal,
   setInterfaceDueFn,
@@ -27,11 +30,17 @@ import { cellOf, type Pair } from "@/lib/interfaces/matrix";
 import { addPrerequisite, type SteeringError } from "@/lib/register/steering";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/interfaces")({
-  loader: ({ params }) => getInterfaces({ data: { projectId: params.projectId } }),
+  validateSearch: interfacesSearch,
+  loaderDeps: ({ search }) => ({ fragment: search.fragment }),
+  loader: ({ params, deps }) =>
+    getInterfaces({ data: { projectId: params.projectId, fragment: deps.fragment } }),
   component: InterfacesPage,
 });
 
-type Register = InterfaceRegister & { canWrite: boolean };
+type Register = InterfaceRegister & {
+  canWrite: boolean;
+  fragment: { id: string; text: string; fileName: string } | null;
+};
 const STATES = ["to_agree", "agreed", "done", "disputed"] as const;
 
 function InterfacesPage() {
@@ -56,6 +65,9 @@ function InterfacesPage() {
       ) : (
         <>
           {data.canWrite && <ProposeButton />}
+          {data.canWrite && data.fragment && (
+            <NewItemForm data={data} fragment={data.fragment} pair={pair} />
+          )}
           <Matrix data={data} pair={pair} onSelect={setPair} />
           {pair && <Cell data={data} pair={pair} />}
         </>
@@ -215,6 +227,7 @@ function Cell({ data, pair }: { data: Register; pair: Pair }) {
           {t("interfaces.cell.rejected", { count: rejected })}
         </p>
       )}
+      {data.canWrite && !data.fragment && <ByHandHint />}
       <div className="flex flex-col gap-1">
         <h3 className="font-medium">{t("interfaces.cell.entryLinks")}</h3>
         {links.length === 0 ? (
@@ -343,8 +356,13 @@ function ItemCard({
       {item.links.length > 0 && (
         <ul className="text-xs text-muted-foreground" data-testid="interface-links">
           {item.links.map((l) => (
-            <li key={`${l.kind}-${l.id}`}>
-              {t(`interfaces.links.kinds.${l.kind}`)}: {l.label}
+            <li key={`${l.kind}-${l.id}`} className="flex items-center gap-1">
+              <span>
+                {t(`interfaces.links.kinds.${l.kind}`)}: {l.label}
+              </span>
+              {data.canWrite && item.review === "validated" && (
+                <UnlinkButton item={item} link={l} />
+              )}
             </li>
           ))}
         </ul>
@@ -691,6 +709,7 @@ function FollowForm({ item, data }: { item: InterfaceItem; data: Register }) {
           </Button>
         </div>
       )}
+      <RemarkLinker item={item} act={act} pending={pending} />
       {waitError && (
         <p role="status" className="text-xs text-destructive">
           {t(`register.errors.${waitError}`)}
@@ -698,5 +717,304 @@ function FollowForm({ item, data }: { item: InterfaceItem; data: Register }) {
       )}
       <ErrorLine error={error} />
     </div>
+  );
+}
+
+/** Where to start an item the model did not propose: a passage chosen on the search screen. */
+function ByHandHint() {
+  const t = useT();
+  const params = Route.useParams();
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="interfaces-by-hand">
+      {t("interfaces.create.hint")}{" "}
+      <Link to="/projects/$projectId/search" params={params} className="underline">
+        {t("interfaces.create.openSearch")}
+      </Link>
+    </p>
+  );
+}
+
+/**
+ * An item recorded by a person from a passage chosen on the search screen. It is validated as
+ * written; the database checks the passage, the sides and the role, as for a decided proposal.
+ */
+function NewItemForm({
+  data,
+  fragment,
+  pair,
+}: {
+  data: Register;
+  fragment: NonNullable<Register["fragment"]>;
+  pair: Pair | null;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const hydrated = useHydrated();
+  const { projectId } = Route.useParams();
+  const create = useServerFn(createInterfaceFn);
+  const own = data.packages.filter((p) => data.rows.includes(p.id));
+  const firstA = pair?.[0] ?? own[0]?.id ?? "";
+  const [sideA, setSideA] = useState(firstA);
+  const [sideB, setSideB] = useState(
+    pair?.[1] ?? data.packages.find((p) => p.id !== firstA)?.id ?? "",
+  );
+  const [subject, setSubject] = useState("");
+  const [providesA, setProvidesA] = useState("");
+  const [providesB, setProvidesB] = useState("");
+  const [location, setLocation] = useState("");
+  const [passage, setPassage] = useState(fragment.text.slice(0, 4000));
+  const [assigns, setAssigns] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<InterfaceError | null>(null);
+  const code = (id: string) => data.packages.find((p) => p.id === id)?.code ?? "";
+  const close = () =>
+    navigate({ to: "/projects/$projectId/interfaces", params: { projectId }, search: {} });
+  const ready = subject.trim() !== "" && passage.trim() !== "" && sideA !== "" && sideB !== "";
+  const id = "new-item";
+  return (
+    <form
+      className="flex max-w-3xl flex-col gap-2 rounded-md border p-3 text-sm"
+      data-testid="interfaces-new-item"
+      aria-label={t("interfaces.create.heading")}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (sideA === sideB) {
+          setError("invalid");
+          return;
+        }
+        setPending(true);
+        setError(null);
+        const r = await create({
+          data: {
+            projectId,
+            subject,
+            location,
+            sideA,
+            sideB,
+            providesA,
+            providesB,
+            citations: [
+              { fragmentId: fragment.id, passage, assigns: assigns === "" ? null : assigns },
+            ],
+          },
+        });
+        setPending(false);
+        if (!r.ok) setError(r.error);
+        else {
+          await close();
+          await router.invalidate();
+        }
+      }}
+    >
+      <h2 className="text-lg font-semibold">{t("interfaces.create.heading")}</h2>
+      <p className="text-muted-foreground">{t("interfaces.create.explain")}</p>
+      <div className="flex flex-wrap gap-4">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-a`}>{t("interfaces.create.sideA")}</Label>
+          <select
+            id={`${id}-a`}
+            className="rounded-md border bg-background px-2 py-1"
+            value={sideA}
+            onChange={(e) => {
+              const a = e.target.value;
+              setSideA(a);
+              // Side B never equals side A: take another package when A takes B's.
+              if (sideB === a) setSideB(data.packages.find((p) => p.id !== a)?.id ?? "");
+              setAssigns("");
+            }}
+          >
+            {own.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code} {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-b`}>{t("interfaces.create.sideB")}</Label>
+          <select
+            id={`${id}-b`}
+            className="rounded-md border bg-background px-2 py-1"
+            value={sideB}
+            onChange={(e) => {
+              setSideB(e.target.value);
+              setAssigns("");
+            }}
+          >
+            {data.packages
+              .filter((p) => p.id !== sideA)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} {p.name}
+                </option>
+              ))}
+          </select>
+        </div>
+      </div>
+      <Label htmlFor={`${id}-subject`}>{t("interfaces.subject")}</Label>
+      <Input id={`${id}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
+      <Label htmlFor={`${id}-pa`}>{t("interfaces.item.provides", { code: code(sideA) })}</Label>
+      <Input id={`${id}-pa`} value={providesA} onChange={(e) => setProvidesA(e.target.value)} />
+      <Label htmlFor={`${id}-pb`}>{t("interfaces.item.provides", { code: code(sideB) })}</Label>
+      <Input id={`${id}-pb`} value={providesB} onChange={(e) => setProvidesB(e.target.value)} />
+      <Label htmlFor={`${id}-loc`}>{t("interfaces.item.location")}</Label>
+      <Input id={`${id}-loc`} value={location} onChange={(e) => setLocation(e.target.value)} />
+      <Label htmlFor={`${id}-passage`}>
+        {t("interfaces.create.passage", { file: fragment.fileName })}
+      </Label>
+      <Textarea
+        id={`${id}-passage`}
+        value={passage}
+        onChange={(e) => setPassage(e.target.value)}
+        rows={5}
+      />
+      <p className="text-xs text-muted-foreground">{t("interfaces.create.passageHelp")}</p>
+      <Label htmlFor={`${id}-assigns`}>{t("interfaces.decide.assigns")}</Label>
+      <select
+        id={`${id}-assigns`}
+        className="w-fit rounded-md border bg-background px-2 py-1"
+        value={assigns}
+        onChange={(e) => setAssigns(e.target.value)}
+      >
+        <option value="">{t("interfaces.item.mentions")}</option>
+        {sideA && (
+          <option value={sideA}>{t("interfaces.item.assigns", { code: code(sideA) })}</option>
+        )}
+        {sideB && (
+          <option value={sideB}>{t("interfaces.item.assigns", { code: code(sideB) })}</option>
+        )}
+      </select>
+      <ErrorLine error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" disabled={!hydrated || pending || !ready}>
+          {t("interfaces.create.record")}
+        </Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={() => close()}>
+          {t("interfaces.create.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Finds remarks of the item's two packages (or of none) by words, and links one to the item. */
+function RemarkLinker({
+  item,
+  act,
+  pending,
+}: {
+  item: InterfaceItem;
+  act: (call: () => Promise<{ ok: boolean; error?: InterfaceError }>) => Promise<void>;
+  pending: boolean;
+}) {
+  const t = useT();
+  const hydrated = useHydrated();
+  const { projectId } = Route.useParams();
+  const find = useServerFn(findInterfaceRemarks);
+  const link = useServerFn(linkInterfaceFn);
+  const [words, setWords] = useState("");
+  const [found, setFound] = useState<Awaited<ReturnType<typeof findInterfaceRemarks>> | null>(null);
+  const [searching, setSearching] = useState(false);
+  const linked = new Set(item.links.filter((l) => l.kind === "comment").map((l) => l.id));
+  const id = `remark-${item.id}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (words.trim().length < 2) return;
+          setSearching(true);
+          const rows = await find({
+            data: { projectId, sideA: item.sideA, sideB: item.sideB, words },
+          });
+          setSearching(false);
+          setFound(rows);
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={id}>{t("interfaces.remarks.label")}</Label>
+          <Input id={id} value={words} onChange={(e) => setWords(e.target.value)} />
+        </div>
+        <Button
+          type="submit"
+          size="sm"
+          variant="outline"
+          disabled={!hydrated || searching || words.trim().length < 2}
+        >
+          {t("interfaces.remarks.find")}
+        </Button>
+      </form>
+      {found &&
+        (found.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("interfaces.remarks.none")}</p>
+        ) : (
+          <ul className="flex flex-col gap-1" data-testid="interface-remark-results">
+            {found.map((r) => (
+              <li key={r.id} className="flex items-start gap-2 text-xs">
+                <span className="flex-1">
+                  {r.document && <span className="text-muted-foreground">{r.document} · </span>}
+                  {r.text}
+                </span>
+                {linked.has(r.id) ? (
+                  <span className="text-muted-foreground">{t("interfaces.remarks.linked")}</span>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!hydrated || pending}
+                    onClick={() =>
+                      act(() =>
+                        link({
+                          data: { itemId: item.id, kind: "comment", targetId: r.id, linked: true },
+                        }),
+                      )
+                    }
+                  >
+                    {t("interfaces.links.add")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ))}
+    </div>
+  );
+}
+
+/** Takes a link off an item: a new row, the earlier ones stay in the history. */
+function UnlinkButton({
+  item,
+  link,
+}: {
+  item: InterfaceItem;
+  link: InterfaceItem["links"][number];
+}) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const unlink = useServerFn(linkInterfaceFn);
+  const [pending, setPending] = useState(false);
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      className="h-auto px-1 py-0 text-xs"
+      disabled={!hydrated || pending}
+      aria-label={t("interfaces.links.remove", { label: link.label })}
+      onClick={async () => {
+        setPending(true);
+        const r = await unlink({
+          data: { itemId: item.id, kind: link.kind, targetId: link.id, linked: false },
+        });
+        setPending(false);
+        if (r.ok) await router.invalidate();
+      }}
+    >
+      {t("interfaces.links.removeShort")}
+    </Button>
   );
 }

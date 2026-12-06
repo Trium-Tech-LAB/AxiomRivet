@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { fireSafetyOf, isFireSafety } from "../datasheet/compare.server";
+import { allIn } from "../tags/tags.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
 type Db = SupabaseClient<Database>;
@@ -124,6 +125,9 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     intakes,
     datasheetRows,
     interfaces,
+    noteItems,
+    precedences,
+    tagReadings,
   ] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
@@ -155,12 +159,44 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .from("interface_citation")
       .select("version_id, fragment_id, passage, interface_item_version(subject)")
       .in("version_id", ids("interface_item_version")),
+    db
+      .from("note_item")
+      .select("id, quantity, value, unit, passage, fragment_id")
+      .in("id", ids("note_item")),
+    db
+      .from("precedence_decision")
+      .select("id, reason_code, applies_version_id, members, precedence_group(subject)")
+      .in("id", ids("precedence_decision")),
+    db
+      .from("tag_reading")
+      .select("id, document_id, page_count, occurrence_count, document(file_name)")
+      .in("id", ids("tag_reading")),
   ]);
+  // A drawn tag reading is reviewed with every tag it recorded, each opening the drawing at its
+  // place, so two readings with equal counts are told apart (Codex review of PR 42).
+  const occurrences = await allIn(ids("tag_reading"), (chunk, from, to) =>
+    db
+      .from("tag_occurrence")
+      .select("reading_id, tag, page, rect")
+      .in("reading_id", chunk)
+      .order("page")
+      .order("tag")
+      .order("id")
+      .range(from, to),
+  );
   const checkIds = must(checks).map((c) => c.check_id as string);
   const commentIds = must(assessments).map((a) => a.comment_id);
-  const [objects, comments] = await Promise.all([
+  // A precedence is reviewed with what it compared (the members as recorded) and what it chose.
+  type Member = { version_id: string; applicable: boolean; piece_kind: string };
+  const membersOf = (d: { members: unknown }) => (d.members ?? []) as Member[];
+  const memberVersions = must(precedences).flatMap((d) => membersOf(d).map((m) => m.version_id));
+  const [objects, comments, compared] = await Promise.all([
     db.from("rule_check").select("id, object_label").in("id", checkIds),
     db.from("comment").select("id, original_text").in("id", commentIds),
+    db
+      .from("requirement_version")
+      .select("id, fragment_id, text, passage, comparator, threshold, unit")
+      .in("id", memberVersions),
   ]);
   const byId = <T extends { id: string | null }>(list: T[]) =>
     new Map(list.map((x) => [x.id as string, x]));
@@ -200,7 +236,55 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     comparisons.filter((c) => isFireSafety(fireSafety, c.document_id)).map((c) => c.id),
   );
   const object = byId(must(objects));
+  const comparedVersion = byId(must(compared));
+  const precedence = new Map(
+    must(precedences).map((d) => [
+      d.id,
+      {
+        subject: d.precedence_group?.subject ?? null,
+        reason: d.reason_code,
+        members: membersOf(d).map((m) => {
+          const v = comparedVersion.get(m.version_id);
+          return {
+            applies: m.version_id === d.applies_version_id,
+            applicable: m.applicable,
+            pieceKind: m.piece_kind,
+            // Null when the reviewer does not read that requirement (RLS): the row is still listed.
+            text: v?.text ?? null,
+            passage: v?.passage ?? null,
+            fragmentId: v?.fragment_id ?? null,
+            value: v?.comparator && v.threshold ? `${v.threshold} ${v.unit ?? ""}`.trim() : null,
+            comparator: v?.comparator ?? null,
+          };
+        }),
+      },
+    ]),
+  );
+  // R19: the item as the model proposed it, its passage opened in the note.
+  const noteItem = new Map(
+    must(noteItems).map((n) => [
+      n.id,
+      {
+        summary: `${n.quantity}: ${n.value} ${n.unit ?? ""}`.trim(),
+        passage: n.passage,
+        fragmentId: n.fragment_id,
+      },
+    ]),
+  );
   const comment = byId(must(comments));
+  const tagReading = new Map(
+    must(tagReadings).map((r) => [
+      r.id,
+      {
+        documentId: r.document_id,
+        fileName: r.document?.file_name ?? null,
+        pages: r.page_count,
+        occurrences: occurrences
+          .filter((o) => o.reading_id === r.id)
+          .map((o) => ({ tag: o.tag, page: o.page, rect: o.rect })),
+      },
+    ]),
+  );
 
   return {
     allowed: true as const,
@@ -269,6 +353,9 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
               }
             : null,
           interface: n ?? null,
+          noteItem: noteItem.get(i.result_id) ?? null,
+          precedence: precedence.get(i.result_id) ?? null,
+          tagReading: tagReading.get(i.result_id) ?? null,
         };
       }),
     },

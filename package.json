@@ -1,6 +1,6 @@
 {
   "name": "axiomrivet",
-  "version": "0.5.0-dev",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.0",

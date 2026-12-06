@@ -5,6 +5,7 @@ import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import type { newUser } from "../db/helpers";
 import { INTERFACE_TEXT, interfaceProject } from "../db/interfaces-setup";
+import { importReturn } from "../db/register-setup";
 import { passSecondFactor } from "./second-factor";
 
 // R38: interfaces proposed from two fabricated CCTPs, merged and validated by a person, flagged as
@@ -93,5 +94,78 @@ for (const [locale, c] of [
     let text = (await main.textContent()) ?? "";
     for (const quoted of Object.values(INTERFACE_TEXT)) text = text.split(quoted).join(" ");
     expect(findBannedWords(text)).toEqual([]);
+  });
+
+  test(`interfaces: record one by hand from a passage, link a remark (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const p = await interfaceProject();
+    const remark =
+      "Preciser qui alimente les ventilateurs de desenfumage, en coordination avec le lot 12.";
+    await importReturn(p.owner.db, p.projectId, "07-NDC-001", "A", "VAO", [remark]);
+    await signIn(page, locale, c, p.owner);
+
+    // From the search: a passage of the CCTP of package 12, no model involved.
+    await page.goto(`/projects/${p.projectId}/search?q=raccordement`);
+    await expect(page.getByLabel(c.language.label)).toBeEnabled();
+    const hit = page.getByRole("listitem").filter({ hasText: "du lot 07 est a la charge" });
+    await hit.getByRole("link", { name: c.interfaces.fromSearch }).click();
+    const form = page.getByTestId("interfaces-new-item");
+    await expect(form).toBeVisible();
+    await expect(page.getByLabel(c.language.label)).toBeEnabled();
+    await form
+      .getByLabel(c.interfaces.create.sideA)
+      .selectOption({ label: "07 Ventilation desenfumage" });
+    await form
+      .getByLabel(c.interfaces.create.sideB)
+      .selectOption({ label: "12 Electricite courants forts" });
+    await form
+      .getByLabel(c.interfaces.subject, { exact: true })
+      .fill("Alimentation des ventilateurs");
+    // A passage that is not an exact quotation is refused by the database.
+    const passage = form.locator("#new-item-passage");
+    await expect(
+      form.getByText(c.interfaces.create.passage.split("{file}")[0] as string),
+    ).toBeVisible();
+    await passage.fill("Le raccordement est a la charge du lot 07.");
+    await form.getByRole("button", { name: c.interfaces.create.record }).click();
+    await expect(form.getByRole("alert")).toBeVisible();
+    await passage.fill("Le raccordement electrique des ventilateurs de desenfumage du lot 07");
+    await form
+      .getByLabel(c.interfaces.decide.assigns)
+      .selectOption({ label: translate(locale, "interfaces.item.assigns", { code: "12" }) });
+    await form.getByRole("button", { name: c.interfaces.create.record }).click();
+    await expect(form).toHaveCount(0);
+
+    const cell = page.getByTestId("interfaces-cell-07-12");
+    await expect(cell).toHaveText("1");
+    await cell.click();
+    const item = page.getByTestId("interface-item");
+    await expect(item).toHaveCount(1);
+    await expect(item.getByTestId("interface-subject")).toHaveText("Alimentation des ventilateurs");
+    await expect(item.getByTestId("interface-status")).toHaveText(c.interfaces.states.to_agree);
+    const versions = await p.owner.db
+      .from("interface_item_version")
+      .select("review, origin, decided_by");
+    expect(versions.data).toEqual([
+      { review: "validated", origin: "human", decided_by: p.owner.userId },
+    ]);
+
+    // A remark of the project, found by words of its text, linked then unlinked.
+    await item.getByLabel(c.interfaces.remarks.label).fill("alimente les ventilateurs");
+    await item.getByRole("button", { name: c.interfaces.remarks.find }).click();
+    const results = item.getByTestId("interface-remark-results");
+    await expect(results).toContainText(remark);
+    await results.getByRole("button", { name: c.interfaces.links.add }).click();
+    const links = item.getByTestId("interface-links");
+    await expect(links).toContainText(`${c.interfaces.links.kinds.comment}: ${remark}`);
+    await links.getByRole("button", { name: c.interfaces.links.removeShort }).click();
+    await expect(item.getByTestId("interface-links")).toHaveCount(0);
+    const rows = await p.owner.db.from("interface_link").select("linked, decided_by").order("seq");
+    expect(rows.data).toEqual([
+      { linked: true, decided_by: p.owner.userId },
+      { linked: false, decided_by: p.owner.userId },
+    ]);
   });
 }

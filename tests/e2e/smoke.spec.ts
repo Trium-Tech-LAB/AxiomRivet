@@ -92,6 +92,29 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByTestId("smoke-not-sought").getByTestId("item-DAS-7")).toBeVisible();
     await expect(page.getByTestId("smoke-drawings-missing")).toHaveCount(0);
 
+    // A possible gap is reported where it is listed; the database keeps what was named.
+    const gap = page.getByTestId("smoke-schedules-missing").getByTestId("item-VDF-12");
+    await gap.getByRole("button", { name: t("feedback.button") }).click();
+    await gap.getByLabel(t("feedback.categories.wrong")).check();
+    await gap.getByRole("button", { name: t("feedback.send") }).click();
+    await expect(gap.getByText(t("feedback.sent"))).toBeVisible();
+    const reports = await project.owner.db
+      .from("feedback")
+      .select("subject_kind, subject_key, category, detail")
+      .eq("project_id", project.projectId);
+    expect(reports.data).toEqual([
+      {
+        subject_kind: "smoke_reconciliation_item",
+        subject_key: "smoke_reconciliation",
+        category: "wrong",
+        detail: expect.objectContaining({ list: "schedules_missing", tag: "VDF-12" }),
+      },
+    ]);
+    // Each list of possible gaps takes a report on what it missed; an item found is never listed.
+    await expect(
+      page.getByTestId("smoke-schedules-missing-feedback").getByRole("button"),
+    ).toHaveText(t("feedback.button"));
+
     // Tags read on the drawings: the source stays off until a person switches it on for the view.
     await readZoneDrawing(project.owner.db, project, SMOKE_NOTE.drawingTags);
     await page.reload();

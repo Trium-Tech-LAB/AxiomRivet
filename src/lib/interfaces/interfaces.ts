@@ -24,22 +24,83 @@ const outcome = (error: { code?: string; message?: string } | null) =>
                 : "invalid") as InterfaceError,
       };
 
+export const interfacesSearch = z.object({
+  // A passage chosen on the search screen, to start an item by hand from it.
+  fragment: z.uuid().optional(),
+});
+
 /** R38: the interface register of a project. An external account reads none of it. */
 export const getInterfaces = createServerFn({ method: "GET" })
-  .validator(z.object({ projectId: z.uuid() }))
+  .validator(z.object({ projectId: z.uuid(), fragment: z.uuid().optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const level = await supabase.rpc("access_level", { p_project_id: data.projectId });
     if (level.error) throw new Error(level.error.message);
     if (level.data !== "full" && level.data !== "limited") return { readable: false as const };
-    const roles = await supabase.rpc("my_roles", { p_project_id: data.projectId });
+    const [roles, fragment] = await Promise.all([
+      supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      data.fragment
+        ? supabase
+            .from("fragment")
+            .select("id, text, document(file_name)")
+            .eq("id", data.fragment)
+            .eq("project_id", data.projectId)
+            .maybeSingle()
+        : { data: null, error: null },
+    ]);
     if (roles.error) throw new Error(roles.error.message);
+    if (fragment.error) throw new Error(fragment.error.message);
     const canWrite = roles.data.some((r) => r === "change_manager" || r === "approver");
     return {
       readable: true as const,
       canWrite,
+      // Read under the caller's policies: a passage the caller does not read is not offered.
+      fragment: fragment.data
+        ? {
+            id: fragment.data.id,
+            text: fragment.data.text,
+            fileName: fragment.data.document?.file_name ?? "",
+          }
+        : null,
       ...(await readInterfaces(supabase, data.projectId)),
     };
+  });
+
+/** Escapes the wildcards of a LIKE pattern, so that the words typed are matched as written. */
+const likeEscaped = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * R38: remarks a person may link to an item, found by words of their text, among the remarks of
+ * the item's two work packages and those filed under no package. Read under the caller's
+ * policies; the database checks the scope again when the link is recorded.
+ */
+export const findInterfaceRemarks = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      sideA: z.uuid(),
+      sideB: z.uuid(),
+      words: z.string().trim().min(2).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { data: rows, error } = await supabase
+      .from("comment")
+      .select("id, original_text, reviewed_document, work_package_id")
+      .eq("project_id", data.projectId)
+      .or(`work_package_id.in.(${data.sideA},${data.sideB}),work_package_id.is.null`)
+      .ilike("original_text", `%${likeEscaped(data.words)}%`)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .limit(20);
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((r) => ({
+      id: r.id,
+      text: r.original_text.slice(0, 200),
+      document: r.reviewed_document,
+      workPackageId: r.work_package_id,
+    }));
   });
 
 export const runInterfaceProposal = createServerFn({ method: "POST" })

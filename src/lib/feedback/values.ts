@@ -8,6 +8,21 @@ export const RESULT_KINDS = [
   "datasheet_row",
   "interface_item_version",
   "assistant_exchange",
+  "note_item",
+  "precedence_decision",
+  "tag_reading",
+  "duration_value",
+  "smoke_reconciliation_item",
+] as const;
+/** Results computed when read, reported through send_item_feedback with what was displayed. */
+export const COMPUTED_KINDS = ["duration_value", "smoke_reconciliation_item"] as const;
+/** The lists of the smoke control reconciliation (R27) whose items may be reported. */
+export const SMOKE_LISTS = [
+  "not_sought",
+  "schedules_missing",
+  "schedules_extra",
+  "drawings_missing",
+  "drawings_extra",
 ] as const;
 export const FEEDBACK_CATEGORIES = ["wrong", "missed", "unclear"] as const;
 export const TRIAGE_DECISIONS = ["confirmed", "rejected", "duplicate"] as const;

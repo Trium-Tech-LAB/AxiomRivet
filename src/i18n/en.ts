@@ -589,7 +589,30 @@ export const en = {
       add: "Link",
       changeOrder: "Change order {number}",
       kinds: { comment: "Remark", register_entry: "Document", change_order: "Change order" },
+      remove: "Remove the link to {label}",
+      removeShort: "Remove",
     },
+    remarks: {
+      label: "Link a remark (words of its text)",
+      find: "Find",
+      none: "No remark of these two packages, or of no package, contains these words.",
+      linked: "Already linked",
+    },
+    create: {
+      heading: "Record an interface from this passage",
+      explain:
+        "For an interface the model did not propose. You record it as validated, with the passage below as its source; it then takes a status, a due date and links like any validated item.",
+      hint: "To record an interface the model did not propose, find a passage of a contract piece or change order in force on the search screen and choose “Record an interface from this passage” on it.",
+      openSearch: "Open the search",
+      sideA: "Your work package",
+      sideB: "Other work package",
+      passage: "Passage cited, as written in {file}",
+      passageHelp:
+        "Shorten it to the words that matter: it must stay an exact quotation of the piece, or the item is refused.",
+      record: "Record the interface",
+      cancel: "Cancel",
+    },
+    fromSearch: "Record an interface from this passage",
     errors: {
       forbidden:
         "Refused: you need a change manager or approver role and both packages in your scope.",
@@ -1354,11 +1377,18 @@ export const en = {
       datasheet_row: "Datasheet comparison",
       interface_item_version: "Interface proposal",
       assistant_exchange: "Assistant answer",
+      note_item: "Calculation-note item proposal",
+      precedence_decision: "Precedence decided by the rule",
+      tag_reading: "Tags read on a drawing",
+      duration_value: "Calibrated duration",
+      smoke_reconciliation_item: "Smoke control reconciliation item",
     },
     untriaged: "Not triaged",
     decision: "Triage",
     decisions: { confirmed: "Confirmed", rejected: "Rejected", duplicate: "Duplicate" },
     regressionTest: "Regression test",
+    subject: "Result reported",
+    detail: "What was displayed",
     regressionHint:
       "Path of the fabricated test the confirmed report became, such as tests/unit/x.test.ts",
     commentReviewed: "Comment reviewed: it may leave the deployment",
@@ -1393,6 +1423,9 @@ export const en = {
       "A random sample of the results of each enabled rule and feature over a period, results that found no gap included, so that a competent person can count what the tool missed. Only counts leave this deployment.",
     forbidden: "Only the project's administrators and regulatory officers run its audits.",
     draw: "Draw a sample",
+    tagsRead: "Tags read: {count}; pages: {pages}",
+    onPage: "p. {page}",
+    notApplicable: "Not applicable",
     from: "From",
     to: "To",
     fromHint:
@@ -2975,6 +3008,20 @@ export const en = {
     noInventory: "No inventory yet: the note does not leave internal checking until it has one.",
     propose: "Propose the inventory",
     proposing: "Proposing\u2026",
+    add: {
+      open: "Add a calculation the model missed",
+      heading: "A calculation the model missed",
+      explain:
+        "Copy the passage of the note that states it. The item is listed as proposed, by you, and is then validated, checked or reviewed like any other.",
+      quantity: "What the note computes",
+      value: "Value written in the note",
+      unit: "Unit",
+      passage: "Passage of the note",
+      passageHelp:
+        "An exact quotation of the note, as it reads in the source viewer; otherwise the item is refused.",
+      submit: "Add",
+      cancel: "Cancel",
+    },
     proposed:
       "{proposed} items proposed from {examined} fragments, {refused} refused, {remaining} fragments left.",
     more: "Continue",
@@ -3018,6 +3065,7 @@ export const en = {
     reasoned: "Reason: {reason}",
     checkLabel: "{rule} \u00b7 {object}",
     errors: {
+      passage: "Refused: the passage is not an exact quotation of this note.",
       pending: "Refused: the note still has pending items.",
       citation: "Refused: a value of a note's check is cited from that note.",
       state: "Refused: this item is not in a state that allows it.",
