@@ -37,7 +37,13 @@ function cli(args: string[]): Record<string, unknown> | null {
  */
 function statusServiceKey(): string {
   const stack = process.env.SUPABASE_STACK;
-  let status = cli(["status", "--env", ...(stack ? ["--stack", stack] : [])]);
+  let status = cli([
+    "status",
+    "--env",
+    "--output-format",
+    "json",
+    ...(stack ? ["--stack", stack] : []),
+  ]);
   if (!status?.SERVICE_ROLE_KEY) {
     const listed = cli(["stack", "list", "--output-format", "json"]) as {
       stacks?: { id: string; project_root: string; owner: string }[];
@@ -47,7 +53,8 @@ function statusServiceKey(): string {
     const running =
       reachable.find((s) => s.project_root === process.cwd()) ??
       (reachable.length === 1 ? reachable[0] : undefined);
-    if (running) status = cli(["status", "--env", "--stack", running.id]);
+    if (running)
+      status = cli(["status", "--env", "--output-format", "json", "--stack", running.id]);
   }
   const key = status?.SERVICE_ROLE_KEY;
   if (typeof key !== "string" || !key)
