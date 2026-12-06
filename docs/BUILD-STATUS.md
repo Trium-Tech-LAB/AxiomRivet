@@ -13,6 +13,11 @@ none of 0.7 to 1.2 has run there; no release was cut (`package.json` still said 
 tag, no notes in `docs/releases/`, no upgrade tried); no model-based feature from 0.8 on has run
 against a live model (scripted and simulated readers only); and no human gate of the table below
 has been passed. Every rule and model-based feature is `not_validated`.
+Since then (1.2 consolidation, 2026-12-06): the shared server was moved to the container layout of
+R33 at commit `061f6a5`, with a backup and the earlier copy kept; the gaps on screen found by the
+audit were filled (notes below, "Added during the 1.2 consolidation"); release 1.2.0 is cut on
+fabricated data, with its limits stated, in [releases/1.2.0.md](releases/1.2.0.md) (the tag is the
+maintainer's). The live model and the human gates are unchanged.
 
 | R | Step | State | Notes |
 |---|---|---|---|
