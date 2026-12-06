@@ -45,8 +45,15 @@ runs:
         version: 3.5.0
     - name: Local Supabase (all migrations)
       shell: bash
-      # The server and the tests read the service role key from `supabase status` themselves.
       run: supabase start --runtime native
+    - name: Service role key for the server and the tests
+      shell: bash
+      # Read once here: many test workers calling `supabase status` at once did not all get it.
+      run: |
+        key=$(supabase status --env | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s.slice(s.indexOf("{"))).SERVICE_ROLE_KEY??""))')
+        test -n "$key"
+        echo "::add-mask::$key"
+        echo "SUPABASE_SERVICE_ROLE_KEY=$key" >> "$GITHUB_ENV"
     - name: Browser
       shell: bash
       run: pnpm exec playwright install --with-deps chromium
