@@ -107,7 +107,7 @@ for (const [locale, c] of [
       ["DES", "Smoke", "smoke_control"],
     ] as const) {
       await page.getByLabel(c.contract.code).fill(code);
-      await page.getByLabel(c.contract.name).fill(name);
+      await page.getByLabel(c.contract.name, { exact: true }).fill(name);
       await page.getByLabel(c.contract.trade).selectOption(trade);
       await page.getByRole("button", { name: c.contract.add }).click();
       await expect(
