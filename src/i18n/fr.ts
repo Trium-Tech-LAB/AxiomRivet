@@ -3136,6 +3136,7 @@ export const fr: Messages = {
     },
   },
   equipment: {
+    values: { title: "Valeurs lues sur la fiche technique, surlignées sur sa page" },
     open: "Liste des équipements",
     title: "Liste des équipements",
     intro:

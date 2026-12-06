@@ -3093,6 +3093,7 @@ export const en = {
     },
   },
   equipment: {
+    values: { title: "Values read on the datasheet, highlighted on its page" },
     open: "Equipment list",
     title: "Equipment list",
     intro:
