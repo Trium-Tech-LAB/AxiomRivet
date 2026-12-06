@@ -39,6 +39,9 @@ async function signIn(page: Page, email: string, password: string) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
 }
 
+/** A click before hydration would be lost: the language select is enabled once hydrated. */
+const hydrated = (page: Page) => expect(page.getByLabel(c.language.label).first()).toBeEnabled();
+
 test.skip(process.env.E2E_BASE_URL !== undefined, "loads the demonstration project locally");
 
 test("the demonstration opens on today's work, and held-back actions say which role they need", async ({
@@ -72,6 +75,7 @@ test("the demonstration opens on today's work, and held-back actions say which r
   // Index A of the ventilation note waits for a check: this account is not a checker, and the
   // register says so instead of an empty action column.
   await page.goto(page.url().replace(/\?.*$/, ""));
+  await hydrated(page);
   const note = page.getByTestId("entry-NDC-CVC-001");
   await expect(note.getByTestId("awaited-role")).toContainText(c.workflow.roles.checker);
 
@@ -85,5 +89,5 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await form.getByLabel(c.requirements.manual.text).fill(statement);
   await form.getByRole("button", { name: c.requirements.manual.add }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByText(statement)).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(statement) })).toBeVisible();
 });

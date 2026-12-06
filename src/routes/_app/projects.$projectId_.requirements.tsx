@@ -697,13 +697,21 @@ function ManualRequirement({ fragmentId, text }: { fragmentId: string; text: str
   const t = useT();
   const router = useRouter();
   const add = useServerFn(addRequirement);
+  // A click before hydration would be lost.
+  const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!open)
     return (
       <div className="mt-2">
-        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setOpen(true)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2"
+          disabled={!hydrated}
+          onClick={() => setOpen(true)}
+        >
           {t("requirements.manual.open")}
         </Button>
       </div>
