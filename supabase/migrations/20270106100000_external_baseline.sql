@@ -5,10 +5,10 @@
 --
 -- D5 stays as decided: the baseline rows and the change-order statuses stay unreadable to an
 -- external account. What it now learns, through one definer function, is which of the pieces it
--- already reads (readable_documents) are in force today, as recorded now: the piece and its kind,
--- never a date, a reason, an author or a past state. Like the assistant (R43 review, S3), an
--- external account reads the baseline as it stands: the dates asked of baseline_in_force are
--- ignored for it, so that no date can be probed.
+-- already reads (readable_documents) are in the baseline as recorded now, whatever their
+-- effective date: the piece and its kind, never a date, a reason, an author or a past state.
+-- Like the assistant (R43 review, S3), an external account reads the baseline as it stands: the
+-- dates asked of baseline_in_force are ignored for it, so that no date can be probed.
 
 -- The baseline in force as R6 and R35 define it, read with the caller's rights (unchanged body
 -- of baseline_in_force, now shared with the function below).
@@ -42,8 +42,10 @@ language sql stable security invoker set search_path = '' as $$
     and s.effective_on <= p_effective_on;
 $$;
 
--- For an external account only: the pieces it reads that are in force today, as recorded now.
--- Nothing for any other account (its own rights already read the rows).
+-- For an external account only: the pieces it reads that are in the baseline as recorded now,
+-- whatever their effective date (a date-blind reading: a piece effective later is listed now, so
+-- that no date can be learnt from the day it would appear). Nothing for any other account (its
+-- own rights already read the rows).
 create function public.external_pieces_in_force(p_project_id uuid)
 returns table (document_id uuid, piece_kind public.piece_kind, imported_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
@@ -53,7 +55,7 @@ begin
   end if;
   return query
     select r.document_id, r.piece_kind, r.imported_at
-    from public.baseline_rows(p_project_id, (now() at time zone 'utc')::date, now()) r
+    from public.baseline_rows(p_project_id, '9999-12-31', now()) r
     where r.document_id in (select public.readable_documents());
 end;
 $$;

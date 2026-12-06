@@ -50,7 +50,8 @@ export const pieceSchema = z
 export type PieceOptions = z.input<typeof pieceSchema>;
 
 /** A work package the piece was not linked to: an external party holding it would read it. */
-export type PendingLink = { workPackageId: string; readers: string[] };
+/** A package left unlinked, with the external parties that would read the piece once linked. */
+export type PendingLink = { workPackageId: string; readers: { id: string; name: string }[] };
 
 export type SpecificationImportResult =
   | {
@@ -118,16 +119,6 @@ export async function importSpecificationFile(
     .eq("sha256", digest)
     .maybeSingle();
   if (existing.error) throw new Error(existing.error.message);
-  if (existing.data) {
-    const fragmentCount = existing.data.fragment[0]?.count ?? 0;
-    return {
-      ok: true,
-      documentId: existing.data.id,
-      duplicate: true,
-      fragmentCount,
-      pendingLinks: [],
-    };
-  }
   // Linking a work package needs the administrator or change manager role: refused before
   // anything is stored, as when the import linked them itself.
   if (piece.workPackageIds.length > 0) {
@@ -137,6 +128,16 @@ export async function importSpecificationFile(
     });
     if (allowed.error) throw new Error(allowed.error.message);
     if (!allowed.data) return { ok: false, error: "forbidden" };
+  }
+  if (existing.data) {
+    const fragmentCount = existing.data.fragment[0]?.count ?? 0;
+    return {
+      ok: true,
+      documentId: existing.data.id,
+      duplicate: true,
+      fragmentCount,
+      pendingLinks: await linkMissing(supabase, existing.data.id, piece.workPackageIds),
+    };
   }
 
   let read: Awaited<ReturnType<typeof readPiece>>;
@@ -208,6 +209,25 @@ export async function importSpecificationFile(
 }
 
 /**
+ * The same bytes imported again: the packages asked and not linked yet are linked, or asked
+ * again, so that an import interrupted before its links is completed by importing it again.
+ */
+export async function linkMissing(supabase: Client, documentId: string, workPackageIds: string[]) {
+  if (workPackageIds.length === 0) return [];
+  const linked = await supabase
+    .from("document_work_package")
+    .select("work_package_id")
+    .eq("document_id", documentId);
+  if (linked.error) throw new Error(linked.error.message);
+  const done = new Set(linked.data.map((l) => l.work_package_id));
+  return linkWorkPackages(
+    supabase,
+    documentId,
+    workPackageIds.filter((id) => !done.has(id)),
+  );
+}
+
+/**
  * Links a new piece to its work packages. A package an external party holds is not linked: it is
  * returned with the parties that would read the piece, for the person to confirm on screen
  * (`linkWorkPackageFn` with `confirmExternal`), as the contract screen does.
@@ -223,18 +243,25 @@ export async function linkWorkPackages(
       p_document_id: documentId,
       p_work_package_id: workPackageId,
     });
-    if (exposure.error) throw new Error(exposure.error.message);
+    if (exposure.error) {
+      // The piece is stored: a package not linked is shown, never dropped nor thrown away.
+      pending.push({ workPackageId, readers: [] });
+      continue;
+    }
     if (exposure.data.length > 0) {
-      pending.push({ workPackageId, readers: exposure.data.map((p) => p.name) });
+      pending.push({
+        workPackageId,
+        readers: exposure.data.map((p) => ({ id: p.party_id, name: p.name })),
+      });
       continue;
     }
     const linked = await supabase.rpc("link_document_work_package", {
       p_document_id: documentId,
       p_work_package_id: workPackageId,
     });
-    // A party granted the package meanwhile: asked like the others.
-    if (linked.error?.code === "AR032") pending.push({ workPackageId, readers: [] });
-    else if (linked.error) throw new Error(linked.error.message);
+    // A party granted the package meanwhile, or any other refusal: asked on screen, where the
+    // confirmation reads again who would read the piece.
+    if (linked.error) pending.push({ workPackageId, readers: [] });
   }
   return pending;
 }

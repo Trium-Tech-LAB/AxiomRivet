@@ -248,6 +248,10 @@ export async function readDepositFile(
     .maybeSingle();
   if (row.error) throw new Error(row.error.message);
   if (!row.data) return { ok: false, error: "forbidden" };
+  // Imports are the project owner's (document_insert): refused before anything is read.
+  const owner = await supabase.rpc("owns_project", { p_project_id: row.data.project_id });
+  if (owner.error) throw new Error(owner.error.message);
+  if (owner.data !== true) return { ok: false, error: "forbidden" };
   const stored = await supabase.storage.from("documents").download(row.data.storage_path);
   if (stored.error) return { ok: false, error: "forbidden" };
   const bytes = new Uint8Array(await stored.data.arrayBuffer());

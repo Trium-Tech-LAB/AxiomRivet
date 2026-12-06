@@ -5591,7 +5591,7 @@ isOneToOne: false
 { Args: { "p_comment_id": string,"p_document_id": string,"p_linked"?: boolean }; Returns: string
                            },
 "link_document_work_package":
-{ Args: { "p_confirm_external"?: boolean,"p_document_id": string,"p_work_package_id": string }; Returns: undefined
+{ Args: { "p_confirm_external"?: boolean,"p_confirmed_parties"?: (string)[],"p_document_id": string,"p_work_package_id": string }; Returns: undefined
                            },
 "link_exposure":
 { Args: { "p_document_id": string,"p_work_package_id": string }; Returns: {

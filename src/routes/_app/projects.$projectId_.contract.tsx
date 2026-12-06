@@ -334,11 +334,18 @@ function PieceRow({
   // A link is never removed (R11 scope), so choosing a package asks for a second click.
   const [chosen, setChosen] = useState("");
   // The external parties that would read the piece once linked, waiting for a confirmation.
-  const [readers, setReaders] = useState<{ workPackageId: string; names: string[] } | null>(null);
+  const [readers, setReaders] = useState<{
+    workPackageId: string;
+    parties: { id: string; name: string }[];
+  } | null>(null);
   const linkTo = async (workPackageId: string, confirmExternal: boolean) => {
+    const confirmedParties = confirmExternal ? (readers?.parties.map((p) => p.id) ?? []) : [];
     setReaders(null);
-    const done = await link({ data: { documentId: piece.id, workPackageId, confirmExternal } });
-    if ("readers" in done) setReaders({ workPackageId, names: done.readers });
+    const done = await link({
+      data: { documentId: piece.id, workPackageId, confirmExternal, confirmedParties },
+    });
+    // Shown, or shown again when the parties changed since: confirmed by a second click.
+    if (done.ok && "readers" in done) setReaders({ workPackageId, parties: done.readers });
     else await run(Promise.resolve(done));
   };
   const run = async (result: Promise<Outcome>) => {
@@ -465,7 +472,7 @@ function PieceRow({
         {readers && (
           <div role="status" className="mt-2 flex flex-col gap-2 rounded-lg bg-muted p-2 text-sm">
             <span>
-              {t("contract.exposure", { parties: readers.names.join(", ") })}{" "}
+              {t("contract.exposure", { parties: readers.parties.map((p) => p.name).join(", ") })}{" "}
               <span className="font-medium">
                 <PieceKindLabel kind={piece.kind} label={piece.kindLabel} /> {piece.fileName}
               </span>

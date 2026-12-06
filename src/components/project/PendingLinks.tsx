@@ -9,7 +9,7 @@ import { linkWorkPackageFn } from "@/lib/contract/contract";
 export type PendingPiece = {
   documentId: string;
   fileName: string;
-  pendingLinks: { workPackageId: string; readers: string[] }[];
+  pendingLinks: { workPackageId: string; readers: { id: string; name: string }[] }[];
 };
 
 /**
@@ -29,8 +29,15 @@ export function PendingLinks({
   const link = useServerFn(linkWorkPackageFn);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState(false);
+  // The parties read again at a confirmation, when they changed since the import showed them.
+  const [shown, setShown] = useState<Map<string, { id: string; name: string }[]>>(new Map());
   const rows = pieces.flatMap((p) =>
-    p.pendingLinks.map((l) => ({ ...l, documentId: p.documentId, fileName: p.fileName })),
+    p.pendingLinks.map((l) => ({
+      ...l,
+      readers: shown.get(`${p.documentId}/${l.workPackageId}`) ?? l.readers,
+      documentId: p.documentId,
+      fileName: p.fileName,
+    })),
   );
   const open = rows.filter((r) => !done.has(`${r.documentId}/${r.workPackageId}`));
   if (open.length === 0) return null;
@@ -51,7 +58,7 @@ export function PendingLinks({
                 code: workPackages.find((w) => w.id === r.workPackageId)?.code ?? "",
                 parties:
                   r.readers.length > 0
-                    ? r.readers.join(", ")
+                    ? r.readers.map((p) => p.name).join(", ")
                     : t("specification.pendingLinks.someone"),
               })}
             </span>
@@ -64,9 +71,14 @@ export function PendingLinks({
                     documentId: r.documentId,
                     workPackageId: r.workPackageId,
                     confirmExternal: true,
+                    confirmedParties: r.readers.map((p) => p.id),
                   },
                 });
-                if (outcome.ok) {
+                if (outcome.ok && "readers" in outcome)
+                  setShown((m) =>
+                    new Map(m).set(`${r.documentId}/${r.workPackageId}`, outcome.readers),
+                  );
+                else if (outcome.ok) {
                   close(r);
                   await router.invalidate();
                 } else setFailed(true);
@@ -79,6 +91,7 @@ export function PendingLinks({
             </Button>
           </div>
         ))}
+        <span className="text-muted-foreground">{t("specification.pendingLinks.unlinked")}</span>
         {failed && <span role="alert">{t("specification.pendingLinks.failed")}</span>}
       </AlertDescription>
     </Alert>

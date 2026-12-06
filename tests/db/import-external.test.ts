@@ -48,7 +48,7 @@ async function projectWithOffice() {
       p_role: "producer",
     }),
   );
-  return { owner, office, producer, projectId, A, B };
+  return { owner, office, producer, projectId, A, B, party };
 }
 
 const linked = async (db: Db, documentId: string) =>
@@ -71,19 +71,41 @@ describe("importing a contract piece into a package a design office holds", () =
       },
     );
     if (!result.ok) throw new Error(result.error);
-    expect(result.pendingLinks).toEqual([{ workPackageId: t.A, readers: ["BE Exemple"] }]);
+    expect(result.pendingLinks).toEqual([
+      { workPackageId: t.A, readers: [{ id: t.party, name: "BE Exemple" }] },
+    ]);
     expect(await linked(t.owner.db, result.documentId)).toEqual([t.B]);
     // Not read by the office until a person confirms.
     const seen = await t.office.db.from("document").select("id").eq("id", result.documentId);
     expect(seen.data).toEqual([]);
-    await ok(
+    // A confirmation holds only for the parties shown: none shown is not this office.
+    const confirm = (parties: string[]) =>
       t.owner.db.rpc("link_document_work_package", {
         p_document_id: result.documentId,
         p_work_package_id: t.A,
         p_confirm_external: true,
-      }),
-    );
+        p_confirmed_parties: parties,
+      });
+    expect((await confirm([])).error?.code).toBe("AR032");
+    expect(await linked(t.owner.db, result.documentId)).toEqual([t.B]);
+    await ok(confirm([t.party]));
     expect((await linked(t.owner.db, result.documentId)).sort()).toEqual([t.A, t.B].sort());
+  });
+
+  it("links on a second import of the same bytes what the first left unlinked", async () => {
+    const t = await projectWithOffice();
+    const first = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+    });
+    if (!first.ok) throw new Error(first.error);
+    const again = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+      workPackageIds: [t.A, t.B],
+    });
+    if (!again.ok) throw new Error(again.error);
+    expect(again).toMatchObject({ duplicate: true, documentId: first.documentId });
+    expect(again.pendingLinks.map((l) => l.workPackageId)).toEqual([t.A]);
+    expect(await linked(t.owner.db, first.documentId)).toEqual([t.B]);
   });
 
   it("links a piece the office would not read without asking (a CCAP)", async () => {
@@ -174,9 +196,29 @@ describe("the contract baseline as a design office reads it", () => {
     expect(rows).toEqual([
       { document_id: cctp.documentId, piece_kind: "cctp", effective_on: null, entry_id: null },
     ]);
+    // Date-blind: a piece effective later stays listed, so that no date shows the day it flips.
+    await ok(
+      t.owner.db.rpc("record_baseline_entry", {
+        p_document_id: cctp.documentId,
+        p_in_baseline: true,
+        p_effective_on: "2099-01-01",
+      }),
+    );
+    expect(await inForce()).toEqual([cctp.documentId]);
+    // Withdrawn from the baseline, it is no longer listed.
+    await ok(
+      t.owner.db.rpc("record_baseline_entry", {
+        p_document_id: cctp.documentId,
+        p_in_baseline: false,
+        p_effective_on: "2099-01-01",
+        p_reason: "Remplacé",
+      }),
+    );
+    expect(await inForce()).toEqual([]);
     const ours = (await must(t.owner.db.rpc("baseline_in_force", { p_project_id: t.projectId })))
       .map((r) => r.document_id)
       .sort();
-    expect(ours).toEqual([cctp.documentId, ccap.documentId].sort());
+    // Ours, at today: the CCTP now withdrawn, the CCAP in force.
+    expect(ours).toEqual([ccap.documentId]);
   });
 });

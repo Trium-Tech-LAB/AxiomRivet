@@ -172,7 +172,7 @@ export const fr: Messages = {
     article: "art. {article}",
     from: "depuis le {date}",
     datesWithheld:
-      "Pièces en vigueur aujourd'hui ; leurs dates d'effet ne sont pas communiquées à un bureau d'études.",
+      "Pièces de la base contractuelle telle qu'enregistrée aujourd'hui ; leurs dates d'effet ne sont pas communiquées à un bureau d'études.",
     notInForce: "Hors base contractuelle",
     results: { one: "{count} résultat", other: "{count} résultats" },
     none: "Aucun résultat.",
@@ -282,6 +282,8 @@ export const fr: Messages = {
       title: "En attente de votre confirmation",
       item: "{file} n'est pas encore rattaché au lot {code} : {parties} le lira dès qu'il le sera.",
       someone: "un intervenant externe",
+      unlinked:
+        "Une pièce laissée non rattachée est commune à tous les comptes internes du projet ; aucun bureau d'études ne la lit.",
       leave: "Laisser non rattaché",
       failed: "Le rattachement a été refusé. Rattachez la pièce depuis l'écran Contrat.",
     },
@@ -1536,7 +1538,7 @@ export const fr: Messages = {
     kind: "Type",
     effectiveOn: "En vigueur depuis",
     datesWithheld:
-      "Pièces en vigueur aujourd'hui ; leurs dates d'effet ne sont pas communiquées à un bureau d'études.",
+      "Pièces de la base contractuelle telle qu'enregistrée aujourd'hui ; leurs dates d'effet ne sont pas communiquées à un bureau d'études.",
     inForceOn: "En vigueur le",
     asRecordedAt: "Tel qu'enregistré le (UTC)",
     readingAt: "Lu tel qu'enregistré le {at} UTC : ce qui a été saisi ensuite n'est pas compté.",
@@ -3109,7 +3111,8 @@ export const fr: Messages = {
       not_checked: "Non vérifié par le moteur : revue requise",
       awaiting_run: "Vérification à lancer",
       to_revalidate: "À revalider",
-      not_computed: "La vérification n'a rien calculé : relancer, ou revoir",
+      not_computed:
+        "Aucun résultat retenu : le moteur n'a pas pu calculer, ou la preuve formelle ne l'a pas confirmé (motif sur l'écran Vérifications). Relancer, ou revoir",
       checked: "Vérifié par le moteur",
       reviewed: "Revu par une personne",
       not_applicable: "Sans objet",

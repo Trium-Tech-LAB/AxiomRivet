@@ -153,24 +153,38 @@ export const linkWorkPackageFn = createServerFn({ method: "POST" })
       documentId: z.uuid(),
       workPackageId: z.uuid(),
       confirmExternal: z.boolean().default(false),
+      /** The parties the person was shown and confirmed: the link holds only for exactly them. */
+      confirmedParties: z.array(z.uuid()).max(100).default([]),
     }),
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    if (!data.confirmExternal) {
+    const exposed = async () => {
       const exposure = await supabase.rpc("link_exposure", {
         p_document_id: data.documentId,
         p_work_package_id: data.workPackageId,
       });
       if (exposure.error) return outcome(exposure.error);
-      if (exposure.data.length > 0)
-        return { ok: true as const, readers: exposure.data.map((p) => p.name) };
+      return {
+        ok: true as const,
+        readers: exposure.data.map((p) => ({ id: p.party_id, name: p.name })),
+      };
+    };
+    if (!data.confirmExternal) {
+      const shown = await exposed();
+      if (!shown.ok || ("readers" in shown && shown.readers.length > 0)) return shown;
     }
     const { error } = await supabase.rpc("link_document_work_package", {
       p_document_id: data.documentId,
       p_work_package_id: data.workPackageId,
       p_confirm_external: data.confirmExternal,
+      p_confirmed_parties: data.confirmExternal ? data.confirmedParties : undefined,
     });
+    // The parties changed since they were shown: shown again, to confirm again.
+    if (error?.code === "AR032" && data.confirmExternal) {
+      const shown = await exposed();
+      if (shown.ok && "readers" in shown && shown.readers.length > 0) return shown;
+    }
     return outcome(error);
   });
 
