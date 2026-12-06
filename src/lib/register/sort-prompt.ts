@@ -6,8 +6,8 @@ export const SORT_PROMPT_VERSION = "sort-1";
 export const SORT_TEXT_CHARS = 1500;
 
 const SYSTEM = `You sort the remarks a project manager returned on one document of a French construction
-work package (HVAC, smoke control), produced by a design office. For each remark, by its index in
-the list, return one action:
+work package (HVAC, smoke control), produced by a design office. You get one JSON object; for each
+entry of "remarks", by its index, return one action:
 - rework: the remark asks for the document itself to change (a value, a drawing, a calculation, a
   missing element to add, a correction);
 - reply_only: the remark asks a question, notes something or asks for information, and an answer
@@ -23,8 +23,11 @@ export function buildSortPrompt(
 ): Prompt {
   return {
     system: SYSTEM,
-    user: `${JSON.stringify({ document_code: document.code, document_title: document.title })}\n<remarks>\n${remarks
-      .map((r) => `<remark index="${r.index}">\n${r.text.slice(0, SORT_TEXT_CHARS)}\n</remark>`)
-      .join("\n")}\n</remarks>`,
+    // One JSON value: a remark cannot close its own entry and open another (expert review).
+    user: JSON.stringify({
+      document_code: document.code,
+      document_title: document.title,
+      remarks: remarks.map((r) => ({ index: r.index, text: r.text.slice(0, SORT_TEXT_CHARS) })),
+    }),
   };
 }

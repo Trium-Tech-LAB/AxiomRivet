@@ -228,6 +228,13 @@ export async function readRegister(
   });
 }
 
+/** Whether the caller reads our sort of remarks: a full or limited account, never an external. */
+async function sortReader(supabase: Client, projectId: string) {
+  const level = await supabase.rpc("access_level", { p_project_id: projectId });
+  if (level.error) throw new Error(level.error.message);
+  return level.data === "full" || level.data === "limited";
+}
+
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
 export async function readEntry(
   supabase: Client,
@@ -329,16 +336,18 @@ export async function readEntry(
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
       // The model's latest proposal, reported on through its own row (not validated until a
       // person's review validates its prompt version).
-      proposal: sortOf.get(r.id)?.proposal_id
-        ? {
-            id: sortOf.get(r.id)?.proposal_id as string,
-            indicative: featureIndicative(
-              validated,
-              "remark_sort",
-              sortOf.get(r.id)?.proposal_prompt_version ?? null,
-            ),
-          }
-        : null,
+      // A legacy model row without a prompt version cannot be reported on: not shown as one.
+      proposal:
+        sortOf.get(r.id)?.proposal_id && sortOf.get(r.id)?.proposal_prompt_version
+          ? {
+              id: sortOf.get(r.id)?.proposal_id as string,
+              indicative: featureIndicative(
+                validated,
+                "remark_sort",
+                sortOf.get(r.id)?.proposal_prompt_version ?? null,
+              ),
+            }
+          : null,
       notAccepted: refusedOf.get(r.id) ?? null,
       // Only a remark that can travel to the design office (send_rework_package's filter) has
       // possible impacts through this entry's links.
@@ -355,7 +364,11 @@ export async function readEntry(
             })),
     })),
     /** Remarks of this return the model is still sorting, in this server process. */
-    sortPending: documentId ? pendingSorts(documentId) : 0,
+    // Our sort is ours: an external party is never told that a model is sorting the return.
+    sortPending:
+      documentId && (await sortReader(supabase, state.data.project_id))
+        ? pendingSorts(documentId)
+        : 0,
   };
 }
 

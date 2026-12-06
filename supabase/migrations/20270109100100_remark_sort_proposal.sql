@@ -76,7 +76,8 @@ begin
       || E'      select s.project_id, \'remark_sort\', public.prompt_number(s.prompt_version)\n'
       || E'      into v_project, v_key, v_version\n'
       || E'      from public.remark_sort s\n'
-      || E'      where s.id = p_subject_id and s.origin = \'model\';\n'
+      || E'      where s.id = p_subject_id and s.origin = \'model\'\n'
+      || E'        and s.prompt_version is not null;\n'
       || v_else || '''result not found');
   end if;
 end;

@@ -38,16 +38,17 @@ async function remarksToSort(db: Client, projectId: string, documentId: string) 
     .order("ordinal")
     .limit(MAX_SORTED_REMARKS);
   if (comments.error) throw new Error(comments.error.message);
-  const ids = comments.data.map((c) => c.id);
-  if (ids.length === 0) return [];
+  if (comments.data.length === 0) return [];
+  // Read by document, not by a list of ids: a long return stays one short request.
   const sorts = await db
-    .from("remark_sort")
-    .select("comment_id, origin, prompt_version")
-    .in("comment_id", ids);
+    .from("remark_sort_state")
+    .select("comment_id, action, proposal_prompt_version")
+    .eq("project_id", projectId)
+    .eq("document_id", documentId);
   if (sorts.error) throw new Error(sorts.error.message);
   const done = new Set(
     sorts.data
-      .filter((s) => s.origin === "human" || s.prompt_version === SORT_PROMPT_VERSION)
+      .filter((s) => s.action !== "to_sort" || s.proposal_prompt_version === SORT_PROMPT_VERSION)
       .map((s) => s.comment_id),
   );
   return comments.data.filter((c) => !done.has(c.id) && c.original_text.trim());
