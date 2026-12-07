@@ -176,20 +176,111 @@ export async function importExecutionFile(
     projectId,
     file,
     () => readExecution(file.bytes, kind),
-    ({ fileName, digest, path, reading }) =>
-      supabase.rpc("import_execution_document", {
-        p_project_id: projectId,
-        p_file_name: fileName,
-        p_sha256: digest,
-        p_storage_path: path,
-        p_fragments: fragmentRows(reading.fragments),
-        p_entry_id: entryId,
-        p_index: index,
-        p_source_entry_count: reading.sourceEntries ?? undefined,
-        p_skipped_entries: reading.notRead as never,
-        p_language: detectLanguage(reading.fragments.map((f) => f.text)),
-      }),
+    insertExecution(supabase, projectId, entryId, index),
   );
+}
+
+const insertExecution =
+  (supabase: Client, projectId: string, entryId: string, index: string) =>
+  ({
+    fileName,
+    digest,
+    path,
+    reading,
+  }: {
+    fileName: string;
+    digest: string;
+    path: string;
+    reading: Reading;
+  }) =>
+    supabase.rpc("import_execution_document", {
+      p_project_id: projectId,
+      p_file_name: fileName,
+      p_sha256: digest,
+      p_storage_path: path,
+      p_fragments: fragmentRows(reading.fragments),
+      p_entry_id: entryId,
+      p_index: index,
+      p_source_entry_count: reading.sourceEntries ?? undefined,
+      p_skipped_entries: reading.notRead as never,
+      p_language: detectLanguage(reading.fragments.map((f) => f.text)),
+    });
+
+/** The same bytes already in the project: this index's own document, or another one. */
+async function sameIndexDocument(
+  supabase: Client,
+  documentId: string,
+  entryId: string,
+  index: string,
+) {
+  const earlier = await supabase
+    .from("document")
+    .select("register_entry_id, index_label, type")
+    .eq("id", documentId)
+    .single();
+  if (earlier.error) throw new Error(earlier.error.message);
+  return (
+    earlier.data.type === "execution_document" &&
+    earlier.data.register_entry_id === entryId &&
+    earlier.data.index_label === index
+  );
+}
+
+/**
+ * An in-house design office records its index with its file (R12, R15; maintainer 2026-12-06:
+ * internal or external, the same workflow). Everything that can refuse the file is checked
+ * before the index is recorded: the right to import, bytes identical to another document of the
+ * project, and the reading itself (a scan is refused). Only then is the index recorded and the
+ * file imported as its execution document, so a refused file never leaves a recorded index
+ * without it. What can still fail after the recording (storage) is reported; the index is then
+ * as if recorded without its file, which the Imports screen can still attach.
+ */
+export async function recordIndexWithFile(
+  supabase: Client,
+  projectId: string,
+  file: { name: string; type: string; bytes: Uint8Array },
+  options: z.input<typeof executionSchema>,
+  record: () => Promise<{ ok: true } | { ok: false; error: string }>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { entryId, index } = executionSchema.parse(options);
+  const entry = await supabase
+    .from("register_entry")
+    .select("kind")
+    .eq("id", entryId)
+    .eq("project_id", projectId)
+    .maybeSingle();
+  if (entry.error) throw new Error(entry.error.message);
+  if (!entry.data) return { ok: false, error: "forbidden" };
+  // Imports are the project owner's (document_insert): refused before anything is recorded.
+  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+  if (owner.error) throw new Error(owner.error.message);
+  if (owner.data !== true) return { ok: false, error: "forbidden" };
+  const existing = await supabase
+    .from("document")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("sha256", sha256(file.bytes))
+    .maybeSingle();
+  if (existing.error) throw new Error(existing.error.message);
+  if (existing.data && !(await sameIndexDocument(supabase, existing.data.id, entryId, index)))
+    return { ok: false, error: "depositSameAsEarlier" };
+  let reading: Reading;
+  try {
+    reading = await readExecution(file.bytes, entry.data.kind);
+  } catch (error) {
+    if (error instanceof ImportError) return { ok: false, error: error.code };
+    throw error;
+  }
+  const recorded = await record();
+  if (!recorded.ok) return recorded;
+  const imported = await importFile(
+    supabase,
+    projectId,
+    file,
+    async () => reading,
+    insertExecution(supabase, projectId, entryId, index),
+  );
+  return imported.ok ? { ok: true } : imported;
 }
 
 /** Site meeting minutes (PDF with native text or .docx), with the meeting a person confirmed. */
@@ -266,15 +357,11 @@ export async function readDepositFile(
   );
   if (!result.ok || !result.duplicate) return result;
   // The same bytes already in the project as another document: they are not this index's read.
-  const earlier = await supabase
-    .from("document")
-    .select("register_entry_id, index_label, type")
-    .eq("id", result.documentId)
-    .single();
-  if (earlier.error) throw new Error(earlier.error.message);
-  const same =
-    earlier.data.type === "execution_document" &&
-    earlier.data.register_entry_id === row.data.entry_id &&
-    earlier.data.index_label === row.data.index_label;
+  const same = await sameIndexDocument(
+    supabase,
+    result.documentId,
+    row.data.entry_id,
+    row.data.index_label,
+  );
   return same ? result : { ok: false, error: "depositSameAsEarlier" };
 }

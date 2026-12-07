@@ -16,7 +16,6 @@ import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
-import { importExecution } from "@/lib/execution/execution";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/office/office";
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
@@ -33,6 +32,7 @@ import {
   mapReviewCode,
   pinEntry,
   recordIndexEvent,
+  recordIndexWithFileFn,
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
@@ -562,7 +562,7 @@ export function RowAction({
 }) {
   const t = useT();
   const record = useServerFn(recordIndexEvent);
-  const importFile = useServerFn(importExecution);
+  const recordWithFile = useServerFn(recordIndexWithFileFn);
   const send = useServerFn(sendRework);
   const { run, error, pending } = useAction();
   // A click before hydration would submit the form natively and be lost.
@@ -575,16 +575,14 @@ export function RowAction({
   // An in-house design office records its index with its file, as an external one deposits it:
   // the file is imported as the execution document of that index, so a note is read (R19).
   const [indexFile, setIndexFile] = useState<File | null>(null);
+  // Checked and read before the index is recorded: a refused file leaves the index unrecorded.
   const draftWithFile = (file: File) =>
-    run(async () => {
-      const recorded = await record({ data: { entryId: row.entryId, kind: "drafted", index } });
-      if (!recorded.ok) return recorded;
+    run(() => {
       const form = new FormData();
       form.set("projectId", projectId);
       form.set("file", file);
       form.set("options", JSON.stringify({ entryId: row.entryId, index }));
-      const imported = await importFile({ data: form });
-      return imported.ok ? { ok: true as const } : { ok: false as const, error: imported.error };
+      return recordWithFile({ data: form });
     });
   const act = (kind: Parameters<typeof record>[0]["data"]["kind"], extra = {}) =>
     run(() => record({ data: { entryId: row.entryId, kind, ...extra } }));

@@ -7,7 +7,11 @@ import { collectionFor, indexDocument } from "@/lib/search/index.server";
 import { Qdrant } from "@/lib/search/qdrant.server";
 import { searchProjectWith } from "@/lib/search/screen";
 import { type Db, digest, newUser } from "./helpers";
+
 import { hashEmbedder } from "./search-helpers";
+
+const day = (offset: number) =>
+  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 const embedder = hashEmbedder(64, randomUUID().slice(0, 8));
 const qdrant = new Qdrant();
@@ -104,5 +108,44 @@ describe("search screen, hybrid mode", () => {
     );
     expect(down.search.fallback).toBe("qdrant_unavailable");
     expect(down.hits.map((h) => h.id)).toEqual(mine.ids.cctp);
+  });
+
+  it("brings a change order accepted for a future date when the date filter reaches it", async () => {
+    const { db } = await newUser();
+    const { projectId } = await projectWith(db, [
+      { kind: "cctp", texts: ["Le local est chauffé."] },
+    ]);
+    const order = await db.rpc("import_change_order", {
+      p_project_id: projectId,
+      p_file_name: "fm-01.pdf",
+      p_sha256: digest(),
+      p_storage_path: `${projectId}/fm-${randomUUID()}`,
+      p_fragments: [
+        { ordinal: 0, article: "1", page: 1, text: "Les gaines de soufflage sont en inox." },
+      ],
+      p_number: "FM-01",
+    });
+    if (order.error) throw order.error;
+    await indexDocument(db, order.data, deps);
+    for (const status of ["submitted", "accepted"] as const) {
+      const recorded = await db.rpc("record_change_order_status", {
+        p_document_id: order.data,
+        p_status: status,
+        p_reason: `Recorded ${status}`,
+        ...(status === "accepted" ? { p_effective_on: day(30) } : {}),
+      });
+      if (recorded.error) throw recorded.error;
+    }
+    const fragment = await db.from("fragment").select("id").eq("document_id", order.data).single();
+    if (fragment.error) throw fragment.error;
+    // "titane" is in no fragment: full text finds nothing, only the vectors bring the order.
+    const q = "gaines soufflage inox titane";
+    const at = async (on?: string) =>
+      (await searchProjectWith(db, projectId, { q, ...(on ? { on } : {}) }, hybrid)).hits.map(
+        (h) => h.id,
+      );
+    expect(await at(day(0))).not.toContain(fragment.data.id);
+    expect(await at(day(31))).toContain(fragment.data.id);
+    expect(await at()).toContain(fragment.data.id);
   });
 });

@@ -210,6 +210,8 @@ function Confirmation({
   });
   const [effectiveOn, setEffectiveOn] = useState("");
   const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
+  // Each import starts its pending links afresh (see SpecificationPanel).
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const states = plan(rows, drafts);
   const draftOf = (row: Row) => drafts.get(row.id) as Draft;
@@ -269,6 +271,7 @@ function Confirmation({
         },
       });
       setOutcomes(result);
+      setAttempt((n) => n + 1);
       await router.invalidate();
     } finally {
       setPending(false);
@@ -507,6 +510,7 @@ function Confirmation({
       </div>
       {outcomes && (
         <PendingLinks
+          key={attempt}
           pieces={outcomes.flatMap((o) =>
             o.ok && o.documentId && o.pendingLinks?.length
               ? [

@@ -73,9 +73,13 @@ export async function searchProjectWith(
     return { hits: data, search };
   let vector: string[];
   try {
-    vector = (await vectorCandidates(supabase, projectId, filters.q, options.deps)).map(
-      (r) => r.id,
-    );
+    // The read-back by id applies the screen's own date: a change order accepted with a future
+    // effective date is a hit when the date filter reaches it, and flagged when none is set.
+    vector = (
+      await vectorCandidates(supabase, projectId, filters.q, options.deps, {
+        changeOrders: "all",
+      })
+    ).map((r) => r.id);
   } catch (failure) {
     if (!(failure instanceof VectorSearchUnavailable)) throw failure;
     console.warn(`search screen fell back to full text (${failure.reason}): ${failure.message}`);
