@@ -112,7 +112,14 @@ export function valueWritten(
     if ((u === "A" || u === "h" || u === "min") && /^\s*\d/u.test(p.slice(j + u.length))) continue;
     if (u === "min" && /\d\s*h\s*$/u.test(p.slice(0, i))) continue;
     if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) {
-      // The first reading of the value decides: a multiplier, a minimum or a sign before it.
+      // The first reading of the value decides: a multiplier, a minimum or a sign before it, and,
+      // for a unit written exactly, a multiplier earlier in the same clause ("2 x 12 V 17 Ah").
+      const clause =
+        p
+          .slice(0, i)
+          .split(/[;:]|\.(?!\d)/u)
+          .at(-1) ?? "";
+      if (exactCase && /\d\s*[x\u00d7]\s*\d/iu.test(clause)) return false;
       return !MISREAD_BEFORE.test(p.slice(0, i));
     }
   }

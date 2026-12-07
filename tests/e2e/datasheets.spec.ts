@@ -358,7 +358,7 @@ for (const locale of ["en", "fr"] as const) {
       0,
     );
     // The decoys are never read as values.
-    for (const decoy of ["2 x 17 Ah", "min. 24 h", "14 h 30", "1 h 30 min"])
+    for (const decoy of ["2 x 17 Ah", "2 x 12 V 17 Ah", "min. 24 h", "14 h 30", "1 h 30 min"])
       await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
   });
 }

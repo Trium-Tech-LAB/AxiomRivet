@@ -196,7 +196,15 @@ export function readValue(
     // "14 h 30" is a clock time and "1 h 30 min" a compound duration, not a lone "h" or "min".
     if (exact && neverBeforeANumber(u) && /^\s*\d/u.test(rest)) continue;
     if (u === "min" && /\d\s*h\s*$/u.test(passage.slice(0, m.index))) continue;
-    // The value next to its unit is read only when nothing before it changes its meaning.
+    // The value next to its unit is read only when nothing before it changes its meaning. For a
+    // unit written exactly, a multiplier earlier in the same clause counts too ("2 x 12 V 17
+    // Ah": two batteries in series or in parallel, never the capacity of the whole).
+    const clause =
+      passage
+        .slice(0, m.index)
+        .split(/[;:]|\.(?!\d)/u)
+        .at(-1) ?? "";
+    if (exact && /\d\s*[x\u00d7]\s*\d/iu.test(clause)) return null;
     return MISREAD_BEFORE.test(passage.slice(0, m.index)) ? null : { value: m[0], unit: u };
   }
   return null;

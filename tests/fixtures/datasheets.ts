@@ -592,6 +592,8 @@ export const DS_PIECES: readonly DsPiece[] = [
           // Decoys: two batteries of a separate cabinet (a multiplier before the capacity), a
           // minimum before the duration.
           "Batteries du coffret d'alimentation externe fourni avec l'équipement : 2 x 17 Ah.",
+          // The multiplier before another quantity of the same line: 17 Ah is not the total.
+          "Batteries du module de report distant : 2 x 12 V 17 Ah.",
           "Conservation de l'horodatage des événements sans alimentation : min. 24 h.",
         ],
       },

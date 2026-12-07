@@ -332,6 +332,17 @@ describe("readValue on low-current units (R62)", () => {
     // A multiplier, a minimum or a sign before the value changes what it states.
     expect(read("Batteries du coffret : 2 x 17 Ah.", "17", "Ah")).toBeNull();
     expect(read("Batteries : 2 x 12 V - 17 Ah.", "17", "Ah")).toBeNull();
+    // A multiplier earlier in the clause: two batteries, not the capacity of the whole.
+    expect(read("Batteries du module : 2 x 12 V 17 Ah en série.", "17", "Ah")).toBeNull();
+    expect(read("Batteries du module : 2 x 12 V 17 Ah en série.", "12", "V")).toBeNull();
+    expect(read("Deux blocs : 2 x 230 V 16 A.", "16", "A")).toBeNull();
+    // ... but not one in an earlier sentence or clause.
+    expect(read("Chargeur 2 x 12 V. Capacité : 17 Ah.", "17", "Ah")).toEqual({
+      value: "17",
+      unit: "Ah",
+    });
+    expect(read("Capacité de la batterie : 12 Ah.", "12", "mAh")).toBeNull();
+    expect(read("Capacité du module : 1800 mAh.", "1800", "mA")).toBeNull();
     expect(read("Conservation des réglages : min. 24 h.", "24", "h")).toBeNull();
     expect(read("Autonomie : 24 à 48 h.", "48", "h")).toBeNull();
     // Seconds and a number of devices are not read on a datasheet.

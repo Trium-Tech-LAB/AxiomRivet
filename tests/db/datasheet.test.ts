@@ -831,7 +831,7 @@ describe("low-current datasheets (R62)", () => {
     expect(by("R47")).toMatchObject({ kind: "pair", value: null, flag: "to_compare" });
     // None of the decoys is read as a value: a multiplier, a minimum, a clock time, minutes after
     // hours.
-    const decoys = /14 h 30|1 h 30 min|2 x 17 Ah|min\. 24 h/;
+    const decoys = /14 h 30|1 h 30 min|2 x 17 Ah|2 x 12 V 17 Ah|min\. 24 h/;
     expect(ecsRows.filter((r) => decoys.test(r.passage ?? "") && r.value !== null)).toEqual([]);
     for (const r of await read(poe)) expect(r.passage ?? "").not.toContain("24 hours");
   });

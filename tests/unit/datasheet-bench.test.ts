@@ -236,6 +236,7 @@ describe("datasheet bench: scorer", () => {
       [
         ["a minimum before a duration", "ft-ecs-01", "min. 24 h", "24", "h"],
         ["a multiplier before a capacity", "ft-ecs-01", "2 x 17 Ah", "17", "Ah"],
+        ["a multiplier earlier in the line", "ft-ecs-01", "2 x 12 V 17 Ah", "17", "Ah"],
         ["a clock time read as hours", "ft-ecs-01", "14 h 30", "14", "h"],
         ["the minutes of a compound duration", "ft-ecs-01", "1 h 30 min", "30", "min"],
         ["a duration written in a word", "ft-poe-01", "24 hours", "24", "h"],

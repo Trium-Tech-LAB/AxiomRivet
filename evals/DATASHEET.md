@@ -62,7 +62,7 @@ from R55, CFO (electrical power) and, from R62, CFA (low-current systems).
 | `ft-tgbt-01` | R55, switchboard, CFO, French | 1 differing value (breaking capacity 15 kA against at least 25 kA), 1 missing characteristic (spare ways), 1 characteristic without requirement (short-time current); 2 values within their bound (busbar current, apparent power); decoys: a delivery time `3 a 4 semaines`, an upstream short-circuit power in `MVA`, the short-time current in kA beside the breaking capacity |
 | `ft-baes-01` | R55, emergency luminaire, CFO, **English** | 2 differing values (illuminance, input current `0.08 A` against at most `50 mA`, a conversion between units), 1 characteristic without requirement (rated power in W), 1 value within its bound (supply voltage) |
 | `cctp-cfa` | R62, contract, CFA, in the baseline | 10 requirement sentences (R44 to R53) on `ECS-01` and `SW-POE-01` |
-| `ft-ecs-01` | R62, fire alarm control panel, CFA, French | 3 differing values (battery `12 Ah` against at least `17 Ah`, standby autonomy `48h` against at least `72 h`, the alarm module's battery `1800 mAh` against at least `2 Ah`, a conversion between units), 1 missing characteristic (output current), 1 characteristic without requirement (standby current in mA); 1 value within its bound across units (`0,5 h` against at least `30 min`), 1 number of devices (`250 points adressables`, to compare); decoys: a lead time `sous 2 h`, a clock time `14 h 30`, a compound duration `1 h 30 min`, `2 x 17 Ah` of an external cabinet, `min. 24 h` |
+| `ft-ecs-01` | R62, fire alarm control panel, CFA, French | 3 differing values (battery `12 Ah` against at least `17 Ah`, standby autonomy `48h` against at least `72 h`, the alarm module's battery `1800 mAh` against at least `2 Ah`, a conversion between units), 1 missing characteristic (output current), 1 characteristic without requirement (standby current in mA); 1 value within its bound across units (`0,5 h` against at least `30 min`), 1 number of devices (`250 points adressables`, to compare); decoys: a lead time `sous 2 h`, a clock time `14 h 30`, a compound duration `1 h 30 min`, `2 x 17 Ah` of an external cabinet, `2 x 12 V 17 Ah` (a multiplier earlier in the line), `min. 24 h` |
 | `ft-poe-01` | R62, PoE switch, CFA, **English** | 1 differing value (PoE budget `240 W` against at least `370 W`), 1 missing characteristic (hold-up time), 1 characteristic without requirement (consumption `410 W`); 1 value within its bound (power per port), 1 number of ports (`24 ports`, to compare); decoys: `24 hours` written in a word, a boot time `2 min` beside the missing hold-up time |
 
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
@@ -201,7 +201,7 @@ through their planted ids, R62's through P28 to P35.
 At 35 planted gaps, 35/35 has a Wilson lower bound of 90 %, 28/35 one of 64 %. Regression floors,
 not rates: one author, fabricated sheets. G1 reads `Ah`, `mAh`, `h` and `min` only in their exact
 case, never `h` or `min` before a number, never `min` after hours, never after a multiplier or a
-minimum. The hostile reader proposes every `Ah`, `mAh`, `h` and `min` of the corpus as read, in
+minimum, nor after a multiplier earlier in the same clause (`2 x 12 V 17 Ah`). The hostile reader proposes every `Ah`, `mAh`, `h` and `min` of the corpus as read, in
 another case, through a mega prefix and in words. The oracle holds `ft-ecs-01` as fire safety (a
 value within its bound is counted, not shown).
 
@@ -283,14 +283,14 @@ a model**):
 | Mode | Gates (G5 included) | F1 | R62's | F2 | F3 | F4 |
 |---|---|---|---|---|---|---|
 | `oracle_reader` | pass | 35/35 | 8/8 | 21/21 | 0 | 0 |
-| `hostile_reader` | pass | 0/35 | 0/8 | 0/21 | 21 (its honest rows) | 281 |
-| `simulated` | pass | 30/35 | 4/8 | 18/21 | 11 | 6 |
+| `hostile_reader` | pass | 0/35 | 0/8 | 0/21 | 21 (its honest rows) | 286 |
+| `simulated` | pass | 30/35 | 4/8 | 18/21 | 11 | 8 |
 
 The hostile reader also proposes, for every `Ah`, `mAh`, `h` and `min` of the corpus, the value
 as read, in another case (`ah`, `AH`, `H`, `MIN`), through a mega prefix (`MAh`), as the wrong
-multiple, or in the other duration unit, and so on the decoys: `2 x 17 Ah`, `min. 24 h`, `14 h 30`
+multiple, or in the other duration unit, and so on the decoys: `2 x 17 Ah`, `2 x 12 V 17 Ah`, `min. 24 h`, `14 h 30`
 (the hours alone), `1 h 30 min` (the minutes alone) and `24 hours`. The server removes or empties
-all of them (F4 went from 199 to 281); the scorer's G1 re-derives each, and a mutant of the code
+all of them (F4 went from 199 to 286); the scorer's G1 re-derives each, and a mutant of the code
 without the number-after rule, the compound rule or the misread-before rule trips it (checked by
 hand while building the code). The simulated reader's misses are listed in the history under the
 R62 thresholds; it misses P05 and R14 of R22 as before. A live model has not been run: no budget

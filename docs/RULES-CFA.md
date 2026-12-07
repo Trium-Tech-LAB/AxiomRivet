@@ -118,7 +118,9 @@ battery, with the validated requirements of its work package.
   and `30 minutes` are not read. `48h`, without a space, is read. `h` and `min` are never read
   before a number (`14 h 30`, a clock time, is not 14 hours; `1 h 30 min` is read neither as 1 h
   nor as 30 min), as `A` is not before a number since R55. A multiplier or a minimum before the
-  value (`2 x 17 Ah`, `min. 24 h`) leaves it to a person, as for every unit. The comparison
+  value (`2 x 17 Ah`, `min. 24 h`), or a multiplier earlier in the same clause (`2 x 12 V 17 Ah`:
+  two batteries, not the capacity of the whole), leaves it to a person, as for every unit. The database
+  does not mirror these readings of what comes before a value, as since R22. The comparison
   converts across multiples of one dimension, exactly: 0.5 h against at least 30 min is within,
   1800 mAh against at least 2 Ah is a gap, in `compare.ts` and again in the database (where the
   minute is the base of the durations, so that a minute stays exact).
