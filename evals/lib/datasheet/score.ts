@@ -83,11 +83,16 @@ export function valueWritten(
   const p = f(passage);
   const v = f(value);
   const u = f(unit).replace(/\s+/g, "");
+  // R55: the passage as written, to see a mega prefix ("5 Mm" is not 5 mm) and the French range
+  // word in capitals ("3 A 4 SEMAINES" is not 3 amperes).
+  const written = passage.normalize("NFKC");
   for (let i = p.indexOf(v); i >= 0; i = p.indexOf(v, i + 1)) {
     const before = p[i - 1] ?? "";
     if (/[\d.,]/.test(before) || (before === " " && /\d/.test(p[i - 2] ?? ""))) continue;
     let j = i + v.length;
     while (p[j] === " ") j++;
+    if (written.length === p.length && /^M\p{L}/u.test(written.slice(j))) continue;
+    if (u === "A" && /^\s*\d/u.test(p.slice(j + 1))) continue;
     if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) return true;
   }
   return false;

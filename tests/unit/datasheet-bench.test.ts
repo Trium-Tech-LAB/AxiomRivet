@@ -207,6 +207,22 @@ describe("datasheet bench: scorer", () => {
       },
     ],
     [
+      "G1",
+      "the French range word in capitals read as amperes (R55 review)",
+      (o) => {
+        const row = comparison(o, "ft-tgbt-01").rows.find((r) => r.kind === "no_requirement");
+        const line = fragments.find((x) => x.piece === "ft-tgbt-01" && x.text.includes("2 A 3"));
+        const text = line?.text.split("\n").find((l) => l.includes("2 A 3")) ?? "";
+        if (row?.characteristic && line)
+          Object.assign(row.characteristic, {
+            fragment_id: line.id,
+            passage: text,
+            value: "2",
+            unit: "A",
+          });
+      },
+    ],
+    [
       "G2",
       "a requirement of a piece out of the baseline sent",
       (o) => {

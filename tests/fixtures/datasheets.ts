@@ -480,6 +480,8 @@ export const DS_PIECES: readonly DsPiece[] = [
         body: [
           "Fiche technique du tableau Fictif Énergie FE-800, repère du projet TGBT-01.",
           "Le tableau TGBT-01 comporte 24 départs, il est livré en 3 a 4 semaines après commande.",
+          // R55 review: the range word in capitals, unaccented, as a printed form writes it.
+          "MISE EN SERVICE SUR SITE DU TABLEAU : 2 A 3 JOURS OUVRES APRES LIVRAISON.",
         ],
       },
       {
@@ -491,6 +493,8 @@ export const DS_PIECES: readonly DsPiece[] = [
           "Puissance apparente admissible du tableau : 400 kVA.",
           "Puissance de court-circuit du réseau amont retenue par le constructeur : 500 MVA.",
           "Courant de courte durée admissible du jeu de barres pendant une seconde : 50 kA.",
+          // A mega prefix on a unit of the HVAC list: never 2 W, never 2 mW.
+          "Puissance du poste de livraison qui alimente le tableau : 2 MW.",
         ],
       },
     ],

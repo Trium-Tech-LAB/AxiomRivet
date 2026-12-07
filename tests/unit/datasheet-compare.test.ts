@@ -258,6 +258,17 @@ describe("readValue", () => {
     const delivery = "Le tableau est livré en 3 a 4 semaines après commande.";
     expect(readValue("french", delivery, "3", "A")).toBeNull();
     expect(readValue("french", delivery, "3", "a")).toBeNull();
+    // The range word in capitals, unaccented, as a printed form writes it.
+    for (const capitals of [
+      "DELAI DE LIVRAISON DU TABLEAU : 3 A 4 SEMAINES APRES COMMANDE",
+      "TEMPERATURE DE FONCTIONNEMENT DE 5 A40 DEGRES",
+    ])
+      expect(readValue("french", capitals, capitals.includes("3 A") ? "3" : "5", "A")).toBeNull();
+    expect(readValue("french", "Départ moteur : 16 A, différentiel 30 mA.", "16", "A")).toEqual({
+      value: "16",
+      unit: "A",
+    });
+    expect(readValue("french", "Concentration de l'air extrait : 16 mMol.", "16", "m")).toBeNull();
     // A mega prefix: never milli, never the unit without its prefix.
     const upstream = "Puissance de court-circuit du réseau amont : 500 MVA.";
     for (const unit of ["MVA", "mVA", "VA", "kVA"])

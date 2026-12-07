@@ -288,5 +288,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(power.getByText(t("datasheets.flags.within"), { exact: true })).toBeVisible();
     await expect(rows.filter({ hasText: "3 a 4 semaines" })).toHaveCount(0);
     await expect(rows.filter({ hasText: "MVA" })).toHaveCount(0);
+    await expect(rows.filter({ hasText: "2 A 3 JOURS" })).toHaveCount(0);
+    await expect(rows.filter({ hasText: "2 MW" })).toHaveCount(0);
   });
 }

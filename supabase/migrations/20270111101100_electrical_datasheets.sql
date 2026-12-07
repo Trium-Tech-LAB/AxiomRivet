@@ -3,8 +3,8 @@
 -- datasheet_unit gains the electrical units, folded as the engine folds them, and refuses a unit
 -- written with a mega prefix (a capital M before a letter: MVA, MW, MA), which folding would turn
 -- into milli (engine/src/units.rs, mega_prefix). The citation trigger reads an electrical unit of
--- a datasheet only as written, in its case ("A", never the French word "a"), and no unit the
--- passage writes with a mega prefix. Mirrors src/lib/datasheet/compare.ts (readValue, FACTORS,
+-- a datasheet only as written, in its case ("A", never the French word "a"; never "A" before a
+-- number, the French range word in capitals), and no unit the passage writes with a mega prefix. Mirrors src/lib/datasheet/compare.ts (readValue, FACTORS,
 -- flagOf). The prompt changes (datasheet-2): a new, not validated, version of the feature.
 
 /** The dimension and factor to the base unit of a unit of the engine's list (compare.ts). */
@@ -51,8 +51,11 @@ begin
         or normalize(new.passage, NFKC) !~ (
           '(?<![0-9.,])(?<![0-9] )'
           || regexp_replace(normalize(new.value, NFKC), '([.])', '\\\1', 'g')
-          || '\s*' || normalize(new.unit, NFKC) || '(?![[:alnum:]/])')
-      else lower(regexp_replace(normalize(new.passage, NFKC), 'M([[:alpha:]])', '#\1', 'g')) !~ (
+          || '\s*' || normalize(new.unit, NFKC) || '(?![[:alnum:]/])'
+          -- "3 A 4 SEMAINES": a capital A before a number is the French range word.
+          || case when normalize(new.unit, NFKC) = 'A' then '(?!\s*[0-9])' else '' end)
+      -- The mask is a letter of no unit, so that the unit is still seen to go on ("16 mMol").
+      else lower(regexp_replace(normalize(new.passage, NFKC), 'M([[:alpha:]])', 'q\1', 'g')) !~ (
           '(?<![0-9.,])(?<![0-9] )'
           || regexp_replace(normalize(new.value, NFKC), '([.])', '\\\1', 'g')
           || '\s*'

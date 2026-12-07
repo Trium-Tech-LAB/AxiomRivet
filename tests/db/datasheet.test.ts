@@ -663,7 +663,14 @@ describe("electrical datasheets (R55)", () => {
     const upstream = (await must(owner.db.from("fragment").select("text").eq("document_id", tgbt)))
       .flatMap((f) => f.text.split("\n"))
       .find((l) => l.includes("MVA"));
-    if (!delivery || !upstream) throw new Error("decoy lines");
+    const lines = (
+      await must(owner.db.from("fragment").select("text").eq("document_id", tgbt))
+    ).flatMap((f) => f.text.split("\n"));
+    const capitals = lines.find((l) => / A \d/.test(l));
+    const station = lines.find((l) => l.includes(" MW"));
+    if (!delivery || !upstream || !capitals || !station) throw new Error("decoy lines");
+    const capitalsLine = await line(tgbt, capitals);
+    const stationLine = await line(tgbt, station);
     const deliveryLine = await line(tgbt, delivery);
     const upstreamLine = await line(tgbt, upstream);
     const deliveryValue = delivery.match(/(\d+) a \d/)?.[1] ?? "";
@@ -676,6 +683,12 @@ describe("electrical datasheets (R55)", () => {
       ["a mega prefix folded to milli", alone(upstreamLine, upstreamValue, "mVA")],
       ["a mega prefix as written", alone(upstreamLine, upstreamValue, "MVA")],
       ["a mega prefix dropped", alone(upstreamLine, upstreamValue, "VA")],
+      [
+        "the French range word in capitals as amperes",
+        alone(capitalsLine, capitals.match(/(\d+) A \d/)?.[1] ?? "", "A"),
+      ],
+      ["a mega prefix dropped from a watt", alone(stationLine, "2", "W")],
+      ["a mega prefix folded on a watt", alone(stationLine, "2", "mW")],
       ["a flag across multiples the bound does not give", pair({ flag: "within" })],
     ];
     for (const [name, row] of forged) expect((await record([row])).error?.code, name).toBe("23514");

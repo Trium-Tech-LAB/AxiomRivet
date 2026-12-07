@@ -221,7 +221,8 @@ dimension, and the database computes it again before it stores a row (migration
 
 - **Units as written.** An electrical unit is read from a datasheet only in its own case (`A`,
   `kA`, `mA`, `V`, `kV`, `VA`, `kVA`, `lx`, `lux`): "3 a 4 semaines" is never 3 amperes, `ka` or
-  `KA` is not read. A unit written with a mega prefix (`500 MVA`, `2 MW`, `30 MA`, `5 Mm`) is
+  `KA` is not read, and `A` is never read before a number ("2 A 3 JOURS", the French range word
+  in capitals, unaccented). A unit written with a mega prefix (`500 MVA`, `2 MW`, `30 MA`, `5 Mm`) is
   never read, neither as milli nor without its prefix: the value is left to a person. The HVAC
   units are still read in any case, as before.
 - **Prompt.** `datasheet-2` names the electrical power works and asks for the unit in its own

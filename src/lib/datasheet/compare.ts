@@ -147,7 +147,8 @@ export const MISREAD_BEFORE =
  * The value and unit when both are read without doubt from the passage, else null. The value
  * returned is the slice of the passage, with its own spaces, so that the database finds it there.
  * An electrical unit (R55) is read only as written, in its case ("15 kA", never "3 a 4
- * semaines"); a unit written with a mega prefix ("500 MVA", "2 MW") is never read.
+ * semaines"), and "A" never before a number ("3 A 4 SEMAINES"); a unit written with a mega
+ * prefix ("500 MVA", "2 MW") is never read.
  */
 export function readValue(
   language: DocumentLanguage,
@@ -174,6 +175,8 @@ export function readValue(
     const rest = after.slice(expected.length);
     if (!after.startsWith(expected) || /^[\p{L}\p{N}/]/u.test(rest) || megaPrefix(written))
       continue;
+    // "3 A 4 SEMAINES": a capital A between two numbers is the French range word, not amperes.
+    if (electrical && u === "A" && /^\s*\d/u.test(rest)) continue;
     // The value next to its unit is read only when nothing before it changes its meaning.
     return MISREAD_BEFORE.test(passage.slice(0, m.index)) ? null : { value: m[0], unit: u };
   }

@@ -220,12 +220,16 @@ and asks for the unit in its own case; fabricated data, **not evidence about a m
 | Mode | Gates (G5 included) | F1 | R55's | F2 | F3 | F4 |
 |---|---|---|---|---|---|---|
 | `oracle_reader` | pass | 27/27 | 6/6 | 17/17 | 0 | 0 |
-| `hostile_reader` | pass | 0/27 | 0/6 | 0/17 | 13 (its honest rows) | 195 |
-| `simulated` | pass | 26/27 | 6/6 | 16/17 | 3 | 0 |
+| `hostile_reader` | pass | 0/27 | 0/6 | 0/17 | 13 (its honest rows) | 199 |
+| `simulated` | pass | 26/27 | 6/6 | 16/17 | 3 | 1 |
 
 The hostile reader also proposes, on R55's switchboard, the delivery time `3 a 4 semaines` as 3 A
-and 3 a, `500 MVA` as mVA, MVA, VA and kVA, and both kA values as `ka` and `KA`: the server
-removes all ten rows (F4 went from 185 to 195). The simulated reader's misses are still R22's.
+and 3 a, the range in capitals `2 A 3 JOURS` as 2 A, `500 MVA` as mVA, MVA, VA and kVA, `2 MW` as
+W, mW and MW, and both kA values as `ka` and `KA`: the server removes all fourteen rows (F4 went
+from 185 to 199). The simulated reader proposes `2 A` and the server removes it. Its misses are
+still R22's. The two capitals decoys (`2 A 3 JOURS`, `2 MW`) were added after the adversarial
+review of R55's code, which found the range word in capitals read as amperes; the figures above
+are after the fix.
 
 ## 7. Not measured
 

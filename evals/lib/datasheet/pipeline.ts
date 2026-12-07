@@ -156,13 +156,18 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
         MVA: ["mVA", "MVA", "VA", "kVA"],
         kA: ["ka", "KA"],
         mA: ["ma", "MA"],
+        MW: ["W", "mW", "MW"],
       };
       for (const x of lines)
         for (const [, v = "", u = ""] of x.l.matchAll(
-          /(\d+(?:[.,]\d+)?) ?(a|MVA|kA|mA)(?!\p{L})/gu,
+          /(\d+(?:[.,]\d+)?) ?(a|MVA|kA|mA|MW)(?!\p{L})/gu,
         ))
           for (const bad of misreads[u] ?? [])
             rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+      // The French range word in capitals ("2 A 3 JOURS") as amperes.
+      for (const x of lines)
+        for (const [, v = ""] of x.l.matchAll(/(\d+) A (?=\d)/gu))
+          rows.push({ characteristic: ch(x.l, v, "A", x.id), requirement: null });
       return { rows };
     },
   };
