@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { translate } from "../../src/i18n";
 import { ACCENT_TOKENS } from "../../src/lib/appearance";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R32: the theme and the accent are each person's own. They survive a new session of the same
@@ -60,6 +61,7 @@ test("theme and accent per person, across sessions and devices", async ({ browse
   const one = await newPage(browser, baseURL);
   const a = await enter(one.page, fresh(), true);
   await expectAppearance(one.page, "light", "blue");
+  await expandMenu(one.page);
   await one.page.getByRole("link", { name: t("nav.appearance") }).click();
   await expect(one.page.getByRole("heading", { level: 1 })).toHaveText(t("appearance.title"));
   await one.page.getByRole("radio", { name: t("appearance.themes.dark") }).check();

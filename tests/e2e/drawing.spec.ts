@@ -5,6 +5,7 @@ import { translatePlural } from "../../src/i18n";
 import { en } from "../../src/i18n/en";
 import { DRAWING_FIXTURE } from "../fixtures/drawing";
 import { CCTP_NUMBERED } from "../fixtures/expected";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
@@ -39,6 +40,7 @@ test("the review screen shows the drawing zone a callout points at, with the wor
 }) => {
   test.setTimeout(120_000);
   await project(page);
+  await expandMenu(page, { name: en.review.open, exact: true });
   await page.getByRole("link", { name: en.review.open, exact: true }).click();
   const count = DRAWING_FIXTURE.remarks.length;
   await page

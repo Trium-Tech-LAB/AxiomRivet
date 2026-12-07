@@ -7,6 +7,7 @@ import { runCheck } from "../../src/lib/checks/run.server";
 import { ductCheck, projectWithAirVelocity } from "../db/checks-setup";
 import { newUser, serviceClient } from "../db/helpers";
 import { CHANGE_ORDER_DOCX } from "../fixtures/baseline";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R35 (step 45 of docs/PLAN-v3.md): a change order imported, submitted and accepted with an
@@ -66,6 +67,7 @@ for (const [locale, c] of [
 
     await signIn(page, locale, c, owner);
     await go(page, project);
+    await expandMenu(page, { name: c.changeOrders.open });
     await page.getByRole("link", { name: c.changeOrders.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.changeOrders.title);
     await expect(page.getByText(c.changeOrders.none)).toBeVisible();

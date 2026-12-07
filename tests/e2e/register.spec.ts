@@ -6,6 +6,7 @@ import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { newUser } from "../db/helpers";
 import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -25,6 +26,7 @@ async function start(page: Page, locale: "en" | "fr", c: Messages) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
   await page.getByLabel(c.projects.name).fill(`E2E ${randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: c.projects.create }).click();
+  await expandMenu(page, { name: c.register.open });
   await expect(page.getByRole("link", { name: c.register.open })).toBeVisible();
   const projectId = /projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
   return { projectId, owner };
@@ -70,6 +72,7 @@ for (const [locale, c] of [
           .error,
       ).toBeNull();
 
+    await expandMenu(page, { name: c.register.open });
     await page.getByRole("link", { name: c.register.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.register.title);
     await expect(page.getByText(c.register.empty)).toBeVisible();

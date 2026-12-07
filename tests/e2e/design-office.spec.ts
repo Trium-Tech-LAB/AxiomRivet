@@ -5,6 +5,7 @@ import { fr } from "../../src/i18n/fr";
 import { addExternal } from "../db/access-setup";
 import { newUser } from "../db/helpers";
 import { newEntry } from "../db/register-setup";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R12: the design office deposits an index of its entry, our checker returns it with remarks, the
@@ -82,6 +83,7 @@ for (const [locale, c] of [
     await page.getByLabel(c.register.office.producedBy).selectOption({ label: officeName });
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: c.register.office.assign }).click();
+    await expandMenu(page, { name: c.nav.withDesignOffice });
     await page.getByRole("link", { name: c.nav.withDesignOffice }).click();
     await expect(page.getByTestId("entry-NDC-DES-01").getByTestId("holder")).toHaveText(
       c.register.holders.design_office,
@@ -91,6 +93,7 @@ for (const [locale, c] of [
     await signIn(page, locale, c, office);
     await page.getByRole("link", { name: projectName }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.office.title);
+    await expandMenu(page);
     await expect(page.getByRole("link", { name: c.nav.withDesignOffice })).toHaveCount(0);
     const card = page.getByRole("article", { name: "Note NDC-DES-01" });
     await expect(card.getByTestId("office-holder")).toHaveText(c.office.holders.design_office);
@@ -129,6 +132,7 @@ for (const [locale, c] of [
     await expect(card.getByTestId("return")).toContainText("Bilan des débits");
     await expect(card.getByTestId("cause")).toHaveText(c.refusals.causes.calculation_to_redo);
     // R12b: the office reads its return, with its cause, in the register of refusals.
+    await expandMenu(page, { name: c.refusals.open });
     await page.getByRole("link", { name: c.refusals.open }).click();
     await expect(page.getByTestId("refusal")).toHaveCount(1);
     await expect(page.getByTestId("refusal-cause")).toHaveText(

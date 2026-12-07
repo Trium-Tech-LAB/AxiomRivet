@@ -17,37 +17,40 @@ export const getParties = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [parties, members, workPackages, roles, invitations, pieces, shares] = await Promise.all([
-      supabase
-        .from("party")
-        .select("id, name, kind")
-        .eq("project_id", data.projectId)
-        .order("created_at"),
-      supabase.rpc("party_members", { p_project_id: data.projectId }),
-      supabase
-        .from("work_package")
-        .select("id, code, name")
-        .eq("project_id", data.projectId)
-        .order("code"),
-      supabase.rpc("my_roles", { p_project_id: data.projectId }),
-      // Empty unless the caller administers the project.
-      supabase.rpc("project_invitations", { p_project_id: data.projectId }),
-      // The pieces a piece-by-piece share may open (public.shareable_kind), standards excepted:
-      // their texts follow the deployment's licence switches (R17), not a share.
-      supabase
-        .from("document")
-        .select("id, file_name, piece_kind")
-        .eq("project_id", data.projectId)
-        .eq("type", "specification")
-        .not("piece_kind", "in", `(${UNSHARED_KINDS.join(",")})`)
-        .order("file_name"),
-      supabase
-        .from("document_share")
-        .select("document_id, party_id, action")
-        .eq("project_id", data.projectId)
-        .order("seq"),
-    ]);
-    for (const r of [parties, members, workPackages, roles, invitations, pieces, shares])
+    const [parties, members, workPackages, roles, invitations, pieces, shares, domains] =
+      await Promise.all([
+        supabase
+          .from("party")
+          .select("id, name, kind")
+          .eq("project_id", data.projectId)
+          .order("created_at"),
+        supabase.rpc("party_members", { p_project_id: data.projectId }),
+        supabase
+          .from("work_package")
+          .select("id, code, name")
+          .eq("project_id", data.projectId)
+          .order("code"),
+        supabase.rpc("my_roles", { p_project_id: data.projectId }),
+        // Empty unless the caller administers the project.
+        supabase.rpc("project_invitations", { p_project_id: data.projectId }),
+        // The pieces a piece-by-piece share may open (public.shareable_kind), standards excepted:
+        // their texts follow the deployment's licence switches (R17), not a share.
+        supabase
+          .from("document")
+          .select("id, file_name, piece_kind")
+          .eq("project_id", data.projectId)
+          .eq("type", "specification")
+          .not("piece_kind", "in", `(${UNSHARED_KINDS.join(",")})`)
+          .order("file_name"),
+        supabase
+          .from("document_share")
+          .select("document_id, party_id, action")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        // Empty unless the caller reads the project in full.
+        supabase.rpc("member_domains", { p_project_id: data.projectId }),
+      ]);
+    for (const r of [parties, members, workPackages, roles, invitations, pieces, shares, domains])
       if (r.error) throw new Error(r.error.message);
     return {
       // The database decides; this only hides the forms from those it would refuse.
@@ -64,6 +67,9 @@ export const getParties = createServerFn({ method: "GET" })
             scopeAll: m.scope_all,
             revoked: m.revoked_at !== null,
             workPackageIds: m.work_package_ids ?? [],
+            // Its account's trades narrow "every work package" to theirs (deployment setting).
+            narrowedTo: (domains.data ?? []).find((d) => d.user_id === m.user_id && d.narrowed)
+              ?.domains,
           })),
         invitations: (invitations.data ?? []).filter((i) => i.party_id === p.id),
         // The latest decision per piece wins (insert-only rows, in order).

@@ -12,6 +12,7 @@ import { NOTE_PDF } from "../fixtures/calc-notes";
 import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
 import { buildTemplate, TEMPLATE } from "../fixtures/reply-sheet";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R34 of docs/ROADMAP.md, the first half of step 54 of docs/PLAN-v3.md: one project carried
@@ -71,6 +72,7 @@ for (const [locale, c] of [
     await signIn(page, locale, c, owner);
     await page.getByLabel(c.projects.name).fill(`E2E 1.0 ${randomUUID().slice(0, 8)}`);
     await page.getByRole("button", { name: c.projects.create }).click();
+    await expandMenu(page, { name: c.register.open });
     await expect(page.getByRole("link", { name: c.register.open })).toBeVisible();
     const projectId = /projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
     const project = `/projects/${projectId}`;
@@ -100,6 +102,7 @@ for (const [locale, c] of [
       await panel.getByRole("button", { name: c.specification.import, exact: true }).click();
       await expect(panel.getByRole("heading", { level: 3, name: file })).toBeVisible();
     }
+    await expandMenu(page, { name: c.contract.open });
     await page.getByRole("link", { name: c.contract.open }).click();
     await expect(page.getByRole("heading", { level: 1, name: c.contract.title })).toBeVisible();
     for (const [code, name, trade] of [
@@ -298,6 +301,7 @@ for (const [locale, c] of [
     await expect(page.getByRole("status").filter({ hasText: c.replySheet.saved })).toBeVisible();
 
     // 7. Proposals by the model, decided by a person; one remark flagged outside the contract.
+    await expandMenu(page, { name: c.review.open, exact: true });
     await page.getByRole("link", { name: c.review.open, exact: true }).click();
     const remarks = Object.values(TEMPLATE.remarks);
     await page
@@ -329,6 +333,7 @@ for (const [locale, c] of [
     }
 
     // 8. The replies written into the project manager's own sheet.
+    await expandMenu(page, { name: c.nav.project, exact: true });
     await page.getByRole("link", { name: c.nav.project, exact: true }).click();
     const download = page.waitForEvent("download");
     await page

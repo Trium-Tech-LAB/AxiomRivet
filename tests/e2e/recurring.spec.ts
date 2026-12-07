@@ -7,6 +7,7 @@ import { fr } from "../../src/i18n/fr";
 import type { newUser } from "../db/helpers";
 import { PLANTED, recurringProjects } from "../db/recurring-setup";
 import { event } from "../db/register-setup";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R37b: planted similar remarks of two projects proposed as one group, confirmed and named by a
@@ -52,6 +53,7 @@ for (const [locale, c] of [
     const itemText = `Calorifuge des gaines indiqué (${locale}, ${randomUUID().slice(0, 8)})`;
 
     await signIn(page, locale, c, p.owner);
+    await expandMenu(page, { name: c.nav.recurring, exact: true });
     await page.getByRole("link", { name: c.nav.recurring, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.recurring.title);
     const main = page.getByRole("main");
