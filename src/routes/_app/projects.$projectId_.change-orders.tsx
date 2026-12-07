@@ -20,16 +20,18 @@ import {
   nextStatuses,
   recordChangeOrderStatusFn,
 } from "@/lib/change-orders/change-orders";
+import { listPendingLinks } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/change-orders")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, changeOrders] = await Promise.all([
+    const [project, changeOrders, pendingLinks] = await Promise.all([
       getProject({ data }),
       getChangeOrders({ data }),
+      listPendingLinks({ data }),
     ]);
-    return { project, changeOrders };
+    return { project, changeOrders, pendingLinks };
   },
   component: ChangeOrdersPage,
 });
@@ -53,7 +55,7 @@ function noticeOf(
 
 function ChangeOrdersPage() {
   const t = useT();
-  const { project, changeOrders: data } = Route.useLoaderData();
+  const { project, changeOrders: data, pendingLinks } = Route.useLoaderData();
   const [notice, setNotice] = useState<Notice>(null);
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-8 px-6 pt-2 pb-10">
@@ -66,7 +68,14 @@ function ChangeOrdersPage() {
           <AlertDescription>{t(notice.key)}</AlertDescription>
         </Alert>
       )}
-      {data.canEdit && <ImportForm projectId={project.id} data={data} onNotice={setNotice} />}
+      {data.canEdit && (
+        <ImportForm
+          projectId={project.id}
+          data={data}
+          pendingLinks={pendingLinks}
+          onNotice={setNotice}
+        />
+      )}
       {data.changeOrders.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("changeOrders.none")}</p>
       ) : (
@@ -82,10 +91,12 @@ function ChangeOrdersPage() {
 function ImportForm({
   projectId,
   data,
+  pendingLinks,
   onNotice,
 }: {
   projectId: string;
   data: Data;
+  pendingLinks: PendingPiece[];
   onNotice: (n: Notice) => void;
 }) {
   const t = useT();
@@ -93,7 +104,6 @@ function ImportForm({
   const router = useRouter();
   const upload = useServerFn(importChangeOrder);
   const [pending, setPending] = useState(false);
-  const [waiting, setWaiting] = useState<PendingPiece | null>(null);
   return (
     <>
       <form
@@ -116,15 +126,8 @@ function ImportForm({
           );
           setPending(true);
           try {
-            setWaiting(null);
             const outcome = await upload({ data: body });
             if (outcome.ok) {
-              if (outcome.pendingLinks.length > 0)
-                setWaiting({
-                  documentId: outcome.documentId,
-                  fileName: file instanceof File ? file.name : "",
-                  pendingLinks: outcome.pendingLinks,
-                });
               onNotice({ kind: "done", key: "changeOrders.imported" });
               form.reset();
               await router.invalidate();
@@ -168,7 +171,13 @@ function ImportForm({
           </Button>
         </div>
       </form>
-      {waiting && <PendingLinks pieces={[waiting]} workPackages={data.workPackages} />}
+      {/* Recorded pending links of the change orders: they survive a reload (link_request). */}
+      <PendingLinks
+        pieces={pendingLinks.filter((p) =>
+          data.changeOrders.some((o) => o.documentId === p.documentId),
+        )}
+        workPackages={data.workPackages}
+      />
     </>
   );
 }
