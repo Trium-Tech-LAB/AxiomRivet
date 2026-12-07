@@ -29,6 +29,7 @@ import { genPhases } from "./phases.ts";
 import { genSuggestions } from "./suggestions.ts";
 import { genTags } from "./tags.ts";
 import { CCTP_QUANTIFIED_DOCX } from "./requirements.ts";
+import { genLighting } from "./lighting.ts";
 import { genSmoke } from "./smoke.ts";
 import {
   ANNOTATED_PDF,
@@ -591,5 +592,6 @@ await genPhases(write, { newPdf, normalizeZip });
 await genTags(write, { newPdf });
 await genDatasheets(write, { normalizeZip });
 await genSmoke(write, { normalizeZip });
+await genLighting(write, { normalizeZip });
 await genSuggestions(write, { newPdf, normalizeZip });
 console.log(`fixtures written to ${OUT_DIR}`);

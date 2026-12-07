@@ -110,9 +110,10 @@ const SMOKE_CONTROL: Dictionary = {
 };
 
 // R49: electrical power (CFO). A power balance is set against the supply in kVA, never in kW (no
-// power factor is assumed); a voltage drop is a share of the nominal voltage. Power factor,
-// uniformity and discrimination have no template: no rule of 1.3 reads them against a bound of
-// the contract (R53 lists discrimination for human review, R54 adds the uniformity ratio).
+// power factor is assumed); a voltage drop is a share of the nominal voltage. Power factor and
+// discrimination have no template: no rule of 1.3 reads them against a bound of the contract
+// (R53 lists discrimination for human review). R54: the uniformity of illuminance, a ratio the
+// designer's software states, checked as stated with the generic threshold rule.
 const ELECTRICAL_POWER: Dictionary = {
   requirements: [
     { id: "supply_power_max", ...at("apparent_power", "le", "kVA") },
@@ -122,6 +123,7 @@ const ELECTRICAL_POWER: Dictionary = {
     { id: "breaking_capacity_min", ...at("current", "ge", "kA") },
     { id: "illuminance_min", ...at("illuminance", "ge", "lx") },
     { id: "emergency_illuminance_min", ...at("illuminance", "ge", "lx") },
+    { id: "illuminance_uniformity_min", ...at("ratio", "ge", "%") },
   ],
   deliverables: [
     { id: "power_balance_note", kind: "calculation_note" },

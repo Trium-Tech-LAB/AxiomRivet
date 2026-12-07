@@ -284,7 +284,8 @@ describe("the catalog (design test 2)", () => {
         'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
         'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
-        'record_smoke_zone', 'edition_proposal', 'record_reference_edition'])
+        'record_smoke_zone', 'record_lighting_zone', 'edition_proposal',
+        'record_reference_edition'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -408,6 +409,8 @@ describe("the catalog (design test 2)", () => {
       tags: ["record_tag_reading", "set_tag_pattern"],
       // R27: one of ours with a producer or checker role and the note's scope.
       smoke: ["record_smoke_zone"],
+      // R54: the same, on an electrical power note.
+      lighting: ["record_lighting_zone"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.

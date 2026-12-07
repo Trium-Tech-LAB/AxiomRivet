@@ -8,7 +8,7 @@ import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
 import { type Db, newUser, serviceClient } from "./helpers";
 
 type Quantity = {
-  kind: "power" | "apparent_power" | "ratio" | "current" | "voltage";
+  kind: "power" | "apparent_power" | "ratio" | "current" | "voltage" | "illuminance";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -411,5 +411,33 @@ describe("breaking capacity (R53) through the database, the engine and Lean", ()
         expect(refused.error).not.toBeNull();
       }
     }
+  });
+});
+
+describe("stated lighting values (R54) through the database, the engine and Lean", () => {
+  it("checks a stated illuminance and uniformity as stated, never recomputed", async () => {
+    // Invented: at least 500 lx and a uniformity of at least 60 %; the note states 520 lx and 0,55.
+    const illuminance = await check(
+      "threshold",
+      await requirement({ kind: "illuminance", comparator: "ge", threshold: "500", unit: "lx" }),
+    );
+    await enterAll(illuminance, { value: ["520", "lx"] });
+    const first = await run(illuminance);
+    expect([first.displayed_state, first.assurance]).toEqual(["satisfied", "formal_proof"]);
+    const uniformity = await check(
+      "threshold",
+      await requirement({ kind: "ratio", comparator: "ge", threshold: "60", unit: "%" }),
+    );
+    await enterAll(uniformity, { value: ["0,55", "1"] });
+    const second = await run(uniformity);
+    expect([second.displayed_state, second.assurance]).toEqual(["violated", "formal_proof"]);
+    expect([second.indicative, second.validation_status]).toEqual([true, "not_validated"]);
+    // A uniformity is no illuminance: a value in lux against a ratio is not verifiable.
+    const lux = await check(
+      "threshold",
+      await requirement({ kind: "ratio", comparator: "ge", threshold: "60", unit: "%" }),
+    );
+    await enterAll(lux, { value: ["520", "lx"] });
+    expect((await run(lux)).displayed_state).toBe("not_verifiable");
   });
 });

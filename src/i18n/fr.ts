@@ -1284,6 +1284,10 @@ export const fr: Messages = {
     ranks: "Rangs, annoncé / exigé",
     fireSafetyLine: "Écarts possibles seulement, jamais un avis de sécurité.",
     fireSafetyMore: "Énoncé complet",
+    electricalLine:
+      "Courants forts : ne remplace ni la vérification initiale par un organisme d'inspection, ni aucune attestation requise avant la mise sous tension.",
+    electricalStatement:
+      "L'outil compare les valeurs qu'indique une note de courants forts aux exigences qu'une personne a validées, en recalcule certaines à partir des données indiquées, et liste les écarts possibles avec leurs sources. Il ne dit pas qu'une installation est sûre ni qu'elle peut être mise sous tension. Il ne remplace ni le concepteur, ni la vérification initiale de l'installation par un organisme d'inspection, ni aucune attestation que l'installation exige avant sa mise sous tension, ni les essais sur site. L'éclairement et l'uniformité sont repris tels que le logiciel du concepteur les indique, jamais recalculés. L'éclairage de sécurité est une installation de sécurité : son rapprochement ne liste que des écarts possibles, jamais un bloc trouvé.",
     possibleGaps: "{count} écarts possibles",
     notShown: "{count} non affichés",
     notShownHint:
@@ -1483,6 +1487,7 @@ export const fr: Messages = {
       tag_reading: "Repères lus sur un plan",
       duration_value: "Durée calibrée",
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
+      lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -1751,6 +1756,7 @@ export const fr: Messages = {
       breaking_capacity_min: "Pouvoir de coupure minimal d'un appareil de protection",
       illuminance_min: "Éclairement moyen à maintenir minimal d'un local ou d'une zone",
       emergency_illuminance_min: "Éclairement minimal de l'éclairage de sécurité",
+      illuminance_uniformity_min: "Uniformité minimale de l'éclairement (minimum sur moyenne)",
     },
     deliverables: {
       air_flow_note: "Note de calcul des débits et bilan aéraulique",
@@ -2792,6 +2798,7 @@ export const fr: Messages = {
       precedence: "Primauté décidée par la règle",
       requirement_proposal: "Exigences proposées",
       smoke_reconciliation: "Rapprochement du désenfumage",
+      lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },
@@ -3205,6 +3212,77 @@ export const fr: Messages = {
         "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
+    },
+  },
+  lighting: {
+    open: "Éclairage de sécurité",
+    title: "Éclairage de sécurité : blocs par local ou cheminement",
+    intro:
+      "Chaque local ou cheminement d'évacuation d'une note de courants forts, avec les blocs d'éclairage de sécurité que la note lui donne, tel qu'une personne l'a saisi depuis un passage de la note, confronté aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans d'un lot courants forts. Chaque bloc manquant ou en trop est listé avec sa source, pour qu'une personne tranche ; l'outil ne tranche rien. Seuls les locaux, cheminements et blocs saisis sont recherchés, et un bloc en trop n'est recherché que sous un préfixe de repère qu'utilisent les blocs saisis. L'éclairement et l'uniformité sont calculés par le logiciel du concepteur : leurs valeurs indiquées sont vérifiées face aux exigences sur l'écran des vérifications, jamais recalculées.",
+    indicative: "Non validé, résultat indicatif",
+    earlierZones:
+      "{count} locaux ou cheminements ont été saisis sur un indice antérieur d'une note et ne sont pas rapprochés : saisissez-les à nouveau sur l'indice en cours.",
+    external: "L'éclairage de sécurité n'est lu que par les comptes de l'entreprise.",
+    noNote:
+      "Aucune note de courants forts : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot courants forts.",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun bloc n'est recherché.",
+    drawingsOff:
+      "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; ce rapprochement s'appuie donc sur les bordereaux et DPGF seulement : aucun bloc n'est dit manquant sur les plans ou en trop. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot courants forts ; aucun bloc n'est donc dit manquant sur ces plans ou en trop.",
+    drawingsOn: "Activer les plans pour cette vue",
+    drawingsBack: "Désactiver les plans",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    zones: {
+      title: "Locaux et cheminements des notes",
+      none: "Aucun local ni cheminement saisi.",
+      units: "Blocs d'éclairage de sécurité",
+      withdraw: "Retirer {zone}",
+    },
+    form: {
+      title: "Saisir un local ou un cheminement",
+      intro:
+        "Saisissez chaque local ou cheminement d'évacuation tel que la note le donne ; saisir à nouveau un local ou cheminement du même nom le remplace. Les repères sont séparés par des virgules.",
+      note: "Note",
+      zone: "Local ou cheminement",
+      units: "Blocs d'éclairage de sécurité (repères)",
+      fragment: "Passage de la note",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer",
+    },
+    kinds: { unit: "Bloc d'éclairage de sécurité" },
+    counts: {
+      title: "Décompte",
+      items:
+        "{zones} locaux ou cheminements, {items} blocs, dont {notSought} non lus par le motif de repère (listés)",
+      schedules:
+        "Bordereaux et DPGF : {sought} blocs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawings:
+        "Plans : {sought} blocs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      schedulesMissing: "Absents des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, dans aucun local ni cheminement",
+      drawingsMissing: "Absents des plans",
+      drawingsExtra: "Sur les plans, dans aucun local ni cheminement",
+      notSought: "Non lus par le motif de repère",
+      notRead: "Plans non lus",
+      unreadable: "Pages de plans non lues",
+      empty: "Rien de listé.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage de la note, ou le document n'est pas une note de courants forts.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des locaux et cheminements.",
+      invalid:
+        "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple BAES-11), une seule fois, et un local ou cheminement nomme au moins un bloc.",
     },
   },
   equipment: {

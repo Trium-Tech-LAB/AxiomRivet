@@ -1,9 +1,10 @@
 // R27: the fans and operated safety devices of each smoke zone of a smoke control note, set against
 // the schedules and, only when a person switches that source on for the view and R21 has read
-// tags, the zone drawings. Pure: the caller gathers only what
-// the account reads (R11). Fire safety (ROADMAP.md): only possible gaps are listed; an item found
-// is counted, never listed, and nothing here says that a zone or an installation has no problem.
-// Every count is the length of its list (invariant 5).
+// tags, the zone drawings. R54 reconciles the emergency lighting units of an electrical note the
+// same way (`reconcileZones`). Pure: the caller gathers only what the account reads (R11). Fire
+// safety (ROADMAP.md): only possible gaps are listed; an item found is counted, never listed, and
+// nothing here says that a zone or an installation has no problem. Every count is the length of
+// its list (invariant 5).
 import { findTags, type TagPattern } from "../tags/pattern";
 import type { DrawingRead, Listing } from "../tags/reconcile";
 
@@ -21,7 +22,15 @@ export type Zone = {
   passage: string;
 };
 
-export type ZoneItem = Omit<Zone, "fans" | "devices"> & { kind: Kind; tag: string };
+/** A zone of any reconciliation, its items in the order entered, each with its kind. */
+export type ItemZone<K extends string> = Omit<Zone, "fans" | "devices"> & {
+  items: { kind: K; tag: string }[];
+};
+
+export type ZoneItem<K extends string = Kind> = Omit<Zone, "fans" | "devices"> & {
+  kind: K;
+  tag: string;
+};
 
 /** The tag as R21 writes it with `pattern`, or null when the pattern does not read it whole. */
 function canonical(tag: string, pattern: TagPattern | null): string | null {
@@ -37,16 +46,32 @@ export function reconcileSmoke(
   /** Null: the drawings source is off (R21 is not measured on real drawings), never consulted. */
   zoneDrawings: DrawingRead[] | null,
 ) {
+  // A fan before a device, as entered.
+  const items = zones.map(({ fans, devices, ...zone }) => ({
+    ...zone,
+    items: [
+      ...fans.map((tag) => ({ kind: "fan" as const, tag })),
+      ...devices.map((tag) => ({ kind: "device" as const, tag })),
+    ],
+  }));
+  return reconcileZones<Kind>(items, pattern, schedules, zoneDrawings);
+}
+
+/** The reconciliation of R27, for zones whose items have any kinds (R54: emergency lighting). */
+export function reconcileZones<K extends string>(
+  zones: ItemZone<K>[],
+  pattern: TagPattern | null,
+  schedules: Listing[],
+  /** Null: the drawings source is off (R21 is not measured on real drawings), never consulted. */
+  zoneDrawings: DrawingRead[] | null,
+) {
   const drawings = zoneDrawings ?? [];
   // One item per tag of a zone as the pattern reads it: "VED-11" and "VED 11" are one item (the
-  // first written is kept, a fan before a device).
+  // first written is kept).
   const seen = new Set<string>();
-  const items: (ZoneItem & { key: string | null })[] = zones
-    .flatMap(({ fans, devices, ...zone }) =>
-      [
-        ...fans.map((tag) => ({ ...zone, kind: "fan" as const, tag })),
-        ...devices.map((tag) => ({ ...zone, kind: "device" as const, tag })),
-      ].map((i) => ({ ...i, key: canonical(i.tag, pattern) })),
+  const items: (ZoneItem<K> & { key: string | null })[] = zones
+    .flatMap(({ items: entered, ...zone }) =>
+      entered.map((i) => ({ ...zone, ...i, key: canonical(i.tag, pattern) })),
     )
     .filter((i) => {
       if (i.key === null) return true;
@@ -62,7 +87,7 @@ export function reconcileSmoke(
   const prefixOf = (tag: string) => prefixes.find((p) => tag.startsWith(p)) ?? null;
   // An extra is a tag of a prefix the note's items use (a smoke fan or device by the note's own
   // naming), absent from every zone; its kinds are those of the items sharing its prefix.
-  const kindsOf = new Map<string, Set<Kind>>();
+  const kindsOf = new Map<string, Set<K>>();
   for (const i of sought) {
     const p = prefixOf(i.key ?? "");
     if (p) kindsOf.set(p, (kindsOf.get(p) ?? new Set()).add(i.kind));
@@ -148,3 +173,4 @@ export function reconcileSmoke(
 }
 
 export type SmokeReconciliation = ReturnType<typeof reconcileSmoke>;
+export type ZoneReconciliation<K extends string> = ReturnType<typeof reconcileZones<K>>;

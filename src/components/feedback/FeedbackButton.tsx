@@ -22,7 +22,7 @@ export type ComputedSubject =
       locator: { duration: string; kind: string; work_package_id: string | null };
     }
   | {
-      kind: "smoke_reconciliation_item";
+      kind: "smoke_reconciliation_item" | "lighting_reconciliation_item";
       anchorId: string;
       locator: { list: (typeof SMOKE_LISTS)[number]; tag: string | null; zone_id: string | null };
     };

@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { ElectricalStatement } from "@/components/electrical/ElectricalStatement";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
@@ -136,6 +137,7 @@ function ChecksPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("checks.intro")}</p>
+      {checks.workPackages.some((w) => w.trade === "electrical_power") && <ElectricalStatement />}
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {

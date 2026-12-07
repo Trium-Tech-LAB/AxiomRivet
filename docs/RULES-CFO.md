@@ -174,6 +174,36 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   covering another); the recomputed one `shortCircuit`, with `leastUpperRoot` for the rounding.
   A current shown one unit of the twelfth digit low, or a factor dropped, is rejected.
 
+### Lighting and emergency lighting (R54)
+
+- **Stated values, never recomputed.** Illuminance and uniformity are computed by the designer's
+  software. Their stated values are checked with the generic `threshold` rule against a validated
+  requirement: a maintained or emergency illuminance in lx (templates `illuminance_min`,
+  `emergency_illuminance_min`) and a uniformity as a ratio (template
+  `illuminance_uniformity_min`, minimum over average). The check proves the comparison of the
+  stated value with the bound, nothing of how the value was computed. Worked example (invented,
+  `FAB-STD-150`): 520 lx against at least 500 lx is satisfied; a uniformity of 0.55 against at
+  least 60 % is violated; a value in lx against a ratio is not verifiable.
+- **Emergency lighting units, reconciled.** On the screen "Emergency lighting"
+  (`/projects/$projectId/lighting`), a producer or checker of ours enters each room or escape
+  route of an electrical power note with the units the note gives it, citing an exact passage
+  of the note (`record_lighting_zone`, insert-only table `lighting_zone`, migration
+  `20270111101000`). The units are set against the DPGF and schedule pieces in force of an
+  electrical power package or common to all, and against the drawings of an electrical power
+  package only when a person switches that source on for the view and R21 has read tags there:
+  the same reconciliation as the smoke zones of R27 (`reconcileZones`), with the same limits
+  (only the units entered are looked for; an extra unit only under a tag prefix the entered
+  units use; R21 not measured on real drawings, said on the screen).
+- **Safety installation.** Emergency lighting is treated as fire safety: the feature
+  `lighting_reconciliation` is marked fire safety, only possible gaps are listed (a unit found is
+  counted, never listed), and each listed gap or list takes a report (`send_item_feedback`,
+  kind `lighting_reconciliation_item`, checked against the zone of the note that lists the tag).
+  A design office reads and enters nothing of it.
+- **Statement.** The checks screen of a project with an electrical power package and the
+  emergency lighting screen say that the tool replaces neither the initial verification of the
+  installation by an inspection body nor any certificate the installation needs before it is
+  energised, with the full statement one action away.
+
 ## Tests
 
 - `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity
@@ -190,3 +220,9 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   requirement of another quantity, an unknown input refused.
 - `tests/e2e/electrical-checks.spec.ts`: the electrical group on the checks screen, a power
   balance and the first link of the cable chain run from the screen, en and fr.
+- R54: `tests/unit/lighting-reconcile.test.ts` (each planted missing and extra unit, counts, the
+  drawings off until switched on, no pattern), `tests/db/emergency-lighting.test.ts` (the same
+  through the database, every guard, insert-only, what each account reads and enters, a report
+  on a gap), the stated illuminance and uniformity in `tests/db/electrical-rules.test.ts`, and
+  `tests/e2e/lighting.spec.ts` (the statement on both screens, a room entered, its gaps listed
+  and reported, the drawings switched on, en and fr). Fixture `note-eclairage-cfo.docx`.
