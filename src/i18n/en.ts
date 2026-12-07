@@ -1555,6 +1555,7 @@ export const en = {
       duration_value: "Calibrated duration",
       smoke_reconciliation_item: "Smoke control reconciliation item",
       lighting_reconciliation_item: "Emergency lighting reconciliation item",
+      fire_detection_reconciliation_item: "Fire safety system reconciliation item",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -2865,6 +2866,7 @@ export const en = {
       requirement_proposal: "Proposed requirements",
       smoke_reconciliation: "Smoke control reconciliation",
       lighting_reconciliation: "Emergency lighting reconciliation",
+      fire_detection_reconciliation: "Fire safety system reconciliation",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
     },
@@ -3278,6 +3280,93 @@ export const en = {
         "Only a producer or checker of the contractor, within the note's work packages, enters zones.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as VED-11), once, a zone names at least one item, and no tag is both a fan and a device.",
+    },
+  },
+  fireDetection: {
+    open: "Fire safety system",
+    title: "Fire safety system: correspondence table against smoke control",
+    intro:
+      "Each safety zone of the correspondence table of the fire safety system, with the detection zones that trigger it and the operated safety devices it acts on, as a person entered it from a passage of the table, set against the smoke zones of the smoke control notes, the schedules and bills (DPGF) in force and, when the tag reading has read tags, the drawings of a low-current work package. Each possible gap is listed with both sources for a person to resolve; the tool resolves nothing and never takes the role of the fire safety system coordinator.",
+    indicative: "Not validated, indicative result",
+    earlierRows:
+      "{count} safety zones were entered on an earlier index of a table and are not reconciled: enter them again on the current index.",
+    external: "The fire safety system is read by the contractor's own accounts only.",
+    noTable:
+      "No document in a low-current work package: import the correspondence table as an execution document of a register entry in a low-current work package.",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no device is compared, only the zone names.",
+    noSmokeZone:
+      "No smoke zone you can read: enter the smoke zones on the smoke control screen, or ask for access to the smoke control package. Until then every safety zone shows as no smoke zone.",
+    drawingsOff:
+      "Drawings: off. The tag reading of drawings is not measured on real drawings, so the operated devices are compared with the schedules and the bills only. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Drawings: switched on, not compared. The tag reading has read no tag on the drawings of a low-current work package.",
+    drawingsOn: "Switch the drawings on for this view",
+    drawingsBack: "Switch the drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    rows: {
+      title: "Safety zones of the tables",
+      none: "No safety zone entered yet.",
+      detection: "Detection zones",
+      devices: "Operated safety devices",
+      withdraw: "Withdraw {zone}",
+    },
+    form: {
+      title: "Enter a safety zone",
+      intro:
+        "Enter each safety zone as the correspondence table gives it; entering one of the same name again replaces it. Name it as the smoke control note names its smoke zone when they are the same zone. Items are separated by commas.",
+      table: "Table",
+      zone: "Safety zone",
+      detection: "Detection zones that trigger it",
+      devices: "Operated safety devices (tags)",
+      fragment: "Passage of the table",
+      passage: "Cited text (exact)",
+      save: "Save",
+    },
+    kinds: { fan: "Fan", device: "Operated safety device" },
+    counts: {
+      title: "Counts",
+      zones:
+        "{rows} safety zones, {smokeZones} smoke zones read, {matched} matched by name; {smokeZoneWithoutRow} smoke zones without a safety zone (listed), {rowZoneNotSmoke} safety zones that are no smoke zone (listed)",
+      devices:
+        "Smoke control items compared: {compared}, {smokeItemNotOperated} not operated by their safety zone (listed), {operatedItemNotInZone} smoke control items operated in another zone (listed), {found} operated (not listed: possible gaps only)",
+      tags: "Operated devices: {items}, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} devices looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Drawings: {sought} devices looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      smokeZoneWithoutRow: "Smoke zones that no safety zone of the table names",
+      rowZoneNotSmoke:
+        "Safety zones that are no smoke zone (a compartment, a door group: to review)",
+      smokeItemNotOperated:
+        "Smoke control items the safety zone of their smoke zone does not operate",
+      operatedItemNotInZone:
+        "Smoke control items operated by a safety zone whose smoke zone does not list them",
+      schedulesMissing: "Operated devices missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, operated by no safety zone",
+      drawingsMissing: "Operated devices missing from the drawings",
+      drawingsExtra: "On the drawings, operated by no safety zone",
+      notSought: "Not read by the tag pattern",
+      notRead: "Drawings not read",
+      unreadable: "Pages of drawings not read",
+      empty: "Nothing listed.",
+    },
+    smokeSource: "Smoke control: {note} « {passage} »",
+    tableSource: "Table: {table} « {passage} »",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the table, or the document is not a low-current document of the register.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the table's work packages, enters safety zones.",
+      invalid:
+        "Refused: each tag is written as a prefix and a number (such as VDF-11), once; a safety zone names at least one device; a detection zone has at most 40 characters.",
     },
   },
   lighting: {

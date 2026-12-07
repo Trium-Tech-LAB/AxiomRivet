@@ -33,7 +33,7 @@ export type ZoneItem<K extends string = Kind> = Omit<Zone, "fans" | "devices"> &
 };
 
 /** The tag as R21 writes it with `pattern`, or null when the pattern does not read it whole. */
-function canonical(tag: string, pattern: TagPattern | null): string | null {
+export function canonical(tag: string, pattern: TagPattern | null): string | null {
   if (!pattern) return null;
   const [match, ...rest] = findTags(tag, pattern);
   return match && rest.length === 0 && match.found === tag ? match.tag : null;

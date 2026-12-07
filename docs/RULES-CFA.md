@@ -68,10 +68,49 @@ acceptance report) and the inventory hints passed to the note reader. The new qu
 (`device_count`, `duration`, `electric_charge`) are validated by a person; the requirement prompt
 (`requirement-4`) does not propose them.
 
+## Correspondence table against smoke control (R61)
+
+The correspondence table of the fire safety system (or its identity file) is a document of the
+register in a low-current work package, whatever its register kind. A producer or checker of
+ours enters each of its safety zones, with the detection zones that trigger it and the operated
+safety devices it acts on, citing an exact passage of the table (migration `20270115100300`,
+insert-only `correspondence_row`, `record_correspondence_row`; a row of the same safety zone
+replaces the earlier one, a withdrawal removes it). Screen `/projects/$projectId/fire-detection`,
+in the menu of accounts that see a low-current package.
+
+Reconciled when read (`src/lib/fire-detection/reconcile.ts`), counted, each gap with both sources:
+
+- a smoke zone of a smoke control note (R27) that no safety zone names;
+- a safety zone that is no smoke zone (a compartment or a door group may be one: a name to review);
+- a fan or operated device of a smoke zone that the safety zone of the same name does not operate;
+- a device operated by a safety zone, under a tag prefix the smoke zones use, that the smoke zone
+  of the same name does not list;
+- the operated devices against the schedules and bills in force of a low-current package or
+  common to every package and, only when a person switches the source on for the view, the
+  drawings read by R21 (R27's `reconcileZones`).
+
+Fire safety: the feature subject `fire_detection_reconciliation` is marked fire safety, so only
+possible gaps are listed, an item found is counted and never listed, the screen carries the fire
+safety statement, and the tool never takes the role of the fire safety system coordinator. Each
+gap and each list as a whole takes a report (`send_fire_detection_feedback`, checked against the
+row, smoke zone, listing or drawing that lists it).
+
+Choices and limits:
+
+- zones are matched by name (case and spaces ignored), devices by the tag the project's pattern
+  reads; a different naming of the same zone shows as two gaps, listed for a person;
+- the detection zones are entered, shown and kept, but compared with nothing: no other source of
+  the tool holds them (R27's notes have smoke zones only);
+- an account that reads the table but no smoke control note (limited to the low-current package)
+  sees every safety zone as no smoke zone; the screen says so (more gaps, never fewer);
+- the drawings source stays off by default: R21 is not measured on real drawings.
+
 ## Tests
 
 `engine/tests/low_current.rs` (worked examples, both reserves, amperes, seconds, refusals),
 `tests/unit/lean-low-current.test.ts` (proved, refuted, altered certificate and forged products
 rejected), `tests/db/note-pipeline.test.ts` (each rule from a note through the simulated model, a
 person's validation, the engine and Lean, displayed as a fire safety rule),
-`tests/unit/dictionary.test.ts`, `tests/unit/calc-note.test.ts`.
+`tests/unit/dictionary.test.ts`, `tests/unit/calc-note.test.ts`; R61:
+`tests/unit/fire-detection-reconcile.test.ts`, `tests/db/fire-detection.test.ts` (planted gaps,
+guards, insert-only, accounts, reports), `tests/e2e/fire-detection.spec.ts` (en and fr).

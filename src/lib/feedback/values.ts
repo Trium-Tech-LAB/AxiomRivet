@@ -15,12 +15,14 @@ export const RESULT_KINDS = [
   "smoke_reconciliation_item",
   "remark_sort",
   "lighting_reconciliation_item",
+  "fire_detection_reconciliation_item",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [
   "duration_value",
   "smoke_reconciliation_item",
   "lighting_reconciliation_item",
+  "fire_detection_reconciliation_item",
 ] as const;
 /**
  * The lists of the smoke control reconciliation (R27) whose items may be reported; the emergency
@@ -32,6 +34,17 @@ export const SMOKE_LISTS = [
   "schedules_extra",
   "drawings_missing",
   "drawings_extra",
+] as const;
+/**
+ * The lists of the fire safety system's reconciliation (R61): R27's, then the zones and devices
+ * compared with smoke control (public.send_fire_detection_feedback).
+ */
+export const FIRE_DETECTION_LISTS = [
+  ...SMOKE_LISTS,
+  "operated_item_not_in_zone",
+  "row_zone_not_smoke",
+  "smoke_zone_without_row",
+  "smoke_item_not_operated",
 ] as const;
 export const FEEDBACK_CATEGORIES = ["wrong", "missed", "unclear"] as const;
 export const TRIAGE_DECISIONS = ["confirmed", "rejected", "duplicate"] as const;

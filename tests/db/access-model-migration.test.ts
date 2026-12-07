@@ -414,6 +414,8 @@ describe("the catalog (design test 2)", () => {
       smoke: ["record_smoke_zone"],
       // R54: the same, on an electrical power note.
       lighting: ["record_lighting_zone"],
+      // R61: the same, on a document of a low-current package (the correspondence table).
+      fireDetection: ["record_correspondence_row"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
@@ -500,6 +502,7 @@ describe("the catalog (design test 2)", () => {
         "record_assessment",
         "report_bug",
         "send_feedback",
+        "send_fire_detection_feedback",
         "send_item_feedback",
         "stage_intake",
       ],

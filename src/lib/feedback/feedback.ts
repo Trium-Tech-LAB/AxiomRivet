@@ -12,6 +12,7 @@ import {
 import {
   COMPUTED_KINDS,
   FEEDBACK_CATEGORIES,
+  FIRE_DETECTION_LISTS,
   RESULT_KINDS,
   SMOKE_LISTS,
   TRIAGE_DECISIONS,
@@ -42,6 +43,7 @@ export const sendItemFeedbackFn = createServerFn({ method: "POST" })
           work_package_id: locatorValue,
         }),
         z.object({ list: z.enum(SMOKE_LISTS), tag: locatorValue, zone_id: locatorValue }),
+        z.object({ list: z.enum(FIRE_DETECTION_LISTS), tag: locatorValue, zone_id: locatorValue }),
       ]),
       category: z.enum(FEEDBACK_CATEGORIES),
       comment: z.string().trim().max(4000).optional(),

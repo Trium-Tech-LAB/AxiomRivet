@@ -1581,6 +1581,7 @@ export const fr: Messages = {
       duration_value: "Durée calibrée",
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
       lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
+      fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -2910,6 +2911,7 @@ export const fr: Messages = {
       requirement_proposal: "Exigences proposées",
       smoke_reconciliation: "Rapprochement du désenfumage",
       lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
+      fire_detection_reconciliation: "Rapprochement du SSI",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },
@@ -3323,6 +3325,93 @@ export const fr: Messages = {
         "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
+    },
+  },
+  fireDetection: {
+    open: "SSI",
+    title: "SSI : tableau de correspondance face au désenfumage",
+    intro:
+      "Chaque zone de sécurité du tableau de correspondance du SSI, avec les zones de détection qui la déclenchent et les dispositifs actionnés de sécurité qu'elle commande, tel qu'une personne l'a saisie depuis un passage du tableau, confrontée aux zones de désenfumage des notes de désenfumage, aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans d'un lot courants faibles. Chaque écart possible est listé avec ses deux sources, pour qu'une personne tranche ; l'outil ne tranche rien et ne tient jamais le rôle du coordinateur SSI.",
+    indicative: "Non validé, résultat indicatif",
+    earlierRows:
+      "{count} zones de sécurité ont été saisies sur un indice antérieur d'un tableau et ne sont pas rapprochées : saisissez-les à nouveau sur l'indice en cours.",
+    external: "Le SSI n'est lu que par les comptes de l'entreprise.",
+    noTable:
+      "Aucun document dans un lot courants faibles : importez le tableau de correspondance comme document d'exécution d'une entrée du registre d'un lot courants faibles.",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun dispositif n'est comparé, seulement les noms de zones.",
+    noSmokeZone:
+      "Aucune zone de désenfumage que vous pouvez lire : saisissez les zones sur l'écran du désenfumage, ou demandez l'accès au lot désenfumage. D'ici là, chaque zone de sécurité apparaît sans zone de désenfumage.",
+    drawingsOff:
+      "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; les dispositifs actionnés sont donc comparés aux bordereaux et DPGF seulement. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot courants faibles.",
+    drawingsOn: "Activer les plans pour cette vue",
+    drawingsBack: "Désactiver les plans",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    rows: {
+      title: "Zones de sécurité des tableaux",
+      none: "Aucune zone de sécurité saisie.",
+      detection: "Zones de détection",
+      devices: "Dispositifs actionnés de sécurité",
+      withdraw: "Retirer {zone}",
+    },
+    form: {
+      title: "Saisir une zone de sécurité",
+      intro:
+        "Saisissez chaque zone de sécurité telle que le tableau de correspondance la donne ; saisir à nouveau une zone du même nom la remplace. Nommez-la comme la note de désenfumage nomme sa zone lorsqu'il s'agit de la même zone. Les éléments sont séparés par des virgules.",
+      table: "Tableau",
+      zone: "Zone de sécurité",
+      detection: "Zones de détection qui la déclenchent",
+      devices: "Dispositifs actionnés de sécurité (repères)",
+      fragment: "Passage du tableau",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer",
+    },
+    kinds: { fan: "Ventilateur", device: "Dispositif actionné de sécurité" },
+    counts: {
+      title: "Décompte",
+      zones:
+        "{rows} zones de sécurité, {smokeZones} zones de désenfumage lues, {matched} rapprochées par leur nom ; {smokeZoneWithoutRow} zones de désenfumage sans zone de sécurité (listées), {rowZoneNotSmoke} zones de sécurité sans zone de désenfumage (listées)",
+      devices:
+        "Éléments de désenfumage comparés : {compared}, {smokeItemNotOperated} non commandés par leur zone de sécurité (listés), {operatedItemNotInZone} éléments de désenfumage commandés dans une autre zone (listés), {found} commandés (non listés : écarts possibles seulement)",
+      tags: "Dispositifs actionnés : {items}, dont {notSought} non lus par le motif de repère (listés)",
+      schedules:
+        "Bordereaux et DPGF : {sought} dispositifs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawings:
+        "Plans : {sought} dispositifs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      smokeZoneWithoutRow: "Zones de désenfumage qu'aucune zone de sécurité du tableau ne nomme",
+      rowZoneNotSmoke:
+        "Zones de sécurité sans zone de désenfumage (un compartiment, un groupe de portes : à revoir)",
+      smokeItemNotOperated:
+        "Éléments de désenfumage que la zone de sécurité de leur zone ne commande pas",
+      operatedItemNotInZone:
+        "Éléments de désenfumage commandés par une zone de sécurité dont la zone de désenfumage ne les liste pas",
+      schedulesMissing: "Dispositifs actionnés absents des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, commandés par aucune zone de sécurité",
+      drawingsMissing: "Dispositifs actionnés absents des plans",
+      drawingsExtra: "Sur les plans, commandés par aucune zone de sécurité",
+      notSought: "Non lus par le motif de repère",
+      notRead: "Plans non lus",
+      unreadable: "Pages de plans non lues",
+      empty: "Rien de listé.",
+    },
+    smokeSource: "Désenfumage : {note} « {passage} »",
+    tableSource: "Tableau : {table} « {passage} »",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage du tableau, ou le document n'est pas un document courants faibles du registre.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du tableau, saisit des zones de sécurité.",
+      invalid:
+        "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VDF-11), une seule fois ; une zone de sécurité nomme au moins un dispositif ; une zone de détection a au plus 40 caractères.",
     },
   },
   lighting: {

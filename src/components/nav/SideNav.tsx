@@ -34,6 +34,7 @@ import {
   Search,
   Send,
   Settings,
+  Siren,
   Stethoscope,
   Sun,
   Tags,
@@ -131,6 +132,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("equipment", "equipment.open", Fan),
       p("smoke", "smoke.open", Wind, { trades: ["hvac", "smoke_control"] }),
       p("lighting", "lighting.open", Lightbulb, { trades: ["electrical_power"] }),
+      p("fire-detection", "fireDetection.open", Siren, { trades: ["low_current"] }),
     ],
   },
   {

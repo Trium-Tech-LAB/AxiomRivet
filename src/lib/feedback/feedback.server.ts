@@ -42,13 +42,27 @@ export async function sendFeedback(
 export async function sendItemFeedback(
   db: Db,
   input: {
-    kind: "duration_value" | "smoke_reconciliation_item" | "lighting_reconciliation_item";
+    kind:
+      | "duration_value"
+      | "smoke_reconciliation_item"
+      | "lighting_reconciliation_item"
+      | "fire_detection_reconciliation_item";
     anchorId: string;
     locator: Record<string, string | null>;
     category: Enums["feedback_category"];
     comment?: string;
   },
 ) {
+  // R61 has its own lists and checks (public.send_fire_detection_feedback).
+  if (input.kind === "fire_detection_reconciliation_item") {
+    const { error } = await db.rpc("send_fire_detection_feedback", {
+      p_anchor_id: input.anchorId,
+      p_locator: input.locator,
+      p_category: input.category,
+      ...(input.comment?.trim() && { p_comment: input.comment }),
+    });
+    return outcome(error);
+  }
   const { error } = await db.rpc("send_item_feedback", {
     p_subject_kind: input.kind,
     p_anchor_id: input.anchorId,
