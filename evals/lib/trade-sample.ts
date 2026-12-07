@@ -8,7 +8,7 @@ import {
   reportMarkdown,
 } from "../../src/lib/sampled-audit/estimate.ts";
 
-export type Trade = "hvac" | "smoke_control" | "electrical_power";
+export type Trade = "hvac" | "smoke_control" | "electrical_power" | "low_current";
 
 export type TradeThresholds = {
   /** Highest miss rate on `no_gap` (missed / reviewed). */
