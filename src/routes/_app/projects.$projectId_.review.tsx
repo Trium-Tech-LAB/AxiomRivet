@@ -95,6 +95,11 @@ function ReviewScreen() {
     dropped: 0,
     copiedFrom: undefined,
   });
+  // Rebuilt when the assessment changes, never when the same one is read again: a reload of the
+  // screen (after an action, or the model's batch still running) must not wipe what the person is
+  // typing. An assessment is never updated (a decision inserts a new row), so its id names its
+  // content.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the id stands for the assessment's value
   useEffect(() => {
     setDraft({
       assessmentId: assessment?.id ?? "",
@@ -106,7 +111,7 @@ function ReviewScreen() {
       copiedFrom: undefined,
     });
     setCitationIndex(0);
-  }, [assessment]);
+  }, [assessment?.id]);
   const edited =
     !!assessment &&
     (draft.merit !== assessment.technical_merit ||
