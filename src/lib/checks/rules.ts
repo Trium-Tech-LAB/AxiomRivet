@@ -31,6 +31,7 @@ export const ENGINE_RULES = [
   "power_balance",
   "device_rating_vs_design_current",
   "permissible_current_vs_device",
+  "voltage_drop",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -77,6 +78,7 @@ export const RULE_GROUPS = {
     "power_balance",
     "device_rating_vs_design_current",
     "permissible_current_vs_device",
+    "voltage_drop",
   ],
 } as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
 
@@ -119,6 +121,17 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   power_balance: ["power_factor"],
   device_rating_vs_design_current: ["device_rating", "design_current"],
   permissible_current_vs_device: ["tabulated_current", "device_rating", "device_factor"],
+  voltage_drop: [
+    "phase_factor",
+    "current",
+    "length",
+    "cross_section",
+    "resistivity",
+    "reactance",
+    "power_factor",
+    "sine",
+    "voltage",
+  ],
 };
 
 /**
@@ -175,11 +188,21 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   power_balance: [],
   device_rating_vs_design_current: ["device_rating", "design_current"],
   permissible_current_vs_device: ["tabulated_current", "device_rating"],
+  voltage_drop: [
+    "phase_factor",
+    "current",
+    "length",
+    "cross_section",
+    "resistivity",
+    "reactance",
+    "power_factor",
+  ],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
   power_balance: ["power_factor"],
   permissible_current_vs_device: ["device_factor"],
+  voltage_drop: ["sine", "voltage"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -235,6 +258,13 @@ export const INPUT_NAMES = [
   "tabulated_current",
   "correction",
   "device_factor",
+  "phase_factor",
+  "current",
+  "cross_section",
+  "resistivity",
+  "reactance",
+  "sine",
+  "voltage",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

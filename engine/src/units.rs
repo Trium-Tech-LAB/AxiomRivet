@@ -39,6 +39,11 @@ pub enum Dimension {
     ApparentPower,
     /// Illuminance (R49), in lux.
     Illuminance,
+    /// Resistivity of a conductor (R52), in ohm metres; usually written in ohm square
+    /// millimetres per metre.
+    Resistivity,
+    /// Reactance per unit length of a cable (R52), in ohms per metre.
+    ReactancePerLength,
 }
 
 impl Dimension {
@@ -67,6 +72,8 @@ impl Dimension {
             Dimension::Voltage => "V",
             Dimension::ApparentPower => "VA",
             Dimension::Illuminance => "lx",
+            Dimension::Resistivity => "ohm.m",
+            Dimension::ReactancePerLength => "ohm/m",
         }
     }
 
@@ -152,6 +159,17 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "va" => (ApparentPower, 1, 1),
         "kva" => (ApparentPower, 1000, 1),
         "lx" | "lux" => (Illuminance, 1, 1),
+        // R52. The ohm folds to a lower-case omega from either of its code points (U+03A9,
+        // U+2126). As for the ampere, "mω" is the milliohm, never a megohm.
+        "ohm.mm2/m"
+        | "ohm\u{00b7}mm2/m"
+        | "\u{03c9}.mm2/m"
+        | "\u{03c9}\u{00b7}mm2/m"
+        | "\u{03c9}mm2/m" => (Resistivity, 1, 1_000_000),
+        "ohm.m" | "ohm\u{00b7}m" | "\u{03c9}.m" | "\u{03c9}\u{00b7}m" => (Resistivity, 1, 1),
+        "ohm/m" | "\u{03c9}/m" => (ReactancePerLength, 1, 1),
+        "mohm/m" | "m\u{03c9}/m" => (ReactancePerLength, 1, 1000),
+        "ohm/km" | "\u{03c9}/km" => (ReactancePerLength, 1, 1000),
         _ => return None,
     })
 }

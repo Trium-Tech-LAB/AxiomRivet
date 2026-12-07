@@ -26,8 +26,11 @@ of NF C 15-100 never enter the repository; tests use invented tables under inven
 | apparent power | `VA`, `kVA` | `VA` |
 | illuminance | `lx`, `lux` | `lx` |
 | cross-section | `mm2`, `m2` (an area) | `m2` |
+| resistivity (R52) | `ohm.mm2/m`, `Ω·mm²/m`, `ohm.m`, `Ω·m` | `ohm.m` |
+| reactance per length (R52) | `ohm/m`, `mohm/m`, `mΩ/m`, `ohm/km`, `Ω/km` | `ohm/m` |
 
-An apparent power is never compared with an active power, nor added to one: the engine and Lean
+The ohm is read from either of its code points (Ω U+03A9, Ω U+2126); as for the ampere, `mΩ`
+is the milliohm, never a megohm. An apparent power is never compared with an active power, nor added to one: the engine and Lean
 keep them as two dimensions. The calculation-note reader takes the electrical units in capitals
 only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 
@@ -38,6 +41,7 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 | `power_balance` (R50) | balance | `source.N` (powers), `consumer.N.power`, `consumer.N.utilisation`, `consumer.N.simultaneity` (ratios), `power_factor` (ratio, only when needed) | Σ sources | Σ (P × K<sub>u</sub> × K<sub>s</sub>), divided by cos φ when needed, + threshold or × (1 + threshold) | any |
 | `device_rating_vs_design_current` (R51) | balance | `device_rating` (I<sub>n</sub> or I<sub>r</sub>), `design_current` (I<sub>B</sub>) | I<sub>n</sub> | I<sub>B</sub> + threshold, or × (1 + threshold) | any |
 | `permissible_current_vs_device` (R51) | balance | `tabulated_current`, `correction.N` (ratios, none or more), `device_rating`, `device_factor` (ratio > 0, only when the governing text sets one) | I<sub>z</sub> = tabulated × Π corrections | (device factor ×) I<sub>n</sub> + threshold, or × (1 + threshold) | any |
+| `voltage_drop` (R52) | recomputed value | `phase_factor` (b), `current` (I), `length` (L), `cross_section` (S), `resistivity` (ρ), `reactance` (x), `power_factor` (cos φ), `sine` (sin φ, when stated), `voltage` (U, against a ratio only) | ΔU = b I L (ρ cos φ / S + x sin φ), or ΔU / U | threshold | `le` `lt` |
 
 ### Power balance (R50)
 
@@ -91,10 +95,40 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   terms multiplied together, the device factor a positive ratio; a certificate computed with a
   factor that is then dropped, or a correction written in amperes, is rejected.
 
+### Voltage drop (R52)
+
+- **Formula.** ΔU = b · I · L · (ρ · cos φ / S + x · sin φ), every factor as the note states it:
+  the phase factor b (1 for a three-phase circuit, 2 for a single-phase one, by the note's
+  convention), the design current, the length, the section, the resistivity and the reactance
+  per length of the conductor (from the note or the deployer's tables, never assumed), and the
+  power factor. Against a threshold in volts A is ΔU and no voltage is read (one given is
+  refused); against a ratio A is ΔU / U, U the stated voltage. A voltage drop is a maximum: `le`
+  or `lt` only. The cosine is greater than 0 and at most 1, a stated sine at most 1.
+- **With the sine stated** the comparison is direct and exact.
+- **Without it** sin φ = √(1 − cos² φ) is in general irrational. The engine isolates the root and
+  squares: with P = b I L ρ cos φ / S and Q = b I L x, ΔU ≤ D (D the threshold, times U against a
+  ratio) holds exactly when P ≤ D and Q² (1 − cos² φ) ≤ (D − P)² (both strict for `lt`); when P
+  alone exceeds D the drop does too, and the certificate is 1 against 0. The certificate is on
+  those squares, so the decision is exact, never rounded. The value shown is ΔU with the sine
+  rounded up to 12 digits (the least n / 10¹² whose square reaches 1 − cos² φ); Lean checks both
+  the squared certificate and that the sine shown is that rounding, and recomputes the value
+  shown from it. Known limit: a drop within 10⁻¹² of the bound may show a value a hair above a
+  bound it satisfies; the decision is the exact one.
+- **Worked example** (invented resistivity and reactance). 100 A over 50 m of 25 mm², ρ = 0.0225
+  Ω·mm²/m, x = 0.08 mΩ/m, cos φ = 0.8, 400 V, three-phase: ΔU = 5000 × (0.00072 + 0.000048) =
+  3.84 V, 0.96 % of 400 V, satisfied against 1 %, violated against 0.9 %, with sin φ = 0.6 stated
+  or derived. With cos φ = 0.85 and no sine stated: about 4.036 V, 1.009 %, violated against 1 %
+  and satisfied against 1.1 %.
+- **Lean.** Methods `voltageDrop` (sine stated) and `voltageDropDerived`; a sine one unit of the
+  twelfth digit too high or too low, or a stated sine passed as derived, is rejected.
+
 ## Tests
 
 - `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity
-  and in percent, currents in kA and mA, one dimension per side, every refusal.
+  and in percent, currents in kA and mA, one dimension per side, every refusal; for the voltage
+  drop, the decision by squaring equal to the direct one on angles with a rational sine, for
+  every threshold from 0.50 % to 1.50 % and both comparators, and the rounded-up sine the least
+  twelve-digit upper bound.
 - `tests/unit/lean.test.ts`: the same examples proved and refuted, a forged power factor or
   device factor and a correction in amperes rejected.
 - `tests/db/electrical-rules.test.ts`: checks run on an electrical package (formal proof,

@@ -1199,6 +1199,8 @@ export const fr: Messages = {
         "Dimensionnement des câbles (1) : courant assigné ou de réglage de la protection contre le courant d'emploi",
       permissible_current_vs_device:
         "Dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
+      voltage_drop:
+        "Chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance",
     },
     ruleGroups: {
       general: "Général",
@@ -1251,6 +1253,13 @@ export const fr: Messages = {
       tabulated_current: "Courant tabulé du câble",
       correction: "Facteur de correction",
       device_factor: "Coefficient appliqué au courant de la protection par le texte applicable",
+      phase_factor: "Coefficient de phase (1 en triphasé, 2 en monophasé, tel qu'indiqué)",
+      current: "Courant",
+      cross_section: "Section du conducteur",
+      resistivity: "Résistivité du conducteur",
+      reactance: "Réactance linéique",
+      sine: "Sinus de l'angle (sin \u03c6), s'il est indiqué",
+      voltage: "Tension de référence de la chute",
     },
     item: "{name} {n}",
     optional: "facultatif",

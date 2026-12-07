@@ -1177,6 +1177,8 @@ export const en = {
         "Cable sizing (1): rated or set current of the protective device against the design current",
       permissible_current_vs_device:
         "Cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
+      voltage_drop:
+        "Voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor",
     },
     ruleGroups: {
       general: "General",
@@ -1229,6 +1231,13 @@ export const en = {
       tabulated_current: "Tabulated current of the cable",
       correction: "Correction factor",
       device_factor: "Factor applied to the device current by the governing text",
+      phase_factor: "Phase factor (1 three-phase, 2 single-phase, as stated)",
+      current: "Current",
+      cross_section: "Conductor cross-section",
+      resistivity: "Resistivity of the conductor",
+      reactance: "Reactance per unit length",
+      sine: "Sine of the angle (sin \u03c6), when stated",
+      voltage: "Voltage the drop is taken over",
     },
     item: "{name} {n}",
     optional: "optional",

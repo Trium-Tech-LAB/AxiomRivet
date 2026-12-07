@@ -392,6 +392,47 @@ describe("rule amendments of step 31 in Lean", () => {
     expect((await checkWithLean(device)).status).toBe("proved");
   });
 
+  it("proves a voltage drop with a stated sine, and one decided by squaring (R52)", async () => {
+    const feeder = (cos: string, sine?: string): EngineRequest => ({
+      rule: "voltage_drop",
+      inputs: {
+        phase_factor: { value: "1", unit: "1" },
+        current: { value: "100", unit: "A" },
+        length: { value: "50", unit: "m" },
+        cross_section: { value: "25", unit: "mm2" },
+        resistivity: { value: "0,0225", unit: "ohm.mm2/m" },
+        reactance: { value: "0,08", unit: "m\u03a9/m" },
+        power_factor: { value: cos, unit: "1" },
+        voltage: { value: "400", unit: "V" },
+        ...(sine && { sine: { value: sine, unit: "1" } }),
+      },
+      requirement: { comparator: "le", threshold: { value: "1", unit: "%" } },
+    });
+    // 0,96 % against 1 %, with the sine stated and derived.
+    const stated = await leanInput(feeder("0,8", "0,6"));
+    expect(stated.method).toBe("voltageDrop");
+    expect((await checkWithLean(stated)).status).toBe("proved");
+    const derived = await leanInput(feeder("0,8"));
+    expect(derived.method).toBe("voltageDropDerived");
+    expect((await checkWithLean(derived)).status).toBe("proved");
+    // cos 0,85: 1,009 % against 1 %, refuted; the shown drop uses the sine rounded up.
+    const irrational = await leanInput(feeder("0,85"));
+    expect(irrational.ins?.[7]).toEqual({ value: "0,526782687643", unit: "1" });
+    expect((await checkWithLean(irrational)).status).toBe("refuted");
+    // A sine one digit too high or too low is no rounded-up sine, and a stated sine claimed
+    // as derived does not match the squared certificate.
+    for (const value of ["0,526782687644", "0,526782687642"]) {
+      const forged = {
+        ...irrational,
+        ins: irrational.ins?.map((q, i) => (i === 7 ? { value, unit: "1" } : q)),
+      };
+      expect((await checkWithLean(forged)).status).toBe("rejected");
+    }
+    expect((await checkWithLean({ ...stated, method: "voltageDropDerived" })).status).toBe(
+      "rejected",
+    );
+  });
+
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });

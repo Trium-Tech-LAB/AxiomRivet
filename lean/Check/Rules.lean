@@ -13,7 +13,7 @@ inductive Dim where
   | length | area | volumeFlow | velocity | pressure | power | soundLevel
   | count | volume | ratio | flowPerPerson | flowPerArea | airChangeRate | powerPerArea
   | density | specificHeat | temperature | pressurePerLength | rank
-  | current | voltage | apparentPower | illuminance
+  | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -35,6 +35,7 @@ inductive U where
   | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
   | amp | kamp | mamp | volt | kvolt | va | kva | lux
+  | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -61,6 +62,8 @@ def U.dim : U → Dim
   | .volt | .kvolt => .voltage
   | .va | .kva => .apparentPower
   | .lux => .illuminance
+  | .ohm_mm2_m | .ohm_m => .resistivity
+  | .ohm_m_len | .mohm_m_len | .ohm_km_len => .reactancePerLength
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -80,6 +83,8 @@ def U.factor : U → Nat × Nat
   | .pa_m => (1, 1) | .rank => (1, 1)
   | .amp => (1, 1) | .kamp => (1000, 1) | .mamp => (1, 1000)
   | .volt => (1, 1) | .kvolt => (1000, 1) | .va => (1, 1) | .kva => (1000, 1) | .lux => (1, 1)
+  | .ohm_mm2_m => (1, 1000000) | .ohm_m => (1, 1)
+  | .ohm_m_len => (1, 1) | .mohm_m_len => (1, 1000) | .ohm_km_len => (1, 1000)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -193,7 +198,7 @@ HVAC formulas of R20 to R29, each comparing a value A with a bound B computed fr
 inductive Method where
   | duct | pipeUpper | pipeLower | threshold
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
-  | powerBalance | deviceRating | permissibleCurrent
+  | powerBalance | deviceRating | permissibleCurrent | voltageDrop | voltageDropDerived
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -301,6 +306,26 @@ def Problem.deviceSide (p : Problem) : Nat × Nat :=
   | [_, n, k] => fmul k.si n.si
   | _ => (0, 1)
 
+/-- R52: the resistive part P of the voltage drop (b I L rho cos / S), the coefficient Q of the
+sine (b I L x), the sine (stated, or the derived one rounded up) and the scale the drop is
+divided by (the stated voltage against a ratio, else one). -/
+def Problem.dropParts (p : Problem) : (Nat × Nat) × (Nat × Nat) × (Nat × Nat) × (Nat × Nat) :=
+  let parts (b i l s rho x c sn : Qty) (u : Nat × Nat) :=
+    let f := fmul b.si (fmul i.si l.si)
+    (fdiv (fmul f (fmul rho.si c.si)) s.si, fmul f x.si, sn.si, u)
+  match p.ins with
+  | [b, i, l, s, rho, x, c, sn] => parts b i l s rho x c sn (1, 1)
+  | [b, i, l, s, rho, x, c, sn, u] => parts b i l s rho x c sn u.si
+  | _ => ((0, 1), (0, 1), (0, 1), (1, 1))
+
+/-- R52: the voltage drop shown, (P + Q sin) / scale. -/
+def Problem.dropShown (p : Problem) : Nat × Nat :=
+  match p.dropParts with
+  | (pp, q, sn, u) => fdiv (fadd pp (fmul q sn)) u
+
+/-- R52: the cosine, the seventh fixed input. -/
+def Problem.dropCos (p : Problem) : Nat × Nat := (p.ins.getD 6 p.a).si
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -337,6 +362,17 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     match p.ins.head? with
     | some t => (fmul t.si (fprod (p.xs.map (Term.val p.a))), p.margin p.deviceSide)
     | none => ((0, 1), (0, 1))
+  | .voltageDrop => (p.dropShown, p.bound.si)
+  | .voltageDropDerived =>
+    -- R52, the sine the root of 1 - cos^2: P + Q sin <= D iff P <= D and Q^2 (1 - cos^2) <=
+    -- (D - P)^2 (strictly for `lt`); when P alone exceeds D, 1 against 0 fails either way.
+    match p.dropParts with
+    | (pp, q, _, u) =>
+      let d := fmul p.bound.si u
+      let c := p.dropCos
+      let within := if p.cmp == .lt then pp.1 * d.2 < d.1 * pp.2 else pp.1 * d.2 ≤ d.1 * pp.2
+      if within then (fmul (fmul q q) (fdist (1, 1) (fmul c c)), fmul (fdist d pp) (fdist d pp))
+      else ((1, 1), (0, 1))
 
 /-- The dimensions an input list must have, in order. -/
 def dimsAre (qs : List Qty) (ds : List Dim) : Bool :=
@@ -347,6 +383,29 @@ def boundOf (bound : Qty) (d : Dim) : Bool := bound.hasDim d || bound.hasDim .ra
 
 /-- Every term has the dimension `d`. -/
 def termsAre (ts : List Term) (d : Dim) : Bool := ts.all (fun t => t.dim == some d)
+
+/-- R52: the fixed inputs of a voltage drop: dimensions, positive phase factor, section and
+cosine, a cosine and a sine at most one, and the voltage exactly when the threshold is a ratio. -/
+def Problem.dropInputs (p : Problem) : Bool :=
+  let common (b i l s rho x c sn : Qty) :=
+    dimsAre [b, i, l, s, rho, x, c, sn]
+      [.ratio, .current, .length, .area, .resistivity, .reactancePerLength, .ratio, .ratio] &&
+      b.num > 0 && s.num > 0 && c.num > 0 && Nat.ble c.si.1 c.si.2 && Nat.ble sn.si.1 sn.si.2
+  match p.ins with
+  | [b, i, l, s, rho, x, c, sn] => common b i l s rho x c sn && p.bound.hasDim .voltage
+  | [b, i, l, s, rho, x, c, sn, u] =>
+    common b i l s rho x c sn && p.bound.hasDim .ratio && u.hasDim .voltage && u.num > 0
+  | _ => false
+
+/-- R52: the eighth fixed input is the least n / 10^12 whose square reaches 1 - cos^2, the sine
+the engine shows. -/
+def Problem.sineRoundedUp (p : Problem) : Bool :=
+  let sn := p.ins.getD 7 p.a
+  let c := p.dropCos
+  let n := sn.num
+  let target := (c.2 * c.2 - c.1 * c.1) * 10 ^ 24
+  sn.unit == .one && sn.scale == 12 && Nat.ble target (n * n * (c.2 * c.2)) &&
+    (n == 0 || (n - 1) * (n - 1) * (c.2 * c.2) < target)
 
 /-- Dimensions and preconditions of each rule, as the engine checks them. The duct and pipe rules
 take a maximum or a minimum velocity; the pipe rule decides each on the matching end of its pi
@@ -434,6 +493,18 @@ def Problem.wellFormed (p : Problem) : Bool :=
         | _ => false) &&
       (p.bound.hasDim .ratio || p.bound.hasDim .current) &&
       (!p.bound.hasDim .ratio || p.deviceSide.1 > 0)
+  | .voltageDrop =>
+    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs
+  | .voltageDropDerived =>
+    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs &&
+      p.sineRoundedUp
+
+/-- The value and bound the engine displays: the sides, except for the voltage drop decided by
+squaring, which shows the drop with its sine rounded up and the threshold. -/
+def Problem.display (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.method with
+  | .voltageDropDerived => (p.dropShown, p.bound.si)
+  | _ => p.sides
 
 /-- The cross-multiplied integers of value against the effective bound, both reduced. -/
 def Problem.cross (p : Problem) : Nat × Nat :=
@@ -446,7 +517,7 @@ def Problem.certified (p : Problem) : Bool :=
   p.wellFormed && p.cross == (p.lhs, p.rhs) &&
   match p.shown with
   | none => true
-  | some (v, b) => reduce p.sides.1 == v && reduce p.sides.2 == b
+  | some (v, b) => reduce p.display.1 == v && reduce p.display.2 == b
 
 /-- For the pipe rule, whether this end of the pi bracket may show that the requirement holds:
 the upper velocity against a maximum, the lower velocity against a minimum. -/

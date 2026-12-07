@@ -203,7 +203,12 @@ fn device_rating_covers_the_design_current() {
 #[test]
 fn permissible_current_covers_the_device() {
     let rule = "permissible_current_vs_device";
-    let names = ["tabulated_current", "correction.1", "correction.2", "device_rating"];
+    let names = [
+        "tabulated_current",
+        "correction.1",
+        "correction.2",
+        "device_rating",
+    ];
     // Iz = 100 x 0,91 x 0,8 = 72,8 A >= 63 A: satisfied.
     let out = eval(req(rule, only(&circuit("100"), &names), "ge", q("0", "A")));
     assert_decided(&out, "satisfied", r(364, 5), r(63, 1));
@@ -236,12 +241,20 @@ fn permissible_current_covers_the_device() {
 #[test]
 fn cable_chain_refuses_what_it_cannot_state() {
     let rule = "permissible_current_vs_device";
-    let names = ["tabulated_current", "correction.1", "correction.2", "device_rating"];
+    let names = [
+        "tabulated_current",
+        "correction.1",
+        "correction.2",
+        "device_rating",
+    ];
     // A correction factor that is not a ratio, a gap in the corrections, a zero device factor,
     // a device rating in kW, a missing tabulated current.
     let mut amps = only(&circuit("100"), &names);
     amps["correction.2"] = q("0,8", "A");
-    assert_eq!(eval(req(rule, amps, "ge", q("0", "A")))["state"], "not_verifiable");
+    assert_eq!(
+        eval(req(rule, amps, "ge", q("0", "A")))["state"],
+        "not_verifiable"
+    );
     let mut gap = only(&circuit("100"), &names);
     gap.as_object_mut().unwrap().remove("correction.1");
     let out = eval(req(rule, gap, "ge", q("0", "A")));
@@ -252,7 +265,10 @@ fn cable_chain_refuses_what_it_cannot_state() {
     assert_not_verifiable(&out, "non_positive_input:device_factor");
     let mut power = only(&circuit("100"), &names);
     power["device_rating"] = q("63", "kW");
-    assert_eq!(eval(req(rule, power, "ge", q("0", "A")))["state"], "not_verifiable");
+    assert_eq!(
+        eval(req(rule, power, "ge", q("0", "A")))["state"],
+        "not_verifiable"
+    );
     let mut missing = only(&circuit("100"), &names);
     missing.as_object_mut().unwrap().remove("tabulated_current");
     let out = eval(req(rule, missing, "ge", q("0", "A")));
@@ -270,5 +286,168 @@ fn cable_chain_refuses_what_it_cannot_state() {
         "design_current": q("52", "A"),
         "correction.1": q("1", "1"),
     });
-    assert_eq!(eval(req(rule, extra, "ge", q("0", "A")))["state"], "not_verifiable");
+    assert_eq!(
+        eval(req(rule, extra, "ge", q("0", "A")))["state"],
+        "not_verifiable"
+    );
+}
+
+// R52: voltage drop. Resistivity and reactance are invented values standing for what a note or
+// the deployer's tables state.
+
+/// A three-phase circuit: 100 A over 50 m of 25 mm2, resistivity 0,0225 ohm.mm2/m, reactance
+/// 0,08 mohm/m, cos 0,8, against 400 V.
+fn feeder(sine: Option<&str>) -> Value {
+    let mut inputs = json!({
+        "phase_factor": q("1", "1"),
+        "current": q("100", "A"),
+        "length": q("50", "m"),
+        "cross_section": q("25", "mm2"),
+        "resistivity": q("0,0225", "ohm.mm2/m"),
+        "reactance": q("0,08", "mohm/m"),
+        "power_factor": q("0,8", "1"),
+        "voltage": q("400", "V"),
+    });
+    if let Some(s) = sine {
+        inputs["sine"] = q(s, "1");
+    }
+    inputs
+}
+
+#[test]
+fn voltage_drop_with_a_stated_sine() {
+    // dU = 1 x 100 x 50 x (0,0225 x 0,8 / 25 + 0,00008 x 0,6) = 5000 x (0,00072 + 0,000048)
+    //    = 5000 x 0,000768 = 3,84 V; over 400 V: 0,0096 = 0,96 %.
+    let out = eval(req("voltage_drop", feeder(Some("0,6")), "le", q("1", "%")));
+    assert_decided(&out, "satisfied", r(96, 10_000), r(1, 100));
+    let out = eval(req(
+        "voltage_drop",
+        feeder(Some("0,6")),
+        "le",
+        q("0,9", "%"),
+    ));
+    assert_decided(&out, "violated", r(96, 10_000), r(9, 1000));
+    // In volts, no voltage is read: 3,84 V <= 4 V.
+    let mut volts = feeder(Some("0,6"));
+    volts.as_object_mut().unwrap().remove("voltage");
+    let out = eval(req("voltage_drop", volts.clone(), "le", q("4", "V")));
+    assert_decided(&out, "satisfied", r(384, 100), r(4, 1));
+    volts["voltage"] = q("400", "V");
+    let out = eval(req("voltage_drop", volts, "le", q("4", "V")));
+    assert_not_verifiable(&out, "unexpected_input:voltage");
+}
+
+#[test]
+fn voltage_drop_with_the_sine_derived_by_squaring() {
+    // cos 0,8: sin = 0,6 exactly. P = 3,6 V, Q = 0,4 V; D = 1 % x 400 = 4 V.
+    // P <= D and Q^2 (1 - cos^2) = 0,16 x 0,36 = 0,0576 <= (4 - 3,6)^2 = 0,16: satisfied.
+    let out = eval(req("voltage_drop", feeder(None), "le", q("1", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["value"]), r(96, 10_000));
+    assert_eq!(rat(&out["effective_bound"]), r(1, 100));
+    let cert = &out["certificate"];
+    // 0,0576 = 36/625 against 0,16 = 4/25: 36 x 25 = 900 against 4 x 625 = 2500.
+    assert_eq!(
+        (cert["lhs"].as_str(), cert["rhs"].as_str()),
+        (Some("900"), Some("2500"))
+    );
+    // D = 0,96 % x 400 = 3,84 V: (3,84 - 3,6)^2 = 0,0576 = Q^2 sin^2: le holds at equality, lt not.
+    let out = eval(req("voltage_drop", feeder(None), "le", q("0,96", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let out = eval(req("voltage_drop", feeder(None), "lt", q("0,96", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    // D = 0,8 % x 400 = 3,2 V < P: violated whatever the sine, certificate 1 against 0.
+    let out = eval(req("voltage_drop", feeder(None), "le", q("0,8", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(out["certificate"]["lhs"], "1");
+    assert_eq!(out["certificate"]["rhs"], "0");
+    // An irrational sine: cos 0,85, sin = sqrt(0,2775) = 0,52678...; shown rounded up.
+    let mut irrational = feeder(None);
+    irrational["power_factor"] = q("0,85", "1");
+    // dU = 3,825 + 0,4 x 0,52678 = 4,0357 V, 1,009 % of 400 V: violated at 1 %, satisfied at 1,1 %.
+    let out = eval(req("voltage_drop", irrational.clone(), "le", q("1", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    let out = eval(req("voltage_drop", irrational, "le", q("1,1", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let shown = rat(&out["value"]);
+    // P = 5000 x 0,0225 x 0,85 / 25 = 3,825; Q = 0,4; dU in [3,825 + 0,4 x 0,526782, + 1e-12].
+    let low = (r(3825, 1000) + r(4, 10) * r(526_782, 1_000_000)) / r(400, 1);
+    let high = (r(3825, 1000) + r(4, 10) * r(526_783, 1_000_000)) / r(400, 1);
+    assert!(shown > low && shown < high, "{shown}");
+}
+
+#[test]
+fn the_derived_sine_is_the_least_upper_twelve_digit_bound() {
+    use axiomrivet_engine::kinds::sine_upper;
+    for (cos, sine) in [(r(4, 5), r(3, 5)), (r(1, 1), r(0, 1))] {
+        assert_eq!(sine_upper(&cos), sine);
+    }
+    let cos = r(85, 100);
+    let s = sine_upper(&cos);
+    let ulp = r(1, 1_000_000_000_000);
+    let target = r(1, 1) - &cos * &cos;
+    assert!(&s * &s >= target);
+    assert!((&s - &ulp) * (&s - &ulp) < target);
+}
+
+#[test]
+fn voltage_drop_refuses_what_it_cannot_state() {
+    let rule = "voltage_drop";
+    let mut no_voltage = feeder(Some("0,6"));
+    no_voltage.as_object_mut().unwrap().remove("voltage");
+    let out = eval(req(rule, no_voltage, "le", q("1", "%")));
+    assert_not_verifiable(&out, "missing_input:voltage");
+    let mut cos = feeder(None);
+    cos["power_factor"] = q("1,1", "1");
+    let out = eval(req(rule, cos, "le", q("1", "%")));
+    assert_not_verifiable(&out, "out_of_range:power_factor");
+    let mut sine = feeder(Some("1,2"));
+    sine["sine"] = q("1,2", "1");
+    let out = eval(req(rule, sine, "le", q("1", "%")));
+    assert_not_verifiable(&out, "out_of_range:sine");
+    let mut zero = feeder(None);
+    zero["cross_section"] = q("0", "mm2");
+    let out = eval(req(rule, zero, "le", q("1", "%")));
+    assert_not_verifiable(&out, "non_positive_input:cross_section");
+    let mut wrong = feeder(None);
+    wrong["reactance"] = q("0,08", "ohm.mm2/m");
+    assert_eq!(
+        eval(req(rule, wrong, "le", q("1", "%")))["state"],
+        "not_verifiable"
+    );
+    // A voltage drop is a maximum.
+    let out = eval(req(rule, feeder(None), "ge", q("1", "%")));
+    assert_not_verifiable(&out, "comparator_not_supported");
+    // Units of the dictionary: the ohm written with either code point, and in ohm per km.
+    let mut omega = feeder(Some("0,6"));
+    omega["resistivity"] = q("0,0225", "\u{2126}\u{00b7}mm\u{00b2}/m");
+    omega["reactance"] = q("0,08", "\u{03a9}/km");
+    let out = eval(req(rule, omega, "le", q("1", "%")));
+    assert_decided(&out, "satisfied", r(96, 10_000), r(1, 100));
+}
+
+#[test]
+fn squaring_decides_as_the_exact_sine_does() {
+    // Pythagorean angles have a rational sine: the decision by squaring must equal the direct
+    // one, for every threshold from 0,50 % to 1,50 % and both comparators.
+    let angles = [
+        ("0,6", "0,8"),
+        ("0,8", "0,6"),
+        ("0,28", "0,96"),
+        ("0,96", "0,28"),
+    ];
+    for (cos, sin) in angles {
+        for hundredths in 50..=150 {
+            let t = format!("{},{:02}", hundredths / 100, hundredths % 100);
+            for cmp in ["le", "lt"] {
+                let mut derived = feeder(None);
+                derived["power_factor"] = q(cos, "1");
+                let mut stated = feeder(Some(sin));
+                stated["power_factor"] = q(cos, "1");
+                let a = eval(req("voltage_drop", derived, cmp, q(&t, "%")));
+                let b = eval(req("voltage_drop", stated, cmp, q(&t, "%")));
+                assert_eq!(a["state"], b["state"], "cos {cos}, {cmp} {t} %");
+            }
+        }
+    }
 }

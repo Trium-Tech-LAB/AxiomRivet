@@ -37,6 +37,9 @@ pub enum Kind {
     Consistency,
     /// A = |t_supply - t_outdoor| / |t_extract - t_outdoor|, B = threshold (R24).
     HeatRecovery,
+    /// A = the voltage drop b I L (rho cos / S + x sin), or that drop over the voltage, B =
+    /// threshold (R52). Without a stated sine, decided exactly by squaring.
+    VoltageDrop,
     /// A = components whose stated rank reaches the required rank, B = components (R20
     /// `classification_match`).
     Classification,
@@ -122,6 +125,12 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "voltage_drop",
+        version: 1,
+        kind: Kind::VoltageDrop,
+        comparators: MAX,
+    },
+    KindDef {
         id: "stated_duct_velocity",
         version: 1,
         kind: Kind::Consistency,
@@ -162,6 +171,17 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "power_balance" => &["power_factor"],
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
+        "voltage_drop" => &[
+            "phase_factor",
+            "current",
+            "length",
+            "cross_section",
+            "resistivity",
+            "reactance",
+            "power_factor",
+            "sine",
+            "voltage",
+        ],
         "stated_duct_velocity" => &["flow", "area", "stated"],
         "coil_power_consistency" => &[
             "flow",
@@ -242,6 +262,9 @@ struct Computed {
     unit: &'static str,
     computed: Option<(BigRational, &'static str)>,
     ranks: Option<Vec<[usize; 2]>>,
+    /// The value and bound displayed when they are not A and B themselves: the voltage drop
+    /// decided by squaring (R52) shows the drop, not the squared sides of its certificate.
+    shown: Option<(BigRational, BigRational)>,
 }
 
 /// Evaluates one request of a rule of this module. Errors of the request (a missing threshold
@@ -290,10 +313,10 @@ pub fn evaluate(rule: &KindDef, request: &Request) -> Result<Outcome, String> {
                     State::Violated
                 },
                 reason: None,
-                value: Some(value_out(&c.a, c.unit)),
+                value: Some(value_out(c.shown.as_ref().map_or(&c.a, |s| &s.0), c.unit)),
                 bound: threshold.map(|(d, t)| value_out(&t, d.si_unit())),
                 tolerance: None,
-                effective_bound: Some(value_out(&c.b, c.unit)),
+                effective_bound: Some(value_out(c.shown.as_ref().map_or(&c.b, |s| &s.1), c.unit)),
                 interval: None,
                 pi_bound: None,
                 certificate: Some(cert),
@@ -434,6 +457,7 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::Covers => covers(rule, request, &inputs),
         Kind::Consistency => consistency(rule, request, &inputs),
         Kind::HeatRecovery => heat_recovery(request, &inputs),
+        Kind::VoltageDrop => voltage_drop(request, &inputs),
         Kind::Classification => classification(request),
     }
 }
@@ -461,6 +485,7 @@ fn ratio(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         unit: dimension.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
     })
 }
 
@@ -506,6 +531,7 @@ fn sum_balance(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         unit: dimension.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
     })
 }
 
@@ -598,6 +624,7 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
         unit: dimension.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
     })
 }
 
@@ -722,6 +749,7 @@ fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Com
         unit,
         computed: Some((computed, unit)),
         ranks: None,
+        shown: None,
     })
 }
 
@@ -745,6 +773,99 @@ fn heat_recovery(request: &Request, inputs: &Inputs) -> Result<Computed, String>
         unit: Dimension::Ratio.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
+    })
+}
+
+/// The digits after the point of the sine derived from the power factor, rounded up, that a
+/// voltage drop decided by squaring is displayed with (R52).
+pub const SINE_DIGITS: u32 = 12;
+
+/// The sine of the angle whose cosine is `cos` (0 < cos <= 1), rounded up to `SINE_DIGITS`
+/// digits: the least n / 10^12 with (n / 10^12)^2 >= 1 - cos^2.
+pub fn sine_upper(cos: &BigRational) -> BigRational {
+    let scale = BigInt::from(10u32).pow(SINE_DIGITS);
+    let (cn, cd) = (cos.numer(), cos.denom());
+    // (1 - cos^2) 10^24 = (cd^2 - cn^2) 10^24 / cd^2; n = ceil(sqrt of that).
+    let num = (cd * cd - cn * cn) * &scale * &scale;
+    let den = cd * cd;
+    let floor = (&num / &den).sqrt();
+    let mut n = floor;
+    while &n * &n * &den < num {
+        n += 1;
+    }
+    BigRational::new(n, scale)
+}
+
+/// R52: the voltage drop of a circuit, recomputed from the stated phase factor b (1 three-phase,
+/// 2 single-phase, as the note states), current I, length L, section S, resistivity rho,
+/// reactance per length x and power factor cos: dU = b I L (rho cos / S + x sin). Against a
+/// threshold in volts A is dU; against a ratio A is dU over the stated voltage. With a stated
+/// sine the comparison is direct; without, the sine is the root of 1 - cos^2, and the
+/// comparison dU <= D is decided exactly by isolating the root: with P the resistive part and Q
+/// the coefficient of the sine, it holds iff P <= D and Q^2 (1 - cos^2) <= (D - P)^2 (strictly
+/// for `lt`). The certificate is on those squares; the value shown is dU with the sine rounded
+/// up (`sine_upper`).
+fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let b = inputs.positive("phase_factor", Dimension::Ratio)?;
+    let current = inputs.read("current", Dimension::Current)?;
+    let length = inputs.read("length", Dimension::Length)?;
+    let section = inputs.positive("cross_section", Dimension::Area)?;
+    let rho = inputs.read("resistivity", Dimension::Resistivity)?;
+    let x = inputs.read("reactance", Dimension::ReactancePerLength)?;
+    let cos = inputs.positive("power_factor", Dimension::Ratio)?;
+    if cos > one() {
+        return Err("out_of_range:power_factor".into());
+    }
+    let (t, relative) = threshold(request, Dimension::Voltage)?;
+    // Against a ratio, the drop is taken over the stated voltage; against volts, none is read.
+    let scale = if relative {
+        inputs.positive("voltage", Dimension::Voltage)?
+    } else {
+        if inputs.map.contains_key("voltage") {
+            return Err("unexpected_input:voltage".into());
+        }
+        one()
+    };
+    let unit = if relative {
+        Dimension::Ratio.si_unit()
+    } else {
+        Dimension::Voltage.si_unit()
+    };
+    let factor = &b * &current * &length;
+    let p = &factor * &rho * &cos / &section;
+    let q = &factor * &x;
+    if inputs.map.contains_key("sine") {
+        let sin = inputs.read("sine", Dimension::Ratio)?;
+        if sin > one() {
+            return Err("out_of_range:sine".into());
+        }
+        return Ok(Computed {
+            a: (p + q * sin) / &scale,
+            b: t,
+            unit,
+            computed: None,
+            ranks: None,
+            shown: None,
+        });
+    }
+    let d = &t * &scale;
+    let strict = request.requirement.comparator == crate::Comparator::Lt;
+    let (a, bound) = if (strict && p < d) || (!strict && p <= d) {
+        let r = &d - &p;
+        (&q * &q * (one() - &cos * &cos), &r * &r)
+    } else {
+        // The resistive part alone exceeds the bound: the drop does too, whatever the sine.
+        (one(), zero())
+    };
+    let shown = (&p + &q * sine_upper(&cos)) / &scale;
+    Ok(Computed {
+        a,
+        b: bound,
+        unit,
+        computed: None,
+        ranks: None,
+        shown: Some((shown, t)),
     })
 }
 
@@ -812,5 +933,6 @@ fn classification(request: &Request) -> Result<Computed, String> {
         unit: "components",
         computed: None,
         ranks: Some(ranks),
+        shown: None,
     })
 }

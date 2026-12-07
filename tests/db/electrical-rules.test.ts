@@ -8,7 +8,7 @@ import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
 import { type Db, newUser, serviceClient } from "./helpers";
 
 type Quantity = {
-  kind: "power" | "apparent_power" | "ratio" | "current";
+  kind: "power" | "apparent_power" | "ratio" | "current" | "voltage";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -260,5 +260,76 @@ describe("cable sizing chain (R51) through the database, the engine and Lean", (
       p_object_label: "Fabricated circuit",
     });
     expect(refused.error).not.toBeNull();
+  });
+});
+
+/** A feeder: 100 A over 50 m of 25 mm2, invented resistivity and reactance, cos 0,8, 400 V. */
+const FEEDER: Inputs = {
+  phase_factor: ["1", "1"],
+  current: ["100", "A"],
+  length: ["50", "m"],
+  cross_section: ["25", "mm2"],
+  resistivity: ["0,0225", "ohm.mm2/m"],
+  reactance: ["0,08", "mohm/m"],
+  power_factor: ["0,8", "1"],
+  voltage: ["400", "V"],
+};
+
+describe("voltage drop (R52) through the database, the engine and Lean", () => {
+  it("decides with the sine stated or derived from the power factor, both proved", async () => {
+    const requirementId = await requirement({
+      kind: "ratio",
+      comparator: "le",
+      threshold: "1",
+      unit: "%",
+    });
+    // 3,84 V over 400 V = 0,96 % <= 1 %.
+    const stated = await check("voltage_drop", requirementId);
+    await enterAll(stated, { ...FEEDER, sine: ["0,6", "1"] });
+    const first = await run(stated);
+    expect([first.displayed_state, first.assurance]).toEqual(["satisfied", "formal_proof"]);
+    expect([first.indicative, first.validation_status]).toEqual([true, "not_validated"]);
+    const derived = await check("voltage_drop", requirementId);
+    await enterAll(derived, FEEDER);
+    const second = await run(derived);
+    expect([second.displayed_state, second.assurance]).toEqual(["satisfied", "formal_proof"]);
+    // cos 0,85: about 1,009 % > 1 %.
+    const irrational = await check("voltage_drop", requirementId);
+    await enterAll(irrational, { ...FEEDER, power_factor: ["0,85", "1"] });
+    const third = await run(irrational);
+    expect([third.displayed_state, third.assurance]).toEqual(["violated", "formal_proof"]);
+  });
+
+  it("binds a maximum in volts or as a ratio, never a minimum or a current", async () => {
+    const deliverable = async () =>
+      ok(
+        await db.rpc("create_deliverable", {
+          p_project_id: projectId,
+          p_title: "Fabricated feeder",
+          p_work_package_id: electricalPackage,
+        }),
+      );
+    for (const quantity of [
+      { kind: "ratio", comparator: "ge", threshold: "1", unit: "%" },
+      { kind: "current", comparator: "le", threshold: "10", unit: "A" },
+    ] as const) {
+      const refused = await db.rpc("create_check", {
+        p_deliverable_id: await deliverable(),
+        p_requirement_id: await requirement(quantity),
+        p_rule: "voltage_drop",
+        p_object_label: "Fabricated feeder",
+      });
+      expect(refused.error).not.toBeNull();
+    }
+    const volts = await requirement({
+      kind: "voltage",
+      comparator: "le",
+      threshold: "4",
+      unit: "V",
+    });
+    const checkId = await check("voltage_drop", volts);
+    const { voltage: _, ...withoutVoltage } = FEEDER;
+    await enterAll(checkId, { ...withoutVoltage, sine: ["0,6", "1"] });
+    expect((await run(checkId)).displayed_state).toBe("satisfied");
   });
 });

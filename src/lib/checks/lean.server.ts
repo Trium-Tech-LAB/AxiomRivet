@@ -39,6 +39,8 @@ export const LEAN_METHODS = [
   "powerBalance",
   "deviceRating",
   "permissibleCurrent",
+  "voltageDrop",
+  "voltageDropDerived",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -107,7 +109,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "388c3793a5481ab6e3e7bf5e913869456b3b5c03edc2b102b5e9c06a9bf16a2b",
+  "Check/Rules.lean": "4ec6fdfb356c76627d6e1e2899931a2fe737cb0cd2bfe208f3420a8c4aee5eaa",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -184,12 +186,67 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   kva: "kva",
   lx: "lux",
   lux: "lux",
+  // R52: the ohm folds to a lower-case omega from either of its code points.
+  "ohm.mm2/m": "ohm_mm2_m",
+  "ohm\u00b7mm2/m": "ohm_mm2_m",
+  "\u03c9.mm2/m": "ohm_mm2_m",
+  "\u03c9\u00b7mm2/m": "ohm_mm2_m",
+  "\u03c9mm2/m": "ohm_mm2_m",
+  "ohm.m": "ohm_m",
+  "ohm\u00b7m": "ohm_m",
+  "\u03c9.m": "ohm_m",
+  "\u03c9\u00b7m": "ohm_m",
+  "ohm/m": "ohm_m_len",
+  "\u03c9/m": "ohm_m_len",
+  "mohm/m": "mohm_m_len",
+  "m\u03c9/m": "mohm_m_len",
+  "ohm/km": "ohm_km_len",
+  "\u03c9/km": "ohm_km_len",
 };
 
 /** A minus sign before a temperature in degrees Celsius: hyphen-minus or U+2212. */
 const MINUS = /^[-\u2212]/;
 
 const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+
+/** Digits after the point of the sine derived from a power factor (the engine's SINE_DIGITS). */
+const SINE_DIGITS = 12;
+
+/**
+ * R52: the sine of the angle whose cosine is written in `cos`, rounded up to 12 digits, as the
+ * engine shows a voltage drop decided by squaring: the least n / 10^12 whose square reaches
+ * 1 - cos^2. Null when the cosine is not a plain ratio between 0 and 1.
+ */
+export function sineUpper(cos: Written): Written | null {
+  const unit = fold(cos.unit);
+  const percent = unit === "%";
+  if (!percent && unit !== "1" && unit !== "-") return null;
+  const value = cos.value.trim();
+  if (!THRESHOLD_PATTERN.test(value)) return null;
+  const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  const cn = BigInt(`${int}${frac}`);
+  const cd = 10n ** BigInt(frac.length) * (percent ? 100n : 1n);
+  if (cn <= 0n || cn > cd) return null;
+  const target = (cd * cd - cn * cn) * 10n ** BigInt(2 * SINE_DIGITS);
+  const squared = cd * cd;
+  // Integer square root of target / cd^2 by Newton's method, then up to the least n.
+  const quotient = target / squared;
+  let n = quotient;
+  if (n > 1n) {
+    let next = (n + quotient / n) / 2n;
+    while (next < n) {
+      n = next;
+      next = (n + quotient / n) / 2n;
+    }
+  }
+  while (n > 0n && (n - 1n) * (n - 1n) * squared >= target) n -= 1n;
+  while (n * n * squared < target) n += 1n;
+  const digits = n.toString().padStart(SINE_DIGITS + 1, "0");
+  return {
+    value: `${digits.slice(0, -SINE_DIGITS)},${digits.slice(-SINE_DIGITS)}`,
+    unit: "1",
+  };
+}
 
 export const leanDirectory = () => resolve(process.env.LEAN_DIR ?? "lean");
 
@@ -334,10 +391,12 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
 
 /**
  * The display the engine gives (value a/b, effective bound c/d) must be the certificate Lean
- * checks: lhs = a*d, rhs = c*b.
+ * checks: lhs = a*d, rhs = c*b. A voltage drop decided by squaring (R52) is certified on the
+ * squared sides and shows the drop itself: Lean checks that display on its own
+ * (`Problem.display`, the sine rounded up verified by `Problem.sineRoundedUp`).
  */
 export function shownMatchesCertificate(input: LeanInput): boolean {
-  if (!input.shown) return true;
+  if (!input.shown || input.method === "voltageDropDerived") return true;
   const { value, bound } = input.shown;
   try {
     return (
@@ -719,6 +778,31 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: plain("correction"),
         ins: factor ? [tabulated, rating, factor] : [tabulated, rating],
+      };
+    }
+    case "voltage_drop": {
+      const names = [
+        "phase_factor",
+        "current",
+        "length",
+        "cross_section",
+        "resistivity",
+        "reactance",
+        "power_factor",
+      ];
+      const values = names.map(input);
+      const cos = input("power_factor");
+      if (!cos || values.some((v) => v === null)) return null;
+      const stated = input("sine");
+      const sine = stated ?? sineUpper(cos);
+      if (!sine) return null;
+      const voltage = input("voltage");
+      return {
+        ...base,
+        method: stated ? "voltageDrop" : "voltageDropDerived",
+        a: null,
+        b: null,
+        ins: [...(values as Written[]), sine, ...(voltage ? [voltage] : [])],
       };
     }
     case "stated_duct_velocity":
