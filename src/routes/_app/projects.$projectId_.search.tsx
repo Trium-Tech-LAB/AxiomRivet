@@ -20,23 +20,23 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, workPackages, hits, external] = await Promise.all([
+    const [project, workPackages, found, external] = await Promise.all([
       getProject({ data }),
       listWorkPackages({ data }),
       searchFragmentsFn({ data: { ...data, ...deps } }),
       isExternalAccount(),
     ]);
-    return { project, workPackages, hits, external };
+    return { project, workPackages, hits: found.hits, how: found.search, external };
   },
   component: SearchScreen,
 });
 
-type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>[number];
+type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>["hits"][number];
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function SearchScreen() {
   const t = useT();
-  const { workPackages, hits, external } = Route.useLoaderData();
+  const { workPackages, hits, how, external } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const set = (patch: Partial<typeof search>) =>
@@ -154,6 +154,11 @@ function SearchScreen() {
             {hits.length === 0 ? t("search.none") : t.plural("search.results", hits.length)}
             {hits.length >= LIMIT && ` · ${t("search.limit", { count: LIMIT })}`}
           </p>
+          {how.mode === "hybrid" && (
+            <p className="text-xs text-muted-foreground" data-testid="search-mode">
+              {t(how.fallback ? "search.hybridFallback" : "search.hybrid")}
+            </p>
+          )}
           <ol className="flex flex-col divide-y rounded-md border" aria-label={t("search.title")}>
             {hits.map((hit) => (
               <HitItem key={hit.id} hit={hit} codeOf={codeOf} />

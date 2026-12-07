@@ -103,6 +103,9 @@ function TodayPage() {
           </Link>
         </li>
       </ul>
+      <p className="-mt-4 text-xs text-muted-foreground" data-testid="today-office-hint">
+        {t("today.designOfficeHint")}
+      </p>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-labelledby="today-steps" className="flex flex-col gap-2">

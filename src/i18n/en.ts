@@ -153,6 +153,9 @@ export const en = {
     groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
   },
   search: {
+    hybrid:
+      "Found by words and by meaning: full text, and the vectors of the local model for the contract and its change orders.",
+    hybridFallback: "The vector search is unavailable: found by words only.",
     open: "Search",
     title: "Search",
     query: "Search the project's documents",
@@ -1414,6 +1417,7 @@ export const en = {
       tag_reading: "Tags read on a drawing",
       duration_value: "Calibrated duration",
       smoke_reconciliation_item: "Smoke control reconciliation item",
+      remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
     decision: "Triage",
@@ -1988,6 +1992,7 @@ export const en = {
       interface_proposal: "Interface items proposed",
       assistant: "Assistant",
       datasheet_comparison: "Datasheet comparison",
+      remark_sort: "Sort of returned remarks",
     },
     apiKey: "API key",
     apiKeyHint: "Leave empty to keep the current key. A local server often needs none.",
@@ -2117,6 +2122,9 @@ export const en = {
       or: " or ",
       index: "Index",
       recordIndex: "Record index",
+      indexFile: "File of the index (optional)",
+      indexFileHint:
+        "Imported as the execution document of this index, so that it is read: a calculation note is verified only once its inventory is settled.",
       verify: "Verified",
       approve: "Approve",
       returnIt: "Return",
@@ -2135,6 +2143,11 @@ export const en = {
       reply_only: "Reply only",
       rework: "Rework",
       proposed: "proposed: {action}",
+      proposedBy: "Sort proposed by the model, to confirm",
+      pending: {
+        one: "The model is proposing a sort for {count} remark.",
+        other: "The model is proposing a sort for {count} remarks.",
+      },
       selection: "Selection",
       select: "Select {remark}",
       impacts: "Possible impacts",
@@ -2617,6 +2630,8 @@ export const en = {
     inProgress: { one: "{count} entry open", other: "{count} entries open" },
     validated: "{done} of {total} register entries finished.",
     emptyRegister: "The register is empty: add the expected documents.",
+    designOfficeHint:
+      "Design office: your in-house one or an external one, same circuit (order, deposit, check, return).",
     todo: "To act on first",
     index: "index {index}",
     due: "planned {date}",
@@ -2674,6 +2689,7 @@ export const en = {
       requirement_proposal: "Proposed requirements",
       smoke_reconciliation: "Smoke control reconciliation",
       tag_reading: "Tags read on a drawing",
+      remark_sort: "Proposed sort of returned remarks",
     },
   },
   steering: {
@@ -3088,6 +3104,7 @@ export const en = {
     },
   },
   equipment: {
+    values: { title: "Values read on the datasheet, highlighted on its page" },
     open: "Equipment list",
     title: "Equipment list",
     intro:

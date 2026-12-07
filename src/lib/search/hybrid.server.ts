@@ -43,6 +43,14 @@ export async function vectorCandidates(
   projectId: string,
   query: string,
   deps: IndexDeps = {},
+  options: {
+    /**
+     * Which change orders' fragments come back: those in force now (the default, for a citation),
+     * or all of them, for a caller that applies its own date to what it reads back (the search
+     * screen, whose date filter may be in the future).
+     */
+    changeOrders?: "in_force_now" | "all";
+  } = {},
 ): Promise<VectorRow[]> {
   const { qdrant, embedder: load } = resolveDeps(deps);
   try {
@@ -93,7 +101,7 @@ export async function vectorCandidates(
       ...new Set(rows.data.filter((r) => r.phase === "change_order").map((r) => r.document_id)),
     ];
     const inForce = new Set<string>();
-    for (const id of orders) {
+    for (const id of options.changeOrders === "all" ? [] : orders) {
       const check = await supabase.rpc("change_order_in_force", {
         p_document_id: id,
         p_effective_on: now.toISOString().slice(0, 10),
@@ -104,7 +112,10 @@ export async function vectorCandidates(
     }
     const byId = new Map(
       rows.data
-        .filter((r) => r.phase === "contract" || inForce.has(r.document_id))
+        .filter(
+          (r) =>
+            r.phase === "contract" || options.changeOrders === "all" || inForce.has(r.document_id),
+        )
         .map(({ document, phase: _phase, document_id: _document, ...r }) => [
           r.id,
           { ...r, piece_kind: document.piece_kind },

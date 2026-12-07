@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { type Locale, translate } from "../../src/i18n";
@@ -9,6 +9,14 @@ import {
 } from "../../src/lib/specification/import.server";
 import { newUser } from "../db/helpers";
 import { passSecondFactor } from "./second-factor";
+
+// The suite runs in both search modes (CI runs it again with SEARCH_MODE=hybrid). In hybrid mode
+// the vector index adds the nearest fragments after the full-text hits: a count is a floor there.
+const HYBRID = process.env.SEARCH_MODE === "hybrid";
+async function expectHits(hits: Locator, count: number) {
+  if (HYBRID) await expect.poll(() => hits.count()).toBeGreaterThanOrEqual(count);
+  else await expect(hits).toHaveCount(count);
+}
 
 // R9 (Done when): in both languages, a query on the search screen, filtered by work package and
 // kind, and a hit opened in the source viewer at its place. Seeded through the account's own
@@ -124,12 +132,14 @@ for (const locale of ["en", "fr"] as const) {
     await box.press("Enter");
     const results = page.getByRole("list", { name: t("search.title") });
     const hits = results.getByRole("listitem");
-    await expect(hits).toHaveCount(3);
+    await expectHits(hits, 3);
+    for (const file of ["cctp-cvc.pdf", "dpgf-cvc.xlsx", "dpgf-dsf.xlsx"])
+      await expect(results).toContainText(file);
 
     // Filtered by work package and kind: only the DPGF of the HVAC package, with its row.
     await page.getByLabel(t("search.workPackage")).selectOption({ label: "CVC" });
     await page.getByLabel(t("search.kind")).selectOption({ label: t("pieceKinds.dpgf") });
-    await expect(hits).toHaveCount(1);
+    await expectHits(hits, 1);
     await expect(hits.first()).toContainText("dpgf-cvc.xlsx");
     await expect(hits.first()).toContainText(
       t("specification.location", { sheet: "Prix CVC", row: 3 }),
@@ -148,7 +158,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // The PDF piece of the package opens on its page, the passage boxed.
     await page.getByLabel(t("search.kind")).selectOption({ label: t("pieceKinds.cctp") });
-    await expect(hits).toHaveCount(1);
+    await expectHits(hits, 1);
     await expect(hits.first()).toContainText(t("search.page", { page: 2 }));
     await hits.first().getByRole("button").focus();
     await page.keyboard.press("Enter");

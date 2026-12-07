@@ -1,6 +1,7 @@
 import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { LinksPanel } from "@/components/links/LinksPanel";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
@@ -31,6 +32,7 @@ import {
   mapReviewCode,
   pinEntry,
   recordIndexEvent,
+  recordIndexWithFileFn,
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
@@ -560,6 +562,7 @@ export function RowAction({
 }) {
   const t = useT();
   const record = useServerFn(recordIndexEvent);
+  const recordWithFile = useServerFn(recordIndexWithFileFn);
   const send = useServerFn(sendRework);
   const { run, error, pending } = useAction();
   // A click before hydration would submit the form natively and be lost.
@@ -569,6 +572,18 @@ export function RowAction({
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
   const [date, setDate] = useState(today);
+  // An in-house design office records its index with its file, as an external one deposits it:
+  // the file is imported as the execution document of that index, so a note is read (R19).
+  const [indexFile, setIndexFile] = useState<File | null>(null);
+  // Checked and read before the index is recorded: a refused file leaves the index unrecorded.
+  const draftWithFile = (file: File) =>
+    run(() => {
+      const form = new FormData();
+      form.set("projectId", projectId);
+      form.set("file", file);
+      form.set("options", JSON.stringify({ entryId: row.entryId, index }));
+      return recordWithFile({ data: form });
+    });
   const act = (kind: Parameters<typeof record>[0]["data"]["kind"], extra = {}) =>
     run(() => record({ data: { entryId: row.entryId, kind, ...extra } }));
 
@@ -589,7 +604,7 @@ export function RowAction({
         className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
-          void act("drafted", { index });
+          void (indexFile ? draftWithFile(indexFile) : act("drafted", { index }));
         }}
       >
         <Input
@@ -598,6 +613,14 @@ export function RowAction({
           required
           value={index}
           onChange={(e) => setIndex(e.target.value)}
+        />
+        <Input
+          type="file"
+          aria-label={t("register.actions.indexFile")}
+          title={t("register.actions.indexFileHint")}
+          className="h-8 w-44 text-xs"
+          accept=".pdf,.docx,.xlsx"
+          onChange={(e) => setIndexFile(e.target.files?.[0] ?? null)}
         />
         <Button size="sm" disabled={busy}>
           {t("register.actions.recordIndex")}
@@ -939,6 +962,7 @@ export function EntryDetail({
 
       {entry.remarks.length > 0 && (
         <>
+          <SortPending count={entry.sortPending} />
           <div className="flex items-center gap-2 text-sm">
             <span>{t("register.sort.selection")}</span>
             {(["reply_only", "rework"] as const).map((action) => (
@@ -1021,13 +1045,24 @@ export function EntryDetail({
                       </ul>
                     )}
                   </td>
-                  <td className="py-2 pr-3 whitespace-nowrap" data-testid="sort">
-                    {t(`register.sort.${remark.action}`)}
+                  <td className="py-2 pr-3 whitespace-nowrap">
+                    <span data-testid="sort">{t(`register.sort.${remark.action}`)}</span>
                     {remark.action === "to_sort" && remark.proposed && (
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-muted-foreground" data-testid="sort-proposal">
                         {t("register.sort.proposed", {
                           action: t(`register.sort.${remark.proposed}`),
                         })}
+                        {remark.proposal && (
+                          <>
+                            <div>{t("register.sort.proposedBy")}</div>
+                            {remark.proposal.indicative && (
+                              <div>{t("validation.featureIndicative")}</div>
+                            )}
+                            <div className="mt-1 whitespace-normal">
+                              <FeedbackButton kind="remark_sort" subjectId={remark.proposal.id} />
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </td>
@@ -1469,5 +1504,22 @@ function EntryChecklist({
       </ul>
       <Refusal error={error} />
     </section>
+  );
+}
+
+/** Remarks the model is still sorting: the register reloads until it is done. */
+function SortPending({ count }: { count: number }) {
+  const t = useT();
+  const router = useRouter();
+  useEffect(() => {
+    if (count === 0) return;
+    const timer = setInterval(() => void router.invalidate(), 3000);
+    return () => clearInterval(timer);
+  }, [count, router]);
+  if (count === 0) return null;
+  return (
+    <p role="status" className="text-sm text-muted-foreground" data-testid="sort-pending">
+      {t.plural("register.sort.pending", count)}
+    </p>
   );
 }

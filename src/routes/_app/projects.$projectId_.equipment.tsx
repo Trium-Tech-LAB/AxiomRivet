@@ -615,6 +615,7 @@ function Drawings({
             )}
             {line ? (
               <LinePanel
+                key={line.id}
                 data={data}
                 line={line}
                 placing={isPlacing}
@@ -660,6 +661,10 @@ function LinePanel({
 }) {
   const t = useT();
   const hydrated = useHydrated();
+  const values = line.datasheet?.values ?? [];
+  // The value shown highlighted on the datasheet: the first one read, until another is chosen.
+  const [shown, setShown] = useState(0);
+  const value = values[shown] ?? values[0];
   return (
     <div data-testid="equipment-line" className="flex flex-col gap-2 rounded-md border p-3">
       <h3 className="text-base font-semibold">
@@ -677,9 +682,37 @@ function LinePanel({
         </Button>
       )}
       {placing && <p role="status">{t("equipment.viewer.placing", { tag: line.tag })}</p>}
+      {values.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="equipment-values">
+          <p className="text-sm font-medium">{t("equipment.values.title")}</p>
+          <p className="text-xs text-muted-foreground">{t("validation.featureIndicative")}</p>
+          <div className="flex flex-wrap gap-1">
+            {values.map((v, i) => (
+              <Button
+                key={v.fragmentId + v.passage}
+                size="sm"
+                variant={value === v ? "default" : "outline"}
+                disabled={!hydrated}
+                aria-pressed={value === v}
+                onClick={() => setShown(i)}
+                data-testid="equipment-value"
+              >
+                {v.value ? `${v.value}${v.unit ? ` ${v.unit}` : ""}` : v.passage.slice(0, 40)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {line.datasheet?.documentId && (
         <div className="h-[50vh] min-h-0 rounded-md border" data-testid="equipment-datasheet-view">
-          <SourceViewer source={{ documentId: line.datasheet.documentId }} />
+          <SourceViewer
+            key={value ? value.fragmentId + value.passage : line.datasheet.documentId}
+            source={
+              value
+                ? { fragmentId: value.fragmentId, passage: value.passage }
+                : { documentId: line.datasheet.documentId }
+            }
+          />
         </div>
       )}
     </div>

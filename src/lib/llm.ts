@@ -15,6 +15,7 @@ import { PIECE_KINDS } from "./contract/kinds";
 import { simulatedComparison } from "./datasheet/simulated";
 import type { DatasheetInput } from "./datasheet/values";
 import { simulatedInterfaces } from "./interfaces/simulated";
+import { simulatedSorts } from "./register/sort-simulated";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 
@@ -263,6 +264,37 @@ export interface AssistantModel {
   answerQuestion(prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantAnswer>;
 }
 
+/**
+ * Audit of 1.2: the sort one bounded call proposes for a batch of remarks of one return, each
+ * named by its index in the list the prompt gives, never by free text. `unsure` writes nothing.
+ * Strict: a key the schema does not name refuses the whole answer.
+ */
+export const remarkSortSchema = z
+  .object({
+    sorts: z
+      .array(
+        z
+          .object({
+            index: z.number().int(),
+            action: z.enum(["reply_only", "rework", "unsure"]),
+          })
+          .strict(),
+      )
+      .max(80),
+  })
+  .strict();
+export type RemarkSortProposal = z.infer<typeof remarkSortSchema>;
+export type RemarkSortAnswer = RemarkSortProposal & { usage?: TokenUsage };
+
+/** A remark as the sort prompt lists it. */
+export type SortRemark = { index: number; text: string };
+
+/** What the sort of a return's remarks needs from a model (audit of 1.2). */
+export interface SortModel {
+  readonly model: string;
+  proposeRemarkSorts(prompt: Prompt, remarks: SortRemark[]): Promise<RemarkSortAnswer>;
+}
+
 /** What the bulk intake needs from a model (R8). */
 export interface ClassificationModel {
   readonly model: string;
@@ -276,7 +308,8 @@ export type ModelClient = AssessmentModel &
   DatasheetModel &
   InterfaceModel &
   InventoryModel &
-  AssistantModel & {
+  AssistantModel &
+  SortModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -333,6 +366,10 @@ export class AnthropicModel implements ModelClient {
 
   async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
     return this.call(prompt, noteInventorySchema);
+  }
+
+  async proposeRemarkSorts(prompt: Prompt): Promise<RemarkSortAnswer> {
+    return this.call(prompt, remarkSortSchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -422,6 +459,11 @@ export class SimulatedModel implements ModelClient {
     candidates: NoteCandidate[],
   ): Promise<NoteInventory> {
     return simulatedNoteInventory(candidates);
+  }
+
+  /** A few words of the remark decide, or nothing: it measures the pipeline, not a model. */
+  async proposeRemarkSorts(_prompt: Prompt, remarks: SortRemark[]): Promise<RemarkSortProposal> {
+    return simulatedSorts(remarks);
   }
 
   /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
@@ -521,6 +563,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.answerQuestion(...args);
   }
 
+  async proposeRemarkSorts(
+    ...args: Parameters<ModelClient["proposeRemarkSorts"]>
+  ): Promise<RemarkSortAnswer> {
+    await this.before();
+    return this.inner.proposeRemarkSorts(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -571,13 +620,14 @@ export const LLM_TASKS = [
   "inventory",
   "interface",
   "assistant",
+  "sort",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
  * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
- * _INVENTORY, _INTERFACE, _ASSISTANT) for
+ * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT) for
  * one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
@@ -715,6 +765,10 @@ export class OpenAiCompatibleModel implements ModelClient {
       schemaInstruction(assistantAnswerSchema),
       "assistant",
     );
+  }
+
+  async proposeRemarkSorts(prompt: Prompt): Promise<RemarkSortAnswer> {
+    return this.call(prompt, remarkSortSchema, schemaInstruction(remarkSortSchema), "sort");
   }
 
   private async call<T extends z.ZodType>(

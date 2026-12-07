@@ -51,6 +51,9 @@ export function SpecificationPanel({
     quantity: "",
   });
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Each import starts its pending links afresh: a link left unlinked at an earlier import of the
+  // same file is offered again.
+  const [attempt, setAttempt] = useState(0);
   const [importedName, setImportedName] = useState("");
   const [crashed, setCrashed] = useState(false);
   const [pending, setPending] = useState(false);
@@ -125,6 +128,7 @@ export function SpecificationPanel({
           setImportedName(file?.name ?? "");
           try {
             setOutcome(await importSpecification({ data }));
+            setAttempt((n) => n + 1);
             form.reset();
             setFile(null);
             setSheets(null);
@@ -248,6 +252,7 @@ export function SpecificationPanel({
       )}
       {outcome?.ok && outcome.pendingLinks.length > 0 && (
         <PendingLinks
+          key={attempt}
           pieces={[
             {
               documentId: outcome.documentId,

@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { SortModel } from "@/lib/llm";
 import { reissueAs } from "@/lib/parties/invite.server";
+import { readEntry } from "@/lib/register/register.server";
+import { pendingSorts, proposeSorts } from "@/lib/register/sort.server";
 import { NOTE_PDF } from "../fixtures/calc-notes";
 import { totp } from "../totp";
 import { addExternal, ok } from "./access-setup";
@@ -286,6 +289,27 @@ describe("the project manager's remarks to rework", () => {
         .eq("document_id", returnId)
         .order("ordinal"),
     );
+    // The model sorting the return is ours to know: the office is told nothing, even while it runs.
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const gated: SortModel = {
+      model: "gated",
+      proposeRemarkSorts: async () => {
+        await gate;
+        return { sorts: [] };
+      },
+    };
+    const run = proposeSorts(serviceClient(), gated, t.projectId, returnId, {
+      code: "NDC-OF-A",
+      title: "",
+    });
+    await expect.poll(() => pendingSorts(returnId)).toBe(4);
+    expect((await readEntry(t.owner.db, t.entry))?.sortPending).toBe(4);
+    expect((await readEntry(office, t.entry))?.sortPending).toBe(0);
+    open();
+    await run;
     const [c1, c2, c3, c4] = comments.map((c) => c.id) as [string, string, string, string];
     // Moved to package B by a change manager: no longer this office's.
     await ok(

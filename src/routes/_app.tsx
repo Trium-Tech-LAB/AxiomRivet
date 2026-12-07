@@ -77,7 +77,9 @@ export const Route = createFileRoute("/_app")({
     if (!user.aal2) throw redirect({ to: "/second-factor" });
     const external = await isExternalAccount();
     // R12: a design office works from its own view; our register and imports are not its screens.
-    const ours = location.pathname.match(/^\/projects\/([0-9a-f-]{36})(\/register|\/links)?\/?$/);
+    const ours = location.pathname.match(
+      /^\/projects\/([0-9a-f-]{36})(\/register|\/links|\/today)?\/?$/,
+    );
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
     // R32: the first review cycle guide, on our side, for a person who has not hidden it.

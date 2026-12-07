@@ -171,8 +171,17 @@ export async function equipmentOverview(db: Client, projectId: string) {
       status: s.derived_status,
       openRemarks: (s.to_sort ?? 0) + (s.open_rework ?? 0),
       documentId: currentDocument.get(entryId)?.id ?? null,
+      // The values the latest comparison read on the datasheet, each with its passage, to show
+      // highlighted on the page (mockup: a tag clicked on the P&ID opens its datasheet there).
+      values: values.get(currentDocument.get(entryId)?.id ?? "") ?? [],
     };
   };
+  const values = await datasheetValues(
+    db,
+    [...currentDocument.values()]
+      .filter((d) => d.register_entry.kind === "datasheet")
+      .map((d) => d.id),
+  );
   const cleared = new Set(clearances.map((c) => c.flag_id));
   const codeOf = (id: string) => base.workPackages.find((w) => w.id === id)?.code ?? "";
   const lines = equipment
@@ -285,6 +294,74 @@ export async function equipmentOverview(db: Client, projectId: string) {
     .sort((a, b) => a.code.localeCompare(b.code));
 
   return { ...base, patternSet: pattern !== null, lines, drawings, datasheets, proposals };
+}
+
+/** Values read on a datasheet, shown at most per line. */
+const VALUES_SHOWN = 20;
+
+/**
+ * The values the latest comparison of each datasheet document read, with the fragment and the
+ * passage they were read from. Only what the datasheet states: no flag and no requirement, so a
+ * fire safety comparison that is not validated shows nothing it would not show elsewhere.
+ */
+async function datasheetValues(db: Client, documentIds: string[]) {
+  const out = new Map<
+    string,
+    { fragmentId: string; passage: string; value: string | null; unit: string | null }[]
+  >();
+  if (documentIds.length === 0) return out;
+  // Paged: a project's comparisons and their rows may pass the API's row limit.
+  const comparisons = await allIn<{ id: string; document_id: string; seq: number }>(
+    documentIds,
+    (chunk, from, to) =>
+      db
+        .from("datasheet_comparison")
+        .select("id, document_id, seq")
+        .in("document_id", chunk)
+        .order("seq", { ascending: false })
+        .order("id")
+        .range(from, to),
+  );
+  const latest = new Map<string, { id: string; seq: number }>();
+  for (const c of comparisons) {
+    const known = latest.get(c.document_id);
+    if (!known || c.seq > known.seq) latest.set(c.document_id, { id: c.id, seq: c.seq });
+  }
+  if (latest.size === 0) return out;
+  type Row = {
+    comparison_id: string;
+    ordinal: number;
+    fragment_id: string | null;
+    passage: string | null;
+    value: string | null;
+    unit: string | null;
+  };
+  const rows = await allIn<Row>(
+    [...latest.values()].map((c) => c.id),
+    (chunk, from, to) =>
+      db
+        .from("datasheet_row")
+        .select("comparison_id, ordinal, fragment_id, passage, value, unit")
+        .in("comparison_id", chunk)
+        .not("fragment_id", "is", null)
+        .not("passage", "is", null)
+        .order("comparison_id")
+        .order("ordinal")
+        .range(from, to),
+  );
+  rows.sort((a, b) => a.ordinal - b.ordinal);
+  const documentOf = new Map(
+    [...latest].map(([document, comparison]) => [comparison.id, document]),
+  );
+  for (const r of rows) {
+    const document = documentOf.get(r.comparison_id);
+    if (!document || !r.fragment_id || !r.passage) continue;
+    const list = out.get(document) ?? [];
+    if (list.length < VALUES_SHOWN && !list.some((v) => v.passage === r.passage))
+      list.push({ fragmentId: r.fragment_id, passage: r.passage, value: r.value, unit: r.unit });
+    out.set(document, list);
+  }
+  return out;
 }
 
 export type EquipmentOverview = Awaited<ReturnType<typeof equipmentOverview>>;

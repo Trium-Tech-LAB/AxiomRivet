@@ -156,6 +156,9 @@ export const fr: Messages = {
     notifications: "E-mail quotidien",
   },
   search: {
+    hybrid:
+      "Trouvés par les mots et par le sens : texte intégral, et les vecteurs du modèle local pour le marché et ses fiches modificatives.",
+    hybridFallback: "La recherche par vecteurs est indisponible : trouvés par les mots seulement.",
     open: "Rechercher",
     title: "Rechercher",
     query: "Rechercher dans les pièces du projet",
@@ -1438,6 +1441,7 @@ export const fr: Messages = {
       tag_reading: "Repères lus sur un plan",
       duration_value: "Durée calibrée",
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
+      remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
     decision: "Tri",
@@ -2023,6 +2027,7 @@ export const fr: Messages = {
       interface_proposal: "Points d'interface proposés",
       assistant: "Assistant",
       datasheet_comparison: "Comparaison de fiches techniques",
+      remark_sort: "Tri des remarques retournées",
     },
     apiKey: "Clé d'API",
     apiKeyHint:
@@ -2154,6 +2159,9 @@ export const fr: Messages = {
       or: " ou ",
       index: "Indice",
       recordIndex: "Enregistrer l'indice",
+      indexFile: "Fichier de l'indice (facultatif)",
+      indexFileHint:
+        "Importé comme document d'exécution de cet indice, pour être lu : une note de calcul n'est vérifiée qu'une fois son inventaire réglé.",
       verify: "Vérifié",
       approve: "Approuver",
       returnIt: "Renvoyer",
@@ -2172,6 +2180,11 @@ export const fr: Messages = {
       reply_only: "Réponse seule",
       rework: "À reprendre",
       proposed: "proposé : {action}",
+      proposedBy: "Tri proposé par le modèle, à confirmer",
+      pending: {
+        one: "Le modèle propose un tri pour {count} remarque.",
+        other: "Le modèle propose un tri pour {count} remarques.",
+      },
       selection: "Sélection",
       select: "Sélectionner {remark}",
       impacts: "Impacts possibles",
@@ -2659,6 +2672,8 @@ export const fr: Messages = {
     inProgress: { one: "{count} entrée ouverte", other: "{count} entrées ouvertes" },
     validated: "{done} entrées terminées sur {total} au registre.",
     emptyRegister: "Le registre est vide : ajoutez les documents attendus.",
+    designOfficeHint:
+      "BE : votre bureau d'études interne ou un BE externe, même circuit (commande, dépôt, vérification, retour).",
     todo: "À traiter en premier",
     index: "indice {index}",
     due: "prévu le {date}",
@@ -2717,6 +2732,7 @@ export const fr: Messages = {
       requirement_proposal: "Exigences proposées",
       smoke_reconciliation: "Rapprochement du désenfumage",
       tag_reading: "Repères lus sur un plan",
+      remark_sort: "Tri proposé des remarques retournées",
     },
   },
   steering: {
@@ -3131,6 +3147,7 @@ export const fr: Messages = {
     },
   },
   equipment: {
+    values: { title: "Valeurs lues sur la fiche technique, surlignées sur sa page" },
     open: "Liste des équipements",
     title: "Liste des équipements",
     intro:
