@@ -67,7 +67,9 @@ for (const locale of ["en", "fr"] as const) {
     await page.goto("/settings/accounts");
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
     const row = page.getByTestId("account-row").filter({ hasText: member.email });
-    const trades = row.getByRole("group", { name: t("accounts.domains.legend", { email: member.email }) });
+    const trades = row.getByRole("group", {
+      name: t("accounts.domains.legend", { email: member.email }),
+    });
     await expect(row.getByTestId("account-domains")).toHaveText(t("accounts.domains.all"));
     const cvcd = trades.getByLabel(t("accounts.domains.names.hvac_smoke_control"));
     await expect(cvcd).toBeEnabled();
