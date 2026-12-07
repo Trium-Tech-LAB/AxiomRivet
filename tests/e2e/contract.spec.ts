@@ -48,7 +48,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // A work package with its trade, shown with its localized label.
     await page.getByLabel(t("contract.code")).fill("DES");
-    await page.getByLabel(t("contract.name")).fill("Smoke");
+    await page.getByLabel(t("contract.name"), { exact: true }).fill("Smoke");
     await page.getByLabel(t("contract.trade")).selectOption("smoke_control");
     await page.getByRole("button", { name: t("contract.add") }).click();
     const packages = page.getByRole("region", { name: t("contract.workPackages") });
@@ -62,7 +62,9 @@ for (const locale of ["en", "fr"] as const) {
       piece.getByRole("cell", { name: t("pieceKinds.cctp"), exact: true }),
     ).toBeVisible();
     await expect(piece.getByText(t("contract.common"))).toBeVisible();
-    await piece.getByRole("combobox").selectOption({ label: "DES" });
+    await piece
+      .getByRole("combobox", { name: `${t("contract.link")} ${CCTP_QUANTIFIED_DOCX.file}` })
+      .selectOption({ label: "DES" });
     await piece.getByRole("button", { name: t("contract.linkConfirm") }).click();
     await expect(piece.getByText("DES", { exact: true })).toBeVisible();
 

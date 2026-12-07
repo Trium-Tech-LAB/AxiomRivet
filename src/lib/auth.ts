@@ -1,6 +1,11 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
+import { openedByLink, openInvitationWith, resetPasswordWith, verifyCode } from "./account.server";
+import { mailEnabled, sendFailure, sendReset } from "./mail.server";
+import { serviceClient } from "./service.server";
 import { getSupabase, requireUser } from "./supabase.server";
 
 const credentials = z.object({
@@ -8,6 +13,10 @@ const credentials = z.object({
   password: z.string().min(8).max(200),
   mode: z.enum(["signIn", "signUp"]),
 });
+
+const totpCode = z.string().regex(/^[0-9]{6}$/);
+/** The invitation token of R31: 32 random bytes, base64url. */
+export const invitationToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export type AuthErrorCode = "invalidCredentials" | "signUpFailed";
 
@@ -52,12 +61,9 @@ export const startEnrolment = createServerFn({ method: "POST" }).handler(async (
   };
 });
 
-/**
- * Verifies a code against the account's verified factor, or against the factor being enrolled.
- * The code is claimed in the database first: Auth would accept it again within its window.
- */
+/** Verifies a code against the account's verified factor, or against the factor being enrolled. */
 export const verifySecondFactor = createServerFn({ method: "POST" })
-  .validator(z.object({ factorId: z.uuid().optional(), code: z.string().regex(/^[0-9]{6}$/) }))
+  .validator(z.object({ factorId: z.uuid().optional(), code: totpCode }))
   .handler(async ({ data }): Promise<{ error: SecondFactorErrorCode | null }> => {
     const { supabase } = await requireUser("aal1");
     const factors = await supabase.auth.mfa.listFactors();
@@ -65,18 +71,7 @@ export const verifySecondFactor = createServerFn({ method: "POST" })
     const verified = factors.data?.totp[0];
     const factor = verified ?? factors.data?.all.find((f) => f.id === data.factorId);
     if (!factor) return { error: "invalidCode" };
-    const claimed = await supabase.rpc("claim_totp_code", {
-      p_factor_id: factor.id,
-      p_code: data.code,
-    });
-    if (claimed.error?.code === "AR020") return { error: "tooManyAttempts" };
-    if (claimed.error) return { error: "invalidCode" };
-    if (!claimed.data) return { error: "codeUsed" };
-    const { error } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: factor.id,
-      code: data.code,
-    });
-    return { error: error ? "invalidCode" : null };
+    return { error: await verifyCode(supabase, factor.id, data.code) };
   });
 
 export const authenticate = createServerFn({ method: "POST" })
@@ -91,6 +86,83 @@ export const authenticate = createServerFn({ method: "POST" })
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error: error ? "invalidCredentials" : null };
   });
+
+/**
+ * Opens an account from the invitation link an administrator copied (or from the link they issue
+ * again for an account that never finished opening): the token proves the e-mail, the person
+ * chooses a password, then enrols a second factor like everyone else.
+ */
+export const acceptInvitation = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      tokenHash: z.string().min(1).max(200),
+      type: z.enum(["invite", "recovery"]),
+      password: credentials.shape.password,
+    }),
+  )
+  .handler(async ({ data }): Promise<{ error: "invitationInvalid" | "passwordRefused" | null }> => {
+    const supabase = getSupabase();
+    const verified = await supabase.auth.verifyOtp({ token_hash: data.tokenHash, type: data.type });
+    if (verified.error) {
+      // The token is used once. An earlier attempt in this browser used it and then had its
+      // password refused: the account is signed in here and has no second factor yet.
+      const { data: current } = await supabase.auth.getUser();
+      const factors = current.user ? await supabase.auth.mfa.listFactors() : null;
+      if (
+        !current.user ||
+        factors?.error ||
+        (factors?.data.totp.length ?? 0) > 0 ||
+        !(await openedByLink(supabase))
+      )
+        return { error: "invitationInvalid" };
+    }
+    const { error } = await supabase.auth.updateUser({ password: data.password });
+    return { error: error ? "passwordRefused" : null };
+  });
+
+/** Signs in from an invitation link (R31): creates the account if the address has none. */
+export const openInvitation = createServerFn({ method: "POST" })
+  .validator(z.object({ token: invitationToken, password: credentials.shape.password }))
+  .handler(({ data }) => openInvitationWith(getSupabase(), serviceClient(), data));
+
+/** Accepts an invitation as the signed-in account, after its second factor. */
+export const joinProject = createServerFn({ method: "POST" })
+  .validator(z.object({ token: invitationToken }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const joined = await supabase.rpc("accept_invitation", { p_token: data.token });
+    if (joined.error)
+      return {
+        projectId: null,
+        error: joined.error.code === "AR030" ? "alreadyMember" : "invitationInvalid",
+      } as const;
+    return { projectId: joined.data, error: null };
+  });
+
+/**
+ * Asks for a password-reset e-mail. The answer only says whether this server sends e-mail at all:
+ * the same for every address, and the e-mail goes out after it (mail.server.ts, sendReset).
+ */
+export const requestPasswordReset = createServerFn({ method: "POST" })
+  .validator(z.object({ email: z.email().max(320) }))
+  .handler(({ data }) => {
+    if (!mailEnabled()) return { mail: false };
+    const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
+    sendReset(serviceClient(), data.email, locale).catch((error: unknown) =>
+      console.error("reset e-mail not sent:", sendFailure(error)),
+    );
+    return { mail: true };
+  });
+
+export const resetPassword = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      tokenHash: z.string().min(1).max(200),
+      password: credentials.shape.password,
+      code: totpCode.optional(),
+    }),
+  )
+  .handler(({ data }) => resetPasswordWith(getSupabase(), data));
 
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
   await getSupabase().auth.signOut();

@@ -1,0 +1,100 @@
+// R23: the HVAC and smoke control dictionary (docs/ROADMAP.md, trade package 1, "Done when").
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { findBannedWords } from "@/i18n/banned-words";
+import { en } from "@/i18n/en";
+import { fr } from "@/i18n/fr";
+import { buildInventoryPrompt } from "@/lib/calc-note/prompt";
+import { guardItem } from "@/lib/calc-note/propose.server";
+import { TRADES } from "@/lib/contract/contract";
+import { DICTIONARIES, dictionaryOf } from "@/lib/dictionary/dictionary";
+import { foldUnit } from "@/lib/requirements/values";
+
+const all = dictionaryOf(["hvac", "smoke_control"]);
+
+describe("trade dictionary (R23)", () => {
+  it("offers templates, deliverables and hints for hvac and smoke_control, and for no other trade", () => {
+    for (const trade of TRADES) {
+      const d = dictionaryOf([trade]);
+      const offered = ["hvac", "smoke_control"].includes(trade);
+      for (const part of [d.requirements, d.deliverables, d.inventoryHints])
+        expect(part.length > 0, trade).toBe(offered);
+    }
+    expect(dictionaryOf([null])).toEqual({
+      requirements: [],
+      deliverables: [],
+      inventoryHints: [],
+    });
+    // A trade's dictionary never brings another's: smoke control templates are not HVAC's.
+    const hvac = dictionaryOf(["hvac"]).requirements.map((r) => r.id);
+    expect(hvac).not.toContain("smoke_extraction_flow");
+    // Both trades: each entry once.
+    expect(new Set(all.deliverables.map((d) => d.id)).size).toBe(all.deliverables.length);
+  });
+
+  it("carries no value in a template: kind, direction and unit only", () => {
+    for (const r of all.requirements) {
+      expect(Object.keys(r).sort(), r.id).toEqual(["comparator", "id", "kind", "unit"]);
+      // A unit holds digits as exponents only (m3/h), never a number of its own.
+      if (r.unit) expect(r.unit.replace(/[a-z]+[23]/gi, ""), r.id).not.toMatch(/\d/);
+    }
+    for (const d of all.deliverables) expect(Object.keys(d).sort()).toEqual(["id", "kind"]);
+    for (const text of [
+      ...all.inventoryHints,
+      ...Object.values(en.dictionary.requirements),
+      ...Object.values(fr.dictionary.requirements),
+      ...Object.values(en.dictionary.deliverables),
+      ...Object.values(fr.dictionary.deliverables),
+    ]) {
+      expect(text, text).not.toMatch(/\d/);
+      expect(findBannedWords(text), text).toEqual([]);
+    }
+  });
+
+  it("names every template in both catalogs, and every catalog label is a template", () => {
+    for (const catalog of [en, fr]) {
+      expect(Object.keys(catalog.dictionary.requirements).sort()).toEqual(
+        all.requirements.map((r) => r.id).sort(),
+      );
+      expect(Object.keys(catalog.dictionary.deliverables).sort()).toEqual(
+        all.deliverables.map((d) => d.id).sort(),
+      );
+    }
+  });
+
+  it("gives each quantified template a unit the engine reads", () => {
+    const engine = readFileSync(join(import.meta.dirname, "../../engine/src/units.rs"), "utf8");
+    const units = new Set(
+      [...engine.matchAll(/^\s*((?:"[^"]+"\s*\|?\s*)+)=> \(/gm)].flatMap((m) =>
+        [...(m[1] ?? "").matchAll(/"([^"]+)"/g)].map((u) => u[1]),
+      ),
+    );
+    expect(units.has("m3/h")).toBe(true);
+    for (const r of all.requirements)
+      if (r.unit) expect(units.has(foldUnit(r.unit)), `${r.id} ${r.unit}`).toBe(true);
+    expect(Object.keys(DICTIONARIES).sort()).toEqual(["hvac", "smoke_control"]);
+  });
+});
+
+describe("inventory hints (R23 into R19)", () => {
+  const fragment = { text: "Débit soufflé du local 12 : 450 m³/h.", sheet: null, cell: null };
+
+  it("passes the hints after the fragment, as data, and none without a trade", () => {
+    const hints = dictionaryOf(["hvac"]).inventoryHints;
+    const prompt = buildInventoryPrompt(fragment, [], hints);
+    expect(prompt.user).toContain(`Hints: ${JSON.stringify(hints)}`);
+    expect(prompt.user.indexOf("Hints:")).toBeGreaterThan(prompt.user.indexOf("</fragment>"));
+    expect(prompt.system).toContain("never copy a hint into a passage");
+    expect(buildInventoryPrompt(fragment, []).user).not.toContain("Hints:");
+  });
+
+  it("refuses an item that cites a hint instead of the note", () => {
+    const hint = dictionaryOf(["hvac"]).inventoryHints[0] ?? "";
+    const item = { quantity: hint, value: "450", unit: "m³/h", passage: hint, inputs: [] };
+    expect(guardItem(fragment.text, item, [], "fr")).toBeNull();
+    // The same item citing the note is kept: a hint may name the quantity, never the passage.
+    const kept = guardItem(fragment.text, { ...item, passage: "450 m³/h" }, [], "fr");
+    expect(kept?.passage).toBe("450 m³/h");
+  });
+});

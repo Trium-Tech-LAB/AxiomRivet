@@ -38,6 +38,27 @@ export async function sendFeedback(
   return outcome(error);
 }
 
+/** A report on a value computed when read: the database recomputes it and keeps what it was. */
+export async function sendItemFeedback(
+  db: Db,
+  input: {
+    kind: "duration_value" | "smoke_reconciliation_item";
+    anchorId: string;
+    locator: Record<string, string | null>;
+    category: Enums["feedback_category"];
+    comment?: string;
+  },
+) {
+  const { error } = await db.rpc("send_item_feedback", {
+    p_subject_kind: input.kind,
+    p_anchor_id: input.anchorId,
+    p_locator: input.locator,
+    p_category: input.category,
+    ...(input.comment?.trim() && { p_comment: input.comment }),
+  });
+  return outcome(error);
+}
+
 /** A bug report on a screen, with the application's version. */
 export async function reportBug(
   db: Db,
@@ -108,6 +129,10 @@ export async function readFeedback(db: Db, projectId: string) {
         kind: f.subject_kind,
         subjectKey: f.subject_key,
         subjectVersion: f.subject_version,
+        // The stored result reported, or the row a computed one was computed from, and what that
+        // computed result was when reported.
+        subjectId: f.subject_id,
+        detail: f.detail as Record<string, string | number | boolean | null> | null,
         category: f.category,
         comment: f.comment,
         createdAt: f.created_at,

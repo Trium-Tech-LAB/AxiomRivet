@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { CandidateFragment, Prompt } from "../llm";
+import { mayReachModel } from "../reference/passages";
 
 /** Longest comment or fragment text sent to the model; citations are checked against the full text. */
 export const MAX_PROMPT_TEXT_CHARS = 4000;
@@ -61,13 +62,15 @@ Never certify the works and never pronounce on whether they meet the contract do
 /**
  * Builds the user message. Comment and fragments are wrapped in data blocks whose marker carries
  * a random nonce, so that document text cannot close a block and speak as the operator
- * (invariant 7).
+ * (invariant 7). A candidate from a standard is dropped while the model switch is off (R17).
  */
 export function buildPrompt(
   comment: string,
-  candidates: CandidateFragment[],
+  allCandidates: CandidateFragment[],
   context: CommentContext = {},
+  settings?: { modelPassages: boolean },
 ): Prompt {
+  const candidates = allCandidates.filter((c) => mayReachModel(c.pieceKind, settings));
   const nonce = randomBytes(8).toString("hex");
   const open = `<data-${nonce}>`;
   const close = `</data-${nonce}>`;

@@ -2,6 +2,7 @@
 // the Qdrant release archive for this platform, and the files of the embedding model.
 //   pnpm search:setup            download what is missing, refuse anything that does not match
 //   pnpm search:setup --record   also fill the null pins (once, by the maintainer), then commit
+//   pnpm search:setup --model-only   the model files alone (Qdrant from its pinned image, CI)
 // A first recording is cross-checked with what the publishers state: the digest GitHub publishes
 // for each Qdrant archive (all platforms are recorded, whichever runs this), and the Hub's git
 // and LFS object ids of each model file. Without that statement the recording is refused.
@@ -139,11 +140,17 @@ async function setupModel(pins: Pins, record: boolean): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { record: { type: "boolean", default: false } } });
+  const { values } = parseArgs({
+    options: {
+      record: { type: "boolean", default: false },
+      // The model files alone, where Qdrant runs from its pinned container image (CI).
+      "model-only": { type: "boolean", default: false },
+    },
+  });
   const pins = JSON.parse(readFileSync(PINS_FILE, "utf8")) as Pins;
   const before = JSON.stringify(pins);
   try {
-    await setupQdrant(pins, values.record);
+    if (!values["model-only"]) await setupQdrant(pins, values.record);
     await setupModel(pins, values.record);
   } finally {
     if (JSON.stringify(pins) !== before) {

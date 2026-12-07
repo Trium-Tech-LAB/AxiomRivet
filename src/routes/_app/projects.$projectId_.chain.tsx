@@ -21,10 +21,13 @@ import { previewReviewSheet } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/chain")({
-  validateSearch: z.object({ code: z.string().min(1).max(200) }),
+  // Without a document code (an address typed by hand), the screen says where chains are opened.
+  validateSearch: z.object({ code: z.string().min(1).max(200).optional().catch(undefined) }),
   loaderDeps: ({ search }) => ({ code: search.code }),
   loader: ({ params, deps }) =>
-    getChainView({ data: { projectId: params.projectId, documentCode: deps.code } }),
+    deps.code
+      ? getChainView({ data: { projectId: params.projectId, documentCode: deps.code } })
+      : null,
   component: ChainScreen,
 });
 
@@ -44,7 +47,29 @@ function Signal({ id }: { id: ViewRemark["threadSignal"] | ViewRemark["replySign
 function ChainScreen() {
   const t = useT();
   const { projectId } = Route.useParams();
-  const view = Route.useLoaderData() as View;
+  const loaded = Route.useLoaderData() as View | null;
+  if (!loaded)
+    return (
+      <section className="mx-auto flex max-w-6xl flex-col gap-4 px-6 pt-2 pb-10">
+        <Link
+          to="/projects/$projectId"
+          params={{ projectId }}
+          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          {t("chains.back")}
+        </Link>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("chains.title")}</h1>
+        <p className="text-sm text-muted-foreground" data-testid="chain-no-code">
+          {t("chains.noCode")}
+        </p>
+      </section>
+    );
+  return <ChainLoaded view={loaded} />;
+}
+
+function ChainLoaded({ view }: { view: View }) {
+  const t = useT();
+  const { projectId } = Route.useParams();
   const [thread, setThread] = useState<number | null>(null);
   const remarks = new Map(view.returns.flatMap((r) => r.remarks.map((m) => [m.id, m])));
   const revisionOf = new Map(

@@ -11,22 +11,53 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as InviteRouteImport } from './routes/invite'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SecondFactorRouteImport } from './routes/second-factor'
+import { Route as AppDeadlinesRouteImport } from './routes/_app/deadlines'
+import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
 import { Route as AppSettingsAccountsRouteImport } from './routes/_app/settings.accounts'
+import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings.appearance'
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
+import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings.notifications'
+import { Route as AppSettingsReferencesRouteImport } from './routes/_app/settings.references'
+import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
+import { Route as AppSettingsValidationsRouteImport } from './routes/_app/settings.validations'
+import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
+import { Route as AppProjectsProjectIdAsBuiltRouteImport } from './routes/_app/projects.$projectId_.as-built'
+import { Route as AppProjectsProjectIdAssistantRouteImport } from './routes/_app/projects.$projectId_.assistant'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
+import { Route as AppProjectsProjectIdChangeOrdersRouteImport } from './routes/_app/projects.$projectId_.change-orders'
 import { Route as AppProjectsProjectIdChecksRouteImport } from './routes/_app/projects.$projectId_.checks'
 import { Route as AppProjectsProjectIdContractRouteImport } from './routes/_app/projects.$projectId_.contract'
 import { Route as AppProjectsProjectIdDashboardRouteImport } from './routes/_app/projects.$projectId_.dashboard'
+import { Route as AppProjectsProjectIdDatasheetsRouteImport } from './routes/_app/projects.$projectId_.datasheets'
+import { Route as AppProjectsProjectIdEquipmentRouteImport } from './routes/_app/projects.$projectId_.equipment'
 import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/projects.$projectId_.feedback'
+import { Route as AppProjectsProjectIdFollowUpRouteImport } from './routes/_app/projects.$projectId_.follow-up'
+import { Route as AppProjectsProjectIdInterfacesRouteImport } from './routes/_app/projects.$projectId_.interfaces'
+import { Route as AppProjectsProjectIdLinksRouteImport } from './routes/_app/projects.$projectId_.links'
+import { Route as AppProjectsProjectIdNotesRouteImport } from './routes/_app/projects.$projectId_.notes'
+import { Route as AppProjectsProjectIdOfficeRouteImport } from './routes/_app/projects.$projectId_.office'
+import { Route as AppProjectsProjectIdOrdersRouteImport } from './routes/_app/projects.$projectId_.orders'
+import { Route as AppProjectsProjectIdPartiesRouteImport } from './routes/_app/projects.$projectId_.parties'
+import { Route as AppProjectsProjectIdPrecedenceRouteImport } from './routes/_app/projects.$projectId_.precedence'
+import { Route as AppProjectsProjectIdQuestionsRouteImport } from './routes/_app/projects.$projectId_.questions'
+import { Route as AppProjectsProjectIdReferencesRouteImport } from './routes/_app/projects.$projectId_.references'
+import { Route as AppProjectsProjectIdRefusalsRouteImport } from './routes/_app/projects.$projectId_.refusals'
 import { Route as AppProjectsProjectIdRegisterRouteImport } from './routes/_app/projects.$projectId_.register'
 import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_app/projects.$projectId_.requirements'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
+import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
+import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
+import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
+import { Route as AppProjectsProjectIdTodayRouteImport } from './routes/_app/projects.$projectId_.today'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,15 +68,40 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetRoute = ResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SecondFactorRoute = SecondFactorRouteImport.update({
   id: '/second-factor',
   path: '/second-factor',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppDeadlinesRoute = AppDeadlinesRouteImport.update({
+  id: '/deadlines',
+  path: '/deadlines',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRecurringRoute = AppRecurringRouteImport.update({
+  id: '/recurring',
+  path: '/recurring',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   id: '/projects/',
@@ -62,11 +118,55 @@ const AppSettingsAccountsRoute = AppSettingsAccountsRouteImport.update({
   path: '/settings/accounts',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
+  id: '/settings/appearance',
+  path: '/settings/appearance',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsModelRoute = AppSettingsModelRouteImport.update({
   id: '/settings/model',
   path: '/settings/model',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsNotificationsRoute =
+  AppSettingsNotificationsRouteImport.update({
+    id: '/settings/notifications',
+    path: '/settings/notifications',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsReferencesRoute = AppSettingsReferencesRouteImport.update({
+  id: '/settings/references',
+  path: '/settings/references',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsStatusRoute = AppSettingsStatusRouteImport.update({
+  id: '/settings/status',
+  path: '/settings/status',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsValidationsRoute = AppSettingsValidationsRouteImport.update({
+  id: '/settings/validations',
+  path: '/settings/validations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjectsProjectIdAcrossRoute =
+  AppProjectsProjectIdAcrossRouteImport.update({
+    id: '/projects/$projectId_/across',
+    path: '/projects/$projectId/across',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdAsBuiltRoute =
+  AppProjectsProjectIdAsBuiltRouteImport.update({
+    id: '/projects/$projectId_/as-built',
+    path: '/projects/$projectId/as-built',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdAssistantRoute =
+  AppProjectsProjectIdAssistantRouteImport.update({
+    id: '/projects/$projectId_/assistant',
+    path: '/projects/$projectId/assistant',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdAuditRoute =
   AppProjectsProjectIdAuditRouteImport.update({
     id: '/projects/$projectId_/audit',
@@ -77,6 +177,12 @@ const AppProjectsProjectIdChainRoute =
   AppProjectsProjectIdChainRouteImport.update({
     id: '/projects/$projectId_/chain',
     path: '/projects/$projectId/chain',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdChangeOrdersRoute =
+  AppProjectsProjectIdChangeOrdersRouteImport.update({
+    id: '/projects/$projectId_/change-orders',
+    path: '/projects/$projectId/change-orders',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdChecksRoute =
@@ -97,10 +203,88 @@ const AppProjectsProjectIdDashboardRoute =
     path: '/projects/$projectId/dashboard',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdDatasheetsRoute =
+  AppProjectsProjectIdDatasheetsRouteImport.update({
+    id: '/projects/$projectId_/datasheets',
+    path: '/projects/$projectId/datasheets',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdEquipmentRoute =
+  AppProjectsProjectIdEquipmentRouteImport.update({
+    id: '/projects/$projectId_/equipment',
+    path: '/projects/$projectId/equipment',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdFeedbackRoute =
   AppProjectsProjectIdFeedbackRouteImport.update({
     id: '/projects/$projectId_/feedback',
     path: '/projects/$projectId/feedback',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdFollowUpRoute =
+  AppProjectsProjectIdFollowUpRouteImport.update({
+    id: '/projects/$projectId_/follow-up',
+    path: '/projects/$projectId/follow-up',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdInterfacesRoute =
+  AppProjectsProjectIdInterfacesRouteImport.update({
+    id: '/projects/$projectId_/interfaces',
+    path: '/projects/$projectId/interfaces',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdLinksRoute =
+  AppProjectsProjectIdLinksRouteImport.update({
+    id: '/projects/$projectId_/links',
+    path: '/projects/$projectId/links',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdNotesRoute =
+  AppProjectsProjectIdNotesRouteImport.update({
+    id: '/projects/$projectId_/notes',
+    path: '/projects/$projectId/notes',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdOfficeRoute =
+  AppProjectsProjectIdOfficeRouteImport.update({
+    id: '/projects/$projectId_/office',
+    path: '/projects/$projectId/office',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdOrdersRoute =
+  AppProjectsProjectIdOrdersRouteImport.update({
+    id: '/projects/$projectId_/orders',
+    path: '/projects/$projectId/orders',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdPartiesRoute =
+  AppProjectsProjectIdPartiesRouteImport.update({
+    id: '/projects/$projectId_/parties',
+    path: '/projects/$projectId/parties',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdPrecedenceRoute =
+  AppProjectsProjectIdPrecedenceRouteImport.update({
+    id: '/projects/$projectId_/precedence',
+    path: '/projects/$projectId/precedence',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdQuestionsRoute =
+  AppProjectsProjectIdQuestionsRouteImport.update({
+    id: '/projects/$projectId_/questions',
+    path: '/projects/$projectId/questions',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdReferencesRoute =
+  AppProjectsProjectIdReferencesRouteImport.update({
+    id: '/projects/$projectId_/references',
+    path: '/projects/$projectId/references',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdRefusalsRoute =
+  AppProjectsProjectIdRefusalsRouteImport.update({
+    id: '/projects/$projectId_/refusals',
+    path: '/projects/$projectId/refusals',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdRegisterRoute =
@@ -127,131 +311,344 @@ const AppProjectsProjectIdSearchRoute =
     path: '/projects/$projectId/search',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSmokeRoute =
+  AppProjectsProjectIdSmokeRouteImport.update({
+    id: '/projects/$projectId_/smoke',
+    path: '/projects/$projectId/smoke',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdSteeringRoute =
+  AppProjectsProjectIdSteeringRouteImport.update({
+    id: '/projects/$projectId_/steering',
+    path: '/projects/$projectId/steering',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdTagsRoute =
+  AppProjectsProjectIdTagsRouteImport.update({
+    id: '/projects/$projectId_/tags',
+    path: '/projects/$projectId/tags',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdTodayRoute =
+  AppProjectsProjectIdTodayRouteImport.update({
+    id: '/projects/$projectId_/today',
+    path: '/projects/$projectId/today',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
+  '/deadlines': typeof AppDeadlinesRoute
+  '/recurring': typeof AppRecurringRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/model': typeof AppSettingsModelRoute
+  '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/references': typeof AppSettingsReferencesRoute
+  '/settings/status': typeof AppSettingsStatusRoute
+  '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
+  '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
+  '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
+  '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
   '/projects/$projectId/contract': typeof AppProjectsProjectIdContractRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
+  '/projects/$projectId/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
+  '/projects/$projectId/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
+  '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
+  '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
+  '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
+  '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
+  '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
+  '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
+  '/projects/$projectId/precedence': typeof AppProjectsProjectIdPrecedenceRoute
+  '/projects/$projectId/questions': typeof AppProjectsProjectIdQuestionsRoute
+  '/projects/$projectId/references': typeof AppProjectsProjectIdReferencesRoute
+  '/projects/$projectId/refusals': typeof AppProjectsProjectIdRefusalsRoute
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
+  '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
+  '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
+  '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
+  '/deadlines': typeof AppDeadlinesRoute
+  '/recurring': typeof AppRecurringRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
+  '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/model': typeof AppSettingsModelRoute
+  '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/references': typeof AppSettingsReferencesRoute
+  '/settings/status': typeof AppSettingsStatusRoute
+  '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
+  '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
+  '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
+  '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
   '/projects/$projectId/contract': typeof AppProjectsProjectIdContractRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardRoute
+  '/projects/$projectId/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
+  '/projects/$projectId/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
+  '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
+  '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
+  '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
+  '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
+  '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
+  '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
+  '/projects/$projectId/precedence': typeof AppProjectsProjectIdPrecedenceRoute
+  '/projects/$projectId/questions': typeof AppProjectsProjectIdQuestionsRoute
+  '/projects/$projectId/references': typeof AppProjectsProjectIdReferencesRoute
+  '/projects/$projectId/refusals': typeof AppProjectsProjectIdRefusalsRoute
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
+  '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
+  '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
+  '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
+  '/_app/deadlines': typeof AppDeadlinesRoute
+  '/_app/recurring': typeof AppRecurringRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/settings/accounts': typeof AppSettingsAccountsRoute
+  '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/_app/settings/model': typeof AppSettingsModelRoute
+  '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/_app/settings/references': typeof AppSettingsReferencesRoute
+  '/_app/settings/status': typeof AppSettingsStatusRoute
+  '/_app/settings/validations': typeof AppSettingsValidationsRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/projects/$projectId_/across': typeof AppProjectsProjectIdAcrossRoute
+  '/_app/projects/$projectId_/as-built': typeof AppProjectsProjectIdAsBuiltRoute
+  '/_app/projects/$projectId_/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
   '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
+  '/_app/projects/$projectId_/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/_app/projects/$projectId_/checks': typeof AppProjectsProjectIdChecksRoute
   '/_app/projects/$projectId_/contract': typeof AppProjectsProjectIdContractRoute
   '/_app/projects/$projectId_/dashboard': typeof AppProjectsProjectIdDashboardRoute
+  '/_app/projects/$projectId_/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
+  '/_app/projects/$projectId_/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/_app/projects/$projectId_/feedback': typeof AppProjectsProjectIdFeedbackRoute
+  '/_app/projects/$projectId_/follow-up': typeof AppProjectsProjectIdFollowUpRoute
+  '/_app/projects/$projectId_/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/_app/projects/$projectId_/links': typeof AppProjectsProjectIdLinksRoute
+  '/_app/projects/$projectId_/notes': typeof AppProjectsProjectIdNotesRoute
+  '/_app/projects/$projectId_/office': typeof AppProjectsProjectIdOfficeRoute
+  '/_app/projects/$projectId_/orders': typeof AppProjectsProjectIdOrdersRoute
+  '/_app/projects/$projectId_/parties': typeof AppProjectsProjectIdPartiesRoute
+  '/_app/projects/$projectId_/precedence': typeof AppProjectsProjectIdPrecedenceRoute
+  '/_app/projects/$projectId_/questions': typeof AppProjectsProjectIdQuestionsRoute
+  '/_app/projects/$projectId_/references': typeof AppProjectsProjectIdReferencesRoute
+  '/_app/projects/$projectId_/refusals': typeof AppProjectsProjectIdRefusalsRoute
   '/_app/projects/$projectId_/register': typeof AppProjectsProjectIdRegisterRoute
   '/_app/projects/$projectId_/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
+  '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
+  '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
+  '/_app/projects/$projectId_/today': typeof AppProjectsProjectIdTodayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/invite'
+    | '/join'
     | '/login'
+    | '/reset'
     | '/second-factor'
+    | '/deadlines'
+    | '/recurring'
     | '/projects/$projectId'
     | '/settings/accounts'
+    | '/settings/appearance'
     | '/settings/model'
+    | '/settings/notifications'
+    | '/settings/references'
+    | '/settings/status'
+    | '/settings/validations'
     | '/projects/'
+    | '/projects/$projectId/across'
+    | '/projects/$projectId/as-built'
+    | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
+    | '/projects/$projectId/change-orders'
     | '/projects/$projectId/checks'
     | '/projects/$projectId/contract'
     | '/projects/$projectId/dashboard'
+    | '/projects/$projectId/datasheets'
+    | '/projects/$projectId/equipment'
     | '/projects/$projectId/feedback'
+    | '/projects/$projectId/follow-up'
+    | '/projects/$projectId/interfaces'
+    | '/projects/$projectId/links'
+    | '/projects/$projectId/notes'
+    | '/projects/$projectId/office'
+    | '/projects/$projectId/orders'
+    | '/projects/$projectId/parties'
+    | '/projects/$projectId/precedence'
+    | '/projects/$projectId/questions'
+    | '/projects/$projectId/references'
+    | '/projects/$projectId/refusals'
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
+    | '/projects/$projectId/smoke'
+    | '/projects/$projectId/steering'
+    | '/projects/$projectId/tags'
+    | '/projects/$projectId/today'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/invite'
+    | '/join'
     | '/login'
+    | '/reset'
     | '/second-factor'
+    | '/deadlines'
+    | '/recurring'
     | '/projects/$projectId'
     | '/settings/accounts'
+    | '/settings/appearance'
     | '/settings/model'
+    | '/settings/notifications'
+    | '/settings/references'
+    | '/settings/status'
+    | '/settings/validations'
     | '/projects'
+    | '/projects/$projectId/across'
+    | '/projects/$projectId/as-built'
+    | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
     | '/projects/$projectId/chain'
+    | '/projects/$projectId/change-orders'
     | '/projects/$projectId/checks'
     | '/projects/$projectId/contract'
     | '/projects/$projectId/dashboard'
+    | '/projects/$projectId/datasheets'
+    | '/projects/$projectId/equipment'
     | '/projects/$projectId/feedback'
+    | '/projects/$projectId/follow-up'
+    | '/projects/$projectId/interfaces'
+    | '/projects/$projectId/links'
+    | '/projects/$projectId/notes'
+    | '/projects/$projectId/office'
+    | '/projects/$projectId/orders'
+    | '/projects/$projectId/parties'
+    | '/projects/$projectId/precedence'
+    | '/projects/$projectId/questions'
+    | '/projects/$projectId/references'
+    | '/projects/$projectId/refusals'
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
+    | '/projects/$projectId/smoke'
+    | '/projects/$projectId/steering'
+    | '/projects/$projectId/tags'
+    | '/projects/$projectId/today'
   id:
     | '__root__'
     | '/'
     | '/_app'
+    | '/invite'
+    | '/join'
     | '/login'
+    | '/reset'
     | '/second-factor'
+    | '/_app/deadlines'
+    | '/_app/recurring'
     | '/_app/projects/$projectId'
     | '/_app/settings/accounts'
+    | '/_app/settings/appearance'
     | '/_app/settings/model'
+    | '/_app/settings/notifications'
+    | '/_app/settings/references'
+    | '/_app/settings/status'
+    | '/_app/settings/validations'
     | '/_app/projects/'
+    | '/_app/projects/$projectId_/across'
+    | '/_app/projects/$projectId_/as-built'
+    | '/_app/projects/$projectId_/assistant'
     | '/_app/projects/$projectId_/audit'
     | '/_app/projects/$projectId_/chain'
+    | '/_app/projects/$projectId_/change-orders'
     | '/_app/projects/$projectId_/checks'
     | '/_app/projects/$projectId_/contract'
     | '/_app/projects/$projectId_/dashboard'
+    | '/_app/projects/$projectId_/datasheets'
+    | '/_app/projects/$projectId_/equipment'
     | '/_app/projects/$projectId_/feedback'
+    | '/_app/projects/$projectId_/follow-up'
+    | '/_app/projects/$projectId_/interfaces'
+    | '/_app/projects/$projectId_/links'
+    | '/_app/projects/$projectId_/notes'
+    | '/_app/projects/$projectId_/office'
+    | '/_app/projects/$projectId_/orders'
+    | '/_app/projects/$projectId_/parties'
+    | '/_app/projects/$projectId_/precedence'
+    | '/_app/projects/$projectId_/questions'
+    | '/_app/projects/$projectId_/references'
+    | '/_app/projects/$projectId_/refusals'
     | '/_app/projects/$projectId_/register'
     | '/_app/projects/$projectId_/requirements'
     | '/_app/projects/$projectId_/review'
     | '/_app/projects/$projectId_/search'
+    | '/_app/projects/$projectId_/smoke'
+    | '/_app/projects/$projectId_/steering'
+    | '/_app/projects/$projectId_/tags'
+    | '/_app/projects/$projectId_/today'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  InviteRoute: typeof InviteRoute
+  JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
+  ResetRoute: typeof ResetRoute
   SecondFactorRoute: typeof SecondFactorRoute
 }
 
@@ -271,11 +668,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset': {
+      id: '/reset'
+      path: '/reset'
+      fullPath: '/reset'
+      preLoaderRoute: typeof ResetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/second-factor': {
@@ -284,6 +702,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/second-factor'
       preLoaderRoute: typeof SecondFactorRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/deadlines': {
+      id: '/_app/deadlines'
+      path: '/deadlines'
+      fullPath: '/deadlines'
+      preLoaderRoute: typeof AppDeadlinesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/recurring': {
+      id: '/_app/recurring'
+      path: '/recurring'
+      fullPath: '/recurring'
+      preLoaderRoute: typeof AppRecurringRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/projects/': {
       id: '/_app/projects/'
@@ -306,11 +738,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAccountsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/appearance': {
+      id: '/_app/settings/appearance'
+      path: '/settings/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof AppSettingsAppearanceRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/model': {
       id: '/_app/settings/model'
       path: '/settings/model'
       fullPath: '/settings/model'
       preLoaderRoute: typeof AppSettingsModelRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/notifications': {
+      id: '/_app/settings/notifications'
+      path: '/settings/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof AppSettingsNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/references': {
+      id: '/_app/settings/references'
+      path: '/settings/references'
+      fullPath: '/settings/references'
+      preLoaderRoute: typeof AppSettingsReferencesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/status': {
+      id: '/_app/settings/status'
+      path: '/settings/status'
+      fullPath: '/settings/status'
+      preLoaderRoute: typeof AppSettingsStatusRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/validations': {
+      id: '/_app/settings/validations'
+      path: '/settings/validations'
+      fullPath: '/settings/validations'
+      preLoaderRoute: typeof AppSettingsValidationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/across': {
+      id: '/_app/projects/$projectId_/across'
+      path: '/projects/$projectId/across'
+      fullPath: '/projects/$projectId/across'
+      preLoaderRoute: typeof AppProjectsProjectIdAcrossRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/as-built': {
+      id: '/_app/projects/$projectId_/as-built'
+      path: '/projects/$projectId/as-built'
+      fullPath: '/projects/$projectId/as-built'
+      preLoaderRoute: typeof AppProjectsProjectIdAsBuiltRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/assistant': {
+      id: '/_app/projects/$projectId_/assistant'
+      path: '/projects/$projectId/assistant'
+      fullPath: '/projects/$projectId/assistant'
+      preLoaderRoute: typeof AppProjectsProjectIdAssistantRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/audit': {
@@ -325,6 +813,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/chain'
       fullPath: '/projects/$projectId/chain'
       preLoaderRoute: typeof AppProjectsProjectIdChainRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/change-orders': {
+      id: '/_app/projects/$projectId_/change-orders'
+      path: '/projects/$projectId/change-orders'
+      fullPath: '/projects/$projectId/change-orders'
+      preLoaderRoute: typeof AppProjectsProjectIdChangeOrdersRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/checks': {
@@ -348,11 +843,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/datasheets': {
+      id: '/_app/projects/$projectId_/datasheets'
+      path: '/projects/$projectId/datasheets'
+      fullPath: '/projects/$projectId/datasheets'
+      preLoaderRoute: typeof AppProjectsProjectIdDatasheetsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/equipment': {
+      id: '/_app/projects/$projectId_/equipment'
+      path: '/projects/$projectId/equipment'
+      fullPath: '/projects/$projectId/equipment'
+      preLoaderRoute: typeof AppProjectsProjectIdEquipmentRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/feedback': {
       id: '/_app/projects/$projectId_/feedback'
       path: '/projects/$projectId/feedback'
       fullPath: '/projects/$projectId/feedback'
       preLoaderRoute: typeof AppProjectsProjectIdFeedbackRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/follow-up': {
+      id: '/_app/projects/$projectId_/follow-up'
+      path: '/projects/$projectId/follow-up'
+      fullPath: '/projects/$projectId/follow-up'
+      preLoaderRoute: typeof AppProjectsProjectIdFollowUpRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/interfaces': {
+      id: '/_app/projects/$projectId_/interfaces'
+      path: '/projects/$projectId/interfaces'
+      fullPath: '/projects/$projectId/interfaces'
+      preLoaderRoute: typeof AppProjectsProjectIdInterfacesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/links': {
+      id: '/_app/projects/$projectId_/links'
+      path: '/projects/$projectId/links'
+      fullPath: '/projects/$projectId/links'
+      preLoaderRoute: typeof AppProjectsProjectIdLinksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/notes': {
+      id: '/_app/projects/$projectId_/notes'
+      path: '/projects/$projectId/notes'
+      fullPath: '/projects/$projectId/notes'
+      preLoaderRoute: typeof AppProjectsProjectIdNotesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/office': {
+      id: '/_app/projects/$projectId_/office'
+      path: '/projects/$projectId/office'
+      fullPath: '/projects/$projectId/office'
+      preLoaderRoute: typeof AppProjectsProjectIdOfficeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/orders': {
+      id: '/_app/projects/$projectId_/orders'
+      path: '/projects/$projectId/orders'
+      fullPath: '/projects/$projectId/orders'
+      preLoaderRoute: typeof AppProjectsProjectIdOrdersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/parties': {
+      id: '/_app/projects/$projectId_/parties'
+      path: '/projects/$projectId/parties'
+      fullPath: '/projects/$projectId/parties'
+      preLoaderRoute: typeof AppProjectsProjectIdPartiesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/precedence': {
+      id: '/_app/projects/$projectId_/precedence'
+      path: '/projects/$projectId/precedence'
+      fullPath: '/projects/$projectId/precedence'
+      preLoaderRoute: typeof AppProjectsProjectIdPrecedenceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/questions': {
+      id: '/_app/projects/$projectId_/questions'
+      path: '/projects/$projectId/questions'
+      fullPath: '/projects/$projectId/questions'
+      preLoaderRoute: typeof AppProjectsProjectIdQuestionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/references': {
+      id: '/_app/projects/$projectId_/references'
+      path: '/projects/$projectId/references'
+      fullPath: '/projects/$projectId/references'
+      preLoaderRoute: typeof AppProjectsProjectIdReferencesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/refusals': {
+      id: '/_app/projects/$projectId_/refusals'
+      path: '/projects/$projectId/refusals'
+      fullPath: '/projects/$projectId/refusals'
+      preLoaderRoute: typeof AppProjectsProjectIdRefusalsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/register': {
@@ -383,41 +969,125 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSearchRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/smoke': {
+      id: '/_app/projects/$projectId_/smoke'
+      path: '/projects/$projectId/smoke'
+      fullPath: '/projects/$projectId/smoke'
+      preLoaderRoute: typeof AppProjectsProjectIdSmokeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/steering': {
+      id: '/_app/projects/$projectId_/steering'
+      path: '/projects/$projectId/steering'
+      fullPath: '/projects/$projectId/steering'
+      preLoaderRoute: typeof AppProjectsProjectIdSteeringRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/tags': {
+      id: '/_app/projects/$projectId_/tags'
+      path: '/projects/$projectId/tags'
+      fullPath: '/projects/$projectId/tags'
+      preLoaderRoute: typeof AppProjectsProjectIdTagsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/today': {
+      id: '/_app/projects/$projectId_/today'
+      path: '/projects/$projectId/today'
+      fullPath: '/projects/$projectId/today'
+      preLoaderRoute: typeof AppProjectsProjectIdTodayRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppDeadlinesRoute: typeof AppDeadlinesRoute
+  AppRecurringRoute: typeof AppRecurringRoute
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppSettingsAccountsRoute: typeof AppSettingsAccountsRoute
+  AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsModelRoute: typeof AppSettingsModelRoute
+  AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
+  AppSettingsReferencesRoute: typeof AppSettingsReferencesRoute
+  AppSettingsStatusRoute: typeof AppSettingsStatusRoute
+  AppSettingsValidationsRoute: typeof AppSettingsValidationsRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppProjectsProjectIdAcrossRoute: typeof AppProjectsProjectIdAcrossRoute
+  AppProjectsProjectIdAsBuiltRoute: typeof AppProjectsProjectIdAsBuiltRoute
+  AppProjectsProjectIdAssistantRoute: typeof AppProjectsProjectIdAssistantRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
   AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
+  AppProjectsProjectIdChangeOrdersRoute: typeof AppProjectsProjectIdChangeOrdersRoute
   AppProjectsProjectIdChecksRoute: typeof AppProjectsProjectIdChecksRoute
   AppProjectsProjectIdContractRoute: typeof AppProjectsProjectIdContractRoute
   AppProjectsProjectIdDashboardRoute: typeof AppProjectsProjectIdDashboardRoute
+  AppProjectsProjectIdDatasheetsRoute: typeof AppProjectsProjectIdDatasheetsRoute
+  AppProjectsProjectIdEquipmentRoute: typeof AppProjectsProjectIdEquipmentRoute
   AppProjectsProjectIdFeedbackRoute: typeof AppProjectsProjectIdFeedbackRoute
+  AppProjectsProjectIdFollowUpRoute: typeof AppProjectsProjectIdFollowUpRoute
+  AppProjectsProjectIdInterfacesRoute: typeof AppProjectsProjectIdInterfacesRoute
+  AppProjectsProjectIdLinksRoute: typeof AppProjectsProjectIdLinksRoute
+  AppProjectsProjectIdNotesRoute: typeof AppProjectsProjectIdNotesRoute
+  AppProjectsProjectIdOfficeRoute: typeof AppProjectsProjectIdOfficeRoute
+  AppProjectsProjectIdOrdersRoute: typeof AppProjectsProjectIdOrdersRoute
+  AppProjectsProjectIdPartiesRoute: typeof AppProjectsProjectIdPartiesRoute
+  AppProjectsProjectIdPrecedenceRoute: typeof AppProjectsProjectIdPrecedenceRoute
+  AppProjectsProjectIdQuestionsRoute: typeof AppProjectsProjectIdQuestionsRoute
+  AppProjectsProjectIdReferencesRoute: typeof AppProjectsProjectIdReferencesRoute
+  AppProjectsProjectIdRefusalsRoute: typeof AppProjectsProjectIdRefusalsRoute
   AppProjectsProjectIdRegisterRoute: typeof AppProjectsProjectIdRegisterRoute
   AppProjectsProjectIdRequirementsRoute: typeof AppProjectsProjectIdRequirementsRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
+  AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
+  AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
+  AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
+  AppProjectsProjectIdTodayRoute: typeof AppProjectsProjectIdTodayRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppDeadlinesRoute: AppDeadlinesRoute,
+  AppRecurringRoute: AppRecurringRoute,
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppSettingsAccountsRoute: AppSettingsAccountsRoute,
+  AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsModelRoute: AppSettingsModelRoute,
+  AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
+  AppSettingsReferencesRoute: AppSettingsReferencesRoute,
+  AppSettingsStatusRoute: AppSettingsStatusRoute,
+  AppSettingsValidationsRoute: AppSettingsValidationsRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppProjectsProjectIdAcrossRoute: AppProjectsProjectIdAcrossRoute,
+  AppProjectsProjectIdAsBuiltRoute: AppProjectsProjectIdAsBuiltRoute,
+  AppProjectsProjectIdAssistantRoute: AppProjectsProjectIdAssistantRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
   AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,
+  AppProjectsProjectIdChangeOrdersRoute: AppProjectsProjectIdChangeOrdersRoute,
   AppProjectsProjectIdChecksRoute: AppProjectsProjectIdChecksRoute,
   AppProjectsProjectIdContractRoute: AppProjectsProjectIdContractRoute,
   AppProjectsProjectIdDashboardRoute: AppProjectsProjectIdDashboardRoute,
+  AppProjectsProjectIdDatasheetsRoute: AppProjectsProjectIdDatasheetsRoute,
+  AppProjectsProjectIdEquipmentRoute: AppProjectsProjectIdEquipmentRoute,
   AppProjectsProjectIdFeedbackRoute: AppProjectsProjectIdFeedbackRoute,
+  AppProjectsProjectIdFollowUpRoute: AppProjectsProjectIdFollowUpRoute,
+  AppProjectsProjectIdInterfacesRoute: AppProjectsProjectIdInterfacesRoute,
+  AppProjectsProjectIdLinksRoute: AppProjectsProjectIdLinksRoute,
+  AppProjectsProjectIdNotesRoute: AppProjectsProjectIdNotesRoute,
+  AppProjectsProjectIdOfficeRoute: AppProjectsProjectIdOfficeRoute,
+  AppProjectsProjectIdOrdersRoute: AppProjectsProjectIdOrdersRoute,
+  AppProjectsProjectIdPartiesRoute: AppProjectsProjectIdPartiesRoute,
+  AppProjectsProjectIdPrecedenceRoute: AppProjectsProjectIdPrecedenceRoute,
+  AppProjectsProjectIdQuestionsRoute: AppProjectsProjectIdQuestionsRoute,
+  AppProjectsProjectIdReferencesRoute: AppProjectsProjectIdReferencesRoute,
+  AppProjectsProjectIdRefusalsRoute: AppProjectsProjectIdRefusalsRoute,
   AppProjectsProjectIdRegisterRoute: AppProjectsProjectIdRegisterRoute,
   AppProjectsProjectIdRequirementsRoute: AppProjectsProjectIdRequirementsRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
+  AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
+  AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
+  AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
+  AppProjectsProjectIdTodayRoute: AppProjectsProjectIdTodayRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -425,7 +1095,10 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  InviteRoute: InviteRoute,
+  JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
+  ResetRoute: ResetRoute,
   SecondFactorRoute: SecondFactorRoute,
 }
 export const routeTree = rootRouteImport

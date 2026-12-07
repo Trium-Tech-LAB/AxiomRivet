@@ -3,9 +3,12 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
-import { resultView } from "./checks/rules";
+import { inputLabel, isSmokeRule, resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
+import { heldPassage, readFragments } from "./reference/held";
+import { readReferenceSettings } from "./reference/settings.server";
+import { all } from "./tags/tags.server";
 import { featureIndicative, validatedFeatures } from "./validation/features";
 
 const COLUMNS = [
@@ -19,6 +22,13 @@ const COLUMNS = [
   { key: "reply", width: 50 },
   { key: "status", width: 18 },
   { key: "model", width: 30 },
+  // Remark follow-up (R37): recorded by people, the due date with its source.
+  { key: "workPackage", width: 14 },
+  { key: "assignee", width: 28 },
+  { key: "dueOn", width: 12 },
+  { key: "dueSource", width: 24 },
+  { key: "followUp", width: 16 },
+  { key: "followUpRecorded", width: 40 },
 ] as const;
 
 const anchorLabel = (locale: Locale, anchor: Anchor) =>
@@ -39,16 +49,57 @@ export async function buildResponseSheet(
   projectId: string,
   locale: Locale,
 ): Promise<Uint8Array> {
-  const result = await supabase
-    .from("comment")
-    .select(
-      "ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page)))",
-    )
-    .eq("project_id", projectId)
-    .order("document_id")
-    .order("ordinal");
-  if (result.error) throw new Error(result.error.message);
+  // Paged: PostgREST returns at most max_rows per request.
+  const comments = await all((from, to) =>
+    supabase
+      .from("comment")
+      .select(
+        "id, ordinal, anchor, original_text, current_assessment(technical_merit, contract_status, proposed_reply, status, origin, prompt_version, citation(ordinal, passage, fragment(article, page, phase, document(piece_kind_label))))",
+      )
+      .eq("project_id", projectId)
+      .order("document_id")
+      .order("ordinal")
+      .order("id")
+      .range(from, to),
+  );
   const validated = await validatedFeatures(supabase);
+  const readFollowUp = () =>
+    all((from, to) =>
+      supabase
+        .rpc("remark_follow_up", { p_project_id: projectId })
+        .order("comment_id")
+        .range(from, to),
+    );
+  // R40, no silent change: the due dates the project's rule counts are communicated by this
+  // export, so the dates of the remarks it writes are frozen first (an inserted row each); a later
+  // recalibration proposes a new date beside them instead of moving them. Only internal accounts
+  // read (and freeze) them.
+  const written = new Set(comments.map((c) => c.id));
+  const counted = await readFollowUp();
+  const toFreeze = counted
+    .filter(
+      (f) =>
+        written.has(f.comment_id) &&
+        f.due_on &&
+        (f.due_source === "delay" || f.due_source === "calibrated"),
+    )
+    .map((f) => f.comment_id);
+  if (toFreeze.length > 0) {
+    const frozen = await supabase.rpc("freeze_exported_due", {
+      p_project_id: projectId,
+      p_comment_ids: toFreeze,
+    });
+    if (frozen.error) throw new Error(frozen.error.message);
+  }
+  const [followUp, workPackages, members] = await Promise.all([
+    toFreeze.length > 0 ? readFollowUp() : Promise.resolve(counted),
+    supabase.from("work_package").select("id, code").eq("project_id", projectId),
+    supabase.rpc("project_members", { p_project_id: projectId }),
+  ]);
+  for (const r of [workPackages, members]) if (r.error) throw new Error(r.error.message);
+  const followOf = new Map(followUp.map((f) => [f.comment_id, f]));
+  const codeOf = new Map((workPackages.data ?? []).map((w) => [w.id, w.code]));
+  const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
 
   const t = (key: MessageKey) => translate(locale, key);
   const workbook = new ExcelJS.Workbook();
@@ -61,7 +112,7 @@ export async function buildResponseSheet(
     width,
   }));
 
-  for (const comment of result.data) {
+  for (const comment of comments) {
     const assessment = comment.current_assessment[0];
     const citations = [...(assessment?.citation ?? [])].sort((a, b) => a.ordinal - b.ordinal);
     // One line per citation, numbered in citation order so that the three columns line up.
@@ -70,7 +121,21 @@ export async function buildResponseSheet(
     sheet.addRow({
       comment: comment.original_text,
       location: anchorLabel(locale, comment.anchor as Anchor),
-      article: join(citations.map((c) => c.fragment?.article)),
+      // A change order's passage is labelled with its number (R35).
+      article: join(
+        citations.map((c) =>
+          c.fragment?.phase === "change_order"
+            ? [
+                translate(locale, "changeOrders.numbered", {
+                  number: c.fragment.document?.piece_kind_label ?? "",
+                }),
+                c.fragment.article,
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : c.fragment?.article,
+        ),
+      ),
       page: join(citations.map((c) => c.fragment?.page)),
       passage: join(citations.map((c) => c.passage)),
       technicalMerit: assessment
@@ -93,6 +158,13 @@ export async function buildResponseSheet(
         featureIndicative(validated, "assessment", assessment.prompt_version)
           ? t("validation.featureIndicative")
           : "",
+      ...followColumns(
+        locale,
+        followOf.get(comment.id),
+        codeOf,
+        emailOf,
+        !validated.has("duration_calibration/1"),
+      ),
     });
   }
 
@@ -103,6 +175,80 @@ export async function buildResponseSheet(
   await addChainSheets(supabase, projectId, locale, workbook);
   await addChecksSheet(workbook, supabase, projectId, locale);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
+
+type FollowRow = Database["public"]["Functions"]["remark_follow_up"]["Returns"][number];
+
+/** The follow-up columns of a remark; an external account reads none (empty cells). */
+function followColumns(
+  locale: Locale,
+  row: FollowRow | undefined,
+  codeOf: Map<string, string>,
+  emailOf: Map<string, string | null>,
+  calibrationIndicative: boolean,
+) {
+  if (!row) return {};
+  const source = row.due_source as "manual" | "sheet" | "delay" | "calibrated" | "frozen" | null;
+  const recorded = row.status_at !== null;
+  const statusSource = row.status_source as
+    | "review_code"
+    | "written_acceptance"
+    | "meeting_minutes"
+    | "note"
+    | null;
+  return {
+    workPackage: row.work_package_id
+      ? (codeOf.get(row.work_package_id) ?? "")
+      : (row.mapped_work_package ?? ""),
+    assignee: row.assignee_id ? (emailOf.get(row.assignee_id) ?? "") : "",
+    dueOn: row.due_on ?? (source === null ? (row.mapped_due_text ?? "") : ""),
+    dueSource:
+      (source === "delay" || source === "calibrated") && !row.due_from
+        ? translate(locale, "followUp.delayNoReturn")
+        : source
+          ? translate(locale, `followUp.dueSource.${source}`, {
+              from: row.due_from ?? "",
+              days: row.due_days ?? 0,
+              origin: translate(
+                locale,
+                `followUp.dueOrigin.${(row.due_origin ?? "exported") as "exported" | "confirmed" | "accepted"}`,
+              ),
+            }) +
+            (source === "calibrated" && calibrationIndicative
+              ? ` ${translate(locale, "register.calibration.indicative")}`
+              : "") +
+            (row.proposed_on
+              ? ` ${translate(locale, "followUp.proposal", {
+                  date: row.proposed_on,
+                  days: row.proposed_days ?? 0,
+                  from: row.proposed_from ?? "",
+                })}`
+              : "")
+          : row.mapped_due_text
+            ? translate(locale, "followUp.sheetTextOnly")
+            : "",
+    // Only a status a person recorded is stated; none recorded says so.
+    followUp: recorded
+      ? translate(
+          locale,
+          `followUp.status.${row.status as "open" | "answered" | "closed" | "reopened"}`,
+        )
+      : translate(locale, "followUp.exportNotRecorded"),
+    followUpRecorded:
+      recorded && statusSource
+        ? translate(locale, "followUp.exportRecorded", {
+            who: row.status_by ? (emailOf.get(row.status_by) ?? "") : "",
+            date: (row.status_at ?? "").slice(0, 10),
+            source: [
+              translate(locale, `followUp.sources.${statusSource}`),
+              row.status_review_code ?? "",
+              row.status_note ?? "",
+            ]
+              .filter(Boolean)
+              .join(", "),
+          })
+        : "",
+  };
 }
 
 /** Characters Excel refuses in a sheet name, and its length limit. */
@@ -188,7 +334,7 @@ async function addChecksSheet(
   projectId: string,
   locale: Locale,
 ) {
-  const [checks, inputs, results, decisions, fragments, deliverables] = await Promise.all([
+  const [checks, inputs, results, decisions, deliverables, clauses, settings] = await Promise.all([
     supabase
       .from("rule_check")
       .select("id, deliverable_id, requirement_id, rule, object_label")
@@ -202,10 +348,11 @@ async function addChecksSheet(
       .eq("project_id", projectId)
       .eq("is_current", true),
     supabase.from("requirement_decision").select("*").eq("project_id", projectId),
-    supabase.from("fragment").select("id, article").eq("project_id", projectId),
     supabase.from("deliverable").select("id, title").eq("project_id", projectId),
+    supabase.from("reference_clause").select("id, clause").eq("project_id", projectId),
+    readReferenceSettings(supabase),
   ]);
-  for (const r of [checks, inputs, results, decisions, fragments, deliverables])
+  for (const r of [checks, inputs, results, decisions, deliverables, clauses])
     if (r.error) throw new Error(r.error.message);
   if ((checks.data ?? []).length === 0) return;
   const t = (key: MessageKey) => translate(locale, key);
@@ -218,7 +365,7 @@ async function addChecksSheet(
     width,
   }));
   const titleOf = new Map((deliverables.data ?? []).map((d) => [d.id, d.title]));
-  const articleOf = new Map((fragments.data ?? []).map((f) => [f.id, f.article]));
+  const clauseOf = new Map((clauses.data ?? []).map((c) => [c.id, c.clause]));
   for (const check of checks.data ?? []) {
     const result = (results.data ?? []).find((r) => r.check_id === check.id);
     // The requirement version the result used; the current validated one before any run.
@@ -234,18 +381,46 @@ async function addChecksSheet(
         ).data ?? decision)
       : decision;
     const tolerance = result ? resultView(result).tolerance : null;
-    const values = (inputs.data ?? [])
-      .filter((i) => i.check_id === check.id)
-      .map(
-        (i) =>
-          `${translate(locale, `checks.inputs.${i.name as "flow"}`)}: ${i.value} ${i.unit} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${i.passage ? ` "${i.passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`,
-      );
+    // A class requirement: its required class and scales, as the person validated them.
+    const requiredClass = requirement?.id
+      ? (
+          await supabase
+            .from("requirement_class")
+            .select("required, scales")
+            .eq("requirement_version_id", requirement.id)
+            .maybeSingle()
+        ).data
+      : null;
+    const checkInputs = (inputs.data ?? []).filter((i) => i.check_id === check.id);
+    // Only the fragments cited here, read as the caller: a missing one withholds its passage (R17).
+    const fragments = await readFragments(supabase, [
+      requirement?.fragment_id,
+      ...checkInputs.map((i) => i.fragment_id),
+    ]);
+    const values = checkInputs.map((i) => {
+      const passage = heldPassage(fragments, i.fragment_id, i.passage, settings);
+      return `${inputLabel((key, vars) => translate(locale, key, vars), i.name as string)}: ${i.label ?? `${i.value} ${i.unit}`} (${translate(locale, `checks.sources.${i.source as "manual"}`)}${passage ? ` "${passage}"` : ""}${i.note ? ` ${i.note}` : ""}; ${translate(locale, `checks.status.${i.status as "proposed"}`)})`;
+    });
     sheet.addRow({
       deliverable: titleOf.get(check.deliverable_id ?? "") ?? "",
       object: check.object_label ?? "",
-      requirement: requirement?.text ?? "",
-      article: requirement?.fragment_id ? (articleOf.get(requirement.fragment_id) ?? "") : "",
-      passage: requirement?.passage ?? "",
+      requirement: [
+        requirement?.text ?? "",
+        requiredClass &&
+          `${t("checks.requiredClass")}: ${requiredClass.required.join(" ")} (${(
+            requiredClass.scales as string[][]
+          )
+            .map((scale) => scale.join(" < "))
+            .join("; ")})`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      article: requirement?.fragment_id
+        ? (fragments.get(requirement.fragment_id)?.article ?? "")
+        : (clauseOf.get(requirement?.clause_id ?? "") ?? ""),
+      // A passage of a standard leaves only while the model switch is on, as for a prompt (R17).
+      passage:
+        heldPassage(fragments, requirement?.fragment_id, requirement?.passage, settings) ?? "",
       rule: translate(locale, `checks.rules.${check.rule}`),
       inputs: values.join("\n"),
       value: result?.value_num
@@ -265,5 +440,11 @@ async function addChecksSheet(
               result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated",
             ),
     });
+  }
+  // Fire safety (ROADMAP.md): every export of smoke control checks repeats the statement in full.
+  if ((checks.data ?? []).some((c) => isSmokeRule(c.rule))) {
+    sheet.addRow({});
+    sheet.addRow({ deliverable: t("checks.fireSafetyLine") });
+    sheet.addRow({ deliverable: t("validation.fireSafety") });
   }
 }

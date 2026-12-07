@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +18,8 @@ function AccountsPage() {
   const router = useRouter();
   const act = useServerFn(actOnAccount);
   const [pending, setPending] = useState(false);
+  // A click before hydration would be lost.
+  const hydrated = useHydrated();
   const [outcome, setOutcome] = useState<"done" | "failed" | null>(null);
 
   async function run(account: Account, action: "disable" | "reset_factor") {
@@ -66,7 +68,7 @@ function AccountsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={pending}
+                          disabled={pending || !hydrated}
                           onClick={() => void run(account, "reset_factor")}
                         >
                           {t("accounts.resetFactor")}
@@ -74,7 +76,7 @@ function AccountsPage() {
                         <Button
                           variant="destructive"
                           size="sm"
-                          disabled={pending || account.disabled}
+                          disabled={pending || !hydrated || account.disabled}
                           onClick={() => void run(account, "disable")}
                         >
                           {t("accounts.disable")}

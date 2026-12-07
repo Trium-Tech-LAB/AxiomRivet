@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { catalogs } from "@/i18n";
-import { bannedStatusWords, bannedVerdictWords, findBannedWords } from "@/i18n/banned-words";
-import { counts, isLate, list, nextIndexName, type RegisterRow, rank } from "@/lib/register/rank";
+import { findBannedWords } from "@/i18n/banned-words";
+import {
+  counts,
+  isLate,
+  latestSubmission,
+  list,
+  NO_WAITING,
+  nextIndexName,
+  parisToday,
+  type RegisterRow,
+  rank,
+} from "@/lib/register/rank";
 
 const row = (code: string, extra: Partial<RegisterRow> = {}): RegisterRow => ({
   entryId: code,
@@ -25,7 +35,71 @@ const row = (code: string, extra: Partial<RegisterRow> = {}): RegisterRow => ({
   pinnedPosition: null,
   pinReason: null,
   openRework: 0,
+  neededOn: null,
+  neededNeed: null,
+  waiting: NO_WAITING,
+  latestSubmit: null,
   ...extra,
+});
+
+describe("ranking criteria 2 and 3 (R39)", () => {
+  const waiting = (openEntries: number, openItems = 0) => ({
+    recorded: openEntries + openItems + 1,
+    openEntries,
+    openItems,
+    hidden: 0,
+  });
+  const durations = {
+    client_review: { value: 14, level: "scope" as const },
+    resubmission_margin: { value: 7, level: "entered" as const },
+  };
+
+  it("subtracts the review delay and the margin from the needed-by date, naming what is missing", () => {
+    expect(latestSubmission("2025-03-22", durations)).toEqual({
+      on: "2025-03-01",
+      neededOn: "2025-03-22",
+      reviewDays: 14,
+      marginDays: 7,
+      reviewLevel: "scope",
+      marginLevel: "entered",
+      missing: [],
+      // The review delay is calibrated and the feature not validated.
+      indicative: true,
+    });
+    expect(
+      latestSubmission("2025-03-22", { client_review: { value: 14, level: "entered" } }),
+    ).toMatchObject({
+      on: "2025-03-08",
+      marginLevel: "none",
+      missing: ["resubmission_margin"],
+    });
+    expect(latestSubmission(null, durations)).toBeNull();
+  });
+
+  it("puts what blocks others first, then the latest date to send, before rework", () => {
+    const rows = [
+      row("R-rework", { openRework: 5 }),
+      row("S-later", { latestSubmit: latestSubmission("2025-06-30", durations) }),
+      row("S-past", { latestSubmit: latestSubmission("2024-01-10", durations) }),
+      row("W-1", {
+        waiting: waiting(0, 1),
+        latestSubmit: latestSubmission("2024-01-01", durations),
+      }),
+      row("W-3", { waiting: waiting(2, 1) }),
+      row("P", { pinnedPosition: 1, waiting: waiting(9) }),
+      // Only closed waiters: no criterion 2.
+      row("W-closed", { waiting: { recorded: 4, openEntries: 0, openItems: 0, hidden: 0 } }),
+    ];
+    expect(rank(rows).map((r) => [r.code, r.placedBy.criterion, r.placedBy.value])).toEqual([
+      ["P", 1, 1],
+      ["W-3", 2, 3],
+      ["W-1", 2, 1],
+      ["S-past", 3, "2023-12-20"],
+      ["S-later", 3, "2025-06-09"],
+      ["R-rework", 4, 5],
+      ["W-closed", 5, "W-closed"],
+    ]);
+  });
 });
 
 describe("ranking of the documents to do (D7, criteria 1, 4 and 5)", () => {
@@ -90,7 +164,14 @@ describe("ranking of the documents to do (D7, criteria 1, 4 and 5)", () => {
   it.each(Object.entries(catalogs))("has no banned word in the register of %s", (_l, catalog) => {
     const leaves = (node: unknown): string[] =>
       typeof node === "string" ? [node] : Object.values(node as object).flatMap(leaves);
-    for (const text of leaves(catalog.register))
-      expect(findBannedWords(text, [bannedVerdictWords, bannedStatusWords])).toEqual([]);
+    for (const text of leaves(catalog.register)) expect(findBannedWords(text)).toEqual([]);
+  });
+});
+
+describe("parisToday", () => {
+  it("gives the Paris date, not the UTC one, late in the UTC evening", () => {
+    expect(parisToday(new Date("2026-12-04T23:30:00Z"))).toBe("2026-12-05");
+    expect(parisToday(new Date("2026-07-04T22:30:00Z"))).toBe("2026-07-05");
+    expect(parisToday(new Date("2026-12-04T12:00:00Z"))).toBe("2026-12-04");
   });
 });

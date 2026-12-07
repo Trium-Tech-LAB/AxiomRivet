@@ -12,6 +12,10 @@ export type CommentDraft = {
   reviewedDocument?: string | null;
   itemMark?: string | null;
   author?: string | null;
+  /** Mapped columns of a review sheet (R37): the work package and due date as the cells say. */
+  mappedWorkPackage?: string | null;
+  mappedDueText?: string | null;
+  mappedDueOn?: string | null;
   bcf?: {
     status: string | null;
     type: string | null;

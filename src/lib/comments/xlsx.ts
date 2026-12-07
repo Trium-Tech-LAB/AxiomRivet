@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { ImportError, requireZip, requireZipWithinLimits } from "../import-error";
 import { cleanText } from "../text";
+import { parseSheetDate } from "./due";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
 /** Column letters chosen by the user for each field; only the comment column is required. */
@@ -9,6 +10,8 @@ export type ColumnMapping = {
   reviewedDocument?: string | null;
   itemMark?: string | null;
   author?: string | null;
+  workPackage?: string | null;
+  dueDate?: string | null;
 };
 
 export type SheetPreview = {
@@ -51,6 +54,8 @@ function rawCellText(cell: Cell): string | null {
       .trim();
   if ("formula" in value || "sharedFormula" in value) {
     const result = (value as { result?: unknown }).result;
+    // A date computed by a formula (a due date "=B2+10") reads like a date cell.
+    if (result instanceof Date) return result.toISOString().slice(0, 10);
     if (result && typeof result === "object" && "error" in result) return null;
     return result === undefined || result === null ? "" : String(result).trim();
   }
@@ -120,6 +125,9 @@ export async function parseReviewSheet(
         reviewedDocument: optional(mapping.reviewedDocument, row),
         itemMark: optional(mapping.itemMark, row),
         author: optional(mapping.author, row),
+        mappedWorkPackage: optional(mapping.workPackage, row)?.slice(0, 200) ?? null,
+        mappedDueText: optional(mapping.dueDate, row)?.slice(0, 200) ?? null,
+        mappedDueOn: parseSheetDate(optional(mapping.dueDate, row)),
       });
   }
   return reconcile(sourceEntries, comments, skipped);

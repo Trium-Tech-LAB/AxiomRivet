@@ -1,22 +1,237 @@
 // Rule identifiers and the inputs each reads, shared by the server and the screens
 // (engine/src/lib.rs is authoritative).
 
+import type { MessageKey } from "@/i18n";
 import type { Database } from "../database.types";
 
-export const RULES = ["duct_air_velocity_max", "pipe_water_velocity_max", "threshold"] as const;
+/**
+ * Every rule the engine runs (engine/src/lib.rs and engine/src/kinds.rs): the first three rules,
+ * then the generic kinds of R20 and the HVAC and smoke control rules of R24, R25, R27 and R29
+ * (docs/RULES-HVAC.md).
+ */
+/** Components of a required class the engine compares (MAX_CLASS_COMPONENTS, engine/src/kinds.rs). */
+export const MAX_CLASS_COMPONENTS = 6;
+
+export const ENGINE_RULES = [
+  "duct_air_velocity_max",
+  "pipe_water_velocity_max",
+  "threshold",
+  "ratio_min",
+  "ratio_max",
+  "sum_balance",
+  "supply_extract_overpressure",
+  "supply_extract_underpressure",
+  "fan_pressure_vs_network",
+  "installed_power_vs_load",
+  "stated_duct_velocity",
+  "coil_power_consistency",
+  "water_flow_consistency",
+  "heat_recovery_efficiency",
+  "classification_match",
+] as const;
+export type EngineRuleId = (typeof ENGINE_RULES)[number];
+
+/**
+ * Smoke control (R27): the engine rule each one runs. They are rules of their own in the
+ * validation catalog, fire safety subjects, so that their results show only possible gaps until
+ * a fire safety validator validates them (R5a); the database maps them the same way
+ * (public.engine_rule).
+ */
+export const SMOKE_RULES = {
+  smoke_threshold: "threshold",
+  smoke_ratio_min: "ratio_min",
+  smoke_ratio_max: "ratio_max",
+  smoke_opening_velocity: "duct_air_velocity_max",
+  smoke_class_match: "classification_match",
+} as const satisfies Record<string, EngineRuleId>;
+export type SmokeRuleId = keyof typeof SMOKE_RULES;
+
+/** The rules a check can be set up with, as the screen groups them (by trade). */
+export const RULE_GROUPS = {
+  general: ["threshold", "duct_air_velocity_max", "pipe_water_velocity_max"],
+  hvac: [
+    "ratio_min",
+    "ratio_max",
+    "sum_balance",
+    "supply_extract_overpressure",
+    "supply_extract_underpressure",
+    "fan_pressure_vs_network",
+    "stated_duct_velocity",
+    "coil_power_consistency",
+    "heat_recovery_efficiency",
+    "installed_power_vs_load",
+    "water_flow_consistency",
+    "classification_match",
+  ],
+  smoke_control: [
+    "smoke_threshold",
+    "smoke_ratio_min",
+    "smoke_ratio_max",
+    "smoke_opening_velocity",
+    "smoke_class_match",
+  ],
+} as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
+
+export const RULES = [
+  ...RULE_GROUPS.general,
+  ...RULE_GROUPS.hvac,
+  ...RULE_GROUPS.smoke_control,
+] as const;
 export type RuleId = (typeof RULES)[number];
+
+export const isSmokeRule = (rule: RuleId): rule is SmokeRuleId => rule in SMOKE_RULES;
+export const engineRuleOf = (rule: RuleId): EngineRuleId =>
+  isSmokeRule(rule) ? SMOKE_RULES[rule] : rule;
+
+/** Fixed inputs of the rules of R20 to R29, in the order Lean receives them. */
+export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
+  ratio_min: ["numerator", "denominator"],
+  ratio_max: ["numerator", "denominator"],
+  sum_balance: ["total"],
+  fan_pressure_vs_network: ["fan_available", "density"],
+  stated_duct_velocity: ["flow", "area", "stated"],
+  coil_power_consistency: [
+    "flow",
+    "density",
+    "heat_capacity",
+    "temperature_in",
+    "temperature_out",
+    "stated",
+  ],
+  water_flow_consistency: [
+    "power",
+    "density",
+    "heat_capacity",
+    "temperature_supply",
+    "temperature_return",
+    "stated",
+  ],
+  heat_recovery_efficiency: ["temperature_outdoor", "temperature_extract", "temperature_supply"],
+};
+
+/**
+ * List inputs: prefix and fields of one item. An item with no field is named `prefix.N`, one
+ * with fields `prefix.N.field`; items are numbered from 1 without gaps.
+ */
+export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonly string[]][]>> = {
+  sum_balance: [["part", []]],
+  supply_extract_overpressure: [
+    ["supply", []],
+    ["extract", []],
+  ],
+  supply_extract_underpressure: [
+    ["supply", []],
+    ["extract", []],
+  ],
+  installed_power_vs_load: [
+    ["installed", []],
+    ["load", []],
+  ],
+  fan_pressure_vs_network: [
+    ["section", ["loss_per_m", "length"]],
+    ["fitting", ["zeta", "velocity"]],
+    ["component", []],
+  ],
+  classification_match: [["stated_class", []]],
+};
+
+/**
+ * The single inputs a check of each rule requires, in the order the database snapshot lists them
+ * (public.rule_inputs), and the ones it reads when present (public.rule_optional_inputs).
+ */
+const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
+  duct_air_velocity_max: ["flow", "area"],
+  pipe_water_velocity_max: ["flow", "diameter"],
+  threshold: ["value"],
+  ratio_min: ["numerator", "denominator"],
+  ratio_max: ["numerator", "denominator"],
+  sum_balance: ["total"],
+  supply_extract_overpressure: [],
+  supply_extract_underpressure: [],
+  fan_pressure_vs_network: ["fan_available"],
+  installed_power_vs_load: [],
+  stated_duct_velocity: FIXED_INPUTS.stated_duct_velocity ?? [],
+  coil_power_consistency: FIXED_INPUTS.coil_power_consistency ?? [],
+  water_flow_consistency: FIXED_INPUTS.water_flow_consistency ?? [],
+  heat_recovery_efficiency: FIXED_INPUTS.heat_recovery_efficiency ?? [],
+  classification_match: [],
+};
+const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
+  fan_pressure_vs_network: ["density"],
+};
+
+/** What a check of a rule reads: single inputs, then lists. */
+export function ruleInputs(rule: RuleId) {
+  const engine = engineRuleOf(rule);
+  return {
+    required: REQUIRED_INPUTS[engine],
+    optional: OPTIONAL_INPUTS[engine] ?? [],
+    lists: (LIST_INPUTS[engine] ?? []).map(([prefix, fields]) => ({ prefix, fields })),
+  };
+}
+
+/** Every input name, for the catalogs: single inputs and list prefixes and fields. */
+export const INPUT_NAMES = [
+  "flow",
+  "area",
+  "diameter",
+  "value",
+  "numerator",
+  "denominator",
+  "total",
+  "part",
+  "supply",
+  "extract",
+  "installed",
+  "load",
+  "fan_available",
+  "density",
+  "section",
+  "loss_per_m",
+  "length",
+  "fitting",
+  "zeta",
+  "velocity",
+  "component",
+  "stated",
+  "heat_capacity",
+  "temperature_in",
+  "temperature_out",
+  "power",
+  "temperature_supply",
+  "temperature_return",
+  "temperature_outdoor",
+  "temperature_extract",
+  "stated_class",
+] as const;
+export type InputName = (typeof INPUT_NAMES)[number];
+
+/** An input name as shown: "Duct section 2 · Length", "Supply flow 3", "Flow". */
+export function inputLabel(
+  tr: (key: MessageKey, vars?: Record<string, string | number>) => string,
+  name: string,
+) {
+  const { base, item, field } = parseInputName(name);
+  const label = tr(`checks.inputs.${base as InputName}`);
+  const numbered = item === null ? label : tr("checks.item", { name: label, n: item });
+  return field ? `${numbered} \u00b7 ${tr(`checks.inputs.${field as InputName}`)}` : numbered;
+}
+
+/** An input name as stored (`supply.2`, `section.1.length`), read back as its parts. */
+export function parseInputName(name: string): {
+  base: string;
+  item: number | null;
+  field: string | null;
+} {
+  const [base = name, item, field] = name.split(".");
+  return { base, item: item ? Number(item) : null, field: field ?? null };
+}
 
 /** States as displayed: the stored ones, plus the two of a fire safety rule not validated. */
 export type DisplayedState =
   | Database["public"]["Enums"]["check_state"]
   | "not_shown_fire_safety"
   | "possible_gap";
-
-export const RULE_INPUTS: Record<RuleId, readonly string[]> = {
-  duct_air_velocity_max: ["flow", "area"],
-  pipe_water_velocity_max: ["flow", "diameter"],
-  threshold: ["value"],
-};
 
 /** A result as the database displays it (displayed_check_result): the single source of truth. */
 type ResultRow = Database["public"]["Views"]["displayed_check_result"]["Row"];
@@ -33,7 +248,11 @@ type Shown = { num: string; den: string; decimal: string; unit: string };
 export function resultView(result: ResultRow) {
   const requirement = (result.snapshot as { requirement?: Record<string, unknown> } | null)
     ?.requirement;
-  const engine = result.engine_output as { effective_bound?: Shown | null } | null;
+  const engine = result.engine_output as {
+    effective_bound?: Shown | null;
+    computed?: Shown | null;
+    ranks?: [number, number][] | null;
+  } | null;
   return {
     id: result.id,
     state: result.displayed_state as DisplayedState,
@@ -54,6 +273,10 @@ export function resultView(result: ResultRow) {
           }
         : null,
     effectiveBound: engine?.effective_bound ?? null,
+    /** A consistency rule: the value recomputed from the note's own inputs. */
+    computed: engine?.computed ?? null,
+    /** A class: the stated and the required rank of each component. */
+    ranks: engine?.ranks ?? null,
     certificate: result.certificate as { comparator: string; lhs: string; rhs: string } | null,
     proof: result.proof as {
       status: string;

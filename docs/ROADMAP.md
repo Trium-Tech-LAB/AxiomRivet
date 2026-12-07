@@ -1,7 +1,8 @@
 # Roadmap by trade
 
-**Status: approved up to version 1.2 (steps R1 to R48)** by the maintainer on 2026-12-04; steps
-R49 to R78 (versions 1.3 to 1.6) are not approved and nothing is built from them. This document
+**Status: approved up to version 1.2 (steps R1 to R48)** by the maintainer on 2026-12-04, and
+**version 1.3 (steps R49 to R56)** on 2026-12-06; steps R57 to R78 (versions 1.4 to 1.6) are not
+approved and nothing is built from them. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -667,15 +668,22 @@ the search of R9 now and the assistant of R43 when it lands.
 ### R12 — The design office's own revisions, and remarks back to it (new)
 
 PLAN-v3 says what an external account reads, not what it writes. An account of an external
-party deposits the revisions of the register entries assigned to it (the producer role of
-step 24 of v2, within its scope), and nothing else. The contractor reviews those revisions as
-the client reviews the contractor's: remarks with threads, replies and review codes, reusing
-the remark chains of v1 in the other direction. **Done when** the journey deposit → remarks →
-reply → new revision passes, and the design office cannot deposit outside its entries (database
-test). The remarks of the project manager accepted at the sort of R10 (`rework`) are sent to the
-design office as one package on the entry, which opens its next index; the design office sees
-those remarks and their citations, never the `reply_only` ones nor our internal comments
-(database test).
+party holds no project role (R11, D3): it writes through R12's own functions, each of which checks
+that the account is an active member of the party the entry is assigned to and holds the entry's
+work package. The design office deposits the indices (a new index file) of its assigned entries,
+and nothing else; an administrator never deposits in its name, since a new link is refused to an
+account that wrote anything. The contractor reviews those indices as the client reviews the
+contractor's: our returns at verification and approval (R10) carry their reason and our remarks,
+the design office replies to each remark, and a new index closes the loop; our remarks raised
+again on a later return are proposed as threads with the remark chains of v1, in the other
+direction, for a person to confirm. Every return goes through one function, where R12b adds its
+cause. **Done when** the journey deposit → remarks → reply → new revision passes in both
+languages, and the design office cannot deposit outside its entries (database test). The design
+office sees the project manager's return on its deliverables (file and remarks), as R11 allows;
+the remarks accepted at the sort of R10 (`rework`) are sent to it as one package on the entry,
+which opens its next index (R12a's impacts join that package later). Our sort, our draft replies
+and our internal comments stay hidden from it (database test), and its screens never show the
+sort.
 
 Declared hours (maintainer, 2026-12-04): when the design office deposits an index, it states the
 hours spent on it, for the design office as a company, never per employee. The figure is its own
@@ -813,6 +821,17 @@ accent and theme survive a new session of the same person and
 do not change another person's screens (E2E); no preset is within the palette validator's
 distance of the late-item orange or the smoke control red (test).
 
+### R36 — Precedence, change-order side (68 second half, 67 edition)
+
+Rule (maintainer, 2026-12-04, answers T2 and A3): a contract value stays the stricter one only
+between pieces of the same rank at the same date. A change order accepted and in force at a date
+replaces the value of the piece it amends from its effective date, even when it is less
+demanding: "the more demanding applies" is not applied between a piece and the change order that
+amends it. A regulation, or a standard made mandatory, still applies whatever the contract or its
+change orders say. R18 (contract side as signed) refuses change-order requirements; R36 adds
+them, through the baseline in force at a date of R35, and turns the checks that used the
+replaced value `to_revalidate`.
+
 ### R37a — Remarks across indices (new, maintainer, 2026-12-04)
 
 Two questions the maintainer asks of each return, answered as candidates a person confirms,
@@ -897,6 +916,28 @@ requirement is listed with its change order (test).
 Limits (step 46's, updated): drawings are read only around annotations, scanned PDFs are
 refused, no calculation, at most 8 passages per question, and pieces in a language other than
 French or English are not covered (English comes with R16).
+
+Design decisions (2026-12-04, the most prudent option each, taken under the maintainer's
+standing instruction):
+- **A citation is valid only if its source applies.** An exact substring is not enough: the
+  cited fragment must belong to a piece in the baseline in force at the date of the question
+  (`baseline_in_force`, R6), or to a change order accepted and in force at that date (R35). A
+  passage of a refused, withdrawn or superseded change order, or of a superseded index, is never
+  a valid citation; the server drops the sentence that rests on it, and the bench counts it as a
+  wrong citation shown if it ever reaches the screen.
+- **A site meeting's minutes count from the meeting date.** The date that places minutes in time
+  is the meeting date written in them, confirmed by a person at import; the import date is kept
+  as the recording date (the two time axes of R6). Minutes without a confirmed meeting date are
+  not used to answer a question asked at a date, and the answer says so; the import date is never
+  used in its place.
+- **The server, not the model, finds a verdict request and a contradiction.** A question asking
+  for a verdict ("is it compliant", "is it allowed", in both languages, from the banned-word
+  lists) is recognised by the server before any call, and answered with the sources only, no
+  call made. A contradiction is shown only where the server finds it: two valid citations from
+  different pieces stating different values for the same quantity, compared by the engine on
+  their extracted values and units; the model may point at differing passages, which are shown
+  side by side as "differing sources", never called a contradiction unless the server found one.
+  The output filter of banned words still applies to every answer.
 
 ### R22a — Suggested links between documents (new, maintainer, 2026-12-04)
 
@@ -1027,6 +1068,15 @@ flow, pressure, sound power, class and power against the requirements of the bas
 planted gaps, the bench of R22 finds every planted gap with two valid citations, drops every pair
 without them, and shows its results `not_validated`; a smoke damper pair follows the fire safety
 exception (test).
+
+Fire and smoke dampers outside the smoke control package (maintainer, 2026-12-05): a damper
+datasheet of any work package, an HVAC package included, follows the same fire safety exception.
+The tool reads it from a damper term in the datasheet (French or English, plural or not); a person
+of ours with a role that compares datasheets may mark it as fire safety equipment or not, or give
+it back to that reading (insert-only, audited); a datasheet of the smoke control package follows
+the exception whatever is marked. **Done when**: a damper datasheet of an HVAC package shows only
+possible gaps on the screen and in the sampled audit, and the value within its bound appears only
+once a person marks it otherwise (database test and E2E in both languages).
 
 **R29 — Heat losses and loads, water flows and pipe velocities (71).** Kept in this package
 (maintainer, 2026-12-04):

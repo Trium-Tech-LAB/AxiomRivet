@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus, Tags, Upload } from "lucide-react";
 import { z } from "zod";
 import { PARTY_ICON, partyColor } from "@/components/Party";
+import { CalibrationPanel } from "@/components/register/Calibration";
 import { HolderChip, Track } from "@/components/register/Lifecycle";
 import {
   AddEntryForm,
@@ -11,9 +12,12 @@ import {
   ListImport,
   RowAction,
 } from "@/components/register/RegisterParts";
+import { SteeringPanel } from "@/components/register/Steering";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import { getEntryLinks } from "@/lib/links/links";
 import { getProject } from "@/lib/projects";
+import { placedLabel } from "@/lib/register/placed";
 import {
   counts,
   HOLDERS,
@@ -39,11 +43,12 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
   loaderDeps: ({ search }) => ({ entry: search.entry }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, register] = await Promise.all([
+    const [project, register, links] = await Promise.all([
       getProject({ data }),
       getRegister({ data: { ...data, entryId: deps.entry } }),
+      deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
     ]);
-    return { project, register };
+    return { project, register, links };
   },
   component: RegisterScreen,
 });
@@ -57,7 +62,7 @@ const PANELS = [
 function RegisterScreen() {
   const t = useT();
   const locale = useLocale();
-  const { project, register } = Route.useLoaderData();
+  const { project, register, links } = Route.useLoaderData();
   const search = Route.useSearch();
   const { rows, today, workPackages, roles } = register;
   const packageName = (id: string) =>
@@ -95,6 +100,17 @@ function RegisterScreen() {
       )}
       {search.panel === "list" && <ListImport projectId={project.id} />}
       {search.panel === "codes" && <CodesPanel projectId={project.id} codes={register.codes} />}
+      {register.internal && (
+        <CalibrationPanel
+          projectId={project.id}
+          calibration={register.calibration}
+          workPackages={workPackages}
+          canManage={
+            register.fullAccess &&
+            (roles.includes("change_manager") || roles.includes("administrator"))
+          }
+        />
+      )}
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("register.empty")}</p>
@@ -172,9 +188,7 @@ function RegisterScreen() {
                           className="mt-0.5 w-24 text-xs text-muted-foreground"
                           data-testid="placed-by"
                         >
-                          {t(`register.criteria.c${row.placedBy.criterion}`, {
-                            value: row.placedBy.value,
-                          })}
+                          {placedLabel(t, row.placedBy)}
                         </div>
                       )}
                     </td>
@@ -228,6 +242,7 @@ function RegisterScreen() {
                         roles={roles}
                         today={today}
                         projectId={project.id}
+                        office={register.offices[row.entryId]}
                       />
                     </td>
                   </tr>
@@ -274,7 +289,24 @@ function RegisterScreen() {
       )}
 
       {register.entry && (
-        <EntryDetail projectId={project.id} entry={register.entry} roles={roles} today={today} />
+        <EntryDetail
+          projectId={project.id}
+          entry={register.entry}
+          roles={roles}
+          today={today}
+          office={register.offices[register.entry.row.entryId]}
+          parties={register.parties}
+          links={links}
+        />
+      )}
+      {register.entry && register.internal && (
+        <SteeringPanel
+          projectId={project.id}
+          entry={register.entry}
+          rows={rows}
+          canWrite={roles.includes("change_manager")}
+          today={today}
+        />
       )}
     </section>
   );

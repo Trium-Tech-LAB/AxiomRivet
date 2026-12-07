@@ -132,6 +132,21 @@ LLM_API_KEY=...
 LLM_MODEL=<model id>
 ```
 
+On this path the reasoning effort can differ per task: `LLM_EFFORT` (`none`, `low`, `medium`,
+`high`) sets every task, `LLM_EFFORT_ASSESSMENT`, `LLM_EFFORT_REQUIREMENT`,
+`LLM_EFFORT_CLASSIFICATION`, `LLM_EFFORT_INVENTORY` (calculation notes, R19) and `LLM_EFFORT_SORT` (sort of returned remarks) one task; unset, the provider's default applies. The model bench
+([evals/MODELS.md](evals/MODELS.md), `pnpm bench:models`) recommends, through OpenRouter:
+
+```bash
+LLM_API=openai
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=...
+LLM_MODEL=deepseek/deepseek-v4.1-flash
+LLM_EFFORT_CLASSIFICATION=none
+LLM_EFFORT_REQUIREMENT=none
+LLM_EFFORT_ASSESSMENT=high
+```
+
 A deployment administrator can instead choose the provider in the tool, under "Model settings"
 (`/settings/model`): an OpenAI-compatible base URL (a hosted provider, or Ollama, vLLM or LM Studio
 on your own network), a key, a model per task, an optional monthly cap on calls, a connection test
@@ -160,10 +175,18 @@ The interface is available in English and French. Source documents are French in
 
 ## Run it on a shared server
 
-A team can share one Linux server over HTTPS: self-hosted Supabase, the production build
-(`pnpm build`, `pnpm start`), Qdrant, backups and audit anchors kept on another machine.
+A team can share one Linux server over HTTPS. On a server with Docker, one command installs
+everything, the rule engine, Lean and Qdrant included, each at its pinned version, and can load a
+fabricated demonstration project:
+
+```bash
+sudo git clone https://github.com/<owner>/axiomrivet.git /opt/axiomrivet/app
+sudo /opt/axiomrivet/app/deploy/install.sh --demo
+```
+
 [docs/DEPLOY.md](docs/DEPLOY.md) is the operator's guide, with each choice that belongs to the
-organisation deploying it.
+organisation deploying it; [docs/RELEASING.md](docs/RELEASING.md) says how releases are cut and
+installed.
 
 ## Status
 

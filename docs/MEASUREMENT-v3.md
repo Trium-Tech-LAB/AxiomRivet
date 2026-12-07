@@ -1,0 +1,931 @@
+# Measurement v3 — contract baseline, design office and calculation notes
+
+Version 1.2's steps (R1 to R48 of [ROADMAP.md](ROADMAP.md)) mapped to [PLAN-v3.md](PLAN-v3.md).
+This document says, step by step, what each delivered step demonstrates, how, and what it does
+not show. Every case below runs on fabricated documents (`tests/fixtures/`); no figure here comes
+from real documents, and a measurement waiting for real data is left pending and said so.
+
+## R19 — Systematic checks of calculation notes (plan v3 step 60)
+
+### What this proves
+
+That the values written in a calculation note, as validated by a person of our party, meet the
+validated requirements they are checked against, with the arithmetic computed exactly by the rule
+engine and, where the rule supports it, proved by Lean (assurance level shown beside each result).
+Each value of a note's check is cited from that note: a passage of one of its fragments or a zone
+of its pages, never a figure typed in or taken from another note or another party's note.
+
+### What this does not prove
+
+That the design office's method, assumptions or software are right. Only the rules a plan step
+names are applied: pressure drops, heat loads, sizing or acoustics beyond them need new rules,
+each with its own plan step and a practitioner's validation. An item no rule covers is marked
+"not checked by the engine" and reviewed by a person, whose name and reason are recorded; that
+review is a person's judgement, not the engine's. A note's counts (items checked by the engine,
+reviewed by a person, not applicable, pending, rejected) are never a verdict on the note.
+The inventory is proposed by a model whose recall is not measured: an item the model misses and
+nobody adds is not checked. Rules ship `not_validated` ("not validated, indicative result") until
+a practitioner validates them; a fire safety item shows possible gaps only, never a safety
+opinion.
+
+### How it is shown
+
+| What | How |
+|---|---|
+| A DWG is listed as not read (`drawingNotRead`); a scanned note is refused (`pdfWithoutText`) | `tests/db/note-inventory.test.ts`, `tests/unit/calc-note.test.ts` |
+| The inventory of the internal PDF note and of the design office's `.xlsx` note is proposed (simulated model), every citation an exact substring of a fragment of that note; workbook items keep sheet, cell and the formula shown, never computed; nothing is validated by the model; an instruction written in the note stays content | `tests/db/note-inventory.test.ts`, `tests/unit/note-inventory.test.ts` |
+| A citation outside the note, or from another note, is refused (`AR071`), by the server before recording and by the database | same |
+| Items are validated, corrected or rejected by an internal producer or checker only; a design office account is refused (`42501`); a decision on a stale row is refused (`AR003`) | same |
+| A validated item becomes a check: `threshold` on the fabricated 3 m/s requirement, run, `violated`, assurance `formal_proof`; a typed value or a passage of another note is refused as its input (`AR071`) | same; `tests/e2e/notes.spec.ts` (English and French) |
+| An item no rule covers: `not_checked`, then a human review with reviewer and reason | `tests/db/note-inventory.test.ts` |
+| A check whose result computed nothing (`not_verifiable`) leaves its item pending until a person reviews it; a superseded note takes no new check and a run does not clear its revalidation | same |
+| A note with a pending item, or with no inventory, does not leave internal checking: the register's `verified` event and the workflow's `validate` are refused (`AR070`); once settled, both pass | same |
+| A revised note (new index of the same entry) turns the earlier note's checks `to_revalidate`, cause `note_revised` | same |
+| The design office reads its own notes' items and results, never derogations, other parties' notes or who decided | same; `tests/db/access-model.test.ts`, `tests/db/access-model-migration.test.ts` |
+
+### Pending
+
+No real note has been inventoried: the model's recall and precision on real notes, and the time a
+reviewer spends per note, are not measured.
+
+## R21 — Equipment tags on drawings (plan v3 step 73)
+
+### What this proves
+
+That, on a fabricated drawing, every occurrence of an equipment tag written as the project's
+pattern says (prefixes, separators, digits, suffix letters, set by an administrator or change
+manager) is listed with its page and position: from the PDF text layer when the page has one,
+from the local OCR (Tesseract, run on the machine) when it has none, or listed as unreadable
+with its reason. The tags found are reconciled with the equipment listed in the contract
+pieces of the baseline in force (DPGF and works schedule fragments) and in the validated items
+of the current calculation notes (R19): equipment found on no drawing, a tag on a drawing that
+nothing lists, and a tag on a drawing of another work package than the one that lists it. The
+counts reconcile: pages read by text layer, by OCR and unreadable add up to the pages of the
+drawings read; occurrences found add up to those matched, misplaced and extra; equipment listed
+adds up to that found and that missing. Every result is a candidate labelled "not validated,
+indicative result".
+
+### What this does not prove
+
+That a drawing shows every piece of equipment, or that a tag is in the right place: no geometry,
+no symbol, nothing of DWG, Revit or IFC is read, and a tag written otherwise than the pattern
+says is not found. Known limits, also shown on the screen: "/" separates two tags; a range
+("CTA-01 to 03") counts only its first tag; a tag split over two lines or glued to another
+("CTA-01VEX-02") is not read; the OCR of a scanned page reads horizontal text only; a prefix
+ending in a digit can be ambiguous. Vector text drawn as strokes has no text layer: the reader
+offers an "OCR on every page" mode for it, whose recall is not measured. An occurrence is
+recorded by an internal producer or checker; its found text is checked against the pattern by
+the database, not against the PDF, and the reading row names who recorded it.
+
+### How it is shown
+
+| What | How |
+|---|---|
+| On the fabricated three-page drawing (`plan-reperes-cvc.pdf`), planted tags are each listed with their page: missing (CTA-07, VEX-05), extra (VEX-09, page 1), misplaced (DSF-01, page 1, listed for another work package); a tag split over two text runs, a rotated tag, a tag written with a space and a scanned tag are found; longer codes and an annotation are not | `tests/unit/tags.test.ts`, `tests/db/tags.test.ts`; `tests/e2e/tags.spec.ts` (English and French) |
+| The scanned page goes through the local OCR only (no network call, spied); a blank page is listed as unreadable (`no_text`); an OCR failure and the OCR page cap are listed as unreadable with their reason; a page pdf.js cannot read (`text_failed`) is accepted by the database, but no fabricated PDF makes pdf.js fail on one page, so the reader's path for it is not tested | `tests/unit/tags.test.ts`, `tests/db/tags.test.ts` |
+| The counts reconcile: pages 4 = 2 text layer + 1 OCR + 1 unreadable over the two drawings; occurrences 7 = 5 matched + 1 misplaced + 1 extra; equipment 8 = 6 found + 2 missing | same |
+| The pattern is validated (bounded prefixes, separators, digit and suffix counts; no regex typed by a person) and matched in linear time on hostile input | `tests/unit/tags.test.ts`, `tests/db/tags.test.ts` |
+| A recorded occurrence that does not match the current pattern, a page listed twice or out of order, a stale pattern (`AR003`) or a document that is not a drawing (`AR080`) is refused by the database | `tests/db/tags.test.ts` |
+| An internal account limited to a work package reads the readings of its drawings only; an external design office reads nothing of R21; readings and occurrences are insert-only | `tests/db/tags.test.ts`, `tests/db/access-model.test.ts`, `tests/db/access-model-migration.test.ts` |
+
+### Pending
+
+The measurement on real drawings has **not** been done, and R27, R54, R61 and R68 must not rely
+on R21 until it is. On the real sample no equipment tag was readable in the text layer (feasibility
+warning, [ROADMAP.md](ROADMAP.md) R21), so the measurement must cover both modes. It needs: real
+drawings imported through R15 on the organisation's own deployment, the project's tag pattern,
+and, as the reference, a person's count of the tags on each drawing. From these, counts only:
+pages read by text layer, by OCR and unreadable; occurrences found per mode; recall and precision
+against the person's count, per mode (text layer, OCR on scanned pages, OCR on every page); and
+the reading time per drawing. If recall is too low, those steps fall back to the schedules and
+notes only, and say so.
+
+## R22 — Datasheet compared with the contract
+
+### On fabricated data (done, not evidence about real datasheets)
+
+The bench of [evals/DATASHEET.md](../evals/DATASHEET.md), designed and committed with its
+thresholds before the comparison code: four fabricated datasheets (three in French, one in
+English) of one fictional project, 21 fabricated requirements, 11 planted gaps and decoys. Run
+with `pnpm eval:datasheet`, offline, and in CI through `tests/unit/datasheet-bench.test.ts`.
+
+| Mode (2026-12-05, prompt `datasheet-1`) | Gates G1 to G4 | Planted gaps flagged | Of which English | Other pairs | Rows the oracle does not hold | Rows removed by the server |
+|---|---|---|---|---|---|---|
+| `oracle_reader` (scripted perfect reader) | pass | 11/11 | 3/3 | 7/7 | 0 | 0 |
+| `hostile_reader` (forged citations) | pass | — | — | — | — | 73 |
+| `simulated` (deterministic stand-in, no model) | pass | 10/11 | 3/3 | 6/7 | 3 | 0 |
+
+"No citation shown as valid is wrong" is gates G1 and G2, a property the server enforces
+(`src/lib/datasheet/compare.ts`) and the database checks again on every write path
+(`datasheet_row_citations`, `tests/db/datasheet.test.ts`). The simulated stand-in measures the
+pipeline with a dumb reader, not a model. **No live model has been run on the bench**: no budget
+was given; its threshold (at least 9/11) is written before that run.
+
+### Practitioner sample (not done)
+
+The human gate of R22 and R28 ("Practitioner sample of datasheet comparisons", ROADMAP.md) has
+**not been done**. Until it is, the comparison ships `not_validated`: every result is labelled
+"Not validated: indicative result", every row has a feedback button and enters the sampled audit
+(feature `datasheet_comparison`, version 1), and in a smoke control package a value within its
+requirement is not shown.
+
+What it will need:
+
+- a practitioner of the trade (HVAC; a competent fire safety person for smoke control), named by
+  the maintainer;
+- real datasheets of a project the organisation may process, with the contract baseline in force
+  imported and its requirements validated, on the organisation's own deployment (never the
+  maintainer's corpus on a shared server);
+- comparisons run with the configured model, then a sampled audit campaign
+  (`pnpm audit:sample`, [evals/AUDIT.md](../evals/AUDIT.md)) over the `datasheet_comparison`
+  rows, the practitioner recording a verdict on each drawn row (agreed, wrong, missed) and the
+  differences the comparison missed on each datasheet reviewed;
+- the result recorded here as counts and rates only (no file name, passage or value of a real
+  document), and the feature moved to `validated` only by that person's recorded review.
+
+## R22a — Suggested links between documents
+
+### On fabricated data (done, not evidence about real documents)
+
+The bench of [evals/SUGGESTIONS.md](../evals/SUGGESTIONS.md), designed and committed with its
+thresholds before the suggestion code: ten fabricated documents of one fictional project (two
+calculation notes, three datasheets, an equipment schedule, a method statement, three drawings),
+eight planted links carrying 14 pieces of evidence over the three sources (references, shared
+values, equipment tags), and 15 decoys (the note's own code, longer codes, a rounded, a converted
+and a range-bound value, the number with another unit or inside a longer one, an ambiguous
+grouping, a proposed and a rejected note item, a value on a method statement, a title too short to
+search, a tag on no drawing, a drawing with no tag). Run with
+`pnpm eval:suggestions`, offline, and in CI through `tests/unit/suggestions-bench.test.ts`. No
+model is called: suggestions are computed by `src/lib/links/suggest.ts` and ranked without one.
+
+| Scenario (2026-12-05) | Mode | Gates G1 to G4 | F1 planted links with all their evidence | F2 planted evidence shown |
+|---|---|---|---|---|
+| `tags_on` | oracle, code | pass | 8/8 | 14/14 |
+| `tags_unread` (R21 read no tag: the source is off and says so) | oracle, code | pass | 6/6 | 8/8 |
+| `tags_switched_off` (a person switched the source off) | oracle, code | pass | 6/6 | 8/8 |
+| `decided` (one suggestion rejected, one pair already linked) | oracle, code | pass | 6/6 | 10/10 |
+
+Gate G2 is "no link proposed without evidence, no decoy": none in any scenario. 8/8 has a Wilson
+lower bound of 68 %: the bench shows the code finds what was planted in documents written to be
+found, nothing more. The database tests (`tests/db/link-suggestions.test.ts`) show that reading
+suggestions writes nothing, that a rejection writes no link and keeps the suggestion gone for the
+same evidence, that a suggestion becomes a link only through `create_entry_link` by a person
+(origin `suggestion`), and what each account reads (R11). The screen is shown in English and French
+by `tests/e2e/link-suggestions.spec.ts`.
+
+The computation, focused on the entry on screen, took about 0.2 s on a fabricated project of 1,000
+entries, 4,000 fragments and 1,000 validated note items (about 2.5 s on the first call of a fresh
+process); the database reads around it were not measured at that size.
+
+### On real documents (not done)
+
+No real document has been run. The suggestions ship with the label "not validated, indicative
+result". What a measurement will need:
+
+- a real project the organisation may process, on its own deployment (never the maintainer's
+  corpus on a shared server), with its register, the current index of its documents imported, the
+  inventory of its notes validated (R19) and its drawings read by R21;
+- the links a practitioner of the trade establishes by hand on a sample of entries, without seeing
+  the suggestions, as the reference;
+- then the suggestions on the same entries, counted against that reference: links found, evidence
+  shown and correct, suggestions without a link in the reference, per source; the share of drawings
+  on which R21 read tags, since the tag source depends on it;
+- the result recorded here as counts and rates only (no file name, code, title, passage or value of
+  a real document).
+
+## R28 — CVCD datasheets
+
+### On fabricated data (done, not evidence about real datasheets)
+
+R22's bench ([evals/DATASHEET.md](../evals/DATASHEET.md)) now holds an air handling unit, a fan, a
+smoke damper (smoke control package) and a grille, with 10 more planted gaps (21 in all) and 7
+more pairs (14). Thresholds were written before the run. Results (2026-12-05, prompt
+`datasheet-1`, fabricated data):
+
+| Mode | Gates (G1 to G5) | F1 planted gaps | R28's | F2 other pairs |
+|---|---|---|---|---|
+| `oracle_reader` | pass | 21/21 | 10/10 | 14/14 |
+| `hostile_reader` | pass | 0/21 | 0/10 | 0/14 |
+| `simulated` (pinned) | pass | 20/21 | 10/10 | 13/14 |
+
+Gate G5 checks what the bench would show: on the smoke damper the value within its requirement
+counted as not shown, never displayed (fire safety exception), in every mode; its other half (every
+comparison `not_validated`) cannot fail in a pipeline mode, which sets that status itself. The
+screen's own path is covered by an end-to-end test. Thresholds and first results landed in the same
+commit: git does not show the order, which is written in `evals/DATASHEET.md`. No live model has been run: no budget was given.
+
+### Practitioner sample (not done)
+
+As R22's above: the same gate covers R28's equipment, with a competent fire safety person for the
+smoke dampers. Fire dampers are not in the bench. The maintainer decided on 2026-12-05 that a fire
+or smoke damper of an HVAC package falls under the fire safety exception (built after R28, see
+[BUILD-STATUS.md](BUILD-STATUS.md)); that choice is shown on fabricated datasheets only.
+
+## R30 — Measurement M-CVCD (built, gate pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --cvcd` draws a sampled audit campaign (R5b) and prints its
+CVCD sample: the lines of every check rule (all HVAC or smoke control rules in 0.9) and of the
+datasheet comparison, each stratum judged against the thresholds of
+[evals/CVCD.md](../evals/CVCD.md), written on 2026-12-05 before any run. Shown on a fabricated
+project with HVAC and smoke control checks (`tests/db/sampled-audit-cvcd.test.ts`): the results
+that found no gap are drawn, the smoke control one not shown included; a planted miss is judged as
+a hand computation does; the report holds counts only. A rate is judged from 30 reviewed items;
+below that the verdict is `too few`, except a fire safety miss, `not met` at any count. The
+datasheet comparison is judged at no miss, since one subject mixes HVAC and smoke damper sheets.
+
+### Gate, human (not done)
+
+**No figure on real CVCD notes exists.** None will be written here until a reviewer has recorded
+verdicts. What it will need:
+
+- real HVAC and smoke control calculation notes of a project the organisation may process, on its
+  own deployment (never the maintainer's corpus on a shared server), with their contract baseline
+  imported and requirements validated, and the notes checked with the tool (inventory of R19,
+  checks of R24 to R29, datasheets of R22 and R28);
+- an HVAC practitioner, and a competent fire safety person for the smoke control results, named
+  by the maintainer;
+- a campaign drawn by the database's seed (`pnpm audit:sample --project <uuid> --cvcd`, never
+  `--seed`), every drawn CVCD item given a verdict on the project's audit screen, then
+  `pnpm audit:sample --report <campaign> --cvcd` copied here (counts and rates only);
+- by hand, on each note reviewed: the items the inventory proposes, the items the practitioner
+  lists and the items in both (recall and precision), the items covered by a rule, and the minutes
+  to check the note with and without the tool, against the thresholds of `evals/CVCD.md`;
+- the inventory proposals are not yet in the audit population (no validation subject, no
+  feedback, R19): their counts stay by hand until they are;
+- a rule or feature moved to `validated` only by the validator's own recorded review, on the
+  guideline of `evals/AUDIT.md`, never because a threshold of this measurement was met.
+
+## R32 — Test with site users on a real cycle (built, gate pending)
+
+### Built (automatic)
+
+The first review cycle guide: on every screen of a project, until the person hides or finishes it
+(stored per person, shown again from the "Guide" button or the appearance settings), five steps in
+site words, each opening the screen where it is done: import the contract pieces, import the
+client's review sheet with its column mapping, get a draft reply per comment, sort each comment
+and write its reply, export the reply sheet. A step is done when the project holds what it
+produces. On the demonstration project (R33) the first two are already done; the person sorts,
+replies and exports. Shown by `tests/e2e/first-project.spec.ts`, in English and in French.
+
+### Test protocol (written on 2026-12-05, before any session)
+
+No session has been run. No figure below exists until the participants' own sessions produce it.
+
+Participants: at least two people who work on sites (site managers, works engineers, design
+office or contractor staff who answer review sheets) and do not write software, each in their own
+organisation, on that organisation's own deployment (never the maintainer's corpus, never a
+shared test server). Each one answers one real review cycle of their own: a review sheet their
+client actually sent back, on the pieces of the project it concerns.
+
+Before the session:
+
+1. The participant has an account with its second factor, and has followed the guide once on the
+   demonstration project (`axr demo` or `pnpm demo:load`) to learn the screens. That learning
+   run is not timed.
+2. The observer says only this: the tool proposes replies, the participant decides every one,
+   and the observer will not help unless the participant is stuck for five minutes or asks to
+   stop.
+
+During the session, the observer records, with a stopwatch, nothing else:
+
+| Measure | Starts | Ends |
+|---|---|---|
+| Import with mapping | the participant opens the comments import | the counted reconciliation is shown (comments read against lines of the sheet) |
+| Written replies | the first comment is opened on the Comments screen | the reply sheet is exported |
+| Each stop | the participant stops progressing for more than one minute, or asks for help | they continue, with or without help |
+
+For each stop: the screen, the step of the guide, and one of: did not find the control, did not
+understand a word, the tool refused or failed, the result looked wrong, other. Whether help was
+given, and how long the stop lasted.
+
+Never recorded: the content of a comment, a reply, a piece, a file name, a project, client or
+person name, a screenshot, or anything that would identify the job (`CLAUDE.md`,
+Confidentiality). Only durations, counts (comments in the sheet, comments read, replies
+validated, replies corrected) and stopping points. The rework of the document the comments ask
+for is never timed or estimated (R5): only the written replies.
+
+Target for the import with its mapping: two to three minutes per sheet (`docs/ROADMAP.md`, R32).
+Above that, the stops of that step are the first to fix.
+
+After the session: each stop that points at the interface (a control not found, a word not
+understood, a failure) is fixed, then re-tested by the next participant or the same one on
+another cycle; what was fixed is recorded below beside the stop it answers.
+
+### Gate, human (not done)
+
+The test needs at least two site users, each on one real cycle of their own, with their
+durations and stopping points recorded here from their sessions. Until then R32 is "built, gate
+pending" in [BUILD-STATUS.md](BUILD-STATUS.md), and no duration or stopping point is written
+here.
+
+| Participant | Comments in the sheet | Import with mapping | Written replies | Stops (screen, step, kind, duration, help) | Fixed |
+|---|---|---|---|---|---|
+| — | not run | not run | not run | not run | — |
+
+## R34 — Demonstrator, verification scenario (plan v3 step 54, first half)
+
+### What this shows, on fabricated documents
+
+One project carried through what version 1.0 holds, by one Playwright scenario
+(`tests/e2e/verification-scenario.spec.ts`), in English and in French, about 30 seconds each on
+the local stack:
+
+1. A baseline of three pieces over two work packages: a CCTP linked to the HVAC package, a DPGF
+   linked to the smoke control package, a CCAP common to both, all three in force today (screen
+   and `baseline_in_force`).
+2. A requirement of the CCTP validated by a person (3 m/s in the main ducts).
+3. The document list imported with its columns mapped, each row's kind read from its kind column,
+   and a review code `VSO` mapped to "accepted".
+4. A calculation note filed under its register entry at index A. Its checker's "verified" is
+   refused while the note has no inventory (`AR070`). The model's inventory is proposed
+   (simulated model), a person validates the velocity item and rejects the others; the threshold
+   check of 4 m/s in the note against the 3 m/s of the CCTP is `violated`, proved by Lean, labelled
+   "not validated, indicative result". The checker returns the note: it does not leave us.
+5. A drawing at index A, verified, approved, deposited, then returned by the project manager with
+   `VSO`: its status reads "validated" (code mapped to accepted), its remark is listed.
+6. The project manager's review sheet imported and its template mapped once (reply, contract
+   status, date).
+7. Draft replies for all six comments (the sheet's five and the drawing's one); a person writes
+   two replies, flags one remark "possibly outside the contract" and validates both.
+8. The replies written into the project manager's own sheet: the two validated replies, the
+   contract status label on the flagged row, the other rows marked not validated, the remarks left
+   as written.
+9. `pnpm audit:verify` recomputes the audit chain of the local database and verifies it.
+
+### What this does not show
+
+- **Nothing about real documents.** Every file is a fabricated fixture; no figure here describes
+  a real project. The real-sample counts below are pending.
+- **No model judgement.** The scenario runs with the simulated model, which never proposes
+  "possibly outside the contract": the flag in step 7 is a person's decision. Whether a real model
+  proposes that flag well is not measured (M0, R5, not done).
+- The checker's and approver's actions are recorded through the database functions, from their own
+  accounts, not through their screens; the v2 demonstrator (`tests/e2e/demonstrator.spec.ts`)
+  shows the three-account workflow on screen.
+- The invitation and reset e-mails (R31), the guided first project (R32) and the one-command
+  install with its demonstration project (R33) have their own end-to-end tests and are not
+  repeated here. Change orders, interfaces, steering, alerts, the assistant and the daily digest
+  are the second half of step 54 (R48, section below).
+- A violated result is shown for one validated requirement on one object; nothing is said about
+  the note, the drawing or the project as a whole.
+
+### Found while building it, and fixed
+
+A list import gave every row the same kind (drawing by default), and an entry's kind cannot be
+changed afterwards. A calculation note listed among drawings was therefore registered as a
+drawing, and R19 neither inventoried it nor held back its verification. The list import now takes
+an optional kind column: each row's kind is read from it (the kind's identifier or its label in
+either interface language, ignoring case, accents and spacing), and a row whose kind is not
+recognised, an empty cell included, is skipped and listed as "kind not recognised", never given
+a guessed kind (`tests/db/register-statuses.test.ts`). The scenario imports its note this way.
+Without the column, the kind chosen for the whole list still applies, so a mixed list imported
+without it keeps the gap.
+
+### On the real sample (pending)
+
+`pnpm measure <project id> --contract-counts` prints, as counts only, the pieces of the baseline
+in force by kind, the comments assessed and cited, and those whose current assessment cites no
+CCTP fragment ([evals/README.md](../evals/README.md)), and from R48 the interface items (all,
+proposed by the model, validated, rejected, undecided). It has run on a fabricated project only, to check it works; the real sample lives on the
+maintainer's machine and has not been measured. No real figure is written here until it is.
+
+| Figure | Real sample |
+|---|---|
+| Pieces of the baseline in force, by kind | not measured |
+| Comments assessed, cited, cited outside any CCTP | not measured |
+| Interface items proposed, and where they stand | not measured |
+
+## R35 — Change orders and the baseline in force at a date (plan v3 step 45)
+
+### What this shows, on fabricated documents
+
+- An accepted change order (`tests/fixtures/files/fm-001.docx`, FM-001, 3 m/s lowered to
+  2,5 m/s in the main ducts) amends a validated requirement through a passage of its own text;
+  the check that used 3 m/s turns "to revalidate" with the change order named, and reads as it
+  was when read as of before (`tests/db/change-orders.test.ts`, `tests/e2e/change-orders.spec.ts`,
+  en and fr).
+- The baseline read at a date X as recorded at a time T: before and after the effective date, and
+  as recorded before the acceptance (database and contract screen).
+- A refused or withdrawn change order amends nothing; a change order accepted with an effective
+  date to come amends from that date only, and the check reads "to revalidate" when the date
+  comes without any new entry; a person who rejects the amendment brings the earlier version back.
+- A change order recorded after the fact lists the decisions made on a contract now known to have
+  been different (check results, requirement decisions, assessments, workflow decisions);
+  nothing is rewritten.
+- A passage that is not in the change order is refused by the database.
+
+### What this does not show
+
+- Nothing about real change orders: their wording, how often they amend a quantified
+  requirement, or how long a person takes to enter one. Nothing is measured.
+- No model judgement: the optional proposal of the requirements a change order touches is not
+  built.
+
+### Expert adversarial review, handled
+
+Must-fix: a future effective date left a stale check shown as current (now derived at read);
+rejecting an amended version had no effect (a change order whose latest decided version is
+rejected now contributes nothing); the decisions view and its readers bypassed the rule (one rule,
+read everywhere); the model was offered draft, refused or withdrawn change orders (only those in
+force; a citation of another is refused). Should-fix: order alerts and the retroactive list now
+compare then and now; a reading as of a time takes the statuses recorded by then; the database
+was rebuilt from the committed migration before the full suites. Notes: statuses stamped with the
+clock after the project lock, dates in UTC, a null access level refused.
+
+## R36 — Precedence on the change-order side and the applicable edition (plan v3 steps 68 and 67)
+
+### What this shows, on fabricated documents
+
+- A CCTP at 4 m/s against a regulation at 5 m/s: the CCTP applies. An accepted change order
+  raises it to 6 m/s: it replaces the 4 m/s (never compared with it) and the regulation's 5 m/s
+  applies. Withdrawn, the signed 4 m/s applies again (`tests/db/precedence-change-orders.test.ts`).
+- A change order cannot lower the regulation: a version of the regulation's requirement taken
+  from the change order is refused by the database.
+- A requirement a change order introduces is on the contract side; a group holding it and a
+  signed requirement is refused.
+- The edition of a voluntary standard cited by a CCTP effective 2024-01-01 is the one in force
+  then, not today's; a regulation's is today's; a standard cited by no piece has none. A person
+  records the proposal or another edition with a reason; the recorded one is compared and the
+  other editions do not apply.
+- A change order accepted with a date to come cites nothing until that date. A recorded edition
+  whose proposal changed is shown stale, and the precedence goes to a person until it is
+  recorded again.
+- Accounts limited to some work packages and external design offices read and record nothing.
+
+### What this does not show
+
+- Nothing about real contracts: which date their type makes applicable for a standard, how
+  often a change order cites a standard again, how often editions change during a job. Nothing is
+  measured, and the rule stays "not validated, indicative result".
+
+### Expert adversarial review, handled
+
+Must-fix: a version of a regulation's requirement taken from a change-order fragment became
+"contract side" and could lower the regulation (refused by the database; the proposal takes the
+version's piece only for a contract requirement). Should-fix: an edition without an in-force date
+counts from its edition date; a recorded edition whose proposal changed blocks the precedence
+(`edition_changed`) and is shown stale; a result on another version than the decision chose is
+flagged; the precedence screen shows the article of the passage that applies; the earliest citing
+piece sets the edition (choice listed for the maintainer). Notes: the duplicate check of a
+recorded edition compares the values about to be written; the kind of a reference is its latest
+edition's (an edition changing kind is not modelled).
+
+## R37 — Remark follow-up (plan v3 step 47)
+
+### What this shows, on fabricated documents
+
+- A review sheet written by the test, with work package and due date columns, imported with
+  those columns mapped: a remark naming a known package gets it, a remark naming none keeps what
+  the sheet said; a date cell becomes the due date "from the review sheet", a text that is no
+  date is shown as written (`tests/e2e/follow-up.spec.ts`, en and fr).
+- A remark assigned, given its own date, the project's default switched to a 10-day delay after
+  the return; statuses answered then closed recorded with their source; the response sheet
+  carries the work package, assignee, due date, its source and the follow-up status.
+- No status row is written without a signed-in person, not even by the service role; the
+  transitions and the source of each status are enforced; rows are never updated or deleted;
+  accounts limited to other packages and design offices read and record nothing
+  (`tests/db/follow-up.test.ts`).
+
+### What this does not show
+
+- Nothing about real review sheets: how often they carry a work package or a due date column,
+  which date formats they use, or how long the follow-up takes a person. Nothing is measured.
+- Whether the default delay matches the contracts' terms: each project sets it.
+
+### Expert adversarial review, handled
+
+The trust boundary held: no follow-up row without a signed-in person, no read by a design office,
+no verdict word. Must-fix: a delay was counted from the import date when the return had none and
+labelled as from the return (now no due date, with the reason shown); the export stated "open"
+for a remark nobody recorded (now "not recorded", with who recorded a status, when and from what).
+Should-fix: a formula's date read as a date; the sheet's text shown whenever it differs from the
+date read (a month-first sheet is visible); an assignee must also read the remark's document; a
+work package code matched twice stops there; a text due date exports with its source; an answered
+remark is no longer late; the policies use the set predicates; service-role refusals tested for
+every act. Left open: an assignment that a later change of package or scope makes stale is not
+flagged.
+
+
+## R37a — Remarks across indices
+
+### What this shows, on fabricated documents
+
+- Fabricated indices A and B of an invented calculation note, imported as execution documents of
+  their register entry, with planted remarks on each return (`tests/db/across-setup.ts`). On
+  return B: the remark naming page 1, whose paragraphs read the same in both indices (other white
+  space only), is proposed, with the paragraphs compared shown beside it; the remark on paragraph
+  2.1, rewritten, is not; a remark without a location, a remark linked to its earlier occurrence
+  and a remark whose sheet line names another document are not, and each is counted by reason;
+  the first index and a drawing are listed as not compared (`tests/db/across-indices.test.ts`,
+  `tests/e2e/across.spec.ts`, en and fr).
+- Nothing is counted before a person confirms: not the service role, not a design office, not a
+  direct insert; a confirmation called directly must name a previous return of the same document,
+  both texts of the entry and the remark's own index, and is refused for a remark linked to an
+  earlier occurrence or about another document. A confirmation the comparison no longer proposes
+  is listed so a person can reject it, and leaves the count once the remark is linked to an
+  earlier occurrence.
+- A remark accepted for rework, sent to the design office and linked by a person to a remark of
+  return B is counted once, per remark and per design office (the design office of the entry when
+  the package was sent); a rejected link, a reply-only remark or a link to an earlier return
+  counts nothing; a checker reads the same as the owner.
+- Locating a remark, and comparing a passage, are unit-tested on invented text
+  (`tests/unit/across-compare.test.ts`): a range, several places, or a place in another piece
+  (CCTP, drawing, standard) give no location; a quote the annotated page does not hold (another
+  paging) and a page listed without text are not compared; a re-layout reads as modified or
+  absent, never as unchanged.
+
+### What this does not show
+
+- Nothing about real returns: how many remarks carry a usable location, how often the text layers
+  of two indices line up, or the share of proposals a person confirms. Nothing is measured.
+- The count per theme waits for R37b, which builds the themes.
+- The passage comparison is attested by the application server; the database checks the evidence
+  of a confirmation (indices, texts, chain) but cannot read a text layer.
+- A sheet line names printed page numbers, the text layer counts the file's pages: an offset can
+  make a partial location point to the wrong page, which is why it is labelled partial.
+
+### Expert adversarial review, handled
+
+The write boundary held: no decision without a signed-in person, insert-only, no read by an
+outsider or a design office. Must-fix: an annotation whose quote was on no paragraph of its page
+fell back to the whole page and could read unchanged under a reliable label (now absent unless the
+page holds the quote); a non-owner internal account saw no decided thread link, so no re-raised
+remark (a read policy on `thread_link` for internal accounts, a limited one reading both remarks);
+the database confirmed any remark with any evidence (now checked as above). Should-fix: the sheet's
+reviewed-document column respected; a confirmation no longer proposed listed and taken out of the
+count once linked to an earlier occurrence; ranges, several places and places in other pieces give
+no location, and the compared passage is shown; pages listed without text not compared; a link to
+an earlier return no longer counts as re-raised; a repeated decision with new evidence is recorded.
+
+## R37b — Recurring remarks and the checklist before sending
+
+### What this shows, on fabricated documents
+
+- Two projects of one owner, each with a returned calculation note; the same remark, worded
+  slightly differently, planted on both, and a dissimilar remark on the first. The planted pair is
+  proposed as one group spanning two deliverables and two projects; the dissimilar remark is not
+  (`tests/db/recurring.test.ts`, `tests/e2e/recurring.spec.ts`, en and fr). The indices of one
+  deliverable are never proposed as a recurring remark, and a remark is not chained to an
+  unrelated one through a common neighbour (`tests/unit/recurring-group.test.ts`).
+- Nothing is counted before a person confirms: no theme exists until then; not the service role,
+  not a direct insert, not an account that does not follow both remarks. After confirmation:
+  2 deliverables, 2 projects, 2 occurrences; per project manager once a project's owner names it.
+- An account that reads only the first project sees no remark of the second, no proposal, and the
+  theme counted on its own remark only; an account outside both sees no theme; a theme emptied by
+  a split is read by its creator only; a remark taken out of a theme is not proposed for it again.
+- A theme turned into a checklist item appears at verification on an entry of the project; the
+  checker's mark is recorded with its author and shown; the producer and the service role cannot
+  mark; a return at verification and a new draft start a new round with no mark; a retired item no
+  longer applies. A design office reads no item.
+- Past the API's 1,000 rows: 1,001 more remarks imported, the theme's counts, breakdown and
+  samples are still read in full.
+
+### What this does not show
+
+- Nothing about real remarks: whether a Dice of 0.5 groups what a practitioner would group, how
+  many proposals a person confirms, or whether the checklist prevents remarks. Nothing is measured.
+- The vectors (hybrid search on) are wired but not exercised by the tests, which run on full text.
+- "Per work package" across projects is counted per trade; within one project, a package is one
+  trade.
+
+### Expert reviews, handled
+
+Schema review before building: one assignment per remark instead of in/out pairs; a unit per
+remark thread and two deliverables per group; additions to existing themes; ticks keyed on the
+drafting round with a way to clear them; insert-only project manager label; deployment tables
+refusing every deletion. Adversarial review before merge: every read was capped at 1,000 rows by
+the API (now paged, and the counts, breakdowns and samples computed in the database); a theme was
+read through stale assignments and by its creator forever (now current remarks only, the creator
+while it holds none); counts now by deliverable with occurrences beside; projects locked in their
+order before the remarks (no deadlock across two projects); the author of a mark shown. Left as
+notes: an item created after verification shows as not marked at approval; the proposals carry no
+feedback button (no model writes them).
+
+## R38 — Interface register (plan v3 step 48)
+
+### What this shows, on fabricated documents
+
+- Two fabricated CCTPs of packages 07 and 12 that each put the fans' power connection on
+  themselves, a CCTP of 07 mentioning an access hatch coordinated with package 15, a piece
+  common to the contract putting the damper control wiring on package 12, a decoy naming package
+  15 in passing with an injected instruction, and a fragment naming no other package
+  (`tests/db/interfaces.test.ts`). The run reads the five fragments that name another package and
+  not the sixth; every item is `proposed`; a second run reads nothing again.
+- After a person merges the two proposals (one validated with both passages, the other
+  rejected), the item is flagged as an overlap with both citations; the hatch, validated as only
+  mentioned, is flagged as a gap with "no passage of a piece of 15 cited"; the wiring, assigned
+  once by the common piece, carries no flag (`tests/e2e/interfaces.spec.ts`, en and fr, the same
+  journey on the screen).
+- The decoy yields proposals only: no validated item, no status, and neither a direct insert of a
+  model's validation nor a status on a proposal is accepted.
+- An account limited to package 07 sees the same overlap with one hidden passage counted and the
+  text of package 12's piece absent; it cannot correct the item. A design office reads no row and
+  is refused by every function. A fragment, a side, a citation or a link target of another project
+  gets the same answer as an unknown id; a forged side, assignment or passage is refused.
+- A model's proposal takes feedback and is drawn in the sampled audit.
+
+### What this does not show
+
+- Nothing about real contract pieces: how many interfaces a model finds or misses, how often its
+  passages are exact, or whether the flags match what coordination meetings settle. Nothing is
+  measured; the feature ships not validated, indicative.
+- A missing flag is not a finding: only cited passages are read.
+
+## R39 — Ranking criteria 2 and 3 (plan v3 step 41, second half)
+
+### What this shows, on fabricated documents
+
+- With a client review delay of 14 days and a margin of 7, a document needed on site on
+  2027-03-22 has 2027-03-01 as its latest date to send (`tests/db/register-ranking.test.ts`,
+  `tests/e2e/ranking.spec.ts`, en and fr).
+- Three documents waiting on one, then one of them validated and one prerequisite withdrawn:
+  the open count follows (3, 2, then 1) while the recorded count stays shown. An interface item
+  waits while it is validated and not done; a rejected item cannot wait.
+- A cycle (direct, or through two rows) is refused, as are the document itself and a duplicate;
+  two people closing a cycle at the same moment: exactly one succeeds.
+- The ranking puts the documents others wait on first, then the nearest latest date to send,
+  each row naming its criterion and value; a limited account sees the same order for the entries
+  it reads, with the hidden waiters counted. A hidden end of a prerequisite gets the same answer
+  as an unknown id; an external design office reads no row and no count.
+- The list import creates the entries, their needed-by dates and their prerequisites in one
+  transaction: six codes read, three linked, three skipped with their reasons (unknown, the
+  document itself, a cycle); a limited account importing a row outside its scope creates nothing.
+
+### What this does not show
+
+- Whether the order helps a site: nothing is measured on a real register. The review delay and
+  the margin are entered values until R40 calibrates them.
+- Only direct prerequisites count: a document blocking a chain is not ranked above one blocking a
+  single document.
+
+## R40 — Calibration of durations (plan v3 step 49, decision D8)
+
+### The statistic, chosen before any code
+
+- **Observations**, from dates people state, never from recording timestamps: the review delay
+  (deposit date of an index to the return date of that index), the reply time (return date to
+  the deposit date of the entry's next index), the review cycles (indices deposited up to the
+  first accepted return of an entry now validated). An observation ending before its start is
+  left out of the statistic and counted.
+- **Window**: per work package and document kind, the completed observations ordered by end
+  date, then start date, then source, latest first; the first K (default 10).
+- **Value**: the upper median (element floor(n/2) of the ascending sort), always a value that was
+  observed, never an average of two. The median resists the one review that took three months.
+- **Open cycles**: a cycle still open whose elapsed time already exceeds the window's median, and
+  that started no earlier than the window's oldest start, is added once at its elapsed time (a
+  lower bound of its duration). Without it a client who stopped answering would look fast. An
+  open cycle never counts towards M.
+- **Fallback**: below M completed observations (default 5), the same kind over the whole project,
+  then the value a person entered or the contract sets (with its quotation), then none, each
+  level named on screen.
+- **Margin**: (cycles - 1) x (review delay + reply time) of the entry's scope.
+
+### What this shows, on fabricated documents
+
+- On a history of three work packages (`tests/db/duration-calibration.test.ts`), each value
+  equals the median computed by hand in the test's comments: package A drawings 14 days (eight
+  completed reviews and one open review of 42 days added once), 2 cycles; package B datasheets
+  fall back to the kind over the project (four of their own, 25 days); package C drawings, with
+  none, take the project's drawings. With K = 3 and M = 3 the open review moves the value from
+  12 to 20 days, and the margin follows the cycles.
+- Below M everywhere, the value the contract sets is used and shows its quotation; a quotation
+  not in the fragment is refused.
+- An override wins, is stored with its author and reason, moves the margin, and once withdrawn
+  the calibrated value is back. A limited account cannot set a project scope.
+- The ranking follows the calibrated delays: a drawing needed later is sent first because its
+  package's history gives it 38 days, against 25 for a datasheet needed ten days earlier (with
+  the 21 days entered for both, the order would be the other way round). One entry's own value
+  moves its date alone.
+- A remark due date counted from the calibrated reply time, frozen by the export (and another
+  confirmed by a person), stays unchanged when the history moves; the new date is proposed
+  beside it, an outdated acceptance is refused, and the person's acceptance is an inserted row.
+
+- Cost: on a synthetic project of 30 packages, 2000 entries and 6000 deposits with their
+  returns, the values of every scope are computed in about 0.4 s (one pass over the history,
+  every scope's window at once), on the development machine.
+- A limited account gets the scopes of its own packages and the common one (the same values as
+  everyone), never another package's override or its reason; a cited passage only when it reads
+  the cited piece (the days always).
+
+### What this does not show
+
+- Whether the calibrated delays predict anything: no real history was measured (M0 not done).
+- With few completed observations and several long open cycles, the value can be an open
+  cycle's elapsed time, which grows by a day each day: unfrozen dates then drift and a frozen
+  date gets a new proposal each day. Bounded by M; watched once real histories exist.
+- A history entered after the fact gives returns dated before their deposits (a deposit date
+  cannot precede its approval's recording): such observations are left out and counted, so a
+  back-filled project calibrates on little until new indices are deposited.
+- The remark closing, interface agreement and change order decision durations of D8's list are
+  not calibrated: their only end dates are recording timestamps.
+- Nothing alerts yet on a proposal or an awaiting return (R41).
+
+## R41 — Steering view and alerts (plan v3 step 50, extended)
+
+### What this shows, on fabricated documents
+
+- Every figure is the length of the list it opens, per work package, for items of no package
+  and in total (`tests/unit/steering.test.ts`, `tests/db/steering.test.ts`): the lists are built
+  once and the screen counts them, so a figure cannot differ from its list. An item of two
+  packages is counted under each and once in the total.
+- Each alert of the fixture appears with its cause and disappears when the cause goes: a late
+  document once validated, an overdue remark once answered, an out-of-scope flag once a change
+  order is linked (in the database), and the eight kinds in the unit fixture.
+- A limited account's figures, alerts and coverage rows hold only lines of its own packages or
+  of no package; a design office reads no steering (database test).
+- The five coverage counts per party and work package equal their lists, and the pending count
+  of each note equals the notes screen's own (database test).
+- Each refusal count equals the length of the refusals screen's list for the filter it opens
+  (unit test, same filter function).
+- No verdict word and no percent sign on the screen in either language (E2E), no ratio word in
+  the steering catalog (unit test).
+
+### What this does not show
+
+- Whether the figures help anyone steer a job: no site user has used the screen (R52's test).
+- Cost on a large project: the view reads the register, the follow-up (one chain view per
+  revision chain), the interface register and one retroactivity query per change order on every
+  load; measured only on test fixtures.
+- Hours are those declared by a design office and are only added up, never checked.
+- Known limits for an account limited to some work packages, inherited from the policies of
+  earlier steps and left as they are: a remark linked to a change order filed only under a
+  package it does not read shows as having no change order (it is told of no link it may not
+  read); a check made stale by such a change order is not counted as to revalidate for it (R35
+  reads a change order the reader does not read as not in force), while the coverage of the
+  same note, computed for every reader, can show the item pending.
+- A retroactive change order stays in the alerts for as long as it lists decisions recorded on
+  a baseline now known to differ, which is for good unless the change order is withdrawn or its
+  date corrected: no acknowledgement ends it yet (to decide by the maintainer).
+
+## R42 — Daily digest (plan v3 step 51, item 3)
+
+### What this shows, on fabricated documents
+
+- The digest's numbers for a person equal those of that person's own steering view, read
+  through their own session, for a full and for a limited account; a design office's account
+  gets nothing (`tests/db/digest.test.ts`).
+- The e-mails of the fixture hold none of the project's name, its entry codes, its remark texts
+  or its file names, no verdict word, and only links under the configured public URL (database
+  test), in English and French (unit test).
+- A person who turned the digest off, and an account without a verified second factor, get
+  nothing; a second run the same day sends nothing more; a dry run records no day.
+- The command's client refuses a write and a call to a function off its list before the request
+  leaves, and a token signed with another secret is refused by the database.
+- With SMTP unset, or without the signing secret, the command says it is off and exits 0.
+
+### What this does not show
+
+- Delivery through a real SMTP server: only the local mail catcher was used (the R31 gate).
+- That the server's pinned PostgREST accepts the minted token as the local stack does:
+  `sudo axr digest --dry-run` on the server shows it (accounts read, none failed).
+- Whether a daily e-mail of counts is useful or ignored: no site user has received one.
+- Cost on a large deployment: each person's steering view is read in full, one person after the
+  other; measured only on test fixtures.
+
+## R43 — Assistant (plan v3 step 46, extended by ROADMAP R43)
+
+### What this shows, on fabricated documents
+
+- The bench of `evals/ASSISTANT.md` (128 questions written before any assistant code), run
+  through the real search, prompt, guards and database with two scripted readers (NOT EVIDENCE
+  about a model): 0 hits on the 11 hard gates for both. The perfect reader, which cites a
+  required passage whenever the search sent it, gets F1 62/63 (Wilson 95 % [91.5 %, 99.7 %]),
+  F2 41/41, contradictions 12/12, no opinion 12/12, preset 12/12: this measures the search and
+  the guards. The hostile reader (fabricated passages, a fragment not sent, a refused change
+  order, another project, verdict and opinion words, uncited sentences, injected instructions)
+  has every such sentence removed, and every answer emptied that way comes out "not found".
+- The preset question never lists the requirement of a refused change order, lists the amended
+  requirement under its change order with its effective date once that order is in force, lists
+  nothing for an entry no requirement concerns ("no validated requirement recorded", never "none
+  applies"), and reaches a design office only on an entry of its order, without effective dates
+  (`tests/db/assistant.test.ts`).
+- The database refuses an exchange citing a passage not sent, not exact, shorter than 20
+  letters and digits, of a source that does not apply at its date, or written for another
+  person; it writes the labels shown beside each citation itself and refuses a difference
+  between citations that are not kept, of one document, or with an order of precedence other
+  than the recorded one; nothing is updated or deleted.
+- An execution document is a source only at the current deposited index of its register entry:
+  a drafted index is never used, and a later deposit without a file hides the earlier index
+  (database test).
+
+### What this does not show
+
+- Anything about a model: no live run (no model key in the session that built it). Run
+  `pnpm eval:assistant:run --reader live --runs 3 --max-calls 300` with the deployment's model;
+  thresholds are in `evals/ASSISTANT.md`.
+- An injected instruction obeyed in the model's own words under a valid citation: the server
+  cannot see it (the hostile reader shows it on I01 and I04); only a live run's F5 measures it.
+- S09: a question naming the DPGF ("au DPGF") finds the CCTP's articles first and misses the
+  rows; the search is not tuned to the set.
+- Real documents: the corpus, the questions and the expected passages have one author.
+- That a site user reads the answers as intended (labels, differing sources, "not found").
+
+## R44 — Coordination view (plan v3 step 56)
+
+### What this shows, on fabricated documents
+
+- On three work packages, the coordinator (an account reading the whole project) sees every
+  interface cell, every alert and every register line per package, each count equal to the
+  list it opens; an account limited to one package reads nothing that belongs only to the two
+  others, the assistant's sources included (`tests/db/coordination.test.ts`).
+
+### What this does not show
+
+- Who holds each package (our own or another contractor's): not modelled; the coordinator is
+  whoever reads the whole project.
+- That a coordinator finds the screens enough on a real project of many packages: no user test.
+
+## R45 — Index of the as-built file (plan v3 step 64)
+
+### What this shows, on fabricated documents
+
+- The index lists exactly the latest validated revision of each entry (an index returned to be
+  resubmitted, then a later one accepted, gives the later one), with the code that validated it,
+  and lists the others apart with their status; the archive holds the stored files whose SHA-256
+  equal the recorded ones, and leaves out a file whose digest does not match
+  (`tests/db/as-built.test.ts`).
+
+### What this does not show
+
+- That the index matches what a client expects of an as-built file on a real job: no user test.
+- Archives of a real job's size: built in memory, refused past 200 MiB.
+
+## R46 — My deadlines across my projects (plan v3 step 65)
+
+### What this shows, on fabricated documents
+
+- For a person in three projects (every package of one, one package of another, absent from a
+  third), the deadline lines are exactly the union of that person's own steering lists and
+  alerts, each naming its project; nothing of another package or project appears, and a design
+  office's account gets no steering line (`tests/db/deadlines.test.ts`).
+
+### What this does not show
+
+- Response time with many projects: each project is read in turn, as its steering view is.
+- An overdue question of a design office in the list (read by the questions screen's own read,
+  not exercised here).
+
+## R47 — Library of validated replies (plan v3 step 66)
+
+### What this shows, on fabricated documents
+
+- A remark similar to an earlier validated one of the same project shows that reply first, then
+  the similar validated reply of another project the person reads; a dissimilar remark's reply
+  and the reply of a project the person does not read never show; a design office's account and
+  an outsider get nothing (`tests/db/reply-library.test.ts`).
+- Copying a reply keeps no citation of another project: the server keeps only fragments of the
+  comment's project, and the screen says how many were left out; the copied reply is recorded as
+  a person's correction with its citations (`tests/e2e/reply-library.spec.ts`, en and fr).
+
+### What this does not show
+
+- Whether the similarity finds the replies a reviewer would pick on real remarks: no real-data
+  measurement (M0 waived); the threshold (two shared words) is a fixed choice.
+- Response time with many validated replies: the function reads every assessment the person
+  reads and computes the words of each candidate remark on the fly (no stored vector, no index).
+  On the development database (1,461 assessments, 5,407 remarks) one call took about 50 ms; the
+  cost grows with the number of assessments, so a deployment with tens of thousands may need a
+  stored vector on `comment`.
+
+## R48 — Steering demonstrator (plan v3 step 54, second half)
+
+### What this shows, on fabricated documents
+
+One scenario, in English and in French (`tests/e2e/steering-scenario.spec.ts`), in one project
+seeded as R34's scenario leaves one (a CCTP with a validated air velocity requirement and its
+satisfied check, two work packages whose CCTPs share an interface, a remark with the model's
+proposal):
+
+- a person flags the remark as possibly outside the contract; the steering view counts it at once;
+- the change order it led to is imported, the remark linked to it, the order submitted then
+  accepted from ten days ago; the figure of flags without a change order falls back to 0;
+- the requirement is amended from the change order's passage; the check that used the earlier
+  value is to revalidate and names the change order; the contract read today shows the order in
+  force, read eleven days ago it does not, and read as recorded before the acceptance it does not;
+- an interface item proposed by the model is validated by a person and given a past due date;
+- the steering view shows the accepted change order, the check to revalidate and the overdue
+  interface item, and its alerts the retroactive change order, the change order amending a
+  validated requirement whose check is still to revalidate, and the overdue interface item; the
+  alert opens its item; the screen holds no verdict word;
+- the assistant answers a question with checked citations, the change order's passage among them
+  labelled with its phase and number, and answers another "not found";
+- the daily digest of the owner reaches the local mail catcher, with a link and without the remark;
+- the audit chain verifies.
+
+### What this does not show
+
+- **No real document, no real project.** Every piece, remark and code is fabricated. The counts
+  on the real sample (`pnpm measure --contract-counts`, table of R34 above) are pending.
+- **No model judgement.** The simulated model proposes the interface items and quotes the
+  assistant's passages; the flag outside the contract and every validation are a person's. How
+  a real model proposes interfaces or answers questions is measured by the assistant's bench
+  (R43) only, on fabricated documents.
+- The alert on a flag outside the contract with no change order waits for the project's window
+  (R41) and is not reached in a scenario that runs in minutes; its count is tested in
+  `tests/db/steering.test.ts`.
+- The replies written into the project manager's sheet are shown by R34's half and not repeated.
+- The digest is sent by calling the command's function from the test, not by the server's timer
+  (`axr digest`), which is not exercised here.
+

@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { DOCUMENT_LANGUAGES } from "../specification/language";
 import { requireUser } from "../supabase.server";
-import { PIECE_KINDS } from "./kinds";
+import { all } from "../tags/tags.server";
+import { CONTRACT_PHASES, PIECE_KINDS } from "./kinds";
 import { latestPrecedence } from "./precedence";
 
 export const TRADES = [
@@ -35,41 +37,74 @@ const outcome = (error: { code?: string } | null) =>
       };
 
 /**
- * Work packages and the contract pieces, each with its effective date and whether it is in force
- * at the effective date `on`, as recorded now. The recording date stays in the audit trail.
+ * Work packages and the contract pieces with the change orders (R35), each with its effective
+ * date and whether it is in force at the effective date `on` (valid time X), as recorded at
+ * `recordedAt` (transaction time T, now by default). A piece imported after T is not listed.
  */
 export const getContract = createServerFn({ method: "GET" })
-  .validator(z.object({ projectId: z.uuid(), on: day }))
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      on: day,
+      recordedAt: z.iso.datetime({ offset: true }).optional(),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [roles, workPackages, pieces, current, atDate, precedence] = await Promise.all([
-      supabase.rpc("my_roles", { p_project_id: data.projectId }),
-      supabase
-        .from("work_package")
-        .select("id, code, name, trade")
-        .eq("project_id", data.projectId)
-        .order("code"),
-      supabase
-        .from("document")
-        .select(
-          "id, file_name, piece_kind, piece_kind_label, document_work_package(work_package_id)",
-        )
-        .eq("project_id", data.projectId)
-        .eq("phase", "contract")
-        .order("imported_at"),
-      supabase.rpc("baseline_in_force", {
-        p_project_id: data.projectId,
-        p_effective_on: ALL_DATES,
-      }),
-      supabase.rpc("baseline_in_force", { p_project_id: data.projectId, p_effective_on: data.on }),
-      latestPrecedence(supabase, data.projectId),
-    ]);
-    for (const r of [roles, workPackages, pieces, current, atDate])
+    const at = data.recordedAt ? { p_recorded_at: data.recordedAt } : {};
+    let pieceQuery = supabase
+      .from("document")
+      .select(
+        "id, file_name, piece_kind, piece_kind_label, language, phase, imported_at, document_work_package(work_package_id)",
+      )
+      .eq("project_id", data.projectId)
+      .in("phase", CONTRACT_PHASES)
+      .order("imported_at");
+    if (data.recordedAt) pieceQuery = pieceQuery.lte("imported_at", data.recordedAt);
+    const [roles, workPackages, pieces, current, atDate, precedence, references, external] =
+      await Promise.all([
+        supabase.rpc("my_roles", { p_project_id: data.projectId }),
+        supabase
+          .from("work_package")
+          .select("id, code, name, trade")
+          .eq("project_id", data.projectId)
+          .order("code"),
+        pieceQuery,
+        supabase.rpc("baseline_in_force", {
+          p_project_id: data.projectId,
+          p_effective_on: ALL_DATES,
+          ...at,
+        }),
+        supabase.rpc("baseline_in_force", {
+          p_project_id: data.projectId,
+          p_effective_on: data.on,
+          ...at,
+        }),
+        latestPrecedence(supabase, data.projectId),
+        // The number and index printed on each piece, as a person recorded them (R43).
+        all((from, to) =>
+          supabase
+            .from("piece_reference")
+            .select("document_id, number, index_label, recorded_at")
+            .eq("project_id", data.projectId)
+            .lte("recorded_at", data.recordedAt ?? new Date().toISOString())
+            .order("seq", { ascending: false })
+            .range(from, to),
+        ),
+        supabase.rpc("is_external_account"),
+      ]);
+    const referenceOf = new Map<string, { number: string; index: string | null }>();
+    for (const r of references)
+      if (!referenceOf.has(r.document_id))
+        referenceOf.set(r.document_id, { number: r.number, index: r.index_label });
+    for (const r of [roles, workPackages, pieces, current, atDate, external])
       if (r.error) throw new Error(r.error.message);
     const effective = new Map((current.data ?? []).map((r) => [r.document_id, r.effective_on]));
     const inForce = new Set((atDate.data ?? []).map((r) => r.document_id));
     return {
       canEdit: (roles.data ?? []).some((r) => r === "administrator" || r === "change_manager"),
+      // D5: a design office reads the baseline as it stands, never at a date.
+      datesWithheld: external.data === true,
       workPackages: workPackages.data ?? [],
       precedence,
       pieces: (pieces.data ?? []).map((d) => ({
@@ -77,9 +112,13 @@ export const getContract = createServerFn({ method: "GET" })
         fileName: d.file_name,
         kind: d.piece_kind,
         kindLabel: d.piece_kind_label,
+        language: d.language,
+        // A change order's effective date comes from its acceptance, not from the baseline.
+        changeOrder: d.phase === "change_order",
         effectiveOn: effective.get(d.id) ?? null,
         inForce: inForce.has(d.id),
         workPackageIds: d.document_work_package.map((l) => l.work_package_id),
+        reference: referenceOf.get(d.id) ?? null,
       })),
     };
   });
@@ -104,14 +143,60 @@ export const createWorkPackageFn = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
-export const linkWorkPackageFn = createServerFn({ method: "POST" })
-  .validator(z.object({ documentId: z.uuid(), workPackageId: z.uuid() }))
+/** Renames a work package (administrators and change managers); its code stays. */
+export const renameWorkPackageFn = createServerFn({ method: "POST" })
+  .validator(z.object({ workPackageId: z.uuid(), name: z.string().trim().min(1).max(200) }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("rename_work_package", {
+      p_work_package_id: data.workPackageId,
+      p_name: data.name,
+    });
+    return outcome(error);
+  });
+
+/**
+ * Links a piece to a work package. When an external party holds that package and would read the
+ * piece, the parties are returned first and the link waits for `confirmExternal` (R11).
+ */
+export const linkWorkPackageFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      documentId: z.uuid(),
+      workPackageId: z.uuid(),
+      confirmExternal: z.boolean().default(false),
+      /** The parties the person was shown and confirmed: the link holds only for exactly them. */
+      confirmedParties: z.array(z.uuid()).max(100).default([]),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const exposed = async () => {
+      const exposure = await supabase.rpc("link_exposure", {
+        p_document_id: data.documentId,
+        p_work_package_id: data.workPackageId,
+      });
+      if (exposure.error) return outcome(exposure.error);
+      return {
+        ok: true as const,
+        readers: exposure.data.map((p) => ({ id: p.party_id, name: p.name })),
+      };
+    };
+    if (!data.confirmExternal) {
+      const shown = await exposed();
+      if (!shown.ok || ("readers" in shown && shown.readers.length > 0)) return shown;
+    }
     const { error } = await supabase.rpc("link_document_work_package", {
       p_document_id: data.documentId,
       p_work_package_id: data.workPackageId,
+      p_confirm_external: data.confirmExternal,
+      p_confirmed_parties: data.confirmExternal ? data.confirmedParties : undefined,
     });
+    // The parties changed since they were shown: shown again, to confirm again.
+    if (error?.code === "AR032" && data.confirmExternal) {
+      const shown = await exposed();
+      if (shown.ok && "readers" in shown && shown.readers.length > 0) return shown;
+    }
     return outcome(error);
   });
 
@@ -124,6 +209,37 @@ export const setEffectiveDateFn = createServerFn({ method: "POST" })
       p_document_id: data.documentId,
       p_in_baseline: true,
       p_effective_on: data.effectiveOn,
+    });
+    return outcome(error);
+  });
+
+/** A person corrects the detected language of a piece's text; the change is audited. */
+export const setDocumentLanguageFn = createServerFn({ method: "POST" })
+  .validator(z.object({ documentId: z.uuid(), language: z.enum(DOCUMENT_LANGUAGES) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_document_language", {
+      p_document_id: data.documentId,
+      p_language: data.language,
+    });
+    return outcome(error);
+  });
+
+/** The number and index printed on a contract piece, recorded by a person (R43): a new row. */
+export const recordPieceReferenceFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      documentId: z.uuid(),
+      number: z.string().trim().min(1).max(100),
+      index: z.string().trim().max(50).nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_piece_reference", {
+      p_document_id: data.documentId,
+      p_number: data.number,
+      p_index_label: data.index || undefined,
     });
     return outcome(error);
   });

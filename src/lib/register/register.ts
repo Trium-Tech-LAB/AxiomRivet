@@ -3,23 +3,26 @@ import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale, translate } from "@/i18n";
 import { commentSourceSchema } from "../comments/import.server";
+import { executionSchema, recordIndexWithFile } from "../execution/import.server";
 import { ImportError } from "../import-error";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { outcome, type ProjectRole } from "../workflow/workflow";
-import { STATUSES } from "./rank";
+import { parisToday, STATUSES } from "./rank";
 import {
   exportRegister,
   importIndexReturn,
   importRegisterList,
   listMappingSchema,
+  readCalibration,
   readEntry,
   readRegister,
 } from "./register.server";
+import { sortReturnInBackground } from "./sort.server";
 
 export type { IndexReturnResult, ListSkip } from "./register.server";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => parisToday();
 const formData = (data: unknown) => {
   if (!(data instanceof FormData)) throw new Error("Expected form data");
   return data;
@@ -29,22 +32,59 @@ export const getRegister = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), entryId: z.uuid().optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [rows, packages, roles, codes, entry] = await Promise.all([
-      readRegister(supabase, data.projectId),
-      supabase
-        .from("work_package")
-        .select("id, code")
-        .eq("project_id", data.projectId)
-        .order("code"),
-      supabase.rpc("my_roles", { p_project_id: data.projectId }),
-      supabase
-        .from("review_code_meaning")
-        .select("code, meaning")
-        .eq("project_id", data.projectId)
-        .order("seq"),
-      data.entryId ? readEntry(supabase, data.entryId) : null,
-    ]);
-    for (const r of [packages, roles, codes]) if (r.error) throw new Error(r.error.message);
+    const calibrationRead = readCalibration(supabase, data.projectId);
+    const [rows, packages, roles, codes, entry, assigned, sent, parties, calibration, level] =
+      await Promise.all([
+        readRegister(supabase, data.projectId, calibrationRead),
+        supabase
+          .from("work_package")
+          .select("id, code, trade")
+          .eq("project_id", data.projectId)
+          .order("code"),
+        supabase.rpc("my_roles", { p_project_id: data.projectId }),
+        supabase
+          .from("review_code_meaning")
+          .select("code, meaning")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        data.entryId ? readEntry(supabase, data.entryId, calibrationRead) : null,
+        supabase
+          .from("register_entry_party")
+          .select("entry_id, party(kind, name)")
+          .eq("project_id", data.projectId)
+          .order("seq"),
+        supabase
+          .from("rework_package")
+          .select("return_document_id")
+          .eq("project_id", data.projectId),
+        supabase
+          .from("party")
+          .select("id, kind, name")
+          .eq("project_id", data.projectId)
+          .order("created_at"),
+        calibrationRead,
+        supabase.rpc("access_level", { p_project_id: data.projectId }),
+      ]);
+    for (const r of [packages, roles, codes, assigned, sent, parties, level])
+      if (r.error) throw new Error(r.error.message);
+    // R12: the design office producing each entry (latest assignment), and whether the remarks to
+    // rework of its last return are sent to it.
+    const officeOf = new Map<string, string | null>();
+    for (const a of assigned.data ?? [])
+      officeOf.set(a.entry_id, a.party?.kind === "internal" ? null : (a.party?.name ?? null));
+    const sentReturns = new Set((sent.data ?? []).map((p) => p.return_document_id));
+    const offices = Object.fromEntries(
+      rows
+        .filter((r) => officeOf.get(r.entryId))
+        .map((r) => [
+          r.entryId,
+          {
+            name: officeOf.get(r.entryId) ?? "",
+            toSend:
+              r.step === "drafting" && r.nextIndex && !sentReturns.has(r.returnDocumentId ?? ""),
+          },
+        ]),
+    );
     // The meaning in force of each code, and the codes seen on returns that have none.
     const meanings = new Map<string, "accepted" | "resubmit" | "refused" | null>(
       (codes.data ?? []).map((c) => [c.code, c.meaning]),
@@ -58,6 +98,15 @@ export const getRegister = createServerFn({ method: "GET" })
       roles: (roles.data ?? []) as ProjectRole[],
       codes: [...meanings].map(([code, meaning]) => ({ code, meaning })),
       entry,
+      offices,
+      calibration,
+      fullAccess: level.data === "full",
+      // R39 panels: internal accounts only (an external office reads none of it).
+      internal: level.data === "full" || level.data === "limited",
+      parties: (parties.data ?? []).map((p) => ({
+        id: p.id,
+        name: p.kind === "internal" ? null : p.name,
+      })),
     };
   });
 
@@ -124,14 +173,8 @@ export const recordIndexEvent = createServerFn({ method: "POST" })
   .validator(
     z.object({
       entryId: z.uuid(),
-      kind: z.enum([
-        "drafted",
-        "verified",
-        "verification_returned",
-        "approved",
-        "approval_returned",
-        "deposited",
-      ]),
+      // A return goes through returnIndex (R12), with our remarks.
+      kind: z.enum(["drafted", "verified", "approved", "deposited"]),
       index: z.string().trim().max(50).optional(),
       occurredOn: z.iso.date().optional(),
       reason: z.string().trim().max(2000).optional(),
@@ -147,6 +190,36 @@ export const recordIndexEvent = createServerFn({ method: "POST" })
       p_reason: data.reason,
     });
     return outcome(error);
+  });
+
+/**
+ * An in-house design office records its index with its file: the file is checked and read
+ * before the index is recorded, then imported as the index's execution document (R15).
+ */
+export const recordIndexWithFileFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new Error("Expected form data");
+    return data;
+  })
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const options = executionSchema.parse(JSON.parse(String(data.get("options") ?? "{}")));
+    const upload = await readUpload(data);
+    if (upload.error !== null) return { ok: false as const, error: upload.error as string };
+    return recordIndexWithFile(
+      supabase,
+      upload.projectId,
+      { name: upload.file.name, type: upload.file.type, bytes: upload.bytes },
+      options,
+      async () => {
+        const { error } = await supabase.rpc("record_index_event", {
+          p_entry_id: options.entryId,
+          p_kind: "drafted",
+          p_index: options.index,
+        });
+        return outcome(error);
+      },
+    );
   });
 
 export const sortRemarks = createServerFn({ method: "POST" })
@@ -205,6 +278,18 @@ export const pinEntry = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/** R12: the party that produces an entry, ours or a design office's (R11 assignment). */
+export const assignEntry = createServerFn({ method: "POST" })
+  .validator(z.object({ entryId: z.uuid(), partyId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("assign_register_entry", {
+      p_entry_id: data.entryId,
+      p_party_id: data.partyId,
+    });
+    return outcome(error);
+  });
+
 /** The project manager's return of the index awaiting its visa. */
 export const importReturn = createServerFn({ method: "POST" })
   .validator(formData)
@@ -216,7 +301,7 @@ export const importReturn = createServerFn({ method: "POST" })
     const returnedOn = z.iso.date().safeParse(data.get("returnedOn"));
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
-    return importIndexReturn(
+    const imported = await importIndexReturn(
       supabase,
       upload.projectId,
       entryId,
@@ -225,6 +310,8 @@ export const importReturn = createServerFn({ method: "POST" })
       code.success ? code.data : null,
       returnedOn.success ? returnedOn.data : today(),
     );
+    if (imported.ok) await sortReturnInBackground(supabase, upload.projectId, imported.documentId);
+    return imported;
   });
 
 /** The register as one sheet, in ranked order, in the locale active now. */

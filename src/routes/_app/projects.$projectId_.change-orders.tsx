@@ -1,0 +1,610 @@
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useId, useState } from "react";
+import { PendingLinks, type PendingPiece } from "@/components/project/PendingLinks";
+import { FragmentLocation } from "@/components/project/piece";
+import { SourceButton } from "@/components/source/SourceViewer";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { type MessageKey, useT } from "@/i18n";
+import {
+  amendRequirementFn,
+  type ChangeOrderStatus,
+  getChangeOrders,
+  importChangeOrder,
+  linkChangeOrderRemarkFn,
+  nextStatuses,
+  recordChangeOrderStatusFn,
+} from "@/lib/change-orders/change-orders";
+import { getProject } from "@/lib/projects";
+
+export const Route = createFileRoute("/_app/projects/$projectId_/change-orders")({
+  loader: async ({ params }) => {
+    const data = { projectId: params.projectId };
+    const [project, changeOrders] = await Promise.all([
+      getProject({ data }),
+      getChangeOrders({ data }),
+    ]);
+    return { project, changeOrders };
+  },
+  component: ChangeOrdersPage,
+});
+
+type Data = Awaited<ReturnType<typeof getChangeOrders>>;
+type ChangeOrder = Data["changeOrders"][number];
+type Notice = { kind: "error" | "done"; key: MessageKey } | null;
+
+const select = "h-9 rounded-md border bg-background px-2 text-sm";
+const utc = (iso: string) => iso.slice(0, 16).replace("T", " ");
+
+/** Maps a server outcome to the notice shown at the top of the page. */
+function noticeOf(
+  outcome: { ok: true } | { ok: false; error: string },
+  done: MessageKey | null,
+): Notice {
+  if (outcome.ok) return done ? { kind: "done", key: done } : null;
+  const key = `changeOrders.errors.${outcome.error}`;
+  return { kind: "error", key: key as MessageKey };
+}
+
+function ChangeOrdersPage() {
+  const t = useT();
+  const { project, changeOrders: data } = Route.useLoaderData();
+  const [notice, setNotice] = useState<Notice>(null);
+  return (
+    <section className="mx-auto flex max-w-5xl flex-col gap-8 px-6 pt-2 pb-10">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("changeOrders.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("changeOrders.intro")}</p>
+      </div>
+      {notice && (
+        <Alert variant={notice.kind === "error" ? "destructive" : "default"} role="status">
+          <AlertDescription>{t(notice.key)}</AlertDescription>
+        </Alert>
+      )}
+      {data.canEdit && <ImportForm projectId={project.id} data={data} onNotice={setNotice} />}
+      {data.changeOrders.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("changeOrders.none")}</p>
+      ) : (
+        data.changeOrders.map((order) => (
+          <ChangeOrderCard key={order.documentId} order={order} data={data} onNotice={setNotice} />
+        ))
+      )}
+      <Remarks data={data} onNotice={setNotice} />
+    </section>
+  );
+}
+
+function ImportForm({
+  projectId,
+  data,
+  onNotice,
+}: {
+  projectId: string;
+  data: Data;
+  onNotice: (n: Notice) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const router = useRouter();
+  const upload = useServerFn(importChangeOrder);
+  const [pending, setPending] = useState(false);
+  const [waiting, setWaiting] = useState<PendingPiece | null>(null);
+  return (
+    <>
+      <form
+        aria-label={t("changeOrders.importTitle")}
+        className="flex flex-col gap-3 rounded-lg border p-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const values = new FormData(form);
+          const body = new FormData();
+          body.set("projectId", projectId);
+          const file = values.get("file");
+          if (file instanceof File) body.set("file", file);
+          body.set(
+            "changeOrder",
+            JSON.stringify({
+              number: String(values.get("number") ?? ""),
+              workPackageIds: values.getAll("workPackage"),
+            }),
+          );
+          setPending(true);
+          try {
+            setWaiting(null);
+            const outcome = await upload({ data: body });
+            if (outcome.ok) {
+              if (outcome.pendingLinks.length > 0)
+                setWaiting({
+                  documentId: outcome.documentId,
+                  fileName: file instanceof File ? file.name : "",
+                  pendingLinks: outcome.pendingLinks,
+                });
+              onNotice({ kind: "done", key: "changeOrders.imported" });
+              form.reset();
+              await router.invalidate();
+            } else
+              onNotice({
+                kind: "error",
+                key: (outcome.error === "duplicateNumber" || outcome.error === "notChangeOrder"
+                  ? `changeOrders.errors.${outcome.error}`
+                  : `import.errors.${outcome.error}`) as MessageKey,
+              });
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        <h2 className="text-lg font-semibold">{t("changeOrders.importTitle")}</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-file`}>{t("changeOrders.file")}</Label>
+            <Input id={`${id}-file`} name="file" type="file" accept=".pdf,.docx" required />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-number`}>{t("changeOrders.number")}</Label>
+            <Input id={`${id}-number`} name="number" required maxLength={100} className="w-40" />
+          </div>
+          {data.workPackages.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">{t("changeOrders.workPackages")}</legend>
+              <div className="flex h-9 flex-wrap items-center gap-3 text-sm">
+                {data.workPackages.map((wp) => (
+                  <label key={wp.id} className="flex items-center gap-1">
+                    <input type="checkbox" name="workPackage" value={wp.id} />
+                    {wp.code}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <Button type="submit" disabled={pending}>
+            {t("changeOrders.importSubmit")}
+          </Button>
+        </div>
+      </form>
+      {waiting && <PendingLinks pieces={[waiting]} workPackages={data.workPackages} />}
+    </>
+  );
+}
+
+function StatusBadge({ status }: { status: ChangeOrderStatus | null }) {
+  const t = useT();
+  if (!status) return <Badge variant="outline">{t("changeOrders.noStatus")}</Badge>;
+  return (
+    <Badge variant={status === "accepted" ? "default" : "secondary"}>
+      {t(`changeOrders.statuses.${status}`)}
+    </Badge>
+  );
+}
+
+function ChangeOrderCard({
+  order,
+  data,
+  onNotice,
+}: {
+  order: ChangeOrder;
+  data: Data;
+  onNotice: (n: Notice) => void;
+}) {
+  const t = useT();
+  const title = t("changeOrders.numbered", { number: order.number });
+  const packages = data.workPackages.filter((wp) => order.workPackageIds.includes(wp.id));
+  return (
+    <article
+      id={`item-${order.documentId}`}
+      aria-label={title}
+      className="flex flex-col gap-4 rounded-lg border p-4"
+      data-testid="change-order"
+    >
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <StatusBadge status={order.status} />
+        {order.effectiveOn && (
+          <span className="text-sm">
+            {t("changeOrders.effectiveOn")} {order.effectiveOn}
+          </span>
+        )}
+        <span className="text-sm text-muted-foreground">{order.fileName}</span>
+        <SourceButton source={{ documentId: order.documentId }} />
+        <span className="flex gap-1">
+          {packages.length === 0 ? (
+            <Badge variant="outline">{t("changeOrders.common")}</Badge>
+          ) : (
+            packages.map((wp) => (
+              <Badge key={wp.id} variant="secondary">
+                {wp.code}
+              </Badge>
+            ))
+          )}
+        </span>
+      </header>
+      {order.history.length > 0 && (
+        <table className="w-full text-sm">
+          <caption className="mb-1 text-left font-medium">{t("changeOrders.history")}</caption>
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="py-1 pr-4 font-medium">{t("changeOrders.recordedAt")}</th>
+              <th className="py-1 pr-4 font-medium">{t("changeOrders.status")}</th>
+              <th className="py-1 pr-4 font-medium">{t("changeOrders.effectiveOn")}</th>
+              <th className="py-1 font-medium">{t("changeOrders.reason")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.history.map((h) => (
+              <tr key={h.id} className="border-t">
+                <td className="py-1 pr-4 tabular-nums">{utc(h.recordedAt)}</td>
+                <td className="py-1 pr-4">{t(`changeOrders.statuses.${h.status}`)}</td>
+                <td className="py-1 pr-4 tabular-nums">{h.effectiveOn ?? "–"}</td>
+                <td className="py-1">{h.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data.canEdit && <StatusForm order={order} onNotice={onNotice} />}
+      <details>
+        <summary className="cursor-pointer text-sm font-medium">{t("changeOrders.text")}</summary>
+        <ol className="mt-2 flex flex-col gap-2 text-sm">
+          {order.fragments.map((f) => (
+            <li key={f.id} className="rounded-md bg-muted p-2">
+              <span className="text-xs text-muted-foreground">
+                {f.article ?? ""} · <FragmentLocation fragment={f} />
+              </span>
+              <p>{f.text}</p>
+            </li>
+          ))}
+        </ol>
+      </details>
+      {(order.status === "accepted" || order.retroactive.length > 0) && (
+        <Retroactive order={order} />
+      )}
+      {order.status === "accepted" && data.canEdit && (
+        <AmendForm order={order} data={data} onNotice={onNotice} />
+      )}
+    </article>
+  );
+}
+
+function StatusForm({ order, onNotice }: { order: ChangeOrder; onNotice: (n: Notice) => void }) {
+  const t = useT();
+  const id = useId();
+  const router = useRouter();
+  const record = useServerFn(recordChangeOrderStatusFn);
+  const choices = nextStatuses(order.status);
+  const [status, setStatus] = useState<ChangeOrderStatus | "">("");
+  const [pending, setPending] = useState(false);
+  if (choices.length === 0) return <p className="text-sm">{t("changeOrders.final")}</p>;
+  return (
+    <form
+      aria-label={t("changeOrders.recordTitle", { number: order.number })}
+      className="flex flex-wrap items-end gap-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!status) return;
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        setPending(true);
+        try {
+          const outcome = await record({
+            data: {
+              documentId: order.documentId,
+              status,
+              reason: String(values.get("reason") ?? ""),
+              effectiveOn: status === "accepted" ? String(values.get("effectiveOn")) : null,
+            },
+          });
+          onNotice(noticeOf(outcome, null));
+          if (outcome.ok) {
+            form.reset();
+            setStatus("");
+            await router.invalidate();
+          }
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-status`}>{t("changeOrders.newStatus")}</Label>
+        <select
+          id={`${id}-status`}
+          className={select}
+          value={status}
+          required
+          onChange={(event) => setStatus(event.target.value as ChangeOrderStatus | "")}
+        >
+          <option value="">{t("changeOrders.choose")}</option>
+          {choices.map((s) => (
+            <option key={s} value={s}>
+              {t(`changeOrders.statuses.${s}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {status === "accepted" && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-on`}>{t("changeOrders.effectiveOn")}</Label>
+          <Input
+            id={`${id}-on`}
+            name="effectiveOn"
+            type="date"
+            required
+            className="w-auto"
+            defaultValue={order.effectiveOn ?? ""}
+          />
+        </div>
+      )}
+      <div className="flex grow flex-col gap-2">
+        <Label htmlFor={`${id}-reason`}>{t("changeOrders.reason")}</Label>
+        <Input id={`${id}-reason`} name="reason" required maxLength={2000} />
+      </div>
+      <Button type="submit" disabled={pending || !status}>
+        {t("changeOrders.recordSubmit")}
+      </Button>
+    </form>
+  );
+}
+
+function Retroactive({ order }: { order: ChangeOrder }) {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("changeOrders.retroactiveTitle")}>
+      <h3 className="font-medium">{t("changeOrders.retroactiveTitle")}</h3>
+      {order.retroactive.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("changeOrders.retroactiveNone")}</p>
+      ) : (
+        <>
+          <p className="text-sm">{t("changeOrders.retroactiveIntro")}</p>
+          <ul className="flex flex-col gap-1 text-sm" data-testid="retroactive">
+            {order.retroactive.map((r) => (
+              <li key={`${r.kind}:${r.id}`} className="flex gap-3">
+                <span className="tabular-nums">{utc(r.recordedAt)}</span>
+                {t(`changeOrders.retroactiveKinds.${r.kind}`)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function AmendForm({
+  order,
+  data,
+  onNotice,
+}: {
+  order: ChangeOrder;
+  data: Data;
+  onNotice: (n: Notice) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const router = useRouter();
+  const amend = useServerFn(amendRequirementFn);
+  const [versionId, setVersionId] = useState("");
+  const [fragmentId, setFragmentId] = useState(order.fragments[0]?.id ?? "");
+  const [passage, setPassage] = useState("");
+  const [pending, setPending] = useState(false);
+  const requirement = data.requirements.find((r) => r.versionId === versionId);
+  const title = t("changeOrders.amendTitle", { number: order.number });
+  if (data.requirements.length === 0)
+    return <p className="text-sm text-muted-foreground">{t("changeOrders.noRequirement")}</p>;
+  return (
+    <form
+      aria-label={title}
+      className="flex flex-col gap-3 rounded-md border p-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!requirement) return;
+        const values = new FormData(event.currentTarget);
+        setPending(true);
+        try {
+          const outcome = await amend({
+            data: {
+              versionId: requirement.versionId,
+              fragmentId,
+              passage,
+              text: String(values.get("text") ?? ""),
+              threshold: String(values.get("threshold") ?? ""),
+              tolerance: String(values.get("tolerance") ?? ""),
+            },
+          });
+          onNotice(noticeOf(outcome, "changeOrders.amended"));
+          if (outcome.ok) {
+            setVersionId("");
+            setPassage("");
+            await router.invalidate();
+          }
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <h3 className="font-medium">{title}</h3>
+      <p className="text-sm text-muted-foreground">{t("changeOrders.amendIntro")}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-req`}>{t("changeOrders.requirement")}</Label>
+          <select
+            id={`${id}-req`}
+            className={`${select} max-w-md`}
+            value={versionId}
+            required
+            onChange={(event) => setVersionId(event.target.value)}
+          >
+            <option value="">{t("changeOrders.choose")}</option>
+            {data.requirements.map((r) => (
+              <option key={r.versionId} value={r.versionId}>
+                {r.text} ({r.threshold} {r.unit})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-fragment`}>{t("changeOrders.fragment")}</Label>
+          <select
+            id={`${id}-fragment`}
+            className={`${select} max-w-md`}
+            value={fragmentId}
+            onChange={(event) => setFragmentId(event.target.value)}
+          >
+            {order.fragments.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.article ?? f.ordinal + 1} · {f.text.slice(0, 60)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {requirement && (
+        <>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-passage`}>{t("changeOrders.passage")}</Label>
+            <Textarea
+              id={`${id}-passage`}
+              value={passage}
+              required
+              onChange={(event) => setPassage(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex grow flex-col gap-2">
+              <Label htmlFor={`${id}-text`}>{t("changeOrders.requirementText")}</Label>
+              <Input
+                id={`${id}-text`}
+                name="text"
+                required
+                maxLength={2000}
+                defaultValue={requirement.text}
+                key={requirement.versionId}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-threshold`}>
+                {t("changeOrders.threshold")} ({requirement.unit})
+              </Label>
+              <Input id={`${id}-threshold`} name="threshold" required className="w-28" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-tolerance`}>
+                {t("changeOrders.tolerance")} ({requirement.unit})
+              </Label>
+              <Input
+                id={`${id}-tolerance`}
+                name="tolerance"
+                required
+                className="w-28"
+                defaultValue={requirement.tolerance ?? "0"}
+                key={`t-${requirement.versionId}`}
+              />
+            </div>
+            <Button type="submit" disabled={pending}>
+              {t("changeOrders.amendSubmit")}
+            </Button>
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
+function Remarks({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
+  const t = useT();
+  const router = useRouter();
+  const link = useServerFn(linkChangeOrderRemarkFn);
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const numberOf = new Map(data.changeOrders.map((o) => [o.documentId, o.number]));
+  const run = async (commentId: string, documentId: string, linked: boolean) => {
+    const outcome = await link({ data: { commentId, documentId, linked } });
+    onNotice(noticeOf(outcome, null));
+    if (outcome.ok) await router.invalidate();
+  };
+  return (
+    <section aria-labelledby="co-remarks" className="flex flex-col gap-3">
+      <h2 id="co-remarks" className="text-lg font-semibold">
+        {t("changeOrders.remarksTitle")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("changeOrders.remarksIntro")}</p>
+      {data.remarks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("changeOrders.remarksNone")}</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {data.remarks.map((r) => {
+            const label = t("changeOrders.remark", { ordinal: r.ordinal + 1, file: r.fileName });
+            const unlinked = data.changeOrders.filter((o) => !r.linkedTo.includes(o.documentId));
+            return (
+              <li
+                key={r.commentId}
+                aria-label={label}
+                className="flex flex-col gap-2 border-t pt-2"
+              >
+                <span className="text-xs text-muted-foreground">{label}</span>
+                <p className="text-sm">{r.text}</p>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span>{t("changeOrders.linkedTo")}</span>
+                  {r.linkedTo.length === 0 && (
+                    <span className="text-muted-foreground">{t("changeOrders.notLinked")}</span>
+                  )}
+                  {r.linkedTo.map((documentId) => (
+                    <span key={documentId} className="flex items-center gap-1">
+                      <Badge variant="secondary">
+                        {t("changeOrders.numbered", { number: numberOf.get(documentId) ?? "" })}
+                      </Badge>
+                      {data.canEdit && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void run(r.commentId, documentId, false)}
+                        >
+                          {t("changeOrders.unlink", { number: numberOf.get(documentId) ?? "" })}
+                        </Button>
+                      )}
+                    </span>
+                  ))}
+                  {data.canEdit && unlinked.length > 0 && (
+                    <>
+                      <select
+                        aria-label={`${t("changeOrders.linkTo")} ${label}`}
+                        className={select}
+                        value={chosen[r.commentId] ?? ""}
+                        onChange={(event) =>
+                          setChosen({ ...chosen, [r.commentId]: event.target.value })
+                        }
+                      >
+                        <option value="">{t("changeOrders.choose")}</option>
+                        {unlinked.map((o) => (
+                          <option key={o.documentId} value={o.documentId}>
+                            {t("changeOrders.numbered", { number: o.number })}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!chosen[r.commentId]}
+                        onClick={() => {
+                          const documentId = chosen[r.commentId];
+                          setChosen({ ...chosen, [r.commentId]: "" });
+                          if (documentId) void run(r.commentId, documentId, true);
+                        }}
+                      >
+                        {t("changeOrders.linkTo")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

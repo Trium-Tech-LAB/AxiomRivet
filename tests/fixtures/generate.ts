@@ -18,10 +18,18 @@ import ExcelJS from "exceljs";
 import { type Zippable, strToU8, unzipSync, zipSync, zlibSync } from "fflate";
 import { PDFDocument, type PDFPage, PDFHexString, PDFName, PDFString, StandardFonts, rgb } from "pdf-lib";
 import { writeCitations, writeReference } from "../../evals/lib/reference.ts";
+import { genAssistant } from "./assistant.ts";
 import { genBaseline } from "./baseline.ts";
+import { genCalcNotes } from "./calc-notes.ts";
 import { genChains } from "./chains.ts";
+import { genDatasheets } from "./datasheets.ts";
 import { genDrawing } from "./drawing.ts";
+import { genEnglish } from "./english.ts";
+import { genPhases } from "./phases.ts";
+import { genSuggestions } from "./suggestions.ts";
+import { genTags } from "./tags.ts";
 import { CCTP_QUANTIFIED_DOCX } from "./requirements.ts";
+import { genSmoke } from "./smoke.ts";
 import {
   ANNOTATED_PDF,
   BCF_IFC_PROJECT,
@@ -576,4 +584,12 @@ await genEval();
 await genChains(write, { newPdf, normalizeZip });
 await genDrawing(write, { newPdf });
 await genBaseline(write, { normalizeZip, fixedDate: FIXED_DATE });
+await genAssistant(write, { normalizeZip, fixedDate: FIXED_DATE });
+await genCalcNotes(write, { newPdf, normalizeZip, fixedDate: FIXED_DATE });
+await genEnglish(write, { newPdf, normalizeZip });
+await genPhases(write, { newPdf, normalizeZip });
+await genTags(write, { newPdf });
+await genDatasheets(write, { normalizeZip });
+await genSmoke(write, { normalizeZip });
+await genSuggestions(write, { newPdf, normalizeZip });
 console.log(`fixtures written to ${OUT_DIR}`);

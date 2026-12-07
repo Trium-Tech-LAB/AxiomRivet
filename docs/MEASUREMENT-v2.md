@@ -189,7 +189,9 @@ both projects are the latest import of each set, as in MEASUREMENT-v1. `pnpm che
 | Fragments longer than the model's 512 tokens (truncated) | 331 / 948 | 331 / 948 (same specifications) |
 
 **Decision: hybrid does not pass, so it stays an option, off** (`SEARCH_MODE=full_text` by
-default). It loses 7 comments and gains 4 on the contract set; the drawings set contributes no
+default). With `SEARCH_MODE=hybrid` the option covers reply proposals, recurring themes and, since
+the 1.2 audit fixes (maintainer, 2026-12-06), the search screen, which then says how its hits were
+found; nothing here measured the search screen in hybrid mode. It loses 7 comments and gains 4 on the contract set; the drawings set contributes no
 evidence. The full-text figure, 174 / 201, differs from the 171 / 201 of step 10 because the query
 now holds the stored drawing words, as the assessment's does; the 40 stored readings of each set
 are those of the 40-comment sample of step 16.

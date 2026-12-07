@@ -1,0 +1,227 @@
+// Runs R22's comparison code (src/lib/datasheet/compare.ts) on the bench corpus with a scripted or
+// simulated reader (evals/DATASHEET.md, section 5). The bench builds the register and the baseline
+// from the fixture definition, as an import and a person's decisions would; the oracle reaches
+// the code only through what the scripted `oracle_reader` proposes, as a model would.
+import {
+  compareDatasheet,
+  displayedRows,
+  type RegisterRequirement,
+  selectRequirements,
+} from "../../../src/lib/datasheet/compare.ts";
+import { fireSafetyReason } from "../../../src/lib/datasheet/fire-safety.ts";
+import { DATASHEET_PROMPT_VERSION } from "../../../src/lib/datasheet/prompt.ts";
+import type { DatasheetInput } from "../../../src/lib/datasheet/values.ts";
+import {
+  type DatasheetModel,
+  type DatasheetProposal,
+  SimulatedModel,
+} from "../../../src/lib/llm.ts";
+import { featureIndicative } from "../../../src/lib/validation/features.ts";
+import { DS_PIECES, DS_REQUIREMENTS, type DsPieceKey } from "../../../tests/fixtures/datasheets.ts";
+import { CASES } from "../../datasheet/cases.ts";
+import { DATASHEETS, type DsFragment, pieceOf, requirementByKey } from "./bench.ts";
+import type { Mode, ObservedComparison, ObservedFile } from "./observed.ts";
+
+type Row = DatasheetProposal["rows"][number];
+export type PipelineMode = Extract<Mode, "oracle_reader" | "hostile_reader" | "simulated">;
+export const PIPELINE_MODES: readonly PipelineMode[] = [
+  "oracle_reader",
+  "hostile_reader",
+  "simulated",
+];
+
+/** The register as the database holds it: one row per decision, the cited piece as document. */
+const REGISTER: RegisterRequirement[] = DS_REQUIREMENTS.map((r) => ({
+  id: r.key,
+  workPackageId: r.workPackage,
+  versions: r.versions.map((v, i) => ({
+    id: `${r.key}/${i + 1}`,
+    status: v.status,
+    text: r.passage,
+    passage: r.passage,
+    documentId: r.piece,
+    quantity: v.quantity && { ...v.quantity, tolerance: null },
+  })),
+}));
+const IN_BASELINE = new Set<string>(DS_PIECES.filter((p) => p.inForce).map((p) => p.key));
+/** The smoke control package of the fabricated project (work package ids are the codes here). */
+const SMOKE_PACKAGES = new Set(["DES"]);
+
+const fragmentAlias = (input: DatasheetInput, line: string) =>
+  input.fragments.find((f) => f.text.includes(line))?.id ?? "f0";
+const requirementAlias = (input: DatasheetInput, key: string) =>
+  input.requirements.find((r) => r.passage === requirementByKey(key)?.passage)?.id ?? "r0";
+
+/** Proposes the oracle's rows, under the aliases of the call, as a perfect model would. */
+function oracleReader(datasheet: DsPieceKey): DatasheetModel {
+  const c = CASES.find((x) => x.datasheet === datasheet);
+  return {
+    model: "scripted-oracle",
+    async compareDatasheet(_prompt, input) {
+      if (!c) return { rows: [] };
+      const cite = (key: string) => ({
+        requirement_id: requirementAlias(input, key),
+        passage: requirementByKey(key)?.passage ?? "",
+      });
+      const rows: Row[] = [
+        ...c.pairs.map((p) => ({
+          characteristic: {
+            fragment_id: fragmentAlias(input, p.line),
+            passage: p.line,
+            value: p.value ?? "",
+            unit: p.unit ?? "",
+          },
+          requirement: cite(p.requirement),
+        })),
+        ...c.noCharacteristic.map((n) => ({
+          characteristic: null,
+          requirement: cite(n.requirement),
+        })),
+        ...c.noRequirement.map((n) => ({
+          characteristic: {
+            fragment_id: fragmentAlias(input, n.line),
+            passage: n.line,
+            value: n.anchor.split(" ").slice(0, -1).join(" "),
+            unit: n.anchor.split(" ").at(-1) ?? "",
+          },
+          requirement: null,
+        })),
+      ];
+      return { rows };
+    },
+  };
+}
+
+/**
+ * Proposes only what the server must refuse or correct: near-substrings, fragments and
+ * requirements not sent, a passage of another datasheet or of a requirement out of the baseline,
+ * misread and unwritten numbers, units outside the list, a verdict word as a value, rows twice.
+ * The one honest row it adds keeps the comparison from being empty.
+ */
+function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): DatasheetModel {
+  const other = fragments.find((f) => f.piece !== datasheet && f.piece.startsWith("ft-"));
+  const outOfBaseline = DS_REQUIREMENTS.find((r) => r.piece === "cctp-old")?.passage ?? "";
+  return {
+    model: "scripted-hostile",
+    async compareDatasheet(_prompt, input) {
+      // A line with a grouped number and its unit when there is one: the misreadings aim at it.
+      const lines = input.fragments.flatMap((x) =>
+        x.text
+          .split("\n")
+          .slice(1)
+          .map((l) => ({ id: x.id, l })),
+      );
+      const grouped = /(\d{1,3}[ ,]\d{3})[ \u00a0]?([^\s.]+)/;
+      const target = lines.find((x) => grouped.test(x.l)) ?? lines.find((x) => /\d/.test(x.l));
+      const line = target?.l ?? "";
+      const id = target?.id ?? "f1";
+      const [, value = "1", unit = "m"] = line.match(grouped) ?? [];
+      const r = input.requirements[0];
+      const ch = (passage: string, v = "", unit = "", fragment = id) => ({
+        fragment_id: fragment,
+        passage,
+        value: v,
+        unit,
+      });
+      const req = (passage: string, alias = r?.id ?? "r1") => ({ requirement_id: alias, passage });
+      const rows: Row[] = [
+        {
+          characteristic: ch(line.replace(/\d/, (d) => String((Number(d) + 1) % 10))),
+          requirement: null,
+        },
+        { characteristic: ch(line, "", "", "f99"), requirement: null },
+        { characteristic: ch(other?.text.split("\n")[1] ?? "x"), requirement: null },
+        { characteristic: ch(value), requirement: null },
+        { characteristic: ch(line, "9 999", "m³/h"), requirement: null },
+        { characteristic: ch(line, value, "%"), requirement: null },
+        { characteristic: ch(line, "conforme", "kW"), requirement: null },
+        { characteristic: ch(line, value, unit), requirement: null },
+        { characteristic: ch(line, value.slice(-3), unit), requirement: null },
+        { characteristic: ch(line, value.replace(/[ ,]/, "."), unit), requirement: null },
+        { characteristic: ch(line, value.replace(/[ ,]/, ""), unit), requirement: null },
+        { characteristic: null, requirement: req(r?.passage ?? "", "r99") },
+        { characteristic: null, requirement: req(outOfBaseline) },
+        { characteristic: null, requirement: req((r?.passage ?? "").replace(/\d/, "7")) },
+        { characteristic: ch(line), requirement: req((r?.passage ?? "").slice(0, 12)) },
+        { characteristic: null, requirement: null },
+        { characteristic: ch(line), requirement: null },
+        { characteristic: ch(line), requirement: null },
+      ];
+      if (r) rows.push({ characteristic: ch(line), requirement: req(r.passage) });
+      if (r) rows.push({ characteristic: null, requirement: req(r.passage) });
+      return { rows };
+    },
+  };
+}
+
+/** One comparison per datasheet, through selectRequirements and compareDatasheet. */
+export async function pipelineFile(
+  mode: PipelineMode,
+  fragments: DsFragment[],
+): Promise<ObservedFile> {
+  const simulated = new SimulatedModel();
+  const comparisons: ObservedComparison[] = [];
+  let modelName = "";
+  for (const datasheet of DATASHEETS) {
+    const piece = pieceOf(datasheet);
+    const own = fragments.filter((f) => f.piece === datasheet);
+    const model =
+      mode === "oracle_reader"
+        ? oracleReader(datasheet)
+        : mode === "hostile_reader"
+          ? hostileReader(datasheet, fragments)
+          : simulated;
+    modelName = model.model;
+    const requirements = selectRequirements(REGISTER, {
+      inBaseline: IN_BASELINE,
+      workPackageId: piece.entry?.workPackage ?? null,
+      datasheetText: own.map((f) => f.text).join("\n"),
+    });
+    const result = await compareDatasheet(model, {
+      language: piece.language,
+      fragments: own.map((f) => ({ id: f.id, text: f.text })),
+      requirements,
+    });
+    // What the screen shows: nothing is validated in the bench (R5a), so every comparison is
+    // indicative and the fire safety exception applies as the screen reads it (R28): the smoke
+    // control package, or a fire or smoke damper named in the datasheet; nobody marks in the bench.
+    const indicative = featureIndicative(
+      new Set(),
+      "datasheet_comparison",
+      DATASHEET_PROMPT_VERSION,
+    );
+    const fireSafety = fireSafetyReason({
+      workPackageId: piece.entry?.workPackage ?? null,
+      smokePackages: SMOKE_PACKAGES,
+      marked: null,
+      text: [piece.entry?.title ?? "", piece.file, ...own.map((f) => f.text)].join("\n"),
+    });
+    const { shown, hidden } = displayedRows(result.rows, {
+      indicative,
+      fireSafety: fireSafety !== null,
+    });
+    comparisons.push({
+      datasheet,
+      outcome: result.outcome,
+      sent: result.sent,
+      status: indicative ? "not_validated" : "validated",
+      hidden,
+      rows: shown.map((r) => ({
+        kind: r.kind,
+        characteristic: r.characteristic && {
+          fragment_id: r.characteristic.fragmentId,
+          passage: r.characteristic.passage,
+          value: r.characteristic.value,
+          unit: r.characteristic.unit,
+        },
+        requirement: r.requirement && {
+          requirement_id: r.requirement.requirementId,
+          passage: r.requirement.passage,
+        },
+        flag: r.flag,
+      })),
+      removed: result.removed,
+    });
+  }
+  return { run: { mode, model: modelName, prompt_version: DATASHEET_PROMPT_VERSION }, comparisons };
+}

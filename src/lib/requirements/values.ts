@@ -1,6 +1,10 @@
 // Locale-neutral values of the requirements register (step 20). Labels live in src/i18n.
 
-export const QUANTITY_KINDS = [
+/**
+ * The quantity kinds the model may propose (its structured output, src/lib/llm.ts). Unchanged by
+ * 0.9, so that the proposals and the evaluation bench stay as they were.
+ */
+export const PROPOSED_QUANTITY_KINDS = [
   "length",
   "area",
   "volume_flow",
@@ -8,6 +12,20 @@ export const QUANTITY_KINDS = [
   "pressure",
   "power",
   "sound_level",
+] as const;
+
+/**
+ * Every quantity kind a person may validate: the proposed ones, plus the thresholds of the rules
+ * of R20 to R29 (docs/RULES-HVAC.md): quotients of the engine's closed table and plain ratios.
+ */
+export const QUANTITY_KINDS = [
+  ...PROPOSED_QUANTITY_KINDS,
+  "ratio",
+  "flow_per_occupant",
+  "flow_per_area",
+  "air_change_rate",
+  "power_per_area",
+  "pressure_per_length",
 ] as const;
 export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 
@@ -25,7 +43,7 @@ export const foldUnit = (unit: string) =>
  * The dimension of each unit the engine converts (engine/src/units.rs is authoritative). Used
  * here only to refuse a proposal whose unit does not match its quantity kind.
  */
-export const UNIT_KINDS: Record<string, QuantityKind> = {
+export const UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]> = {
   m: "length",
   cm: "length",
   mm: "length",
@@ -56,3 +74,17 @@ export const THRESHOLD_PATTERN =
 
 /** The separators of a grouped value, to remove them. */
 export const GROUP_SEPARATORS = /[ \u00a0\u202f]/g;
+
+/**
+ * The threshold and its unit as written, on number boundaries, in the passage. Both sides are
+ * NFKC-folded for the match only, so a threshold grouped with a no-break space matches.
+ */
+export function thresholdWritten(passage: string, threshold: string, unit: string): boolean {
+  const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const folded = passage.normalize("NFKC").toLowerCase();
+  return new RegExp(
+    // Not the tail of a grouped number ("1 500"), nor a unit that goes on ("m" of "m/s").
+    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold.normalize("NFKC"))}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
+    "u",
+  ).test(folded);
+}

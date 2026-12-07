@@ -1,35 +1,51 @@
 #!/usr/bin/env bash
 # axr: operator commands of an AxiomRivet server (docs/DEPLOY.md). Installed as /usr/local/sbin/axr
-# by deploy/install.sh; run as root (sudo axr <command>).
+# by deploy/install.sh; run as root (sudo axr <command>). Every part runs in the compose project
+# `axiomrivet`; the application's commands run inside its container, as its account.
 set -euo pipefail
 
-APP=/opt/axiomrivet/app
-ETC=/etc/axiomrivet
-NODE_BIN=/opt/axiomrivet/node/bin
-LEAN_BIN=/opt/axiomrivet/lean/bin
+# The checkout and the settings. On a server: /opt/axiomrivet/app and /etc/axiomrivet. For an
+# evaluation on a workstation (docs/DEPLOY.md, "Evaluation on a workstation"), install.sh points
+# them elsewhere through AXR_APP and AXR_ETC; run from a checkout, axr finds its own (the copy in
+# /usr/local/sbin has no checkout beside it).
+self=$(cd "$(dirname "$0")/.." && pwd -P)
+if [ -n "${AXR_APP:-}" ]; then
+	APP=$AXR_APP
+elif [ -f "$self/deploy/compose.yml" ]; then
+	APP=$self
+else
+	APP=/opt/axiomrivet/app
+fi
+unset self
+ETC=${AXR_ETC:-/etc/axiomrivet}
 
 usage() {
 	cat <<'EOF'
 usage: axr <command>
-  up                 start (or restart) every part of the deployment, then apply migrations
+  up                 build the application image if this commit has none, start (or restart)
+                     every part, apply the migrations, wait until the application answers
   down               stop every part (data is kept)
-  status             state of each part
+  status             state of each container, then versions and health of each part
   migrate            apply the migrations of supabase/migrations not yet applied
   user-add EMAIL     create an account; prints a generated password once
+  demo [EMAIL]       load the fabricated demonstration project into a new account (default
+                     demo@axiomrivet.test); prints its password once; does nothing if it exists
   backup             dump Postgres and Storage into AXR_BACKUP_DIR, keep AXR_BACKUP_KEEP days
   restore DIR        restore a backup into this server's (fresh) database and Storage
   audit-export       print the audit chain as JSON lines (read by `pnpm audit:pull` elsewhere)
   audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
-  pnpm ARGS...       run a pnpm script of the application as its account, with its environment
-                     (without its secrets for install, build, engine:build and search:setup)
+  digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
+                     --dry-run reads as each person and sends nothing
+  pnpm ARGS...       run a pnpm script of the application in its container, with its environment
+  compose ARGS...    docker compose with the deployment's files and settings
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
 EOF
 }
 
-[ "$(id -u)" = 0 ] || {
+if [ "$(id -u)" != 0 ] && [ -z "${AXR_ETC:-}" ]; then
 	echo "axr: run as root (sudo axr ...)" >&2
 	exit 1
-}
+fi
 
 # Non-secret settings, exported for the commands below.
 set -a
@@ -37,46 +53,54 @@ set -a
 . "$ETC/axiomrivet.conf"
 set +a
 
+# The commit of the checkout; a copy unpacked from `git archive` (no .git) has it in REVISION.
+app_version() {
+	git -c safe.directory="$APP" -C "$APP" rev-parse HEAD 2>/dev/null || cat "$APP/REVISION"
+}
+
+# What compose.yml reads besides the two files: the image's tag, the account of the data, the
+# AppArmor profile, and the Qdrant key alone of app.env (the rest of app.env goes to the
+# application only, through env_file, never into compose's own variables).
+export AXR_APP="$APP" AXR_ETC="$ETC" AXR_APPARMOR=axiomrivet-app
+AXR_REVISION=$(app_version)
+export AXR_REVISION
+if [ -z "${AXR_UID:-}" ]; then
+	AXR_UID=$(id -u axiomrivet)
+	AXR_GID=$(id -g axiomrivet)
+fi
+export AXR_UID AXR_GID
+QDRANT_API_KEY=$(sed -n 's/^QDRANT_API_KEY=//p' "$ETC/app.env")
+export QDRANT_API_KEY
+# Compose recreates a container when its own settings change, not when a file it mounts does: the
+# digest of each Caddyfile is one of its settings, so an upgrade's routes and headers apply, and
+# an unchanged file leaves the container as it is.
+AXR_GATEWAY_CONFIG=$(openssl dgst -sha256 -r "$APP/deploy/caddy/gateway.Caddyfile" | cut -c1-16)
+AXR_PROXY_CONFIG=$(openssl dgst -sha256 -r "$APP/deploy/caddy/proxy.Caddyfile" | cut -c1-16)
+export AXR_GATEWAY_CONFIG AXR_PROXY_CONFIG
+
 compose() {
 	docker compose --project-directory "$APP/deploy" -f "$APP/deploy/compose.yml" \
+		${AXR_COMPOSE_OVERRIDE:+-f "$AXR_COMPOSE_OVERRIDE"} \
 		--env-file "$ETC/axiomrivet.conf" --env-file "$ETC/stack.env" "$@"
 }
 
-# A command as the application's account, with only the application's environment. Its
-# secrets (app.env) are given to scripts that run the application, never to an install or a build,
-# whose dependency scripts only get the settings and the two download directories.
-as_app() {
-	(
-		cd "$APP"
-		env -i PATH="$NODE_BIN:$LEAN_BIN:/usr/bin:/bin" NODE_ENV=production AXR_SECRETS="$AXR_SECRETS" bash -c '
-			set -a; . /etc/axiomrivet/axiomrivet.conf
-			if [ "$AXR_SECRETS" = yes ]; then . /etc/axiomrivet/app.env
-			else . <(grep -E "^(QDRANT_DIR|SEARCH_MODEL_DIR)=" /etc/axiomrivet/app.env); fi
-			set +a; unset AXR_SECRETS
-			# An explicit store: else pnpm probes for hard links by writing into the root-owned checkout.
-			export npm_config_store_dir=/var/lib/axiomrivet/.local/share/pnpm/store
-			export SUPABASE_URL=http://127.0.0.1:$AXR_SUPABASE_PORT QDRANT_URL=http://127.0.0.1:$AXR_QDRANT_PORT
-			exec /usr/sbin/runuser -u axiomrivet -- "$@"' axr "$@"
-	)
+# A command in the running application container, as its account, with its environment.
+in_app() {
+	compose exec -T app "$@"
 }
-AXR_SECRETS=yes
 
 # psql in the database container, as the database superuser of the Supabase image.
 psql_admin() {
 	compose exec -T db psql -v ON_ERROR_STOP=1 -X -q -U supabase_admin -d postgres "$@"
 }
 
-# The commit of the checkout; a copy unpacked from `git archive` (no .git) has it in REVISION.
-app_version() {
-	git -c safe.directory="$APP" -C "$APP" rev-parse HEAD 2>/dev/null || cat "$APP/REVISION"
-}
-
+# Waits until the given services report healthy, or stops after 3 minutes.
 wait_healthy() {
 	local tries=0
-	until [ "$(compose ps --format '{{.Health}}' db auth storage | grep -cx healthy)" = 3 ]; do
+	until [ "$(compose ps --format '{{.Health}}' "$@" | grep -cx healthy)" = $# ]; do
 		tries=$((tries + 1))
 		[ "$tries" -lt 90 ] || {
-			echo "axr: the database, Auth or Storage is not healthy after 3 minutes" >&2
+			echo "axr: $* not healthy after 3 minutes" >&2
 			compose ps >&2
 			exit 1
 		}
@@ -85,7 +109,7 @@ wait_healthy() {
 }
 
 cmd_migrate() {
-	wait_healthy
+	wait_healthy db auth storage
 	psql_admin -c "create schema if not exists supabase_migrations;
 		create table if not exists supabase_migrations.schema_migrations
 			(version text primary key, statements text[], name text);"
@@ -108,47 +132,49 @@ cmd_migrate() {
 		count=$((count + 1))
 	done
 	# PostgREST reads the new schema.
-	psql_admin -c "notify pgrst, 'reload schema';"
+	if [ "$count" -gt 0 ]; then psql_admin -c "notify pgrst, 'reload schema';"; fi
 	echo "migrations: $count applied"
 }
 
 cmd_up() {
 	install -d -m 700 "$AXR_DATA/storage" "$AXR_DATA/caddy"
-	compose up -d --remove-orphans
-	# Compose recreates a container only when its own settings change, not when a mounted
-	# Caddyfile does: restart both Caddys so that an upgrade's routes and headers apply.
-	compose restart gateway proxy
+	# Built only when this commit has no image yet (an upgrade), from the pinned inputs.
+	if ! docker image inspect "axiomrivet-app:$AXR_REVISION" >/dev/null 2>&1; then
+		compose build app
+	fi
+	# Recreates only the containers whose settings or image changed.
+	compose up -d --remove-orphans --no-build db auth rest storage gateway proxy
 	cmd_migrate
-	systemctl restart axiomrivet-qdrant.service axiomrivet-app.service
+	compose up -d --no-build app qdrant
+	wait_healthy app
 	echo "up: open $AXR_PUBLIC_URL"
 }
 
 cmd_status() {
 	compose ps
-	systemctl --no-pager --lines=0 status axiomrivet-app.service axiomrivet-qdrant.service \
-		axiomrivet-backup.timer || true
+	echo
+	in_app pnpm -s status
 }
 
 cmd_user_add() {
 	local email=${1:?axr user-add EMAIL}
 	local password
 	password=$(openssl rand -base64 18)
-	# The key travels in the environment of node, never on a command line.
-	set -a
-	# shellcheck source=/dev/null
-	. "$ETC/stack.env"
-	set +a
-	EMAIL="$email" PASSWORD="$password" URL="http://127.0.0.1:$AXR_SUPABASE_PORT" \
-		"$NODE_BIN/node" --input-type=module -e '
-		const r = await fetch(`${process.env.URL}/auth/v1/admin/users`, {
+	# The password travels in the environment of node, never on a command line.
+	EMAIL="$email" PASSWORD="$password" compose exec -T -e EMAIL -e PASSWORD app node --input-type=module -e '
+		const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+		const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users`, {
 			method: "POST",
-			headers: { "content-type": "application/json", apikey: process.env.SERVICE_ROLE_KEY,
-				authorization: `Bearer ${process.env.SERVICE_ROLE_KEY}` },
+			headers: { "content-type": "application/json", apikey: key, authorization: `Bearer ${key}` },
 			body: JSON.stringify({ email: process.env.EMAIL, password: process.env.PASSWORD, email_confirm: true }),
 		});
 		if (!r.ok) { console.error(`account not created: ${r.status} ${await r.text()}`); process.exit(1); }'
 	echo "account $email created; give this password to its owner over a separate channel:"
 	echo "$password"
+}
+
+cmd_demo() {
+	in_app pnpm -s demo:load ${1:+--email "$1"}
 }
 
 cmd_backup() {
@@ -184,12 +210,14 @@ cmd_restore() {
 		exit 1
 	fi
 	local rows
-	rows=$(psql_admin -tA -c "select (select count(*) from auth.users) + (select count(*) from public.audit_event)")
+	# A fresh install holds no account, and only the audit events its migrations wrote (catalog
+	# rows, with no actor): the dump brings the same ones back.
+	rows=$(psql_admin -tA -c "select (select count(*) from auth.users) + (select count(*) from public.audit_event where actor_id is not null)")
 	if [ "$rows" != 0 ]; then
 		echo "axr: this database already holds accounts or audit events; restore only into a fresh install" >&2
 		exit 1
 	fi
-	systemctl stop axiomrivet-app.service
+	compose stop app
 	# What the migrations inserted (the documents bucket, reference rows) comes back from the dump.
 	psql_admin <<'SQL'
 set session_replication_role = replica;
@@ -211,52 +239,56 @@ SQL
 	rm -rf -- "${AXR_DATA:?}/storage"
 	tar -C "$AXR_DATA" -xzf "$dir/storage.tar.gz"
 	compose restart storage
-	systemctl start axiomrivet-app.service
+	compose start app
+	wait_healthy app
 	echo "restored $dir; now check the audit chain against the off-server anchors (axr audit-verify)"
 }
 
 cmd_audit_verify() {
 	if [ -t 0 ]; then
-		as_app "$NODE_BIN/pnpm" -s audit:verify
+		in_app pnpm -s audit:verify
 	else
-		local anchors
-		anchors=$(mktemp -d)
-		chown axiomrivet "$anchors"
-		cat >"$anchors/anchors.jsonl"
-		chown axiomrivet "$anchors/anchors.jsonl"
-		as_app env AUDIT_ANCHOR_FILE="$anchors/anchors.jsonl" "$NODE_BIN/pnpm" -s audit:verify ||
-			{
-				rm -rf -- "$anchors"
-				exit 1
-			}
-		rm -rf -- "$anchors"
+		# The anchors go to the container's private /tmp, and are removed after the check.
+		in_app sh -c 'f=$(mktemp); cat >"$f"; AUDIT_ANCHOR_FILE="$f" pnpm -s audit:verify; rc=$?; rm -f "$f"; exit $rc'
 	fi
 }
 
-cmd_selftest() {
-	"$APP/deploy/selftest.sh"
+# R42: the daily digest, in a one-shot container of the application image, never in the running
+# application: it alone holds the signing secret of the database's tokens, to read as each person
+# through that person's own policies (src/lib/digest/token.server.ts). The secret goes from
+# stack.env to this container's environment by name, never on a command line; app.env never holds
+# it, and the container is removed when the command ends.
+cmd_digest() {
+	if [ "${AXR_DIGEST:-on}" = off ]; then
+		echo "digest: off (AXR_DIGEST=off in axiomrivet.conf)"
+		return 0
+	fi
+	local secret
+	secret=$(sed -n 's/^JWT_SECRET=//p' "$ETC/stack.env")
+	[ -n "$secret" ] || {
+		echo "axr: no JWT_SECRET in $ETC/stack.env" >&2
+		exit 1
+	}
+	AXR_DIGEST_JWT_SECRET="$secret" compose run --rm --no-deps -T -e AXR_DIGEST_JWT_SECRET app \
+		pnpm -s digest "$@"
 }
 
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
 up) cmd_up ;;
-down)
-	systemctl stop axiomrivet-app.service axiomrivet-qdrant.service
-	compose down
-	;;
+down) compose down ;;
 status) cmd_status ;;
 migrate) cmd_migrate ;;
 user-add) cmd_user_add "$@" ;;
+demo) cmd_demo "$@" ;;
 backup) cmd_backup ;;
 restore) cmd_restore "$@" ;;
-audit-export) as_app "$NODE_BIN/pnpm" -s audit:export ;;
+audit-export) in_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
-pnpm)
-	case "${1:-}" in install | build | engine:build | search:setup) AXR_SECRETS=no ;; esac
-	as_app "$NODE_BIN/pnpm" "$@"
-	;;
-selftest) cmd_selftest ;;
+digest) cmd_digest "$@" ;;
+pnpm) in_app pnpm "$@" ;;
+selftest) "$APP/deploy/selftest.sh" ;;
 compose) compose "$@" ;;
 *)
 	usage

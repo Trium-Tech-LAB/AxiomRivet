@@ -28,6 +28,8 @@ function refusal(code: string | undefined) {
       return "blocking" as const;
     case "AR005":
       return "wrongStage" as const;
+    case "AR070":
+      return "noteNotSettled" as const;
     case "P0002":
       return "noAccount" as const;
     default:
@@ -127,6 +129,19 @@ export const grantRole = createServerFn({ method: "POST" })
     const { error } = await supabase.rpc("grant_role", {
       p_project_id: data.projectId,
       p_email: data.email,
+      p_role: data.role,
+    });
+    return outcome(error);
+  });
+
+/** Removes a role from a member (administrators; nobody removes their own administrator role). */
+export const revokeRole = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), userId: z.uuid(), role: z.enum(PROJECT_ROLES) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("revoke_role", {
+      p_project_id: data.projectId,
+      p_user_id: data.userId,
       p_role: data.role,
     });
     return outcome(error);

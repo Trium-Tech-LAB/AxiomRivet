@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONTRACT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
+import { serviceClient } from "../service.server";
 import { RRF_K, VECTOR_DEPTH } from "./config";
 import { ModelUnavailableError } from "./embedder.server";
 import { collectionFor, type IndexDeps, resolveDeps } from "./index.server";
@@ -41,17 +43,32 @@ export async function vectorCandidates(
   projectId: string,
   query: string,
   deps: IndexDeps = {},
+  options: {
+    /**
+     * Which change orders' fragments come back: those in force now (the default, for a citation),
+     * or all of them, for a caller that applies its own date to what it reads back (the search
+     * screen, whose date filter may be in the future).
+     */
+    changeOrders?: "in_force_now" | "all";
+  } = {},
 ): Promise<VectorRow[]> {
   const { qdrant, embedder: load } = resolveDeps(deps);
   try {
     const embedder = await load();
     const collection = collectionFor(embedder);
     // An index that misses fragments of the project (imported while Qdrant was down, or never
-    // rebuilt) would silently weaken the search: it is reported as a fallback instead.
-    const fragments = await supabase
+    // rebuilt) would silently weaken the search: it is reported as a fallback instead. The count is
+    // the project's, read with the service role once the caller's own session has read the project
+    // row: a scoped account sees fewer fragments than the index holds, and the message gives no
+    // count, so it never learns how many fragments the project has.
+    const project = await supabase.from("project").select("id").eq("id", projectId).maybeSingle();
+    if (project.error) throw new Error(project.error.message);
+    if (!project.data) return [];
+    const fragments = await serviceClient()
       .from("fragment")
       .select("id", { count: "exact", head: true })
-      .eq("project_id", projectId);
+      .eq("project_id", projectId)
+      .in("phase", CONTRACT_PHASES);
     if (fragments.error) throw new Error(fragments.error.message);
     const points = (await qdrant.exists(collection))
       ? await qdrant.count(collection, projectId)
@@ -59,7 +76,7 @@ export async function vectorCandidates(
     if (points !== (fragments.count ?? 0))
       throw new VectorSearchUnavailable(
         "index_stale",
-        `index holds ${points} points for ${fragments.count} fragments: run pnpm search:reindex`,
+        "the index misses fragments of this project: run pnpm search:reindex",
       );
     if (points === 0) return [];
     const [vector] = await embedder.embed([query], "query");
@@ -67,15 +84,42 @@ export async function vectorCandidates(
     if (hits.length === 0) return [];
     const rows = await supabase
       .from("fragment")
-      .select("id, section_path, article, page, text, sheet, row_number, document(piece_kind)")
+      .select(
+        "id, section_path, article, page, text, sheet, row_number, phase, document_id, document(piece_kind)",
+      )
       .eq("project_id", projectId)
+      .in("phase", CONTRACT_PHASES)
       .in(
         "id",
         hits.map((h) => h.id),
       );
     if (rows.error) throw new Error(rows.error.message);
+    // As the full-text search: a change order's fragments only while that order is in force. The
+    // index holds them all (it follows imports); a citation of one not in force is refused.
+    const now = new Date();
+    const orders = [
+      ...new Set(rows.data.filter((r) => r.phase === "change_order").map((r) => r.document_id)),
+    ];
+    const inForce = new Set<string>();
+    for (const id of options.changeOrders === "all" ? [] : orders) {
+      const check = await supabase.rpc("change_order_in_force", {
+        p_document_id: id,
+        p_effective_on: now.toISOString().slice(0, 10),
+        p_recorded_at: now.toISOString(),
+      });
+      if (check.error) throw new Error(check.error.message);
+      if (check.data) inForce.add(id);
+    }
     const byId = new Map(
-      rows.data.map(({ document, ...r }) => [r.id, { ...r, piece_kind: document.piece_kind }]),
+      rows.data
+        .filter(
+          (r) =>
+            r.phase === "contract" || options.changeOrders === "all" || inForce.has(r.document_id),
+        )
+        .map(({ document, phase: _phase, document_id: _document, ...r }) => [
+          r.id,
+          { ...r, piece_kind: document.piece_kind },
+        ]),
     );
     return hits.flatMap((h) => {
       const row = byId.get(h.id);

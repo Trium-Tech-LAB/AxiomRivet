@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ChevronDown,
@@ -19,7 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { loadPdf, PdfPage } from "@/components/review/PdfPage";
+import { loadPdf, type PageTarget, PdfPage } from "@/components/review/PdfPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -30,6 +31,14 @@ const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const FIT = ZOOMS.indexOf(1);
 
 type View<K extends SourceView["kind"]> = Extract<SourceView, { kind: K }>;
+
+/** What a screen lays over the pages of a PDF (R22b): clickable tags, a tag to place by hand. */
+export type PdfOverlay = {
+  targets: (page: number) => PageTarget[];
+  onPlace?: (page: number, x: number, y: number) => void;
+  /** The page shown, and whether it has a text layer, once read. */
+  onPage?: (page: number, hasText: boolean) => void;
+};
 
 /** Column number to its letters: 1 is A, 27 is AA. */
 function letters(column: number): string {
@@ -121,7 +130,15 @@ function Bar({
   );
 }
 
-function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void }) {
+function PdfSource({
+  view,
+  onClose,
+  overlay,
+}: {
+  view: View<"pdf">;
+  onClose?: () => void;
+  overlay?: PdfOverlay;
+}) {
   const t = useT();
   const [page, setPage] = useState(view.page);
   const [pages, setPages] = useState<number | null>(null);
@@ -267,6 +284,9 @@ function PdfSource({ view, onClose }: { view: View<"pdf">; onClose?: () => void 
             rect={page === view.page ? view.rect : null}
             scale={ZOOMS[zoom]}
             query={query}
+            targets={overlay?.targets(page)}
+            onPlace={overlay?.onPlace && ((x, y) => overlay.onPlace?.(page, x, y))}
+            onText={overlay?.onPage && ((hasText) => overlay.onPage?.(page, hasText))}
           />
         </div>
       </div>
@@ -371,7 +391,15 @@ function TextSource({ view, onClose }: { view: View<"text">; onClose?: () => voi
  * (beside the item, in the split view of `SourceProvider`) or embedded where the screen already
  * has a source column.
  */
-export function SourceViewer({ source, onClose }: { source: Source; onClose?: () => void }) {
+export function SourceViewer({
+  source,
+  onClose,
+  overlay,
+}: {
+  source: Source;
+  onClose?: () => void;
+  overlay?: PdfOverlay;
+}) {
   const t = useT();
   const read = useServerFn(getSource);
   const [view, setView] = useState<SourceView | null | undefined>(undefined);
@@ -403,7 +431,7 @@ export function SourceViewer({ source, onClose }: { source: Source; onClose?: ()
           <p className="p-4 text-sm text-muted-foreground">{t("source.unavailable")}</p>
         </>
       ) : view.kind === "pdf" ? (
-        <PdfSource key={key} view={view} onClose={onClose} />
+        <PdfSource key={key} view={view} onClose={onClose} overlay={overlay} />
       ) : view.kind === "sheet" ? (
         <SheetSource key={key} view={view} onClose={onClose} />
       ) : (
@@ -471,7 +499,7 @@ export function SourceProvider({ children }: { children: ReactNode }) {
               aria-valuenow={width}
               aria-valuemin={MIN_WIDTH}
               tabIndex={0}
-              className="source-divider sticky top-0 hidden h-screen lg:flex"
+              className="source-divider sticky top-(--preview-h) hidden h-[calc(100vh-var(--preview-h))] lg:flex"
               onDoubleClick={() => resize(DEFAULT_WIDTH)}
               onKeyDown={(event) => {
                 const step = event.shiftKey ? 128 : 32;
@@ -497,7 +525,7 @@ export function SourceProvider({ children }: { children: ReactNode }) {
               ref={panel}
               tabIndex={-1}
               aria-label={t("source.title")}
-              className="fixed inset-0 z-50 flex flex-col bg-background outline-none lg:sticky lg:top-0 lg:z-auto lg:h-screen"
+              className="fixed inset-x-0 top-(--preview-h) bottom-0 z-50 flex flex-col bg-background outline-none lg:sticky lg:top-(--preview-h) lg:z-auto lg:h-[calc(100vh-var(--preview-h))]"
               onKeyDown={(event) => {
                 if (event.key === "Escape") close();
               }}
@@ -519,11 +547,14 @@ export function useOpenSource() {
 export function SourceButton({ source, className }: { source: Source; className?: string }) {
   const t = useT();
   const open = useOpenSource();
+  // A click before hydration would be lost: the viewer opens only once the page is interactive.
+  const hydrated = useHydrated();
   return (
     <Button
       type="button"
       variant="outline"
       size="icon"
+      disabled={!hydrated}
       className={`size-7 shrink-0 ${className ?? ""}`}
       aria-label={t("source.open")}
       title={t("source.open")}

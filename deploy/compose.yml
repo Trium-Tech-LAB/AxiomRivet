@@ -1,11 +1,15 @@
-# Self-hosted Supabase trimmed to what AxiomRivet uses (Postgres, Auth, PostgREST, Storage), a
-# gateway that puts them behind one loopback port, and the HTTPS proxy. Images are pinned by
-# digest; versions follow Supabase's self-hosting setup of 2026-11-30. Run through `axr`, which
-# passes /etc/axiomrivet/axiomrivet.conf and /etc/axiomrivet/stack.env (docs/DEPLOY.md).
+# The whole AxiomRivet deployment in one compose project (docs/DEPLOY.md): self-hosted Supabase
+# trimmed to what AxiomRivet uses (Postgres, Auth, PostgREST, Storage), a gateway that puts them
+# behind one loopback port, Qdrant, the application (with the rule engine and Lean inside its
+# image, deploy/image/Dockerfile) and the HTTPS proxy. Images are pinned by digest; Supabase's
+# versions follow its self-hosting setup of 2026-11-30. Run through `axr`, which passes
+# axiomrivet.conf, stack.env and the variables below that it computes (docs/DEPLOY.md).
 # No service publishes a port outside 127.0.0.1. Postgres, Auth, PostgREST and Storage sit on an
 # internal network: no route out of it, to the Internet or to the host's services. Only the
 # gateway joins it and the default network too, for its loopback port. (Auth needs a route out
-# once SMTP or a directory federation is configured: docs/DEPLOY.md.)
+# once SMTP or a directory federation is configured: docs/DEPLOY.md.) The application reaches the
+# gateway over another internal network, and the Internet (its LLM provider) over the default
+# one. Qdrant listens on the application's own loopback and has no port on the host.
 name: axiomrivet
 
 services:
@@ -61,6 +65,8 @@ services:
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
+      # An invitation link copied by a project administrator opens the account within an hour.
+      GOTRUE_MAILER_OTP_EXP: "3600"
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
@@ -123,12 +129,94 @@ services:
   gateway:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
-    networks: [internal, default]
+    networks: [internal, api, default]
     depends_on: [auth, rest, storage]
+    environment:
+      AXR_CONFIG: ${AXR_GATEWAY_CONFIG:?}
     ports:
       - 127.0.0.1:${AXR_SUPABASE_PORT:?}:8000
     volumes:
       - ./caddy/gateway.Caddyfile:/etc/caddy/Caddyfile:ro
+
+  # The derived search index, in the application's network namespace and bound to its loopback:
+  # only the application reaches it (the checks in bubblewrap have a network of their own), no
+  # port on the host, the API key required all the same.
+  qdrant:
+    image: qdrant/qdrant:v1.20.3-unprivileged@sha256:0a1e0b01002a7d5d4f5f4d8a6e04ab2df7ae42f796ff1483e2dfc4b8c2aa0dc3
+    restart: unless-stopped
+    network_mode: service:app
+    depends_on:
+      app:
+        condition: service_started
+    user: "${AXR_UID:?}:${AXR_GID:?}"
+    # The binary itself: the image's entrypoint writes into /qdrant, which is read-only here.
+    entrypoint: ["/qdrant/qdrant"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      QDRANT__SERVICE__HOST: 127.0.0.1
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?}
+      QDRANT__SERVICE__ENABLE_STATIC_CONTENT: "false"
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__STORAGE__STORAGE_PATH: /data/storage
+      QDRANT__STORAGE__SNAPSHOTS_PATH: /data/snapshots
+      QDRANT__STORAGE__TEMP_PATH: /tmp
+    volumes:
+      - ${AXR_DATA}/qdrant:/data
+
+  # The application, the rule engine and Lean. Each check runs in bubblewrap inside this container
+  # (src/lib/checks/sandbox.server.ts), which needs the three relaxations below and nothing more:
+  # the system calls that create its namespaces (deploy/security/seccomp-app.json), a /proc it
+  # can mount (systempaths), and, where AppArmor is on, a profile that lets it do both
+  # (deploy/security/axiomrivet-app.apparmor, loaded by install.sh). Never root, no capability,
+  # a read-only image: with systempaths=unconfined, root in this container could reach the host
+  # through /proc (docs/DEPLOY.md, "The application container").
+  app:
+    image: axiomrivet-app:${AXR_REVISION:?}
+    build:
+      context: ..
+      dockerfile: deploy/image/Dockerfile
+      args:
+        AXR_REVISION: ${AXR_REVISION}
+      secrets: [build_ca]
+    restart: unless-stopped
+    networks: [api, default]
+    depends_on:
+      gateway:
+        condition: service_started
+    user: "${AXR_UID}:${AXR_GID}"
+    read_only: true
+    tmpfs:
+      # Lean's work directories and HOME. Each check holds at most a few megabytes on disk.
+      - /tmp:size=512m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=${AXR_APP}/deploy/security/seccomp-app.json
+      - systempaths=unconfined
+      - apparmor=${AXR_APPARMOR:?}
+    # Sized for a shared server of 4 CPUs and 8 GB, Lean's checks (up to 2 GB each) included.
+    mem_limit: ${AXR_APP_MEMORY:-4g}
+    pids_limit: 512
+    cpus: ${AXR_APP_CPUS:-2}
+    env_file: ${AXR_ETC:?}/app.env
+    environment:
+      HOST: 0.0.0.0
+      SUPABASE_URL: http://gateway:8000
+      QDRANT_URL: http://127.0.0.1:6333
+      SEARCH_MODEL_DIR: /opt/axiomrivet/models
+      QDRANT_DIR: /nonexistent
+      # Links in e-mails start from it (R31); AXR_SMTP_URL and AXR_MAIL_FROM are in app.env.
+      AXR_PUBLIC_URL: ${AXR_PUBLIC_URL}
+    ports:
+      - 127.0.0.1:${AXR_APP_PORT:?}:3000
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
 
   # The only entry from the browser. Host network so that it reaches the application on the
   # loopback and listens exactly where AXR_HTTPS_BIND says, and nowhere else.
@@ -141,8 +229,10 @@ services:
       AXR_HTTPS_PORT: ${AXR_HTTPS_PORT:?}
       AXR_SITE_NAME: ${AXR_SITE_NAME:?}
       AXR_TLS: ${AXR_TLS:?}
-      AXR_APP_PORT: ${AXR_APP_PORT:?}
-      AXR_SUPABASE_PORT: ${AXR_SUPABASE_PORT}
+      AXR_APP_UPSTREAM: 127.0.0.1:${AXR_APP_PORT:?}
+      AXR_SUPABASE_UPSTREAM: 127.0.0.1:${AXR_SUPABASE_PORT}
+      # The Caddyfile's digest: a changed file recreates the container (deploy/axr).
+      AXR_CONFIG: ${AXR_PROXY_CONFIG:?}
     volumes:
       - ./caddy/proxy.Caddyfile:/etc/caddy/Caddyfile:ro
       - ${AXR_DATA}/caddy:/data
@@ -150,6 +240,13 @@ services:
 networks:
   internal:
     internal: true
+  api:
+    internal: true
+
+secrets:
+  # Only for a build behind a proxy that re-signs TLS (AXR_BUILD_CA); empty otherwise.
+  build_ca:
+    file: ${AXR_BUILD_CA:-/dev/null}
 
 volumes:
   db-config:

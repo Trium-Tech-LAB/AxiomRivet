@@ -1,10 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findBannedWords } from "@/i18n/banned-words";
 import { locatePassage } from "../assessment/verify";
+import { REQUIREMENT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { LlmError, type RequirementAnswer, type RequirementModel, type TokenUsage } from "../llm";
+import { isStandardKind } from "../reference/kinds";
+import { mayReachModel } from "../reference/passages";
+import { readReferenceSettings } from "../reference/settings.server";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
-import { foldUnit, THRESHOLD_PATTERN, UNIT_KINDS } from "./values";
+import { foldUnit, THRESHOLD_PATTERN, thresholdWritten, UNIT_KINDS } from "./values";
+
+export { thresholdWritten };
 
 type Client = SupabaseClient<Database>;
 
@@ -29,20 +35,6 @@ type Fragment = {
   section_path: string[];
   document: { piece_kind: string | null };
 };
-
-/**
- * The threshold and its unit as written, on number boundaries, in the passage. Both sides are
- * NFKC-folded for the match only, so a threshold grouped with a no-break space matches.
- */
-export function thresholdWritten(passage: string, threshold: string, unit: string): boolean {
-  const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const folded = passage.normalize("NFKC").toLowerCase();
-  return new RegExp(
-    // Not the tail of a grouped number ("1 500"), nor a unit that goes on ("m" of "m/s").
-    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold.normalize("NFKC"))}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
-    "u",
-  ).test(folded);
-}
 
 /** What a model answer may become: an exact citation, no banned word, a coherent quantity. */
 export function guardProposal(
@@ -71,16 +63,26 @@ export function guardProposal(
 }
 
 /** Proposes requirements for fragments of the project not yet examined, at most a bounded run. */
+const PROPOSER_ROLES: string[] = ["change_manager", "approver", "compliance_officer"];
+
 export async function proposeRequirements(
   supabase: Client,
   model: RequirementModel,
   projectId: string,
 ): Promise<ProposalRun> {
-  const [fragments, scanned, existing] = await Promise.all([
+  // The model is called only for a role that may record a proposal (propose_requirement); the
+  // fragments read below are already limited to the caller's work packages.
+  const roles = await supabase.rpc("my_roles", { p_project_id: projectId });
+  if (roles.error) throw new Error(roles.error.message);
+  if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
+    throw new Error("only a change manager, an approver or a compliance officer proposes");
+  const [settings, fragments, scanned, existing] = await Promise.all([
+    readReferenceSettings(supabase),
     supabase
       .from("fragment")
       .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
       .eq("project_id", projectId)
+      .in("phase", REQUIREMENT_PHASES)
       .order("document_id")
       .order("ordinal"),
     supabase
@@ -95,7 +97,10 @@ export async function proposeRequirements(
     ...(scanned.data ?? []).map((s) => s.fragment_id),
     ...(existing.data ?? []).map((s) => s.fragment_id),
   ]);
-  const todo = (fragments.data ?? []).filter((f) => !done.has(f.id));
+  // Regulations like contract pieces; a standard only while the model switch is on (R17).
+  const todo = (fragments.data ?? []).filter(
+    (f) => !done.has(f.id) && mayReachModel(f.document.piece_kind, settings),
+  );
   const batch: Fragment[] = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
   const run: ProposalRun = {
     proposed: 0,
@@ -106,22 +111,31 @@ export async function proposeRequirements(
     usage: { inputTokens: 0, outputTokens: 0 },
   };
   for (const fragment of batch) {
+    // A standard's passage: the switch is read again right before its call (R17).
+    const callSettings = isStandardKind(fragment.document.piece_kind)
+      ? await readReferenceSettings(supabase)
+      : settings;
+    if (!mayReachModel(fragment.document.piece_kind, callSettings)) continue;
     let answer: RequirementAnswer;
     try {
       run.calls++;
       answer = await model.proposeRequirement(
-        buildRequirementPrompt({
-          text: fragment.text,
-          article: fragment.article,
-          sectionPath: fragment.section_path,
-          pieceKind: fragment.document.piece_kind,
-        }),
+        buildRequirementPrompt(
+          {
+            text: fragment.text,
+            article: fragment.article,
+            sectionPath: fragment.section_path,
+            pieceKind: fragment.document.piece_kind,
+          },
+          callSettings,
+        ),
         {
           id: fragment.id,
           text: fragment.text,
           article: fragment.article,
           sectionPath: fragment.section_path,
           page: null,
+          pieceKind: fragment.document.piece_kind,
         },
       );
     } catch (error) {

@@ -1,17 +1,29 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { LinksPanel } from "@/components/links/LinksPanel";
 import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
+import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { type MessageKey, useT } from "@/i18n";
+import { Textarea } from "@/components/ui/textarea";
+import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
-import { nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
+import { dictionaryOf } from "@/lib/dictionary/dictionary";
+import { decideImpact, type EntryLinks } from "@/lib/links/links";
+import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/office/office";
+import { markChecklistItemFn } from "@/lib/recurring/recurring";
+import { CAUSES } from "@/lib/refusals/list";
+import { refuseRemark } from "@/lib/refusals/refusals";
+import { NEEDS, nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
 import {
+  assignEntry,
   createEntry,
   exportRegisterSheet,
   type getRegister,
@@ -20,6 +32,7 @@ import {
   mapReviewCode,
   pinEntry,
   recordIndexEvent,
+  recordIndexWithFileFn,
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
@@ -27,6 +40,7 @@ import type { ProjectRole } from "@/lib/workflow/workflow";
 
 type Register = Awaited<ReturnType<typeof getRegister>>;
 type Entry = NonNullable<Register["entry"]>;
+type Office = Register["offices"][string];
 type Outcome = { ok: true } | { ok: false; error: string };
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
@@ -34,7 +48,7 @@ const KINDS = ["drawing", "calculation_note", "datasheet", "method_statement", "
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** Runs an action, shows its refusal, and reloads the register when it went through. */
-function useAction() {
+export function useAction() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -56,7 +70,7 @@ function useAction() {
   return { run, error, pending };
 }
 
-function Refusal({ error }: { error: string | null }) {
+export function Refusal({ error }: { error: string | null }) {
   const t = useT();
   if (!error) return null;
   const key = `register.errors.${error}` as MessageKey;
@@ -104,7 +118,12 @@ export function AddEntryForm({
   const create = useServerFn(createEntry);
   const { run, error, pending } = useAction();
   const [form, setForm] = useState({ code: "", title: "", kind: "drawing", wp: "", planned: "" });
-  const field = (name: keyof typeof form, label: MessageKey, input: React.ReactNode) => (
+  const hydrated = useHydrated();
+  // R23: the deliverables usually expected of the chosen package's trade, as templates.
+  const templates = dictionaryOf([
+    workPackages.find((w) => w.id === form.wp)?.trade ?? null,
+  ]).deliverables;
+  const field = (name: string, label: MessageKey, input: React.ReactNode) => (
     <div className="flex flex-col gap-1">
       <Label htmlFor={`${id}-${name}`}>{t(label)}</Label>
       {input}
@@ -183,6 +202,33 @@ export function AddEntryForm({
           ))}
         </select>,
       )}
+      {templates.length > 0 &&
+        field(
+          "template",
+          "dictionary.template",
+          <select
+            id={`${id}-template`}
+            key={form.wp}
+            disabled={!hydrated}
+            className={selectClass}
+            defaultValue=""
+            onChange={(e) => {
+              const x = templates.find((y) => y.id === e.target.value);
+              // A title the person typed is kept; an empty one or a template's is replaced.
+              const label = (y: { id: (typeof templates)[number]["id"] }) =>
+                t(`dictionary.deliverables.${y.id}`);
+              const typed = form.title !== "" && !templates.some((y) => label(y) === form.title);
+              if (x) setForm({ ...form, title: typed ? form.title : label(x), kind: x.kind });
+            }}
+          >
+            <option value="">{t("dictionary.noTemplate")}</option>
+            {templates.map((x) => (
+              <option key={x.id} value={x.id}>
+                {t(`dictionary.deliverables.${x.id}`)}
+              </option>
+            ))}
+          </select>,
+        )}
       {field(
         "planned",
         "register.columns.plannedOn",
@@ -193,7 +239,7 @@ export function AddEntryForm({
           onChange={(e) => setForm({ ...form, planned: e.target.value })}
         />,
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {t("register.add.submit")}
       </Button>
       <div className="basis-full">
@@ -215,6 +261,11 @@ export function ListImport({ projectId }: { projectId: string }) {
     sourceRows: number;
     created: number;
     skipped: { row: number; reason: string }[];
+    prerequisites: {
+      references: number;
+      linked: number;
+      skipped: { row: number; code: string; reason: string }[];
+    };
   } | null>(null);
   const columns = sheets?.find((s) => s.name === mapping.sheet)?.columns ?? [];
   const form = () => {
@@ -257,6 +308,10 @@ export function ListImport({ projectId }: { projectId: string }) {
             workPackage: mapping.workPackage || null,
             plannedOn: mapping.plannedOn || null,
             kind: mapping.kind,
+            kindColumn: mapping.kindColumn || null,
+            neededOn: mapping.neededOn || null,
+            need: mapping.neededOn ? mapping.need || "site" : null,
+            prerequisites: mapping.prerequisites || null,
           }),
         );
         const outcome = await importList({ data });
@@ -314,11 +369,32 @@ export function ListImport({ projectId }: { projectId: string }) {
           {select("title", "register.list.title", true)}
           {select("workPackage", "register.list.workPackage", false)}
           {select("plannedOn", "register.list.plannedOn", false)}
+          {select("kindColumn", "register.list.kindColumn", false)}
+          {select("neededOn", "register.list.neededOn", false)}
+          {mapping.neededOn && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-need`}>{t("register.list.need")}</Label>
+              <select
+                id={`${id}-need`}
+                className={selectClass}
+                value={mapping.need ?? "site"}
+                onChange={(e) => setMapping({ ...mapping, need: e.target.value })}
+              >
+                {NEEDS.map((n) => (
+                  <option key={n} value={n}>
+                    {t(`register.steering.needs.${n}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {select("prerequisites", "register.list.prerequisites", false)}
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-kind`}>{t("register.columns.kind")}</Label>
             <select
               id={`${id}-kind`}
               className={selectClass}
+              disabled={Boolean(mapping.kindColumn)}
               value={mapping.kind}
               onChange={(e) => setMapping({ ...mapping, kind: e.target.value })}
             >
@@ -330,6 +406,9 @@ export function ListImport({ projectId }: { projectId: string }) {
             </select>
           </div>
           <Button type="submit">{t("register.list.import")}</Button>
+          <p className="basis-full text-xs text-muted-foreground">
+            {t("register.list.kindColumnHelp")}
+          </p>
         </div>
       )}
       <Refusal error={error} />
@@ -359,6 +438,27 @@ export function ListImport({ projectId }: { projectId: string }) {
               </li>
             ))}
           </ul>
+          {result.prerequisites.references > 0 && (
+            <>
+              <p data-testid="list-prerequisites">
+                {t("register.list.prerequisitesResult", {
+                  linked: result.prerequisites.linked,
+                  references: result.prerequisites.references,
+                })}
+              </p>
+              <ul>
+                {result.prerequisites.skipped.map((s) => (
+                  <li key={`${s.row}-${s.code}`}>
+                    {t("register.list.prerequisiteSkipped", {
+                      row: s.row,
+                      code: s.code,
+                      reason: t(`register.list.prerequisiteReasons.${s.reason}` as MessageKey),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
     </form>
@@ -451,30 +551,60 @@ export function RowAction({
   roles,
   today,
   projectId,
+  office,
 }: {
   row: RegisterRow;
   roles: ProjectRole[];
   today: string;
   projectId: string;
+  /** R12: the design office producing the entry; it deposits its indices itself. */
+  office?: Office;
 }) {
   const t = useT();
   const record = useServerFn(recordIndexEvent);
+  const recordWithFile = useServerFn(recordIndexWithFileFn);
+  const send = useServerFn(sendRework);
   const { run, error, pending } = useAction();
+  // A click before hydration would submit the form natively and be lost.
+  const hydrated = useHydrated();
+  const busy = pending || !hydrated;
   const [index, setIndex] = useState(
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
   const [date, setDate] = useState(today);
+  // An in-house design office records its index with its file, as an external one deposits it:
+  // the file is imported as the execution document of that index, so a note is read (R19).
+  const [indexFile, setIndexFile] = useState<File | null>(null);
+  // Checked and read before the index is recorded: a refused file leaves the index unrecorded.
+  const draftWithFile = (file: File) =>
+    run(() => {
+      const form = new FormData();
+      form.set("projectId", projectId);
+      form.set("file", file);
+      form.set("options", JSON.stringify({ entryId: row.entryId, index }));
+      return recordWithFile({ data: form });
+    });
   const act = (kind: Parameters<typeof record>[0]["data"]["kind"], extra = {}) =>
     run(() => record({ data: { entryId: row.entryId, kind, ...extra } }));
 
   let action: React.ReactNode = null;
-  if (row.step === "drafting" && has(roles, "producer"))
+  if (row.step === "drafting" && office)
+    action = office.toSend && has(roles, "producer", "change_manager", "checker", "approver") && (
+      <Button
+        size="sm"
+        disabled={busy}
+        onClick={() => run(() => send({ data: { entryId: row.entryId } }))}
+      >
+        {t("register.office.send", { office: office.name })}
+      </Button>
+    );
+  else if (row.step === "drafting" && has(roles, "producer"))
     action = (
       <form
         className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
-          void act("drafted", { index });
+          void (indexFile ? draftWithFile(indexFile) : act("drafted", { index }));
         }}
       >
         <Input
@@ -484,20 +614,28 @@ export function RowAction({
           value={index}
           onChange={(e) => setIndex(e.target.value)}
         />
-        <Button size="sm" disabled={pending}>
+        <Input
+          type="file"
+          aria-label={t("register.actions.indexFile")}
+          title={t("register.actions.indexFileHint")}
+          className="h-8 w-44 text-xs"
+          accept=".pdf,.docx,.xlsx"
+          onChange={(e) => setIndexFile(e.target.files?.[0] ?? null)}
+        />
+        <Button size="sm" disabled={busy}>
           {t("register.actions.recordIndex")}
         </Button>
       </form>
     );
   else if (row.step === "verification" && has(roles, "checker"))
     action = (
-      <Button size="sm" disabled={pending} onClick={() => act("verified")}>
+      <Button size="sm" disabled={busy} onClick={() => act("verified")}>
         {t("register.actions.verify")}
       </Button>
     );
   else if (row.step === "approval" && has(roles, "approver"))
     action = (
-      <Button size="sm" disabled={pending} onClick={() => act("approved")}>
+      <Button size="sm" disabled={busy} onClick={() => act("approved")}>
         {t("register.actions.approve")}
       </Button>
     );
@@ -519,7 +657,7 @@ export function RowAction({
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-        <Button size="sm" disabled={pending}>
+        <Button size="sm" disabled={busy}>
           {t("register.actions.deposit")}
         </Button>
       </form>
@@ -538,13 +676,31 @@ export function RowAction({
         {t("register.codes.open")}
       </Link>
     );
+  // An action the person's roles do not allow is named, with the role it waits for, rather than
+  // left as an empty cell (audit of 1.2).
+  const awaited = action ? undefined : AWAITED_ROLES[row.step];
   return (
     <div className="flex flex-col gap-1">
       {action}
+      {awaited && !(row.step === "drafting" && office) && (
+        <span className="text-xs text-muted-foreground" data-testid="awaited-role">
+          {t("register.actions.awaitedRole", {
+            roles: awaited.map((r) => t(`workflow.roles.${r}`)).join(t("register.actions.or")),
+          })}
+        </span>
+      )}
       <Refusal error={error} />
     </div>
   );
 }
+
+/** The roles each step of an index waits for, when the person looking holds none of them. */
+const AWAITED_ROLES: Partial<Record<RegisterRow["step"], ProjectRole[]>> = {
+  drafting: ["producer"],
+  verification: ["checker"],
+  approval: ["approver"],
+  deposit: ["producer", "change_manager"],
+};
 
 /**
  * The project manager's return of an index. With the project's saved mapping, choosing the file
@@ -654,30 +810,43 @@ export function EntryDetail({
   entry,
   roles,
   today,
+  office,
+  parties,
+  links,
 }: {
   projectId: string;
   entry: Entry;
   roles: ProjectRole[];
   today: string;
+  office?: Office;
+  parties: Register["parties"];
+  links: EntryLinks | null;
 }) {
   const t = useT();
   const id = useId();
-  const record = useServerFn(recordIndexEvent);
+  const giveBack = useServerFn(returnIndex);
   const sort = useServerFn(sortRemarks);
+  const impact = useServerFn(decideImpact);
   const status = useServerFn(recordStatus);
   const pin = useServerFn(pinEntry);
+  const assign = useServerFn(assignEntry);
   const { run, error, pending } = useAction();
   const [selected, setSelected] = useState<string[]>([]);
   const [reason, setReason] = useState("");
+  const [cause, setCause] = useState("");
+  const [remarks, setRemarks] = useState("");
   const [recorded, setRecorded] = useState({ status: "", reason: "" });
   const [pinned, setPinned] = useState({ position: "", reason: "" });
+  const [producer, setProducer] = useState("");
   const { row } = entry;
   const returnStep =
     (row.step === "verification" && has(roles, "checker") && "verification_returned") ||
     (row.step === "approval" && has(roles, "approver") && "approval_returned") ||
     null;
   const sortSome = async (ids: string[], action: "reply_only" | "rework") => {
-    if (await run(() => sort({ data: { commentIds: ids, action } }))) setSelected([]);
+    // Only the remarks just sorted leave the selection: one ticked meanwhile stays ticked.
+    if (await run(() => sort({ data: { commentIds: ids, action } })))
+      setSelected((current) => current.filter((c) => !ids.includes(c)));
   };
 
   return (
@@ -699,20 +868,65 @@ export function EntryDetail({
               {t.plural("register.actions.sort", row.toSort)}
             </a>
           ) : (
-            <RowAction row={row} roles={roles} today={today} projectId={projectId} />
+            <RowAction
+              row={row}
+              roles={roles}
+              today={today}
+              projectId={projectId}
+              office={office}
+            />
           )
         }
       />
       <Refusal error={error} />
 
+      {(row.step === "verification" || row.step === "approval") && entry.checklist.length > 0 && (
+        <EntryChecklist
+          entryId={row.entryId}
+          items={entry.checklist}
+          canMark={row.step === "verification" && has(roles, "checker")}
+        />
+      )}
+
       {returnStep && (
         <form
-          className="flex items-end gap-2"
+          className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => record({ data: { entryId: row.entryId, kind: returnStep, reason } }));
+            const lines = remarks
+              .split("\n")
+              .map((l) => l.trim())
+              .filter(Boolean);
+            void run(() =>
+              giveBack({
+                data: {
+                  entryId: row.entryId,
+                  kind: returnStep,
+                  cause: cause as (typeof CAUSES.index_returned)[number],
+                  reason,
+                  remarks: lines,
+                },
+              }),
+            );
           }}
         >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-cause`}>{t("refusals.columns.cause")}</Label>
+            <select
+              id={`${id}-cause`}
+              className={selectClass}
+              required
+              value={cause}
+              onChange={(e) => setCause(e.target.value)}
+            >
+              <option value="" />
+              {CAUSES.index_returned.map((c) => (
+                <option key={c} value={c}>
+                  {t(`refusals.causes.${c}`)}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${id}-reason`}>{t("register.actions.reason")}</Label>
             <Input
@@ -720,7 +934,21 @@ export function EntryDetail({
               className="w-96"
               required
               value={reason}
+              aria-describedby={`${id}-reason-reader`}
               onChange={(e) => setReason(e.target.value)}
+            />
+            <span id={`${id}-reason-reader`} className="text-xs text-muted-foreground">
+              {t("register.actions.reasonReader")}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-remarks-out`}>{t("register.office.remarks")}</Label>
+            <Textarea
+              id={`${id}-remarks-out`}
+              className="w-96"
+              rows={2}
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
             />
           </div>
           <Button variant="outline" disabled={pending}>
@@ -729,8 +957,12 @@ export function EntryDetail({
         </form>
       )}
 
+      <ExchangeView exchange={entry.exchange} office={office} roles={roles} />
+      {links && <LinksPanel projectId={projectId} links={links} roles={roles} />}
+
       {entry.remarks.length > 0 && (
         <>
+          <SortPending count={entry.sortPending} />
           <div className="flex items-center gap-2 text-sm">
             <span>{t("register.sort.selection")}</span>
             {(["reply_only", "rework"] as const).map((action) => (
@@ -767,14 +999,70 @@ export function EntryDetail({
                       }
                     />
                   </td>
-                  <td className="py-2 pr-3">{remark.text}</td>
-                  <td className="py-2 pr-3 whitespace-nowrap" data-testid="sort">
-                    {t(`register.sort.${remark.action}`)}
+                  <td className="py-2 pr-3">
+                    {remark.text}
+                    {remark.action === "rework" && remark.impacts.length > 0 && (
+                      <ul
+                        className="mt-1 flex flex-col gap-1 text-xs"
+                        aria-label={t("register.sort.impacts")}
+                      >
+                        {remark.impacts.map((i) => (
+                          <li
+                            key={i.linkId}
+                            className="flex flex-wrap items-center gap-1"
+                            data-testid="possible-impact"
+                          >
+                            <span className="text-muted-foreground">
+                              {t("register.sort.impacts")}:
+                            </span>
+                            <span className="font-mono">{i.code}</span>
+                            <span>({t(`links.kinds.${i.kind}`)})</span>
+                            {i.kept !== null && (
+                              <span className="font-semibold" data-testid="impact-decision">
+                                {t(i.kept ? "register.sort.kept" : "register.sort.dropped")}
+                              </span>
+                            )}
+                            {([true, false] as const).map((kept) => (
+                              <Button
+                                key={String(kept)}
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-2 text-xs"
+                                disabled={pending}
+                                onClick={() =>
+                                  run(() =>
+                                    impact({
+                                      data: { commentId: remark.id, linkId: i.linkId, kept },
+                                    }),
+                                  )
+                                }
+                              >
+                                {t(kept ? "register.sort.keep" : "register.sort.drop")}
+                              </Button>
+                            ))}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="py-2 pr-3 whitespace-nowrap">
+                    <span data-testid="sort">{t(`register.sort.${remark.action}`)}</span>
                     {remark.action === "to_sort" && remark.proposed && (
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-muted-foreground" data-testid="sort-proposal">
                         {t("register.sort.proposed", {
                           action: t(`register.sort.${remark.proposed}`),
                         })}
+                        {remark.proposal && (
+                          <>
+                            <div>{t("register.sort.proposedBy")}</div>
+                            {remark.proposal.indicative && (
+                              <div>{t("validation.featureIndicative")}</div>
+                            )}
+                            <div className="mt-1 whitespace-normal">
+                              <FeedbackButton kind="remark_sort" subjectId={remark.proposal.id} />
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </td>
@@ -790,6 +1078,15 @@ export function EntryDetail({
                         {t(`register.sort.${action}`)}
                       </Button>
                     ))}
+                    {remark.notAccepted ? (
+                      <div className="text-xs text-muted-foreground" data-testid="not-accepted">
+                        {t("refusals.notAccepted")} · {t(`refusals.causes.${remark.notAccepted}`)}
+                      </div>
+                    ) : (
+                      remark.action === "reply_only" && (
+                        <NotAccepted commentId={remark.id} onRefusal={run} pending={pending} />
+                      )
+                    )}
                   </td>
                 </tr>
               ))}
@@ -804,6 +1101,39 @@ export function EntryDetail({
             {t("register.more")}
           </summary>
           <div className="mt-3 flex flex-wrap gap-6">
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const party = parties.find((p) => p.id === producer);
+                if (!party) return;
+                // Handing a deliverable to another party opens it to that party: asked once.
+                const name = party.name ?? t("register.holders.us");
+                if (!window.confirm(t("register.office.confirmAssign", { party: name }))) return;
+                void run(() => assign({ data: { entryId: row.entryId, partyId: producer } }));
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-producer`}>{t("register.office.producedBy")}</Label>
+                <select
+                  id={`${id}-producer`}
+                  className={selectClass}
+                  required
+                  value={producer}
+                  onChange={(e) => setProducer(e.target.value)}
+                >
+                  <option value="" />
+                  {parties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name ?? t("register.holders.us")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button variant="outline" size="sm" disabled={pending}>
+                {t("register.office.assign")}
+              </Button>
+            </form>
             <form
               className="flex items-end gap-2"
               onSubmit={(e) => {
@@ -894,5 +1224,302 @@ export function EntryDetail({
         </details>
       )}
     </section>
+  );
+}
+
+/** R12b: we do not accept a remark sorted reply_only, with its cause and a free text. */
+function NotAccepted({
+  commentId,
+  onRefusal,
+  pending,
+}: {
+  commentId: string;
+  onRefusal: (action: () => Promise<Outcome>) => Promise<boolean>;
+  pending: boolean;
+}) {
+  const t = useT();
+  const id = useId();
+  const refuse = useServerFn(refuseRemark);
+  const [cause, setCause] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <details className="text-sm">
+      <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">
+        {t("refusals.notAccepted")}
+      </summary>
+      <form
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onRefusal(() =>
+            refuse({
+              data: {
+                commentId,
+                cause: cause as (typeof CAUSES.remark_not_accepted)[number],
+                note: note || undefined,
+              },
+            }),
+          );
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-cause`}>{t("refusals.columns.cause")}</Label>
+          <select
+            id={`${id}-cause`}
+            className={selectClass}
+            required
+            value={cause}
+            onChange={(e) => setCause(e.target.value)}
+          >
+            <option value="" />
+            {CAUSES.remark_not_accepted.map((c) => (
+              <option key={c} value={c}>
+                {t(`refusals.causes.${c}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-note`}>{t("refusals.columns.note")}</Label>
+          <Input
+            id={`${id}-note`}
+            className="w-64"
+            required={cause === "other"}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
+        <Button size="sm" variant="outline" disabled={pending}>
+          {t("refusals.record")}
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+/** R12: the indices the design office deposited, our returns with their remarks and its replies. */
+function ExchangeView({
+  exchange,
+  office,
+  roles,
+}: {
+  exchange: Entry["exchange"];
+  office?: Office;
+  roles: ProjectRole[];
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const decide = useServerFn(decideRemarkLink);
+  const readDeposit = useServerFn(readDepositFn);
+  const { run, error, pending } = useAction();
+  const { files, returns, rework, links } = exchange;
+  if (!files.length && !returns.length && !rework) return null;
+  const remarkText = new Map(returns.flatMap((r) => r.remarks.map((m) => [m.id, m.body])));
+  const reviewer = has(roles, "producer", "change_manager", "checker", "approver");
+  return (
+    <section aria-label={t("register.office.exchange")} className="flex flex-col gap-3 text-sm">
+      {office && <h3 className="font-semibold">{t("register.office.exchange")}</h3>}
+      {files.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {files.map((f) => (
+            <li key={f.id} data-testid="index-file">
+              {t("register.columns.index")} {f.index} ·{" "}
+              {f.url ? (
+                <a href={f.url} className="text-link underline">
+                  {f.fileName}
+                </a>
+              ) : (
+                f.fileName
+              )}{" "}
+              {/\.(pdf|xlsx|docx)$/i.test(f.fileName) && (
+                <SourceButton source={{ indexFileId: f.id }} className="align-middle" />
+              )}{" "}
+              <span className="text-muted-foreground">{date.format(new Date(f.at))}</span>
+              {f.hours !== null && (
+                <span className="text-muted-foreground" data-testid="declared-hours">
+                  {" "}
+                  · {t("register.office.hours", { hours: number.format(f.hours) })}
+                </span>
+              )}
+              {f.read === false && (
+                <span className="ml-2 inline-flex items-center gap-2" data-testid="deposit-unread">
+                  <Badge variant="outline">{t("register.office.unread")}</Badge>
+                  {f.canRead ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => run(() => readDeposit({ data: { fileId: f.id } }))}
+                    >
+                      {t("register.office.read")}
+                    </Button>
+                  ) : (
+                    <span className="text-muted-foreground">{t("register.office.readWho")}</span>
+                  )}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {rework && (
+        <p data-testid="rework-sent">
+          {t.plural("register.office.sent", rework.remarks.length, {
+            office: office?.name ?? t("register.holders.design_office"),
+            date: date.format(new Date(rework.at)),
+          })}
+          {rework.remarks.flatMap((r) => r.impacts).length > 0 &&
+            ` · ${rework.remarks
+              .flatMap((r) => r.impacts)
+              .map((i) => t("register.office.impact", { code: i.code }))
+              .join(", ")}`}
+        </p>
+      )}
+      {returns.map((r) => (
+        <div key={r.eventId} className="rounded-lg border px-4 py-3" data-testid="our-return">
+          <div className="font-medium">
+            {t(`register.events.${r.kind}`)} · {t("register.columns.index")} {r.index}
+          </div>
+          {r.cause && <p data-testid="cause">{t(`refusals.causes.${r.cause}`)}</p>}
+          {r.reason && <p className="text-muted-foreground">{r.reason}</p>}
+          <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5">
+            {r.remarks.map((m) => (
+              <li key={m.id} data-testid="our-remark">
+                {m.body}
+                {m.replies.map((x) => (
+                  <p key={x.id} className="mt-1 border-l-2 pl-3" data-testid="office-reply">
+                    <span className="text-muted-foreground">
+                      {office?.name ?? t("register.holders.design_office")} ·{" "}
+                    </span>
+                    {x.body}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      {links.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label={t("register.office.raisedAgain")}>
+          {links.map((l) => (
+            <li key={`${l.fromId}>${l.toId}`} className="flex flex-wrap items-center gap-2">
+              <span>
+                {t("register.office.raisedAgain")}: «{remarkText.get(l.fromId)?.slice(0, 60)}» → «
+                {remarkText.get(l.toId)?.slice(0, 60)}»
+              </span>
+              {l.state === "proposed" && reviewer ? (
+                (["confirmed", "rejected"] as const).map((decision) => (
+                  <Button
+                    key={decision}
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() =>
+                      run(() =>
+                        decide({
+                          data: { fromId: l.fromId, toId: l.toId, decision, score: l.score },
+                        }),
+                      )
+                    }
+                  >
+                    {t(decision === "confirmed" ? "chains.links.confirm" : "chains.links.reject")}
+                  </Button>
+                ))
+              ) : (
+                <span className="text-muted-foreground">{t(`chains.links.states.${l.state}`)}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Refusal error={error} />
+    </section>
+  );
+}
+
+/** R37b: the checklist before sending, marked by the checker at verification; the approver sees
+ * how many items are not marked. Never blocks a step. */
+function EntryChecklist({
+  entryId,
+  items,
+  canMark,
+}: {
+  entryId: string;
+  items: Entry["checklist"];
+  canMark: boolean;
+}) {
+  const t = useT();
+  const mark = useServerFn(markChecklistItemFn);
+  const { run, error, pending } = useAction();
+  const hydrated = useHydrated();
+  const unmarked = items.filter((i) => i.mark === null || i.mark === "cleared").length;
+  return (
+    <section
+      aria-label={t("entryChecklist.heading")}
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+      data-testid="entry-checklist"
+    >
+      <h3 className="font-medium">{t("entryChecklist.heading")}</h3>
+      <p className="text-xs text-muted-foreground">{t("entryChecklist.explain")}</p>
+      {unmarked > 0 && (
+        <p className="text-xs" data-testid="checklist-unmarked">
+          {t("entryChecklist.unmarked", { count: unmarked })}
+        </p>
+      )}
+      <ul className="flex flex-col gap-1">
+        {items.map((item) => (
+          <li key={item.itemId} className="flex flex-wrap items-center gap-2">
+            <span className="flex-1">{item.text}</span>
+            <span className="text-xs text-muted-foreground" data-testid="checklist-mark">
+              {t(`entryChecklist.marks.${item.mark ?? "cleared"}`)}
+            </span>
+            {item.mark && item.mark !== "cleared" && item.markedBy && (
+              <span className="text-xs text-muted-foreground" data-testid="checklist-marked-by">
+                {t("entryChecklist.markedBy", {
+                  mark: t(`entryChecklist.marks.${item.mark}`),
+                  who: item.markedBy,
+                })}
+              </span>
+            )}
+            {canMark &&
+              (["handled", "not_applicable", "cleared"] as const)
+                .filter((m) => m !== (item.mark ?? "cleared"))
+                .map((m) => (
+                  <Button
+                    key={m}
+                    size="sm"
+                    variant="outline"
+                    disabled={pending || !hydrated}
+                    onClick={() =>
+                      void run(() => mark({ data: { entryId, itemId: item.itemId, mark: m } }))
+                    }
+                  >
+                    {t(`entryChecklist.marks.${m}`)}
+                  </Button>
+                ))}
+          </li>
+        ))}
+      </ul>
+      <Refusal error={error} />
+    </section>
+  );
+}
+
+/** Remarks the model is still sorting: the register reloads until it is done. */
+function SortPending({ count }: { count: number }) {
+  const t = useT();
+  const router = useRouter();
+  useEffect(() => {
+    if (count === 0) return;
+    const timer = setInterval(() => void router.invalidate(), 3000);
+    return () => clearInterval(timer);
+  }, [count, router]);
+  if (count === 0) return null;
+  return (
+    <p role="status" className="text-sm text-muted-foreground" data-testid="sort-pending">
+      {t.plural("register.sort.pending", count)}
+    </p>
   );
 }

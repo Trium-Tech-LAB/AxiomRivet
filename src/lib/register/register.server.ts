@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { z } from "zod";
-import { type Locale, translate } from "../../i18n";
+import { type Locale, locales, translate } from "../../i18n";
 import {
   AlreadyInChainError,
   type CommentImportResult,
@@ -12,22 +12,44 @@ import { readCodeCell } from "../comments/mapping.server";
 import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
+import { noExchange, readExchanges } from "../office/office.server";
+import { readEntryChecklist } from "../recurring/checklist.server";
+import type { RefusalCause } from "../refusals/list";
+import { all } from "../tags/tags.server";
 import { cleanText } from "../text";
+import { featureIndicative, validatedFeatures } from "../validation/features";
 import {
+  DurationTable,
+  type EntryOverride,
+  forEntry,
+  type Level,
+  type Resolved,
+  type ResolvedValue,
+} from "./calibration";
+import { placedLabel } from "./placed";
+import {
+  type Durations,
   type Holder,
   isLate,
+  latestSubmission,
   list,
+  NEEDS,
+  type Need,
+  NO_WAITING,
   type RegisterRow,
   type Status,
   type StatusReason,
   type Step,
   statusOf,
 } from "./rank";
+import { pendingSorts } from "./sort.server";
 
 type Client = SupabaseClient<Database>;
 type StateRow = Database["public"]["Views"]["register_entry_state"]["Row"];
 
-const toRow = (s: StateRow): RegisterRow => ({
+const toRow = (
+  s: StateRow,
+): Omit<RegisterRow, "neededOn" | "neededNeed" | "waiting" | "latestSubmit"> => ({
   entryId: s.entry_id ?? "",
   code: s.code ?? "",
   title: s.title ?? "",
@@ -49,20 +71,176 @@ const toRow = (s: StateRow): RegisterRow => ({
   pinnedPosition: s.pinned_position,
   pinReason: s.pin_reason,
   openRework: s.open_rework ?? 0,
+  returnDocumentId: s.return_document_id,
 });
 
-export async function readRegister(supabase: Client, projectId: string) {
-  const result = await supabase
-    .from("register_entry_state")
-    .select("*")
-    .eq("project_id", projectId)
-    .order("code");
-  if (result.error) throw new Error(result.error.message);
-  return result.data.map(toRow);
+/** The project's durations as R40 resolves them, and each entry's own overrides. */
+export type Calibration = {
+  rows: ResolvedValue[];
+  entryOverrides: Record<string, EntryOverride[]>;
+  /** When the values were computed: they are recomputed at every read. */
+  computedAt: string;
+  /** Whether a person validated the feature (R40 ships not validated). */
+  validated: boolean;
+};
+
+export async function readCalibration(supabase: Client, projectId: string): Promise<Calibration> {
+  const [resolved, overrides, validated] = await Promise.all([
+    all((from, to) =>
+      supabase
+        .rpc("resolved_durations", { p_project_id: projectId })
+        .order("work_package_id", { nullsFirst: true })
+        .order("kind")
+        .order("duration")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("duration_override")
+        .select("entry_id, duration, value, reason, seq")
+        .eq("project_id", projectId)
+        .not("entry_id", "is", null)
+        .order("seq", { ascending: false })
+        .range(from, to),
+    ),
+    validatedFeatures(supabase),
+  ]);
+  const entryOverrides: Record<string, EntryOverride[]> = {};
+  const seen = new Set<string>();
+  for (const o of overrides) {
+    const key = `${o.entry_id}|${o.duration}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const list = entryOverrides[o.entry_id as string] ?? [];
+    entryOverrides[o.entry_id as string] = list;
+    list.push({
+      duration: o.duration as Resolved,
+      value: o.value,
+      reason: o.reason,
+    });
+  }
+  return {
+    rows: resolved.map(
+      (r): ResolvedValue => ({
+        duration: r.duration as Resolved,
+        workPackageId: r.work_package_id,
+        kind: r.kind,
+        value: r.value,
+        level: r.level as Level,
+        n: r.n,
+        total: r.total,
+        openCounted: r.open_counted,
+        excluded: r.excluded,
+        kindN: r.kind_n,
+        kindTotal: r.kind_total,
+        windowK: r.window_k,
+        minimumM: r.minimum_m,
+        calibratedValue: r.calibrated_value,
+        calibratedLevel: r.calibrated_level as ResolvedValue["calibratedLevel"],
+        enteredDays: r.entered_days,
+        enteredSource: r.entered_source as ResolvedValue["enteredSource"],
+        enteredPassage: r.entered_passage,
+        enteredFragmentId: r.entered_fragment_id,
+        overrideReason: r.override_reason,
+        overrideAt: r.override_at,
+        components: r.components as ResolvedValue["components"],
+      }),
+    ),
+    entryOverrides,
+    computedAt: new Date().toISOString(),
+    validated: validated.has("duration_calibration/1"),
+  };
+}
+
+/** The two values of the latest date to send, for one entry. */
+export function entryDurations(
+  calibration: Calibration,
+  table: DurationTable,
+  row: { entryId: string; workPackageId: string | null; kind: string },
+): Durations {
+  const applied = forEntry(
+    table,
+    row.workPackageId,
+    row.kind,
+    calibration.entryOverrides[row.entryId] ?? [],
+  );
+  return { client_review: applied.client_review, resubmission_margin: applied.resubmission_margin };
+}
+
+export async function readRegister(
+  supabase: Client,
+  projectId: string,
+  calibrationRead?: Promise<Calibration>,
+): Promise<RegisterRow[]> {
+  // Paged: PostgREST returns at most max_rows per request.
+  const [states, needed, waiting, calibration] = await Promise.all([
+    all((from, to) =>
+      supabase
+        .from("register_entry_state")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("code")
+        .order("entry_id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("register_needed_by_current")
+        .select("entry_id, needed_on, need")
+        .eq("project_id", projectId)
+        .order("entry_id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .rpc("register_waiting", { p_project_id: projectId })
+        .order("entry_id")
+        .range(from, to),
+    ),
+    calibrationRead ?? readCalibration(supabase, projectId),
+  ]);
+  const table = new DurationTable(calibration.rows);
+  const neededOf = new Map(needed.map((n) => [n.entry_id as string, n]));
+  const waitingOf = new Map(waiting.map((w) => [w.entry_id, w]));
+  return states.map((s) => {
+    const n = neededOf.get(s.entry_id ?? "");
+    const w = waitingOf.get(s.entry_id ?? "");
+    const neededOn = n?.needed_on ?? null;
+    const base = toRow(s);
+    return {
+      ...base,
+      neededOn,
+      neededNeed: (n?.need ?? null) as Need | null,
+      waiting: w
+        ? {
+            recorded: w.recorded,
+            openEntries: w.open_entries,
+            openItems: w.open_items,
+            hidden: w.hidden,
+          }
+        : NO_WAITING,
+      latestSubmit: latestSubmission(
+        neededOn,
+        entryDurations(calibration, table, base),
+        calibration.validated,
+      ),
+    };
+  });
+}
+
+/** Whether the caller reads our sort of remarks: a full or limited account, never an external. */
+async function sortReader(supabase: Client, projectId: string) {
+  const level = await supabase.rpc("access_level", { p_project_id: projectId });
+  if (level.error) throw new Error(level.error.message);
+  return level.data === "full" || level.data === "limited";
 }
 
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
-export async function readEntry(supabase: Client, entryId: string) {
+export async function readEntry(
+  supabase: Client,
+  entryId: string,
+  calibrationRead?: Promise<Calibration>,
+) {
   const state = await supabase
     .from("register_entry_state")
     .select("*")
@@ -71,7 +249,7 @@ export async function readEntry(supabase: Client, entryId: string) {
   if (state.error) throw new Error(state.error.message);
   if (!state.data) return null;
   const documentId = state.data.return_document_id;
-  const [events, remarks, sorts] = await Promise.all([
+  const [events, remarks, sorts, refused, links, impacts] = await Promise.all([
     supabase
       .from("register_index_event")
       .select("id, index_label, kind, occurred_on, reason, created_at")
@@ -80,28 +258,252 @@ export async function readEntry(supabase: Client, entryId: string) {
     documentId
       ? supabase
           .from("comment")
-          .select("id, ordinal, original_text")
+          .select("id, ordinal, original_text, reviewed_document, work_package_id")
           .eq("document_id", documentId)
           .order("ordinal")
       : null,
     documentId
       ? supabase
           .from("remark_sort_state")
-          .select("comment_id, action, proposed_action")
+          .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
           .eq("document_id", documentId)
       : null,
+    // R12b: the remarks of that return we do not accept, refusals in force only.
+    documentId
+      ? supabase
+          .from("refusal")
+          .select("comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
+          .eq("kind", "remark_not_accepted")
+          .eq("comment.document_id", documentId)
+      : null,
+    // R12a: the links in force of the entry are the possible impacts of each of its remarks.
+    documentId
+      ? supabase
+          .from("entry_link")
+          .select("id, from_entry_id, to_entry_id, kind, entry_link_withdrawal(id)")
+          .or(`from_entry_id.eq.${entryId},to_entry_id.eq.${entryId}`)
+          .order("seq")
+      : null,
+    documentId
+      ? supabase
+          .from("remark_impact")
+          .select("comment_id, link_id, kept")
+          .eq("entry_id", entryId)
+          .order("seq")
+      : null,
   ]);
-  for (const r of [events, remarks, sorts]) if (r?.error) throw new Error(r.error.message);
+  for (const r of [events, remarks, sorts, refused, links, impacts])
+    if (r?.error) throw new Error(r.error.message);
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
+  const validated = sorts?.data?.some((s) => s.proposal_id)
+    ? await validatedFeatures(supabase)
+    : new Set<string>();
+  const refusedOf = new Map(
+    (refused?.data ?? [])
+      .filter((r) => r.refusal_withdrawal.length === 0)
+      .map((r) => [r.comment_id, r.cause as RefusalCause]),
+  );
+  const exchange = (await readExchanges(supabase, [entryId], true)).get(entryId) ?? noExchange();
+  const inForce = (links?.data ?? []).filter((l) => l.entry_link_withdrawal.length === 0);
+  const others = inForce.map((l) =>
+    l.from_entry_id === entryId ? l.to_entry_id : l.from_entry_id,
+  );
+  const named = others.length
+    ? await supabase.from("register_entry").select("id, code, title").in("id", others)
+    : { data: [], error: null };
+  if (named.error) throw new Error(named.error.message);
+  const nameOf = new Map((named.data ?? []).map((e) => [e.id, e]));
+  // Latest decision per remark and link.
+  const keptOf = new Map(
+    (impacts?.data ?? []).map((i) => [`${i.comment_id}>${i.link_id}`, i.kept]),
+  );
+  // R37b: the checklist before sending, marked at verification for the current drafting round.
+  const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
+  const base = toRow(state.data);
+  const steering = await readSteering(supabase, state.data.project_id, base, calibrationRead);
   return {
-    row: toRow(state.data),
+    row: { ...base, ...steering.row },
+    prerequisites: steering.prerequisites,
+    durations: steering.durations,
+    neededBy: steering.neededBy,
     events: events.data ?? [],
+    checklist,
+    exchange,
     remarks: (remarks?.data ?? []).map((r) => ({
       id: r.id,
       text: r.original_text,
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
+      // The model's latest proposal, reported on through its own row (not validated until a
+      // person's review validates its prompt version).
+      // A legacy model row without a prompt version cannot be reported on: not shown as one.
+      proposal:
+        sortOf.get(r.id)?.proposal_id && sortOf.get(r.id)?.proposal_prompt_version
+          ? {
+              id: sortOf.get(r.id)?.proposal_id as string,
+              indicative: featureIndicative(
+                validated,
+                "remark_sort",
+                sortOf.get(r.id)?.proposal_prompt_version ?? null,
+              ),
+            }
+          : null,
+      notAccepted: refusedOf.get(r.id) ?? null,
+      // Only a remark that can travel to the design office (send_rework_package's filter) has
+      // possible impacts through this entry's links.
+      impacts:
+        (r.reviewed_document && r.reviewed_document !== state.data?.code) ||
+        (r.work_package_id && r.work_package_id !== state.data?.work_package_id)
+          ? []
+          : inForce.map((l, i) => ({
+              linkId: l.id,
+              kind: l.kind,
+              code: nameOf.get(others[i] ?? "")?.code ?? "",
+              title: nameOf.get(others[i] ?? "")?.title ?? "",
+              kept: keptOf.get(`${r.id}>${l.id}`) ?? null,
+            })),
     })),
+    /** Remarks of this return the model is still sorting, in this server process. */
+    // Our sort is ours: an external party is never told that a model is sorting the return.
+    sortPending:
+      documentId && (await sortReader(supabase, state.data.project_id))
+        ? pendingSorts(documentId)
+        : 0,
+  };
+}
+
+/** One end of a prerequisite, as the reader sees it. */
+export type PrerequisiteEnd = {
+  id: string;
+  kind: "entry" | "item";
+  targetId: string;
+  label: string;
+  origin: "entered" | "imported";
+};
+
+/**
+ * R39: the needed-by date, the waiting counts and the prerequisites of one entry. `waitsOn` are
+ * the documents this entry waits on, `waitedBy` what waits on it; only rows whose both ends the
+ * reader reads (RLS), the counts covering the others.
+ */
+async function readSteering(
+  supabase: Client,
+  projectId: string,
+  entry: { entryId: string; workPackageId: string | null; kind: string },
+  calibrationRead?: Promise<Calibration>,
+) {
+  const { entryId } = entry;
+  const [needed, waiting, calibration, rows] = await Promise.all([
+    supabase
+      .from("register_needed_by_current")
+      .select("needed_on, need, source, note, decided_at")
+      .eq("entry_id", entryId)
+      .maybeSingle(),
+    all((from, to) =>
+      supabase
+        .rpc("register_waiting", { p_project_id: projectId })
+        .order("entry_id")
+        .range(from, to),
+    ),
+    calibrationRead ?? readCalibration(supabase, projectId),
+    all((from, to) =>
+      supabase
+        .from("register_prerequisite_in_force")
+        .select("id, prerequisite_entry_id, waiting_entry_id, waiting_item_id, origin")
+        .or(`prerequisite_entry_id.eq.${entryId},waiting_entry_id.eq.${entryId}`)
+        .order("seq")
+        .range(from, to),
+    ),
+  ]);
+  if (needed.error) throw new Error(needed.error.message);
+  const entryIds = [
+    ...new Set(
+      rows
+        .flatMap((r) => [r.prerequisite_entry_id, r.waiting_entry_id])
+        .filter((id): id is string => !!id && id !== entryId),
+    ),
+  ];
+  const itemIds = [...new Set(rows.flatMap((r) => (r.waiting_item_id ? [r.waiting_item_id] : [])))];
+  const [entries, items] = await Promise.all([
+    entryIds.length
+      ? supabase.from("register_entry").select("id, code, title").in("id", entryIds)
+      : { data: [], error: null },
+    itemIds.length
+      ? supabase.from("interface_item_current").select("item_id, subject").in("item_id", itemIds)
+      : { data: [], error: null },
+  ]);
+  if (entries.error) throw new Error(entries.error.message);
+  if (items.error) throw new Error(items.error.message);
+  const entryLabel = new Map((entries.data ?? []).map((e) => [e.id, `${e.code} ${e.title}`]));
+  const itemLabel = new Map((items.data ?? []).map((i) => [i.item_id as string, i.subject ?? ""]));
+  const w = waiting.find((x) => x.entry_id === entryId);
+  const neededOn = needed.data?.needed_on ?? null;
+  const applied = forEntry(
+    new DurationTable(calibration.rows),
+    entry.workPackageId,
+    entry.kind,
+    calibration.entryOverrides[entryId] ?? [],
+  );
+  const end = (
+    r: (typeof rows)[number],
+    kind: "entry" | "item",
+    targetId: string,
+    label: string | undefined,
+  ): PrerequisiteEnd[] =>
+    label === undefined
+      ? []
+      : [{ id: r.id as string, kind, targetId, label, origin: r.origin as "entered" | "imported" }];
+  return {
+    row: {
+      neededOn,
+      neededNeed: (needed.data?.need ?? null) as Need | null,
+      waiting: w
+        ? {
+            recorded: w.recorded,
+            openEntries: w.open_entries,
+            openItems: w.open_items,
+            hidden: w.hidden,
+          }
+        : NO_WAITING,
+      latestSubmit: latestSubmission(neededOn, applied, calibration.validated),
+    },
+    durations: {
+      applied,
+      own: calibration.entryOverrides[entryId] ?? [],
+      computedAt: calibration.computedAt,
+      validated: calibration.validated,
+    },
+    neededBy: needed.data
+      ? {
+          source: needed.data.source as "entered" | "imported",
+          note: needed.data.note,
+          decidedAt: needed.data.decided_at as string,
+        }
+      : null,
+    prerequisites: {
+      waitsOn: rows
+        .filter((r) => r.waiting_entry_id === entryId)
+        .flatMap((r) =>
+          end(
+            r,
+            "entry",
+            r.prerequisite_entry_id as string,
+            entryLabel.get(r.prerequisite_entry_id as string),
+          ),
+        ),
+      waitedBy: rows
+        .filter((r) => r.prerequisite_entry_id === entryId)
+        .flatMap((r) =>
+          r.waiting_item_id
+            ? end(r, "item", r.waiting_item_id, itemLabel.get(r.waiting_item_id))
+            : end(
+                r,
+                "entry",
+                r.waiting_entry_id as string,
+                entryLabel.get(r.waiting_entry_id as string),
+              ),
+        ),
+    },
   };
 }
 
@@ -170,20 +572,38 @@ export async function importIndexReturn(
 
 // --- The imported list of documents (step 41): .xlsx, columns mapped by the user. ---
 
-export const listMappingSchema = z.object({
-  sheet: z.string().min(1).max(31),
-  code: z.string().regex(/^[A-Z]{1,3}$/),
-  title: z.string().regex(/^[A-Z]{1,3}$/),
-  workPackage: z
-    .string()
-    .regex(/^[A-Z]{1,3}$/)
-    .nullish(),
-  plannedOn: z
-    .string()
-    .regex(/^[A-Z]{1,3}$/)
-    .nullish(),
-  kind: z.enum(["drawing", "calculation_note", "datasheet", "method_statement", "other"]),
-});
+export const listMappingSchema = z
+  .object({
+    sheet: z.string().min(1).max(31),
+    code: z.string().regex(/^[A-Z]{1,3}$/),
+    title: z.string().regex(/^[A-Z]{1,3}$/),
+    workPackage: z
+      .string()
+      .regex(/^[A-Z]{1,3}$/)
+      .nullish(),
+    plannedOn: z
+      .string()
+      .regex(/^[A-Z]{1,3}$/)
+      .nullish(),
+    kind: z.enum(["drawing", "calculation_note", "datasheet", "method_statement", "other"]),
+    /** When set, each row's kind is read from this column instead of `kind`. */
+    kindColumn: z
+      .string()
+      .regex(/^[A-Z]{1,3}$/)
+      .nullish(),
+    /** R39: the date each document is needed by, and what needs it (one value for the list). */
+    neededOn: z
+      .string()
+      .regex(/^[A-Z]{1,3}$/)
+      .nullish(),
+    need: z.enum(NEEDS).nullish(),
+    /** R39: the codes of the documents each row waits on, separated by "," or ";". */
+    prerequisites: z
+      .string()
+      .regex(/^[A-Z]{1,3}$/)
+      .nullish(),
+  })
+  .refine((m) => !m.neededOn || m.need, { path: ["need"] });
 export type ListMapping = z.infer<typeof listMappingSchema>;
 
 export const LIST_SKIP_REASONS = [
@@ -192,8 +612,55 @@ export const LIST_SKIP_REASONS = [
   "duplicate",
   "unknownWorkPackage",
   "invalidDate",
+  "unknownKind",
+  "invalidNeededDate",
+  "tooManyPrerequisites",
 ] as const;
 export type ListSkip = { row: number; reason: (typeof LIST_SKIP_REASONS)[number] };
+
+/** At most this many prerequisite codes in one cell (import_register_list checks it too). */
+export const MAX_PREREQUISITES_PER_ROW = 50;
+export const PREREQUISITE_SKIP_REASONS = ["unknown", "self", "duplicate", "cycle"] as const;
+export type PrerequisiteSkip = {
+  row: number;
+  code: string;
+  reason: (typeof PREREQUISITE_SKIP_REASONS)[number];
+};
+
+/** The codes of a prerequisites cell: trimmed, NFC, distinct, in cell order. */
+export const prerequisiteCodes = (text: string) => [
+  ...new Set(
+    text
+      .split(/[,;\n]/)
+      .map((c) => c.trim().normalize("NFC"))
+      .filter(Boolean),
+  ),
+];
+
+const foldKind = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[\s_]+/g, " ")
+    .trim();
+
+/**
+ * The register kind a list cell names: its identifier or its label in any interface language,
+ * ignoring case, accents and spacing. Anything else, an empty cell included, names no kind: the
+ * row is skipped and counted rather than given a guessed kind, since R19 inventories and guards a
+ * calculation note by its kind.
+ */
+export function kindFromCell(text: string): ListMapping["kind"] | null {
+  const folded = foldKind(text);
+  if (!folded) return null;
+  for (const kind of listMappingSchema.shape.kind.options) {
+    if (foldKind(kind) === folded) return kind;
+    for (const locale of locales)
+      if (foldKind(translate(locale, `register.kinds.${kind}`)) === folded) return kind;
+  }
+  return null;
+}
 
 /** dd/mm/yyyy, yyyy-mm-dd or a date cell, as yyyy-mm-dd; null when it is not a date. */
 function isoDate(text: string) {
@@ -215,12 +682,18 @@ export async function importRegisterList(
   const sheet = (await loadWorkbook(bytes)).getWorksheet(mapping.sheet);
   if (!sheet) throw new ImportError("unknownSheet");
   const [existing, packages] = await Promise.all([
-    supabase.from("register_entry").select("code").eq("project_id", projectId),
+    all((from, to) =>
+      supabase
+        .from("register_entry")
+        .select("code")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ),
     supabase.from("work_package").select("id, code").eq("project_id", projectId),
   ]);
-  if (existing.error) throw new Error(existing.error.message);
   if (packages.error) throw new Error(packages.error.message);
-  const seen = new Set(existing.data.map((e) => e.code));
+  const seen = new Set(existing.map((e) => e.code));
   const packageOf = new Map(packages.data.map((p) => [p.code, p.id]));
   const text = (column: string | null | undefined, row: number) =>
     column ? cleanText(cellText(sheet.getCell(`${column}${row}`)) ?? "").trim() : "";
@@ -236,6 +709,10 @@ export async function importRegisterList(
     const wp = text(mapping.workPackage, row);
     const planned = text(mapping.plannedOn, row);
     const plannedOn = planned ? isoDate(planned) : null;
+    const kind = mapping.kindColumn ? kindFromCell(text(mapping.kindColumn, row)) : mapping.kind;
+    const needed = text(mapping.neededOn, row);
+    const neededOn = needed ? isoDate(needed) : null;
+    const prerequisites = prerequisiteCodes(text(mapping.prerequisites, row));
     const reason = !code
       ? "noCode"
       : !title
@@ -246,31 +723,60 @@ export async function importRegisterList(
             ? "unknownWorkPackage"
             : planned && !plannedOn
               ? "invalidDate"
-              : null;
-    if (reason) {
-      skipped.push({ row, reason });
+              : !kind
+                ? "unknownKind"
+                : needed && !neededOn
+                  ? "invalidNeededDate"
+                  : prerequisites.length > MAX_PREREQUISITES_PER_ROW
+                    ? "tooManyPrerequisites"
+                    : null;
+    if (reason || !kind) {
+      skipped.push({ row, reason: reason ?? "unknownKind" });
       continue;
     }
     seen.add(code);
     entries.push({
-      project_id: projectId,
+      row,
       code,
       title,
-      kind: mapping.kind,
+      kind,
       work_package_id: wp ? (packageOf.get(wp) ?? null) : null,
       planned_on: plannedOn,
-      planned_source: plannedOn ? "imported" : null,
+      needed_on: neededOn,
+      prerequisites,
     });
   }
-  if (entries.length > 0) {
-    const inserted = await supabase.from("register_entry").insert(entries);
-    if (inserted.error) {
-      if (inserted.error.code === "42501")
-        return { ok: false as const, error: "forbidden" as const };
-      throw new Error(inserted.error.message);
-    }
+  const empty = { references: 0, linked: 0, skipped: [] as PrerequisiteSkip[] };
+  if (entries.length === 0)
+    return { ok: true as const, sourceRows, created: 0, skipped, prerequisites: empty };
+  // One transaction: the entries, their needed-by dates and their prerequisites.
+  const imported = await supabase.rpc("import_register_list", {
+    p_project_id: projectId,
+    p_rows: entries,
+    p_need: (mapping.need ?? null) as Need,
+  });
+  if (imported.error) {
+    if (imported.error.code === "42501") return { ok: false as const, error: "forbidden" as const };
+    throw new Error(imported.error.message);
   }
-  return { ok: true as const, sourceRows, created: entries.length, skipped };
+  const result = imported.data as {
+    created: number;
+    duplicates: ListSkip[];
+    references: number;
+    linked: number;
+    skipped: PrerequisiteSkip[];
+  };
+  return {
+    ok: true as const,
+    sourceRows,
+    created: result.created,
+    skipped: [...skipped, ...result.duplicates].sort((a, b) => a.row - b.row),
+    prerequisites: {
+      references: result.references,
+      linked: result.linked,
+      skipped: result.skipped,
+    },
+  };
 }
 
 // --- Export: one sheet of the register, in ranked order. ---
@@ -315,9 +821,7 @@ export async function exportRegister(
         ? t("register.recorded", { reason: row.recordedReason ?? "" })
         : t(`register.reasons.${row.derivedReason}`, { code: row.latestCode ?? "" }),
       isLate(row, today) ? t("register.late") : "",
-      row.placedBy
-        ? t(`register.criteria.c${row.placedBy.criterion}`, { value: row.placedBy.value })
-        : "",
+      row.placedBy ? placedLabel(t, row.placedBy) : "",
     ]);
   }
   sheet.columns.forEach((column, i) => {

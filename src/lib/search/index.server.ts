@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONTRACT_PHASES } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { type Embedder, localEmbedder } from "./embedder.server";
 import { type Point, Qdrant } from "./qdrant.server";
@@ -56,7 +57,14 @@ async function upsertFragments(
 
 async function ensureCollection(qdrant: Qdrant, embedder: Embedder): Promise<string> {
   const collection = collectionFor(embedder);
-  if (!(await qdrant.exists(collection))) await qdrant.create(collection, embedder.dimension);
+  if (!(await qdrant.exists(collection)))
+    try {
+      await qdrant.create(collection, embedder.dimension);
+    } catch (error) {
+      // Two imports at once both see no collection: the second creation is refused (409), and
+      // the collection the first one created serves both.
+      if (!(await qdrant.exists(collection))) throw error;
+    }
   return collection;
 }
 
@@ -79,6 +87,8 @@ export async function indexDocument(
       .from("fragment")
       .select("id, project_id, text")
       .eq("document_id", documentId)
+      // R17: no regulation or standard (phase reference) enters the index, whatever the settings.
+      .in("phase", CONTRACT_PHASES)
       .order("ordinal")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);
@@ -108,6 +118,7 @@ export async function rebuildIndex(
     const page = await db
       .from("fragment")
       .select("id, project_id, text")
+      .in("phase", CONTRACT_PHASES)
       .order("id")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);

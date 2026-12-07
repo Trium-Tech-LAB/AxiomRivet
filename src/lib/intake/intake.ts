@@ -37,7 +37,7 @@ export const stageIntake = createServerFn({ method: "POST" })
     );
     let model: ModelClient | null = null;
     try {
-      model = await resolveModel("default");
+      model = await resolveModel("piece_classification");
     } catch (error) {
       if (!(error instanceof NoProviderError)) throw error;
     }

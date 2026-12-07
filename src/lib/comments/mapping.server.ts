@@ -4,7 +4,14 @@ import { cellText, loadWorkbook, type SheetPreview } from "./xlsx";
 
 type Client = SupabaseClient<Database>;
 
-export const MAPPED_FIELDS = ["comment", "reviewedDocument", "itemMark", "author"] as const;
+export const MAPPED_FIELDS = [
+  "comment",
+  "reviewedDocument",
+  "itemMark",
+  "author",
+  "workPackage",
+  "dueDate",
+] as const;
 type MappedField = (typeof MAPPED_FIELDS)[number];
 
 /** A review-sheet mapping as the import form uses it: column letters, and the review code cell. */
@@ -47,6 +54,8 @@ export async function findSavedMapping(
         reviewedDocument: columns.reviewedDocument?.column ?? null,
         itemMark: columns.itemMark?.column ?? null,
         author: columns.author?.column ?? null,
+        workPackage: columns.workPackage?.column ?? null,
+        dueDate: columns.dueDate?.column ?? null,
       },
       codeCell: row.code_cell,
     };

@@ -24,6 +24,7 @@ const fragment = (id: string, text: string): CandidateFragment => ({
   article: "3.2.1",
   page: 4,
   text,
+  pieceKind: "cctp",
 });
 
 const output = (overrides: Partial<LlmAssessment> = {}): LlmAssessment => ({
@@ -492,6 +493,7 @@ describe("buildPrompt: residual injection surface and cost bounds", () => {
         article: forged,
         page: 1,
         text: "texte",
+        pieceKind: "cctp",
       },
     ];
     const { user } = buildPrompt("c", candidates);
@@ -517,6 +519,7 @@ describe("buildPrompt: residual injection surface and cost bounds", () => {
         sectionPath: [],
         article: null,
         page: null,
+        pieceKind: "cctp",
         text: `${filler}FRAGMENT-TAIL`,
       },
     ]);

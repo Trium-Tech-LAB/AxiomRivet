@@ -1,0 +1,535 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { beforeAll, describe, expect, it } from "vitest";
+import { fireSafetyOf, pairToCheck, runComparison } from "@/lib/datasheet/compare.server";
+import { importExecutionFile } from "@/lib/execution/import.server";
+import { SimulatedModel } from "@/lib/llm";
+import { createAudit, readAudits } from "@/lib/sampled-audit/sampled-audit.server";
+import { importSpecificationFile } from "@/lib/specification/import.server";
+import { DS_REQUIREMENTS } from "../fixtures/datasheets";
+import { addExternal, ok } from "./access-setup";
+import { datasheet, file, writeRequirement } from "./datasheet-setup";
+import { type Db, newUser, serviceClient } from "./helpers";
+import { must } from "./register-setup";
+
+// R22: a datasheet compared with the contract. The database keeps only rows whose citations it
+// can check again, whatever the write path; an external party reads nothing of a comparison and a
+// limited account only those of its work packages; a row takes feedback, enters the sampled
+// audit, and a quantified pair becomes a check. Fabricated corpus of the R22 bench.
+
+type Team = {
+  owner: Awaited<ReturnType<typeof newUser>>;
+  limited: Awaited<ReturnType<typeof newUser>>;
+  office: Awaited<ReturnType<typeof newUser>>;
+  projectId: string;
+  wp: { CVC: string; DES: string };
+  docs: { cctp: string; old: string; cta: string; ved: string };
+  /** The version of each requirement the bench names, as the test wrote it last. */
+  versions: Record<string, string>;
+  requirements: Record<string, string>;
+};
+let t: Team;
+
+beforeAll(async () => {
+  const [owner, limited, office] = await Promise.all([newUser(), newUser(), newUser()]);
+  const { id: projectId } = await must(
+    owner.db.from("project").insert({ name: "Datasheets" }).select("id").single(),
+  );
+  const wp = {
+    CVC: await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CVC",
+        p_name: "CVC",
+        p_trade: "hvac",
+      }),
+    ),
+    DES: await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "DES",
+        p_name: "Désenfumage",
+        p_trade: "smoke_control",
+      }),
+    ),
+  };
+  const piece = async (name: string) => {
+    const r = await importSpecificationFile(owner.db, projectId, file(name));
+    if (!r.ok) throw new Error(r.error);
+    return r.documentId;
+  };
+  const cctp = await piece("datasheet-cctp.docx");
+  const old = await piece("datasheet-cctp-old.docx");
+  await must(
+    owner.db.rpc("record_baseline_entry", {
+      p_document_id: old,
+      p_in_baseline: false,
+      p_effective_on: null as unknown as string,
+    }),
+  );
+  const versions: Record<string, string> = {};
+  const requirements: Record<string, string> = {};
+  for (const key of ["R01", "R02", "R03", "R04", "R05", "R08", "R18", "R20", "R21"]) {
+    const r = await writeRequirement(owner.db, key === "R21" ? old : cctp, key, wp);
+    versions[key] = r.version;
+    requirements[key] = r.requirement;
+  }
+  const cta = await datasheet(
+    owner.db,
+    projectId,
+    "FT-CVC-CTA-01",
+    wp.CVC,
+    "datasheet-cta-01.docx",
+  );
+  const ved = await datasheet(
+    owner.db,
+    projectId,
+    "FT-DES-VED-01",
+    wp.DES,
+    "datasheet-ved-01.docx",
+  );
+
+  const internal = await must(
+    owner.db.from("party").select("id").eq("project_id", projectId).eq("kind", "internal").single(),
+  );
+  await must(
+    owner.db.rpc("add_party_member", {
+      p_party_id: internal.id,
+      p_email: limited.email,
+      p_work_package_ids: [wp.DES],
+    }),
+  );
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: limited.email,
+      p_role: "checker",
+    }),
+  );
+  const officeParty = await must(
+    owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE Fictif" }),
+  );
+  await addExternal(owner.db, officeParty, office.email, [wp.CVC, wp.DES]);
+  t = {
+    owner,
+    limited,
+    office,
+    projectId,
+    wp,
+    docs: { cctp, old, cta, ved },
+    versions,
+    requirements,
+  };
+}, 180_000);
+
+const rowsOf = async (db: Db, document: string) => {
+  const comparisons = await must(
+    db
+      .from("datasheet_comparison")
+      .select("id, outcome")
+      .eq("document_id", document)
+      .order("seq", { ascending: false }),
+  );
+  const latest = comparisons[0];
+  if (!latest) return { comparison: null, rows: [] };
+  const rows = await must(
+    db.from("datasheet_row").select("*").eq("comparison_id", latest.id).order("ordinal"),
+  );
+  return { comparison: latest, rows };
+};
+
+describe("datasheet comparison (R22)", () => {
+  it("records only rows whose citations hold, against the baseline in force", async () => {
+    const result = await runComparison(t.owner.db, new SimulatedModel(), t.docs.cta);
+    expect(result.error).toBeNull();
+    expect(result.outcome).toBe("compared");
+    const { rows } = await rowsOf(t.owner.db, t.docs.cta);
+    const fragments = await must(
+      t.owner.db.from("fragment").select("id, text").eq("document_id", t.docs.cta),
+    );
+    for (const r of rows.filter((x) => x.fragment_id)) {
+      const f = fragments.find((x) => x.id === r.fragment_id);
+      expect(f?.text, r.passage ?? "").toContain(r.passage);
+    }
+    const flow = rows.find((r) => r.requirement_id === t.requirements.R01);
+    expect(flow).toMatchObject({ kind: "pair", value: "3 000", flag: "gap" });
+    // Proposed only, rejected after validation, of the smoke control package, out of the baseline.
+    for (const decoy of ["R02", "R04", "R20", "R21"])
+      expect(rows.map((r) => r.requirement_id)).not.toContain(t.requirements[decoy]);
+  });
+
+  it("refuses a forged row whatever the write path", async () => {
+    const fragment = await must(
+      t.owner.db
+        .from("fragment")
+        .select("id, text")
+        .eq("document_id", t.docs.cta)
+        .like("text", "%3 000 m³/h%")
+        .single(),
+    );
+    const vedFragment = await must(
+      t.owner.db
+        .from("fragment")
+        .select("id, text")
+        .eq("document_id", t.docs.ved)
+        .limit(1)
+        .single(),
+    );
+    const line = "Débit d'air soufflé nominal de la centrale : 3 000 m³/h.";
+    const requirement = (key: string) => ({
+      requirement_version_id: t.versions[key],
+      requirement_passage: DS_REQUIREMENTS.find((r) => r.key === key)?.passage,
+    });
+    const pair = (over: Record<string, unknown>) => ({
+      kind: "pair",
+      fragment_id: fragment.id,
+      passage: line,
+      value: "3 000",
+      unit: "m³/h",
+      ...requirement("R01"),
+      flag: "gap",
+      ...over,
+    });
+    const record = (rows: unknown[], outcome: "compared" | "nothing_found" = "compared") =>
+      t.owner.db.rpc("record_datasheet_comparison", {
+        p_document_id: t.docs.cta,
+        p_outcome: outcome,
+        p_requirement_count: 1,
+        p_removed: 0,
+        p_model: "forged",
+        p_prompt_version: "datasheet-1",
+        p_rows: rows as never,
+      });
+    expect((await record([pair({})])).error).toBeNull();
+    const forged: [string, Record<string, unknown>][] = [
+      ["a near-substring", { passage: line.replace("3 000", "3 100") }],
+      ["a passage too short", { passage: "3 000 m³/h", value: "3 000" }],
+      [
+        "a fragment of another datasheet",
+        { fragment_id: vedFragment.id, passage: vedFragment.text },
+      ],
+      ["a value not written", { value: "3 200" }],
+      ["a unit outside the list", { unit: "m³" }],
+      ["the tail of a grouped number", { value: "000" }],
+      ["a unit not written next to the value", { unit: "kW" }],
+      ["a flag the bound does not give", { flag: "within" }],
+      ["a pair to compare that the bound settles", { flag: "to_compare" }],
+      ["a proposed requirement", requirement("R02")],
+      ["a requirement rejected after validation", requirement("R04")],
+      ["a requirement of another work package", requirement("R20")],
+      ["a requirement out of the baseline", requirement("R21")],
+      [
+        "a passage beside the requirement's",
+        { requirement_passage: "débit d'air neuf soufflé par la centrale CTA-02" },
+      ],
+    ];
+    for (const [name, over] of forged) {
+      const { error } = await record([pair(over)]);
+      expect(error?.code, name).toBe("23514");
+    }
+    expect((await record([])).error?.code).toBe("22023");
+    const unknownPrompt = await t.owner.db.rpc("record_datasheet_comparison", {
+      p_document_id: t.docs.cta,
+      p_outcome: "compared",
+      p_requirement_count: 1,
+      p_removed: 0,
+      p_model: "forged",
+      p_prompt_version: "datasheet-9",
+      p_rows: [pair({})] as never,
+    });
+    expect(unknownPrompt.error?.code).toBe("22023");
+    expect((await record([pair({})], "nothing_found")).error?.code).toBe("22023");
+    // Insert-only, and never written past the function.
+    const { rows } = await rowsOf(t.owner.db, t.docs.cta);
+    const row = rows[0];
+    if (!row) throw new Error("no row");
+    expect(
+      (await t.owner.db.from("datasheet_row").update({ flag: "within" }).eq("id", row.id)).error,
+    ).not.toBeNull();
+    expect(
+      (
+        await t.owner.db
+          .from("datasheet_row")
+          .insert({ ...row, id: undefined, ordinal: 99 } as never)
+      ).error,
+    ).not.toBeNull();
+  });
+
+  it("shows an external party nothing and a limited account its work packages only", async () => {
+    expect((await runComparison(t.owner.db, new SimulatedModel(), t.docs.ved)).error).toBeNull();
+    for (const table of ["datasheet_comparison", "datasheet_row"] as const)
+      expect(await must(t.office.db.from(table).select("id"))).toEqual([]);
+    const byOffice = await t.office.db.rpc("record_datasheet_comparison", {
+      p_document_id: t.docs.cta,
+      p_outcome: "nothing_found",
+      p_requirement_count: 0,
+      p_removed: 0,
+      p_model: "x",
+      p_prompt_version: "datasheet-1",
+      p_rows: [],
+    });
+    expect(byOffice.error?.code).toBe("42501");
+
+    expect((await rowsOf(t.limited.db, t.docs.cta)).comparison).toBeNull();
+    const ved = await rowsOf(t.limited.db, t.docs.ved);
+    expect(ved.comparison?.outcome).toBe("compared");
+    expect(ved.rows.length).toBe((await rowsOf(t.owner.db, t.docs.ved)).rows.length);
+    await expect(runComparison(t.limited.db, new SimulatedModel(), t.docs.cta)).rejects.toThrow();
+    expect((await runComparison(t.limited.db, new SimulatedModel(), t.docs.ved)).error).toBeNull();
+  });
+
+  it("takes feedback on a row and puts the rows in the sampled audit", async () => {
+    const { rows } = await rowsOf(t.owner.db, t.docs.cta);
+    const gap = rows.find((r) => r.flag === "gap");
+    if (!gap) throw new Error("no gap");
+    expect(
+      (
+        await t.owner.db.rpc("send_feedback", {
+          p_subject_kind: "datasheet_row",
+          p_subject_id: gap.id,
+          p_category: "wrong",
+        })
+      ).error,
+    ).toBeNull();
+    const feedback = await must(
+      t.owner.db.from("feedback").select("subject_key, subject_version").eq("subject_id", gap.id),
+    );
+    expect(feedback).toEqual([{ subject_key: "datasheet_comparison", subject_version: 1 }]);
+    const population = await must(
+      serviceClient().rpc("audit_population", {
+        p_project_id: t.projectId,
+        p_period_start: new Date(Date.now() - 3_600_000).toISOString(),
+        p_period_end: new Date(Date.now() + 3_600_000).toISOString(),
+      }),
+    );
+    expect(population.find((p) => p.result_id === gap.id)).toMatchObject({
+      result_kind: "datasheet_row",
+      subject_key: "datasheet_comparison",
+      stratum: "finding",
+    });
+  });
+
+  it("turns a quantified pair into a check with the stated value proposed", async () => {
+    const deliverable = await must(
+      t.owner.db.rpc("create_deliverable", { p_project_id: t.projectId, p_title: "Note CTA" }),
+    );
+    await ok(
+      t.owner.db.rpc("set_work_package", {
+        p_table: "deliverable",
+        p_row_id: deliverable,
+        p_work_package_id: t.wp.CVC,
+      }),
+    );
+    const { rows } = await rowsOf(t.owner.db, t.docs.cta);
+    const flow = rows.find((r) => r.requirement_id === t.requirements.R01);
+    if (!flow) throw new Error("no pair");
+    const made = await pairToCheck(t.owner.db, flow.id, deliverable, "CTA-01");
+    expect(made.error).toBeNull();
+    const check = await must(
+      t.owner.db
+        .from("rule_check")
+        .select("rule, requirement_id")
+        .eq("id", made.checkId as string)
+        .single(),
+    );
+    expect(check).toEqual({ rule: "threshold", requirement_id: t.requirements.R01 });
+    const inputs = await must(
+      t.owner.db
+        .from("check_input")
+        .select("name, value, unit, status, source")
+        .eq("check_id", made.checkId as string),
+    );
+    expect(inputs).toEqual([
+      { name: "value", value: "3 000", unit: "m³/h", status: "proposed", source: "passage" },
+    ]);
+    const unquantified = rows.find((r) => r.kind !== "pair");
+    if (unquantified)
+      expect((await pairToCheck(t.owner.db, unquantified.id, deliverable, "x")).error).toEqual({
+        code: "AR001",
+      });
+  });
+});
+
+describe("fire and smoke dampers outside smoke control (R28)", () => {
+  it("reads a damper datasheet of any package as fire safety, unless a person marks it otherwise", async () => {
+    // The smoke damper's datasheet, filed under the HVAC package this time.
+    const damper = await datasheet(
+      t.owner.db,
+      t.projectId,
+      "FT-CVC-VDS-02",
+      t.wp.CVC,
+      "datasheet-vds-01.docx",
+    );
+    const reasons = async () => {
+      const read = await fireSafetyOf(t.owner.db, t.projectId, [damper, t.docs.cta, t.docs.ved]);
+      return [damper, t.docs.cta, t.docs.ved].map((d) => read.get(d)?.reason ?? null);
+    };
+    expect(await reasons()).toEqual(["term", null, "package"]);
+
+    const mark = (db: Db, document: string, equipment: boolean | null) =>
+      db.rpc("set_fire_safety_equipment", {
+        p_document_id: document,
+        p_equipment: equipment as boolean,
+      });
+    // A design office marks nothing, nor does a limited account outside its packages.
+    expect((await mark(t.office.db, damper, false)).error?.code).toBe("42501");
+    expect((await mark(t.limited.db, damper, false)).error).not.toBeNull();
+    // A person decides either way; null gives the datasheet back to the reading of its terms.
+    expect((await mark(t.owner.db, damper, false)).error).toBeNull();
+    expect((await mark(t.owner.db, t.docs.cta, true)).error).toBeNull();
+    expect(await reasons()).toEqual([null, "person", "package"]);
+    // The smoke control package decides whatever a person marks.
+    expect((await mark(t.owner.db, t.docs.ved, false)).error).toBeNull();
+    expect((await mark(t.owner.db, damper, null)).error).toBeNull();
+    expect(await reasons()).toEqual(["term", "person", "package"]);
+    // Only a datasheet document is marked.
+    expect((await mark(t.owner.db, t.docs.cctp, true)).error).not.toBeNull();
+
+    // Every marking kept, in the audit chain; never changed or removed; the office reads none.
+    const rows = await must(
+      t.owner.db.from("datasheet_fire_safety").select("id, equipment").eq("document_id", damper),
+    );
+    expect(rows.map((r) => String(r.equipment)).sort()).toEqual(["false", "null"]);
+    const first = rows[0]?.id as string;
+    const service = serviceClient();
+    expect(
+      (await service.from("datasheet_fire_safety").update({ equipment: true }).eq("id", first))
+        .error,
+    ).not.toBeNull();
+    expect(
+      (await service.from("datasheet_fire_safety").delete().eq("id", first)).error,
+    ).not.toBeNull();
+    expect(await must(t.office.db.from("datasheet_fire_safety").select("id"))).toEqual([]);
+  });
+
+  it("keeps a damper's marking to the index it was made on (review S3)", async () => {
+    const entry = await must(
+      t.owner.db
+        .from("register_entry")
+        .insert({
+          project_id: t.projectId,
+          code: "FT-CVC-VDS-03",
+          title: "FT-CVC-VDS-03",
+          kind: "datasheet",
+          work_package_id: t.wp.CVC,
+        })
+        .select("id")
+        .single(),
+    );
+    // Each index its own bytes (the same file would be the same document): the damper's datasheet
+    // with its project tag changed in the text.
+    const variant = (index: string) => {
+      const files = unzipSync(file("datasheet-vds-01.docx").bytes);
+      const xml = strFromU8(files["word/document.xml"] as Uint8Array);
+      // A paragraph of its own at the end of the body, so the text differs whatever the runs are.
+      files["word/document.xml"] = strToU8(
+        xml.replace("</w:body>", `<w:p><w:r><w:t>Indice ${index}.</w:t></w:r></w:p></w:body>`),
+      );
+      return { name: `datasheet-vds-03${index}.docx`, type: "", bytes: zipSync(files) };
+    };
+    const importIndex = async (index: string) => {
+      await must(
+        t.owner.db.rpc("record_index_event", {
+          p_entry_id: entry.id,
+          p_kind: "drafted",
+          p_index: index,
+        }),
+      );
+      const imported = await importExecutionFile(t.owner.db, t.projectId, variant(index), {
+        entryId: entry.id,
+        index,
+      });
+      if (!imported.ok) throw new Error(imported.error);
+      return imported.documentId;
+    };
+    const a = await importIndex("A");
+    // Index A is returned at its verification; index B is drafted.
+    const checker = await newUser();
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: checker.email,
+        p_role: "checker",
+      }),
+    );
+    await must(
+      checker.db.rpc("record_index_event", {
+        p_entry_id: entry.id,
+        p_kind: "verification_returned",
+        p_index: "A",
+        p_reason: "Reprendre la fiche.",
+      }),
+    );
+    expect(
+      (await t.owner.db.rpc("set_fire_safety_equipment", { p_document_id: a, p_equipment: false }))
+        .error,
+    ).toBeNull();
+    const b = await importIndex("B");
+    expect(b).not.toBe(a);
+    const read = await fireSafetyOf(t.owner.db, t.projectId, [a, b]);
+    expect([read.get(a)?.reason ?? null, read.get(b)?.reason ?? null]).toEqual([null, "term"]);
+  });
+
+  it("makes a damper pair a smoke control check, and keeps its value within out of the audit", async () => {
+    // A project of its own, so that the audit draws every row of the damper's comparison.
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Damper in HVAC" }).select("id").single(),
+    );
+    const cvc = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CVC",
+        p_name: "CVC",
+        p_trade: "hvac",
+      }),
+    );
+    const cctp = await importSpecificationFile(owner.db, projectId, file("datasheet-cctp.docx"));
+    if (!cctp.ok) throw new Error(cctp.error);
+    for (const key of ["R31", "R32", "R33", "R34"])
+      await writeRequirement(owner.db, cctp.documentId, key, { CVC: cvc, DES: cvc });
+    const damper = await datasheet(
+      owner.db,
+      projectId,
+      "FT-CVC-VDS-01",
+      cvc,
+      "datasheet-vds-01.docx",
+    );
+    expect((await runComparison(owner.db, new SimulatedModel(), damper)).error).toBeNull();
+    const { rows } = await rowsOf(owner.db, damper);
+    const within = rows.find((r) => r.flag === "within");
+    const pair = rows.find((r) => r.kind === "pair" && r.value !== null);
+    if (!within || !pair) throw new Error("no within row or quantified pair");
+
+    const deliverable = await must(
+      owner.db.rpc("create_deliverable", {
+        p_project_id: projectId,
+        p_title: "Note VDS",
+        p_work_package_id: cvc,
+      }),
+    );
+    const made = await pairToCheck(owner.db, pair.id, deliverable, "VDS-01");
+    expect(made.error).toBeNull();
+    const check = await must(
+      owner.db
+        .from("rule_check")
+        .select("rule")
+        .eq("id", made.checkId as string)
+        .single(),
+    );
+    expect(check.rule).toBe("smoke_threshold");
+
+    const audit = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+      sizes: { finding: 100, no_gap: 100, not_found: 100, other: 100 },
+    });
+    if (!audit.ok) throw new Error(JSON.stringify(audit));
+    const read = await readAudits(owner.db, projectId, audit.id);
+    if (!read.allowed || !read.audit) throw new Error("no audit");
+    const drawn = read.audit.items.filter((i) => i.kind === "datasheet_row");
+    const item = drawn.find((i) => i.datasheet?.passage === within.passage);
+    expect(item?.datasheet?.flag).toBe("not_shown");
+    expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
+  });
+});

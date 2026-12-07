@@ -1,0 +1,530 @@
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { FileSearch } from "lucide-react";
+import { useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { useOpenSource } from "@/components/source/SourceViewer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { type MessageKey, useLocale, useT } from "@/i18n";
+import {
+  ASSISTANT_PIECE_KINDS,
+  type AskError,
+  askFn,
+  assistantScreen,
+  type Exchange,
+  type PresetGroup,
+  presetFn,
+} from "@/lib/assistant/screen";
+import {
+  ASSISTANT_PHASES,
+  type CitationLabels,
+  MAX_QUESTION_CHARS,
+  type StoredCitation,
+} from "@/lib/assistant/values";
+
+export const Route = createFileRoute("/_app/projects/$projectId_/assistant")({
+  loader: ({ params }) => assistantScreen({ data: { projectId: params.projectId } }),
+  component: AssistantScreen,
+});
+
+type Screen = Awaited<ReturnType<typeof assistantScreen>>;
+const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+
+/** Today in Paris: the default date a question is asked at. */
+const today = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+function AssistantScreen() {
+  const t = useT();
+  const data = Route.useLoaderData();
+  const internal = data.level === "full" || data.level === "limited";
+  return (
+    <section className="mx-auto flex max-w-4xl flex-col gap-8 px-6 pt-2 pb-10">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("assistant.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("assistant.intro")}</p>
+      </div>
+      {internal && <QuestionForm data={data} />}
+      <PresetForm data={data} />
+      <History data={data} />
+    </section>
+  );
+}
+
+function QuestionForm({ data }: { data: Screen }) {
+  const t = useT();
+  const router = useRouter();
+  const ask = useServerFn(askFn);
+  const params = Route.useParams();
+  const hydrated = useHydrated();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<AskError | null>(null);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const value = (key: string) => String(form.get(key) ?? "") || null;
+        setPending(true);
+        setError(null);
+        try {
+          const result = await ask({
+            data: {
+              projectId: params.projectId,
+              question: String(form.get("question") ?? ""),
+              asOf: value("asOf") ?? today(),
+              phase: value("phase") as (typeof ASSISTANT_PHASES)[number] | null,
+              pieceKind: value("kind") as (typeof ASSISTANT_PIECE_KINDS)[number] | null,
+              workPackageId: value("wp"),
+            },
+          });
+          if (!result.ok) setError(result.error);
+          else await router.invalidate();
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <Label htmlFor="assistant-question">{t("assistant.question")}</Label>
+      <Textarea
+        id="assistant-question"
+        name="question"
+        required
+        maxLength={MAX_QUESTION_CHARS}
+        placeholder={t("assistant.placeholder")}
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="flex items-center gap-2">
+          <label htmlFor="assistant-as-of">{t("assistant.asOf")}</label>
+          <Input
+            id="assistant-as-of"
+            name="asOf"
+            type="date"
+            className="h-9 w-auto"
+            defaultValue={today()}
+          />
+        </span>
+        <label className="flex items-center gap-2">
+          {t("assistant.phase")}
+          <select name="phase" className={selectClass} disabled={!hydrated} defaultValue="">
+            <option value="">{t("assistant.all")}</option>
+            {ASSISTANT_PHASES.map((p) => (
+              <option key={p} value={p}>
+                {t(`search.phases.${p}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          {t("assistant.kind")}
+          <select name="kind" className={selectClass} disabled={!hydrated} defaultValue="">
+            <option value="">{t("assistant.all")}</option>
+            {ASSISTANT_PIECE_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`pieceKinds.${k}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          {t("assistant.workPackage")}
+          <select name="wp" className={selectClass} disabled={!hydrated} defaultValue="">
+            <option value="">{t("assistant.all")}</option>
+            {data.workPackages.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.code}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={pending || !hydrated}>
+          {pending ? t("assistant.asking") : t("assistant.ask")}
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          {t.plural("assistant.modelCalls", data.modelCalls)}
+        </span>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`assistant.errors.${error}`)}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function PresetForm({ data }: { data: Screen }) {
+  const t = useT();
+  const router = useRouter();
+  const preset = useServerFn(presetFn);
+  const hydrated = useHydrated();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<AskError | null>(null);
+  if (data.entries.length === 0) return null;
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-md border p-4"
+      aria-label={t("assistant.preset.title")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const entryId = String(form.get("entry") ?? "");
+        if (!entryId) return;
+        setPending(true);
+        setError(null);
+        try {
+          const result = await preset({
+            data: { entryId, asOf: String(form.get("asOf") || today()) },
+          });
+          if (!result.ok) setError(result.error);
+          else await router.invalidate();
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <h2 className="font-semibold">{t("assistant.preset.title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("assistant.preset.intro")}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <label className="flex items-center gap-2">
+          {t("assistant.preset.entry")}
+          <select
+            name="entry"
+            required
+            className={selectClass}
+            disabled={!hydrated}
+            defaultValue=""
+          >
+            <option value="" disabled>
+              {t("assistant.preset.choose")}
+            </option>
+            {data.entries.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.code} · {e.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="flex items-center gap-2">
+          <label htmlFor="preset-as-of">{t("assistant.asOf")}</label>
+          <Input
+            id="preset-as-of"
+            name="asOf"
+            type="date"
+            className="h-9 w-auto"
+            defaultValue={today()}
+          />
+        </span>
+        <Button type="submit" variant="outline" disabled={pending || !hydrated}>
+          {t("assistant.preset.ask")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`assistant.errors.${error}`)}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function History({ data }: { data: Screen }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="font-semibold">{t("assistant.history")}</h2>
+      {data.exchanges.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("assistant.none")}</p>
+      ) : (
+        <ol className="flex flex-col gap-4" aria-label={t("assistant.history")}>
+          {data.exchanges.map((e) => (
+            <ExchangeItem key={e.id} exchange={e} data={data} />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function useDate() {
+  const locale = useLocale();
+  return (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+      new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso),
+    );
+}
+
+function ExchangeItem({ exchange: e, data }: { exchange: Exchange; data: Screen }) {
+  const t = useT();
+  const date = useDate();
+  const entry = e.entryId ? data.entries.find((x) => x.id === e.entryId) : undefined;
+  return (
+    <li className="flex flex-col gap-3 rounded-md border p-4" data-testid="assistant-exchange">
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">
+          {e.kind === "preset"
+            ? `${t("assistant.preset.title")} ${entry ? `(${entry.code})` : ""}`
+            : e.question}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {t("assistant.askedOn", { date: date(e.askedAt), asOf: date(e.asOf) })}
+        </p>
+        {e.indicative && (
+          <p className="text-xs font-medium" data-testid="assistant-indicative">
+            {t("assistant.indicative")}
+          </p>
+        )}
+      </div>
+
+      {e.fixed.includes("no_opinion") && (
+        <p className="rounded-md bg-muted px-3 py-2 text-sm" data-testid="assistant-no-opinion">
+          {t("assistant.noOpinion")}
+        </p>
+      )}
+
+      {e.status === "error" && <p className="text-sm text-destructive">{t("assistant.error")}</p>}
+      {e.status === "not_found" && e.kind === "question" && <NotFound exchange={e} data={data} />}
+
+      {e.sentences.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {e.sentences.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: stored sentences never move
+            <li key={i} className="flex flex-col gap-1 text-sm">
+              {s.lead && <span>{s.lead}</span>}
+              {s.citations.map((c) => (
+                <Citation key={`${c.fragment_id}:${c.passage}`} citation={c} data={data} />
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {e.contradictions.map((c) => {
+        const a = e.sentences[c.a[0]]?.citations[c.a[1]];
+        const b = e.sentences[c.b[0]]?.citations[c.b[1]];
+        if (!a || !b) return null;
+        return (
+          <div
+            key={`${c.a}|${c.b}`}
+            className="flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
+            data-testid="assistant-differing"
+          >
+            <p className="font-medium">
+              {t(c.kind === "contradiction" ? "assistant.contradiction" : "assistant.differing")}
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Citation citation={a} data={data} />
+              <Citation citation={b} data={data} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {c.precedence
+                ? t("assistant.precedence", {
+                    order: c.precedence.map((k) => t(`pieceKinds.${k}` as MessageKey)).join(" > "),
+                  })
+                : t("assistant.noPrecedence")}
+            </p>
+          </div>
+        );
+      })}
+
+      {e.removed.length > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="assistant-removed">
+          {t.plural("assistant.removed", e.removed.length)}:{" "}
+          {[...new Set(e.removed.map((r) => r.reason))]
+            .map((r) => t(`assistant.reasons.${r}`))
+            .join(", ")}
+          {e.removed.some((r) => r.pointed) && ` ${t("assistant.pointedRemoved")}`}
+        </p>
+      )}
+
+      {e.preset && <PresetResult exchange={e} data={data} />}
+
+      {e.kind === "question" &&
+        e.status !== "not_found" &&
+        e.searched &&
+        e.searched.undated_minutes > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t.plural("assistant.undatedMinutes", e.searched.undated_minutes)}
+          </p>
+        )}
+
+      <FeedbackButton kind="assistant_exchange" subjectId={e.id} />
+    </li>
+  );
+}
+
+function NotFound({ exchange: e, data }: { exchange: Exchange; data: Screen }) {
+  const t = useT();
+  const s = e.searched;
+  const filters = s
+    ? [
+        ...s.filters.phase.map((p) => t(`search.phases.${p}` as MessageKey)),
+        ...s.filters.piece_kind.map((k) => t(`pieceKinds.${k}` as MessageKey)),
+        ...(s.filters.work_package_id
+          ? [data.workPackages.find((w) => w.id === s.filters.work_package_id)?.code ?? ""]
+          : []),
+      ]
+    : [];
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-testid="assistant-not-found">
+      <p>{t("assistant.notFound")}</p>
+      {s && (
+        <p className="text-xs text-muted-foreground">
+          {t.plural("assistant.searchedPieces", s.pieces.length)}
+          {filters.length > 0 && ` · ${t("assistant.filters", { filters: filters.join(", ") })}`}
+        </p>
+      )}
+      {s && s.undated_minutes > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t.plural("assistant.undatedMinutes", s.undated_minutes)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What is shown beside a citation: phase, file, number, index and the date that places it. */
+function labelText(
+  t: ReturnType<typeof useT>,
+  date: (iso: string) => string,
+  labels: CitationLabels,
+  file: string | null,
+) {
+  const dated = labels.date
+    ? t(
+        (
+          {
+            contract: "assistant.label.effective",
+            change_order: "assistant.label.effective",
+            site_meeting: "assistant.label.meeting",
+            execution: "assistant.label.deposited",
+            review: "assistant.label.returned",
+          } as Record<string, MessageKey>
+        )[labels.phase] ?? "assistant.label.date",
+        { date: date(labels.date) },
+      )
+    : null;
+  return [
+    t(`search.phases.${labels.phase}` as MessageKey),
+    file,
+    labels.number,
+    labels.revision ? t("assistant.label.index", { index: labels.revision }) : null,
+    dated,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function Citation({ citation: c, data }: { citation: StoredCitation; data: Screen }) {
+  const t = useT();
+  const date = useDate();
+  const open = useOpenSource();
+  return (
+    <button
+      type="button"
+      className="flex items-start gap-2 rounded-md border-l-2 px-3 py-1 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+      onClick={() => open({ fragmentId: c.fragment_id, passage: c.passage })}
+      aria-label={t("assistant.openSource")}
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {c.passage ? (
+          <q className="text-sm">{c.passage}</q>
+        ) : (
+          <span className="text-sm italic text-muted-foreground">
+            {t("assistant.passageWithheld")}
+          </span>
+        )}
+        <span className="text-xs text-muted-foreground" data-testid="assistant-citation-label">
+          {labelText(t, date, c.labels, data.fileOfFragment[c.fragment_id] ?? null)}
+        </span>
+      </span>
+      <FileSearch aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+    </button>
+  );
+}
+
+function PresetResult({ exchange: e, data }: { exchange: Exchange; data: Screen }) {
+  const t = useT();
+  const preset = e.preset;
+  if (!preset) return null;
+  const counts = [
+    ["assistant.preset.withheld", preset.withheld],
+    ["assistant.preset.noKind", preset.excluded.no_kind],
+    ["assistant.preset.clauseOnly", preset.excluded.clause_only],
+    ["assistant.preset.outOfBaseline", preset.excluded.out_of_baseline],
+  ] as const;
+  return (
+    <div className="flex flex-col gap-3 text-sm" data-testid="assistant-preset">
+      {preset.groups.length === 0 && preset.withheld === 0 && <p>{t("assistant.preset.empty")}</p>}
+      {preset.groups.map((g) => (
+        <PresetGroupItem key={`${g.document_id}:${g.date}`} group={g} data={data} />
+      ))}
+      {counts.map(([key, n]) =>
+        n > 0 ? (
+          <p key={key} className="text-xs text-muted-foreground">
+            {t.plural(key, n)}
+          </p>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+function PresetGroupItem({ group: g, data }: { group: PresetGroup; data: Screen }) {
+  const t = useT();
+  const date = useDate();
+  const file = data.fileOfDocument[g.document_id] ?? null;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="font-medium">
+        {g.change_order
+          ? [
+              t("assistant.preset.changeOrder", { number: g.number ?? "" }),
+              g.date
+                ? t("assistant.preset.effective", { date: date(g.date) })
+                : t("assistant.preset.effectiveWithheld"),
+            ].join(" · ")
+          : labelText(
+              t,
+              date,
+              { phase: g.phase, piece: "", number: g.number, revision: g.revision, date: g.date },
+              file,
+            )}
+      </p>
+      <ul className="flex flex-col gap-2">
+        {g.lines.map((l) => (
+          <li key={l.requirement_id} className="flex flex-col gap-1">
+            <span>
+              {l.text}
+              {l.common && (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  ({t("assistant.preset.common")})
+                </span>
+              )}
+            </span>
+            <Citation
+              citation={{
+                fragment_id: l.fragment_id,
+                passage: l.passage,
+                labels: {
+                  phase: g.phase,
+                  piece: "",
+                  number: g.number,
+                  revision: g.revision,
+                  date: g.date,
+                },
+              }}
+              data={{ ...data, fileOfFragment: { ...data.fileOfFragment, [l.fragment_id]: file } }}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

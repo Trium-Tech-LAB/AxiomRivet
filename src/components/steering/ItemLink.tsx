@@ -1,0 +1,72 @@
+import { Link } from "@tanstack/react-router";
+import type { ItemKind } from "@/lib/steering/build";
+
+// The screen a steering line (R41), a deadline (R46) or an alert opens, at its item.
+
+/** The screen a line opens, at its item. */
+export function ItemLink({
+  item,
+  projectId,
+  children,
+}: {
+  item: { kind: ItemKind | "question"; id: string };
+  projectId: string;
+  children: React.ReactNode;
+}) {
+  const className = "text-link hover:underline";
+  const hash = `item-${item.id}`;
+  const params = { projectId };
+  switch (item.kind) {
+    case "document":
+      return (
+        <Link
+          to="/projects/$projectId/register"
+          params={params}
+          search={{ entry: item.id }}
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+    case "remark":
+      return (
+        <Link to="/projects/$projectId/follow-up" params={params} hash={hash} className={className}>
+          {children}
+        </Link>
+      );
+    case "change_order":
+      return (
+        <Link
+          to="/projects/$projectId/change-orders"
+          params={params}
+          hash={hash}
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+    case "check":
+      return (
+        <Link to="/projects/$projectId/checks" params={params} hash={hash} className={className}>
+          {children}
+        </Link>
+      );
+    case "interface":
+      return (
+        <Link
+          to="/projects/$projectId/interfaces"
+          params={params}
+          hash={hash}
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+    case "question":
+      return (
+        <Link to="/projects/$projectId/questions" params={params} hash={hash} className={className}>
+          {children}
+        </Link>
+      );
+  }
+}

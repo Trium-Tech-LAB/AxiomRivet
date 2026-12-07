@@ -1,0 +1,86 @@
+# The checks of the definition of done (CLAUDE.md). The quick ones run on every push; the suites
+# run on pull requests ready for review, on main, and on demand, once in full-text search mode and
+# once more for the end-to-end tests in hybrid mode (Qdrant and the local embedding model).
+name: tests
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  LLM_PROVIDER: simulated
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+      - run: cargo test --quiet --manifest-path engine/Cargo.toml
+
+  suites:
+    name: suites (${{ matrix.search }})
+    needs: [check, engine]
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        search: [full_text, hybrid]
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.20.3
+        ports:
+          - 127.0.0.1:6333:6333
+    env:
+      SEARCH_MODE: ${{ matrix.search }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/test-stack
+      - name: Settings key for the model screen
+        run: echo "LLM_SETTINGS_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      # The unit and database tests do not depend on the search mode: once is enough.
+      - name: pnpm test
+        if: matrix.search == 'full_text'
+        run: pnpm test
+      - name: pnpm e2e
+        run: pnpm e2e --trace off
+      - name: Failure report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.search }}
+          path: test-results/
+          retention-days: 7

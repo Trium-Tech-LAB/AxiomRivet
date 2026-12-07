@@ -26,6 +26,8 @@ export const commentSourceSchema = z.discriminatedUnion("type", [
       reviewedDocument: column,
       itemMark: column,
       author: column,
+      workPackage: column,
+      dueDate: column,
     }),
     /** The cell holding the return's review code, saved with the mapping. */
     codeCell: z
@@ -131,6 +133,9 @@ export async function importCommentFile(
       snapshot_path: snapshotPath,
       model_file: comment.bcf?.modelFile ?? null,
       element_ids: comment.bcf?.elementIds ?? null,
+      mapped_work_package: comment.mappedWorkPackage ?? null,
+      mapped_due_text: comment.mappedDueText ?? null,
+      mapped_due_on: comment.mappedDueOn ?? null,
     });
   }
 

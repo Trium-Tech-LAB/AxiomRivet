@@ -1,11 +1,12 @@
-import { createFileRoute, useHydrated } from "@tanstack/react-router";
-import { FileSearch, Search } from "lucide-react";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
+import { FileSearch, MessageCircleQuestionMark, Search, Waypoints } from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
 import { useOpenSource } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/i18n";
 import { listWorkPackages, PIECE_KINDS } from "@/lib/contract/contract";
+import { isExternalAccount } from "@/lib/office/office";
 import { getProject } from "@/lib/projects";
 import { PHASES, searchFragmentsFn, searchSchema } from "@/lib/search/screen";
 
@@ -19,22 +20,23 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, workPackages, hits] = await Promise.all([
+    const [project, workPackages, found, external] = await Promise.all([
       getProject({ data }),
       listWorkPackages({ data }),
       searchFragmentsFn({ data: { ...data, ...deps } }),
+      isExternalAccount(),
     ]);
-    return { project, workPackages, hits };
+    return { project, workPackages, hits: found.hits, how: found.search, external };
   },
   component: SearchScreen,
 });
 
-type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>[number];
+type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>["hits"][number];
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function SearchScreen() {
   const t = useT();
-  const { workPackages, hits } = Route.useLoaderData();
+  const { workPackages, hits, how, external } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const set = (patch: Partial<typeof search>) =>
@@ -124,17 +126,24 @@ function SearchScreen() {
                 ))}
               </select>
             </label>
-            <span className="flex items-center gap-2">
-              <label htmlFor="search-on">{t("search.date")}</label>
-              <Input
-                id="search-on"
-                type="date"
-                className="h-9 w-auto"
-                disabled={!hydrated}
-                value={search.on ?? ""}
-                onChange={(e) => set({ on: e.target.value || undefined })}
-              />
-            </span>
+            {external ? (
+              // D5: a design office reads the baseline as it stands, with no effective date.
+              <span className="text-muted-foreground" data-testid="dates-withheld">
+                {t("search.datesWithheld")}
+              </span>
+            ) : (
+              <span className="flex items-center gap-2">
+                <label htmlFor="search-on">{t("search.date")}</label>
+                <Input
+                  id="search-on"
+                  type="date"
+                  className="h-9 w-auto"
+                  disabled={!hydrated}
+                  value={search.on ?? ""}
+                  onChange={(e) => set({ on: e.target.value || undefined })}
+                />
+              </span>
+            )}
           </div>
         </form>
       </search>
@@ -145,6 +154,11 @@ function SearchScreen() {
             {hits.length === 0 ? t("search.none") : t.plural("search.results", hits.length)}
             {hits.length >= LIMIT && ` · ${t("search.limit", { count: LIMIT })}`}
           </p>
+          {how.mode === "hybrid" && (
+            <p className="text-xs text-muted-foreground" data-testid="search-mode">
+              {t(how.fallback ? "search.hybridFallback" : "search.hybrid")}
+            </p>
+          )}
           <ol className="flex flex-col divide-y rounded-md border" aria-label={t("search.title")}>
             {hits.map((hit) => (
               <HitItem key={hit.id} hit={hit} codeOf={codeOf} />
@@ -171,11 +185,17 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
   const packages = hit.work_package_ids.length
     ? hit.work_package_ids.map((id) => codeOf.get(id) ?? "").join(", ")
     : t("search.common");
+  // R14: a question may cite a passage of a piece a design office can read (never the CCAP or DPGF).
+  const params = Route.useParams();
+  const citable = hit.piece_kind !== null && hit.piece_kind !== "ccap" && hit.piece_kind !== "dpgf";
+  // R38: an interface item cites a contract piece or a change order (the database checks it is
+  // in force and binds a side).
+  const interfaceSource = hit.phase === "contract" || hit.phase === "change_order";
   return (
-    <li>
+    <li className="flex items-start">
       <button
         type="button"
-        className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => open({ fragmentId: hit.id, passage: hit.text.slice(0, PASSAGE) })}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -191,11 +211,15 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
           </span>
           <span className="line-clamp-3 text-sm">{hit.text}</span>
           <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span className="rounded bg-muted px-1.5 font-medium text-foreground">
+              {t(`search.phases.${hit.phase}`)}
+            </span>
             {[
+              ...sourceOf(hit, t, date),
               place,
               hit.article ? t("search.article", { article: hit.article }) : null,
               hit.effective_on ? t("search.from", { date: date(hit.effective_on) }) : null,
-              hit.phase === "contract" && !hit.effective_on ? t("search.notInForce") : null,
+              hit.phase === "contract" && !hit.in_force ? t("search.notInForce") : null,
               packages,
             ]
               .filter(Boolean)
@@ -204,6 +228,57 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
         </span>
         <FileSearch aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       </button>
+      {citable && (
+        <Link
+          to="/projects/$projectId/questions"
+          params={params}
+          search={{ fragment: hit.id }}
+          title={t("questions.fromSearch")}
+          aria-label={t("questions.fromSearch")}
+          className="m-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <MessageCircleQuestionMark aria-hidden className="size-4" />
+        </Link>
+      )}
+      {interfaceSource && (
+        <Link
+          to="/projects/$projectId/interfaces"
+          params={params}
+          search={{ fragment: hit.id }}
+          title={t("interfaces.fromSearch")}
+          aria-label={t("interfaces.fromSearch")}
+          className="m-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Waypoints aria-hidden className="size-4" />
+        </Link>
+      )}
     </li>
   );
+}
+
+/** Where a hit of another phase than the contract comes from: its code, index and date. */
+function sourceOf(hit: Hit, t: ReturnType<typeof useT>, date: (iso: string) => string) {
+  const index = hit.source_index && t("search.index", { index: hit.source_index });
+  switch (hit.phase) {
+    case "execution":
+      return [
+        hit.source_code,
+        index,
+        hit.source_date && t("search.deposited", { date: date(hit.source_date) }),
+      ];
+    case "review":
+      return [
+        hit.source_code,
+        index,
+        hit.review_code,
+        hit.source_date && t("search.returned", { date: date(hit.source_date) }),
+      ];
+    case "site_meeting":
+      return [
+        hit.source_code && t("search.meeting", { number: hit.source_code }),
+        hit.source_date ? date(hit.source_date) : t("search.undated"),
+      ];
+    default:
+      return [];
+  }
 }

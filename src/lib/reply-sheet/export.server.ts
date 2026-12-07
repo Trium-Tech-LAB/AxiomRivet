@@ -91,7 +91,8 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
     .eq("id", documentId)
     .maybeSingle();
   if (document.error) throw new Error(document.error.message);
-  if (document.data?.type !== "review_sheet") return { ok: false, error: "notReviewSheet" };
+  if (document.data?.type !== "review_sheet" || !document.data.storage_path)
+    return { ok: false, error: "notReviewSheet" };
   const templates = await readTemplates(supabase, document.data.project_id);
   const latest = templates[0];
   if (!latest) return { ok: false, error: "noTemplate" };

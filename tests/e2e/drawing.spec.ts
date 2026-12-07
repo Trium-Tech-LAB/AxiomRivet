@@ -39,7 +39,7 @@ test("the review screen shows the drawing zone a callout points at, with the wor
 }) => {
   test.setTimeout(120_000);
   await project(page);
-  await page.getByRole("link", { name: en.review.open }).click();
+  await page.getByRole("link", { name: en.review.open, exact: true }).click();
   const count = DRAWING_FIXTURE.remarks.length;
   await page
     .getByRole("button", { name: translatePlural("en", "review.assess", count), exact: true })

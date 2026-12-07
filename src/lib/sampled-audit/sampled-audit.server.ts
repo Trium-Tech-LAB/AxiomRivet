@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { fireSafetyOf, isFireSafety } from "../datasheet/compare.server";
+import { allIn } from "../tags/tags.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
 type Db = SupabaseClient<Database>;
@@ -113,7 +115,21 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   );
   const ids = (kind: Enums["result_kind"]) =>
     items.filter((i) => i.result_kind === kind).map((i) => i.result_id);
-  const [verdicts, statuses, checks, assessments, requirements, rows, intakes] = await Promise.all([
+  const [
+    verdicts,
+    statuses,
+    checks,
+    assessments,
+    requirements,
+    rows,
+    intakes,
+    datasheetRows,
+    interfaces,
+    noteItems,
+    precedences,
+    tagReadings,
+    remarkSorts,
+  ] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
       .select("item_id, verdict")
@@ -136,12 +152,56 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .in("id", ids("requirement_version")),
     auditReport(db, audit.id),
     db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
+    db
+      .from("datasheet_row")
+      .select("id, comparison_id, kind, flag, passage, value, unit, requirement_passage")
+      .in("id", ids("datasheet_row")),
+    db
+      .from("interface_citation")
+      .select("version_id, fragment_id, passage, interface_item_version(subject)")
+      .in("version_id", ids("interface_item_version")),
+    db
+      .from("note_item")
+      .select("id, quantity, value, unit, passage, fragment_id")
+      .in("id", ids("note_item")),
+    db
+      .from("precedence_decision")
+      .select("id, reason_code, applies_version_id, members, precedence_group(subject)")
+      .in("id", ids("precedence_decision")),
+    db
+      .from("tag_reading")
+      .select("id, document_id, page_count, occurrence_count, document(file_name)")
+      .in("id", ids("tag_reading")),
+    db.from("remark_sort").select("id, comment_id, action").in("id", ids("remark_sort")),
   ]);
+  // A drawn tag reading is reviewed with every tag it recorded, each opening the drawing at its
+  // place, so two readings with equal counts are told apart (Codex review of PR 42).
+  const occurrences = await allIn(ids("tag_reading"), (chunk, from, to) =>
+    db
+      .from("tag_occurrence")
+      .select("reading_id, tag, page, rect")
+      .in("reading_id", chunk)
+      .order("page")
+      .order("tag")
+      .order("id")
+      .range(from, to),
+  );
   const checkIds = must(checks).map((c) => c.check_id as string);
-  const commentIds = must(assessments).map((a) => a.comment_id);
-  const [objects, comments] = await Promise.all([
+  const commentIds = [
+    ...must(assessments).map((a) => a.comment_id),
+    ...must(remarkSorts).map((s) => s.comment_id),
+  ];
+  // A precedence is reviewed with what it compared (the members as recorded) and what it chose.
+  type Member = { version_id: string; applicable: boolean; piece_kind: string };
+  const membersOf = (d: { members: unknown }) => (d.members ?? []) as Member[];
+  const memberVersions = must(precedences).flatMap((d) => membersOf(d).map((m) => m.version_id));
+  const [objects, comments, compared] = await Promise.all([
     db.from("rule_check").select("id, object_label").in("id", checkIds),
     db.from("comment").select("id, original_text").in("id", commentIds),
+    db
+      .from("requirement_version")
+      .select("id, fragment_id, text, passage, comparator, threshold, unit")
+      .in("id", memberVersions),
   ]);
   const byId = <T extends { id: string | null }>(list: T[]) =>
     new Map(list.map((x) => [x.id as string, x]));
@@ -155,8 +215,88 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   const assessment = byId(must(assessments));
   const requirement = byId(must(requirements));
   const intake = byId(must(intakes));
+  const datasheet = byId(must(datasheetRows));
+  const proposal = new Map(
+    must(interfaces).map((x) => [
+      x.version_id,
+      {
+        subject: x.interface_item_version.subject,
+        passage: x.passage,
+        fragmentId: x.fragment_id,
+      },
+    ]),
+  );
+  // R28: a value within its bound is not shown while not validated, in a fire safety datasheet
+  // (a smoke control package, or a fire or smoke damper in any package), as on the screen.
+  const comparisons = must(
+    await db
+      .from("datasheet_comparison")
+      .select("id, document_id")
+      .in("id", [...new Set(must(datasheetRows).map((d) => d.comparison_id))]),
+  );
+  const fireSafety = await fireSafetyOf(db, projectId, [
+    ...new Set(comparisons.map((c) => c.document_id)),
+  ]);
+  const smokeComparisons = new Set(
+    comparisons.filter((c) => isFireSafety(fireSafety, c.document_id)).map((c) => c.id),
+  );
   const object = byId(must(objects));
+  const comparedVersion = byId(must(compared));
+  const precedence = new Map(
+    must(precedences).map((d) => [
+      d.id,
+      {
+        subject: d.precedence_group?.subject ?? null,
+        reason: d.reason_code,
+        members: membersOf(d).map((m) => {
+          const v = comparedVersion.get(m.version_id);
+          return {
+            applies: m.version_id === d.applies_version_id,
+            applicable: m.applicable,
+            pieceKind: m.piece_kind,
+            // Null when the reviewer does not read that requirement (RLS): the row is still listed.
+            text: v?.text ?? null,
+            passage: v?.passage ?? null,
+            fragmentId: v?.fragment_id ?? null,
+            value: v?.comparator && v.threshold ? `${v.threshold} ${v.unit ?? ""}`.trim() : null,
+            comparator: v?.comparator ?? null,
+          };
+        }),
+      },
+    ]),
+  );
+  // R19: the item as the model proposed it, its passage opened in the note.
+  const noteItem = new Map(
+    must(noteItems).map((n) => [
+      n.id,
+      {
+        summary: `${n.quantity}: ${n.value} ${n.unit ?? ""}`.trim(),
+        passage: n.passage,
+        fragmentId: n.fragment_id,
+      },
+    ]),
+  );
   const comment = byId(must(comments));
+  // The model's proposed sort, reviewed with the remark it sorted.
+  const remarkSort = new Map(
+    must(remarkSorts).map((s) => [
+      s.id,
+      { comment: comment.get(s.comment_id)?.original_text ?? null, action: s.action },
+    ]),
+  );
+  const tagReading = new Map(
+    must(tagReadings).map((r) => [
+      r.id,
+      {
+        documentId: r.document_id,
+        fileName: r.document?.file_name ?? null,
+        pages: r.page_count,
+        occurrences: occurrences
+          .filter((o) => o.reading_id === r.id)
+          .map((o) => ({ tag: o.tag, page: o.page, rect: o.rect })),
+      },
+    ]),
+  );
 
   return {
     allowed: true as const,
@@ -169,6 +309,8 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
         const a = assessment.get(i.result_id);
         const r = requirement.get(i.result_id);
         const f = intake.get(i.result_id);
+        const d = datasheet.get(i.result_id);
+        const n = proposal.get(i.result_id);
         return {
           id: i.id,
           order: i.drawn_order,
@@ -208,6 +350,25 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
           classification: f
             ? { id: f.id, file: f.path, kind: f.kind, kindLabel: f.kind_label }
             : null,
+          datasheet: d
+            ? {
+                flag:
+                  d.flag === "within" &&
+                  smokeComparisons.has(d.comparison_id) &&
+                  // Only the fire safety version of the feature lifts it (review M1).
+                  !validated.has(`feature/datasheet_comparison_fire_safety/${i.subject_version}`)
+                    ? ("not_shown" as const)
+                    : d.flag,
+                passage: d.passage,
+                value: d.value ? `${d.value} ${d.unit ?? ""}`.trim() : null,
+                requirement: d.requirement_passage,
+              }
+            : null,
+          interface: n ?? null,
+          noteItem: noteItem.get(i.result_id) ?? null,
+          precedence: precedence.get(i.result_id) ?? null,
+          tagReading: tagReading.get(i.result_id) ?? null,
+          remarkSort: remarkSort.get(i.result_id) ?? null,
         };
       }),
     },

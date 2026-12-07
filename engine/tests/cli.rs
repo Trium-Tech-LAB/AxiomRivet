@@ -199,10 +199,25 @@ fn inputs_object_may_be_omitted() {
 // (e) comparator, (f) unexpected input, (g) non-positive area.
 
 #[test]
-fn comparator_ge_on_the_pipe_rule_is_not_supported() {
+fn minimum_pipe_velocity_fails_on_the_upper_velocity() {
+    // 10 l/s in 10 cm: 4Q/(pi d^2) lies in ]452/355, 424/333[, about 1.273 m/s, under 2 m/s.
     let mut request = pipe(q("10", "l/s"), q("10", "cm"), q("2", "m/s"));
     request["requirement"]["comparator"] = json!("ge");
-    assert_not_verifiable(&run(&request), "comparator_not_supported");
+    let result = run(&request);
+    assert_eq!(result["state"], "violated");
+    assert_eq!(result["rule_version"], 3);
+    assert_eq!(result["value"]["num"], "424");
+    assert_eq!(result["value"]["den"], "333");
+}
+
+#[test]
+fn minimum_pipe_velocity_holds_on_the_lower_velocity() {
+    let mut request = pipe(q("10", "l/s"), q("10", "cm"), q("1", "m/s"));
+    request["requirement"]["comparator"] = json!("ge");
+    let result = run(&request);
+    assert_eq!(result["state"], "satisfied");
+    assert_eq!(result["value"]["num"], "452");
+    assert_eq!(result["value"]["den"], "355");
 }
 
 #[test]

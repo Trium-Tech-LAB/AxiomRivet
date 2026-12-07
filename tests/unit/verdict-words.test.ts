@@ -28,8 +28,18 @@ describe("invariant 1: no banned verdict word in what the tool writes", () => {
     const texts = [
       SYSTEM_PROMPT,
       buildPrompt("Commentaire", []).system,
-      buildRequirementPrompt({ text: "Fragment", article: "2.1", sectionPath: [] }).system,
-      buildRequirementPrompt({ text: "Fragment", article: "2.1", sectionPath: [] }).user,
+      buildRequirementPrompt({
+        text: "Fragment",
+        article: "2.1",
+        sectionPath: [],
+        pieceKind: "cctp",
+      }).system,
+      buildRequirementPrompt({
+        text: "Fragment",
+        article: "2.1",
+        sectionPath: [],
+        pieceKind: "cctp",
+      }).user,
       OPENAI_SCHEMA_INSTRUCTION,
       schemaInstruction(requirementProposalSchema),
     ];
@@ -44,6 +54,18 @@ describe("invariant 1: no banned verdict word in what the tool writes", () => {
         "checks.states.violated",
       ]);
     }
+  });
+
+  // R16: a piece or a comment may be English or French whatever the interface locale, so every
+  // text the tool produces is checked against the words of both languages.
+  it.each([
+    ["The air handling unit complies with article 3.2 of the CCTP.", "complies"],
+    ["The fans conform to the datasheet.", "conform"],
+    ["The supply duct is compliant.", "compliant"],
+    ["The installation is conforme to the CCTP.", "conforme"],
+    ["Le registre est compliant avec la note.", "compliant"],
+  ])("flags %j whatever the language of the text", (text, word) => {
+    expect(findBannedWords(text)).toContain(word);
   });
 
   it("keeps the banned lists in force for every locale", () => {

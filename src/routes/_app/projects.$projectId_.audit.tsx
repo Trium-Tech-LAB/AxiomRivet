@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { subjectLabel } from "@/components/validation/subject";
 import { useLocale, useT } from "@/i18n";
 import { getProject } from "@/lib/projects";
 import type { Counts, Estimate, ReportRow } from "@/lib/sampled-audit/estimate";
@@ -257,7 +258,8 @@ function ItemCard({ item }: { item: Item }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{label}</span>
         <span className="text-xs text-muted-foreground">
-          {t(`feedbackAdmin.kinds.${item.kind}`)} · {item.subjectKey} {item.subjectVersion}
+          {t(`feedbackAdmin.kinds.${item.kind}`)} ·{" "}
+          {subjectLabel(t, item.subjectKind, item.subjectKey, item.subjectVersion)}
         </span>
         <Badge variant="outline" data-testid="audit-verdict">
           {item.verdict
@@ -265,6 +267,99 @@ function ItemCard({ item }: { item: Item }) {
             : t("sampledAudit.notReviewed")}
         </Badge>
       </div>
+      {item.noteItem && (
+        <p className="flex items-start gap-2" data-testid="audit-summary">
+          <span className="font-medium">{item.noteItem.summary}</span>
+          <q>{item.noteItem.passage}</q>
+          <SourceButton
+            source={{ fragmentId: item.noteItem.fragmentId, passage: item.noteItem.passage }}
+          />
+        </p>
+      )}
+      {item.remarkSort && (
+        <p className="flex flex-col gap-1" data-testid="audit-summary">
+          <q>{item.remarkSort.comment}</q>
+          <span className="font-medium">
+            {t("register.sort.proposed", {
+              action: t(`register.sort.${item.remarkSort.action}`),
+            })}
+          </span>
+        </p>
+      )}
+      {item.tagReading && (
+        <div className="flex flex-col gap-1" data-testid="audit-tag-reading">
+          <p className="flex items-center gap-2" data-testid="audit-summary">
+            <span className="font-medium">{item.tagReading.fileName}</span>
+            {t("sampledAudit.tagsRead", {
+              count: item.tagReading.occurrences.length,
+              pages: item.tagReading.pages,
+            })}
+            <SourceButton source={{ documentId: item.tagReading.documentId }} />
+          </p>
+          {item.tagReading.occurrences.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {item.tagReading.occurrences.map((o, index) => (
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the recorded order of the reading
+                  key={index}
+                  className="flex items-center gap-1 rounded border px-1"
+                >
+                  <span>{o.tag}</span>
+                  <span className="text-muted-foreground">
+                    {t("sampledAudit.onPage", { page: o.page })}
+                  </span>
+                  <SourceButton
+                    source={{
+                      documentId: item.tagReading?.documentId ?? "",
+                      page: o.page,
+                      rect: o.rect,
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {item.precedence && (
+        <div className="flex flex-col gap-1" data-testid="audit-precedence">
+          {item.precedence.subject && <p className="font-medium">{item.precedence.subject}</p>}
+          <p data-testid="audit-summary">
+            {t(`precedence.reasons.${item.precedence.reason as "more_demanding"}`)}
+          </p>
+          <ul className="flex flex-col gap-1">
+            {item.precedence.members.map((m, index) => (
+              <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: the recorded order of the members
+                key={index}
+                className="flex flex-wrap items-start gap-2"
+              >
+                {m.applies ? (
+                  <Badge>{t("precedence.appliesBadge")}</Badge>
+                ) : (
+                  !m.applicable && (
+                    <Badge variant="outline">{t("sampledAudit.notApplicable")}</Badge>
+                  )
+                )}
+                <span className="text-muted-foreground">
+                  {t(`pieceKinds.${m.pieceKind as "cctp"}`)}
+                </span>
+                {m.value && m.comparator && (
+                  <span>
+                    {t(`requirements.comparators.${m.comparator as "le"}`)} {m.value}
+                  </span>
+                )}
+                {m.passage && <q>{m.passage}</q>}
+                {m.fragmentId && (
+                  <SourceButton
+                    source={{ fragmentId: m.fragmentId, passage: m.passage ?? undefined }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {item.check && (
         <p>
           {item.check.object && <span className="font-medium">{item.check.object} · </span>}
@@ -319,10 +414,23 @@ function ItemCard({ item }: { item: Item }) {
               <SourceButton
                 source={{
                   fragmentId: item.requirement.fragmentId,
-                  passage: item.requirement.passage,
+                  passage: item.requirement.passage ?? undefined,
                 }}
               />
             )}
+          </dd>
+        </dl>
+      )}
+      {item.interface && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted-foreground">{t("interfaces.subject")}</dt>
+          <dd>{item.interface.subject}</dd>
+          <dt className="text-muted-foreground">{t("sampledAudit.passage")}</dt>
+          <dd className="flex items-start gap-2">
+            <q>{item.interface.passage}</q>
+            <SourceButton
+              source={{ fragmentId: item.interface.fragmentId, passage: item.interface.passage }}
+            />
           </dd>
         </dl>
       )}
@@ -332,6 +440,39 @@ function ItemCard({ item }: { item: Item }) {
           <PieceKind kind={item.classification.kind} label={item.classification.kindLabel} />{" "}
           <SourceButton source={{ intakeFileId: item.classification.id }} />
         </p>
+      )}
+      {item.datasheet && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          {item.datasheet.flag && (
+            <>
+              <dt className="text-muted-foreground">{t("datasheets.flag")}</dt>
+              <dd>
+                {item.datasheet.flag === "not_shown"
+                  ? t("datasheets.notShown")
+                  : t(`datasheets.flags.${item.datasheet.flag}`)}
+              </dd>
+            </>
+          )}
+          {item.datasheet.passage && (
+            <>
+              <dt className="text-muted-foreground">{t("datasheets.characteristic")}</dt>
+              <dd>
+                <q>{item.datasheet.passage}</q>
+                {item.datasheet.value && item.datasheet.flag !== "not_shown"
+                  ? ` · ${item.datasheet.value}`
+                  : ""}
+              </dd>
+            </>
+          )}
+          {item.datasheet.requirement && (
+            <>
+              <dt className="text-muted-foreground">{t("datasheets.requirement")}</dt>
+              <dd>
+                <q>{item.datasheet.requirement}</q>
+              </dd>
+            </>
+          )}
+        </dl>
       )}
       {indicative && (
         <p className="text-xs text-muted-foreground" data-testid="audit-indicative">

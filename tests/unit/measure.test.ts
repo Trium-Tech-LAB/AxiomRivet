@@ -184,6 +184,9 @@ describe("arguments and refusals", () => {
       [id, "--search-compare", "--rows", "current"],
       [id, "--search-compare", "--repeat", "2"],
       [id, "--search-compare", "--ocr-gate"],
+      [id, "--contract-counts", "--ocr-gate"],
+      [id, "--contract-counts", "--rows", "current"],
+      [id, "--contract-counts", "--repeat", "2"],
       [id, "--unknown"],
     ]) {
       const { code, err } = await run(argv);

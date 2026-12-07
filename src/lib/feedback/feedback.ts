@@ -6,9 +6,16 @@ import {
   readFeedback,
   reportBug,
   sendFeedback,
+  sendItemFeedback,
   triageFeedback,
 } from "./feedback.server";
-import { FEEDBACK_CATEGORIES, RESULT_KINDS, TRIAGE_DECISIONS } from "./values";
+import {
+  COMPUTED_KINDS,
+  FEEDBACK_CATEGORIES,
+  RESULT_KINDS,
+  SMOKE_LISTS,
+  TRIAGE_DECISIONS,
+} from "./values";
 
 export const sendFeedbackFn = createServerFn({ method: "POST" })
   .validator(
@@ -20,6 +27,27 @@ export const sendFeedbackFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => sendFeedback((await requireUser()).supabase, data));
+
+const locatorValue = z.string().max(100).nullable();
+
+export const sendItemFeedbackFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      kind: z.enum(COMPUTED_KINDS),
+      anchorId: z.uuid(),
+      locator: z.union([
+        z.object({
+          duration: z.string().max(40),
+          kind: z.string().max(40),
+          work_package_id: locatorValue,
+        }),
+        z.object({ list: z.enum(SMOKE_LISTS), tag: locatorValue, zone_id: locatorValue }),
+      ]),
+      category: z.enum(FEEDBACK_CATEGORIES),
+      comment: z.string().trim().max(4000).optional(),
+    }),
+  )
+  .handler(async ({ data }) => sendItemFeedback((await requireUser()).supabase, data));
 
 export const reportBugFn = createServerFn({ method: "POST" })
   .validator(

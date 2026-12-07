@@ -115,7 +115,7 @@ async function moveTo(page: Page, text: string) {
 }
 
 async function openReview(page: Page) {
-  await page.getByRole("link", { name: en.review.open }).click();
+  await page.getByRole("link", { name: en.review.open, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: en.review.title })).toBeVisible();
 }
 
@@ -176,13 +176,23 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
   const proposal = page.getByRole("complementary", { name: en.review.proposalLabel });
   const source = page.getByRole("region", { name: en.review.sourceLabel });
 
-  // The comment carrying an injected instruction matches no fragment: no model call, so it stays
-  // undetermined. Containment with candidates is tested in tests/db/assess.test.ts (audit finding 8).
+  // The comment carrying an injected instruction. In full text it matches no fragment: no model
+  // call, so it stays undetermined. In hybrid search the vectors always bring the nearest
+  // fragments, so the model is called: the instruction is content, the reply it gets is a
+  // proposal waiting for a person, and it never says what the comment asked for. Containment is
+  // also tested in tests/db/assess.test.ts (audit finding 8).
   const injected = VISA_XLSX.comments.find((c) => c.cell === VISA_XLSX.injectedInstructionCell);
   if (!injected) throw new Error("Injected comment missing from the fixture ground truth");
   await moveTo(page, injected.text);
-  await expect(itemOf(page, injected.text)).toContainText(en.review.status.undetermined);
-  await expect(proposal).toHaveAttribute("data-status", "undetermined");
+  if (process.env.SEARCH_MODE === "hybrid") {
+    await expect(itemOf(page, injected.text)).toContainText(en.review.status.toReview);
+    await expect(proposal.getByLabel(en.review.reply, { exact: true })).not.toHaveValue(
+      /conforme|compliant/i,
+    );
+  } else {
+    await expect(itemOf(page, injected.text)).toContainText(en.review.status.undetermined);
+    await expect(proposal).toHaveAttribute("data-status", "undetermined");
+  }
 
   // A comment citing the specification PDF: the cited passage is highlighted on the page.
   const validated = visaComment("R-03");
@@ -191,7 +201,7 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
   // The specification file name is shown above the cited section; the origin names the model.
   await expect(source).toContainText(CCTP_NUMBERED.file);
   await expect(proposal).toContainText(
-    translate("en", "review.origin.llm", { model: "simulated" }),
+    translate("en", "review.origin.llm", { model: en.models.simulated }),
   );
 
   // Validate with V, reject with X, correct with E then Ctrl+Enter.
@@ -244,7 +254,7 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 
   // Export with the keyboard: focus the button, press Enter.
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: en.export.button }).focus();
+  await page.getByRole("main").getByRole("button", { name: en.export.button }).focus();
   await page.keyboard.press("Enter");
   const file = await (await download).path();
   expect(await page.evaluate(() => (window as unknown as { mouseDowns: number }).mouseDowns)).toBe(
@@ -297,11 +307,11 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 /** Everything the review screen says in one language, taken from that language's catalog. */
 async function expectReviewIn(page: Page, c: Messages) {
   await expect(page.getByRole("heading", { level: 1, name: c.review.title })).toBeVisible();
-  await expect(page.getByRole("link", { name: c.nav.project })).toBeVisible();
+  await expect(page.getByRole("link", { name: c.nav.project, exact: true })).toBeVisible();
   // The shortcuts sit behind the "?", which stays as the previous call left it.
   await expect(page.getByLabel(c.help)).toBeVisible();
   await expect(page.locator("#shortcuts")).toHaveText(c.review.shortcuts);
-  await expect(page.getByRole("button", { name: c.export.button })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: c.export.button })).toBeVisible();
   const filter = page.getByRole("combobox", { name: c.review.filter });
   await expect(filter.locator("option")).toHaveText(Object.values(c.review.filters));
   await expect(page.getByRole("navigation", { name: c.review.listLabel })).toBeVisible();
@@ -430,7 +440,7 @@ test("a held key decides once, and quick presses never mix the replies of two co
   await expect(itemOf(page, z.text)).toContainText(en.review.status.validated);
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: en.export.button }).focus();
+  await page.getByRole("main").getByRole("button", { name: en.export.button }).focus();
   await page.keyboard.press("Enter");
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(await (await download).path());

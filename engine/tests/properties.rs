@@ -342,11 +342,6 @@ proptest! {
             (&threshold, "m/s"),
         ))
         .unwrap();
-        if matches!(cmp, "ge" | "gt") {
-            prop_assert_eq!(out.state, State::NotVerifiable);
-            prop_assert_eq!(out.reason.as_deref(), Some("comparator_not_supported"));
-            return Ok(());
-        }
         let bound = parse_decimal(&threshold).unwrap();
         let q = BigRational::new(flow_ls.into(), 1000.into());
         let d = BigRational::new(diameter_mm.into(), 1000.into());
@@ -370,24 +365,28 @@ proptest! {
         let v_true = &four_q / (&pi_true * &d * &d);
         prop_assert!(low <= v_true && v_true <= high);
 
+        // Against a maximum the value holds on its upper end and fails on its lower end; against
+        // a minimum (version 3), the reverse.
+        let is_max = matches!(cmp, "le" | "lt");
+        let (holds_end, fails_end) = if is_max { (&high, &low) } else { (&low, &high) };
         match out.state {
             State::Satisfied => {
-                // Satisfied implies the upper value holds, hence every value of the interval.
+                // Satisfied implies every value of the interval holds.
                 prop_assert!(holds(cmp, &high, &bound));
                 prop_assert!(holds(cmp, &low, &bound));
                 prop_assert!(holds(cmp, &v_true, &bound));
-                check_decided(&out, cmp, &high, &bound)?;
+                check_decided(&out, cmp, holds_end, &bound)?;
             }
             State::Violated => {
-                // Violated implies the lower value fails, hence every value of the interval.
+                // Violated implies every value of the interval fails.
                 prop_assert!(!holds(cmp, &low, &bound));
                 prop_assert!(!holds(cmp, &high, &bound));
                 prop_assert!(!holds(cmp, &v_true, &bound));
-                check_decided(&out, cmp, &low, &bound)?;
+                check_decided(&out, cmp, fails_end, &bound)?;
             }
             State::NotVerifiable => {
                 prop_assert_eq!(out.reason.as_deref(), Some("pi_bound_inconclusive"));
-                prop_assert!(!holds(cmp, &high, &bound) && holds(cmp, &low, &bound));
+                prop_assert!(!holds(cmp, holds_end, &bound) && holds(cmp, fails_end, &bound));
                 prop_assert!(out.value.is_none() && out.certificate.is_none());
                 prop_assert_eq!(rat(out.bound.as_ref().unwrap()), bound);
             }

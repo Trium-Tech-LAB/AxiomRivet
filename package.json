@@ -1,6 +1,6 @@
 {
   "name": "axiomrivet",
-  "version": "0.5.0-dev",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.0",
@@ -14,6 +14,11 @@
     "test": "pnpm engine:test && pnpm engine:build && vitest run",
     "e2e": "playwright test",
     "eval": "tsx evals/eval.ts",
+    "eval:assistant": "tsx evals/assistant.ts",
+    "eval:assistant:run": "tsx evals/assistant-run.ts",
+    "eval:datasheet": "tsx evals/datasheet.ts",
+    "eval:suggestions": "tsx evals/suggestions.ts",
+    "bench:models": "tsx evals/models.ts",
     "measure": "tsx evals/measure.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
     "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",
@@ -27,7 +32,11 @@
     "search:setup": "tsx scripts/search-setup.ts",
     "search:qdrant": "tsx scripts/qdrant.ts",
     "search:reindex": "tsx scripts/search-reindex.ts",
-    "search:status": "tsx scripts/search-status.ts"
+    "search:status": "tsx scripts/search-status.ts",
+    "standards:fingerprint": "tsx scripts/standards-fingerprint.ts",
+    "status": "tsx scripts/status.ts",
+    "demo:load": "tsx scripts/demo-load.ts",
+    "digest": "tsx scripts/digest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -44,6 +53,7 @@
     "fflate": "^0.8.3",
     "lucide-react": "^1.85.0",
     "mammoth": "^1.13.0",
+    "nodemailer": "^10.6.3",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.8.1",
@@ -60,6 +70,7 @@
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

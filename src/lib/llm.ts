@@ -1,5 +1,5 @@
 // The only LLM call site of the project (CLAUDE.md, deviation 3): one bounded call per comment
-// (assessment) or per fragment (requirement proposal, step 20),
+// (assessment), per fragment (requirement proposal, step 20) or per datasheet (R22),
 // no tool, structured output validated by Zod. Model, effort and key come from the environment,
 // unless a deployment administrator saved a provider (src/lib/model-settings, R1a).
 
@@ -9,14 +9,20 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import { CONTRACT_STATUS, TECHNICAL_MERIT } from "./assessment/values";
+import { simulatedAnswer } from "./assistant/simulated";
+import { simulatedNoteInventory } from "./calc-note/simulated";
 import { PIECE_KINDS } from "./contract/kinds";
+import { simulatedComparison } from "./datasheet/simulated";
+import type { DatasheetInput } from "./datasheet/values";
+import { simulatedInterfaces } from "./interfaces/simulated";
+import { simulatedSorts } from "./register/sort-simulated";
 import { simulatedRequirement } from "./requirements/simulated";
-import { COMPARATORS, QUANTITY_KINDS } from "./requirements/values";
+import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 
 export { CONTRACT_STATUS, TECHNICAL_MERIT };
 
 /** Bounds on what one call may return. */
-export const OUTPUT_LIMITS = { citations: 6, replyChars: 4000, missingChars: 2000 };
+export const OUTPUT_LIMITS = { citations: 6, replyChars: 4000, missingChars: 2000, noteItems: 30 };
 
 export const llmAssessmentSchema = z.object({
   technical_merit: z.enum(TECHNICAL_MERIT),
@@ -38,7 +44,7 @@ export type CandidateFragment = {
   page: number | null;
   text: string;
   /** Kind of the contract piece the fragment belongs to (cctp, ccap, dpgf...). */
-  pieceKind?: string | null;
+  pieceKind: string | null;
   /** A DPGF row: its sheet and row number. */
   sheet?: string | null;
   rowNumber?: number | null;
@@ -75,7 +81,7 @@ export const requirementProposalSchema = z.object({
   passage: z.string().max(2000),
   quantity: z
     .object({
-      kind: z.enum(QUANTITY_KINDS),
+      kind: z.enum(PROPOSED_QUANTITY_KINDS),
       comparator: z.enum(COMPARATORS),
       threshold: z.string().max(30),
       unit: z.string().max(20),
@@ -89,6 +95,41 @@ export type RequirementAnswer = RequirementProposal & { usage?: TokenUsage };
 export interface RequirementModel {
   readonly model: string;
   proposeRequirement(prompt: Prompt, fragment: CandidateFragment): Promise<RequirementAnswer>;
+}
+
+/** R19: the calculations one fragment of a calculation note states, each with its citation. */
+export const noteInventorySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        quantity: z.string().max(200),
+        value: z.string().max(40),
+        unit: z.string().max(20),
+        passage: z.string().max(2000),
+        inputs: z.array(z.string().max(100)).max(20),
+      }),
+    )
+    .max(OUTPUT_LIMITS.noteItems),
+});
+export type NoteInventory = z.infer<typeof noteInventorySchema>;
+export type NoteInventoryAnswer = NoteInventory & { usage?: TokenUsage };
+
+/** A value the note's reader found in the fragment: a hint for the model, never an item. */
+export type NoteCandidate = {
+  passage: string;
+  value: string;
+  unit: string | null;
+  label: string | null;
+};
+
+/** What the inventory of a note needs from a model. */
+export interface InventoryModel {
+  readonly model: string;
+  proposeNoteItems(
+    prompt: Prompt,
+    fragment: CandidateFragment,
+    candidates: NoteCandidate[],
+  ): Promise<NoteInventoryAnswer>;
 }
 
 /** The usage of a call, or nothing when a count is missing or is not a non-negative integer. */
@@ -108,6 +149,152 @@ const MAX_TOKENS = 16000;
 const PING_MAX_TOKENS = 16;
 const PING_PROMPT = "Reply with OK.";
 
+/**
+ * R22: the rows one bounded call proposes for one datasheet, each a characteristic it states (a
+ * cited passage of one of its fragments, with the value and unit as written, empty when none), a
+ * requirement offered by the server (its id and a passage of its validated text), or both. The
+ * server checks every citation and computes every flag; the model writes no free text.
+ */
+export const datasheetComparisonSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        characteristic: z
+          .object({
+            fragment_id: z.string().max(100),
+            passage: z.string().max(2000),
+            value: z.string().max(30),
+            unit: z.string().max(20),
+          })
+          .nullable(),
+        requirement: z
+          .object({ requirement_id: z.string().max(100), passage: z.string().max(2000) })
+          .nullable(),
+      }),
+    )
+    .max(120),
+});
+export type DatasheetProposal = z.infer<typeof datasheetComparisonSchema>;
+export type DatasheetAnswer = DatasheetProposal & { usage?: TokenUsage };
+
+/** What the datasheet comparison needs from a model (R22). */
+export interface DatasheetModel {
+  readonly model: string;
+  compareDatasheet(prompt: Prompt, input: DatasheetInput): Promise<DatasheetAnswer>;
+}
+
+/**
+ * R38: the interface items one bounded call proposes from one fragment of a contract piece. The
+ * work packages are named by their index in the list the prompt gives, never by free text; the
+ * passage must be an exact substring of the fragment (checked by the server and the database).
+ * Strict: a key the schema does not name refuses the whole answer.
+ */
+export const interfaceProposalSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            subject: z.string().max(500),
+            location: z.string().max(500),
+            self_index: z.number().int(),
+            other_index: z.number().int(),
+            provides_self: z.string().max(1000),
+            provides_other: z.string().max(1000),
+            passage: z.string().max(2000),
+            assigns: z.enum(["self", "other", "none"]),
+          })
+          .strict(),
+      )
+      .max(3),
+  })
+  .strict();
+export type InterfaceProposal = z.infer<typeof interfaceProposalSchema>;
+export type InterfaceAnswer = InterfaceProposal & { usage?: TokenUsage };
+
+/** A work package as the interface prompt lists it. */
+export type InterfacePackage = { index: number; code: string; name: string; trade: string };
+
+/** What the interface register needs from a model (R38). */
+export interface InterfaceModel {
+  readonly model: string;
+  proposeInterfaces(
+    prompt: Prompt,
+    fragment: CandidateFragment,
+    packages: InterfacePackage[],
+    selfIndexes: number[],
+  ): Promise<InterfaceAnswer>;
+}
+
+/**
+ * R43: the answer to one question, from the passages the server sent. Each sentence is a short
+ * lead in the model's words and the exact passages it rests on; the server composes the shown
+ * text from both and checks every citation. `differing` points at two citations that state
+ * different things (sentence and citation indexes): the server alone decides whether it is a
+ * contradiction.
+ */
+export const assistantAnswerSchema = z.object({
+  sentences: z
+    .array(
+      z.object({
+        lead: z.string().max(600),
+        citations: z
+          .array(z.object({ fragment_id: z.string(), passage: z.string().max(2000) }))
+          .max(4),
+      }),
+    )
+    .max(8),
+  differing: z
+    .array(
+      z.object({
+        sentence_a: z.number().int(),
+        citation_a: z.number().int(),
+        sentence_b: z.number().int(),
+        citation_b: z.number().int(),
+      }),
+    )
+    .max(6),
+});
+export type AssistantProposal = z.infer<typeof assistantAnswerSchema>;
+export type AssistantAnswer = AssistantProposal & { usage?: TokenUsage };
+
+/** What the assistant needs from a model (R43). */
+export interface AssistantModel {
+  readonly model: string;
+  answerQuestion(prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantAnswer>;
+}
+
+/**
+ * Audit of 1.2: the sort one bounded call proposes for a batch of remarks of one return, each
+ * named by its index in the list the prompt gives, never by free text. `unsure` writes nothing.
+ * Strict: a key the schema does not name refuses the whole answer.
+ */
+export const remarkSortSchema = z
+  .object({
+    sorts: z
+      .array(
+        z
+          .object({
+            index: z.number().int(),
+            action: z.enum(["reply_only", "rework", "unsure"]),
+          })
+          .strict(),
+      )
+      .max(80),
+  })
+  .strict();
+export type RemarkSortProposal = z.infer<typeof remarkSortSchema>;
+export type RemarkSortAnswer = RemarkSortProposal & { usage?: TokenUsage };
+
+/** A remark as the sort prompt lists it. */
+export type SortRemark = { index: number; text: string };
+
+/** What the sort of a return's remarks needs from a model (audit of 1.2). */
+export interface SortModel {
+  readonly model: string;
+  proposeRemarkSorts(prompt: Prompt, remarks: SortRemark[]): Promise<RemarkSortAnswer>;
+}
+
 /** What the bulk intake needs from a model (R8). */
 export interface ClassificationModel {
   readonly model: string;
@@ -117,7 +304,12 @@ export interface ClassificationModel {
 /** A model client of the adapter: every task, and the minimal call of the settings screen (R1a). */
 export type ModelClient = AssessmentModel &
   RequirementModel &
-  ClassificationModel & {
+  ClassificationModel &
+  DatasheetModel &
+  InterfaceModel &
+  InventoryModel &
+  AssistantModel &
+  SortModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -158,6 +350,26 @@ export class AnthropicModel implements ModelClient {
 
   async classifyPiece(prompt: Prompt) {
     return this.call(prompt, pieceClassificationSchema);
+  }
+
+  async compareDatasheet(prompt: Prompt): Promise<DatasheetAnswer> {
+    return this.call(prompt, datasheetComparisonSchema);
+  }
+
+  async proposeInterfaces(prompt: Prompt): Promise<InterfaceAnswer> {
+    return this.call(prompt, interfaceProposalSchema);
+  }
+
+  async answerQuestion(prompt: Prompt): Promise<AssistantAnswer> {
+    return this.call(prompt, assistantAnswerSchema);
+  }
+
+  async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
+    return this.call(prompt, noteInventorySchema);
+  }
+
+  async proposeRemarkSorts(prompt: Prompt): Promise<RemarkSortAnswer> {
+    return this.call(prompt, remarkSortSchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -217,6 +429,41 @@ export class SimulatedModel implements ModelClient {
     fragment: CandidateFragment,
   ): Promise<RequirementAnswer> {
     return simulatedRequirement(fragment.text);
+  }
+
+  async compareDatasheet(_prompt: Prompt, input: DatasheetInput): Promise<DatasheetProposal> {
+    return simulatedComparison(input);
+  }
+
+  /**
+   * The first sentence of each of the first three passages (at least 20 letters), quoted with
+   * no words of its own: it measures the pipeline and its guards, never a model.
+   */
+  async answerQuestion(_prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantProposal> {
+    return simulatedAnswer(passages);
+  }
+
+  async proposeInterfaces(
+    _prompt: Prompt,
+    fragment: CandidateFragment,
+    packages: InterfacePackage[],
+    selfIndexes: number[],
+  ): Promise<InterfaceProposal> {
+    return simulatedInterfaces(fragment.text, packages, selfIndexes);
+  }
+
+  /** The reader's values of the fragment, as items: it measures the pipeline, not a model. */
+  async proposeNoteItems(
+    _prompt: Prompt,
+    _fragment: CandidateFragment,
+    candidates: NoteCandidate[],
+  ): Promise<NoteInventory> {
+    return simulatedNoteInventory(candidates);
+  }
+
+  /** A few words of the remark decide, or nothing: it measures the pipeline, not a model. */
+  async proposeRemarkSorts(_prompt: Prompt, remarks: SortRemark[]): Promise<RemarkSortProposal> {
+    return simulatedSorts(remarks);
   }
 
   /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
@@ -288,6 +535,41 @@ export class MeteredModel implements ModelClient {
     return this.inner.classifyPiece(...args);
   }
 
+  async compareDatasheet(
+    ...args: Parameters<ModelClient["compareDatasheet"]>
+  ): Promise<DatasheetAnswer> {
+    await this.before();
+    return this.inner.compareDatasheet(...args);
+  }
+
+  async proposeNoteItems(
+    ...args: Parameters<ModelClient["proposeNoteItems"]>
+  ): Promise<NoteInventoryAnswer> {
+    await this.before();
+    return this.inner.proposeNoteItems(...args);
+  }
+
+  async proposeInterfaces(
+    ...args: Parameters<ModelClient["proposeInterfaces"]>
+  ): Promise<InterfaceAnswer> {
+    await this.before();
+    return this.inner.proposeInterfaces(...args);
+  }
+
+  async answerQuestion(
+    ...args: Parameters<ModelClient["answerQuestion"]>
+  ): Promise<AssistantAnswer> {
+    await this.before();
+    return this.inner.answerQuestion(...args);
+  }
+
+  async proposeRemarkSorts(
+    ...args: Parameters<ModelClient["proposeRemarkSorts"]>
+  ): Promise<RemarkSortAnswer> {
+    await this.before();
+    return this.inner.proposeRemarkSorts(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -325,6 +607,48 @@ const isOpenRouter = (baseURL: string) => {
  */
 export const OPENROUTER_PROVIDER_POLICY = { zdr: true, data_collection: "deny" } as const;
 
+/** Reasoning effort of an OpenAI-compatible call; "none" turns reasoning off where the model allows it. */
+export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+/** The calls of a model client; each may run at its own effort (evals/MODELS.md). */
+export const LLM_TASKS = [
+  "assessment",
+  "requirement",
+  "classification",
+  "datasheet",
+  "inventory",
+  "interface",
+  "assistant",
+  "sort",
+] as const;
+export type LlmTask = (typeof LLM_TASKS)[number];
+export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
+
+/**
+ * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
+ * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT) for
+ * one.
+ * Unset: no effort is sent and the provider's default applies. A value outside the list stops
+ * the run instead of being dropped silently.
+ */
+export function effortsFromEnv(env: NodeJS.ProcessEnv): TaskEfforts {
+  const read = (name: string) => {
+    const value = env[name];
+    if (!value) return undefined;
+    const effort = REASONING_EFFORTS.find((e) => e === value);
+    if (!effort) throw new Error(`${name} must be one of ${REASONING_EFFORTS.join(", ")}`);
+    return effort;
+  };
+  const all = read("LLM_EFFORT");
+  return Object.fromEntries(
+    LLM_TASKS.flatMap((task) => {
+      const effort = read(`LLM_EFFORT_${task.toUpperCase()}`) ?? all;
+      return effort ? [[task, effort]] : [];
+    }),
+  );
+}
+
 /** Chat-completions client for an OpenAI-compatible endpoint (OpenRouter, Ollama, vLLM...). */
 export class OpenAiCompatibleModel implements ModelClient {
   constructor(
@@ -334,6 +658,8 @@ export class OpenAiCompatibleModel implements ModelClient {
     private apiKey: string,
     private fetchFn: typeof fetch = fetch,
     private sleep: (ms: number) => Promise<void> = wait,
+    /** A task without an effort gets the provider's default for the model. */
+    private efforts: TaskEfforts = {},
   ) {}
 
   /** One call plus up to two retries on 429, 5xx and network errors; other failures pass at once. */
@@ -374,7 +700,7 @@ export class OpenAiCompatibleModel implements ModelClient {
   }
 
   async assess(prompt: Prompt): Promise<ModelAnswer> {
-    return this.call(prompt, llmAssessmentSchema, OPENAI_SCHEMA_INSTRUCTION);
+    return this.call(prompt, llmAssessmentSchema, OPENAI_SCHEMA_INSTRUCTION, "assessment");
   }
 
   async ping(): Promise<void> {
@@ -392,6 +718,7 @@ export class OpenAiCompatibleModel implements ModelClient {
       prompt,
       requirementProposalSchema,
       schemaInstruction(requirementProposalSchema),
+      "requirement",
     );
   }
 
@@ -400,14 +727,57 @@ export class OpenAiCompatibleModel implements ModelClient {
       prompt,
       pieceClassificationSchema,
       schemaInstruction(pieceClassificationSchema),
+      "classification",
     );
+  }
+
+  async compareDatasheet(prompt: Prompt): Promise<DatasheetAnswer> {
+    return this.call(
+      prompt,
+      datasheetComparisonSchema,
+      schemaInstruction(datasheetComparisonSchema),
+      "datasheet",
+    );
+  }
+
+  async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
+    return this.call(
+      prompt,
+      noteInventorySchema,
+      schemaInstruction(noteInventorySchema),
+      "inventory",
+    );
+  }
+
+  async proposeInterfaces(prompt: Prompt): Promise<InterfaceAnswer> {
+    return this.call(
+      prompt,
+      interfaceProposalSchema,
+      schemaInstruction(interfaceProposalSchema),
+      "interface",
+    );
+  }
+
+  async answerQuestion(prompt: Prompt): Promise<AssistantAnswer> {
+    return this.call(
+      prompt,
+      assistantAnswerSchema,
+      schemaInstruction(assistantAnswerSchema),
+      "assistant",
+    );
+  }
+
+  async proposeRemarkSorts(prompt: Prompt): Promise<RemarkSortAnswer> {
+    return this.call(prompt, remarkSortSchema, schemaInstruction(remarkSortSchema), "sort");
   }
 
   private async call<T extends z.ZodType>(
     prompt: Prompt,
     schema: T,
     instruction: string,
+    task: LlmTask,
   ): Promise<z.infer<T> & { usage?: TokenUsage }> {
+    const effort = this.efforts[task];
     const response = await this.post({
       model: this.model,
       messages: [
@@ -418,6 +788,9 @@ export class OpenAiCompatibleModel implements ModelClient {
       // The provider's default sampling changed the answer on a rerun in most real cases.
       temperature: 0,
       response_format: { type: "json_object" },
+      // OpenRouter's unified parameter; other servers take OpenAI's.
+      ...(effort &&
+        (isOpenRouter(this.baseURL) ? { reasoning: { effort } } : { reasoning_effort: effort })),
     });
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
@@ -479,7 +852,14 @@ export function getAssessmentModel(): ModelClient {
       throw new NoProviderError(
         "No LLM provider: LLM_API=openai requires LLM_BASE_URL, LLM_API_KEY and LLM_MODEL",
       );
-    return new OpenAiCompatibleModel(id, baseURL, apiKey);
+    return new OpenAiCompatibleModel(
+      id,
+      baseURL,
+      apiKey,
+      undefined,
+      undefined,
+      effortsFromEnv(process.env),
+    );
   }
   if (process.env.LLM_BASE_URL && isOpenRouter(process.env.LLM_BASE_URL))
     throw new NoProviderError(

@@ -223,6 +223,8 @@ export async function findCandidates(
 
 /** SQLSTATE of a check the database refused a row for. */
 const CHECK_VIOLATION = "23514";
+/** A citation of a fragment that is not a contract source in force today (contract_source_only). */
+const NOT_A_CONTRACT_SOURCE = "AR040";
 
 export type AssessOutcome = "assessed" | "undetermined" | "skippedHuman";
 
@@ -395,7 +397,9 @@ export async function assessComment(
     meta: { runId?: string; usage?: TokenUsage; durationMs?: number },
   ) => {
     const recorded = await record(decision, reason, meta);
-    if (recorded.error?.code !== CHECK_VIOLATION) return { recorded, refused: false };
+    const code = recorded.error?.code;
+    if (code !== CHECK_VIOLATION && code !== NOT_A_CONTRACT_SOURCE)
+      return { recorded, refused: false };
     const fallback = await record(
       {
         technicalMerit: "undetermined",
@@ -466,6 +470,11 @@ export async function assessProject(
   projectId: string,
   options: { reassess?: boolean } = {},
 ): Promise<ProjectAssessment> {
+  // The deployment's model is called only for whoever may record the result (record_assessment:
+  // the owner); a design office reads remarks but never spends a call on them.
+  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
+  if (owner.error) throw new Error(owner.error.message);
+  if (!owner.data) throw new Error("only the project's owner assesses its comments");
   const comments = await supabase
     .from("comment")
     .select("id, current_assessment(id, origin, undetermined_reason)")

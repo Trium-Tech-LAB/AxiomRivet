@@ -165,6 +165,25 @@ describe("model provider settings (R1a)", () => {
     expect(first?.body).not.toHaveProperty("provider");
     expect(second?.body).toMatchObject({ model: "stub-assistant" });
 
+    // Audit of 1.2: every model-based task may have its own model; one without stays on default.
+    await saved(admin.db, {
+      provider: {
+        baseUrl,
+        defaultModel: "stub-default",
+        taskModels: { note_inventory: "stub-notes", requirement_extraction: "stub-reqs" },
+      },
+      monthlyCallCap: null,
+      key: { action: "keep" },
+    });
+    for (const [task, expected] of [
+      ["note_inventory", "stub-notes"],
+      ["requirement_extraction", "stub-reqs"],
+      ["reply_proposal", "stub-default"],
+      ["piece_classification", "stub-default"],
+      ["interface_proposal", "stub-default"],
+    ] as const)
+      expect((await resolveModel(task, service)).model).toBe(expected);
+
     // A change without a new key keeps the key; the next call takes the new model at once.
     await saved(admin.db, {
       provider: provider("stub-next"),

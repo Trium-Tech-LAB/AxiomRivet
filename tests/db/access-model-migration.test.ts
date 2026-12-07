@@ -1,0 +1,557 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DB_URL, ownerSql } from "./helpers";
+
+// R11 only narrows: on a scratch database holding 0.6 data, every existing account reads exactly
+// what it read before the access-model migrations (design test 1), row for row, in every table and
+// view, in Storage and through every read function. Then the catalog guards of design test 2 on
+// that database, built from this branch's migrations alone. Auth and Storage are stubbed as in
+// second-factor-migration.test.ts; requests run as PostgREST runs them (role `authenticated`, the
+// token's claims in `request.jwt.claims`).
+
+const dir = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
+const FIRST = "20261207200000";
+// The last migration of R11: later steps (R15's review fragments, the labels of 0.9's check inputs) change what accounts read on
+// purpose, so they are applied after the comparison, before the catalog guards.
+const LAST = "20261207299999";
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort();
+const name = `axr_r11_${randomUUID().slice(0, 8)}`;
+const url = DB_URL.replace(/\/[^/?]*(\?.*)?$/, `/${name}`);
+
+const psql = (...args: string[]) =>
+  execFileSync("psql", [url, "-q", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+  }).trim();
+const sql = (query: string) => psql("-Atc", query);
+
+const STUBS = `
+create schema auth;
+create table auth.users (id uuid primary key, email text,
+  email_confirmed_at timestamptz default now(), invited_at timestamptz);
+create table auth.sessions (id uuid primary key, user_id uuid not null);
+create table auth.mfa_factors (id uuid primary key, user_id uuid not null);
+create function auth.uid() returns uuid language sql stable as $$
+  select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text,
+  name text);
+alter table storage.objects enable row level security;
+grant usage on schema auth, storage to anon, authenticated, service_role;
+grant all on storage.objects to authenticated;
+create function storage.foldername(name text) returns text[] language sql immutable as $$
+  select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+`;
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const OWNER = id(1);
+const ACCOUNTS = {
+  owner: OWNER,
+  checker: id(2),
+  approver: id(3),
+  management: id(4),
+  compliance: id(5),
+  producer: id(6),
+  outsider: id(7),
+  otherOwner: id(8),
+};
+const PROJECT = id(10);
+// Fresh accounts that go through the write paths, one before the migrations and one after.
+const WRITER_BEFORE = id(20);
+const WRITER_AFTER = id(21);
+const OTHER_PROJECT = id(11);
+const sha = (n: number) => String(n).repeat(64).slice(0, 64);
+
+const claims = (user: string) => JSON.stringify({ sub: user, role: "authenticated", aal: "aal2" });
+
+/** Runs `query` as `authenticated` with the user's claims: its output, or its SQLSTATE. */
+function as(user: string, query: string): string {
+  try {
+    return psql(
+      "-At",
+      "-c",
+      `begin; set local role authenticated;
+       select set_config('request.jwt.claims', '${claims(user)}', true) is null;
+       ${query}; commit;`,
+    )
+      .split("\n")
+      .slice(1)
+      .join("\n");
+  } catch (error) {
+    const stderr = String((error as { stderr?: string }).stderr ?? "");
+    return `error ${/ERROR:\s+([0-9A-Z]{5})/.exec(stderr)?.[1] ?? stderr}`;
+  }
+}
+
+const apply = (files: string[]) => {
+  for (const file of files) psql("--single-transaction", "-f", `${dir}${file}`);
+};
+
+/** Every relation the account reads, every object, every read function: one line each. */
+function snapshot(user: string, relations: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const relation of relations)
+    out[relation] = as(
+      user,
+      `select count(*) || ' ' || md5(coalesce(string_agg(t::text, '|' order by t::text), ''))
+       from ${relation} t`,
+    );
+  for (const call of [
+    `public.project_members('${PROJECT}')`,
+    `public.my_roles('${PROJECT}')`,
+    `public.dashboard_counts('${PROJECT}')`,
+    `public.dashboard_items('${PROJECT}')`,
+    `public.search_project_fragments('${PROJECT}', 'gaines')`,
+    `public.search_fragments('${PROJECT}', 'gaines')`,
+    `public.baseline_in_force('${PROJECT}')`,
+    `public.checks_as_of('${PROJECT}')`,
+    `public.requirements_as_of('${PROJECT}')`,
+    `public.decisions_as_of('${PROJECT}')`,
+    `public.is_member('${PROJECT}')`,
+    `public.owns_project('${PROJECT}')`,
+  ])
+    out[call] = as(
+      user,
+      `select coalesce(string_agg(t::text, '|' order by t::text), '') from ${call} t`,
+    );
+  return out;
+}
+
+/**
+ * Write paths whose meaning the migrations must keep: a role granted, the last role revoked (the
+ * account then reads nothing, as in 0.6), a role granted again. What the account reads after
+ * each step.
+ */
+function writes(user: string): string[] {
+  const reads = () => as(user, "select count(*) from public.document");
+  const email = sql(`select email from auth.users where id = '${user}'`);
+  const steps = [as(OWNER, `select public.grant_role('${PROJECT}', '${email}', 'checker')`)];
+  steps.push(reads());
+  steps.push(as(OWNER, `select public.revoke_role('${PROJECT}', '${user}', 'checker')`));
+  steps.push(reads());
+  steps.push(as(OWNER, `select public.grant_role('${PROJECT}', '${email}', 'checker')`));
+  steps.push(reads());
+  // grant_role answers the account's id: the same step for either account.
+  return steps.map((step) => step.replaceAll(user, "account"));
+}
+
+let before: Record<string, Record<string, string>>;
+let writesBefore: string[];
+let relations: string[];
+
+beforeAll(() => {
+  ownerSql(`create database ${name}`);
+  psql("-c", STUBS);
+  apply(files.filter((f) => f < FIRST));
+  const wp = (n: number, code: string) =>
+    `select public.create_work_package('${PROJECT}', '${code}', 'Lot ${code}', 'hvac') as wp${n} \\gset`;
+  const spec = (n: number, kind: string, packages: string) => `
+    select public.import_specification(p_project_id => '${PROJECT}', p_file_name => '${kind}-${n}.pdf',
+      p_sha256 => '${sha(n)}', p_storage_path => '${PROJECT}/${sha(n)}', p_piece_kind => '${kind}',
+      p_work_package_ids => ${packages},
+      p_fragments => '[{"ordinal":0,"section_path":["1"],"article":"1","page":1,
+        "text":"Les gaines du lot sont galvanisees, piece ${n}."}]') as doc${n} \\gset
+    insert into storage.objects (bucket_id, name) values ('documents', '${PROJECT}/${sha(n)}');`;
+  // 0.6 data, written through the functions as the owner would (claims of the owner).
+  psql(
+    "-c",
+    `insert into auth.users select v, 'u' || row_number() over () || '@example.test'
+       from unnest(array['${[...Object.values(ACCOUNTS), WRITER_BEFORE, WRITER_AFTER].join("','")}']::uuid[]) v;
+     select set_config('request.jwt.claims', '${claims(OWNER)}', false);
+     insert into public.project (id, name, owner_id) values ('${PROJECT}', 'Fabricated', '${OWNER}');
+     insert into public.project_member (project_id, user_id, role) values
+       ('${PROJECT}', '${ACCOUNTS.checker}', 'checker'),
+       ('${PROJECT}', '${ACCOUNTS.approver}', 'approver'),
+       ('${PROJECT}', '${ACCOUNTS.management}', 'management'),
+       ('${PROJECT}', '${ACCOUNTS.compliance}', 'compliance_officer'),
+       ('${PROJECT}', '${ACCOUNTS.producer}', 'producer');
+     insert into public.project (id, name, owner_id)
+       values ('${OTHER_PROJECT}', 'Other', '${ACCOUNTS.otherOwner}');
+     insert into storage.objects (bucket_id, name)
+       values ('documents', '${OTHER_PROJECT}/${sha(9)}'), ('documents', 'not-a-project/x');`,
+  );
+  const seed = `
+    select set_config('request.jwt.claims', '${claims(OWNER)}', false);
+    ${wp(1, "A")}
+    ${wp(2, "B")}
+    ${spec(1, "cctp", "array[:'wp1']::uuid[]")}
+    ${spec(2, "cctp", "array[:'wp2']::uuid[]")}
+    ${spec(3, "ccap", "'{}'::uuid[]")}
+    select public.import_review_return(p_project_id => '${PROJECT}', p_file_name => 'visa.xlsx',
+      p_sha256 => '${sha(4)}', p_storage_path => '${PROJECT}/${sha(4)}', p_source_entry_count => 2,
+      p_skipped_entries => '[]', p_document_code => 'NDC-1', p_revision => 'A',
+      p_type => 'review_sheet', p_comments => '[
+        {"ordinal":1,"anchor":{"kind":"cell","sheet":"Visa","cell":"C3"},"original_text":"Preciser les gaines."},
+        {"ordinal":2,"anchor":{"kind":"cell","sheet":"Visa","cell":"C4"},"original_text":"Autre remarque."}]');
+    insert into storage.objects (bucket_id, name) values ('documents', '${PROJECT}/${sha(4)}');
+    select c.id as c1 from public.comment c where c.ordinal = 1 and c.project_id = '${PROJECT}' \\gset
+    select public.set_work_package('comment', :'c1', :'wp1');
+    select f.id as f1, f.text as t1 from public.fragment f where f.document_id = :'doc1' \\gset
+    select public.record_assessment(:'c1', 'justified', 'in_scope', 'Voir article 1.', 'human',
+      'proposed', jsonb_build_array(jsonb_build_object('fragment_id', :'f1', 'passage', :'t1')));
+    insert into public.register_entry (project_id, code, title, kind, work_package_id, created_by)
+      values ('${PROJECT}', 'NDC-2', 'Note 2', 'calculation_note', :'wp1', '${OWNER}'),
+             ('${PROJECT}', 'NDC-3', 'Note 3', 'calculation_note', null, '${OWNER}');
+    select e.id as e2 from public.register_entry e where e.code = 'NDC-2' \\gset
+    select public.record_index_event(:'e2', 'drafted', 'A');
+    select public.create_deliverable('${PROJECT}', 'Note de calcul') as d1 \\gset
+    select public.set_work_package('deliverable', :'d1', :'wp2');`;
+  execFileSync("psql", [url, "-q", "-v", "ON_ERROR_STOP=1"], { input: seed, encoding: "utf8" });
+  relations = sql(`
+    select 'public.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and (c.relkind = 'v' or (c.relkind = 'r' and c.relrowsecurity))
+    union all select 'storage.objects' order by 1`).split("\n");
+  writesBefore = writes(WRITER_BEFORE);
+  before = Object.fromEntries(
+    Object.entries(ACCOUNTS).map(([who, user]) => [who, snapshot(user, relations)]),
+  );
+  apply(files.filter((f) => f >= FIRST && f < LAST));
+}, 300_000);
+
+afterAll(() => {
+  ownerSql(`drop database if exists ${name} with (force)`);
+});
+
+describe("the access-model migrations", () => {
+  it("leave every existing account reading exactly what it read", () => {
+    // The seed reached every kind of row this test relies on.
+    expect(before.owner?.["public.comment"]).toMatch(/^2 /);
+    expect(before.owner?.["public.assessment"]).toMatch(/^1 /);
+    expect(before.owner?.["storage.objects"]).toMatch(/^4 /);
+    expect(before.checker?.["public.register_entry"]).toMatch(/^2 /);
+    expect(before.outsider?.["public.document"]).toBe("0 d41d8cd98f00b204e9800998ecf8427e");
+    for (const [who, user] of Object.entries(ACCOUNTS))
+      expect({ who, read: snapshot(user, relations) }).toEqual({ who, read: before[who] });
+  }, 300_000);
+
+  it("keep the meaning of granting and revoking a role (expert review, M1)", () => {
+    expect(writesBefore[3]).toBe("0");
+    expect(writes(WRITER_AFTER)).toEqual(writesBefore);
+  });
+
+  it("backfills every owner and member into the contractor's party with every work package", () => {
+    // Seven owners and members, and the two accounts of the write paths.
+    expect(
+      sql(`select count(*) filter (where y.kind = 'internal' and m.scope_all
+             and m.revoked_at is null), count(*)
+           from public.party_member m join public.party y on y.id = m.party_id`),
+    ).toBe("9|9");
+    expect(sql("select count(*) from public.member_work_package")).toBe("0");
+  });
+});
+
+describe("the catalog (design test 2)", () => {
+  beforeAll(() => apply(files.filter((f) => f >= LAST)), 300_000);
+
+  it("starts every new predicate and helper with the second-factor check", () => {
+    const late = sql(`select p.proname from pg_proc p join pg_namespace n
+      on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
+      and p.proname = any (array['access_level', 'my_party', 'my_work_packages',
+        'is_external_account', 'in_scope', 'shared_with', 'can_read_document', 'can_read_entry',
+        'full_projects', 'readable_documents', 'can_read_intake', 'can_read_object', 'is_member',
+        'require_scope_of', 'require_full_access', 'limited_projects', 'external_projects',
+        'member_projects', 'my_parties', 'my_listed_work_packages', 'readable_entries',
+        'party_members', 'party_read_list', 'link_exposure', 'require_confirmed_list',
+        'create_party', 'rename_party', 'replace_work_packages', 'add_party_member',
+        'set_member_scope', 'revoke_party_member', 'restore_party_member',
+        'assign_register_entry', 'share_document', 'project_members', 'report_bug',
+        'link_document_work_package', 'external_return_entries', 'external_remarks',
+        'subject_status', 'create_deliverable', 'feedback_export', 'triage_feedback',
+        'record_sampled_audit_verdict', 'sampled_audit_report', 'decide_validation',
+        'record_assessment', 'save_model_settings', 'model_settings_status',
+        'record_account_action', 'can_reissue_link', 'require_entry_office',
+        'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
+        'send_rework_package', 'decide_index_remark_link', 'send_order', 'record_piece_revision',
+        'require_order_party', 'acknowledge_order', 'decide_hours_clause', 'order_input_changes',
+        'party_reads_document', 'piece_revised', 'hours_clause_accepted', 'refuse_remark', 'withdraw_refusal',
+        'reference_settings', 'record_licence_declaration', 'set_reference_settings',
+        'import_reference_text', 'propose_clause_requirement', 'decide_requirement',
+        'question_side_on', 'question_side_in_scope', 'ask_question', 'answer_question',
+        'close_question', 'create_entry_link', 'withdraw_entry_link', 'clear_entry_flag',
+        'decide_remark_impact', 'precedence_proposal', 'create_precedence_group',
+        'record_precedence', 'create_invitation', 'project_invitations', 'withdraw_invitation',
+        'accept_invitation',
+        'can_read_note', 'require_note_checker', 'propose_note_item',
+        'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
+        'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
+        'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
+        'record_smoke_zone', 'edition_proposal', 'record_reference_edition'])
+      and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
+      order by 1`);
+    expect(late).toBe("");
+  });
+
+  it("lists every exposed security-definer function with the check it makes", () => {
+    const reviewed = {
+      // A project role first, then the scope of the target row or every work package.
+      role: [
+        "approve_revision",
+        "can_reissue_link",
+        "check_revision",
+        "create_check",
+        "create_deliverable",
+        "create_sampled_audit",
+        "create_work_package",
+        "dashboard_counts",
+        "dashboard_items",
+        "decide_check_input",
+        "decide_class_requirement",
+        "decide_not_applicable",
+        "decide_requirement",
+        "enter_check_input",
+        "enter_check_label",
+        "feedback_export",
+        "grant_derogation",
+        "grant_role",
+        "import_reference_text",
+        "link_document_work_package",
+        "mark_fragment_examined",
+        "prepare_check_run",
+        "propose_clause_requirement",
+        "propose_requirement",
+        "record_baseline_entry",
+        "record_datasheet_comparison",
+        "record_index_event",
+        "set_document_language",
+        "record_precedence_order",
+        "record_sampled_audit_verdict",
+        "refuse_remark",
+        "rename_work_package",
+        "revoke_role",
+        "sampled_audit_report",
+        "save_reply_sheet_template",
+        "set_work_package",
+        "sort_remarks",
+        "submit_revision",
+        "triage_feedback",
+        "withdraw_refusal",
+      ],
+      // An administrator or change manager of the project, then the party rules.
+      party: [
+        "add_party_member",
+        "assign_register_entry",
+        "create_invitation",
+        "create_party",
+        "link_exposure",
+        "party_members",
+        "party_read_list",
+        "rename_party",
+        "restore_party_member",
+        "revoke_party_member",
+        "project_invitations",
+        "set_member_scope",
+        "share_document",
+        "withdraw_invitation",
+      ],
+      // R31: the signed-in account, at aal2, under the invited address, with the token.
+      invitation: ["accept_invitation"],
+      // R12: the design office's account on its own entry, or our role and the entry's scope.
+      office: [
+        "decide_index_remark_link",
+        "deposit_index_file",
+        "design_office_work",
+        "reply_index_remark",
+        "return_index",
+        "send_rework_package",
+      ],
+      // R13: our role and every work package, or an account of the order's party; the alert reads
+      // the caller's level and party.
+      orders: [
+        "acknowledge_order",
+        "decide_hours_clause",
+        "order_input_changes",
+        "record_piece_revision",
+        "send_order",
+      ],
+      // R14: an account of the question's party, or one of ours with every work package and a role.
+      questions: ["answer_question", "ask_question", "close_question"],
+      // R18: one of our roles with every work package; the proposal reads full accounts' groups only.
+      // R36: the applicable edition of a reference, proposed and recorded the same way.
+      precedence: [
+        "create_precedence_group",
+        "edition_proposal",
+        "precedence_proposal",
+        "record_precedence",
+        "record_reference_edition",
+      ],
+      // R12a: our role and the scope of the entries at both ends of the link; R22a: a rejected
+      // suggestion, by one of ours.
+      links: [
+        "clear_entry_flag",
+        "create_entry_link",
+        "decide_remark_impact",
+        "reject_link_suggestion",
+        "withdraw_entry_link",
+      ],
+      // R19: one of ours with a producer or checker role and the note's scope; the readers check
+      // the note's entry for a design office.
+      notes: [
+        "create_note_check",
+        "decide_note_item",
+        "note_items",
+        "note_list",
+        "propose_note_item",
+        "record_note_item_outcome",
+      ],
+      // R21: an administrator or change manager with every package sets the pattern; a producer or
+      // checker of ours records a reading of a drawing within its scope.
+      tags: ["record_tag_reading", "set_tag_pattern"],
+      // R27: one of ours with a producer or checker role and the note's scope.
+      smoke: ["record_smoke_zone"],
+      // R22b: one of ours with a role, within the line's work package and the scope of its source.
+      equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
+      // R28: one of ours with a role that compares datasheets, within the entry's scope.
+      fireSafety: ["set_fire_safety_equipment"],
+      // R35: an administrator or change manager of ours with every work package; a remark link,
+      // one of ours with the remark and the change order in scope.
+      changeOrders: [
+        "link_change_order_remark",
+        "record_change_order_status",
+        "register_change_order",
+      ],
+      // R37: one of ours (full or limited) with a role that works on remarks and the remark in
+      // scope; the project's default due date, an administrator or change manager with every
+      // package. Every act needs a signed-in person (trigger require_person_act).
+      followUp: ["assign_remark", "record_remark_status", "set_remark_due", "set_remark_due_rule"],
+      // R37a: the same accounts, on a remark of a return of an entry that is not a drawing.
+      novelty: ["decide_remark_novelty"],
+      // R37b: remarks put in a theme one by one through R37's follower rule; a theme renamed or
+      // turned into a checklist item by one who follows one of its remarks; the project manager by
+      // the owner or an administrator; marks by a checker at verification.
+      recurring: [
+        "assign_remark_theme",
+        "create_checklist_item",
+        "mark_checklist_item",
+        "rename_remark_theme",
+        "set_checklist_item_active",
+        "set_project_manager",
+        "theme_has_remarks",
+        "unassign_remark_theme",
+      ],
+      // R38: one of ours (not external) with a change manager or approver role, both sides of the
+      // item in scope and every cited piece readable for its content; one side for its status,
+      // due date and links; the set of items it reads; flags over every citation of those items.
+      interfaces: [
+        "create_interface_item",
+        "decide_interface_item",
+        "interface_flags",
+        "link_interface_item",
+        "mark_interface_examined",
+        "propose_interface_item",
+        "readable_interface_items",
+        "set_interface_due",
+        "set_interface_status",
+      ],
+      // R39: an internal account with the change manager role, the entries it reads, both ends of
+      // a prerequisite read (one refusal for all); the delays by a full account; the waiting
+      // counts for internal accounts over every prerequisite; the list import keeps the entry
+      // insert rules.
+      ranking: [
+        "add_prerequisite",
+        "import_register_list",
+        "register_waiting",
+        "set_needed_by",
+        "set_project_duration",
+        "withdraw_prerequisite",
+      ],
+      // R40: calibrated durations computed over every row for internal accounts (observations
+      // filtered by the entries the reader reads), the writes of a manager or an entry's steerer,
+      // and the remark due dates frozen and proposed for the remarks the reader reads.
+      calibration: [
+        "accept_due_proposal",
+        "confirm_remark_due",
+        "duration_observations",
+        "freeze_exported_due",
+        "remark_rule_due",
+        "resolved_durations",
+        "set_calibration_setting",
+        "set_duration_override",
+      ],
+      // R41: the windows of the steering view, by a manager with full access.
+      steering: ["set_steering_setting"],
+      // R43: a contract piece's number by an administrator or change manager; the kinds a
+      // requirement concerns by a validation role on a requirement in scope; the preset question
+      // on an entry the caller reads, an external account's only from its own order.
+      assistant: ["assistant_preset", "record_piece_reference", "set_requirement_concern"],
+      // Membership, ownership or the readable subject row.
+      member: [
+        "deliverable_digest",
+        "has_role",
+        "is_member",
+        "my_roles",
+        "owns_project",
+        "project_members",
+        "record_assessment",
+        "report_bug",
+        "send_feedback",
+        "send_item_feedback",
+        "stage_intake",
+      ],
+      // The caller's own access, called by the policies.
+      predicate: [
+        "access_level",
+        "can_read_document",
+        "can_read_entry",
+        "can_read_intake",
+        "can_read_object",
+        "external_projects",
+        "external_remarks",
+        "external_return_entries",
+        "external_returns",
+        "full_projects",
+        "in_scope",
+        "is_external_account",
+        "limited_projects",
+        "member_projects",
+        "my_listed_work_packages",
+        "my_parties",
+        "my_party",
+        "my_work_packages",
+        "readable_documents",
+        "readable_entries",
+      ],
+      // Audit of 1.2, bug 3: an external account's own readable pieces in force now, no date.
+      externalBaseline: ["external_pieces_in_force"],
+      // Deployment-wide, or no project data.
+      deployment: [
+        "claim_totp_code",
+        "decide_validation",
+        "displayed_check_state",
+        "is_deployment_admin",
+        "model_settings_status",
+        "no_gap_hidden",
+        "record_account_action",
+        "record_licence_declaration",
+        "reference_settings",
+        "save_model_settings",
+        "set_reference_settings",
+        "subject_status",
+      ],
+    };
+    const exposed = sql(`select p.proname from pg_proc p join pg_namespace n
+      on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
+      and has_function_privilege('authenticated', p.oid, 'execute') order by 1`).split("\n");
+    expect(exposed).toEqual(Object.values(reviewed).flat().sort());
+  });
+
+  it("reads every table through its policies and every view as the caller", () => {
+    expect(
+      sql(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`),
+    ).toBe("");
+    expect(
+      sql(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'v'
+             and not coalesce('security_invoker=true' = any (c.reloptions), false)`),
+    ).toBe("");
+  });
+});

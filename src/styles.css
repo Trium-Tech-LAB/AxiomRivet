@@ -12,6 +12,7 @@ body {
 
 @theme inline {
   --color-link: var(--link);
+  --color-primary-hover: var(--primary-hover);
   --color-selected: var(--selected);
   --color-late: var(--late);
   --color-late-soft: var(--late-soft);
@@ -58,6 +59,8 @@ body {
 }
 
 :root {
+  /* Height of the "research preview" bar above every screen (src/components/ResearchPreview.tsx). */
+  --preview-h: 2rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -139,7 +142,9 @@ body {
 }
 
 /* AxiomRivet brand: night-blue ink on slate white, sky-blue fills with night-blue text. Sky blue is
-   never a text colour: links and focus use the darker #0369a1. */
+   never a text colour on light: links and focus use the darker #0369a1. The four accent tokens
+   (--primary, --primary-hover, --link, --selected) are set per person on the root element from
+   src/lib/appearance.ts (R32); the values here are brand blue's. */
 :root {
   --background: #f1f5f9;
   --foreground: #111827;
@@ -156,10 +161,13 @@ body {
   --border: #e2e8f0;
   --input: #cbd5e1;
   --primary: #38bdf8;
+  --primary-hover: #7dd3fc;
   --primary-foreground: #111827;
-  --ring: #0369a1;
   --link: #0369a1;
+  --ring: var(--link);
   --selected: #e0f2fe;
+  /* The logo's "A": night blue on light backgrounds, slate white on night blue. */
+  --logo-a: #111827;
   --late: #a8430a;
   --late-soft: #fdf0e4;
   /* Parties: fixed colours, always with an icon and a label; they never follow an accent. */
@@ -182,8 +190,31 @@ body {
   --status-rejected: #8c2f39;
 }
 
+/* Dark theme, chosen per person in the settings (R32): the mockup's night-blue palette. */
 .dark {
+  --background: #111827;
+  --foreground: #f1f5f9;
+  --card: #1b2433;
+  --card-foreground: #f1f5f9;
+  --popover: #1b2433;
+  --popover-foreground: #f1f5f9;
+  --muted: #232d3f;
+  --muted-foreground: #a3afc0;
+  --accent: #232d3f;
+  --accent-foreground: #f1f5f9;
+  --secondary: #232d3f;
+  --secondary-foreground: #f1f5f9;
+  --border: #2c3647;
+  --input: #3b4659;
+  --primary-foreground: #111827;
   --link: #38bdf8;
+  --selected: #0f2a3d;
+  --logo-a: #f1f5f9;
+  --late: #f4a862;
+  --late-soft: #3a2614;
+  --status-undetermined: #f5d78f;
+  --status-validated: #6fd5aa;
+  --status-rejected: #f4a3ab;
   --party-us: #0ea5e9;
   --party-us-soft: #0f2a3d;
   --party-us-text: #7dd3fc;

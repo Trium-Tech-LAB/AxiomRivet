@@ -32,7 +32,13 @@ export type Zone = {
   origin: "callout" | "rectangle";
 };
 
-export type OcrWord = { text: string; confidence: number };
+export type OcrWord = {
+  text: string;
+  confidence: number;
+  /** Left, top, width and height in pixels of the image read, and Tesseract's block.paragraph.line. */
+  box?: [number, number, number, number];
+  line?: string;
+};
 
 /**
  * The zone read for an annotation: around its callout target when it has one, else around it.
@@ -132,6 +138,9 @@ const WORKER = fileURLToPath(new URL("./render-worker.mjs", import.meta.url));
 /** The environment a child process gets: no key, no token, only what it needs to run. */
 const childEnv = () => ({
   PATH: process.env.PATH ?? "",
+  // The canvas module asks for the home directory as it loads: a server account without an entry
+  // in the password file (a container's) has none but HOME.
+  ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
   ...(process.env.TESSDATA_PREFIX ? { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX } : {}),
   OMP_THREAD_LIMIT: "1",
 });
@@ -203,7 +212,8 @@ export function ocr(png: Uint8Array): Promise<OcrWord[]> {
       {
         timeout: OCR_TIMEOUT_MS,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, OMP_THREAD_LIMIT: "1" },
+        // No key or token of the server in Tesseract's environment.
+        env: childEnv(),
       },
       (error, stdout) => {
         if (error) return reject(error);
@@ -213,7 +223,12 @@ export function ocr(png: Uint8Array): Promise<OcrWord[]> {
             .slice(1)
             .map((line) => line.split("\t"))
             .filter((cells) => cells.length >= 12 && cells[11]?.trim())
-            .map((cells) => ({ text: (cells[11] ?? "").trim(), confidence: Number(cells[10]) })),
+            .map((cells) => ({
+              text: (cells[11] ?? "").trim(),
+              confidence: Number(cells[10]),
+              box: [cells[6], cells[7], cells[8], cells[9]].map(Number) as OcrWord["box"],
+              line: cells.slice(2, 5).join("."),
+            })),
         );
       },
     );

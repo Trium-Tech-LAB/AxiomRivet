@@ -8,10 +8,11 @@ specification and a flag on requests that fall outside the contract. A human val
 
 - Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
 - **Current plan: [docs/ROADMAP.md](docs/ROADMAP.md), approved up to version 1.2 (steps R1 to
-  R48, maintainer, 2026-12-04).** Build in its order; each step's specification is the step of
+  R48, maintainer, 2026-12-04) and version 1.3 (steps R49 to R56, electrical power, maintainer,
+  2026-12-06).** Build in its order; each step's specification is the step of
   [docs/PLAN-v2.md](docs/PLAN-v2.md) or [docs/PLAN-v3.md](docs/PLAN-v3.md) it maps to, amended
-  by ROADMAP.md. **Stop before version 1.3**: build nothing from R49 to R78 until the maintainer
-  approves them and this file names them.
+  by ROADMAP.md, or the new step ROADMAP.md specifies. **Stop before version 1.4**: build nothing
+  from R57 to R78 until the maintainer approves them and this file names them.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -40,8 +41,9 @@ specification and a flag on requests that fall outside the contract. A human val
   browser's `Accept-Language`, falling back to `en`.
 - **Stored values are locale-neutral**: enums are English identifiers, their labels live in the
   catalogs. Never store a translated label.
-- **Document language is not the interface locale.** v0 handles French source documents only
-  (full-text configuration `french`, French fixtures). The proposed reply is written in the
+- **Document language is not the interface locale.** Each source document is French or English
+  (`document.language`, detected at import and correctable by a person, R16); search uses that
+  document's full-text configuration. The proposed reply is written in the
   language of the comment, whatever the interface locale. Exports use the locale active at export
   time. Domain terms without an English equivalent keep their French acronym (CCTP); use the
   glossary of the PRD for identifiers.
@@ -78,8 +80,16 @@ R20 (`ratio_min`, `ratio_max`, `sum_balance`, `stated_result_consistency`,
 `classification_match`), and the HVAC and smoke control rules of R24 to R27 and R29; bitemporal
 reading for the contract baseline and the requirements amended through it (R6, R35), nothing
 else; the text layer of a whole PDF drawing, for equipment tags only (R21); regulations and
-standards imported per deployment (R17). Electrical power, low-current, sprinkler and piping
-(R49 to R78) are excluded until approved.
+standards imported per deployment (R17).
+
+Version 1.3 adds exactly steps R49 to R56 of `docs/ROADMAP.md` (maintainer, 2026-12-06): the
+electrical power dictionary (R49), the power balance (R50), the cable sizing chain from the
+deployer's imported tables (R51), the voltage drop (R52), the short-circuit current against the
+breaking capacity, discrimination only listed for human review (R53), stated lighting and
+emergency lighting values and their inventory (R54), electrical datasheets (R55) and the M-CFO
+measurement (R56). The tables of NF C 15-100 and of any other protected text are imported per
+deployment (R17) and never enter the repository; tests use invented tables under invented
+references. Low-current, sprinkler and piping (R57 to R78) stay excluded until approved.
 
 Rules for building them:
 
@@ -117,7 +127,7 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
 - **TanStack Start + strict TypeScript + Tailwind v4 + shadcn/ui**, pnpm, Biome, Vitest, Playwright.
 - **Supabase, local in development** (`supabase start`), self-hosted on the organisation's
   server for the shared deployment (step 29 of v2): Postgres, Auth, Storage. Search uses **Postgres
-  full-text search** (`tsvector`, configuration `french`). No pgvector until the evaluation shows
+  full-text search** (`tsvector`, configuration `french` or `english` per document). No pgvector until the evaluation shows
   insufficient recall.
 - **Deviation 1 — no Cloudflare**: the tool runs on the user's machine, or on a server that the
   organisation deploying it controls and that its people share (from v2), so client documents
@@ -232,6 +242,8 @@ pnpm search:setup   # pinned Qdrant binary and embedding model, checked against 
 pnpm search:qdrant  # runs Qdrant on 127.0.0.1:6333 in the foreground (step 28)
 pnpm search:reindex # rebuilds the derived vector index from Postgres
 pnpm search:status  # pinned and running versions, model digest, points against fragments
+pnpm status         # versions and health of each part, as the status page shows them (R33)
+pnpm demo:load      # loads the fabricated demonstration project into a new account (R33)
 ```
 
 `pnpm test` and `pnpm e2e` need a built engine and Lean on PATH (elan, toolchain pinned in

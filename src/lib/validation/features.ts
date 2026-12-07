@@ -19,7 +19,16 @@ export async function validatedFeatures(db: SupabaseClient<Database>): Promise<S
  */
 export function featureIndicative(
   validated: Set<string>,
-  key: "assessment" | "requirement_proposal" | "piece_classification",
+  key:
+    | "assessment"
+    | "requirement_proposal"
+    | "piece_classification"
+    | "datasheet_comparison"
+    | "datasheet_comparison_fire_safety"
+    | "interface_proposal"
+    | "assistant"
+    | "assistant_preset"
+    | "remark_sort",
   promptVersion: string | null,
 ): boolean {
   const number = /^[a-z]+-([0-9]{1,6})$/.exec(promptVersion ?? "")?.[1];

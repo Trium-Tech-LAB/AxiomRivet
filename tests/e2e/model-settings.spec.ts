@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { translate } from "../../src/i18n";
+import { MODEL_TASKS } from "../../src/lib/model-settings/tasks";
 import { passSecondFactor } from "./second-factor";
 
 const DB_URL =
@@ -47,10 +48,16 @@ test("model settings: administrators only, save, test connection, back to the en
   await page.getByRole("link", { name: t("nav.modelSettings") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("modelSettings.title"));
   await expect(page.getByText(t("modelSettings.differences"))).toBeVisible();
+  // A value typed before hydration is lost: wait for the page to be interactive.
+  await expect(page.getByLabel(t("language.label"))).toBeEnabled();
 
   await page.getByLabel(t("modelSettings.baseUrl")).fill("http://127.0.0.1:9/v1");
   await page.getByLabel(t("modelSettings.tasks.default")).fill("e2e-default");
   await page.getByLabel(t("modelSettings.tasks.assistant")).fill("e2e-assistant");
+  // Every task that calls the model has its own override (audit of 1.2: only three had one).
+  for (const task of MODEL_TASKS)
+    await expect(page.getByLabel(t(`modelSettings.tasks.${task}`), { exact: true })).toBeVisible();
+  await page.getByLabel(t("modelSettings.tasks.note_inventory")).fill("e2e-notes");
   await page.getByLabel(t("modelSettings.cap")).fill("1000");
   await page.getByRole("button", { name: t("modelSettings.save") }).click();
   await expect(

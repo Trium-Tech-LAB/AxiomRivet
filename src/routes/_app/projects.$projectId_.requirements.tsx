@@ -1,4 +1,5 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Hint } from "@/components/Hint";
@@ -11,12 +12,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
+import { articleBefore } from "@/lib/article";
+import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
+import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { getProject } from "@/lib/projects";
+import { KINDS as REGISTER_KINDS, type Kind as RegisterKind } from "@/lib/register/calibration";
 import {
+  addRequirement,
+  decideClassRequirement,
   decideRequirement,
   listRequirements,
   type RequirementRow,
   runRequirementProposal,
+  setRequirementConcern,
 } from "@/lib/requirements/requirements";
 import {
   COMPARATORS,
@@ -45,7 +53,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/requirements")(
 
 type Draft = {
   text: string;
-  passage: string;
+  passage: string | null;
   kind: QuantityKind | "";
   comparator: Comparator;
   threshold: string;
@@ -75,11 +83,22 @@ function RequirementsPage() {
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [classTemplate, setClassTemplate] = useState(false);
+  const hydrated = useHydrated();
+  // A class is validated on a passage: no class template for a requirement citing a clause.
+  const templates = (selected ? dictionaryOf(selected.trades).requirements : []).filter(
+    (x) => x.kind !== "class" || draft?.passage !== null,
+  );
 
-  useEffect(() => {
+  // Reset during render, not in an effect: a keystroke handled between the render that selects
+  // another requirement and the effect would write the previous one's passage back into the draft.
+  const [draftOfVersion, setDraftOfVersion] = useState(selected?.versionId);
+  if (selected?.versionId !== draftOfVersion) {
+    setDraftOfVersion(selected?.versionId);
     setDraft(selected ? draftOf(selected) : null);
     setError(null);
-  }, [selected]);
+    setClassTemplate(false);
+  }
 
   const move = useCallback(
     (step: number) => setIndex((i) => Math.max(0, Math.min(requirements.length - 1, i + step))),
@@ -237,13 +256,16 @@ function RequirementsPage() {
                     </>
                   )}
                 </p>
-                {f.article && <span className="mr-2 font-medium">{f.article}</span>}
+                {articleBefore(f.article, f.text) && (
+                  <span className="mr-2 font-medium">{f.article}</span>
+                )}
                 <span className="whitespace-pre-line">{f.text}</span>
                 {refusedFragmentIds.includes(f.id) && (
                   <Badge variant="outline" className="ml-2">
                     {t("requirements.refusedCitation")}
                   </Badge>
                 )}
+                {!reading && <ManualRequirement fragmentId={f.id} text={f.text} />}
               </li>
             ))}
           </ol>
@@ -288,6 +310,17 @@ function RequirementsPage() {
             >
               <p className="text-xs text-muted-foreground">
                 {t(`requirements.origin.${selected.origin}`)}
+                {selected.changeOrder && (
+                  <span data-testid="requirement-change-order">
+                    {" \u00b7 "}
+                    {t(
+                      selected.changeOrder.inForce
+                        ? "requirements.amendedBy"
+                        : "requirements.amendedByNotInForce",
+                      { number: selected.changeOrder.number },
+                    )}
+                  </span>
+                )}
                 {selected.indicative && (
                   <span data-testid="requirement-indicative">
                     {" \u00b7 "}
@@ -301,17 +334,69 @@ function RequirementsPage() {
                 value={draft.text}
                 onChange={(e) => setDraft({ ...draft, text: e.target.value })}
               />
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
-                <SourceButton
-                  source={{ fragmentId: selected.fragmentId, passage: selected.passage }}
-                />
-              </div>
-              <Textarea
-                id="req-passage"
-                value={draft.passage}
-                onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
-              />
+              {selected.clause || draft.passage === null || !selected.fragmentId ? (
+                <p className="text-sm" data-testid="requirement-clause">
+                  {t("references.citesClause", {
+                    clause: selected.clause?.clause ?? "",
+                    reference: selected.clause?.reference ?? "",
+                  })}
+                </p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="req-passage">{t("requirements.fields.passage")}</Label>
+                    <SourceButton
+                      source={{ fragmentId: selected.fragmentId, passage: draft.passage }}
+                    />
+                  </div>
+                  <Textarea
+                    id="req-passage"
+                    value={draft.passage}
+                    onChange={(e) => setDraft({ ...draft, passage: e.target.value })}
+                  />
+                </>
+              )}
+              {templates.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="req-template">{t("dictionary.template")}</Label>
+                  {/* R23: fills the kind, the direction and the usual unit, never the value. */}
+                  <select
+                    id="req-template"
+                    key={selected.versionId}
+                    disabled={!hydrated}
+                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                    defaultValue=""
+                    aria-describedby="req-template-hint"
+                    onChange={(e) => {
+                      const x = templates.find((y) => y.id === e.target.value);
+                      if (!x) return;
+                      setClassTemplate(x.kind === "class");
+                      // A value typed for another kind or unit never carries over to this one.
+                      const same = x.kind === draft.kind && x.unit === draft.unit;
+                      const cleared = same ? {} : { threshold: "", tolerance: "0" };
+                      if (x.kind === "class") setDraft({ ...draft, ...cleared, kind: "" });
+                      else
+                        setDraft({
+                          ...draft,
+                          ...cleared,
+                          kind: x.kind,
+                          comparator: x.comparator,
+                          unit: x.unit,
+                        });
+                    }}
+                  >
+                    <option value="">{t("dictionary.noTemplate")}</option>
+                    {templates.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {t(`dictionary.requirements.${x.id}`)}
+                      </option>
+                    ))}
+                  </select>
+                  <p id="req-template-hint" className="text-xs text-muted-foreground">
+                    {t(classTemplate ? "dictionary.classTemplateHint" : "dictionary.templateHint")}
+                  </p>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="req-kind">{t("requirements.fields.kind")}</Label>
@@ -403,6 +488,18 @@ function RequirementsPage() {
               </div>
             </form>
           )}
+          {/* A class is validated on a passage: a requirement citing a clause takes none (R17). */}
+          {selected && draft && draft.passage !== null && (
+            <ClassForm
+              key={`class-${selected.versionId}`}
+              selected={selected}
+              text={draft.text}
+              passage={draft.passage}
+            />
+          )}
+          {selected && selected.status === "validated" && (
+            <ConcernForm key={`concern-${selected.versionId}`} selected={selected} />
+          )}
           {selected && (
             <FeedbackButton
               key={selected.versionId}
@@ -413,5 +510,266 @@ function RequirementsPage() {
         </section>
       </div>
     </section>
+  );
+}
+
+/**
+ * A requirement on a class (R20, classification_match): the required label of each component and
+ * its scale, from lowest to highest, ordered and validated by the person. Validating makes a new
+ * requirement version that holds them.
+ */
+function ClassForm({
+  selected,
+  text,
+  passage,
+}: {
+  selected: RequirementRow;
+  text: string;
+  passage: string;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const [components, setComponents] = useState(
+    selected.requiredClass
+      ? selected.requiredClass.required.map((required, i) => ({
+          required,
+          scale: (selected.requiredClass?.scales[i] ?? []).join(", "),
+        }))
+      : [{ required: "", scale: "" }],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const set = (i: number, field: "required" | "scale", value: string) =>
+    setComponents(components.map((c, j) => (j === i ? { ...c, [field]: value } : c)));
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-md border p-4"
+      aria-label={t("requirements.classTitle")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setPending(true);
+        setError(null);
+        try {
+          const outcome = await decideClassRequirement({
+            data: {
+              versionId: selected.versionId,
+              text,
+              passage,
+              components: components.map((c) => ({
+                required: c.required,
+                scale: c.scale
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter((x) => x.length > 0),
+              })),
+            },
+          });
+          if (!outcome.ok) setError(t(`requirements.errors.${outcome.error}`));
+          else await router.invalidate();
+        } catch {
+          setError(t("requirements.errors.invalidClass"));
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <h3 className="font-medium">{t("requirements.classTitle")}</h3>
+      <p className="text-xs text-muted-foreground">{t("requirements.classHint")}</p>
+      {selected.requiredClass && (
+        <p className="text-sm" data-testid="requirement-class">
+          {t("requirements.classShown", { required: selected.requiredClass.required.join(" ") })}
+        </p>
+      )}
+      {components.map((c, i) => (
+        <fieldset
+          // biome-ignore lint/suspicious/noArrayIndexKey: components have no identity but their place
+          key={i}
+          className="grid gap-2 sm:grid-cols-[10rem_1fr]"
+        >
+          <legend className="text-sm font-medium">
+            {t("requirements.classComponent", { n: i + 1 })}
+          </legend>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`class-required-${i}`}>{t("requirements.classRequired")}</Label>
+            <Input
+              id={`class-required-${i}`}
+              value={c.required}
+              maxLength={40}
+              required
+              onChange={(e) => set(i, "required", e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`class-scale-${i}`}>{t("requirements.classScale")}</Label>
+            <Input
+              id={`class-scale-${i}`}
+              value={c.scale}
+              required
+              onChange={(e) => set(i, "scale", e.target.value)}
+            />
+          </div>
+        </fieldset>
+      ))}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {components.length < MAX_CLASS_COMPONENTS && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setComponents([...components, { required: "", scale: "" }])}
+          >
+            {t("requirements.classAddComponent")}
+          </Button>
+        )}
+        <Button type="submit" disabled={pending}>
+          {t("requirements.classValidate")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * The kinds of register document a validated requirement concerns (R43): the assistant's preset
+ * question lists it on an entry of that kind in its work package. Recorded as a new row.
+ */
+function ConcernForm({ selected }: { selected: RequirementRow }) {
+  const t = useT();
+  const router = useRouter();
+  const [kinds, setKinds] = useState<RegisterKind[]>(selected.concerns ?? []);
+  const [refused, setRefused] = useState(false);
+  const changed =
+    selected.concerns === null ||
+    kinds.length !== selected.concerns.length ||
+    kinds.some((k) => !selected.concerns?.includes(k));
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+      aria-label={t("requirements.concerns.title")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setRefused(false);
+        const done = await setRequirementConcern({
+          data: { requirementId: selected.requirementId, kinds },
+        });
+        if (!done.ok) setRefused(true);
+        else await router.invalidate();
+      }}
+    >
+      <p className="font-medium">{t("requirements.concerns.title")}</p>
+      <p className="text-xs text-muted-foreground">{t("requirements.concerns.hint")}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {REGISTER_KINDS.map((k) => (
+          <label key={k} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={kinds.includes(k)}
+              onChange={(event) =>
+                setKinds(event.target.checked ? [...kinds, k] : kinds.filter((x) => x !== k))
+              }
+            />
+            {t(`register.kinds.${k}`)}
+          </label>
+        ))}
+      </div>
+      {selected.concerns === null && (
+        <p className="text-xs text-muted-foreground">{t("requirements.concerns.none")}</p>
+      )}
+      {refused && (
+        <p role="alert" className="text-destructive">
+          {t("requirements.concerns.forbidden")}
+        </p>
+      )}
+      {changed && (
+        <div>
+          <Button type="submit" size="sm" variant="outline">
+            {t("requirements.concerns.save")}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** A requirement the model missed, entered by hand on this fragment (audit of 1.2). */
+function ManualRequirement({ fragmentId, text }: { fragmentId: string; text: string }) {
+  const t = useT();
+  const router = useRouter();
+  const add = useServerFn(addRequirement);
+  // A click before hydration would be lost.
+  const hydrated = useHydrated();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!open)
+    return (
+      <div className="mt-2">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2"
+          disabled={!hydrated}
+          onClick={() => setOpen(true)}
+        >
+          {t("requirements.manual.open")}
+        </Button>
+      </div>
+    );
+  return (
+    <form
+      className="mt-2 flex flex-col gap-2"
+      aria-label={t("requirements.manual.open")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        setPending(true);
+        setError(null);
+        try {
+          const outcome = await add({
+            data: {
+              fragmentId,
+              text: String(form.get("text") ?? ""),
+              passage: String(form.get("passage") ?? ""),
+            },
+          });
+          if (!outcome.ok) setError(t(`requirements.errors.${outcome.error}`));
+          else {
+            setOpen(false);
+            await router.invalidate();
+          }
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <Label htmlFor={`manual-text-${fragmentId}`}>{t("requirements.manual.text")}</Label>
+      <Textarea id={`manual-text-${fragmentId}`} name="text" required maxLength={2000} rows={2} />
+      <Label htmlFor={`manual-passage-${fragmentId}`}>{t("requirements.manual.passage")}</Label>
+      <Textarea
+        id={`manual-passage-${fragmentId}`}
+        name="passage"
+        required
+        maxLength={4000}
+        rows={2}
+        defaultValue={text}
+      />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={pending}>
+          {t("requirements.manual.add")}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+          {t("requirements.manual.cancel")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

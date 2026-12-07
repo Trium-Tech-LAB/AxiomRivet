@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Anchor } from "./comments/types";
 import { latestPrecedence } from "./contract/precedence";
+import { copiedCitations } from "./library/copy.server";
 import { requireUser } from "./supabase.server";
 import { browserUrl } from "./supabase-config";
 import { featureIndicative, validatedFeatures } from "./validation/features";
@@ -39,10 +40,13 @@ export const getReview = createServerFn({ method: "GET" })
       if (result.error) throw new Error(result.error.message);
 
     // Short-lived signed URLs: the browser reads the files without a public bucket.
-    const sign = async (path: string) =>
-      browserUrl(
-        (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data?.signedUrl,
-      );
+    const sign = async (path: string | null) =>
+      path
+        ? browserUrl(
+            (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data
+              ?.signedUrl,
+          )
+        : null;
     const rows = await Promise.all(
       (comments.data ?? []).map(async (comment) => {
         const assessment = comment.current_assessment[0] ?? null;
@@ -125,6 +129,8 @@ const decisionSchema = z.object({
   technicalMerit: z.enum(["justified", "partially_justified", "unjustified", "undetermined"]),
   contractStatus: z.enum(["in_scope", "potentially_out_of_scope", "disputed", "undetermined"]),
   proposedReply: z.string().max(8000),
+  /** R47: the validated reply copied from the library; its citations of this project are added. */
+  copiedFrom: z.uuid().optional(),
 });
 
 /**
@@ -137,7 +143,9 @@ export const decide = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     const revised = await supabase
       .from("assessment")
-      .select("id, comment_id, missing_information, citation(ordinal, fragment_id, passage)")
+      .select(
+        "id, comment_id, project_id, missing_information, citation(ordinal, fragment_id, passage)",
+      )
       .eq("id", data.revisesId)
       .single();
     if (revised.error) throw new Error(revised.error.message);
@@ -146,6 +154,14 @@ export const decide = createServerFn({ method: "POST" })
     const citations = [...revised.data.citation]
       .sort((a, b) => a.ordinal - b.ordinal)
       .map(({ fragment_id, passage }) => ({ fragment_id, passage }));
+    citations.push(
+      ...(await copiedCitations(
+        supabase,
+        revised.data.project_id,
+        data.action === "reject" ? undefined : data.copiedFrom,
+        citations,
+      )),
+    );
     const recorded = await supabase.rpc("record_assessment", {
       p_comment_id: data.commentId,
       p_revises_id: data.revisesId,

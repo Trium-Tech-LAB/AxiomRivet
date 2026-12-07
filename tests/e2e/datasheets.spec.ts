@@ -1,0 +1,240 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page, test } from "@playwright/test";
+import { type Locale, translate } from "../../src/i18n";
+import { importSpecificationFile } from "../../src/lib/specification/import.server";
+import { datasheet, file, writeRequirement } from "../db/datasheet-setup";
+import { newUser } from "../db/helpers";
+import { passSecondFactor } from "./second-factor";
+
+// R22 (Done when): in both languages, a datasheet compared with the contract on its screen:
+// labelled not validated, a planted gap flagged, feedback on the row, and the pair made a check.
+
+async function seed() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const package_ = async (code: string, trade: "hvac" | "smoke_control") => {
+    const r = await db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: code,
+      p_name: code,
+      p_trade: trade,
+    });
+    if (r.error) throw r.error;
+    return r.data;
+  };
+  const wp = { CVC: await package_("CVC", "hvac"), DES: await package_("DES", "smoke_control") };
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R01", "R03", "R05", "R08"])
+    await writeRequirement(db, cctp.documentId, key, wp);
+  await datasheet(db, projectId, "FT-CVC-CTA-01", wp.CVC, "datasheet-cta-01.docx");
+  const deliverable = await db.rpc("create_deliverable", {
+    p_project_id: projectId,
+    p_title: "Note CTA",
+  });
+  if (deliverable.error) throw deliverable.error;
+  const set = await db.rpc("set_work_package", {
+    p_table: "deliverable",
+    p_row_id: deliverable.data,
+    p_work_package_id: wp.CVC,
+  });
+  if (set.error) throw set.error;
+  return { credentials: { email, password, secret }, projectId };
+}
+
+async function signIn(
+  page: Page,
+  locale: Locale,
+  credentials: { email: string; password: string; secret: string },
+) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const language = page.getByLabel(translate("en", "language.label"));
+  await expect(language).toBeEnabled();
+  await language.selectOption(locale);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await page.getByLabel(t("auth.email")).fill(credentials.email);
+  await page.getByLabel(t("auth.password")).fill(credentials.password);
+  await page.getByRole("button", { name: t("auth.signIn"), exact: true }).click();
+  await passSecondFactor(page, locale, credentials.secret);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`datasheet compared with the contract (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seed();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    await expect(page.getByText(t("datasheets.notCompared"))).toBeVisible();
+
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    // The planted gap of the flow: 3 000 m³/h stated against at least 3 200 m³/h.
+    const flow = comparison
+      .getByTestId("datasheet-row")
+      .filter({ hasText: "Débit d'air soufflé nominal de la centrale : 3 000 m³/h." });
+    await expect(flow.getByText(t("datasheets.flags.gap"), { exact: true })).toBeVisible();
+    await expect(
+      flow.getByText(
+        "Le débit d'air neuf soufflé par la centrale CTA-01 est d'au moins 3 200 m³/h.",
+      ),
+    ).toBeVisible();
+    // Each side of the pair opens the source viewer (audit of 1.2: plain text before).
+    const viewer = page.getByRole("complementary", { name: t("source.title") });
+    await flow
+      .getByRole("button", { name: t("source.open") })
+      .first()
+      .click();
+    await expect(viewer).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(
+      comparison.getByRole("region", { name: t("datasheets.noRequirement") }),
+    ).toBeVisible();
+
+    await flow.getByRole("button", { name: t("datasheets.check.open") }).click();
+    await flow.getByRole("button", { name: t("datasheets.check.submit") }).click();
+    await expect(flow.getByText(t("datasheets.check.done"))).toBeVisible();
+
+    await flow.getByRole("button", { name: t("feedback.button") }).click();
+    await flow.getByLabel(t("feedback.categories.wrong")).check();
+    await flow.getByRole("button", { name: t("feedback.send") }).click();
+    await expect(flow.getByText(t("feedback.sent"))).toBeVisible();
+  });
+}
+
+// R28 (Done when): a smoke damper of the smoke control package shows possible gaps only; its value
+// within its requirement is counted as not shown, never displayed (fire safety exception).
+async function seedSmokeDamper(packageOfDamper: "CVC" | "DES" = "DES") {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const wp: { CVC: string; DES: string } = { CVC: "", DES: "" };
+  for (const [code, trade] of [
+    ["CVC", "hvac"],
+    ["DES", "smoke_control"],
+  ] as const) {
+    const r = await db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: code,
+      p_name: code,
+      p_trade: trade,
+    });
+    if (r.error) throw r.error;
+    wp[code] = r.data;
+  }
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  // In the HVAC package, the damper's requirements are written in that package too.
+  const into = packageOfDamper === "CVC" ? { CVC: wp.CVC, DES: wp.CVC } : wp;
+  for (const key of ["R31", "R32", "R33", "R34"])
+    await writeRequirement(db, cctp.documentId, key, into);
+  await datasheet(
+    db,
+    projectId,
+    `FT-${packageOfDamper}-VDS-01`,
+    wp[packageOfDamper],
+    "datasheet-vds-01.docx",
+  );
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`smoke damper datasheet shows possible gaps only (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedSmokeDamper();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}/datasheets`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    // R27: the one-line fire safety statement, the full statement one action away.
+    const statement = page.getByTestId("fire-safety");
+    await expect(statement).toContainText(t("checks.fireSafetyLine"));
+    await expect(statement.getByText(t("validation.fireSafety"))).toBeHidden();
+    await statement.getByText(t("checks.fireSafetyMore")).click();
+    await expect(statement.getByText(t("validation.fireSafety"))).toBeVisible();
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    // The planted gap: 0,36 m² stated against at least 0,40 m².
+    const area = comparison
+      .getByTestId("datasheet-row")
+      .filter({ hasText: "Section libre de passage du volet : 0,36 m²." });
+    await expect(area.getByText(t("datasheets.flags.gap"), { exact: true })).toBeVisible();
+    // The actuator's 10 W, within its 15 W, is counted and never displayed.
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+    await expect(comparison.getByText("Puissance du servomoteur")).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+  });
+}
+
+// R28, maintainer's decision (2026-12-05): a fire or smoke damper in an HVAC package follows the
+// fire safety exception too, read from its terms; a person may mark it otherwise, and back.
+for (const locale of ["en", "fr"] as const) {
+  test(`damper datasheet of an HVAC package shows possible gaps only, unless marked otherwise (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedSmokeDamper("CVC");
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}/datasheets`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
+    await expect(page.getByRole("button", { name: t("datasheets.run") })).toBeEnabled();
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.term"),
+    );
+    await expect(page.getByTestId("fire-safety")).toContainText(t("checks.fireSafetyLine"));
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+
+    // A person marks it as no damper: the value within its bound is shown, labelled to confirm.
+    const marking = page.getByLabel(t("datasheets.fireSafety.marking"));
+    await marking.selectOption({ label: t("datasheets.fireSafety.choices.no") });
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.none"),
+    );
+    await expect(page.getByTestId("fire-safety")).toHaveCount(0);
+    await expect(comparison.getByRole("note")).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      1,
+    );
+
+    // Given back to the reading of its terms: possible gaps only again.
+    await marking.selectOption({ label: t("datasheets.fireSafety.choices.auto") });
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.term"),
+    );
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+  });
+}

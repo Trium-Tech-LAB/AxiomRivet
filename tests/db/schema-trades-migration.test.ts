@@ -94,15 +94,17 @@ const rows = (relation: string, minus = "") =>
     from ${relation} t)`;
 
 // New nullable columns are left out of the row they extend; their values are checked apart.
+// R35 adds the cause of a version (`reading` by default) and its change order (null).
+const NEW_VERSION_COLUMNS = " - 'clause_id' - 'cause' - 'change_order_id'";
 const HASHES = `
 select set_config('request.jwt.claims', '{"sub":"${U}","role":"authenticated","aal":"aal2"}', false);
 select jsonb_build_object(
   'assessment', ${rows("public.assessment")},
   'current_assessment', ${rows("public.current_assessment")},
   'citation', ${rows("public.citation")},
-  'requirement', ${rows("public.requirement", " - 'work_package_id'")},
-  'requirement_version', ${rows("public.requirement_version")},
-  'current_requirement', ${rows("public.current_requirement")},
+  'requirement', ${rows("public.requirement", " - 'work_package_id' - 'clause_id'")},
+  'requirement_version', ${rows("public.requirement_version", NEW_VERSION_COLUMNS)},
+  'current_requirement', ${rows("public.current_requirement", NEW_VERSION_COLUMNS)},
   'rule_check', ${rows("public.rule_check")},
   'check_result', ${rows("public.check_result")},
   'current_check_result', ${rows("public.current_check_result")},
@@ -141,6 +143,16 @@ describe("R6 migration on v2 data", () => {
     expect(sql("select count(*) from public.requirement where work_package_id is not null")).toBe(
       "0",
     );
+    // R17: a requirement may cite a clause of a reference text; none of the v2 rows does.
+    expect(
+      sql(`select count(*) from public.requirement r join public.requirement_version v
+        on v.requirement_id = r.id where r.clause_id is not null or v.clause_id is not null`),
+    ).toBe("0");
+    // R35: every v2 version is a reading, amended by no change order.
+    expect(
+      sql(`select count(*) from public.requirement_version
+        where cause <> 'reading' or change_order_id is not null`),
+    ).toBe("0");
   });
 
   it("makes every specification a cctp piece with one entry effective from its import day", () => {
@@ -156,6 +168,10 @@ describe("R6 migration on v2 data", () => {
       `cctp-b.pdf|cctp|contract|1|${today}|t`,
       "sheet.xlsx||review|0||",
     ]);
-    expect(sql("select count(*) from public.fragment where phase <> 'contract'")).toBe("0");
+    // Specification fragments only: R15 indexes the sheet's remarks under the phase review.
+    expect(
+      sql(`select count(*) from public.fragment f join public.document d on d.id = f.document_id
+        where d.type = 'specification' and f.phase <> 'contract'`),
+    ).toBe("0");
   });
 });

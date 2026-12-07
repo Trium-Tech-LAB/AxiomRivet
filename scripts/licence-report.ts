@@ -34,6 +34,12 @@ const RESOLVED: Record<string, string> = {
     "Font under the SIL Open Font License 1.1, which allows bundling it with software under any licence; the font keeps its own licence.",
   "@img/sharp-libvips-darwin-arm64":
     "Prebuilt library loaded dynamically by sharp (through @huggingface/transformers), installed by the package manager and never redistributed by this repository; LGPL-3.0 permits that use.",
+  "@img/sharp-libvips-linux-x64":
+    "Prebuilt library loaded dynamically by sharp (through @huggingface/transformers), installed by the package manager and never redistributed by this repository; LGPL-3.0 permits that use.",
+  "@img/sharp-libvips-linux-arm64":
+    "Prebuilt library loaded dynamically by sharp (through @huggingface/transformers), installed by the package manager and never redistributed by this repository; LGPL-3.0 permits that use.",
+  bubblewrap:
+    "A separate program each check runs in, installed from Debian into the image that install.sh builds on the server, never redistributed by this repository; LGPL-2.0 permits that use.",
   duck: "Its LICENSE file is the BSD 2-clause text (mammoth → lop → duck).",
   buffers:
     "Open: the package states no licence (exceljs → unzipper → binary → buffers). Installed by the package manager, never redistributed by this repository. To settle before publication: upstream licence or a replacement.",
@@ -115,6 +121,18 @@ const TOOLS: Row[] = [
     licence: "MIT",
   },
   { source: "tool", name: "Tesseract OCR", version: "system package", licence: "Apache-2.0" },
+  {
+    source: "tool",
+    name: "bubblewrap",
+    version: "Debian snapshot, see deploy/image/Dockerfile",
+    licence: "LGPL-2.0-or-later",
+  },
+  {
+    source: "tool",
+    name: "Docker's seccomp and AppArmor profiles, adapted (deploy/security)",
+    version: "see deploy/security/README.md",
+    licence: "Apache-2.0",
+  },
   { source: "tool", name: "PostgreSQL", version: "Supabase self-hosting", licence: "PostgreSQL" },
   {
     source: "tool",
