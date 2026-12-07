@@ -60,6 +60,9 @@ status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@"; }
 # 1. The application answers over HTTPS, with a certificate the client can verify.
 check "HTTPS: $site/login answers 200 with a verified certificate" \
 	test "$(curl_site -o /dev/null -w '%{http_code}' "$site/login")" = 200
+stylesheet=$(curl_site "$site/login" | grep -o '/assets/styles-[A-Za-z0-9_-]*\.css' | head -n 1)
+check "HTTPS: the stylesheet the login page names (${stylesheet:-none}) answers 200" \
+	test -n "$stylesheet" -a "$(curl_site -o /dev/null -w '%{http_code}' "$site$stylesheet")" = 200
 
 # 2. Only loopback listeners for every port of the deployment (unless a domain is configured).
 for port in "$AXR_HTTPS_PORT" "$AXR_APP_PORT" "$AXR_SUPABASE_PORT"; do
