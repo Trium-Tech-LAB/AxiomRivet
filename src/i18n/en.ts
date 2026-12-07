@@ -152,6 +152,22 @@ export const en = {
     confirmReset: "Reset the second factor of {email}?",
     done: "Done.",
     failed: "The action failed. Nothing may have changed: check the list.",
+    domains: {
+      title: "Trades",
+      legend: "Trades of {email}",
+      names: {
+        hvac_smoke_control: "HVAC and smoke control",
+        electrical_power: "Electrical power",
+        low_current: "Low current",
+        sprinkler: "Sprinkler",
+        piping: "Piping",
+      },
+      all: "None ticked: every trade.",
+      only: "Reads only these trades' work packages, on projects where it reads every package.",
+      external: "Design office: its work packages",
+      save: "Save the trades",
+      failed: "Not saved: nothing changed.",
+    },
   },
   nav: {
     menu: "Menu",

@@ -5,7 +5,25 @@ import { isDeploymentAdmin } from "./model-settings/settings.server";
 import { serviceClient } from "./service.server";
 import { requireUser } from "./supabase.server";
 
-export type Account = { id: string; email: string; disabled: boolean };
+/** The trade domains an account may be narrowed to, as the database names them. */
+export const TRADE_DOMAINS = [
+  "hvac_smoke_control",
+  "electrical_power",
+  "low_current",
+  "sprinkler",
+  "piping",
+] as const;
+export type TradeDomain = (typeof TRADE_DOMAINS)[number];
+
+export type Account = {
+  id: string;
+  email: string;
+  disabled: boolean;
+  /** Belongs to an external party: its scope is its work packages, it takes no domain. */
+  external: boolean;
+  /** Empty: every trade. */
+  domains: TradeDomain[];
+};
 
 /** Every account of the deployment, for a deployment administrator at `aal2`. */
 export const listAccounts = createServerFn({ method: "GET" }).handler(async () => {
@@ -15,11 +33,25 @@ export const listAccounts = createServerFn({ method: "GET" }).handler(async () =
   // shortcut: one page of 1 000 accounts, a deployment serves one organisation; page beyond that.
   const { data, error } = await serviceClient().auth.admin.listUsers({ perPage: 1000 });
   if (error) throw new Error(error.message);
+  // The administrator's own session reads every account's domains (policy of account_domain).
+  const [domains, external] = await Promise.all([
+    supabase.from("account_domain").select("user_id, domain"),
+    serviceClient()
+      .from("party_member")
+      .select("user_id, party!inner(kind)")
+      .neq("party.kind", "internal"),
+  ]);
+  if (domains.error || external.error) throw new Error("account domains");
+  const externalIds = new Set((external.data ?? []).map((m) => m.user_id));
   const accounts: Account[] = data.users
     .map((u) => ({
       id: u.id,
       email: u.email ?? "",
       disabled: u.banned_until ? Date.parse(u.banned_until) > Date.now() : false,
+      external: externalIds.has(u.id),
+      domains: TRADE_DOMAINS.filter((d) =>
+        (domains.data ?? []).some((r) => r.user_id === u.id && r.domain === d),
+      ),
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
   return { ok: true as const, me: user.id, accounts };
@@ -31,4 +63,16 @@ export const actOnAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     return actOnAccountAs(supabase, serviceClient(), data.userId, data.action);
+  });
+
+/** Replaces an account's trade domains; the database checks the deployment right. */
+export const setAccountDomains = createServerFn({ method: "POST" })
+  .validator(z.object({ userId: z.uuid(), domains: z.array(z.enum(TRADE_DOMAINS)).max(5) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_account_domains", {
+      p_user_id: data.userId,
+      p_domains: data.domains,
+    });
+    return { ok: !error };
   });

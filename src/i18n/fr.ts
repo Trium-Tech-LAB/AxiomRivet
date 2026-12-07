@@ -155,6 +155,22 @@ export const fr: Messages = {
     confirmReset: "Réinitialiser le second facteur de {email} ?",
     done: "Fait.",
     failed: "L'action a échoué. Rien n'a peut-être changé : vérifiez la liste.",
+    domains: {
+      title: "Métiers",
+      legend: "Métiers de {email}",
+      names: {
+        hvac_smoke_control: "CVC et désenfumage",
+        electrical_power: "Courants forts",
+        low_current: "Courants faibles",
+        sprinkler: "Sprinklage",
+        piping: "Plomberie",
+      },
+      all: "Aucun coché : tous les métiers.",
+      only: "Ne voit que les lots de ces métiers, sur les projets où il voit tous les lots.",
+      external: "Bureau d'études : ses lots",
+      save: "Enregistrer les métiers",
+      failed: "Non enregistré : rien n'a changé.",
+    },
   },
   nav: {
     menu: "Menu",
