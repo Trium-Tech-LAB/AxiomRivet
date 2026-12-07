@@ -3330,7 +3330,7 @@ export const en = {
       zones:
         "{rows} safety zones, {smokeZones} smoke zones read, {matched} matched by name; {smokeZoneWithoutRow} smoke zones without a safety zone (listed), {rowZoneNotSmoke} safety zones that are no smoke zone (listed)",
       devices:
-        "Smoke control items compared: {compared}, {smokeItemNotOperated} not operated by their safety zone (listed), {operatedItemNotInZone} smoke control items operated in another zone (listed), {found} operated (not listed: possible gaps only)",
+        "Smoke control items compared: {compared}, {smokeItemNotOperated} not operated by their safety zone (listed), {operatedItemNotInZone} smoke control items operated in another zone (listed), {smokeItemNotRead} not read by the tag pattern, so not compared (listed), {found} operated (not listed: possible gaps only)",
       tags: "Operated devices: {items}, of which {notSought} not read by the tag pattern (listed)",
       schedules:
         "Schedules and bills: {sought} devices looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
@@ -3347,6 +3347,8 @@ export const en = {
         "Smoke control items the safety zone of their smoke zone does not operate",
       operatedItemNotInZone:
         "Smoke control items operated by a safety zone whose smoke zone does not list them",
+      smokeItemNotRead:
+        "Smoke control items of a matched zone that the tag pattern does not read, not compared",
       schedulesMissing: "Operated devices missing from the schedules and bills",
       schedulesExtra: "In the schedules and bills, operated by no safety zone",
       drawingsMissing: "Operated devices missing from the drawings",

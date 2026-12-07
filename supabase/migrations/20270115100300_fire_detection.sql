@@ -19,12 +19,21 @@ language sql immutable set search_path = '' as $$
   from unnest(p_zones) z;
 $$;
 
+-- A safety zone's key: NFKC, spaces collapsed, case folded, as the screen compares names
+-- (src/lib/fire-detection/reconcile.ts, zoneKey), so that "ZF 1" corrected replaces "ZF  1".
+create function public.safety_zone_key(p text) returns text
+language sql immutable set search_path = '' as $$
+  select lower(regexp_replace(normalize(btrim(p), nfkc), '\s+', ' ', 'g'));
+$$;
+
 create table public.correspondence_row (
   id uuid primary key default gen_random_uuid(),
   seq bigint generated always as identity unique,
   project_id uuid not null references public.project (id) on delete cascade,
   document_id uuid not null,
-  safety_zone text not null check (char_length(btrim(safety_zone)) between 1 and 100),
+  -- Stored as written once NFKC and its spaces collapsed, so that one key names one zone.
+  safety_zone text not null check (char_length(safety_zone) between 1 and 100
+    and safety_zone = regexp_replace(normalize(btrim(safety_zone), nfkc), '\s+', ' ', 'g')),
   detection_zones text[] not null default '{}' check (public.detection_zones_valid(detection_zones)),
   -- Tags as the screens write them, each once (the rule of R27's smoke zones).
   devices text[] not null default '{}' check (public.smoke_tags_valid(devices)),
@@ -113,16 +122,18 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_project uuid;
   v_id uuid;
+  v_zone constant text :=
+    regexp_replace(normalize(btrim(coalesce(p_safety_zone, '')), nfkc), '\s+', ' ', 'g');
 begin
   perform public.require_aal2();
   v_project := public.require_note_checker(p_document_id);
   perform pg_advisory_xact_lock(hashtextextended(
-    'axr.correspondence_row:' || p_document_id::text || ':' || lower(btrim(p_safety_zone)), 0));
+    'axr.correspondence_row:' || p_document_id::text || ':' || lower(v_zone), 0));
   if p_withdrawn and not exists (
     select 1 from (
       select r.withdrawn from public.correspondence_row r
       where r.document_id = p_document_id
-        and lower(btrim(r.safety_zone)) = lower(btrim(p_safety_zone))
+        and public.safety_zone_key(r.safety_zone) = lower(v_zone)
       order by r.seq desc limit 1
     ) c where not c.withdrawn
   ) then
@@ -131,7 +142,7 @@ begin
   end if;
   insert into public.correspondence_row (project_id, document_id, safety_zone, detection_zones,
     devices, fragment_id, passage, withdrawn, author_id)
-  values (v_project, p_document_id, btrim(p_safety_zone),
+  values (v_project, p_document_id, v_zone,
     case when p_withdrawn then '{}' else coalesce(p_detection_zones, '{}') end,
     case when p_withdrawn then '{}' else coalesce(p_devices, '{}') end,
     case when p_withdrawn then null else p_fragment_id end,
@@ -143,7 +154,7 @@ end;
 $$;
 
 revoke execute on function public.correspondence_row_guard, public.record_correspondence_row,
-  public.detection_zones_valid from public, anon, authenticated;
+  public.detection_zones_valid, public.safety_zone_key from public, anon, authenticated;
 grant execute on function public.record_correspondence_row to authenticated;
 
 -- 3. Feedback on an item of the reconciliation (computed when read, like R27's) ---------------------
@@ -178,7 +189,7 @@ $$;
 --   rows of the table: not_sought, schedules_missing, drawings_missing, operated_item_not_in_zone
 --     (the row and one of its devices), row_zone_not_smoke (the row, no tag);
 --   zones of a smoke control note: smoke_zone_without_row (the zone, no tag),
---     smoke_item_not_operated (the zone and one of its fans or devices);
+--     smoke_item_not_operated, smoke_item_not_read (the zone and one of its fans or devices);
 --   schedules_extra, drawings_extra: a listing or drawing, its tag, no zone.
 create function public.send_fire_detection_feedback(
   p_anchor_id uuid,
@@ -200,7 +211,7 @@ begin
      or jsonb_typeof(p_locator) <> 'object'
      or v_list is null or v_list not in ('not_sought', 'schedules_missing', 'schedules_extra',
        'drawings_missing', 'drawings_extra', 'operated_item_not_in_zone', 'row_zone_not_smoke',
-       'smoke_zone_without_row', 'smoke_item_not_operated')
+       'smoke_zone_without_row', 'smoke_item_not_operated', 'smoke_item_not_read')
      or (v_tag is not null and v_tag !~ '^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,39}$')
      or coalesce(p_locator ->> 'zone_id', '') !~ ('(' || v_uuid || ')|^$') then
     raise exception 'result not found' using errcode = 'insufficient_privilege';
@@ -223,14 +234,22 @@ begin
       if v_zone is null or (v_list = 'row_zone_not_smoke') <> (v_tag is null) or not exists (
           select 1 from public.correspondence_row r
           where r.id = v_zone and r.document_id = p_anchor_id and not r.withdrawn
-            and (v_tag is null or v_tag = any (r.devices))) then
+            and (v_tag is null or v_tag = any (r.devices))
+            -- The current row of its safety zone, never one a later row replaced.
+            and not exists (select 1 from public.correspondence_row l
+              where l.document_id = r.document_id and l.seq > r.seq
+                and public.safety_zone_key(l.safety_zone) = public.safety_zone_key(r.safety_zone))) then
         raise exception 'result not found' using errcode = 'insufficient_privilege';
       end if;
-    elsif v_list in ('smoke_zone_without_row', 'smoke_item_not_operated') then
+    elsif v_list in ('smoke_zone_without_row', 'smoke_item_not_operated', 'smoke_item_not_read') then
       if v_zone is null or (v_list = 'smoke_zone_without_row') <> (v_tag is null) or not exists (
           select 1 from public.smoke_zone z
           where z.id = v_zone and z.document_id = p_anchor_id and not z.withdrawn
-            and (v_tag is null or v_tag = any (z.fans || z.devices))) then
+            and (v_tag is null or v_tag = any (z.fans || z.devices))
+            -- The current version of its zone (R27's key), never one a later entry replaced.
+            and not exists (select 1 from public.smoke_zone l
+              where l.document_id = z.document_id and l.seq > z.seq
+                and lower(btrim(l.zone)) = lower(btrim(z.zone)))) then
         raise exception 'result not found' using errcode = 'insufficient_privilege';
       end if;
     elsif v_zone is not null or v_tag is null

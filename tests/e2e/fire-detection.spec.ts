@@ -80,6 +80,7 @@ for (const locale of ["en", "fr"] as const) {
         compared: 7,
         smokeItemNotOperated: 1,
         operatedItemNotInZone: 1,
+        smokeItemNotRead: 0,
         found: 6,
       }),
     );

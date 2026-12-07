@@ -196,6 +196,20 @@ export function readValue(
     // "14 h 30" is a clock time and "1 h 30 min" a compound duration, not a lone "h" or "min".
     if (exact && neverBeforeANumber(u) && /^\s*\d/u.test(rest)) continue;
     if (u === "min" && /\d\s*h\s*$/u.test(passage.slice(0, m.index))) continue;
+    // Adversarial review of R62: a unit that goes on is another unit. An exponent or a joining
+    // mark before a letter or digit ("1450 min-1", "min⁻¹", "6 h-1", "17 A.h", "17 A·h"), an
+    // ampere followed by an hour ("17 A h", a charge), "24 h sur 24" (a schedule), "2 j 12 h"
+    // (a duration in days and hours) are never read.
+    if (exact) {
+      if (/^\s*[-\u2010\u2011\u2212^\u00b7.][\p{L}\p{N}]/u.test(rest)) continue;
+      if ((u === "A" || u === "mA") && /^[\s.\u00b7]*h(?!\p{L})/u.test(rest)) continue;
+      if (u === "h" && /^\s*sur\b/u.test(rest)) continue;
+      if (
+        (u === "h" || u === "min") &&
+        /\d\s*(?:j|jours?|d|days?)\s*$/iu.test(passage.slice(0, m.index))
+      )
+        continue;
+    }
     // The value next to its unit is read only when nothing before it changes its meaning. For a
     // unit written exactly, a multiplier earlier in the same clause counts too ("2 x 12 V 17
     // Ah": two batteries in series or in parallel, never the capacity of the whole).

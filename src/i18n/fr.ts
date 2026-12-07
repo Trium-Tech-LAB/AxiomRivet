@@ -3375,7 +3375,7 @@ export const fr: Messages = {
       zones:
         "{rows} zones de sécurité, {smokeZones} zones de désenfumage lues, {matched} rapprochées par leur nom ; {smokeZoneWithoutRow} zones de désenfumage sans zone de sécurité (listées), {rowZoneNotSmoke} zones de sécurité sans zone de désenfumage (listées)",
       devices:
-        "Éléments de désenfumage comparés : {compared}, {smokeItemNotOperated} non commandés par leur zone de sécurité (listés), {operatedItemNotInZone} éléments de désenfumage commandés dans une autre zone (listés), {found} commandés (non listés : écarts possibles seulement)",
+        "Éléments de désenfumage comparés : {compared}, {smokeItemNotOperated} non commandés par leur zone de sécurité (listés), {operatedItemNotInZone} éléments de désenfumage commandés dans une autre zone (listés), {smokeItemNotRead} non lus par le modèle de repères, donc non comparés (listés), {found} commandés (non listés : écarts possibles seulement)",
       tags: "Dispositifs actionnés : {items}, dont {notSought} non lus par le motif de repère (listés)",
       schedules:
         "Bordereaux et DPGF : {sought} dispositifs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
@@ -3392,6 +3392,8 @@ export const fr: Messages = {
         "Éléments de désenfumage que la zone de sécurité de leur zone ne commande pas",
       operatedItemNotInZone:
         "Éléments de désenfumage commandés par une zone de sécurité dont la zone de désenfumage ne les liste pas",
+      smokeItemNotRead:
+        "Éléments de désenfumage d'une zone rapprochée que le modèle de repères ne lit pas, non comparés",
       schedulesMissing: "Dispositifs actionnés absents des bordereaux et DPGF",
       schedulesExtra: "Dans les bordereaux et DPGF, commandés par aucune zone de sécurité",
       drawingsMissing: "Dispositifs actionnés absents des plans",

@@ -57,12 +57,20 @@ begin
       then normalize(new.unit, NFKC)
           not in ('A', 'kA', 'mA', 'V', 'kV', 'VA', 'kVA', 'lx', 'lux', 'Ah', 'mAh', 'h', 'min')
         or normalize(new.passage, NFKC) !~ (
-          '(?<![0-9.,])(?<![0-9] )'
-          -- "1 h 30 min": minutes right after hours are one compound duration.
+          -- Not the tail of a number, nor of a fraction ("1½ h" is NFKC "11⁄2 h").
+          '(?<![0-9.,⁄/])(?<![0-9] )'
+          -- "1 h 30 min": minutes right after hours are one compound duration, whatever spaces.
           || case when normalize(new.unit, NFKC) = 'min'
-            then '(?<![0-9]h)(?<![0-9]h )(?<![0-9] h)(?<![0-9] h )' else '' end
+            then '(?<![0-9]\s*h\s*)' else '' end
           || regexp_replace(normalize(new.value, NFKC), '([.])', '\\\1', 'g')
           || '\s*' || normalize(new.unit, NFKC) || '(?![[:alnum:]/])'
+          -- A unit that goes on is another unit: an exponent or a joining mark before a letter
+          -- or digit ("min-1", "h⁻¹" is NFKC "h−1", "A.h", "A·h").
+          || '(?!\s*[-‐‑−^·.][[:alnum:]])'
+          -- An ampere followed by an hour is a charge ("17 A h"); "24 h sur 24" a schedule.
+          || case when normalize(new.unit, NFKC) in ('A', 'mA')
+            then '(?![\s.·]*h(?![[:alpha:]]))' else '' end
+          || case when normalize(new.unit, NFKC) = 'h' then '(?!\s*sur\M)' else '' end
           -- "3 A 4 SEMAINES", "14 h 30": a capital A, an h or a min before a number is the
           -- French range word or a clock time.
           || case when normalize(new.unit, NFKC) in ('A', 'h', 'min')

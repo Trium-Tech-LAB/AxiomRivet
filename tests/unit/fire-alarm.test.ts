@@ -26,8 +26,27 @@ describe("fire alarm equipment terms", () => {
       "Addressable fire alarm panel, 4 loops",
       "Smoke detector, optical",
       "Fire-alarm control and indicating equipment",
+      // Adversarial review of R62: wordings the first list missed.
+      "Détecteur optique de fumée",
+      "Détection automatique d'incendie",
+      "Déclencheur manuel, réarmable",
+      "Diffuseur sonore 100 dB",
+      "Centrale incendie 2 boucles",
+      "AES 24 V selon EN 54-4",
+      "Heat detector, rate of rise",
+      "Manual call point, resettable",
     ])
       expect(namesFireAlarm(text), text).toBe(true);
+  });
+
+  it("reads the bare ECS only on a datasheet of a low-current package", () => {
+    const text = "ECS adressable 4 boucles, batteries 2 x 12 V 17 Ah";
+    expect(namesFireAlarm(text)).toBe(false);
+    expect(namesFireAlarm(text, true)).toBe(true);
+    const base = { smokePackages: new Set<string>(), marked: null, text };
+    const lowCurrentPackages = new Set(["lc"]);
+    expect(fireSafetyReason({ ...base, workPackageId: "lc", lowCurrentPackages })).toBe("term");
+    expect(fireSafetyReason({ ...base, workPackageId: "cvc", lowCurrentPackages })).toBeNull();
   });
 
   it("does not name other equipment, notably domestic hot water (ECS) or a PoE switch", () => {

@@ -345,6 +345,22 @@ describe("readValue on low-current units (R62)", () => {
     expect(read("Capacité du module : 1800 mAh.", "1800", "mA")).toBeNull();
     expect(read("Conservation des réglages : min. 24 h.", "24", "h")).toBeNull();
     expect(read("Autonomie : 24 à 48 h.", "48", "h")).toBeNull();
+    // Adversarial review: a unit that goes on is another unit.
+    expect(read("Vitesse du moteur : 1450 min-1.", "1450", "min")).toBeNull();
+    expect(read("Vitesse du moteur : 1450 min⁻¹.", "1450", "min")).toBeNull();
+    expect(read("Taux de brassage : 6 h-1.", "6", "h")).toBeNull();
+    expect(read("Taux de brassage : 6 h⁻¹.", "6", "h")).toBeNull();
+    expect(read("Service : 24 h sur 24.", "24", "h")).toBeNull();
+    expect(read("Capacité : 17 A.h.", "17", "A")).toBeNull();
+    expect(read("Capacité : 17 A h.", "17", "A")).toBeNull();
+    expect(read("Capacité : 17 A·h.", "17", "A")).toBeNull();
+    expect(read("Capacité : 2600 mA.h.", "2600", "mA")).toBeNull();
+    expect(read("Conservation : 2 j 12 h.", "12", "h")).toBeNull();
+    // A sentence that ends after the unit is still read.
+    expect(read("Autonomie en veille : 72 h. Alarme : 30 min.", "72", "h")).toEqual({
+      value: "72",
+      unit: "h",
+    });
     // Seconds and a number of devices are not read on a datasheet.
     expect(read("Délai de transmission : 10 s.", "10", "s")).toBeNull();
     expect(read("Capacité d'une boucle : 250 u.", "250", "u")).toBeNull();

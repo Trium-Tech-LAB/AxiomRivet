@@ -402,6 +402,34 @@ function Reconciliation({ data }: { data: Data }) {
         ))}
       </List>
       <List
+        testId="fire-detection-smoke-item-not-read"
+        title={t("fireDetection.lists.smokeItemNotRead")}
+        count={r.smokeItemNotRead.length}
+        list="smoke_item_not_read"
+        projectId={projectId}
+      >
+        {r.smokeItemNotRead.map((i) => (
+          <li
+            key={`${i.id}-${i.tag}`}
+            data-testid={`item-${i.tag}`}
+            className="flex flex-col gap-1"
+          >
+            <span>{item(i)}</span>
+            <span className="flex gap-2 text-muted-foreground">
+              {t("fireDetection.smokeSource", { note: i.note, passage: i.passage })}
+              <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
+            </span>
+            {i.rows.map((x) => (
+              <span key={x.id} className="flex gap-2 text-muted-foreground">
+                {t("fireDetection.tableSource", { table: x.table, passage: x.passage })}
+                <SourceButton source={{ fragmentId: x.fragmentId, passage: x.passage }} />
+              </span>
+            ))}
+            {feedback(i.documentId, "smoke_item_not_read", i.tag, i.id)}
+          </li>
+        ))}
+      </List>
+      <List
         testId="fire-detection-operated-item-not-in-zone"
         title={t("fireDetection.lists.operatedItemNotInZone")}
         count={r.operatedItemNotInZone.length}

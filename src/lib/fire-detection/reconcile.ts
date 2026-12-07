@@ -86,6 +86,11 @@ export function reconcileFireDetection(
   type SmokeItem = Zone & { kind: "fan" | "device"; tag: string; rows: CorrespondenceRow[] };
   type RowItem = CorrespondenceRow & { tag: string; smoke: Zone[] };
   const smokeItemNotOperated: SmokeItem[] = [];
+  /**
+   * A fan or device of a matched smoke zone that the tag pattern does not read: it cannot be
+   * compared with the table, so it is listed for a person, never dropped (invariant 5).
+   */
+  const smokeItemNotRead: SmokeItem[] = [];
   const operatedItemNotInZone: RowItem[] = [];
   let compared = 0;
   for (const [zone, zs] of smokeByZone) {
@@ -102,7 +107,10 @@ export function reconcileFireDetection(
       ] as const)
         for (const tag of list) {
           const k = key(tag);
-          if (k === null) continue;
+          if (k === null) {
+            smokeItemNotRead.push({ ...z, kind, tag, rows: rs });
+            continue;
+          }
           compared += 1;
           if (!operated.has(k)) smokeItemNotOperated.push({ ...z, kind, tag, rows: rs });
         }
@@ -119,6 +127,7 @@ export function reconcileFireDetection(
     (a: T, b: T) =>
       zoneOf(a).localeCompare(zoneOf(b)) || a.tag.localeCompare(b.tag);
   smokeItemNotOperated.sort(byZoneThenTag((x) => x.zone));
+  smokeItemNotRead.sort(byZoneThenTag((x) => x.zone));
   operatedItemNotInZone.sort(byZoneThenTag((x) => x.safetyZone));
 
   return {
@@ -128,19 +137,23 @@ export function reconcileFireDetection(
       zones: {
         smokeZoneWithoutRow: smokeZoneWithoutRow.length,
         rowZoneNotSmoke: rowZoneNotSmoke.length,
-        matched: [...smokeByZone.keys()].filter((z) => rowsByZone.has(z)).length,
+        // Smoke zones a row names, counted one by one: with the zones without a row, the smoke
+        // zones read (two notes may name one zone).
+        matched: smokeZones.filter((z) => rowsByZone.has(zoneKey(z.zone))).length,
       },
       devices: {
         compared,
         smokeItemNotOperated: smokeItemNotOperated.length,
         found: compared - smokeItemNotOperated.length,
         operatedItemNotInZone: operatedItemNotInZone.length,
+        smokeItemNotRead: smokeItemNotRead.length,
       },
       tags: tags.counts,
     },
     smokeZoneWithoutRow,
     rowZoneNotSmoke,
     smokeItemNotOperated,
+    smokeItemNotRead,
     operatedItemNotInZone,
     tags,
   };

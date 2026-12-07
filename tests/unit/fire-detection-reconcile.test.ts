@@ -81,6 +81,7 @@ describe("fire safety system correspondence against smoke control (R61)", () => 
       smokeItemNotOperated: 1,
       found: 6,
       operatedItemNotInZone: 1,
+      smokeItemNotRead: 0,
     });
     // The doors are read by no prefix of the pattern: listed, never dropped.
     expect(r.tags.notSought.map((i) => i.tag).sort()).toEqual(["PCF-01", "PCF-02"]);
@@ -90,7 +91,46 @@ describe("fire safety system correspondence against smoke control (R61)", () => 
     const none = reconcileFireDetection(rows, smokeZones, null, [], null);
     expect(none.counts.devices.compared).toBe(0);
     expect(none.smokeItemNotOperated).toEqual([]);
+    // Every item of a matched smoke zone is listed as not read, never dropped: ZD-1 and ZD-2.
+    expect(none.smokeItemNotRead.map((i) => i.tag)).toEqual([
+      "OAA-11",
+      "VDF-11",
+      "VDF-12",
+      "VED-11",
+      "OAA-21",
+      "VDF-21",
+      "VED-21",
+    ]);
+    expect(none.counts.devices.smokeItemNotRead).toBe(7);
     // Zone names are still compared.
     expect(none.counts.zones.smokeZoneWithoutRow).toBe(1);
+  });
+
+  it("lists a smoke item the pattern does not read, and counts matched zones one by one", () => {
+    const zone = (id: string, documentId: string, fans: string[], devices: string[]): Zone => ({
+      id,
+      documentId,
+      note: documentId,
+      zone: "ZF 1",
+      fans,
+      devices,
+      fragmentId: `f-${id}`,
+      passage: "Zone ZF 1",
+    });
+    // EXT-9: a fan under a prefix the pattern does not read. A second note names the same zone.
+    const r = reconcileFireDetection(
+      [row("zf  1", ["VED-11"])],
+      [zone("a", "note-a", ["EXT-9"], ["VED-11"]), zone("b", "note-b", [], ["VED-11"])],
+      pattern,
+      [],
+      null,
+    );
+    expect(r.smokeItemNotRead.map((i) => [i.zone, i.kind, i.tag])).toEqual([
+      ["ZF 1", "fan", "EXT-9"],
+    ]);
+    expect(r.smokeItemNotOperated).toEqual([]);
+    expect(r.counts.devices).toMatchObject({ compared: 2, found: 2, smokeItemNotRead: 1 });
+    // Two smoke zones read, both matched: matched + without a row = smoke zones read.
+    expect(r.counts.zones).toEqual({ smokeZoneWithoutRow: 0, rowZoneNotSmoke: 0, matched: 2 });
   });
 });

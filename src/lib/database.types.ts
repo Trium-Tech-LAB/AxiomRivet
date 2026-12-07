@@ -6235,6 +6235,9 @@ isOneToOne: false
 "rule_optional_inputs":
 { Args: { "p_rule": Database["public"]['Enums']["check_rule"] }; Returns: (string)[]
                            },
+"safety_zone_key":
+{ Args: { "p": string }; Returns: string
+                           },
 "sampled_audit_report":
 { Args: { "p_audit_id": string }; Returns: {
               "agreed": number,"drawn": number,"missed": number,"population": number,"reviewed": number,"revised": number,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number,"wrong": number

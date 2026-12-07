@@ -45,6 +45,7 @@ export const FIRE_DETECTION_LISTS = [
   "row_zone_not_smoke",
   "smoke_zone_without_row",
   "smoke_item_not_operated",
+  "smoke_item_not_read",
 ] as const;
 export const FEEDBACK_CATEGORIES = ["wrong", "missed", "unclear"] as const;
 export const TRIAGE_DECISIONS = ["confirmed", "rejected", "duplicate"] as const;

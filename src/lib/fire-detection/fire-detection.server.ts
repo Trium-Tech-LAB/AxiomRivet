@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { smokeOverview } from "../smoke/smoke.server";
 import { all, currentDocuments, currentPattern, drawings, listings } from "../tags/tags.server";
-import { type CorrespondenceRow, reconcileFireDetection } from "./reconcile";
+import { type CorrespondenceRow, reconcileFireDetection, zoneKey } from "./reconcile";
 
 type Client = SupabaseClient<Database>;
 
@@ -87,7 +87,8 @@ export async function fireDetectionOverview(db: Client, projectId: string, withD
   // The latest row of each safety zone of a table is current; a withdrawn one removes it.
   const latest = new Map<string, (typeof stored)[number]>();
   for (const r of stored) {
-    const key = `${r.document_id}:${r.safety_zone.toLowerCase()}`;
+    // The database's key (safety_zone_key): NFKC, spaces collapsed, case folded.
+    const key = `${r.document_id}:${zoneKey(r.safety_zone)}`;
     if (!latest.has(key)) latest.set(key, r);
   }
   const label = new Map(tables.map((n) => [n.id, n.label]));

@@ -97,8 +97,11 @@ row, smoke zone, listing or drawing that lists it).
 
 Choices and limits:
 
-- zones are matched by name (case and spaces ignored), devices by the tag the project's pattern
-  reads; a different naming of the same zone shows as two gaps, listed for a person;
+- zones are matched by name (case and spaces ignored, one key in the database and on the screen:
+  a correction written with other spaces replaces the row), devices by the tag the project's
+  pattern reads; a different naming of the same zone shows as two gaps, listed for a person;
+- a fan or device of a matched smoke zone that the pattern does not read is listed and counted
+  as not compared, never dropped; a report is taken only on a current row or smoke zone;
 - the detection zones are entered, shown and kept, but compared with nothing: no other source of
   the tool holds them (R27's notes have smoke zones only);
 - an account that reads the table but no smoke control note (limited to the low-current package)
@@ -140,11 +143,19 @@ battery, with the validated requirements of its work package.
   detector"): its values within their bound are counted, not shown, until a fire safety validator
   validates `datasheet_comparison_fire_safety`, as for a smoke damper and an emergency luminaire;
   a person may mark it either way. A low-current work package is not fire safety by itself: a PoE
-  switch or a power supply of a camera network shows its values within. The bare acronym `ECS` is
-  left out of the terms on purpose: in French HVAC it is also the domestic hot water, and a hot
-  water cylinder would be hidden by mistake. Not done: a row paired with a fire alarm requirement
+  switch or a power supply of a camera network shows its values within. After the adversarial
+  review the terms also take a detector, detection, panel, alarm, trigger or sounder up to three
+  words before fire, smoke, heat or flame, manual call points, sounders, the safety power supply
+  (AES), EN 54, and in English call points, sounders, heat detectors and fire panels. The bare
+  acronym `ECS` is read only on a datasheet of a low-current package: elsewhere, in French HVAC,
+  it is also the domestic hot water, and a hot water cylinder would be hidden by mistake. Not done: a row paired with a fire alarm requirement
   on a datasheet that names no such term (as a row paired with an emergency lighting requirement
   is hidden on any datasheet, R54): the datasheet, not the requirement, decides here.
+- **Units that go on (adversarial review).** An exponent or a joining mark glued to a letter or a
+  digit after the unit (`1450 min-1`, `min⁻¹`, `6 h-1`, `17 A.h`, `17 A·h`), an ampere followed by
+  an hour (`17 A h`), `24 h sur 24` and a duration in days and hours (`2 j 12 h`, code only) are
+  never read; the database mirrors all but the last, and also refuses `1 h  30 min` with any
+  spacing and a value after a fraction slash (`1½ h`).
 - **Bench.** `evals/DATASHEET.md`: a fire alarm control panel (French) and a PoE switch (English),
   8 planted gaps (4 differing values, two across units; 2 missing characteristics; 2 missing
   requirements), 4 other pairs, decoys for each trap above; thresholds written before the bench

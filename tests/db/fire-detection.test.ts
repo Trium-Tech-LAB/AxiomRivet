@@ -102,6 +102,33 @@ describe("fire safety system correspondence against smoke control (R61)", () => 
     expect(await code(db, { p_detection_zones: ["ZDI-1", "ZDI-1"] })).toBe("23514");
     expect(await code(db, { p_detection_zones: [" ZDI-1"] })).toBe("23514");
     expect(await code(db, { p_withdrawn: true })).toBe("23514");
+    // Stored with its spaces collapsed: a correction written "zd  9" replaces "ZD 9 ".
+    const first = ok(await record(db, { ...cited, p_safety_zone: "ZD  9 " }));
+    ok(await record(db, { ...cited, p_safety_zone: "zd 9", p_devices: ["VDF-93"] }));
+    let current = (await fireDetectionOverview(db, t.projectId)).rows;
+    expect(
+      current.filter((r) => r.safetyZone.toLowerCase() === "zd 9").map((r) => r.devices),
+    ).toEqual([["VDF-93"]]);
+    // A report on the replaced row is refused: it is no longer listed.
+    expect(
+      (
+        await db.rpc("send_fire_detection_feedback", {
+          p_anchor_id: table,
+          p_locator: { list: "operated_item_not_in_zone", tag: "VDF-91", zone_id: first },
+          p_category: "wrong",
+        })
+      ).error?.code,
+    ).toBe("42501");
+    ok(
+      await record(db, {
+        p_safety_zone: "ZD 9",
+        p_detection_zones: [],
+        p_devices: [],
+        p_withdrawn: true,
+      }),
+    );
+    current = (await fireDetectionOverview(db, t.projectId)).rows;
+    expect(current.map((r) => r.safetyZone)).toEqual(["CF-3", "ZD-1", "ZD-2"]);
     ok(await record(db, cited));
     ok(await record(db, { ...cited, p_devices: ["VDF-92"] }));
     let rows = (await fireDetectionOverview(db, t.projectId)).rows;
@@ -163,6 +190,7 @@ describe("fire safety system correspondence against smoke control (R61)", () => 
       [table, { list: "row_zone_not_smoke", tag: null, zone_id: cf3.id }],
       [t.docs.note, { list: "smoke_zone_without_row", tag: null, zone_id: es1.id }],
       [t.docs.note, { list: "smoke_item_not_operated", tag: "VDF-12", zone_id: smokeZd1.id }],
+      [t.docs.note, { list: "smoke_item_not_read", tag: "VDF-12", zone_id: smokeZd1.id }],
       // A list as a whole ("missed"): anchored on the project.
       [t.projectId, { list: "smoke_item_not_operated", tag: null, zone_id: null }],
     ] as const;
