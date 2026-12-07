@@ -120,6 +120,7 @@ def fdiv (x y : Nat × Nat) : Nat × Nat := (x.1 * y.2, x.2 * y.1)
 def fdist (x y : Nat × Nat) : Nat × Nat :=
   (x.1 * y.2 - y.1 * x.2 + (y.1 * x.2 - x.1 * y.2), x.2 * y.2)
 def fsum (l : List (Nat × Nat)) : Nat × Nat := l.foldl fadd (0, 1)
+def fprod (l : List (Nat × Nat)) : Nat × Nat := l.foldl fmul (1, 1)
 /-- Equality of two fractions with positive denominators. -/
 def feq (x y : Nat × Nat) : Bool := x.1 * y.2 == y.1 * x.2
 
@@ -192,7 +193,7 @@ HVAC formulas of R20 to R29, each comparing a value A with a bound B computed fr
 inductive Method where
   | duct | pipeUpper | pipeLower | threshold
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
-  | powerBalance
+  | powerBalance | deviceRating | permissibleCurrent
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -288,6 +289,18 @@ def Problem.demand (p : Problem) : Nat × Nat :=
   | [pf] => fdiv d pf.si
   | _ => d
 
+/-- A bound plus the threshold, or times one plus the threshold when it is a ratio. -/
+def Problem.margin (p : Problem) (b : Nat × Nat) : Nat × Nat :=
+  if p.bound.hasDim .ratio then fmul b (fadd (1, 1) p.bound.si) else fadd b p.bound.si
+
+/-- R51: the rated or set current of the protective device (second fixed input), times the
+stated device factor (third, when the governing text sets one). -/
+def Problem.deviceSide (p : Problem) : Nat × Nat :=
+  match p.ins with
+  | [_, n] => n.si
+  | [_, n, k] => fmul k.si n.si
+  | _ => (0, 1)
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -314,6 +327,16 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     let rhs := p.demand
     (fsum (p.xs.map (Term.val p.a)),
       if p.bound.hasDim .ratio then fmul rhs (fadd (1, 1) p.bound.si) else fadd rhs p.bound.si)
+  | .deviceRating =>
+    -- R51: the device's rated current (A) against the design current (B).
+    match p.ins with
+    | [n, d] => (n.si, p.margin d.si)
+    | _ => ((0, 1), (0, 1))
+  | .permissibleCurrent =>
+    -- R51: the tabulated current times every correction factor (A) against the device side.
+    match p.ins.head? with
+    | some t => (fmul t.si (fprod (p.xs.map (Term.val p.a))), p.margin p.deviceSide)
+    | none => ((0, 1), (0, 1))
 
 /-- The dimensions an input list must have, in order. -/
 def dimsAre (qs : List Qty) (ds : List Dim) : Bool :=
@@ -398,6 +421,19 @@ def Problem.wellFormed (p : Problem) : Bool :=
         | _ => false) &&
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!p.bound.hasDim .ratio || p.demand.1 > 0)
+  | .deviceRating =>
+    p.tol.num == 0 && p.xs.isEmpty && p.ys.isEmpty && dimsAre p.ins [.current, .current] &&
+      (p.bound.hasDim .ratio || p.bound.hasDim .current) &&
+      (!p.bound.hasDim .ratio || (p.ins.getD 1 p.a).num > 0)
+  | .permissibleCurrent =>
+    -- Corrections are plain ratios; the device factor, when there is one, a positive ratio.
+    p.tol.num == 0 && p.ys.isEmpty && p.xs.all Term.isPlain && termsAre p.xs .ratio &&
+      (match p.ins with
+        | [t, n] => t.hasDim .current && n.hasDim .current
+        | [t, n, k] => t.hasDim .current && n.hasDim .current && k.hasDim .ratio && k.num > 0
+        | _ => false) &&
+      (p.bound.hasDim .ratio || p.bound.hasDim .current) &&
+      (!p.bound.hasDim .ratio || p.deviceSide.1 > 0)
 
 /-- The cross-multiplied integers of value against the effective bound, both reduced. -/
 def Problem.cross (p : Problem) : Nat × Nat :=

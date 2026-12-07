@@ -110,6 +110,18 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "device_rating_vs_design_current",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "permissible_current_vs_device",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
         id: "stated_duct_velocity",
         version: 1,
         kind: Kind::Consistency,
@@ -148,6 +160,8 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "sum_balance" => &["total"],
         "fan_pressure_vs_network" => &["fan_available", "density"],
         "power_balance" => &["power_factor"],
+        "device_rating_vs_design_current" => &["device_rating", "design_current"],
+        "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
         "stated_duct_velocity" => &["flow", "area", "stated"],
         "coil_power_consistency" => &[
             "flow",
@@ -187,6 +201,7 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             ("source", &[]),
             ("consumer", &["power", "utilisation", "simultaneity"]),
         ],
+        "permissible_current_vs_device" => &[("correction", &[])],
         "fan_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -521,6 +536,12 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             (sum(&installed), sum(&load), Dimension::Power)
         }
         "power_balance" => power_balance(inputs)?,
+        "device_rating_vs_design_current" => (
+            inputs.read("device_rating", Dimension::Current)?,
+            inputs.read("design_current", Dimension::Current)?,
+            Dimension::Current,
+        ),
+        "permissible_current_vs_device" => permissible_current(inputs)?,
         "fan_pressure_vs_network" => {
             let fan = inputs.read("fan_available", Dimension::Pressure)?;
             let sections = inputs.count("section", true)?;
@@ -587,6 +608,8 @@ fn reference_side(id: &str) -> &'static str {
         "supply_extract_underpressure" => "supply",
         "installed_power_vs_load" => "load",
         "power_balance" => "consumer",
+        "device_rating_vs_design_current" => "design_current",
+        "permissible_current_vs_device" => "device_rating",
         _ => "network",
     }
 }
@@ -635,6 +658,27 @@ fn power_balance(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension
         return Err("dimension_mismatch:source.1".into());
     };
     Ok((sum(&sources), demand, source_dim))
+}
+
+/// R51, second link of the cable sizing chain: the permissible current of the cable (A, its
+/// tabulated current times every stated correction factor) against the rated or set current of
+/// its protective device (B), times the stated device factor when the governing text sets one
+/// (for instance for fuses). Tabulated currents, correction factors and device factors come from
+/// the deployer's imported tables, never from the code.
+fn permissible_current(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let tabulated = inputs.read("tabulated_current", Dimension::Current)?;
+    let corrections = inputs.count("correction", true)?;
+    let mut permissible = tabulated;
+    for i in 1..=corrections {
+        permissible *= inputs.read(&format!("correction.{i}"), Dimension::Ratio)?;
+    }
+    let rating = inputs.read("device_rating", Dimension::Current)?;
+    let device = if inputs.map.contains_key("device_factor") {
+        inputs.positive("device_factor", Dimension::Ratio)? * rating
+    } else {
+        rating
+    };
+    Ok((permissible, device, Dimension::Current))
 }
 
 fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {

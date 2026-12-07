@@ -37,6 +37,8 @@ export const LEAN_METHODS = [
   "heatRecovery",
   "classMatch",
   "powerBalance",
+  "deviceRating",
+  "permissibleCurrent",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -105,7 +107,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "e9f4601947ae67970b1922f9a7dd8a931a43db1cba17eadac4bfc6826916547b",
+  "Check/Rules.lean": "388c3793a5481ab6e3e7bf5e913869456b3b5c03edc2b102b5e9c06a9bf16a2b",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -699,6 +701,24 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         xs: plain("source"),
         ys: consumers,
         ins: powerFactor ? [powerFactor] : [],
+      };
+    }
+    case "device_rating_vs_design_current": {
+      const [rating, design] = [input("device_rating"), input("design_current")];
+      if (!rating || !design) return null;
+      return { ...base, method: "deviceRating", a: null, b: null, ins: [rating, design] };
+    }
+    case "permissible_current_vs_device": {
+      const [tabulated, rating] = [input("tabulated_current"), input("device_rating")];
+      if (!tabulated || !rating) return null;
+      const factor = input("device_factor");
+      return {
+        ...base,
+        method: "permissibleCurrent",
+        a: null,
+        b: null,
+        xs: plain("correction"),
+        ins: factor ? [tabulated, rating, factor] : [tabulated, rating],
       };
     }
     case "stated_duct_velocity":

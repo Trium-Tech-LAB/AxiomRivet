@@ -196,3 +196,69 @@ describe("power balance (R50) through the database, the engine and Lean", () => 
     expect(refused.error).not.toBeNull();
   });
 });
+
+/** A circuit: 52 A design current, a 63 A breaker, an invented tabulated current and factors. */
+const CIRCUIT: Inputs = {
+  tabulated_current: ["100", "A"],
+  "correction.1": ["0,91", "1"],
+  "correction.2": ["0,8", "1"],
+  device_rating: ["63", "A"],
+};
+
+describe("cable sizing chain (R51) through the database, the engine and Lean", () => {
+  it("checks the device against the design current, then the cable against the device", async () => {
+    const requirementId = await requirement({
+      kind: "current",
+      comparator: "ge",
+      threshold: "0",
+      unit: "A",
+    });
+    // 63 A >= 52 A; then Iz = 100 x 0,91 x 0,8 = 72,8 A >= 63 A.
+    const device = await check("device_rating_vs_design_current", requirementId);
+    await enterAll(device, { device_rating: ["63", "A"], design_current: ["52", "A"] });
+    const first = await run(device);
+    expect([first.displayed_state, first.assurance]).toEqual(["satisfied", "formal_proof"]);
+    expect([first.indicative, first.validation_status]).toEqual([true, "not_validated"]);
+    const cable = await check("permissible_current_vs_device", requirementId);
+    await enterAll(cable, CIRCUIT);
+    const second = await run(cable);
+    expect([second.displayed_state, second.assurance]).toEqual(["satisfied", "formal_proof"]);
+    // The device factor the governing text sets: 1,2 x 63 = 75,6 A > 72,8 A.
+    const fuse = await check("permissible_current_vs_device", requirementId);
+    await enterAll(fuse, { ...CIRCUIT, device_factor: ["1,2", "1"] });
+    const third = await run(fuse);
+    expect([third.displayed_state, third.assurance]).toEqual(["violated", "formal_proof"]);
+  });
+
+  it("takes a reserve as a ratio, and binds a current or a ratio, never a power", async () => {
+    const reserve = await requirement({
+      kind: "ratio",
+      comparator: "ge",
+      threshold: "25",
+      unit: "%",
+    });
+    // 52 x 1,25 = 65 A > 63 A.
+    const device = await check("device_rating_vs_design_current", reserve);
+    await enterAll(device, { device_rating: ["63", "A"], design_current: ["52", "A"] });
+    expect((await run(device)).displayed_state).toBe("violated");
+    const power = await requirement({
+      kind: "power",
+      comparator: "ge",
+      threshold: "0",
+      unit: "kW",
+    });
+    const refused = await db.rpc("create_check", {
+      p_deliverable_id: ok(
+        await db.rpc("create_deliverable", {
+          p_project_id: projectId,
+          p_title: "Fabricated circuit",
+          p_work_package_id: electricalPackage,
+        }),
+      ),
+      p_requirement_id: power,
+      p_rule: "permissible_current_vs_device",
+      p_object_label: "Fabricated circuit",
+    });
+    expect(refused.error).not.toBeNull();
+  });
+});

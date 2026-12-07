@@ -1,4 +1,4 @@
-// 1.3 (R50): a power balance on an electrical deliverable, from the requirement to the displayed
+// 1.3 (R50, R51): a power balance and a link of the cable sizing chain on an electrical deliverable, from the requirement to the displayed
 // result, in both languages. Fabricated values only: loads in kW, a transformer in kVA.
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -87,7 +87,11 @@ for (const locale of ["en", "fr"] as const) {
       const section = page.getByRole("region", { name: title });
       await expect(
         section.locator(`optgroup[label="${t("checks.ruleGroups.electrical_power")}"] option`),
-      ).toHaveText([t("checks.rules.power_balance")]);
+      ).toHaveText([
+        t("checks.rules.power_balance"),
+        t("checks.rules.device_rating_vs_design_current"),
+        t("checks.rules.permissible_current_vs_device"),
+      ]);
       const select = section.getByLabel(t("checks.requirement"));
       const option = select.locator("option").filter({ hasText: "Transformer reserve" });
       await select.selectOption((await option.first().getAttribute("value")) ?? "");
@@ -127,6 +131,26 @@ for (const locale of ["en", "fr"] as const) {
       await expect(card.getByTestId("check-validation")).toHaveText(t("validation.ruleIndicative"));
       await expect(card.getByRole("button", { name: t("feedback.button") })).toBeVisible();
       await expect(section.getByTestId("fire-safety")).toHaveCount(0);
+
+      // 3. The first link of the cable sizing chain (R51), on the same 20 % reserve:
+      //    52 A x 1,2 = 62,4 A <= 63 A.
+      await select.selectOption((await option.first().getAttribute("value")) ?? "");
+      await section
+        .getByLabel(t("checks.rule"))
+        .selectOption({ label: t("checks.rules.device_rating_vs_design_current") });
+      await section.getByLabel(t("checks.object")).fill("Circuit C1");
+      await section.getByRole("button", { name: t("checks.addCheck") }).click();
+      const circuit = section.getByRole("article", { name: "Circuit C1" });
+      await expect(circuit).toBeVisible();
+      await enter(circuit, "device_rating", "63", "A");
+      await enter(circuit, "design_current", "52", "A");
+      await circuit.getByRole("button", { name: t("checks.run"), exact: true }).click();
+      await expect(circuit.getByTestId("check-state")).toHaveText(t("checks.states.satisfied"), {
+        timeout: 60_000,
+      });
+      await expect(circuit.getByTestId("check-assurance")).toContainText(
+        t("checks.assurance.formal_proof"),
+      );
     });
   });
 }

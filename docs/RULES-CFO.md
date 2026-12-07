@@ -36,6 +36,8 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 | Rule | Kind (R20) | Inputs | A | B | Comparators |
 |---|---|---|---|---|---|
 | `power_balance` (R50) | balance | `source.N` (powers), `consumer.N.power`, `consumer.N.utilisation`, `consumer.N.simultaneity` (ratios), `power_factor` (ratio, only when needed) | Σ sources | Σ (P × K<sub>u</sub> × K<sub>s</sub>), divided by cos φ when needed, + threshold or × (1 + threshold) | any |
+| `device_rating_vs_design_current` (R51) | balance | `device_rating` (I<sub>n</sub> or I<sub>r</sub>), `design_current` (I<sub>B</sub>) | I<sub>n</sub> | I<sub>B</sub> + threshold, or × (1 + threshold) | any |
+| `permissible_current_vs_device` (R51) | balance | `tabulated_current`, `correction.N` (ratios, none or more), `device_rating`, `device_factor` (ratio > 0, only when the governing text sets one) | I<sub>z</sub> = tabulated × Π corrections | (device factor ×) I<sub>n</sub> + threshold, or × (1 + threshold) | any |
 
 ### Power balance (R50)
 
@@ -60,11 +62,43 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   simultaneity), the power factor is accepted only between 0 and 1 and only when consumers are
   active and sources apparent; a forged power factor is rejected.
 
+### Cable sizing chain (R51)
+
+- **Order.** The chain is checked link by link, in the order the governing text sets: first the
+  protective device against the design current (I<sub>B</sub> ≤ I<sub>n</sub>), then the cable
+  against the device (I<sub>n</sub> ≤ I<sub>z</sub>). Each link is a check of its own on the same
+  object (a circuit), so each has its own result, proof and feedback; a link not checked is
+  visible as missing on the checks screen, never assumed.
+- **Permissible current.** I<sub>z</sub> is the tabulated current of the cable for its method of
+  installation, insulation and section, times every correction factor (grouping, temperature,
+  soil, ...), as stated in the note or entered by a person from the deployer's imported tables
+  (R17: a passage of a standard held in `licensed_text`, or a manual value with its note). The
+  tool reads no table itself and holds none: which table line applies is the person's choice,
+  validated with the value. Correction factors are not bounded (some exceed 1).
+- **Device factor.** When the governing text compares the cable with the device current times a
+  factor (for instance for fuses), that factor is the optional `device_factor`, stated or entered
+  from the same tables, positive; without it the device current is taken as it is. The tool never
+  assumes one.
+- **Threshold.** A reserve as a current (I<sub>z</sub> ≥ I<sub>n</sub> + 5 A) or as a ratio taken
+  on the device side (I<sub>z</sub> ≥ 1.1 × I<sub>n</sub>); for a contract that only requires the
+  chain to hold, the person validates a threshold of 0 A.
+- **Worked example** (invented table values). I<sub>B</sub> = 52 A, a 63 A breaker: 63 ≥ 52 is
+  satisfied; with a 20 % reserve, 52 × 1.2 = 62.4 A, satisfied; with 25 %, 65 A, violated. A
+  tabulated current of 100 A with factors 0.91 and 0.8: I<sub>z</sub> = 72.8 A ≥ 63 A,
+  satisfied; 80 A gives 58.24 A, violated; with a device factor of 1.2, 75.6 A > 72.8 A,
+  violated.
+- **Lean.** Methods `deviceRating` and `permissibleCurrent`: the corrections are plain ratio
+  terms multiplied together, the device factor a positive ratio; a certificate computed with a
+  factor that is then dropped, or a correction written in amperes, is rejected.
+
 ## Tests
 
-- `engine/tests/electrical.rs`: worked examples satisfied and violated, reserve in kVA and in
-  percent, one dimension per side, every refusal.
-- `tests/unit/lean.test.ts`: the same examples proved and refuted, a forged power factor rejected.
-- `tests/db/electrical-rules.test.ts`: a check run on an electrical package (formal proof,
-  indicative, not validated), not verifiable without the power factor, the rule refused on a
+- `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity
+  and in percent, currents in kA and mA, one dimension per side, every refusal.
+- `tests/unit/lean.test.ts`: the same examples proved and refuted, a forged power factor or
+  device factor and a correction in amperes rejected.
+- `tests/db/electrical-rules.test.ts`: checks run on an electrical package (formal proof,
+  indicative, not validated), not verifiable without the power factor, each rule refused on a
   requirement of another quantity, an unknown input refused.
+- `tests/e2e/electrical-checks.spec.ts`: the electrical group on the checks screen, a power
+  balance and the first link of the cable chain run from the screen, en and fr.

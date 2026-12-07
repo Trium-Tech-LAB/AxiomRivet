@@ -29,6 +29,8 @@ export const ENGINE_RULES = [
   "heat_recovery_efficiency",
   "classification_match",
   "power_balance",
+  "device_rating_vs_design_current",
+  "permissible_current_vs_device",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -71,7 +73,11 @@ export const RULE_GROUPS = {
     "smoke_opening_velocity",
     "smoke_class_match",
   ],
-  electrical_power: ["power_balance"],
+  electrical_power: [
+    "power_balance",
+    "device_rating_vs_design_current",
+    "permissible_current_vs_device",
+  ],
 } as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
 
 export const RULES = [
@@ -111,6 +117,8 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   ],
   heat_recovery_efficiency: ["temperature_outdoor", "temperature_extract", "temperature_supply"],
   power_balance: ["power_factor"],
+  device_rating_vs_design_current: ["device_rating", "design_current"],
+  permissible_current_vs_device: ["tabulated_current", "device_rating", "device_factor"],
 };
 
 /**
@@ -141,6 +149,7 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["source", []],
     ["consumer", ["power", "utilisation", "simultaneity"]],
   ],
+  permissible_current_vs_device: [["correction", []]],
 };
 
 /**
@@ -164,10 +173,13 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   heat_recovery_efficiency: FIXED_INPUTS.heat_recovery_efficiency ?? [],
   classification_match: [],
   power_balance: [],
+  device_rating_vs_design_current: ["device_rating", "design_current"],
+  permissible_current_vs_device: ["tabulated_current", "device_rating"],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
   power_balance: ["power_factor"],
+  permissible_current_vs_device: ["device_factor"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -218,6 +230,11 @@ export const INPUT_NAMES = [
   "utilisation",
   "simultaneity",
   "power_factor",
+  "device_rating",
+  "design_current",
+  "tabulated_current",
+  "correction",
+  "device_factor",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

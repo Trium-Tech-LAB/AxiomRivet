@@ -1173,6 +1173,10 @@ export const en = {
       smoke_class_match: "Smoke control: class of a fan or damper against the required class",
       power_balance:
         "Power balance: sources against the loads times their utilisation and simultaneity factors",
+      device_rating_vs_design_current:
+        "Cable sizing (1): rated or set current of the protective device against the design current",
+      permissible_current_vs_device:
+        "Cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
     },
     ruleGroups: {
       general: "General",
@@ -1220,6 +1224,11 @@ export const en = {
       utilisation: "Utilisation factor",
       simultaneity: "Simultaneity factor",
       power_factor: "Power factor (cos \u03c6)",
+      device_rating: "Rated or set current of the protective device (In, Ir)",
+      design_current: "Design current (Ib)",
+      tabulated_current: "Tabulated current of the cable",
+      correction: "Correction factor",
+      device_factor: "Factor applied to the device current by the governing text",
     },
     item: "{name} {n}",
     optional: "optional",

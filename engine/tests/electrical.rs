@@ -157,3 +157,118 @@ fn power_balance_refuses_what_it_cannot_state() {
     let out = eval(req("power_balance", zero, "ge", q("20", "%")));
     assert_not_verifiable(&out, "non_positive_input:consumer");
 }
+
+// R51: cable sizing chain. The tabulated current and the correction factors are invented values
+// standing for the deployer's imported tables; none is taken from a standard.
+
+/// A circuit: design current 52 A, a 63 A breaker, an invented tabulated current with two
+/// invented correction factors.
+fn circuit(tabulated: &str) -> Value {
+    json!({
+        "design_current": q("52", "A"),
+        "device_rating": q("63", "A"),
+        "tabulated_current": q(tabulated, "A"),
+        "correction.1": q("0,91", "1"),
+        "correction.2": q("0,8", "1"),
+    })
+}
+
+fn only(inputs: &Value, names: &[&str]) -> Value {
+    let mut out = serde_json::Map::new();
+    for name in names {
+        out.insert((*name).into(), inputs[*name].clone());
+    }
+    Value::Object(out)
+}
+
+#[test]
+fn device_rating_covers_the_design_current() {
+    // 63 A >= 52 A: satisfied; with a 20 % reserve, 52 x 1,2 = 62,4 A <= 63 A: satisfied.
+    let inputs = only(&circuit("100"), &["design_current", "device_rating"]);
+    let rule = "device_rating_vs_design_current";
+    let out = eval(req(rule, inputs.clone(), "ge", q("0", "A")));
+    assert_decided(&out, "satisfied", r(63, 1), r(52, 1));
+    let out = eval(req(rule, inputs.clone(), "ge", q("20", "%")));
+    assert_decided(&out, "satisfied", r(63, 1), r(312, 5));
+    // A 25 % reserve: 65 A > 63 A: violated.
+    let out = eval(req(rule, inputs.clone(), "ge", q("25", "%")));
+    assert_decided(&out, "violated", r(63, 1), r(65, 1));
+    // A 50 A breaker on 52 A: violated.
+    let mut small = inputs;
+    small["device_rating"] = q("50", "A");
+    let out = eval(req(rule, small, "ge", q("0", "A")));
+    assert_decided(&out, "violated", r(50, 1), r(52, 1));
+}
+
+#[test]
+fn permissible_current_covers_the_device() {
+    let rule = "permissible_current_vs_device";
+    let names = ["tabulated_current", "correction.1", "correction.2", "device_rating"];
+    // Iz = 100 x 0,91 x 0,8 = 72,8 A >= 63 A: satisfied.
+    let out = eval(req(rule, only(&circuit("100"), &names), "ge", q("0", "A")));
+    assert_decided(&out, "satisfied", r(364, 5), r(63, 1));
+    // Iz = 80 x 0,91 x 0,8 = 58,24 A < 63 A: violated.
+    let out = eval(req(rule, only(&circuit("80"), &names), "ge", q("0", "A")));
+    assert_decided(&out, "violated", r(1456, 25), r(63, 1));
+    // A device factor set by the governing text: 1,1 x 63 = 69,3 A <= 72,8 A: satisfied;
+    // 1,2 x 63 = 75,6 A > 72,8 A: violated.
+    let mut factor = only(&circuit("100"), &names);
+    factor["device_factor"] = q("1,1", "1");
+    let out = eval(req(rule, factor.clone(), "ge", q("0", "A")));
+    assert_decided(&out, "satisfied", r(364, 5), r(693, 10));
+    factor["device_factor"] = q("1,2", "1");
+    let out = eval(req(rule, factor, "ge", q("0", "A")));
+    assert_decided(&out, "violated", r(364, 5), r(378, 5));
+    // No correction factor: the tabulated current itself, 100 A >= 63 A x 1,1 = 69,3 A.
+    let bare = json!({ "tabulated_current": q("100", "A"), "device_rating": q("63", "A") });
+    let out = eval(req(rule, bare, "ge", q("10", "%")));
+    assert_decided(&out, "satisfied", r(100, 1), r(693, 10));
+    // In kA and mA, converted exactly: 0,1 kA x 0,5 = 50 A against 50 000 mA.
+    let scaled = json!({
+        "tabulated_current": q("0,1", "kA"),
+        "correction.1": q("50", "%"),
+        "device_rating": q("50000", "mA"),
+    });
+    let out = eval(req(rule, scaled, "ge", q("0", "A")));
+    assert_decided(&out, "satisfied", r(50, 1), r(50, 1));
+}
+
+#[test]
+fn cable_chain_refuses_what_it_cannot_state() {
+    let rule = "permissible_current_vs_device";
+    let names = ["tabulated_current", "correction.1", "correction.2", "device_rating"];
+    // A correction factor that is not a ratio, a gap in the corrections, a zero device factor,
+    // a device rating in kW, a missing tabulated current.
+    let mut amps = only(&circuit("100"), &names);
+    amps["correction.2"] = q("0,8", "A");
+    assert_eq!(eval(req(rule, amps, "ge", q("0", "A")))["state"], "not_verifiable");
+    let mut gap = only(&circuit("100"), &names);
+    gap.as_object_mut().unwrap().remove("correction.1");
+    let out = eval(req(rule, gap, "ge", q("0", "A")));
+    assert_not_verifiable(&out, "list_not_contiguous:correction");
+    let mut zero = only(&circuit("100"), &names);
+    zero["device_factor"] = q("0", "1");
+    let out = eval(req(rule, zero, "ge", q("0", "A")));
+    assert_not_verifiable(&out, "non_positive_input:device_factor");
+    let mut power = only(&circuit("100"), &names);
+    power["device_rating"] = q("63", "kW");
+    assert_eq!(eval(req(rule, power, "ge", q("0", "A")))["state"], "not_verifiable");
+    let mut missing = only(&circuit("100"), &names);
+    missing.as_object_mut().unwrap().remove("tabulated_current");
+    let out = eval(req(rule, missing, "ge", q("0", "A")));
+    assert_not_verifiable(&out, "missing_input:tabulated_current");
+    // A threshold in volts says nothing of a current.
+    let out = eval(req(rule, only(&circuit("100"), &names), "ge", q("0", "V")));
+    assert_eq!(out["state"], "not_verifiable", "{out}");
+    // A relative reserve on a zero design current is refused; an unknown input too.
+    let rule = "device_rating_vs_design_current";
+    let nothing = json!({ "device_rating": q("63", "A"), "design_current": q("0", "A") });
+    let out = eval(req(rule, nothing, "ge", q("20", "%")));
+    assert_not_verifiable(&out, "non_positive_input:design_current");
+    let extra = json!({
+        "device_rating": q("63", "A"),
+        "design_current": q("52", "A"),
+        "correction.1": q("1", "1"),
+    });
+    assert_eq!(eval(req(rule, extra, "ge", q("0", "A")))["state"], "not_verifiable");
+}

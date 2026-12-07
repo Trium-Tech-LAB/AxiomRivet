@@ -1195,6 +1195,10 @@ export const fr: Messages = {
         "Désenfumage : classe d'un ventilateur ou d'un volet rapportée à la classe exigée",
       power_balance:
         "Bilan de puissance : sources contre les charges multipliées par leurs coefficients d'utilisation et de simultanéité",
+      device_rating_vs_design_current:
+        "Dimensionnement des câbles (1) : courant assigné ou de réglage de la protection contre le courant d'emploi",
+      permissible_current_vs_device:
+        "Dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
     },
     ruleGroups: {
       general: "Général",
@@ -1242,6 +1246,11 @@ export const fr: Messages = {
       utilisation: "Coefficient d'utilisation",
       simultaneity: "Coefficient de simultanéité",
       power_factor: "Facteur de puissance (cos \u03c6)",
+      device_rating: "Courant assigné ou de réglage de la protection (In, Ir)",
+      design_current: "Courant d'emploi (Ib)",
+      tabulated_current: "Courant tabulé du câble",
+      correction: "Facteur de correction",
+      device_factor: "Coefficient appliqué au courant de la protection par le texte applicable",
     },
     item: "{name} {n}",
     optional: "facultatif",

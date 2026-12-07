@@ -355,6 +355,43 @@ describe("rule amendments of step 31 in Lean", () => {
     expect((await checkWithLean(forged)).status).toBe("rejected");
   });
 
+  it("proves and refutes the cable sizing chain, and rejects a forged device factor (R51)", async () => {
+    const circuit = (tabulated: string, factor?: string): EngineRequest => ({
+      rule: "permissible_current_vs_device",
+      inputs: {
+        tabulated_current: { value: tabulated, unit: "A" },
+        "correction.1": { value: "0,91", unit: "1" },
+        "correction.2": { value: "0,8", unit: "1" },
+        device_rating: { value: "63", unit: "A" },
+        ...(factor && { device_factor: { value: factor, unit: "1" } }),
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "A" } },
+    });
+    expect((await checkWithLean(await leanInput(circuit("100")))).status).toBe("proved");
+    expect((await checkWithLean(await leanInput(circuit("80")))).status).toBe("refuted");
+    const fuse = await leanInput(circuit("100", "1,2"));
+    expect((await checkWithLean(fuse)).status).toBe("refuted");
+    // The same certificate with the device factor dropped does not match what Lean recomputes.
+    const forged = { ...fuse, ins: fuse.ins?.slice(0, 2) };
+    expect((await checkWithLean(forged)).status).toBe("rejected");
+    // A correction factor in amperes is not a correction factor.
+    const amps = await leanInput(circuit("100"));
+    const wrong = {
+      ...amps,
+      xs: [{ kind: "q" as const, x: { value: "0,91", unit: "A" } }, ...(amps.xs ?? []).slice(1)],
+    };
+    expect((await checkWithLean(wrong)).status).toBe("rejected");
+    const device = await leanInput({
+      rule: "device_rating_vs_design_current",
+      inputs: {
+        device_rating: { value: "63", unit: "A" },
+        design_current: { value: "52", unit: "A" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
+    });
+    expect((await checkWithLean(device)).status).toBe("proved");
+  });
+
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });
