@@ -5,6 +5,7 @@ import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { newUser } from "../db/helpers";
 import { event, importReturn, newEntry, TODAY } from "../db/register-setup";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R12b: our checker returns an index with its cause, we do not accept a remark of the project
@@ -101,6 +102,7 @@ for (const [locale, c] of [
     );
 
     // Both kinds in one list, from the menu.
+    await expandMenu(page);
     await page.getByRole("link", { name: c.refusals.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.refusals.title);
     await page.waitForLoadState("networkidle");

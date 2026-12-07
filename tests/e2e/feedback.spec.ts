@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
@@ -59,6 +60,7 @@ for (const locale of ["en", "fr"] as const) {
       ).toBeVisible();
 
       // 1. A model proposal carries its label and a feedback button.
+      await expandMenu(page);
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await page.getByRole("button", { name: t("requirements.propose") }).click();
       const proposals = page.getByRole("navigation", { name: t("requirements.list") });
@@ -83,6 +85,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 3. The administrator (the project's creator) triages it on the feedback screen.
       await page.goBack();
+      await expandMenu(page);
       await page.getByRole("link", { name: t("feedbackAdmin.open") }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: t("feedbackAdmin.title") }),

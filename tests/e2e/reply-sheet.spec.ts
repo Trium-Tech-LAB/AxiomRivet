@@ -5,6 +5,7 @@ import { translatePlural } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { buildTemplate, TEMPLATE } from "../fixtures/reply-sheet";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const REPLY = "Le débit d'air neuf est porté à 1 200 m3/h.";
@@ -63,6 +64,7 @@ for (const [locale, c] of [
     await expect(page.getByRole("status").filter({ hasText: c.replySheet.saved })).toBeVisible();
 
     // One reply validated by a person.
+    await expandMenu(page);
     await page.getByRole("link", { name: c.review.open, exact: true }).click();
     const remarks = Object.values(TEMPLATE.remarks);
     await page
@@ -83,6 +85,7 @@ for (const [locale, c] of [
     );
 
     // Export into the sheet.
+    await expandMenu(page);
     await page.getByRole("link", { name: c.nav.project, exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: c.replySheet.fill.replace("{file}", FILE) }).click();

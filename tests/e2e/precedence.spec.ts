@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R18: the precedence screen on fabricated pieces and invented references. The pieces and their
@@ -98,6 +99,7 @@ for (const locale of ["en", "fr"] as const) {
     const email = await signUp(page, locale);
     await page.getByLabel(t("projects.name")).fill(`E2E ${randomUUID().slice(0, 8)}`);
     await page.getByRole("button", { name: t("projects.create") }).click();
+    await expandMenu(page);
     await page.getByRole("link", { name: t("precedence.open") }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: t("precedence.title") }),
@@ -169,6 +171,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(standardMember.getByTestId("precedence-edition")).toHaveText(
       t("precedence.editionNotRecorded"),
     );
+    await expandMenu(page);
     await page.getByRole("link", { name: t("references.open") }).click();
     await expect(page.getByLabel(t("language.label")).first()).toBeEnabled();
     const edition = page.getByRole("listitem", { name: "FAB-STD-0102", exact: true });
@@ -183,6 +186,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(edition.getByTestId("edition-recorded")).toHaveText(
       t("references.editions.recorded", { edition: label }),
     );
+    await expandMenu(page);
     await page.getByRole("link", { name: t("precedence.open") }).click();
     await expect(
       page

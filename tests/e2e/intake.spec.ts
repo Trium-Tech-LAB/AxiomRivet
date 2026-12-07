@@ -6,6 +6,7 @@ import { zipSync } from "fflate";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R8 bulk intake (Done when): from the drop to the confirmed baseline in at most three user
@@ -81,6 +82,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(panel.getByText(t("intake.result", { imported: 5, failed: 0 }))).toBeVisible();
     await expect(panel.getByRole("heading", { level: 3 })).toHaveCount(5);
 
+    await expandMenu(page);
     await page.getByRole("link", { name: t("contract.open") }).click();
     const earlierPiece = page.getByRole("row", { name: /PLN-CVC-SYN-ind B\.pdf/ });
     await expect(

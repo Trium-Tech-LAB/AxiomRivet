@@ -154,6 +154,9 @@ export const en = {
     failed: "The action failed. Nothing may have changed: check the list.",
   },
   nav: {
+    menu: "Menu",
+    skipToContent: "Skip to content",
+    general: "General",
     recurring: "Recurring remarks",
     main: "Project",
     projects: "Projects",
@@ -167,7 +170,15 @@ export const en = {
     project: "Imports",
     withDesignOffice: "With the design office",
     withProjectManager: "With the project manager",
-    groups: { ours: "To do on our side", waiting: "Waiting", tools: "Tools" },
+    groups: {
+      deliverables: "Deliverable tracking",
+      remarks: "Remarks",
+      verification: "Verification",
+      contract: "Contract documents",
+      steering: "Project tracking",
+      access: "Access and quality",
+      settings: "Settings",
+    },
   },
   search: {
     hybrid:

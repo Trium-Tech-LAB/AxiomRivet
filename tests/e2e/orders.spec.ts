@@ -5,6 +5,7 @@ import { piece } from "../db/access-setup";
 import { newUser } from "../db/helpers";
 import { must, newEntry, TODAY } from "../db/register-setup";
 import { issuedLink, join } from "./join";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R13: create the party → invite its account (link copied) → send an order with a package →
@@ -104,6 +105,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByLabel(t("register.office.producedBy"))).toHaveValue(/.+/);
 
     // We send the order: the deliverable due in three weeks, the CCTP as its package.
+    await expandMenu(page);
     await page.getByRole("link", { name: t("orders.open"), exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("orders.title"));
     await page.waitForLoadState("networkidle");

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { totp } from "../totp";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const DB_URL =
@@ -80,6 +81,7 @@ for (const locale of ["en", "fr"] as const) {
     await passSecondFactor(page, locale);
     grantAdmin(admin.email);
     await page.goto("/projects");
+    await expandMenu(page);
     await page.getByRole("link", { name: t("nav.accounts") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("accounts.title"));
     const row = page.getByTestId("account-row").filter({ hasText: user.email });

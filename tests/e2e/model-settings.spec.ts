@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { translate } from "../../src/i18n";
 import { MODEL_TASKS } from "../../src/lib/model-settings/tasks";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const DB_URL =
@@ -38,6 +39,7 @@ test("model settings: administrators only, save, test connection, back to the en
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 
   // Not an administrator: no link, and the screen refuses.
+  await expandMenu(page);
   await expect(page.getByRole("link", { name: t("nav.modelSettings") })).toHaveCount(0);
   await page.goto("/settings/model");
   await expect(page.getByText(t("modelSettings.forbidden"))).toBeVisible();
@@ -45,6 +47,7 @@ test("model settings: administrators only, save, test connection, back to the en
 
   grantAdmin(email);
   await page.goto("/projects");
+  await expandMenu(page);
   await page.getByRole("link", { name: t("nav.modelSettings") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("modelSettings.title"));
   await expect(page.getByText(t("modelSettings.differences"))).toBeVisible();

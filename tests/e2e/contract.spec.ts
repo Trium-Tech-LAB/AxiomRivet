@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
@@ -43,6 +44,7 @@ for (const locale of ["en", "fr"] as const) {
     await page.getByRole("button", { name: t("specification.import"), exact: true }).click();
     await expect(page.getByRole("status")).toBeVisible();
 
+    await expandMenu(page);
     await page.getByRole("link", { name: t("contract.open") }).click();
     await expect(page.getByRole("heading", { level: 1, name: t("contract.title") })).toBeVisible();
 
@@ -111,6 +113,7 @@ for (const locale of ["en", "fr"] as const) {
     ).toBeVisible();
 
     // The order of precedence the CCAP states, entered by a person.
+    await expandMenu(page);
     await page.getByRole("link", { name: t("contract.open") }).click();
     const precedence = page.getByRole("region", { name: t("contract.precedence") });
     const ranks = precedence.getByRole("listitem");

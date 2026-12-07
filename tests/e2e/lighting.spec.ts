@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { enterLightingZones, lightingProject, readLightingDrawing } from "../db/lighting-setup";
 import { LIGHTING_NOTE } from "../fixtures/lighting";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R54: on the emergency lighting screen, the statement that the tool replaces neither the initial
@@ -53,6 +54,7 @@ for (const locale of ["en", "fr"] as const) {
     await statement();
 
     await page.goto(`/projects/${project.projectId}`);
+    await expandMenu(page);
     await page.getByRole("link", { name: t("lighting.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("lighting.title"));
     await statement();

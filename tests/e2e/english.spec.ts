@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { TECHNICAL_NOTE_DOCX } from "../fixtures/english";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R16 (step 62): a piece in English is detected as such at import, shown with its language,
@@ -47,6 +48,7 @@ for (const locale of ["en", "fr"] as const) {
     ).toContainText(t("documentLanguages.english"));
 
     // Found with English terms, through English stemming.
+    await expandMenu(page);
     await page.getByRole("link", { name: t("search.open") }).click();
     const box = page.getByRole("searchbox", { name: t("search.query") });
     await box.fill("fan rate");
@@ -61,6 +63,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // A person corrects the language on the contract screen.
     await page.goto(project);
+    await expandMenu(page);
     await page.getByRole("link", { name: t("contract.open") }).click();
     const select = page.getByLabel(t("contract.languageOf", { file: TECHNICAL_NOTE_DOCX.file }));
     await expect(select).toHaveValue("english");

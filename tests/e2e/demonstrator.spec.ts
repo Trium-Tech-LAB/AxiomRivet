@@ -5,6 +5,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { VISA_XLSX } from "../fixtures/expected";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // Step 27 of docs/PLAN-v2.md: one scenario through the whole v2 chain, with three accounts.
@@ -116,6 +117,7 @@ for (const locale of ["en", "fr"] as const) {
         ).toBeVisible();
 
         // A proposes requirements and validates the one on the main ducts (3 m/s).
+        await expandMenu(page);
         await page.getByRole("link", { name: t("requirements.open") }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("requirements.title") }),
@@ -159,6 +161,7 @@ for (const locale of ["en", "fr"] as const) {
         await grant(c.email, "approver");
 
         // 2. A opens Checks, adds a deliverable and a check on the validated requirement.
+        await expandMenu(page);
         await page.getByRole("link", { name: t("checks.open") }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("checks.title") }),
@@ -311,6 +314,7 @@ for (const locale of ["en", "fr"] as const) {
         );
         await page.getByRole("button", { name: t("comments.import") }).click();
         await expect(page.getByRole("heading", { level: 3, name: VISA_XLSX.file })).toBeVisible();
+        await expandMenu(page);
         await page.getByRole("link", { name: t("review.open"), exact: true }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("review.title") }),

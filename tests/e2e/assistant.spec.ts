@@ -5,6 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { importSpecificationFile } from "../../src/lib/specification/import.server";
 import { newUser } from "../db/helpers";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R43 (Done when, on screen): in both languages, a question answered with its citations and their
@@ -139,6 +140,7 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, credentials);
 
     await page.goto(`/projects/${projectId}`);
+    await expandMenu(page);
     await page.getByRole("link", { name: t("assistant.open"), exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("assistant.title"));
     const history = page.getByRole("list", { name: t("assistant.history") });

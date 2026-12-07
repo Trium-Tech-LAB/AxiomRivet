@@ -4,6 +4,7 @@ import { en } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { addExternal, piece } from "../db/access-setup";
 import { newUser, ownerSql } from "../db/helpers";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // Actions the independent audit of 1.2 found in the database with no screen (2026-12-06): remove
@@ -87,6 +88,7 @@ test("roles, names, shared pieces and validations have their screens", async ({ 
   await expect(checker).toHaveCount(0);
 
   // 2. Rename a work package: its code stays.
+  await expandMenu(page);
   await page.getByRole("link", { name: c.contract.open, exact: true }).first().click();
   await page
     .getByRole("button", { name: fill(c.contract.renameWorkPackage, { code: "CVC" }) })

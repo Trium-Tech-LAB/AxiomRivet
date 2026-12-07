@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
@@ -68,6 +69,7 @@ for (const locale of ["en", "fr"] as const) {
       ).toBeVisible();
 
       // 2. Propose requirements, validate the one of article 2.1 with the keyboard.
+      await expandMenu(page);
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: t("requirements.title") }),
@@ -86,6 +88,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 3. Add a deliverable and a check on the validated requirement.
       await page.goBack();
+      await expandMenu(page);
       await page.getByRole("link", { name: t("checks.open") }).click();
       await expect(page.getByRole("heading", { level: 1, name: t("checks.title") })).toBeVisible();
       const deliverable = `Deliverable ${randomUUID().slice(0, 8)}`;
