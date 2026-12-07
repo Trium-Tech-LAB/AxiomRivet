@@ -1,8 +1,9 @@
 # Roadmap by trade
 
-**Status: approved up to version 1.2 (steps R1 to R48)** by the maintainer on 2026-12-04, and
-**version 1.3 (steps R49 to R56)** on 2026-12-06; steps R57 to R78 (versions 1.4 to 1.6) are not
-approved and nothing is built from them. This document
+**Status: approved in full** by the maintainer: up to version 1.2 (steps R1 to R48) on
+2026-12-04, version 1.3 (steps R49 to R56) on 2026-12-06, and versions 1.4 to 1.6 (steps R57 to
+R78) on 2026-12-07, with every calculation of every trade, including the ones deferred or left
+out before (section "Every calculation" below). This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -181,7 +182,7 @@ gate, if it has one, has run.
 | 1.2 | Assistant and coordination | R43 to R48 | assistant bench |
 | Publication | Public repository, research preview | none (after 1.2) | M0 not done, stated as such (waived); user test on a real cycle; cleaned history in a new public repository; licence report current; "research preview" shown in README, app and release notes |
 | 1.3 | Electrical power (CFO) | R49 to R56 | M-CFO |
-| 1.4 | Low-current systems (CFA) | R57 to R63 | M-CFA |
+| 1.4 | Every calculation of CVCD, and low-current systems (CFA) | R19a, R25a, R25b, R26, R29a, R57 to R63 | M-CFA |
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
 | 1.6 | Piping | R71 to R78 | M-piping |
 
@@ -419,7 +420,7 @@ releases ship in this order, each after its own measurement.
 | R23 | CVCD dictionary | new | R10, R20 | HVAC practitioner |
 | R24 | Ventilation rules | 61 applied, and new | R23 | HVAC practitioner |
 | R25 | Pressure drops and fan duty | 70 | R24 | Colebrook gate |
-| R26 | Acoustics: not built (maintainer, 2026-12-04) | 72 | R24 | — |
+| R26 | Acoustics: left out on 2026-12-04, built from 1.4 (maintainer, 2026-12-07) | 72 | R24, R25b | — |
 | R27 | Smoke control | new | R18, R21, R23 | fire safety practitioner |
 | R28 | CVCD datasheets | 63 applied | R22, R23 | — |
 | R29 | Heat losses and loads, water flows and pipe velocities | 71 | R24 | — |
@@ -455,6 +456,11 @@ releases ship in this order, each after its own measurement.
 | R54 | Lighting and emergency lighting: stated values and inventory | new | R49, R21 | — |
 | R55 | CFO datasheets | 63 applied | R22, R49 | — |
 | R56 | Measurement M-CFO on real notes | new | R50 to R55 | real CFO notes, practitioner |
+| **Phase 5b** | **Every calculation (maintainer, 2026-12-07)** | | | |
+| R19a | Every input of a check filled from the calculation note | new | R19 | — |
+| R25b | Certified bounds: logarithms, exponentials and non-integer powers proved in Lean | new | R20 | — (maintainer's choice, 2026-12-07) |
+| R25a | Friction factor recomputed (Colebrook) | 70 | R25, R25b | — |
+| R29a | Heat losses recomputed | 71 | R29 | — |
 | **Phase 6** | **Trade package 3: low-current systems (CFA)** | | | |
 | R57 | CFA dictionary | new | R20 | low-current practitioner |
 | R58 | Power budgets (PoE switches, power supplies) | new | R57 | — |
@@ -466,7 +472,7 @@ releases ship in this order, each after its own measurement.
 | **Phase 7** | **Trade package 4: sprinkler systems** | | | |
 | R64 | Sprinkler dictionary | new | R20, R17 | sprinkler practitioner; the deployer's rule books |
 | R65 | Design area, density and head discharge | new | R64 | — |
-| R66 | Hydraulic losses | new | R65 | non-integer exponent gate |
+| R66 | Hydraulic losses | new | R65, R25b | — |
 | R67 | Water supply and storage | new | R65 | — |
 | R68 | Heads and installations against drawings | new | R64, R21 | — |
 | R69 | Sprinkler datasheets | 63 applied | R22, R64 | — |
@@ -474,14 +480,14 @@ releases ship in this order, each after its own measurement.
 | **Phase 8** | **Trade package 5: piping** | | | |
 | R71 | Piping dictionary | new | R20 | piping practitioner |
 | R72 | Water velocities and transported power | 61 applied, and new | R71 | — |
-| R73 | Pressure drops and pump duty | 70 extended | R25, R71 | Colebrook gate |
+| R73 | Pressure drops and pump duty | 70 extended | R25, R25a, R71 | — |
 | R74 | Expansion vessels | new | R71 | — |
 | R75 | Domestic water: simultaneity and sizing | new | R71 | — |
 | R76 | Gravity drainage | 69 | R71, R18 | — |
-| R77 | Insulation thickness | new | R71 | logarithm gate |
+| R77 | Insulation thickness | new | R71, R25b | — |
 | R78 | Piping datasheets and measurement M-piping | 63 applied, new | R72 to R77 | real notes, practitioner |
 
-That is 88 steps (R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R12b, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
+That is 92 steps (R19a, R25a, R25b and R29a added for every calculation by the maintainer, 2026-12-07; R5a and R5b were added for continuous improvement; R1a, R8a, R12a, R12b, R22a, R22b, R37a and R37b by the maintainer, 2026-12-04). The order puts value first where it is proven: phase 0 measures, phase 1
 builds what every trade needs, and the first release ready for use (1.0) ships one complete
 trade rather than five half trades; the repository is published after 1.2. A trade package can start only once its practitioner is found: if the
 CFO practitioner is available before the CVCD measurement ends, phase 5 may start in parallel,
@@ -1034,9 +1040,8 @@ velocity and the balancing tolerance use the amendments of R3 (test); every resu
 fittings as coefficient times dynamic pressure, the sum on the index circuit against the fan's
 available pressure: rational, Lean. The friction factor (Colebrook) is a logarithm: gate.
 
-**R26 — Acoustics (72): not built.** The maintainer left acoustics out (2026-12-04). Sound
-levels stay a quantity of the dictionary and the plain comparison of R3 (dB(A) against a
-maximum), with no acoustic chain.
+**R26 — Acoustics (72).** Left out on 2026-12-04, built from 1.4 at the maintainer's request
+of 2026-12-07 ("Every calculation" below).
 
 **R27 — Smoke control.** Per smoke zone, from the smoke control note and its zone drawings:
 - the stated extraction flow against the validated requirement for that zone (threshold or
@@ -1216,6 +1221,116 @@ stated water volume, expansion and absolute pressures: rational, Lean.
 **R77 — Insulation thickness.** The heat loss of an insulated pipe involves a logarithm of
 diameters: gate. The stated thickness against a required minimum is a threshold: Lean.
 
+## Every calculation (maintainer, 2026-12-07)
+
+On 2026-12-07 the maintainer approved versions 1.4 to 1.6 and asked for every calculation of
+every trade, the ones deferred or left out before included, each working end to end: the model
+reads the calculation note and proposes its values (R19), a person validates them, the engine
+computes, Lean proves, the screen and the export show the result with its status. The steps
+below add what that needs. They change no invariant: every rule ships `not_validated`, a fire
+safety rule shows only possible gaps, no value of a protected text enters the repository.
+
+What stays out, and why: discrimination between protective devices (R53) depends on the
+manufacturers' tables and stays listed for human review; illuminance and uniformity (R54), and a
+dynamic cooling load (R29a), are computed by the designer's software and are compared as stated,
+never recomputed; a method the note uses that no rule below covers stays "not checked by the
+engine" with a human review (R19).
+
+### R19a — Every input of a check filled from the note (new)
+
+A check created from an item of a note (R19) takes its other inputs from other items of the same
+note: a person picks, for a validated item without an outcome, a check of that note and the
+input it fills (a fixed input, or a list item `prefix.N` or `prefix.N.field`); the item's value
+and unit are entered as a passage of the note and validated by the same action, and the item
+records the outcome `check` with that check, so its state follows the check's result. An input
+may still be entered by hand or from a passage on the checks screen. Only an internal producer
+or checker binds an item, as for creating the check; an item binds one input of one check.
+
+**Done when**: a database test runs, for every rule of the catalog, a fabricated note generated
+in memory whose values the simulated model proposes, a person validates, binds to every input of
+one check and runs through the engine and Lean, with the expected state worked out by hand and
+the assurance `formal_proof` (or the result "too close to decide" where R25b says so); binding a
+second input of the same name, an item of another note, or an item already used is refused
+(database test); on the notes screen a rule with two inputs is filled from two items and run, in
+both languages (E2E).
+
+### R25b — Certified bounds for logarithms and non-integer powers (new)
+
+The rules of R25a, R26, R66 and R77 compare values through a logarithm, an exponential or a
+non-integer power. Lean without mathlib has no real logarithm, but each comparison these rules
+need becomes a comparison of rationals raised to integer powers:
+
+- a rational power x^(p/q) against y, both positive: x^p against y^q (Hazen-Williams, the
+  gravity formula of R76);
+- a level in decibels, 10 log10 of a sum of 10^(L/10), against a bound M: the sum of the
+  10^(L/10) against 10^(M/10); each 10^(L/10), L written with its decimals, is bracketed by
+  rationals lo and hi with lo^q <= 10^p <= hi^q, which Lean checks;
+- an implicit equation such as Colebrook: the engine finds rational witnesses on each side of
+  the root, and Lean checks the sign of the equation at each witness through the comparisons
+  above;
+- pi and e are bracketed by rationals written in the rule file (pi as the pipe rule already
+  does), so a result holds for every value of the constant within its bracket.
+
+The engine decides exactly where it can; where the value lies too close to its bound for the
+bracket or the witnesses found, the result is `not_verifiable` with the reason
+`too_close_to_decide`, shown as "too close to decide: review by a person", never as satisfied or
+violated. The displayed value is rounded and checked by Lean as the sine of R52 is (the least
+twelve-digit decimal at or above it).
+
+**Done when**: each bracket is checked by Lean (cargo and Lean tests on its worked examples,
+proved, refuted and too close); an altered witness or bracket is rejected; a differential test of
+the engine against Lean on seeded inputs passes, the boundary included; Lean still uses no
+mathlib and its axioms stay within the allow-list.
+
+### R25a — Friction factor recomputed (70, Colebrook)
+
+The linear loss of a section, as the note states it, recomputed from its inputs: velocity,
+diameter, roughness, kinematic viscosity and density as stated, the Reynolds number, the
+friction factor from Colebrook (through R25b), and the loss per metre `f / D × ρ v² / 2`, against
+the stated linear loss within the validated threshold (recomputed result, R20). In laminar flow
+(Reynolds number below the bound the validated requirement or the imported text gives) the
+factor is 64 / Re. The same rule serves water (R73).
+
+**Done when**: on a fabricated pressure-drop note, a section consistent with Colebrook, one not,
+and one too close to decide, each proved, refuted or reported by Lean (R25b), in both languages;
+`fan_pressure_vs_network` can take the recomputed loss per metre as its input.
+
+### R26 — Acoustics (72)
+
+Along a duct path, from the sound power the note states at the fan in each octave band:
+- the attenuation chain: the level after each element is the level before it minus the stated
+  attenuation of the element (duct, bend, silencer, terminal), all in dB: a sum, rational, Lean;
+- the sum of bands or sources: 10 log10 of the sum of 10^(L/10), and the A-weighted level with
+  the A corrections the note or the imported text gives (R25b);
+- the room level from the sound power, the directivity, the distance and the room constant,
+  10 log10(Q / (4 π r²) + 4 / R) (R25b);
+- each result against the validated maximum (dB(A), R3), or the level the note states against
+  the recomputed one within the threshold (recomputed result).
+
+**Done when**: on a fabricated acoustic note, each of the three computations has a worked
+example satisfied, one violated and one too close to decide, proved or reported by Lean, in both
+languages; no attenuation or correction value is written in the code (test).
+
+### R29a — Heat losses recomputed (71)
+
+Per room, the steady-state loss recomputed from what the note states: the sum over walls of
+U × A × ΔT, over thermal bridges of ψ × L × ΔT, and the air term (air flow × volumetric heat
+capacity of air × ΔT), against the stated loss of the room within the threshold (recomputed
+result), then against the installed emitter (`installed_power_vs_load`). Base temperatures and
+conventional values come from the import or the project, validated by a person. All rational:
+Lean. A dynamic cooling load's components are checked against its stated total (`sum_balance`)
+and its method goes to human review.
+
+**Done when**: on a fabricated heat-loss note, a room consistent and one not, proved and refuted
+by Lean, in both languages; a dynamic load shows its method as "not checked by the engine".
+
+### The other trades
+
+R66 (Hazen-Williams), R73 (water friction, through R25a), R76 (gravity flow, by a common power)
+and R77 (insulation heat loss, a logarithm of diameters) use R25b instead of the gate of step
+61: their results carry the assurance `formal_proof` when Lean proves them, and "too close to
+decide" otherwise. The maintainer chose this over the assurance `calculation` on 2026-12-07.
+
 ## Lean feasibility
 
 | Form | Examples | Lean without mathlib |
@@ -1224,7 +1339,7 @@ diameters: gate. The stated thickness against a required minimum is a threshold:
 | Squares and square roots, positive values | head discharge from a K factor, short-circuit current from impedances, voltage drop with a derived sine, simultaneity | yes, by isolating and squaring |
 | Rational exponents | gravity flow with powers 2/3 and 1/2 | yes, by a common power (step 69) |
 | Classes on an ordered scale | fan and damper classes, protection indexes | yes, integer comparison once the order is validated |
-| Logarithms, exponentials, non-integer exponents | Colebrook, adding dB levels, Hazen-Williams, pipe insulation | no: gate of step 61, assurance `calculation` only |
+| Logarithms, exponentials, non-integer exponents | Colebrook, adding dB levels, Hazen-Williams, pipe insulation | from 1.4 (R25b, maintainer's choice of 2026-12-07): a rational power raised to an integer power, or a rational witness the engine finds and Lean checks the same way; a value too close to its bound to be decided is "too close to decide", never a result |
 
 ## Measurement gates
 

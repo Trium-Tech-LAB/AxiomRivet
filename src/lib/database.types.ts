@@ -5292,6 +5292,9 @@ isOneToOne: false
               "document_id": string,"effective_on": string,"entry_id": string,"imported_at": string,"piece_kind": Database["public"]['Enums']["piece_kind"]
             }[]
                            },
+"bind_note_item_input":
+{ Args: { "p_check_id": string,"p_input_name": string,"p_item_id": string }; Returns: string
+                           },
 "blocking_results":
 { Args: { "p_revision_id": string }; Returns: string[]
                            },
@@ -5787,7 +5790,7 @@ isOneToOne: false
                            },
 "note_items":
 { Args: { "p_document_id": string }; Returns: {
-              "anchor": Json,"assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"decided_by": string,"fragment_id": string,"indicative": boolean,"inputs": (string)[],"item_id": string,"model": string,"object_label": string,"origin": string,"outcome": Database["public"]['Enums']["note_item_outcome_kind"],"passage": string,"quantity": string,"reason": string,"result_state": string,"row_id": string,"rule": Database["public"]['Enums']["check_rule"],"seq": number,"state": string,"status": Database["public"]['Enums']["requirement_status"],"unit": string,"value": string
+              "anchor": Json,"assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"decided_by": string,"fragment_id": string,"indicative": boolean,"input_name": string,"inputs": (string)[],"item_id": string,"model": string,"object_label": string,"origin": string,"outcome": Database["public"]['Enums']["note_item_outcome_kind"],"passage": string,"quantity": string,"reason": string,"result_state": string,"row_id": string,"rule": Database["public"]['Enums']["check_rule"],"seq": number,"state": string,"status": Database["public"]['Enums']["requirement_status"],"unit": string,"value": string
             }[]
                            },
 "note_list":

@@ -7,12 +7,13 @@ annotated PDFs, BCF topics), it produces a pre-filled response sheet, with sourc
 specification and a flag on requests that fall outside the contract. A human validates every line.
 
 - Scope, glossary and acceptance criteria: [docs/PRD.md](docs/PRD.md)
-- **Current plan: [docs/ROADMAP.md](docs/ROADMAP.md), approved up to version 1.2 (steps R1 to
-  R48, maintainer, 2026-12-04) and version 1.3 (steps R49 to R56, electrical power, maintainer,
-  2026-12-06).** Build in its order; each step's specification is the step of
+- **Current plan: [docs/ROADMAP.md](docs/ROADMAP.md), approved in full (maintainer):** up to
+  version 1.2 (steps R1 to R48, 2026-12-04), version 1.3 (steps R49 to R56, electrical power,
+  2026-12-06), and versions 1.4 to 1.6 (steps R57 to R78) with every calculation of every trade,
+  the ones deferred or left out before included (2026-12-07, section "Every calculation" of
+  ROADMAP.md). Build in its order; each step's specification is the step of
   [docs/PLAN-v2.md](docs/PLAN-v2.md) or [docs/PLAN-v3.md](docs/PLAN-v3.md) it maps to, amended
-  by ROADMAP.md, or the new step ROADMAP.md specifies. **Stop before version 1.4**: build nothing
-  from R57 to R78 until the maintainer approves them and this file names them.
+  by ROADMAP.md, or the new step ROADMAP.md specifies. Nothing beyond 1.6 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -89,7 +90,17 @@ breaking capacity, discrimination only listed for human review (R53), stated lig
 emergency lighting values and their inventory (R54), electrical datasheets (R55) and the M-CFO
 measurement (R56). The tables of NF C 15-100 and of any other protected text are imported per
 deployment (R17) and never enter the repository; tests use invented tables under invented
-references. Low-current, sprinkler and piping (R57 to R78) stay excluded until approved.
+references.
+
+Versions 1.4 to 1.6 add exactly steps R57 to R78 of `docs/ROADMAP.md` and the steps of its
+section "Every calculation" (maintainer, 2026-12-07): every input of a check filled from the
+calculation note (R19a), certified bounds for logarithms and non-integer powers (R25b), the
+friction factor (R25a, reused by R73), acoustics (R26, no longer left out), heat losses
+recomputed (R29a); low-current systems (R57 to R63), sprinkler systems (R64 to R70) and piping
+(R71 to R78). The insurers' and standards' rule books (APSAD, NF EN 12845, NF DTU 60.11, NF S 61
+series and any other protected text) are imported per deployment (R17) and never enter the
+repository; tests use invented tables under invented references. A sprinkler or fire detection
+rule is a fire safety rule.
 
 Rules for building them:
 

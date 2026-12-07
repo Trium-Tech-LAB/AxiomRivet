@@ -60,7 +60,10 @@ export function guardItem(
 ) {
   const passage = locatePassage(fragmentText, item.passage);
   if (!passage?.trim()) return null;
-  const fromReader = candidates.find((c) => c.passage === passage && c.value === item.value);
+  // Two values written alike in one fragment ("80 %" twice) are told apart by their label, so
+  // that each keeps its own anchor (R19a).
+  const same = candidates.filter((c) => c.passage === passage && c.value === item.value);
+  const fromReader = same.find((c) => c.label === item.quantity.trim()) ?? same[0];
   const value = fromReader ? item.value : readNumber(item.value.trim(), language)?.value;
   if (!value || !(fromReader || writtenValues(passage, language).includes(value))) return null;
   const quantity = item.quantity.trim();
@@ -181,7 +184,9 @@ export async function proposeNoteInventory(
     const seen = new Set<string>();
     for (const item of answer.items.slice(0, OUTPUT_LIMITS.noteItems)) {
       const guarded = guardItem(fragment.text, item, candidates, language);
-      const key = guarded && `${guarded.passage}\u0000${guarded.value}`;
+      // The same passage and value under two quantities are two items (R19a: a utilisation
+      // factor and a power factor both written "80 %").
+      const key = guarded && `${guarded.passage}\u0000${guarded.value}\u0000${guarded.quantity}`;
       if (key && seen.has(key)) continue;
       if (key) seen.add(key);
       const { error } = guarded
