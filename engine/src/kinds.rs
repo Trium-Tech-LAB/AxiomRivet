@@ -55,6 +55,12 @@ pub enum Kind {
     /// R25a: the stated loss per metre against the one recomputed from Colebrook, the friction
     /// factor bracketed by witnesses Lean checks (`friction`).
     Friction,
+    /// R65: the discharge of a head, K sqrt(P), against the minimum flow of a head, decided by
+    /// squaring (`sprinkler`); the discharge shown is rounded down.
+    HeadDischarge,
+    /// R66 with R25b: the stated loss per metre against the Hazen-Williams loss, bracketed by
+    /// rationals Lean checks by integer powers (`hazen`).
+    HazenWilliams,
 }
 
 pub struct KindDef {
@@ -227,6 +233,44 @@ pub const RULES: &[KindDef] = &[
         kind: Kind::Friction,
         comparators: MAX,
     },
+    // R65 to R67, sprinkler systems: a stated demand against density times area, a head's
+    // discharge, the pressure along the most remote path, a water supply and a tank.
+    KindDef {
+        id: "sprinkler_design_flow",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "head_discharge",
+        version: 1,
+        kind: Kind::HeadDischarge,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "sprinkler_pressure_vs_path",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "hazen_williams_consistency",
+        version: 1,
+        kind: Kind::HazenWilliams,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "water_supply_vs_demand",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "tank_volume",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
     KindDef {
         id: "classification_match",
         version: 1,
@@ -244,6 +288,12 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "power_balance" => &["power_factor"],
         "power_budget" => &["budget"],
         "battery_autonomy" | "loop_capacity" => &["capacity"],
+        "sprinkler_design_flow" => &["design_flow"],
+        "head_discharge" => &["k_factor", "pressure"],
+        "sprinkler_pressure_vs_path" => &["available_pressure", "density"],
+        "hazen_williams_consistency" => &["flow", "diameter", "coefficient", "stated"],
+        "water_supply_vs_demand" => &["supply_pressure", "demand_pressure"],
+        "tank_volume" => &["tank_volume", "flow", "duration"],
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
         "breaking_capacity_vs_short_circuit" => &["breaking_capacity", "short_circuit_current"],
@@ -336,7 +386,12 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             ("wall", &["transmittance", "area"]),
             ("bridge", &["transmittance", "length"]),
         ],
-        "fan_pressure_vs_network" => &[
+        // R65: each design area's density and area, and the allowances (hose streams) added to it.
+        "sprinkler_design_flow" => &[
+            ("design_area", &["density", "area"]),
+            ("allowance", &[]),
+        ],
+        "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
             ("component", &[]),
@@ -588,6 +643,8 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::LevelSum => crate::levels::level_sum(rule, request, &inputs),
         Kind::Chain => crate::levels::chain(request, &inputs),
         Kind::Friction => crate::friction::friction(request, &inputs),
+        Kind::HeadDischarge => crate::sprinkler::head_discharge(request, &inputs),
+        Kind::HazenWilliams => crate::hazen::hazen_williams(request, &inputs),
     }
 }
 
@@ -709,6 +766,22 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             whole(&capacity, "capacity")?;
             (capacity, sum(&devices), Dimension::Number)
         }
+        "sprinkler_design_flow" => sprinkler_design_flow(inputs)?,
+        "water_supply_vs_demand" => (
+            inputs.read("supply_pressure", Dimension::Pressure)?,
+            inputs.read("demand_pressure", Dimension::Pressure)?,
+            Dimension::Pressure,
+        ),
+        "tank_volume" => {
+            // The flow times its duration, a duration being in hours: seconds in an hour.
+            let flow = inputs.positive("flow", Dimension::VolumeFlow)?;
+            let duration = inputs.positive("duration", Dimension::Duration)?;
+            (
+                inputs.read("tank_volume", Dimension::Volume)?,
+                flow * duration * BigRational::from_integer(BigInt::from(3600)),
+                Dimension::Volume,
+            )
+        }
         "device_rating_vs_design_current" => (
             inputs.read("device_rating", Dimension::Current)?,
             inputs.read("design_current", Dimension::Current)?,
@@ -720,8 +793,15 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             inputs.read("short_circuit_current", Dimension::Current)?,
             Dimension::Current,
         ),
-        "fan_pressure_vs_network" => {
-            let fan = inputs.read("fan_available", Dimension::Pressure)?;
+        "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" => {
+            // The same network, against the fan's available pressure or the pressure available
+            // to the sprinkler path (R66): the capacity input is the only difference.
+            let capacity = if rule.id == "fan_pressure_vs_network" {
+                "fan_available"
+            } else {
+                "available_pressure"
+            };
+            let fan = inputs.read(capacity, Dimension::Pressure)?;
             let sections = inputs.count("section", true)?;
             let fittings = inputs.count("fitting", true)?;
             let components = inputs.count("component", true)?;
@@ -791,6 +871,9 @@ fn reference_side(id: &str) -> &'static str {
         "power_balance" => "consumer",
         "power_budget" | "loop_capacity" => "device",
         "battery_autonomy" => "load",
+        "sprinkler_design_flow" => "design_area",
+        "water_supply_vs_demand" => "demand_pressure",
+        "tank_volume" => "flow",
         "device_rating_vs_design_current" => "design_current",
         "permissible_current_vs_device" => "device_rating",
         "breaking_capacity_vs_short_circuit" => "short_circuit_current",
@@ -842,6 +925,23 @@ fn power_balance(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension
         return Err("dimension_mismatch:source.1".into());
     };
     Ok((sum(&sources), demand, source_dim))
+}
+
+/// R65: the demand the note states for the design area (A) against the sum over the design areas
+/// of density times area, plus the allowances (hose streams, B), each a plain volume flow.
+fn sprinkler_design_flow(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let stated = inputs.read("design_flow", Dimension::VolumeFlow)?;
+    let areas = inputs.count("design_area", false)?;
+    let mut demand = zero();
+    for i in 1..=areas {
+        demand += inputs.positive(&format!("design_area.{i}.density"), Dimension::FlowPerArea)?
+            * inputs.positive(&format!("design_area.{i}.area"), Dimension::Area)?;
+    }
+    let allowances = inputs.count("allowance", true)?;
+    for i in 1..=allowances {
+        demand += inputs.read(&format!("allowance.{i}"), Dimension::VolumeFlow)?;
+    }
+    Ok((stated, demand, Dimension::VolumeFlow))
 }
 
 /// A number of devices is a whole number.

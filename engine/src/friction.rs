@@ -28,7 +28,7 @@ fn r(n: i64, d: i64) -> BigRational {
     BigRational::new(BigInt::from(n), BigInt::from(d))
 }
 
-fn to_f64(x: &BigRational) -> f64 {
+pub(crate) fn to_f64(x: &BigRational) -> f64 {
     let n: f64 = x.numer().to_string().parse().unwrap_or(f64::NAN);
     let d: f64 = x.denom().to_string().parse().unwrap_or(f64::NAN);
     n / d

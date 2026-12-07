@@ -66,6 +66,9 @@ pub enum Dimension {
     Duration,
     /// An electric charge (R57), in ampere-hours: a battery capacity.
     Charge,
+    /// The K factor of a sprinkler head (R65), in litres per minute per square root of bar. Only
+    /// `head_discharge` reads it; it converts to no other dimension.
+    KFactor,
 }
 
 impl Dimension {
@@ -88,6 +91,7 @@ impl Dimension {
             Dimension::Number => "u",
             Dimension::Duration => "h",
             Dimension::Charge => "Ah",
+            Dimension::KFactor => "l/min/bar^0.5",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
             Dimension::FlowPerPerson => "m3/s/pers",
@@ -234,6 +238,20 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "s" => (Duration, 1, 3600),
         "ah" => (Charge, 1, 1),
         "mah" => (Charge, 1, 1000),
+        // R64: sprinkler systems. A flow in litres per minute, a density in millimetres per
+        // minute (one millimetre per minute is one litre per minute per square metre), a K factor
+        // in litres per minute per square root of bar, written however the note writes it.
+        "l/min" => (VolumeFlow, 1, 60_000),
+        "mm/min" | "l/min/m2" | "l/(min.m2)" | "l/(min\u{00b7}m2)" => (FlowPerArea, 1, 60_000),
+        "l/min/bar0.5"
+        | "l/min/bar0,5"
+        | "l/min/bar^0.5"
+        | "l/min/bar^0,5"
+        | "l/min/bar\u{00bd}"
+        | "l/min/bar^\u{00bd}"
+        | "l/min/\u{221a}bar"
+        | "l/(min.bar0.5)"
+        | "l/(min.bar^0.5)" => (KFactor, 1, 1),
         _ => return None,
     })
 }

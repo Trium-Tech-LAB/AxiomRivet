@@ -3,7 +3,9 @@
 
 pub mod kinds;
 pub mod friction;
+pub mod hazen;
 pub mod levels;
+pub mod sprinkler;
 pub mod units;
 
 use num_bigint::BigInt;
