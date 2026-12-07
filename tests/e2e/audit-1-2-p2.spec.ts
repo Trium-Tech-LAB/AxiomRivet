@@ -62,7 +62,7 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await hydrated(page);
 
   // The imports page says that nobody grants a role to themself.
-  await expandMenu(page);
+  await expandMenu(page, { name: c.nav.project, exact: true });
   await page
     .getByRole("navigation", { name: c.nav.main })
     .getByRole("link", { name: c.nav.project, exact: true })
@@ -70,7 +70,7 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await expect(page.getByTestId("no-self-grant")).toHaveText(c.workflow.noSelfGrant);
 
   // "Aujourd'hui": one late entry, the ventilation drawing planned three days ago.
-  await expandMenu(page);
+  await expandMenu(page, { name: c.today.open, exact: true });
   await page.getByRole("link", { name: c.today.open, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.today.title);
   await expect(page.getByTestId("today-late")).toContainText("1");
@@ -92,7 +92,7 @@ test("the demonstration opens on today's work, and held-back actions say which r
 
   // A requirement the model missed, entered by hand on a fragment of the CCTP: it is proposed,
   // and cites the fragment's text.
-  await expandMenu(page);
+  await expandMenu(page, { name: c.requirements.open, exact: true });
   await page.getByRole("link", { name: c.requirements.open, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const statement = `Exigence saisie ${randomUUID().slice(0, 6)}`;

@@ -67,7 +67,7 @@ for (const [locale, c] of [
 
     await signIn(page, locale, c, owner);
     await go(page, project);
-    await expandMenu(page);
+    await expandMenu(page, { name: c.changeOrders.open });
     await page.getByRole("link", { name: c.changeOrders.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.changeOrders.title);
     await expect(page.getByText(c.changeOrders.none)).toBeVisible();

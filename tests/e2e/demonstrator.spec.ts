@@ -117,7 +117,7 @@ for (const locale of ["en", "fr"] as const) {
         ).toBeVisible();
 
         // A proposes requirements and validates the one on the main ducts (3 m/s).
-        await expandMenu(page);
+        await expandMenu(page, { name: t("requirements.open") });
         await page.getByRole("link", { name: t("requirements.open") }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("requirements.title") }),
@@ -161,7 +161,7 @@ for (const locale of ["en", "fr"] as const) {
         await grant(c.email, "approver");
 
         // 2. A opens Checks, adds a deliverable and a check on the validated requirement.
-        await expandMenu(page);
+        await expandMenu(page, { name: t("checks.open") });
         await page.getByRole("link", { name: t("checks.open") }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("checks.title") }),
@@ -314,7 +314,7 @@ for (const locale of ["en", "fr"] as const) {
         );
         await page.getByRole("button", { name: t("comments.import") }).click();
         await expect(page.getByRole("heading", { level: 3, name: VISA_XLSX.file })).toBeVisible();
-        await expandMenu(page);
+        await expandMenu(page, { name: t("review.open"), exact: true });
         await page.getByRole("link", { name: t("review.open"), exact: true }).click();
         await expect(
           page.getByRole("heading", { level: 1, name: t("review.title") }),

@@ -65,7 +65,8 @@ for (const locale of ["en", "fr"] as const) {
     // The administrator ticks HVAC and smoke control.
     await signIn(page, locale, project.owner);
     await page.goto("/settings/accounts");
-    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    // Every account of the shared test database is listed: hydration takes longer than a page.
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled({ timeout: 60_000 });
     const row = page.getByTestId("account-row").filter({ hasText: member.email });
     const trades = row.getByRole("group", {
       name: t("accounts.domains.legend", { email: member.email }),
@@ -75,7 +76,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(cvcd).toBeEnabled();
     await cvcd.check();
     await row.getByRole("button", { name: t("accounts.domains.save") }).click();
-    await expect(row.getByRole("status")).toHaveText(t("accounts.done"));
+    await expect(row.getByTestId("account-domains-outcome")).toHaveText(t("accounts.done"));
     await expect(row.getByTestId("account-domains")).toHaveText(t("accounts.domains.only"));
     await expect(trades.getByLabel(t("accounts.domains.names.hvac_smoke_control"))).toBeChecked();
 
@@ -83,7 +84,7 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, member);
     await page.goto(`/projects/${project.projectId}/today`);
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
-    await expandMenu(page);
+    await expandMenu(page, { name: t("smoke.open") });
     await expect(page.getByRole("link", { name: t("smoke.open") })).toBeVisible();
     await expect(page.getByRole("link", { name: t("lighting.open") })).toHaveCount(0);
   });

@@ -88,7 +88,7 @@ test("roles, names, shared pieces and validations have their screens", async ({ 
   await expect(checker).toHaveCount(0);
 
   // 2. Rename a work package: its code stays.
-  await expandMenu(page);
+  await expandMenu(page, { name: c.contract.open, exact: true });
   await page.getByRole("link", { name: c.contract.open, exact: true }).first().click();
   await page
     .getByRole("button", { name: fill(c.contract.renameWorkPackage, { code: "CVC" }) })

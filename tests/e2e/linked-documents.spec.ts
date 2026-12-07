@@ -70,7 +70,7 @@ for (const [locale, c] of [
     // The menu entry, a chosen document, a template proposal confirmed, a link added by hand.
     await signIn(page, locale, c, owner);
     await page.goto(`/projects/${projectId}/register`);
-    await expandMenu(page);
+    await expandMenu(page, { name: c.links.open });
     await page.getByRole("link", { name: c.links.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.links.title);
     await page.waitForLoadState("networkidle");

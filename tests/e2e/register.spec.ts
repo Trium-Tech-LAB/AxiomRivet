@@ -26,7 +26,7 @@ async function start(page: Page, locale: "en" | "fr", c: Messages) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.projects.title);
   await page.getByLabel(c.projects.name).fill(`E2E ${randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: c.projects.create }).click();
-  await expandMenu(page);
+  await expandMenu(page, { name: c.register.open });
   await expect(page.getByRole("link", { name: c.register.open })).toBeVisible();
   const projectId = /projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
   return { projectId, owner };
@@ -72,7 +72,7 @@ for (const [locale, c] of [
           .error,
       ).toBeNull();
 
-    await expandMenu(page);
+    await expandMenu(page, { name: c.register.open });
     await page.getByRole("link", { name: c.register.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.register.title);
     await expect(page.getByText(c.register.empty)).toBeVisible();

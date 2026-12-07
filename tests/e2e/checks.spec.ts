@@ -69,7 +69,7 @@ for (const locale of ["en", "fr"] as const) {
       ).toBeVisible();
 
       // 2. Propose requirements, validate the one of article 2.1 with the keyboard.
-      await expandMenu(page);
+      await expandMenu(page, { name: t("requirements.open") });
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: t("requirements.title") }),
@@ -88,7 +88,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 3. Add a deliverable and a check on the validated requirement.
       await page.goBack();
-      await expandMenu(page);
+      await expandMenu(page, { name: t("checks.open") });
       await page.getByRole("link", { name: t("checks.open") }).click();
       await expect(page.getByRole("heading", { level: 1, name: t("checks.title") })).toBeVisible();
       const deliverable = `Deliverable ${randomUUID().slice(0, 8)}`;

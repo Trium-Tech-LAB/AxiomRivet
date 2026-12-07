@@ -54,7 +54,7 @@ for (const locale of ["en", "fr"] as const) {
     await statement();
 
     await page.goto(`/projects/${project.projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("lighting.open") });
     await page.getByRole("link", { name: t("lighting.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("lighting.title"));
     await statement();

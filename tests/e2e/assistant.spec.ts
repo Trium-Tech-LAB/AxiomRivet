@@ -140,7 +140,7 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, credentials);
 
     await page.goto(`/projects/${projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("assistant.open"), exact: true });
     await page.getByRole("link", { name: t("assistant.open"), exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("assistant.title"));
     const history = page.getByRole("list", { name: t("assistant.history") });

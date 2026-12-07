@@ -47,7 +47,7 @@ test("model settings: administrators only, save, test connection, back to the en
 
   grantAdmin(email);
   await page.goto("/projects");
-  await expandMenu(page);
+  await expandMenu(page, { name: t("nav.modelSettings") });
   await page.getByRole("link", { name: t("nav.modelSettings") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("modelSettings.title"));
   // A value typed before hydration is lost: wait for the page to be interactive.

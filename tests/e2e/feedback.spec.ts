@@ -60,7 +60,7 @@ for (const locale of ["en", "fr"] as const) {
       ).toBeVisible();
 
       // 1. A model proposal carries its label and a feedback button.
-      await expandMenu(page);
+      await expandMenu(page, { name: t("requirements.open") });
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await page.getByRole("button", { name: t("requirements.propose") }).click();
       const proposals = page.getByRole("navigation", { name: t("requirements.list") });
@@ -85,7 +85,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 3. The administrator (the project's creator) triages it on the feedback screen.
       await page.goBack();
-      await expandMenu(page);
+      await expandMenu(page, { name: t("feedbackAdmin.open") });
       await page.getByRole("link", { name: t("feedbackAdmin.open") }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: t("feedbackAdmin.title") }),

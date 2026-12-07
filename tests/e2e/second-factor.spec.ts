@@ -81,7 +81,7 @@ for (const locale of ["en", "fr"] as const) {
     await passSecondFactor(page, locale);
     grantAdmin(admin.email);
     await page.goto("/projects");
-    await expandMenu(page);
+    await expandMenu(page, { name: t("nav.accounts") });
     await page.getByRole("link", { name: t("nav.accounts") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("accounts.title"));
     const row = page.getByTestId("account-row").filter({ hasText: user.email });

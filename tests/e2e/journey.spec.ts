@@ -116,7 +116,7 @@ async function moveTo(page: Page, text: string) {
 }
 
 async function openReview(page: Page) {
-  await expandMenu(page);
+  await expandMenu(page, { name: en.review.open, exact: true });
   await page.getByRole("link", { name: en.review.open, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: en.review.title })).toBeVisible();
 }
@@ -309,7 +309,7 @@ test("import, assess, review with the keyboard, export", async ({ page }) => {
 /** Everything the review screen says in one language, taken from that language's catalog. */
 async function expectReviewIn(page: Page, c: Messages) {
   await expect(page.getByRole("heading", { level: 1, name: c.review.title })).toBeVisible();
-  await expandMenu(page);
+  await expandMenu(page, { name: c.nav.project, exact: true });
   await expect(page.getByRole("link", { name: c.nav.project, exact: true })).toBeVisible();
   // The shortcuts sit behind the "?", which stays as the previous call left it.
   await expect(page.getByLabel(c.help)).toBeVisible();

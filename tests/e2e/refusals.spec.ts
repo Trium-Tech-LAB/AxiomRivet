@@ -102,7 +102,7 @@ for (const [locale, c] of [
     );
 
     // Both kinds in one list, from the menu.
-    await expandMenu(page);
+    await expandMenu(page, { name: c.refusals.open });
     await page.getByRole("link", { name: c.refusals.open }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.refusals.title);
     await page.waitForLoadState("networkidle");

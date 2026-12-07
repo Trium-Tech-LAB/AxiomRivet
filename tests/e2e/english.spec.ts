@@ -48,7 +48,7 @@ for (const locale of ["en", "fr"] as const) {
     ).toContainText(t("documentLanguages.english"));
 
     // Found with English terms, through English stemming.
-    await expandMenu(page);
+    await expandMenu(page, { name: t("search.open") });
     await page.getByRole("link", { name: t("search.open") }).click();
     const box = page.getByRole("searchbox", { name: t("search.query") });
     await box.fill("fan rate");
@@ -63,7 +63,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // A person corrects the language on the contract screen.
     await page.goto(project);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     const select = page.getByLabel(t("contract.languageOf", { file: TECHNICAL_NOTE_DOCX.file }));
     await expect(select).toHaveValue("english");

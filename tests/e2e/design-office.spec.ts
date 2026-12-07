@@ -83,7 +83,7 @@ for (const [locale, c] of [
     await page.getByLabel(c.register.office.producedBy).selectOption({ label: officeName });
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: c.register.office.assign }).click();
-    await expandMenu(page);
+    await expandMenu(page, { name: c.nav.withDesignOffice });
     await page.getByRole("link", { name: c.nav.withDesignOffice }).click();
     await expect(page.getByTestId("entry-NDC-DES-01").getByTestId("holder")).toHaveText(
       c.register.holders.design_office,
@@ -132,7 +132,7 @@ for (const [locale, c] of [
     await expect(card.getByTestId("return")).toContainText("Bilan des débits");
     await expect(card.getByTestId("cause")).toHaveText(c.refusals.causes.calculation_to_redo);
     // R12b: the office reads its return, with its cause, in the register of refusals.
-    await expandMenu(page);
+    await expandMenu(page, { name: c.refusals.open });
     await page.getByRole("link", { name: c.refusals.open }).click();
     await expect(page.getByTestId("refusal")).toHaveCount(1);
     await expect(page.getByTestId("refusal-cause")).toHaveText(

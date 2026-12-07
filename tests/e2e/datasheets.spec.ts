@@ -76,7 +76,7 @@ for (const locale of ["en", "fr"] as const) {
     const { credentials, projectId } = await seed();
     await signIn(page, locale, credentials);
     await page.goto(`/projects/${projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("datasheets.open") });
     await page.getByRole("link", { name: t("datasheets.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("datasheets.title"));
     await expect(page.getByText(t("datasheets.notCompared"))).toBeVisible();
@@ -275,7 +275,7 @@ for (const locale of ["en", "fr"] as const) {
     const { credentials, projectId } = await seedSwitchboard();
     await signIn(page, locale, credentials);
     await page.goto(`/projects/${projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("datasheets.open") });
     await page.getByRole("link", { name: t("datasheets.open") }).click();
     await page.getByRole("button", { name: t("datasheets.run") }).click();
     const comparison = page.getByTestId("datasheet-comparison");

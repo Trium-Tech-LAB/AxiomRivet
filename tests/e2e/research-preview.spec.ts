@@ -79,7 +79,7 @@ for (const locale of ["en", "fr"] as const) {
     // A deployment administrator sees every part, each with its state.
     grantAdmin(email);
     await page.reload();
-    await expandMenu(page);
+    await expandMenu(page, { name: translate(locale, "nav.status") });
     await expect(page.getByRole("link", { name: translate(locale, "nav.status") })).toBeVisible();
     for (const part of [
       "application",

@@ -82,7 +82,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(panel.getByText(t("intake.result", { imported: 5, failed: 0 }))).toBeVisible();
     await expect(panel.getByRole("heading", { level: 3 })).toHaveCount(5);
 
-    await expandMenu(page);
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     const earlierPiece = page.getByRole("row", { name: /PLN-CVC-SYN-ind B\.pdf/ });
     await expect(

@@ -34,7 +34,7 @@ test("the daily e-mail is each person's own choice, in their language", async ({
   await passSecondFactor(page, "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 
-  await expandMenu(page);
+  await expandMenu(page, { name: t("nav.notifications") });
   await page.getByRole("link", { name: t("nav.notifications") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("notifications.title"));
   const box = page.getByRole("checkbox", { name: t("notifications.digest") });

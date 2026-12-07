@@ -52,7 +52,7 @@ for (const locale of ["en", "fr"] as const) {
     await statement();
 
     await page.goto(`/projects/${project.projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("smoke.open") });
     await page.getByRole("link", { name: t("smoke.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("smoke.title"));
     await statement();

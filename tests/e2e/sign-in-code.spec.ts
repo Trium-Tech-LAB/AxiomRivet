@@ -10,7 +10,10 @@ import { passSecondFactor } from "./second-factor";
 
 async function openIn(page: Page, locale: Locale, path: string) {
   await page.goto(path);
-  const language = page.getByLabel(translate("en", "language.label"));
+  // The page may already be in the locale a first call chose (cookie): either label.
+  const language = page.getByLabel(
+    new RegExp(`${translate("en", "language.label")}|${translate(locale, "language.label")}`),
+  );
   await expect(language).toBeEnabled();
   await language.selectOption(locale);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);

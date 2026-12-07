@@ -44,7 +44,7 @@ for (const locale of ["en", "fr"] as const) {
     await page.getByRole("button", { name: t("specification.import"), exact: true }).click();
     await expect(page.getByRole("status")).toBeVisible();
 
-    await expandMenu(page);
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     await expect(page.getByRole("heading", { level: 1, name: t("contract.title") })).toBeVisible();
 
@@ -113,7 +113,7 @@ for (const locale of ["en", "fr"] as const) {
     ).toBeVisible();
 
     // The order of precedence the CCAP states, entered by a person.
-    await expandMenu(page);
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     const precedence = page.getByRole("region", { name: t("contract.precedence") });
     const ranks = precedence.getByRole("listitem");

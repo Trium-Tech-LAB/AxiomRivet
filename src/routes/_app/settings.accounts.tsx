@@ -142,11 +142,12 @@ function Domains({ account }: { account: Account }) {
               // A tick before hydration would be lost.
               disabled={!hydrated}
               checked={chosen.includes(domain)}
-              onChange={(event) =>
+              onChange={(event) => {
+                setState("idle");
                 setChosen((list) =>
                   event.target.checked ? [...list, domain] : list.filter((d) => d !== domain),
-                )
-              }
+                );
+              }}
             />
             {t(`accounts.domains.names.${domain}`)}
           </label>
@@ -156,13 +157,14 @@ function Domains({ account }: { account: Account }) {
         <span className="text-xs text-muted-foreground" data-testid="account-domains">
           {chosen.length === 0 ? t("accounts.domains.all") : t("accounts.domains.only")}
         </span>
-        {changed && (
+        {changed && state !== "saved" && (
           <Button type="submit" size="sm" disabled={!hydrated || state === "pending"}>
             {t("accounts.domains.save")}
           </Button>
         )}
-        <span role="status" className="text-xs">
-          {state === "saved" && !changed
+        {/* A live region without the status role: the page's own status stays the only one. */}
+        <span aria-live="polite" className="text-xs" data-testid="account-domains-outcome">
+          {state === "saved"
             ? t("accounts.done")
             : state === "failed"
               ? t("accounts.domains.failed")

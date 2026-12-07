@@ -64,7 +64,7 @@ for (const [locale, c] of [
     await expect(page.getByRole("status").filter({ hasText: c.replySheet.saved })).toBeVisible();
 
     // One reply validated by a person.
-    await expandMenu(page);
+    await expandMenu(page, { name: c.review.open, exact: true });
     await page.getByRole("link", { name: c.review.open, exact: true }).click();
     const remarks = Object.values(TEMPLATE.remarks);
     await page
@@ -85,7 +85,7 @@ for (const [locale, c] of [
     );
 
     // Export into the sheet.
-    await expandMenu(page);
+    await expandMenu(page, { name: c.nav.project, exact: true });
     await page.getByRole("link", { name: c.nav.project, exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: c.replySheet.fill.replace("{file}", FILE) }).click();

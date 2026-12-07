@@ -105,7 +105,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByLabel(t("register.office.producedBy"))).toHaveValue(/.+/);
 
     // We send the order: the deliverable due in three weeks, the CCTP as its package.
-    await expandMenu(page);
+    await expandMenu(page, { name: t("orders.open"), exact: true });
     await page.getByRole("link", { name: t("orders.open"), exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("orders.title"));
     await page.waitForLoadState("networkidle");

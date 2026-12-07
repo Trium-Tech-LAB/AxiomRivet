@@ -58,7 +58,7 @@ for (const locale of ["en", "fr"] as const) {
       ).toBeVisible();
 
       // 1. Results to audit: requirement proposals of the simulated model.
-      await expandMenu(page);
+      await expandMenu(page, { name: t("requirements.open") });
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await page.getByRole("button", { name: t("requirements.propose") }).click();
       const proposals = page.getByRole("navigation", { name: t("requirements.list") });
@@ -66,7 +66,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 2. The administrator (the project's creator) draws a sample over today.
       await page.goBack();
-      await expandMenu(page);
+      await expandMenu(page, { name: t("sampledAudit.open") });
       await page.getByRole("link", { name: t("sampledAudit.open") }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: t("sampledAudit.title") }),

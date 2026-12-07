@@ -62,7 +62,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 1. Two requirements, decided by a person: an overpressure of at least 10 % on one
       //    proposal, a required class on another.
-      await expandMenu(page);
+      await expandMenu(page, { name: t("requirements.open") });
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await page.getByRole("button", { name: t("requirements.propose") }).click();
       await expect(
@@ -97,7 +97,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 2. A balance check: one supply and one extract flow, each added as a list item.
       await page.goBack();
-      await expandMenu(page);
+      await expandMenu(page, { name: t("checks.open") });
       await page.getByRole("link", { name: t("checks.open") }).click();
       const title = `Note ${randomUUID().slice(0, 8)}`;
       await page.getByLabel(t("checks.deliverableTitle")).fill(title);

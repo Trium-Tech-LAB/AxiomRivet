@@ -47,7 +47,7 @@ for (const [locale, c] of [
     const p = await acrossProject();
     await signIn(page, locale, c, p.owner);
     await go(page, `/projects/${p.projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: c.across.open, exact: true });
     await page.getByRole("link", { name: c.across.open, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.across.title);
     await expect(page.getByTestId("across-reliability")).toHaveText(c.across.reliability);

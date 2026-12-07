@@ -124,7 +124,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // From the project, the search entry.
     await page.goto(`/projects/${projectId}`);
-    await expandMenu(page);
+    await expandMenu(page, { name: t("search.open") });
     await page.getByRole("link", { name: t("search.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("search.title"));
 
