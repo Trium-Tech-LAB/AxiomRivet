@@ -66,6 +66,9 @@ function do1Expected(): Record<string, string[]> {
   const { projectId, parties, do1, wp, docs, entries } = t;
   const none = [
     "account_action",
+    // Trades per account: an external account takes no domain, so reads no row of its own.
+    "account_domain",
+    "account_domain_change",
     "assessment",
     // R43: an external account asks no free question; its preset answers are its own (none here).
     "assistant_exchange",
