@@ -1,5 +1,5 @@
-//! The generic rule kinds of R20 and the HVAC and smoke control formulas of R24, R25, R27 and
-//! R29. Every value is an exact rational; every comparison is one cross-multiplied inequality
+//! The generic rule kinds of R20, the HVAC and smoke control formulas of R24, R25, R27 and R29,
+//! and the electrical power formulas of R50 onwards. Every value is an exact rational; every comparison is one cross-multiplied inequality
 //! between a value A and a bound B, both computed from the inputs as written and the threshold
 //! a person validated. No threshold, coefficient or constant of any trade is written here: each
 //! comes from the request (the contract, the deployer's standards or the note itself).
@@ -29,7 +29,8 @@ pub enum Kind {
     /// A = |sum of the parts - total|, B = threshold, or threshold x total (R20 `sum_balance`).
     SumBalance,
     /// A = sum of one side, B = sum of the other side plus the threshold, or times one plus the
-    /// threshold (R24 supply and extract per zone, R25 fan duty, R29 installed power).
+    /// threshold (R24 supply and extract per zone, R25 fan duty, R29 installed power, R50 power
+    /// balance).
     Covers,
     /// A = |stated - recomputed|, B = threshold, or threshold x recomputed (R20
     /// `stated_result_consistency`).
@@ -103,6 +104,12 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "power_balance",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
         id: "stated_duct_velocity",
         version: 1,
         kind: Kind::Consistency,
@@ -140,6 +147,7 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "ratio_min" | "ratio_max" => &["numerator", "denominator"],
         "sum_balance" => &["total"],
         "fan_pressure_vs_network" => &["fan_available", "density"],
+        "power_balance" => &["power_factor"],
         "stated_duct_velocity" => &["flow", "area", "stated"],
         "coil_power_consistency" => &[
             "flow",
@@ -175,6 +183,10 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             &[("supply", &[]), ("extract", &[])]
         }
         "installed_power_vs_load" => &[("installed", &[]), ("load", &[])],
+        "power_balance" => &[
+            ("source", &[]),
+            ("consumer", &["power", "utilisation", "simultaneity"]),
+        ],
         "fan_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -508,6 +520,7 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             let (_, load) = plain_list(inputs, "load", Some(Dimension::Power))?;
             (sum(&installed), sum(&load), Dimension::Power)
         }
+        "power_balance" => power_balance(inputs)?,
         "fan_pressure_vs_network" => {
             let fan = inputs.read("fan_available", Dimension::Pressure)?;
             let sections = inputs.count("section", true)?;
@@ -573,8 +586,55 @@ fn reference_side(id: &str) -> &'static str {
         "supply_extract_overpressure" => "extract",
         "supply_extract_underpressure" => "supply",
         "installed_power_vs_load" => "load",
+        "power_balance" => "consumer",
         _ => "network",
     }
+}
+
+/// R50: the power of the sources (A, the supply or transformers, summed) against the demand of
+/// the consumers (B), each consumer its stated power times its stated utilisation and
+/// simultaneity factors. Sources and consumers share one dimension, active or apparent power;
+/// consumers in active power against sources in apparent power are divided by the stated power
+/// factor, never an assumed one.
+fn power_balance(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let (source_dim, sources) = plain_list(inputs, "source", None)?;
+    if !matches!(source_dim, Dimension::Power | Dimension::ApparentPower) {
+        return Err("dimension_not_supported:source.1".into());
+    }
+    let consumers = inputs.count("consumer", false)?;
+    let mut consumer_dim = None;
+    let mut demand = zero();
+    for i in 1..=consumers {
+        let name = format!("consumer.{i}.power");
+        let (d, power) = read_any(inputs.get(&name)?, &name)?;
+        if !matches!(d, Dimension::Power | Dimension::ApparentPower) {
+            return Err(format!("dimension_not_supported:{name}"));
+        }
+        match consumer_dim {
+            None => consumer_dim = Some(d),
+            Some(expected) if expected != d => return Err(format!("dimension_mismatch:{name}")),
+            _ => {}
+        }
+        let utilisation = inputs.read(&format!("consumer.{i}.utilisation"), Dimension::Ratio)?;
+        let simultaneity = inputs.read(&format!("consumer.{i}.simultaneity"), Dimension::Ratio)?;
+        demand += power * utilisation * simultaneity;
+    }
+    let consumer_dim = consumer_dim.expect("at least one consumer");
+    let demand = if consumer_dim == source_dim {
+        if inputs.map.contains_key("power_factor") {
+            return Err("unexpected_input:power_factor".into());
+        }
+        demand
+    } else if consumer_dim == Dimension::Power && source_dim == Dimension::ApparentPower {
+        let power_factor = inputs.positive("power_factor", Dimension::Ratio)?;
+        if power_factor > one() {
+            return Err("out_of_range:power_factor".into());
+        }
+        demand / power_factor
+    } else {
+        return Err("dimension_mismatch:source.1".into());
+    };
+    Ok((sum(&sources), demand, source_dim))
 }
 
 fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {

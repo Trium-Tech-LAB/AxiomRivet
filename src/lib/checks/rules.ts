@@ -6,8 +6,8 @@ import type { Database } from "../database.types";
 
 /**
  * Every rule the engine runs (engine/src/lib.rs and engine/src/kinds.rs): the first three rules,
- * then the generic kinds of R20 and the HVAC and smoke control rules of R24, R25, R27 and R29
- * (docs/RULES-HVAC.md).
+ * then the generic kinds of R20, the HVAC and smoke control rules of R24, R25, R27 and R29
+ * (docs/RULES-HVAC.md), and the electrical power rules of R50 onwards (docs/RULES-CFO.md).
  */
 /** Components of a required class the engine compares (MAX_CLASS_COMPONENTS, engine/src/kinds.rs). */
 export const MAX_CLASS_COMPONENTS = 6;
@@ -28,6 +28,7 @@ export const ENGINE_RULES = [
   "water_flow_consistency",
   "heat_recovery_efficiency",
   "classification_match",
+  "power_balance",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -70,12 +71,14 @@ export const RULE_GROUPS = {
     "smoke_opening_velocity",
     "smoke_class_match",
   ],
+  electrical_power: ["power_balance"],
 } as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
 
 export const RULES = [
   ...RULE_GROUPS.general,
   ...RULE_GROUPS.hvac,
   ...RULE_GROUPS.smoke_control,
+  ...RULE_GROUPS.electrical_power,
 ] as const;
 export type RuleId = (typeof RULES)[number];
 
@@ -107,6 +110,7 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "stated",
   ],
   heat_recovery_efficiency: ["temperature_outdoor", "temperature_extract", "temperature_supply"],
+  power_balance: ["power_factor"],
 };
 
 /**
@@ -133,6 +137,10 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["component", []],
   ],
   classification_match: [["stated_class", []]],
+  power_balance: [
+    ["source", []],
+    ["consumer", ["power", "utilisation", "simultaneity"]],
+  ],
 };
 
 /**
@@ -155,9 +163,11 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   water_flow_consistency: FIXED_INPUTS.water_flow_consistency ?? [],
   heat_recovery_efficiency: FIXED_INPUTS.heat_recovery_efficiency ?? [],
   classification_match: [],
+  power_balance: [],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
+  power_balance: ["power_factor"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -203,6 +213,11 @@ export const INPUT_NAMES = [
   "temperature_outdoor",
   "temperature_extract",
   "stated_class",
+  "source",
+  "consumer",
+  "utilisation",
+  "simultaneity",
+  "power_factor",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

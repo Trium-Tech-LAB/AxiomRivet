@@ -1,0 +1,198 @@
+// 1.3 (R50 onwards): checks set up with the electrical power rules, run through the database, the
+// engine and Lean. Every value is fabricated; the expected states were worked out by hand
+// (docs/RULES-CFO.md gives each rule's A and B).
+import { beforeAll, describe, expect, it } from "vitest";
+import type { RuleId } from "@/lib/checks/rules";
+import { runCheck } from "@/lib/checks/run.server";
+import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
+import { type Db, newUser, serviceClient } from "./helpers";
+
+type Quantity = {
+  kind: "power" | "apparent_power" | "ratio" | "current";
+  comparator: "le" | "lt" | "ge" | "gt";
+  threshold: string;
+  unit: string;
+};
+type Inputs = Record<string, [string, string]>;
+
+let db: Db;
+let userId: string;
+let projectId: string;
+let fragmentId: string;
+let passage: string;
+let electricalPackage: string;
+
+beforeAll(async () => {
+  ({ db, userId } = await newUser());
+  const setup = await projectWithAirVelocity(db);
+  projectId = setup.projectId;
+  const fragment = ok(
+    await db.from("fragment").select("id, text").eq("project_id", projectId).limit(1).single(),
+  );
+  fragmentId = fragment.id;
+  passage = fragment.text.slice(0, 30);
+  electricalPackage = ok(
+    await db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: "CFO",
+      p_name: "Fabricated electrical power",
+      p_trade: "electrical_power",
+    }),
+  );
+});
+
+/** A requirement entered and validated by a person, with the given quantity. */
+async function requirement(quantity: Quantity) {
+  const text = "Fabricated electrical requirement";
+  const proposed = ok(
+    await db.rpc("propose_requirement", {
+      p_fragment_id: fragmentId,
+      p_text: text,
+      p_passage: passage,
+      p_origin: "human",
+    }),
+  );
+  const version = ok(await db.from("requirement_version").select("*").eq("id", proposed).single());
+  ok(
+    await db.rpc("decide_requirement", {
+      p_revises_id: proposed,
+      p_status: "validated",
+      p_text: text,
+      p_passage: passage,
+      p_quantity_kind: quantity.kind,
+      p_comparator: quantity.comparator,
+      p_threshold: quantity.threshold,
+      p_unit: quantity.unit,
+    }),
+  );
+  return version.requirement_id;
+}
+
+async function check(rule: RuleId, requirementId: string) {
+  const deliverableId = ok(
+    await db.rpc("create_deliverable", {
+      p_project_id: projectId,
+      p_title: "Fabricated power balance",
+      p_work_package_id: electricalPackage,
+    }),
+  );
+  return ok(
+    await db.rpc("create_check", {
+      p_deliverable_id: deliverableId,
+      p_requirement_id: requirementId,
+      p_rule: rule,
+      p_object_label: `Fabricated ${rule}`,
+    }),
+  );
+}
+
+async function run(checkId: string) {
+  const outcome = await runCheck(db, serviceClient(), userId, checkId);
+  if (!outcome.ok) throw new Error(`${outcome.code}: ${outcome.message}`);
+  return ok(
+    await db
+      .from("displayed_check_result")
+      .select("*")
+      .eq("check_id", checkId)
+      .eq("is_current", true)
+      .single(),
+  );
+}
+
+async function enterAll(checkId: string, inputs: Inputs) {
+  for (const [name, [value, unit]] of Object.entries(inputs))
+    await enterValidated(db, checkId, name, value, unit);
+}
+
+/** Two loads in kW against a transformer in kVA, with the stated power factor. */
+const BOARD: Inputs = {
+  "source.1": ["400", "kVA"],
+  "consumer.1.power": ["200", "kW"],
+  "consumer.1.utilisation": ["0,8", "1"],
+  "consumer.1.simultaneity": ["0,9", "1"],
+  "consumer.2.power": ["150", "kW"],
+  "consumer.2.utilisation": ["1", "1"],
+  "consumer.2.simultaneity": ["0,6", "1"],
+  power_factor: ["0,8", "1"],
+};
+
+describe("power balance (R50) through the database, the engine and Lean", () => {
+  it("is satisfied when the transformer covers the demand and its margin, violated otherwise", async () => {
+    // Demand 234 kW / 0,8 = 292,5 kVA; with 20 %: 351 kVA. 400 kVA covers it, 315 kVA does not.
+    const requirementId = await requirement({
+      kind: "ratio",
+      comparator: "ge",
+      threshold: "20",
+      unit: "%",
+    });
+    const satisfied = await check("power_balance", requirementId);
+    await enterAll(satisfied, BOARD);
+    const first = await run(satisfied);
+    expect([first.displayed_state, first.assurance]).toEqual(["satisfied", "formal_proof"]);
+    // Not validated by any practitioner: indicative (R5a).
+    expect([first.indicative, first.validation_status]).toEqual([true, "not_validated"]);
+    const violated = await check("power_balance", requirementId);
+    await enterAll(violated, { ...BOARD, "source.1": ["315", "kVA"] });
+    const second = await run(violated);
+    expect([second.displayed_state, second.assurance]).toEqual(["violated", "formal_proof"]);
+  });
+
+  it("takes a margin in kVA, and is not verifiable without the stated power factor", async () => {
+    const requirementId = await requirement({
+      kind: "apparent_power",
+      comparator: "ge",
+      threshold: "20",
+      unit: "kVA",
+    });
+    const margin = await check("power_balance", requirementId);
+    await enterAll(margin, { ...BOARD, "source.1": ["315", "kVA"] });
+    // 315 >= 292,5 + 20 = 312,5.
+    expect((await run(margin)).displayed_state).toBe("satisfied");
+    const { power_factor: _, ...withoutFactor } = BOARD;
+    const missing = await check("power_balance", requirementId);
+    await enterAll(missing, withoutFactor);
+    const result = await run(missing);
+    expect(result.displayed_state).toBe("not_verifiable");
+  });
+
+  it("binds a supply power or a margin, never a current", async () => {
+    const current = await requirement({
+      kind: "current",
+      comparator: "ge",
+      threshold: "10",
+      unit: "kA",
+    });
+    const refused = await db.rpc("create_check", {
+      p_deliverable_id: ok(
+        await db.rpc("create_deliverable", {
+          p_project_id: projectId,
+          p_title: "Fabricated board",
+          p_work_package_id: electricalPackage,
+        }),
+      ),
+      p_requirement_id: current,
+      p_rule: "power_balance",
+      p_object_label: "Fabricated board",
+    });
+    expect(refused.error).not.toBeNull();
+  });
+
+  it("refuses an input the rule does not read", async () => {
+    const requirementId = await requirement({
+      kind: "apparent_power",
+      comparator: "ge",
+      threshold: "0",
+      unit: "kVA",
+    });
+    const checkId = await check("power_balance", requirementId);
+    const refused = await db.rpc("enter_check_input", {
+      p_check_id: checkId,
+      p_name: "consumer.1.efficiency",
+      p_value: "0,9",
+      p_unit: "1",
+      p_source: "manual",
+      p_note: "Fabricated note",
+    });
+    expect(refused.error).not.toBeNull();
+  });
+});

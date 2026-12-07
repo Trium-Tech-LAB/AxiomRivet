@@ -123,18 +123,23 @@ def fsum (l : List (Nat × Nat)) : Nat × Nat := l.foldl fadd (0, 1)
 /-- Equality of two fractions with positive denominators. -/
 def feq (x y : Nat × Nat) : Bool := x.1 * y.2 == y.1 * x.2
 
-/-- One term of a sum: a quantity as it is, a loss per metre times a length, or a loss
-coefficient times the dynamic pressure (density times velocity squared over two). -/
+/-- One term of a sum: a quantity as it is, a loss per metre times a length, a loss
+coefficient times the dynamic pressure (density times velocity squared over two), or a power
+times its utilisation and simultaneity factors (R50). -/
 inductive Term where
   | q (x : Qty)
   | linear (r l : Qty)
   | fitting (zeta v : Qty)
+  | weighted (p u s : Qty)
 
 /-- The dimension of a term, or none when its parts do not fit. -/
 def Term.dim : Term → Option Dim
   | .q x => some x.unit.dim
   | .linear r l => if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure else none
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
+  | .weighted p u s =>
+    if (p.hasDim .power || p.hasDim .apparentPower) && u.hasDim .ratio && s.hasDim .ratio
+    then some p.unit.dim else none
 
 def Term.isFitting : Term → Bool
   | .fitting _ _ => true
@@ -144,16 +149,22 @@ def Term.isPlain : Term → Bool
   | .q _ => true
   | _ => false
 
+def Term.isWeighted : Term → Bool
+  | .weighted _ _ _ => true
+  | _ => false
+
 def Term.valid : Term → Bool
   | .q x => x.valid
   | .linear r l => r.valid && l.valid
   | .fitting z v => z.valid && v.valid
+  | .weighted p u s => p.valid && u.valid && s.valid
 
 /-- The value of a term in SI, the density `rho` used by fittings only. -/
 def Term.val (rho : Qty) : Term → Nat × Nat
   | .q x => x.si
   | .linear r l => fmul r.si l.si
   | .fitting z v => fmul (fmul z.si (fmul rho.si (fmul v.si v.si))) (1, 2)
+  | .weighted p u s => fmul p.si (fmul u.si s.si)
 
 /-- Stated rank, required rank, for each component of a class. -/
 def rankPairs : List Qty → List (Nat × Nat)
@@ -181,6 +192,7 @@ HVAC formulas of R20 to R29, each comparing a value A with a bound B computed fr
 inductive Method where
   | duct | pipeUpper | pipeLower | threshold
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
+  | powerBalance
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -268,6 +280,14 @@ def Problem.coversDim (p : Problem) : Option Dim :=
   | some t => t.dim
   | none => none
 
+/-- R50: the demand of the consumers (`ys`), divided by the stated power factor (`ins`) when the
+consumers are in active power and the sources in apparent power. -/
+def Problem.demand (p : Problem) : Nat × Nat :=
+  let d := fsum (p.ys.map (Term.val p.a))
+  match p.ins with
+  | [pf] => fdiv d pf.si
+  | _ => d
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -290,6 +310,10 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   | .classMatch =>
     let pairs := rankPairs p.ins
     (((pairs.filter (fun x => Nat.ble x.2 x.1)).length, 1), (pairs.length, 1))
+  | .powerBalance =>
+    let rhs := p.demand
+    (fsum (p.xs.map (Term.val p.a)),
+      if p.bound.hasDim .ratio then fmul rhs (fadd (1, 1) p.bound.si) else fadd rhs p.bound.si)
 
 /-- The dimensions an input list must have, in order. -/
 def dimsAre (qs : List Qty) (ds : List Dim) : Bool :=
@@ -356,6 +380,24 @@ def Problem.wellFormed (p : Problem) : Bool :=
   | .classMatch =>
     p.cmp == .ge && p.ins.length % 2 == 0 && p.ins.length > 0 &&
       p.ins.all (fun q => q.hasDim .rank && q.scale == 0)
+  | .powerBalance =>
+    -- Sources and consumers in one power dimension; consumers in active power against sources
+    -- in apparent power only with a stated power factor, positive and at most one.
+    let d := p.coversDim
+    let c := match p.ys.head? with
+      | some t => t.dim
+      | none => none
+    p.tol.num == 0 && !p.xs.isEmpty && !p.ys.isEmpty && p.xs.all Term.isPlain &&
+      p.ys.all Term.isWeighted && d.isSome && p.xs.all (fun t => t.dim == d) &&
+      p.ys.all (fun t => t.dim == c) &&
+      (d == some .power || d == some .apparentPower) &&
+      (match p.ins with
+        | [] => c == d
+        | [pf] => c == some .power && d == some .apparentPower && pf.hasDim .ratio &&
+            pf.num > 0 && Nat.ble pf.si.1 pf.si.2
+        | _ => false) &&
+      (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
+      (!p.bound.hasDim .ratio || p.demand.1 > 0)
 
 /-- The cross-multiplied integers of value against the effective bound, both reduced. -/
 def Problem.cross (p : Problem) : Nat × Nat :=

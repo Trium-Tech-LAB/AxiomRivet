@@ -36,16 +36,21 @@ export const LEAN_METHODS = [
   "waterFlow",
   "heatRecovery",
   "classMatch",
+  "powerBalance",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
 type Written = { value: string; unit: string };
 
-/** A term of a sum, as `Check.Term`: a quantity, a loss per metre times a length, or a fitting. */
+/**
+ * A term of a sum, as `Check.Term`: a quantity, a loss per metre times a length, a fitting, or a
+ * power times its utilisation and simultaneity factors (R50).
+ */
 export type LeanTerm =
   | { kind: "q"; x: Written }
   | { kind: "linear"; r: Written; l: Written }
-  | { kind: "fitting"; zeta: Written; v: Written };
+  | { kind: "fitting"; zeta: Written; v: Written }
+  | { kind: "weighted"; p: Written; u: Written; s: Written };
 
 export type LeanInput = {
   method: LeanMethod;
@@ -100,7 +105,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "d25f4964e887c19a5eb4c9b71bb1b9cf72e335c2bf35086f188d5bda2a188431",
+  "Check/Rules.lean": "e9f4601947ae67970b1922f9a7dd8a931a43db1cba17eadac4bfc6826916547b",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -222,11 +227,18 @@ function qty(q: Written): string | null {
 const ZERO = "{ num := 0, scale := 0, unit := .m }";
 const RANK_LIMIT = 1000;
 
-const TERM_KINDS = ["q", "linear", "fitting"] as const;
+const TERM_KINDS = ["q", "linear", "fitting", "weighted"] as const;
 
 function term(t: LeanTerm): string | null {
   if (!(TERM_KINDS as readonly string[]).includes(t.kind)) return null;
-  const parts = t.kind === "q" ? [t.x] : t.kind === "linear" ? [t.r, t.l] : [t.zeta, t.v];
+  const parts =
+    t.kind === "q"
+      ? [t.x]
+      : t.kind === "linear"
+        ? [t.r, t.l]
+        : t.kind === "fitting"
+          ? [t.zeta, t.v]
+          : [t.p, t.u, t.s];
   const written = parts.map(qty);
   if (written.some((w) => w === null)) return null;
   return `.${t.kind} ${written.map((w) => `(${w})`).join(" ")}`;
@@ -667,6 +679,26 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: [{ kind: "q", x: fan }],
         ys: [...sections, ...fittings, ...plain("component")],
+      };
+    }
+    case "power_balance": {
+      const consumers = listItems<LeanTerm>((i) => {
+        const [p, u, s] = [
+          input(`consumer.${i}.power`),
+          input(`consumer.${i}.utilisation`),
+          input(`consumer.${i}.simultaneity`),
+        ];
+        return p && u && s ? { kind: "weighted", p, u, s } : null;
+      });
+      const powerFactor = input("power_factor");
+      return {
+        ...base,
+        method: "powerBalance",
+        a: null,
+        b: null,
+        xs: plain("source"),
+        ys: consumers,
+        ins: powerFactor ? [powerFactor] : [],
       };
     }
     case "stated_duct_velocity":

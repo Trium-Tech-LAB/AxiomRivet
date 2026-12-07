@@ -332,6 +332,29 @@ describe("rule amendments of step 31 in Lean", () => {
     expect((await checkWithLean(await leanInput(below))).status).toBe("refuted");
   });
 
+  it("proves and refutes a power balance, and rejects a forged power factor (R50)", async () => {
+    const board = (transformer: string): EngineRequest => ({
+      rule: "power_balance",
+      inputs: {
+        "source.1": { value: transformer, unit: "kVA" },
+        "consumer.1.power": { value: "200", unit: "kW" },
+        "consumer.1.utilisation": { value: "0,8", unit: "1" },
+        "consumer.1.simultaneity": { value: "0,9", unit: "1" },
+        "consumer.2.power": { value: "150", unit: "kW" },
+        "consumer.2.utilisation": { value: "1", unit: "1" },
+        "consumer.2.simultaneity": { value: "0,6", unit: "1" },
+        power_factor: { value: "0,8", unit: "1" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
+    });
+    expect((await checkWithLean(await leanInput(board("400")))).status).toBe("proved");
+    const short = await leanInput(board("315"));
+    expect((await checkWithLean(short)).status).toBe("refuted");
+    // The same certificate with a power factor of 1 does not match what Lean recomputes.
+    const forged = { ...short, ins: [{ value: "1", unit: "1" }] };
+    expect((await checkWithLean(forged)).status).toBe("rejected");
+  });
+
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });

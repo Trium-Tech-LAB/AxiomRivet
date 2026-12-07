@@ -1193,11 +1193,14 @@ export const fr: Messages = {
       smoke_opening_velocity: "Désenfumage : vitesse à une ouverture (débit / surface libre)",
       smoke_class_match:
         "Désenfumage : classe d'un ventilateur ou d'un volet rapportée à la classe exigée",
+      power_balance:
+        "Bilan de puissance : sources contre les charges multipliées par leurs coefficients d'utilisation et de simultanéité",
     },
     ruleGroups: {
       general: "Général",
       hvac: "Ventilation, chauffage et rafraîchissement",
       smoke_control: "Désenfumage",
+      electrical_power: "Courants forts",
     },
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
     workPackage: "Lot",
@@ -1234,6 +1237,11 @@ export const fr: Messages = {
       temperature_outdoor: "Température extérieure",
       temperature_extract: "Température de l'air extrait",
       stated_class: "Composante de la classe annoncée",
+      source: "Puissance du branchement ou du transformateur",
+      consumer: "Charge",
+      utilisation: "Coefficient d'utilisation",
+      simultaneity: "Coefficient de simultanéité",
+      power_factor: "Facteur de puissance (cos \u03c6)",
     },
     item: "{name} {n}",
     optional: "facultatif",
