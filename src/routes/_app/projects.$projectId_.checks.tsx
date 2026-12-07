@@ -375,7 +375,7 @@ function CheckCard({
                 </span>
                 {input ? (
                   <>
-                    <span>{input.label ?? `${input.value} ${input.unit}`}</span>
+                    <span>{input.label ?? valueWithUnit(input.value, input.unit)}</span>
                     <Badge variant={input.status === "validated" ? "default" : "outline"}>
                       {t(`checks.status.${input.status}`)}
                     </Badge>
@@ -773,4 +773,9 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
       )}
     </section>
   );
+}
+
+/** A value and its unit as entered; a pure number (unit `1`) is shown alone. */
+function valueWithUnit(value: string | null, unit: string | null) {
+  return unit === null || unit === "1" ? (value ?? "") : `${value ?? ""} ${unit}`;
 }

@@ -44,6 +44,7 @@ inductive U where
   | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len | ohm | mohm
   | unit | hour | minute | sec | ah | mah
   | lmin | mm_min | l_min_m2 | k_lmin_bar
+  | mbar | kpa_m | bar_m | mbar_m
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -51,7 +52,7 @@ def U.dim : U → Dim
   | .m2 | .cm2 | .mm2 => .area
   | .m3_s | .m3_h | .l_s | .l_h => .volumeFlow
   | .m_s => .velocity
-  | .pa | .kpa | .bar => .pressure
+  | .pa | .kpa | .bar | .mbar => .pressure
   | .w | .kw => .power
   | .dBA => .soundLevel
   | .dB | .dBNeg => .decibel
@@ -65,7 +66,7 @@ def U.dim : U → Dim
   | .kg_m3 => .density
   | .j_kgK | .kj_kgK => .specificHeat
   | .kelvin | .degC | .degCNeg => .temperature
-  | .pa_m => .pressurePerLength
+  | .pa_m | .kpa_m | .bar_m | .mbar_m => .pressurePerLength
   | .rank => .rank
   | .amp | .kamp | .mamp => .current
   | .volt | .kvolt => .voltage
@@ -91,7 +92,7 @@ def U.factor : U → Nat × Nat
   | .m2 => (1, 1) | .cm2 => (1, 10000) | .mm2 => (1, 1000000)
   | .m3_s => (1, 1) | .m3_h => (1, 3600) | .l_s => (1, 1000) | .l_h => (1, 3600000)
   | .m_s => (1, 1)
-  | .pa => (1, 1) | .kpa => (1000, 1) | .bar => (100000, 1)
+  | .pa => (1, 1) | .kpa => (1000, 1) | .bar => (100000, 1) | .mbar => (100, 1)
   | .w => (1, 1) | .kw => (1000, 1)
   | .dBA | .dB | .dBNeg => (1, 1)
   | .pers => (1, 1) | .m3 => (1, 1) | .l => (1, 1000) | .pct => (1, 100) | .one => (1, 1)
@@ -101,6 +102,7 @@ def U.factor : U → Nat × Nat
   | .w_m2 => (1, 1) | .kg_m3 => (1, 1) | .j_kgK => (1, 1) | .kj_kgK => (1000, 1)
   | .kelvin => (1, 1) | .degC => (1, 1) | .degCNeg => (1, 1)
   | .pa_m => (1, 1) | .rank => (1, 1)
+  | .kpa_m => (1000, 1) | .bar_m => (100000, 1) | .mbar_m => (100, 1)
   | .amp => (1, 1) | .kamp => (1000, 1) | .mamp => (1, 1000)
   | .volt => (1, 1) | .kvolt => (1000, 1) | .va => (1, 1) | .kva => (1000, 1) | .lux => (1, 1)
   | .ohm_mm2_m => (1, 1000000) | .ohm_m => (1, 1)

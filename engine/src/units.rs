@@ -171,6 +171,7 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "pa" => (Pressure, 1, 1),
         "kpa" => (Pressure, 1000, 1),
         "bar" => (Pressure, 100_000, 1),
+        "mbar" => (Pressure, 100, 1),
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
         "db(a)" => (SoundLevel, 1, 1),
@@ -197,6 +198,10 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // Affine: the reader adds 273.15 after this factor (see `CELSIUS_OFFSET`).
         "°c" | "degc" => (Temperature, 1, 1),
         "pa/m" => (PressurePerLength, 1, 1),
+        // A linear loss of a water network, as a sprinkler or piping note writes it.
+        "kpa/m" => (PressurePerLength, 1000, 1),
+        "bar/m" => (PressurePerLength, 100_000, 1),
+        "mbar/m" => (PressurePerLength, 100, 1),
         // R49. Folding loses case: "ma" is the milliampere (residual current devices), never a
         // megaampere; no megavolt-ampere or megawatt, whose folded spellings would read as milli.
         "a" => (Current, 1, 1),

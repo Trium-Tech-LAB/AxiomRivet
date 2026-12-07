@@ -22,7 +22,7 @@ type Quantity = {
   threshold: string;
   unit: string;
 };
-/** Input name to [value as written, unit as written]. */
+/** Input name to [value as written, unit as written]; "" for a pure number written bare. */
 type Inputs = Record<string, [string, string]>;
 type Case = {
   rule: RuleId;
@@ -412,7 +412,7 @@ const CASES: Case[] = [
     expected: "possible_gap",
   },
   // R66 with R25b: 300 l/min in a 52.5 mm pipe, C = 120: 1382.83 Pa/m, 1400 stated: within 2 %.
-  // The coefficient has no unit: written as a percentage, as the other ratios here.
+  // The coefficient is a pure number, written as a note writes it, without a unit.
   {
     rule: "hazen_williams_consistency",
     trade: "sprinkler",
@@ -420,8 +420,21 @@ const CASES: Case[] = [
     inputs: {
       flow: ["300", "l/min"],
       diameter: ["52,5", "mm"],
-      coefficient: ["12 000", "%"],
+      coefficient: ["120", ""],
       stated: ["1400", "Pa/m"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // The same pipe, the stated loss written as a water network note writes it: 14 mbar/m.
+  {
+    rule: "hazen_williams_consistency",
+    trade: "sprinkler",
+    quantity: R("ratio", "le", "2", "%"),
+    inputs: {
+      flow: ["300", "l/min"],
+      diameter: ["52,5", "mm"],
+      coefficient: ["120", ""],
+      stated: ["14", "mbar/m"],
     },
     expected: "not_shown_fire_safety",
   },
@@ -434,7 +447,7 @@ const CASES: Case[] = [
     inputs: {
       flow: ["1", "l/min"],
       diameter: ["1", "mm"],
-      coefficient: ["100", "%"],
+      coefficient: ["1", ""],
       stated: ["60500000000", "Pa/m"],
     },
     expected: "not_verifiable",
@@ -469,7 +482,9 @@ const label = (name: string) =>
 async function noteDocx(title: string, inputs: Inputs) {
   const lines = [
     title,
-    ...Object.entries(inputs).map(([name, [value, unit]]) => `${label(name)} : ${value} ${unit}`),
+    ...Object.entries(inputs).map(
+      ([name, [value, unit]]) => `${label(name)} : ${value}${unit ? ` ${unit}` : ""}`,
+    ),
   ];
   return docx(lines);
 }
@@ -694,5 +709,66 @@ describe("filling a check's input from a note (R19a): what is refused", () => {
     expect((await bind(foreign.item_id, checkId, "area")).error?.code).toBe("AR005");
     // An item without an outcome of this note, on an input already filled.
     expect((await bind(other.item_id, checkId, "area")).error?.code).toBe("AR005");
+  });
+  it("enters a pure number written without a unit only into an input read as a pure number", async () => {
+    const requirementId = await requirement(R("ratio", "le", "2", "%"));
+    const entryId = await newEntry(db, projectId, "NDC-PIPE-PURE", {
+      work_package_id: packages.sprinkler,
+      kind: "calculation_note",
+    });
+    await must(event(db, entryId, "drafted", { index: "A" }));
+    const imported = await importExecutionFile(
+      db,
+      projectId,
+      {
+        name: "NDC-PIPE-PURE.docx",
+        type: "",
+        bytes: await noteDocx("Note de calcul fictive", {
+          flow: ["300", "l/min"],
+          coefficient: ["120", ""],
+          "fitting.1.zeta": ["0,5", ""],
+        }),
+      },
+      { entryId, index: "A" },
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    await proposeNoteInventory(db, new SimulatedModel(), imported.documentId);
+    const items = ok(await db.rpc("note_items", { p_document_id: imported.documentId }));
+    for (const item of items)
+      ok(await db.rpc("decide_note_item", { p_revises_id: item.row_id, p_status: "validated" }));
+    const find = (name: string) => {
+      const item = items.find((i) => i.quantity.includes(label(name)));
+      if (!item) throw new Error(`${name} not proposed`);
+      return item;
+    };
+    const [flow, coefficient, zeta] = ["flow", "coefficient", "fitting.1.zeta"].map(find) as [
+      (typeof items)[number],
+      (typeof items)[number],
+      (typeof items)[number],
+    ];
+    expect([coefficient.value, coefficient.unit]).toEqual(["120", null]);
+    const checkId = ok(
+      await db.rpc("create_note_check", {
+        p_item_id: flow.item_id,
+        p_requirement_id: requirementId,
+        p_rule: "hazen_williams_consistency",
+        p_object_label: "Fabricated pipe",
+        p_input_name: "flow",
+      }),
+    );
+    const bind = (itemId: string, name: string) =>
+      db.rpc("bind_note_item_input", {
+        p_item_id: itemId,
+        p_check_id: checkId,
+        p_input_name: name,
+      });
+    // A number without a unit is no diameter, nor a stated loss.
+    for (const name of ["diameter", "stated"])
+      expect((await bind(coefficient.item_id, name)).error?.code, name).toBe("22023");
+    // Nor a coefficient by a near name.
+    expect((await bind(zeta.item_id, "fitting.0.zeta")).error?.code).toBe("22023");
+    const input = ok(await bind(coefficient.item_id, "coefficient"));
+    const row = ok(await db.from("check_input").select("value, unit").eq("id", input).single());
+    expect([row.value, row.unit]).toEqual(["120", "1"]);
   });
 });

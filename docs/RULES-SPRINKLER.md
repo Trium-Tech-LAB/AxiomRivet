@@ -31,6 +31,20 @@ of the formulas themselves (below).
 | volume flow | `l/min` (added to `m3/s`, `m3/h`, `l/s`, `l/h`) | `m3/s` |
 | flow per area, a density | `mm/min`, `l/min/m2`, `l/(min.m2)` (also `l/min/m²` and `·`) | `m3/s/m2` |
 | K factor of a head | `l/min/bar0.5`, written `l/min/bar^0.5`, `l/min/bar½`, `l/min/√bar` as well | own unit |
+| pressure | `mbar` (added to `Pa`, `kPa`, `bar`) | `Pa` |
+| linear pressure loss | `kPa/m`, `bar/m`, `mbar/m` (added to `Pa/m`) | `Pa/m` |
+
+A capital M before a letter is a mega prefix and is refused, never read as milli (`Mbar/m`).
+
+**Pure numbers.** A Hazen-Williams coefficient, a power factor or a loss coefficient is written
+without a unit: `Coefficient de Hazen-Williams C = 120`, `cos φ : 0,85`. The note reader reads a
+number at the end of a line, after a label and a colon or an equals sign, with no unit
+(`labelledPureNumberOf`, `src/lib/calc-note/numbers.ts`); in a table, a bare cell was already
+read. Such a value fills only an input the engine reads as a pure number (`Dimension::Ratio`):
+`bind_note_item_input` enters it with the unit `1` when the input's name matches
+`public.pure_number_input_pattern()` (migration `20270116100200`, mirrored by
+`PURE_NUMBER_INPUT` in `src/lib/checks/rules.ts`; a unit test compares both with the engine's
+sources), and refuses it for any other input (a diameter, a flow, a stated loss).
 
 One millimetre per minute is one litre per minute per square metre: both are 1/60000 m3/s per m2.
 The K factor is a dimension of its own, `KFactor` in the engine and `.kFactor` in Lean, with a
@@ -75,7 +89,7 @@ that need more.
   Requirement kinds: `pressure` or `ratio`.
 - **`hazen_williams_consistency` (R66 with R25b)**: the stated loss per metre S against the
   Hazen-Williams loss of the stated flow Q (l/min), internal diameter d (mm) and coefficient C
-  (a pure number, unit `1`, or written as a percentage: 12 000 % is 120):
+  (a pure number, unit `1`; a note writes it bare, `C = 120`, see "Pure numbers" below):
 
   J (bar/m) = 605000 · Q^1.85 / (C^1.85 · d^4.87)
 
@@ -115,8 +129,6 @@ The most cautious, which a practitioner may revise:
 - `head_discharge` takes an absolute minimum flow only, never a ratio;
 - the Hazen-Williams coefficient is a stated input of the pipe, never a default by material; the
   formula's own conversion constant is the only number in the code;
-- a stated loss only in Pa/m: a loss written in bar/m or mbar/m is not read (no unit of that
-  dimension was asked for in R64) and stays to a person;
 - design area and density are listed as they stand in the note: there is no lookup from a hazard
   class (`hazard_class` is a class the generic `classification_match` compares, its scale
   validated by a person);

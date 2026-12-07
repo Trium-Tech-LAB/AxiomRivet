@@ -531,3 +531,12 @@ export function resultView(result: ResultRow) {
     createdAt: result.created_at,
   };
 }
+
+/**
+ * The inputs the engine reads as a pure number (`Dimension::Ratio`), which a value written
+ * without a unit in a calculation note may fill, entered with the unit `1`. The same pattern as
+ * `public.pure_number_input_pattern()` (migration 20270116100200); a unit test compares both with
+ * the engine's sources.
+ */
+export const PURE_NUMBER_INPUT =
+  /^(coefficient|power_factor|phase_factor|device_factor|laminar_limit|directivity|fitting\.[1-9][0-9]*\.zeta|consumer\.[1-9][0-9]*\.(utilisation|simultaneity)|correction\.[1-9][0-9]*|factor\.[1-9][0-9]*)$/;

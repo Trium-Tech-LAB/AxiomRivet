@@ -17,6 +17,7 @@ import {
   canonicalUnit,
   classesIn,
   inlineValues,
+  labelledPureNumberOf,
   type NoteLanguage,
   percentOf,
   readNumber,
@@ -173,8 +174,15 @@ export function extractRow(
     return inline[i]?.length ? null : bareNumberOf(cell.text, language);
   });
   const units = cells.map((cell) => (cell.number ? null : unitOnly(cell.text)));
+  // A line of prose ending with a pure number after its label: "Coefficient C = 120".
+  const pure =
+    cells.length === 1 && cells[0] && !cells[0].number && inline[0]?.length === 0 && !bare[0]
+      ? labelledPureNumberOf(cells[0].text, language)
+      : null;
   const anyNumber =
-    bare.some((b) => typeof b === "string") || inline.some((matches) => matches.length > 0);
+    pure !== null ||
+    bare.some((b) => typeof b === "string") ||
+    inline.some((matches) => matches.length > 0);
 
   for (const [i, cell] of cells.entries()) collectClasses(cell, cells, i, out);
 
@@ -194,6 +202,31 @@ export function extractRow(
       hasLetters(cell.text),
   );
   const rowLabel = labelIndex >= 0 ? trimLabel(cells[labelIndex]?.text ?? "") : null;
+
+  if (pure && cells[0]) {
+    const cell = cells[0];
+    const reading = readNumber(pure.number, language);
+    const anchor = cell.anchorAt(pure.offset, pure.offset + pure.number.length);
+    if (!reading) out.unreadable.push({ reason: "valueOutOfRange", passage: pure.number, anchor });
+    else
+      out.values.push({
+        fragment: cell.fragment,
+        offset: cell.offset + pure.offset,
+        passage: pure.number,
+        value: reading.value,
+        ambiguous: reading.ambiguous,
+        rounded: false,
+        unit: null,
+        unitWritten: null,
+        kind: null,
+        unitSource: null,
+        header: null,
+        label: trimLabel(pure.label),
+        tags,
+        anchor,
+      });
+    return;
+  }
 
   for (const [i, cell] of cells.entries()) {
     let previousEnd = 0;

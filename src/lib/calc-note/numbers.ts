@@ -86,6 +86,9 @@ const WRITTEN_UNITS = [
   // Velocity, pressure, linear pressure drop.
   "m/s",
   "Pa/m",
+  "kPa/m",
+  "mbar/m",
+  "bar/m",
   "kPa",
   "mbar",
   "bar",
@@ -266,6 +269,14 @@ const buildLabelThenValue = (language: NoteLanguage) =>
 const buildBareNumber = (language: NoteLanguage) =>
   new RegExp(`^(${SIGN}${numberSource(language)})$`, "u");
 
+/**
+ * A pure number at the end of a line, after a label and a colon or an equals sign, with no unit:
+ * "Coefficient de Hazen-Williams C = 120", "cos φ : 0,85". Only the last number of the line, and
+ * only when the label holds two letters in a row.
+ */
+const buildLabelledPureNumber = (language: NoteLanguage) =>
+  new RegExp(`^(.*\\p{L}{2}.*?)\\s*[:=]\\s*(${SIGN}${numberSource(language)})\\s*\\.?$`, "u");
+
 /** Compiled once per language; `matchAll` and `exec` without the g flag keep no state here. */
 const PATTERNS = Object.fromEntries(
   (["fr", "en"] as const).map((language) => [
@@ -274,9 +285,13 @@ const PATTERNS = Object.fromEntries(
       valueWithUnit: buildValueWithUnit(language),
       labelThenValue: buildLabelThenValue(language),
       bareNumber: buildBareNumber(language),
+      labelledPureNumber: buildLabelledPureNumber(language),
     },
   ]),
-) as Record<NoteLanguage, { valueWithUnit: RegExp; labelThenValue: RegExp; bareNumber: RegExp }>;
+) as Record<
+  NoteLanguage,
+  { valueWithUnit: RegExp; labelThenValue: RegExp; bareNumber: RegExp; labelledPureNumber: RegExp }
+>;
 
 export type NumberReading = {
   /** Ungrouped, point as decimal mark, "-" as sign: "2000", "12.5", "-20". */
@@ -364,6 +379,23 @@ export function inlineValues(text: string, language: NoteLanguage = "fr"): Inlin
     kept.push(match);
   }
   return kept;
+}
+
+/**
+ * A pure number written without a unit after its label at the end of a line (R64 to R67
+ * follow-up): the label, the number and the number's offset in the text, or null. A person
+ * validates the value; it can only fill an input the engine reads as a pure number.
+ */
+export function labelledPureNumberOf(
+  text: string,
+  language: NoteLanguage = "fr",
+): { label: string; number: string; offset: number } | null {
+  const m = PATTERNS[language].labelledPureNumber.exec(text);
+  if (!m) return null;
+  const label = m[1] ?? "";
+  const number = m[2] ?? "";
+  const offset = text.lastIndexOf(number);
+  return { label: label.trim(), number, offset };
 }
 
 /** The number of a cell that holds only a number, or null. */

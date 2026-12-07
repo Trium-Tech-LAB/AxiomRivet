@@ -7,6 +7,7 @@ import {
   canonicalUnit,
   classesIn,
   inlineValues,
+  labelledPureNumberOf,
   percentOf,
   readNumber,
   storedNumber,
@@ -134,6 +135,26 @@ describe("numbers as a note writes them", () => {
     // The K factor is written one way or another and read as the one spelling the engine reads.
     for (const written of ["l/min/bar^0.5", "L/min/bar0.5", "l/min/bar½", "l/min/√bar"])
       expect(canonicalUnit(written), written).toEqual({ unit: "l/min/bar0.5", kind: "k_factor" });
+  });
+
+  it("reads a pure number written after its label at the end of a line, without a unit", () => {
+    expect(labelledPureNumberOf("Coefficient de Hazen-Williams C = 120")).toEqual({
+      label: "Coefficient de Hazen-Williams C",
+      number: "120",
+      offset: 34,
+    });
+    expect(labelledPureNumberOf("cos φ : 0,85.")?.number).toBe("0,85");
+    expect(labelledPureNumberOf("Power factor: 0.85", "en")?.number).toBe("0.85");
+    // Not a pure number: a unit after it, a number inside the line, no label, a tag, a date.
+    for (const text of [
+      "Débit : 120 l/min",
+      "C = 120 pour l'acier",
+      "= 120",
+      "CTA 01",
+      "Date : 12/03/2026",
+      "Indice A",
+    ])
+      expect(labelledPureNumberOf(text), text).toBeNull();
   });
 
   it("reads electrical values in capitals, never the French word a (R49)", () => {

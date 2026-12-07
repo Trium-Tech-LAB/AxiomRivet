@@ -5910,6 +5910,9 @@ isOneToOne: false
 "propose_requirement":
 { Args: { "p_comparator"?: Database["public"]['Enums']["comparator"],"p_fragment_id": string,"p_model"?: string,"p_origin": Database["public"]['Enums']["assessment_origin"],"p_passage": string,"p_prompt_version"?: string,"p_quantity_kind"?: Database["public"]['Enums']["quantity_kind"],"p_text": string,"p_threshold"?: string,"p_unit"?: string }; Returns: string
                            },
+"pure_number_input_pattern":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "question_side_in_scope":
 { Args: { "p_question_id": string }; Returns: Database["public"]['Enums']["question_side"]
                            },

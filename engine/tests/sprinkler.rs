@@ -391,6 +391,30 @@ fn hazen_williams_against_the_stated_loss() {
 }
 
 #[test]
+fn stated_loss_in_bar_mbar_and_kpa_per_metre() {
+    // 1380 Pa/m written as 13,8 mbar/m, 0,0138 bar/m and 1,38 kPa/m: the same result.
+    for (value, unit) in [("13,8", "mbar/m"), ("0,0138", "bar/m"), ("1,38", "kPa/m")] {
+        let mut inputs = pipe("0");
+        inputs["stated"] = q(value, unit);
+        let out = eval(hw(inputs, q("5", "Pa/m")));
+        assert_eq!(out["state"], "satisfied", "{unit}: {out}");
+    }
+    // A threshold in mbar/m: 1400 Pa/m is 0.17 mbar/m above 1382.83.
+    let out = eval(hw(pipe("1400"), q("0,2", "mbar/m")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let out = eval(hw(pipe("1400"), q("0,1", "mbar/m")));
+    assert_eq!(out["state"], "violated", "{out}");
+    // A capital M is a mega prefix, never read as milli.
+    let mut mega = pipe("0");
+    mega["stated"] = q("13,8", "Mbar/m");
+    assert_eq!(eval(hw(mega, q("5", "Pa/m")))["state"], "not_verifiable");
+    // A pressure in millibars.
+    let inputs = json!({ "supply_pressure": q("7200", "mbar"), "demand_pressure": q("6,4", "bar") });
+    let out = eval(min("water_supply_vs_demand", inputs, q("0,5", "bar")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+}
+
+#[test]
 fn hazen_williams_too_close_to_decide() {
     // One litre per minute in a one millimetre pipe with C = 1: J = 605000 bar/m exactly, a
     // rational. A stated loss equal to it, against a threshold of zero, is neither above nor below

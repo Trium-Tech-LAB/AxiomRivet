@@ -122,7 +122,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "bdc77fb81742f562dfb61e7f66087601836aaffaef9046dd40ae24041015594c",
+  "Check/Rules.lean": "eef20067cef1536096aba8563da7717d100bb65db593b69253a4b69bb3b74b7a",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -191,6 +191,10 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "°c": "degC",
   degc: "degC",
   "pa/m": "pa_m",
+  "kpa/m": "kpa_m",
+  "bar/m": "bar_m",
+  "mbar/m": "mbar_m",
+  mbar: "mbar",
   // R49, electrical power.
   a: "amp",
   ka: "kamp",
