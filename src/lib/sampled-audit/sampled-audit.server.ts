@@ -52,6 +52,23 @@ export async function auditReport(db: Db, auditId: string): Promise<ReportRow[]>
   return data ?? [];
 }
 
+/**
+ * The report of a campaign restricted to the results of the given trades' work packages (R56):
+ * the sample of a trade's measurement (M-CVCD, M-CFO).
+ */
+export async function auditReportByTrade(
+  db: Db,
+  auditId: string,
+  trades: Database["public"]["Enums"]["trade"][],
+): Promise<ReportRow[]> {
+  const { data, error } = await db.rpc("sampled_audit_report_by_trade", {
+    p_audit_id: auditId,
+    p_trades: trades,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 const must = <T>(r: { data: T | null; error: { message: string } | null }): T => {
   if (r.error) throw new Error(r.error.message);
   return r.data as T;

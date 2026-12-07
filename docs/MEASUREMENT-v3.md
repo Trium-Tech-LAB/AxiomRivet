@@ -234,6 +234,8 @@ that found no gap are drawn, the smoke control one not shown included; a planted
 a hand computation does; the report holds counts only. A rate is judged from 30 reviewed items;
 below that the verdict is `too few`, except a fire safety miss, `not met` at any count. The
 datasheet comparison is judged at no miss, since one subject mixes HVAC and smoke damper sheets.
+Since R56 the sample is the results of the HVAC and smoke control work packages, cut in the
+database, and the electrical rules of 1.3 are not in it (`evals/CVCD.md`, section 1).
 
 ### Gate, human (not done)
 
@@ -256,6 +258,40 @@ verdicts. What it will need:
   feedback, R19): their counts stay by hand until they are;
 - a rule or feature moved to `validated` only by the validator's own recorded review, on the
   guideline of `evals/AUDIT.md`, never because a threshold of this measurement was met.
+
+## R56 — Measurement M-CFO (built, gate pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --cfo` draws a sampled audit campaign (R5b) and prints its
+electrical power sample: the lines of a campaign for the results of the electrical power work
+packages (generic and electrical rules, datasheet comparison), cut by the trade of the result's
+work package in the database (`sampled_audit_report_by_trade`), each stratum judged against the
+thresholds of [evals/CFO.md](../evals/CFO.md), written on 2026-12-07 before any run. Shown on a
+fabricated project (`tests/db/sampled-audit-cfo.test.ts`): `threshold` checks of an electrical
+power package and of an HVAC package fall in M-CFO's and M-CVCD's samples respectively, never both;
+a missed stated emergency illuminance is `not met` at any count; the report holds counts only.
+M-CVCD (R30) uses the same cut since R56, its thresholds unchanged.
+
+### Gate, human (not done)
+
+**No figure on real CFO notes exists.** None will be written here until a reviewer has recorded
+verdicts. What it will need:
+
+- real electrical power calculation notes (power balance, cable calculation, short-circuit and
+  lighting studies) and datasheets of a project the organisation may process, on its own
+  deployment, with their contract baseline imported, requirements validated, and the deployer's
+  licensed cable tables imported (R17, R51);
+- an electrical practitioner named by the maintainer, and a competent fire safety person for the
+  emergency lighting results;
+- a campaign drawn by the database's seed (`pnpm audit:sample --project <uuid> --cfo`, never
+  `--seed`), every drawn CFO item given a verdict on the project's audit screen, then
+  `pnpm audit:sample --report <campaign> --cfo` copied here (counts and rates only);
+- by hand, on each note reviewed: the inventory's recall and precision, the items covered by a
+  rule, the emergency lighting units listed and confirmed, and the minutes to check the note with
+  and without the tool, against the thresholds of `evals/CFO.md`;
+- a rule or feature moved to `validated` only by the validator's own recorded review, never
+  because a threshold of this measurement was met.
 
 ## R32 — Test with site users on a real cycle (built, gate pending)
 

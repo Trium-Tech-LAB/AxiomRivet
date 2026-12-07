@@ -20,16 +20,20 @@ Tests: `tests/unit/cvcd.test.ts` (judgement against a hand computation),
 A campaign of R5b (`evals/AUDIT.md`) draws per subject and stratum, and rates are given per
 subject and stratum only. The CVCD sample is therefore **the CVCD subjects' lines of a campaign**:
 
-- every rule a check runs: in 0.9 all of them are HVAC or smoke control rules (R3, R20, R24, R25,
-  R27, R29);
+- every rule a check runs on an HVAC or smoke control package: the general rules (R3), the
+  generic kinds (R20) and the rules of R24, R25, R27 and R29;
 - the datasheet comparison (R22, R28).
 
 The campaign itself is not restricted to them: a restricted campaign would move the start of the
 project's next campaign and drop the other subjects' results from every later audit (a campaign
 starts where the previous one ended, `evals/AUDIT.md`). The other subjects' items are drawn and
-reviewed as in any campaign; `--cvcd` prints only the CVCD lines. When a later trade (R49 onwards)
-adds rules or reuses `threshold`, the cut must move to the trade of the result's work package, in
-the database.
+reviewed as in any campaign; `--cvcd` prints only the CVCD lines.
+
+Amended 2026-12-07 (R56), before any run: 1.3 adds electrical rules and reuses `threshold` and the
+datasheet comparison, so the sample is now also cut by the trade of the result's work package, in
+the database (`sampled_audit_report_by_trade`, the HVAC and smoke control packages; the cut is
+described in `evals/CFO.md`, section 1), and the electrical rules are not CVCD subjects. The
+thresholds are unchanged.
 
 Not in the sample: the calculation-note inventory (R19) has no validation subject, no feedback
 and no audit population yet (`docs/BUILD-STATUS.md`, R19); its recall and precision are counted by

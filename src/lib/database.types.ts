@@ -5240,6 +5240,9 @@ isOneToOne: false
               "result_id": string,"result_kind": Database["public"]['Enums']["result_kind"],"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
             }[]
                            },
+"audit_result_trade":
+{ Args: { "p_id": string,"p_kind": Database["public"]['Enums']["result_kind"] }; Returns: Database["public"]['Enums']["trade"]
+                           },
 "baseline_entry_digest":
 { Args: { "p": Omit<Database["public"]['Tables']["baseline_entry"]['Row'], Database["public"]['Tables']["baseline_entry"]['ComputedFields']> }; Returns: string
                            },
@@ -5456,6 +5459,9 @@ isOneToOne: false
                            },
 "displayed_check_state":
 { Args: { "p_rule": Database["public"]['Enums']["check_rule"],"p_rule_version": number,"p_state": string }; Returns: string
+                           },
+"document_in_trade":
+{ Args: { "p_document_id": string,"p_trade": Database["public"]['Enums']["trade"] }; Returns: boolean
                            },
 "duration_observation_rows":
 { Args: { "p_project_id": string,"p_today": string }; Returns: Database["public"]['CompositeTypes']["duration_observation"][]
@@ -6131,6 +6137,11 @@ isOneToOne: false
                            },
 "sampled_audit_report":
 { Args: { "p_audit_id": string }; Returns: {
+              "agreed": number,"drawn": number,"missed": number,"population": number,"reviewed": number,"revised": number,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number,"wrong": number
+            }[]
+                           },
+"sampled_audit_report_by_trade":
+{ Args: { "p_audit_id": string,"p_trades": (Database["public"]['Enums']["trade"])[] }; Returns: {
               "agreed": number,"drawn": number,"missed": number,"population": number,"reviewed": number,"revised": number,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number,"wrong": number
             }[]
                            },
