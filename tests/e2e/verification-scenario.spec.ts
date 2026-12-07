@@ -194,23 +194,14 @@ for (const [locale, c] of [
         }),
       );
 
-    // 4. The calculation note, index A, read and checked before it leaves us.
+    // 4. The calculation note, index A, recorded with its file (maintainer, 2026-12-07), read
+    // and checked before it leaves us.
+    await row("CVC-NDC-002")
+      .getByLabel(c.register.actions.indexFile)
+      .setInputFiles(fixture(NOTE_PDF.file));
     await row("CVC-NDC-002").getByRole("button", { name: c.register.actions.recordIndex }).click();
     await expect(row("CVC-NDC-002").getByTestId("step")).toHaveText(c.register.steps.verification);
     await go(page, project);
-    const execution = page.getByRole("form", { name: c.phaseSources.execution });
-    await expect(async () => {
-      await execution.getByLabel(c.phaseSources.entry).selectOption("");
-      await execution
-        .getByLabel(c.phaseSources.entry)
-        .selectOption({ label: "Note de calcul des débits · CVC-NDC-002" });
-      await expect(execution.getByRole("option", { name: "A", exact: true })).toHaveCount(1, {
-        timeout: 2_000,
-      });
-    }).toPass();
-    await execution.getByLabel(c.phaseSources.index).selectOption("A");
-    await execution.getByLabel(c.phaseSources.file).setInputFiles(fixture(NOTE_PDF.file));
-    await execution.getByRole("button", { name: c.phaseSources.import }).click();
     await expect(
       page.getByText(`Note de calcul des débits · ${t("search.index", { index: "A" })}`),
     ).toBeVisible();

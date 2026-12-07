@@ -40,8 +40,12 @@ beforeAll(async () => {
   const party = await must(
     team.owner.db.rpc("create_party", { p_project_id: team.projectId, p_name: "BE Exemple" }),
   );
-  const note = await newEntry(team.owner.db, team.projectId, "NDC-RD-01", { work_package_id: wp });
+  const note = await newEntry(team.owner.db, team.projectId, "NDC-RD-01", {
+    work_package_id: wp,
+    kind: "calculation_note",
+  });
   const other = await newEntry(team.owner.db, team.projectId, "NDC-RD-02", {
+    kind: "calculation_note",
     work_package_id: wp,
   });
   for (const id of [note, other])

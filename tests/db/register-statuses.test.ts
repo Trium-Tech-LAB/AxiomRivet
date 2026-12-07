@@ -149,7 +149,10 @@ describe("ranking, criteria 1, 4 and 5", () => {
     const t = await registerTeam();
     const ids: Record<string, string> = {};
     for (const code of ["R-1", "R-2", "R-3", "R-4"])
-      ids[code] = await newEntry(t.owner.db, t.projectId, code, { planned_on: "2025-06-01" });
+      ids[code] = await newEntry(t.owner.db, t.projectId, code, {
+        kind: "drawing",
+        planned_on: "2025-06-01",
+      });
     const rework = async (code: string, remarks: string[], sorted: number) => {
       await deposit(t, ids[code] ?? "", "A");
       const doc = await importReturn(t.owner.db, t.projectId, code, "A", null, remarks);

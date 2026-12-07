@@ -171,7 +171,7 @@ describe("recurring remarks (R37b)", () => {
 
 describe("past the API's 1,000 rows (R37b)", () => {
   it("reads a theme whose remarks are older than the latest 1,000", async () => {
-    const entry = await newEntry(p.owner.db, p.p1, "NDC-RC-09");
+    const entry = await newEntry(p.owner.db, p.p1, "NDC-RC-09", { kind: "drawing" });
     await deposit(p, entry, "A");
     await importReturn(
       p.owner.db,

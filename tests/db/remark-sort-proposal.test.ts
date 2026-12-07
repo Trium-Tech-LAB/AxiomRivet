@@ -46,7 +46,7 @@ class Scripted implements SortModel {
 }
 
 async function returnWith(t: Team, code: string, remarks: string[]) {
-  const entryId = await newEntry(t.owner.db, t.projectId, code);
+  const entryId = await newEntry(t.owner.db, t.projectId, code, { kind: "drawing" });
   await deposit(t, entryId, "A");
   return importReturn(t.owner.db, t.projectId, code, "A", "VAO", remarks);
 }

@@ -134,8 +134,31 @@ test("bug 1: a .zip of pieces for the office's package imports every file", asyn
   ).toBeVisible();
   const pending = panel.getByTestId("pending-links");
   await expect(pending).toContainText(p.officeName);
-  await pending.getByRole("button", { name: c.contract.exposureConfirm }).click();
+  // Re-verification of main: the confirmation is recorded, so a reload still asks for it.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(pending).toContainText(p.officeName);
+  await expect(pending).toContainText("CCTP_CVC_indA.pdf");
+  // One of ours without the role to link sees it listed, never "no external party reads that
+  // package" (who reads it is withheld from that role), and no button it could not use.
+  await signIn(page, p.checker);
+  await page.goto(`/projects/${p.projectId}`);
+  await page.waitForLoadState("networkidle");
+  await expect(pending).toContainText("CCTP_CVC_indA.pdf");
+  await expect(pending).toContainText(c.specification.pendingLinks.someone);
+  await expect(pending).toContainText(c.specification.pendingLinks.byManager);
+  await expect(pending.getByRole("button")).toHaveCount(0);
+  await signIn(page, p.owner);
+  await page.goto(`/projects/${p.projectId}`);
+  await page.waitForLoadState("networkidle");
+  await pending.getByRole("button", { name: c.specification.pendingLinks.leave }).click();
   await expect(pending).toHaveCount(0);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(panel).toBeVisible();
+  await expect(pending).toHaveCount(0);
+  const links = must(await p.owner.db.from("document_work_package").select("work_package_id"));
+  expect(links).toEqual([]);
 });
 
 test("bug 2: a note the office deposits is read from the register before it can be verified", async ({

@@ -88,9 +88,18 @@ beforeAll(async () => {
       p_trade: "hvac",
     }),
   );
-  entry.internal = await newEntry(owner.db, projectId, "NDC-INT", { work_package_id: A });
-  entry.external = await newEntry(owner.db, projectId, "NDC-EXT", { work_package_id: A });
-  entry.other = await newEntry(owner.db, projectId, "NDC-OTH", { work_package_id: A });
+  entry.internal = await newEntry(owner.db, projectId, "NDC-INT", {
+    work_package_id: A,
+    kind: "calculation_note",
+  });
+  entry.external = await newEntry(owner.db, projectId, "NDC-EXT", {
+    work_package_id: A,
+    kind: "calculation_note",
+  });
+  entry.other = await newEntry(owner.db, projectId, "NDC-OTH", {
+    work_package_id: A,
+    kind: "calculation_note",
+  });
   for (const id of Object.values(entry)) done(await event(owner.db, id, "drafted", { index: "A" }));
   const X = await must(
     owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE Exemple X" }),

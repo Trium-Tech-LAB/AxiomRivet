@@ -50,8 +50,14 @@ beforeAll(async () => {
   });
   // Calculation notes: one of design office X on A, one of design office Y on B, both
   // inventoried by the simulated model.
-  const noteX = await newEntry(p.owner.db, p.projectId, "ST-NDC-X", { work_package_id: p.wp.A });
-  const noteY = await newEntry(p.owner.db, p.projectId, "ST-NDC-Y", { work_package_id: p.wp.B });
+  const noteX = await newEntry(p.owner.db, p.projectId, "ST-NDC-X", {
+    work_package_id: p.wp.A,
+    kind: "calculation_note",
+  });
+  const noteY = await newEntry(p.owner.db, p.projectId, "ST-NDC-Y", {
+    work_package_id: p.wp.B,
+    kind: "calculation_note",
+  });
   for (const [entry, party] of [
     [noteX, p.parties.X],
     [noteY, p.parties.Y],

@@ -182,6 +182,18 @@ export const recordIndexEvent = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    // Maintainer's decision (2026-12-07, "Exiger le fichier"): the index of a calculation note is
+    // recorded with its file (recordIndexWithFileFn), never without it.
+    if (data.kind === "drafted") {
+      const entry = await supabase
+        .from("register_entry")
+        .select("kind")
+        .eq("id", data.entryId)
+        .maybeSingle();
+      if (entry.error) throw new Error(entry.error.message);
+      if (entry.data?.kind === "calculation_note")
+        return { ok: false as const, error: "noteFileRequired" as const };
+    }
     const { error } = await supabase.rpc("record_index_event", {
       p_entry_id: data.entryId,
       p_kind: data.kind,

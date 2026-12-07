@@ -285,9 +285,13 @@ export const fr: Messages = {
       title: "En attente de votre confirmation",
       item: "{file} n'est pas encore rattaché au lot {code} : {parties} le lira dès qu'il le sera.",
       someone: "un intervenant externe",
+      noReader:
+        "{file} n'est pas encore rattaché au lot {code} : plus aucun intervenant externe ne lit ce lot.",
       unlinked:
         "Une pièce laissée non rattachée est commune à tous les comptes internes du projet ; aucun bureau d'études ne la lit.",
       leave: "Laisser non rattaché",
+      byManager:
+        "Un administrateur ou le responsable des modifications le confirme ou le laisse non rattaché.",
       failed: "Le rattachement a été refusé. Rattachez la pièce depuis l'écran Contrat.",
     },
     failed:
@@ -1752,6 +1756,9 @@ export const fr: Messages = {
     result: "{imported} importés · {failed} non importés",
     expired: "Expiré : déposez le fichier à nouveau.",
     laterIndexMissing: "Non importé : l’indice ultérieur qui le remplace n’a pas été importé.",
+    interrupted: "Non terminé : confirmez de nouveau ce fichier.",
+    interruptedFile:
+      "{file} n’a pas été terminé. S’il figure sur l’écran Contrat, rattachez-y ses lots ; sinon, déposez-le de nouveau.",
   },
   pieceKinds: {
     cctp: "CCTP",
@@ -2368,6 +2375,7 @@ export const fr: Messages = {
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
         "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez au BE le fichier de cet indice, ou renvoyez l'indice.",
+      noteFileRequired: "L'indice d'une note de calcul s'enregistre avec son fichier.",
       noAccount: "Refusé.",
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",

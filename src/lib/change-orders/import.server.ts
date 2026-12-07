@@ -6,6 +6,7 @@ import { indexDocument } from "../search/index.server";
 import {
   linkMissing,
   linkWorkPackages,
+  mayLink,
   type SpecificationImportResult,
   sha256,
 } from "../specification/import.server";
@@ -47,14 +48,8 @@ export async function importChangeOrderFile(
     .maybeSingle();
   if (existing.error) throw new Error(existing.error.message);
   // Linking a work package needs the administrator or change manager role (as before).
-  if (order.workPackageIds.length > 0) {
-    const allowed = await supabase.rpc("has_role", {
-      p_project_id: projectId,
-      p_roles: ["administrator", "change_manager"],
-    });
-    if (allowed.error) throw new Error(allowed.error.message);
-    if (!allowed.data) return { ok: false, error: "forbidden" };
-  }
+  if (!(await mayLink(supabase, projectId, order.workPackageIds)))
+    return { ok: false, error: "forbidden" };
   if (existing.data) {
     // The same bytes already imported as another kind of piece are not made a change order.
     if (existing.data.phase !== "change_order") return { ok: false, error: "notChangeOrder" };

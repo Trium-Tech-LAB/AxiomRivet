@@ -281,9 +281,12 @@ export const en = {
       title: "Waiting for your confirmation",
       item: "{file} is not linked to {code} yet: {parties} will read it once it is linked.",
       someone: "an external party",
+      noReader:
+        "{file} is not linked to {code} yet: no external party reads that package any more.",
       unlinked:
         "A piece left unlinked is common to every internal account of the project; no design office reads it.",
       leave: "Leave unlinked",
+      byManager: "An administrator or change manager confirms it or leaves it unlinked.",
       failed: "The link was refused. Link it from the contract screen.",
     },
     failed:
@@ -1722,6 +1725,9 @@ export const en = {
     result: "{imported} imported \u00b7 {failed} not imported",
     expired: "Expired: drop the file again.",
     laterIndexMissing: "Not imported: the later index that supersedes it was not imported.",
+    interrupted: "Not finished: confirm this file again.",
+    interruptedFile:
+      "{file} was not finished. If the contract screen lists it, link its work packages there; otherwise drop it again.",
   },
   pieceKinds: {
     cctp: "CCTP",
@@ -2331,6 +2337,7 @@ export const en = {
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
         "This file is identical to a document already imported for another entry or index: ask the design office for the file of this index, or return the index.",
+      noteFileRequired: "A calculation note's index is recorded with its file.",
       noAccount: "Refused.",
       invalid: "Refused.",
       duplicate: "This code is already in the register.",

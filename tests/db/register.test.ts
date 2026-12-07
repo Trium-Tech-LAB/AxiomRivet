@@ -40,7 +40,7 @@ describe("lifecycle of a deliverable, index by index", () => {
 
   it("derives holder, step and deposit date from the recorded rows through indices A and B", async () => {
     const code = "CVC-NDC-001";
-    const entryId = await newEntry(t.owner.db, t.projectId, code);
+    const entryId = await newEntry(t.owner.db, t.projectId, code, { kind: "drawing" });
     const seen: { step: string; holder: string | null; index: string | null }[] = [];
     const look = async () => {
       const s = await stateOf(t.owner.db, entryId);
@@ -105,7 +105,7 @@ describe("lifecycle of a deliverable, index by index", () => {
   });
 
   it("ends the cycle on a visa without remarks", async () => {
-    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-010");
+    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-010", { kind: "drawing" });
     await deposit(t, entryId, "A");
     await importReturn(t.owner.db, t.projectId, "CVC-PLN-010", "A", null, []);
     const s = await stateOf(t.owner.db, entryId);
@@ -113,7 +113,7 @@ describe("lifecycle of a deliverable, index by index", () => {
   });
 
   it("refuses a deposit before approval, and an approval by the checker", async () => {
-    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-020");
+    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-020", { kind: "drawing" });
     expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error?.code).toBe(
       WRONG_STEP,
     );
@@ -157,7 +157,7 @@ describe("lifecycle of a deliverable, index by index", () => {
   });
 
   it("gives each act to its role, and returns an index to the design office with a reason", async () => {
-    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-030");
+    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-030", { kind: "drawing" });
     expect((await event(t.checker.db, entryId, "drafted", { index: "A" })).error?.code).toBe(
       PERMISSION_DENIED,
     );
@@ -176,7 +176,7 @@ describe("lifecycle of a deliverable, index by index", () => {
   });
 
   it("never reuses the name of a deposited index", async () => {
-    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-040");
+    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-040", { kind: "drawing" });
     await deposit(t, entryId, "A");
     const documentId = await importReturn(t.owner.db, t.projectId, "CVC-PLN-040", "A", "REF", [
       "Reprendre.",
@@ -199,7 +199,7 @@ describe("rows that record decisions", () => {
   let entryId: string;
   beforeAll(async () => {
     t = await registerTeam();
-    entryId = await newEntry(t.owner.db, t.projectId, "CVC-INS-001");
+    entryId = await newEntry(t.owner.db, t.projectId, "CVC-INS-001", { kind: "drawing" });
     await deposit(t, entryId, "A");
     const documentId = await importReturn(t.owner.db, t.projectId, "CVC-INS-001", "A", "VAO", [
       "Une remarque.",
@@ -325,7 +325,7 @@ describe("the sort of remarks at intake", () => {
   let ids: string[];
   beforeAll(async () => {
     t = await registerTeam();
-    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-TRI-001");
+    const entryId = await newEntry(t.owner.db, t.projectId, "CVC-TRI-001", { kind: "drawing" });
     await deposit(t, entryId, "A");
     documentId = await importReturn(t.owner.db, t.projectId, "CVC-TRI-001", "A", "VAO", [
       "Remarque un.",
@@ -423,7 +423,9 @@ describe("the sort of remarks at intake", () => {
         ?.code,
     ).toBe(PERMISSION_DENIED);
     const other = await registerTeam();
-    const otherEntry = await newEntry(other.owner.db, other.projectId, "CVC-TRI-002");
+    const otherEntry = await newEntry(other.owner.db, other.projectId, "CVC-TRI-002", {
+      kind: "drawing",
+    });
     await deposit(other, otherEntry, "A");
     const otherDoc = await importReturn(other.owner.db, other.projectId, "CVC-TRI-002", "A", null, [
       "Autre.",
@@ -447,7 +449,7 @@ describe("register status from the project's review codes", () => {
     const t = await registerTeam();
     const [toDo, waiting, unmapped, accepted, refused] = await Promise.all(
       ["S-1", "S-2", "S-3", "S-4", "S-5"].map((code) =>
-        newEntry(t.owner.db, t.projectId, code, { planned_on: "2025-01-10" }),
+        newEntry(t.owner.db, t.projectId, code, { kind: "drawing", planned_on: "2025-01-10" }),
       ),
     );
     for (const id of [waiting, unmapped, accepted, refused]) await deposit(t, id ?? "", "A");

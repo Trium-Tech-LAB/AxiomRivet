@@ -145,6 +145,8 @@ function do1Expected(): Record<string, string[]> {
     "digest_sent",
     // R17: reference texts and the deployment's licence; this fixture holds none.
     "licence_declaration",
+    // Pending links of imports: never read by an external party (import-external.test.ts).
+    "link_request",
     // R22a: rejected suggestions, read as R12a's links (link-suggestions.test.ts).
     "link_suggestion_rejection",
     "model_call",

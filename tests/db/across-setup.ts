@@ -162,6 +162,7 @@ export async function acrossProject(): Promise<AcrossProject> {
     team.owner.db.rpc("create_party", { p_project_id: team.projectId, p_name: "BE Exemple" }),
   );
   const entry = await newEntry(team.owner.db, team.projectId, "NDC-AX-01", {
+    kind: "calculation_note",
     work_package_id: wp,
   });
   await must(team.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: X }));

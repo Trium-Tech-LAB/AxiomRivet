@@ -121,14 +121,8 @@ export async function importSpecificationFile(
   if (existing.error) throw new Error(existing.error.message);
   // Linking a work package needs the administrator or change manager role: refused before
   // anything is stored, as when the import linked them itself.
-  if (piece.workPackageIds.length > 0) {
-    const allowed = await supabase.rpc("has_role", {
-      p_project_id: projectId,
-      p_roles: ["administrator", "change_manager"],
-    });
-    if (allowed.error) throw new Error(allowed.error.message);
-    if (!allowed.data) return { ok: false, error: "forbidden" };
-  }
+  if (!(await mayLink(supabase, projectId, piece.workPackageIds)))
+    return { ok: false, error: "forbidden" };
   if (existing.data) {
     const fragmentCount = existing.data.fragment[0]?.count ?? 0;
     return {
@@ -228,9 +222,43 @@ export async function linkMissing(supabase: Client, documentId: string, workPack
 }
 
 /**
+ * Whether the caller may link pieces of the project to these work packages: the administrator
+ * or change manager role, and each package of the project and within the caller's scope (a
+ * limited account sees every package, links only its own). Checked before anything is stored.
+ */
+export async function mayLink(supabase: Client, projectId: string, workPackageIds: string[]) {
+  if (workPackageIds.length === 0) return true;
+  const allowed = await supabase.rpc("has_role", {
+    p_project_id: projectId,
+    p_roles: ["administrator", "change_manager"],
+  });
+  if (allowed.error) throw new Error(allowed.error.message);
+  if (!allowed.data) return false;
+  const ids = [...new Set(workPackageIds)];
+  const packages = await supabase
+    .from("work_package")
+    .select("id")
+    .eq("project_id", projectId)
+    .in("id", ids);
+  if (packages.error) throw new Error(packages.error.message);
+  if (packages.data.length !== ids.length) return false;
+  for (const id of ids) {
+    const scoped = await supabase.rpc("in_scope", {
+      p_project_id: projectId,
+      p_work_package_id: id,
+    });
+    if (scoped.error) throw new Error(scoped.error.message);
+    if (!scoped.data) return false;
+  }
+  return true;
+}
+
+/**
  * Links a new piece to its work packages. A package an external party holds is not linked: it is
- * returned with the parties that would read the piece, for the person to confirm on screen
- * (`linkWorkPackageFn` with `confirmExternal`), as the contract screen does.
+ * returned with the parties that would read the piece, and recorded as a pending link
+ * (`link_request`), so the imports page asks for it until a person links it or leaves it
+ * unlinked, even after a reload (`linkWorkPackageFn` with `confirmExternal`, as the contract
+ * screen does).
  */
 export async function linkWorkPackages(
   supabase: Client,
@@ -262,6 +290,14 @@ export async function linkWorkPackages(
     // A party granted the package meanwhile, or any other refusal: asked on screen, where the
     // confirmation reads again who would read the piece.
     if (linked.error) pending.push({ workPackageId, readers: [] });
+  }
+  for (const { workPackageId } of pending) {
+    const recorded = await supabase.rpc("record_link_request", {
+      p_document_id: documentId,
+      p_work_package_id: workPackageId,
+      p_action: "requested",
+    });
+    if (recorded.error) throw new Error(recorded.error.message);
   }
   return pending;
 }

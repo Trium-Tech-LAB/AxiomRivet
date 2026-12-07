@@ -5,6 +5,7 @@ import { type Locale, translate } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { importExecutionFile } from "../../src/lib/execution/import.server";
+import { settleInventory } from "../db/deposit-setup";
 import type { newUser } from "../db/helpers";
 import { deposit, importReturn, must, newEntry, registerTeam } from "../db/register-setup";
 import { NOTE_PDF } from "../fixtures/calc-notes";
@@ -55,22 +56,25 @@ for (const [locale, c] of [
         .select("id"),
     );
     const accepted = await newEntry(t.owner.db, t.projectId, "07-NDC-001", { work_package_id: wp });
-    await deposit(t, accepted, "A");
-    const imported = await importExecutionFile(
-      t.owner.db,
-      t.projectId,
-      {
-        name: NOTE_PDF.file,
-        type: "",
-        bytes: new Uint8Array(
-          readFileSync(
-            fileURLToPath(new URL(`../fixtures/files/${NOTE_PDF.file}`, import.meta.url)),
+    // A calculation note's index is verified once its file is read and inventoried.
+    await deposit(t, accepted, "A", undefined, async () => {
+      const imported = await importExecutionFile(
+        t.owner.db,
+        t.projectId,
+        {
+          name: NOTE_PDF.file,
+          type: "",
+          bytes: new Uint8Array(
+            readFileSync(
+              fileURLToPath(new URL(`../fixtures/files/${NOTE_PDF.file}`, import.meta.url)),
+            ),
           ),
-        ),
-      },
-      { entryId: accepted, index: "A" },
-    );
-    if (!imported.ok) throw new Error(imported.error);
+        },
+        { entryId: accepted, index: "A" },
+      );
+      if (!imported.ok) throw new Error(imported.error);
+      await settleInventory(t.checker.db, imported.documentId);
+    });
     await importReturn(t.owner.db, t.projectId, "07-NDC-001", "A", "VSO", []);
     await newEntry(t.owner.db, t.projectId, "07-PLN-002", { work_package_id: wp });
 

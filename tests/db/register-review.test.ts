@@ -32,7 +32,7 @@ const rework = async (t: Team, documentId: string) => {
 describe("review of the register (R10)", () => {
   it("refuses a visa before the deposit of a drafted index, and leaves chains without entry free", async () => {
     const t = await registerTeam();
-    const entryId = await newEntry(t.owner.db, t.projectId, "REV-001");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-001", { kind: "drawing" });
     expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
     expect((await event(t.checker.db, entryId, "verified")).error).toBeNull();
     const early = await t.owner.db.rpc("import_review_return", {
@@ -60,7 +60,7 @@ describe("review of the register (R10)", () => {
 
   it("records a deposit and a visa in the audit trail", async () => {
     const t = await registerTeam();
-    const entryId = await newEntry(t.owner.db, t.projectId, "REV-002");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-002", { kind: "drawing" });
     await deposit(t, entryId, "A");
     const submission = await must(
       t.owner.db.from("submission").select("id").eq("document_code", "REV-002").single(),
@@ -124,7 +124,7 @@ describe("review of the register (R10)", () => {
 
   it("holds an unmapped review code with us instead of ending the cycle", async () => {
     const t = await registerTeam();
-    const entryId = await newEntry(t.owner.db, t.projectId, "REV-004");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-004", { kind: "drawing" });
     await deposit(t, entryId, "A");
     await importReturn(t.owner.db, t.projectId, "REV-004", "A", "XYZ", []);
     let s = await stateOf(t.owner.db, entryId);
@@ -143,7 +143,7 @@ describe("review of the register (R10)", () => {
     const t = await registerTeam();
     await grant(t, t.checker.email, "approver");
     await grant(t, t.outsider.email, "checker");
-    const entryId = await newEntry(t.owner.db, t.projectId, "REV-005");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-005", { kind: "drawing" });
     expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
     expect((await event(t.checker.db, entryId, "verified")).error).toBeNull();
     expect(
@@ -158,7 +158,7 @@ describe("review of the register (R10)", () => {
 
   it("never brings back an abandoned index after a later one was deposited", async () => {
     const t = await registerTeam();
-    const entryId = await newEntry(t.owner.db, t.projectId, "REV-006");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-006", { kind: "drawing" });
     expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
     expect(
       (await event(t.checker.db, entryId, "verification_returned", { reason: "Abandonné" })).error,
@@ -173,7 +173,7 @@ describe("review of the register (R10)", () => {
 
   it("dates a deposit between its approval and today in Paris", async () => {
     const t = await registerTeam();
-    const entryId = await newEntry(t.owner.db, t.projectId, "REV-007");
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-007", { kind: "drawing" });
     for (const [db, kind] of [
       [t.owner.db, "drafted"],
       [t.checker.db, "verified"],
@@ -190,7 +190,7 @@ describe("review of the register (R10)", () => {
   it("gives one refusal for unknown and foreign remarks", async () => {
     const t = await registerTeam();
     const other = await registerTeam();
-    const entryId = await newEntry(other.owner.db, other.projectId, "REV-008");
+    const entryId = await newEntry(other.owner.db, other.projectId, "REV-008", { kind: "drawing" });
     await deposit(other, entryId, "A");
     const doc = await importReturn(other.owner.db, other.projectId, "REV-008", "A", null, ["X."]);
     const foreign = (
