@@ -256,6 +256,56 @@ export const recordPrecedenceFn = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/**
+ * The links imports left waiting for a person's confirmation (an external party would read the
+ * piece), with the parties that would read it now. Our accounts with full access only.
+ */
+export const listPendingLinks = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const rows = await supabase.rpc("pending_links", { p_project_id: data.projectId });
+    if (rows.error) throw new Error(rows.error.message);
+    const pieces = new Map<
+      string,
+      {
+        documentId: string;
+        fileName: string;
+        pendingLinks: { workPackageId: string; readers: { id: string; name: string }[] }[];
+      }
+    >();
+    for (const r of rows.data) {
+      const exposure = await supabase.rpc("link_exposure", {
+        p_document_id: r.document_id,
+        p_work_package_id: r.work_package_id,
+      });
+      const readers = exposure.error
+        ? []
+        : exposure.data.map((p) => ({ id: p.party_id, name: p.name }));
+      const piece = pieces.get(r.document_id) ?? {
+        documentId: r.document_id,
+        fileName: r.file_name,
+        pendingLinks: [],
+      };
+      piece.pendingLinks.push({ workPackageId: r.work_package_id, readers });
+      pieces.set(r.document_id, piece);
+    }
+    return [...pieces.values()];
+  });
+
+/** A person leaves a pending piece unlinked from that work package: it is asked no more. */
+export const leaveUnlinkedFn = createServerFn({ method: "POST" })
+  .validator(z.object({ documentId: z.uuid(), workPackageId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_link_request", {
+      p_document_id: data.documentId,
+      p_work_package_id: data.workPackageId,
+      p_action: "left_unlinked",
+    });
+    return outcome(error);
+  });
+
 /** The work packages a piece may be linked to at import. */
 export const listWorkPackages = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))

@@ -229,8 +229,10 @@ export async function linkMissing(supabase: Client, documentId: string, workPack
 
 /**
  * Links a new piece to its work packages. A package an external party holds is not linked: it is
- * returned with the parties that would read the piece, for the person to confirm on screen
- * (`linkWorkPackageFn` with `confirmExternal`), as the contract screen does.
+ * returned with the parties that would read the piece, and recorded as a pending link
+ * (`link_request`), so the imports page asks for it until a person links it or leaves it
+ * unlinked, even after a reload (`linkWorkPackageFn` with `confirmExternal`, as the contract
+ * screen does).
  */
 export async function linkWorkPackages(
   supabase: Client,
@@ -262,6 +264,14 @@ export async function linkWorkPackages(
     // A party granted the package meanwhile, or any other refusal: asked on screen, where the
     // confirmation reads again who would read the piece.
     if (linked.error) pending.push({ workPackageId, readers: [] });
+  }
+  for (const { workPackageId } of pending) {
+    const recorded = await supabase.rpc("record_link_request", {
+      p_document_id: documentId,
+      p_work_package_id: workPackageId,
+      p_action: "requested",
+    });
+    if (recorded.error) throw new Error(recorded.error.message);
   }
   return pending;
 }

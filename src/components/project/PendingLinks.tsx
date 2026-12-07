@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
-import { linkWorkPackageFn } from "@/lib/contract/contract";
+import { leaveUnlinkedFn, linkWorkPackageFn } from "@/lib/contract/contract";
 
 export type PendingPiece = {
   documentId: string;
@@ -13,9 +13,10 @@ export type PendingPiece = {
 };
 
 /**
- * The work packages an import left unlinked because an external party holding them would read
+ * The work packages imports left unlinked because an external party holding them would read
  * the piece (R11): each is linked only once a person confirms what that party will read, as on
- * the contract screen, or left unlinked.
+ * the contract screen, or left unlinked. Recorded in the database, so they are asked again after
+ * a reload until a person decides.
  */
 export function PendingLinks({
   pieces,
@@ -27,6 +28,7 @@ export function PendingLinks({
   const t = useT();
   const router = useRouter();
   const link = useServerFn(linkWorkPackageFn);
+  const leave = useServerFn(leaveUnlinkedFn);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState(false);
   // The parties read again at a confirmation, when they changed since the import showed them.
@@ -86,7 +88,19 @@ export function PendingLinks({
             >
               {t("contract.exposureConfirm")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => close(r)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                setFailed(false);
+                const outcome = await leave({
+                  data: { documentId: r.documentId, workPackageId: r.workPackageId },
+                });
+                if (!outcome.ok) return setFailed(true);
+                close(r);
+                await router.invalidate();
+              }}
+            >
               {t("specification.pendingLinks.leave")}
             </Button>
           </div>

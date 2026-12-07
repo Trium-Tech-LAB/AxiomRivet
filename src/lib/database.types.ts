@@ -1929,6 +1929,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"link_request": {
+                  Row: {
+                    "action": string,"decided_at": string,"decided_by": string,"document_id": string,"id": string,"project_id": string,"seq": number,"work_package_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"decided_at"?: string,"decided_by"?: string,"document_id": string,"id"?: string,"project_id": string,"seq"?: never,"work_package_id": string
+                  }
+                  Update: {
+                    "action"?: string,"decided_at"?: string,"decided_by"?: string,"document_id"?: string,"id"?: string,"project_id"?: string,"seq"?: never,"work_package_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "link_request_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "link_request_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "link_request_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 },"link_suggestion_rejection": {
                   Row: {
                     "author_id": string,"created_at": string,"evidence": (string)[],"from_entry_id": string,"id": string,"project_id": string,"seq": number,"to_entry_id": string
@@ -5699,6 +5731,11 @@ isOneToOne: false
 "passage_letters":
 { Args: { "p_text": string }; Returns: number
                            },
+"pending_links":
+{ Args: { "p_project_id": string }; Returns: {
+              "document_id": string,"file_name": string,"requested_at": string,"work_package_id": string
+            }[]
+                           },
 "piece_revised":
 { Args: { "p_document_id": string }; Returns: boolean
                            },
@@ -5784,6 +5821,9 @@ isOneToOne: false
                            },
 "record_licence_declaration":
 { Args: { "p_covers_external_party": boolean,"p_covers_model_provider": boolean,"p_covers_shared_storage": boolean,"p_declared_by_name": string,"p_holder": string,"p_licence_reference": string,"p_scope": string }; Returns: string
+                           },
+"record_link_request":
+{ Args: { "p_action": string,"p_document_id": string,"p_work_package_id": string }; Returns: string
                            },
 "record_model_call":
 { Args: { "p_model": string,"p_task": Database["public"]['Enums']["model_task"] }; Returns: undefined

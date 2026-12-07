@@ -8,7 +8,7 @@ import { SpecificationPanel } from "@/components/project/SpecificationPanel";
 import { MembersPanel } from "@/components/workflow/WorkflowPanel";
 import { listChains } from "@/lib/chains/import";
 import { listCommentSources } from "@/lib/comments/import";
-import { listWorkPackages } from "@/lib/contract/contract";
+import { listPendingLinks, listWorkPackages } from "@/lib/contract/contract";
 import { getPhaseSources } from "@/lib/execution/execution";
 import { getIntake } from "@/lib/intake/intake";
 import { getProject } from "@/lib/projects";
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       replyTemplate,
       intake,
       phaseSources,
+      pendingLinks,
     ] = await Promise.all([
       getProject({ data }),
       listSpecifications({ data }),
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       getReplyTemplate({ data }),
       getIntake({ data }),
       getPhaseSources({ data }),
+      listPendingLinks({ data }),
     ]);
     const workflow = await getWorkflow({ data });
     return {
@@ -48,6 +50,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       replyTemplate,
       intake,
       phaseSources,
+      pendingLinks,
       workflow,
     };
   },
@@ -64,6 +67,7 @@ function ProjectPage() {
     replyTemplate,
     intake,
     phaseSources,
+    pendingLinks,
     workflow,
   } = Route.useLoaderData();
   return (
@@ -77,6 +81,7 @@ function ProjectPage() {
         specifications={specifications}
         workPackages={workPackages}
         intake={intake}
+        pendingLinks={pendingLinks}
       />
       <PhaseSourcesPanel projectId={project.id} sources={phaseSources} />
       <CommentsPanel projectId={project.id} sources={commentSources} />

@@ -222,3 +222,97 @@ describe("the contract baseline as a design office reads it", () => {
     expect(ours).toEqual([ccap.documentId]);
   });
 });
+
+// Re-verification of main after the fixes: the confirmation lived only in the page, so a reload
+// before answering left the piece with no package and no reminder. The request is recorded.
+describe("pending links as recorded", () => {
+  const pendingOf = async (db: Db, projectId: string) =>
+    (await must(db.rpc("pending_links", { p_project_id: projectId }))).map((r) => [
+      r.file_name,
+      r.work_package_id,
+    ]);
+
+  it("lists what an import left waiting until a person links it or leaves it unlinked", async () => {
+    const t = await projectWithOffice();
+    const cctp = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+      workPackageIds: [t.A, t.B],
+    });
+    // A second technical piece: the office reads it once linked (a CCAP it would not read).
+    const ccap = await importSpecificationFile(
+      t.owner.db,
+      t.projectId,
+      file("cctp-plain.docx", DOCX),
+      { kind: "cctp", workPackageIds: [t.A] },
+    );
+    if (!cctp.ok || !ccap.ok) throw new Error("import refused");
+    expect(await pendingOf(t.owner.db, t.projectId)).toEqual([
+      [CCTP_NUMBERED.file, t.A],
+      ["cctp-plain.docx", t.A],
+    ]);
+    // The same file again: still one pending link, not two.
+    await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+      workPackageIds: [t.A, t.B],
+    });
+    expect(await pendingOf(t.owner.db, t.projectId)).toHaveLength(2);
+    // The office, and a member who is not of our accounts with full access, read none of it.
+    expect(await pendingOf(t.office.db, t.projectId)).toEqual([]);
+    expect(await must(t.office.db.from("link_request").select("id"))).toEqual([]);
+    // Linked after confirmation: no longer pending.
+    await ok(
+      t.owner.db.rpc("link_document_work_package", {
+        p_document_id: cctp.documentId,
+        p_work_package_id: t.A,
+        p_confirm_external: true,
+      }),
+    );
+    // Left unlinked by a person: no longer pending either.
+    await ok(
+      t.owner.db.rpc("record_link_request", {
+        p_document_id: ccap.documentId,
+        p_work_package_id: t.A,
+        p_action: "left_unlinked",
+      }),
+    );
+    expect(await pendingOf(t.owner.db, t.projectId)).toEqual([]);
+    expect(await linked(t.owner.db, ccap.documentId)).toEqual([]);
+  });
+
+  it("is recorded only by those who may link, and never rewritten", async () => {
+    const t = await projectWithOffice();
+    const cctp = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+      workPackageIds: [t.A],
+    });
+    if (!cctp.ok) throw new Error("import refused");
+    for (const db of [t.producer.db, t.office.db]) {
+      const refused = await db.rpc("record_link_request", {
+        p_document_id: cctp.documentId,
+        p_work_package_id: t.A,
+        p_action: "left_unlinked",
+      });
+      expect(refused.error).not.toBeNull();
+    }
+    const direct = await t.owner.db.from("link_request").insert({
+      project_id: t.projectId,
+      document_id: cctp.documentId,
+      work_package_id: t.A,
+      action: "left_unlinked",
+    });
+    expect(direct.error).not.toBeNull();
+    const invalid = await t.owner.db.rpc("record_link_request", {
+      p_document_id: cctp.documentId,
+      p_work_package_id: t.A,
+      p_action: "linked",
+    });
+    expect(invalid.error).not.toBeNull();
+    const update = await t.owner.db
+      .from("link_request")
+      .update({ action: "left_unlinked" })
+      .eq("document_id", cctp.documentId)
+      .select("id");
+    expect(update.data ?? []).toEqual([]);
+    expect(await pendingOf(t.owner.db, t.projectId)).toEqual([[CCTP_NUMBERED.file, t.A]]);
+  });
+});

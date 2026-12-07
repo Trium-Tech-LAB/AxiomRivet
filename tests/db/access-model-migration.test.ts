@@ -321,6 +321,7 @@ describe("the catalog (design test 2)", () => {
         "record_baseline_entry",
         "record_datasheet_comparison",
         "record_index_event",
+        "record_link_request",
         "set_document_language",
         "record_precedence_order",
         "record_sampled_audit_verdict",

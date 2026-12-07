@@ -13,7 +13,7 @@ import type { getIntake } from "@/lib/intake/intake";
 import { importSpecification, type listSpecifications } from "@/lib/specification/import";
 import { AnchorLabel } from "./CommentsPanel";
 import { IntakePanel } from "./IntakePanel";
-import { PendingLinks } from "./PendingLinks";
+import { PendingLinks, type PendingPiece } from "./PendingLinks";
 import { FragmentLocation, PieceKind } from "./piece";
 
 type Specifications = Awaited<ReturnType<typeof listSpecifications>>;
@@ -32,11 +32,14 @@ export function SpecificationPanel({
   specifications,
   workPackages,
   intake,
+  pendingLinks,
 }: {
   projectId: string;
   specifications: Specifications;
   workPackages: { id: string; code: string }[];
   intake: Awaited<ReturnType<typeof getIntake>>;
+  /** Links imports left waiting for a confirmation, as recorded (they survive a reload). */
+  pendingLinks: PendingPiece[];
 }) {
   const t = useT();
   const router = useRouter();
@@ -51,10 +54,6 @@ export function SpecificationPanel({
     quantity: "",
   });
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // Each import starts its pending links afresh: a link left unlinked at an earlier import of the
-  // same file is offered again.
-  const [attempt, setAttempt] = useState(0);
-  const [importedName, setImportedName] = useState("");
   const [crashed, setCrashed] = useState(false);
   const [pending, setPending] = useState(false);
   const workbook = kind === "dpgf" && file?.name.toLowerCase().endsWith(".xlsx");
@@ -125,10 +124,8 @@ export function SpecificationPanel({
           );
           setPending(true);
           setCrashed(false);
-          setImportedName(file?.name ?? "");
           try {
             setOutcome(await importSpecification({ data }));
-            setAttempt((n) => n + 1);
             form.reset();
             setFile(null);
             setSheets(null);
@@ -250,19 +247,7 @@ export function SpecificationPanel({
           </AlertDescription>
         </Alert>
       )}
-      {outcome?.ok && outcome.pendingLinks.length > 0 && (
-        <PendingLinks
-          key={attempt}
-          pieces={[
-            {
-              documentId: outcome.documentId,
-              fileName: importedName,
-              pendingLinks: outcome.pendingLinks,
-            },
-          ]}
-          workPackages={workPackages}
-        />
-      )}
+      <PendingLinks pieces={pendingLinks} workPackages={workPackages} />
       {crashed && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{t("specification.failed")}</AlertDescription>
