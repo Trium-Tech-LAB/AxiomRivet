@@ -203,6 +203,10 @@ services:
     # Sized for a shared server of 4 CPUs and 8 GB, Lean's checks (up to 2 GB each) included.
     mem_limit: ${AXR_APP_MEMORY:-4g}
     pids_limit: 512
+    # An init as PID 1 reaps the processes left by checks and by `axr` commands run in this
+    # container. Without it, pnpm is PID 1 and reaps none: each selftest left about 300 zombies,
+    # and the sandbox could start no process once they reached pids_limit.
+    init: true
     cpus: ${AXR_APP_CPUS:-2}
     env_file: ${AXR_ETC:?}/app.env
     environment:
