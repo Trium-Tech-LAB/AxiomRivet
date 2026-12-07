@@ -52,7 +52,11 @@ for (const locale of ["en", "fr"] as const) {
     await box.fill("fan rate");
     await box.press("Enter");
     const hits = page.getByRole("list", { name: t("search.title") }).getByRole("listitem");
-    await expect(hits).toHaveCount(1);
+    // In hybrid mode (CI runs the suite again with SEARCH_MODE=hybrid) the vector index adds the
+    // nearest fragments after the full-text hit.
+    if (process.env.SEARCH_MODE === "hybrid")
+      await expect.poll(() => hits.count()).toBeGreaterThanOrEqual(1);
+    else await expect(hits).toHaveCount(1);
     await expect(hits.first()).toContainText(TECHNICAL_NOTE_DOCX.passage);
 
     // A person corrects the language on the contract screen.

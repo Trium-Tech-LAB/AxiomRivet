@@ -1,7 +1,7 @@
 // An in-house design office records its index with its file (R12, R15; maintainer 2026-12-06):
 // everything that can refuse the file is checked before the index is recorded, so a refused file
 // never leaves a recorded index without it (review of PR 50).
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { importExecutionFile, recordIndexWithFile } from "@/lib/execution/import.server";
 import { outcome } from "@/lib/workflow/workflow";
 import { fixtureBytes } from "./deposit-setup";
@@ -24,8 +24,13 @@ const documentsOf = (db: Db, entryId: string) =>
   must(db.from("document").select("id, index_label, type").eq("register_entry_id", entryId));
 
 describe("an index recorded with its file", () => {
+  // One team for the file: each test works on its own entries.
+  let t: Awaited<ReturnType<typeof registerTeam>>;
+  beforeAll(async () => {
+    t = await registerTeam();
+  });
+
   it("records the index and imports its file as the index's execution document", async () => {
-    const t = await registerTeam();
     const entryId = await newEntry(t.owner.db, t.projectId, "NDC-01");
     await expect(draft(t.owner.db, t.projectId, entryId, note)).resolves.toEqual({ ok: true });
     expect(await stateOf(t.owner.db, entryId)).toMatchObject({ step: "verification" });
@@ -35,7 +40,6 @@ describe("an index recorded with its file", () => {
   });
 
   it("records nothing when the file cannot be read", async () => {
-    const t = await registerTeam();
     const entryId = await newEntry(t.owner.db, t.projectId, "NDC-02");
     const scan = { name: "scan.pdf", type: "application/pdf", bytes: fixtureBytes("scan.pdf") };
     const refused = await draft(t.owner.db, t.projectId, entryId, scan);
@@ -45,7 +49,6 @@ describe("an index recorded with its file", () => {
   });
 
   it("records nothing when the same bytes are another index's document", async () => {
-    const t = await registerTeam();
     const first = await newEntry(t.owner.db, t.projectId, "NDC-03");
     const second = await newEntry(t.owner.db, t.projectId, "NDC-04");
     await must(event(t.owner.db, first, "drafted", { index: "A" }));
@@ -62,7 +65,6 @@ describe("an index recorded with its file", () => {
   });
 
   it("records nothing for an account that may not import", async () => {
-    const t = await registerTeam();
     const entryId = await newEntry(t.owner.db, t.projectId, "NDC-05");
     await expect(draft(t.checker.db, t.projectId, entryId, note)).resolves.toEqual({
       ok: false,
@@ -72,7 +74,6 @@ describe("an index recorded with its file", () => {
   });
 
   it("reports the recording's refusal without importing the file", async () => {
-    const t = await registerTeam();
     const entryId = await newEntry(t.owner.db, t.projectId, "NDC-06");
     await must(event(t.owner.db, entryId, "drafted", { index: "A" }));
     // The entry already awaits verification: a second drafting is refused, nothing is imported.
