@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { type MessageKey, useT } from "@/i18n";
+import { type MessageKey, useDateFormat, useT } from "@/i18n";
 import { SEPARATORS } from "@/lib/tags/pattern";
 import type { Listing, Placed } from "@/lib/tags/reconcile";
 import { getTags, readTags, setTagPattern } from "@/lib/tags/tags";
@@ -370,6 +370,7 @@ function DrawingsCard({ data }: { data: Data }) {
 
 function DrawingLine({ drawing: d, data }: { drawing: Data["drawings"][number]; data: Data }) {
   const t = useT();
+  const dateTime = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const { act, busy, errorAlert } = useAction();
   const [ocrAll, setOcrAll] = useState(false);
   const reading = d.reading;
@@ -385,7 +386,7 @@ function DrawingLine({ drawing: d, data }: { drawing: Data["drawings"][number]; 
       <span className="text-muted-foreground">
         {reading
           ? t("tags.drawings.reading", {
-              date: new Date(reading.createdAt).toLocaleString(),
+              date: dateTime.format(new Date(reading.createdAt)),
               mode: t(`tags.drawings.modes.${reading.mode as "auto"}`),
               pages: reading.pages.length,
               occurrences: reading.occurrences.length,

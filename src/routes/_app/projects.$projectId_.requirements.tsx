@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
+import { articleBefore } from "@/lib/article";
 import { MAX_CLASS_COMPONENTS } from "@/lib/checks/rules";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { getProject } from "@/lib/projects";
@@ -255,7 +256,9 @@ function RequirementsPage() {
                     </>
                   )}
                 </p>
-                {f.article && <span className="mr-2 font-medium">{f.article}</span>}
+                {articleBefore(f.article, f.text) && (
+                  <span className="mr-2 font-medium">{f.article}</span>
+                )}
                 <span className="whitespace-pre-line">{f.text}</span>
                 {refusedFragmentIds.includes(f.id) && (
                   <Badge variant="outline" className="ml-2">

@@ -92,8 +92,9 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
+// Labels wrap in the side column rather than being cut; the phone bar scrolls on one line.
 const item =
-  "flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-[0.9375rem] font-medium whitespace-nowrap text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-link [&_svg]:size-[18px] [&_svg]:shrink-0";
+  "flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-[0.9375rem] leading-tight font-medium whitespace-nowrap text-foreground md:py-1.5 md:whitespace-normal hover:bg-card focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-link [&_svg]:size-[18px] [&_svg]:shrink-0";
 
 function Group({ label, children }: { label?: MessageKey; children: ReactNode }) {
   const t = useT();

@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useDateFormat, useT } from "@/i18n";
 import {
   clearEquipmentFlag,
   type EquipmentDrawing,
@@ -131,6 +131,7 @@ function Flags({ line, canWrite }: { line: EquipmentLine; canWrite: boolean }) {
 
 function LinesTable({ data, onOpen }: { data: Data; onOpen: (id: string) => void }) {
   const t = useT();
+  const dateTime = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const hydrated = useHydrated();
   const [editing, setEditing] = useState<string | null>(null);
   return (
@@ -173,7 +174,7 @@ function LinesTable({ data, onOpen }: { data: Data; onOpen: (id: string) => void
                       <ul>
                         {l.versions.map((v) => (
                           <li key={v.id}>
-                            {new Date(v.createdAt).toLocaleString()} &middot; {v.designation}
+                            {dateTime.format(new Date(v.createdAt))} &middot; {v.designation}
                             {v.datasheet && <> &middot; {v.datasheet}</>} &middot;{" "}
                             {t(`equipment.origins.${v.origin}`)}
                           </li>

@@ -1070,8 +1070,12 @@ export function EntryDetail({
               className="flex items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (producer)
-                  void run(() => assign({ data: { entryId: row.entryId, partyId: producer } }));
+                const party = parties.find((p) => p.id === producer);
+                if (!party) return;
+                // Handing a deliverable to another party opens it to that party: asked once.
+                const name = party.name ?? t("register.holders.us");
+                if (!window.confirm(t("register.office.confirmAssign", { party: name }))) return;
+                void run(() => assign({ data: { entryId: row.entryId, partyId: producer } }));
               }}
             >
               <div className="flex flex-col gap-1">

@@ -76,7 +76,10 @@ export function Lanes({ events, row }: { events: IndexEvent[]; row: RegisterRow 
                 first && "border-l",
               )}
             >
-              {first && `${t("register.columns.index")} ${indexOf(d.index)}`}
+              {first &&
+                (d.index
+                  ? `${t("register.columns.index")} ${d.index}`
+                  : t("register.nextIndexHeading"))}
             </span>
           );
         })}

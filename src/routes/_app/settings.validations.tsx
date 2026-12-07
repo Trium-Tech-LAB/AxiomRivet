@@ -5,8 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { type MessageKey, useLocale, useT } from "@/i18n";
-import type { Database } from "@/lib/database.types";
+import { subjectLabel } from "@/components/validation/subject";
+import { useLocale, useT } from "@/i18n";
 import {
   decideValidationFn,
   getValidations,
@@ -20,15 +20,9 @@ export const Route = createFileRoute("/_app/settings/validations")({
 
 type Loaded = Extract<Awaited<ReturnType<typeof getValidations>>, { ok: true }>;
 type Subject = Loaded["subjects"][number];
-type CheckRule = Database["public"]["Enums"]["check_rule"];
 const STATUSES = ["validated", "not_validated", "withdrawn"] as const;
 
-/** A subject's name: a rule's label from the checks catalog, a feature's from this screen's. */
-function subjectLabel(t: ReturnType<typeof useT>, s: Subject) {
-  return s.kind === "rule"
-    ? t(`checks.rules.${s.key as CheckRule}`)
-    : t(`validations.features.${s.key}` as MessageKey);
-}
+const subjectName = (t: ReturnType<typeof useT>, s: Subject) => subjectLabel(t, s.kind, s.key);
 
 /**
  * Who validated what (ROADMAP, continuous improvement): every rule and model-based feature the
@@ -83,7 +77,7 @@ function SubjectRow({ subject: s, canDecide }: { subject: Subject; canDecide: bo
       data-testid={`subject-${s.key}-${s.version}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{subjectLabel(t, s)}</span>
+        <span className="font-medium">{subjectName(t, s)}</span>
         <span className="text-muted-foreground">
           {t(`validations.kinds.${s.kind}`)} · {t("validations.version", { version: s.version })}
         </span>

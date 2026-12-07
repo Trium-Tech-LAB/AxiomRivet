@@ -252,7 +252,10 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
               />
             </div>
           )}
-          <Button disabled={pending}>{t("office.deposit", { index })}</Button>
+          <Button disabled={pending}>
+            {/* After our return the same index is drafted again: say so, not a first deposit. */}
+            {t(index === work.index ? "office.depositAgain" : "office.deposit", { index })}
+          </Button>
         </form>
       )}
       <Refusal error={error} />

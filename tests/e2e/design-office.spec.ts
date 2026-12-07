@@ -80,6 +80,7 @@ for (const [locale, c] of [
     await page.waitForLoadState("networkidle");
     await page.getByText(c.register.more).click();
     await page.getByLabel(c.register.office.producedBy).selectOption({ label: officeName });
+    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: c.register.office.assign }).click();
     await page.getByRole("link", { name: c.nav.withDesignOffice }).click();
     await expect(page.getByTestId("entry-NDC-DES-01").getByTestId("holder")).toHaveText(
@@ -141,7 +142,8 @@ for (const [locale, c] of [
     await expect(remark.getByTestId("reply")).toHaveText("Ajouté en page 4.");
     await expect(card.getByTestId("office-holder")).toHaveText(c.office.holders.design_office);
     await card.getByLabel(c.office.file).setInputFiles(pdf("note-a2"));
-    await card.getByRole("button", { name: c.office.deposit.replace("{index}", "A") }).click();
+    // The same index, returned by us: offered as a deposit again, not as a first one.
+    await card.getByRole("button", { name: c.office.depositAgain.replace("{index}", "A") }).click();
     await expect(card.getByTestId("file")).toHaveCount(2);
     await expect(card.getByTestId("office-holder")).toHaveText(c.office.holders.us);
 

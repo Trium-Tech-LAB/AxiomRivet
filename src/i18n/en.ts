@@ -419,6 +419,8 @@ export const en = {
     returnSummary: "Rev. {revision} (code {code}): {comments} remarks",
     open: "Open the chain",
     back: "Back to the project",
+    noCode:
+      "No document named: open a document's chain from the Revision chains panel of the project.",
     screenTitle: "Chain {code}",
     revisionHeader: "Rev. {revision}",
     reviewCodeLine: "Review code: {code}",
@@ -897,6 +899,7 @@ export const en = {
       invalid: "This could not be recorded.",
     },
   },
+  models: { simulated: "the simulated model, no provider called" },
   review: {
     drawing: {
       caption:
@@ -905,7 +908,7 @@ export const en = {
       none: "no word read",
     },
     open: "Comments",
-    title: "Review",
+    title: "Comments",
     filter: "Show",
     filters: {
       all: "All comments",
@@ -2034,6 +2037,7 @@ export const en = {
     detailLabel: "Document",
     more: "More",
     nextIndex: "next index",
+    nextIndexHeading: "Next index",
     late: "Late",
     recorded: "recorded: {reason}",
     derived: "derived: {status}",
@@ -2085,7 +2089,7 @@ export const en = {
       c3Missing: "No value: {durations}.",
       c3Indicative: "Calibrated delays: not validated, indicative result.",
       c4: "Rework remarks: {value}",
-      c5: "Date, code: {value}",
+      c5: "Tie broken by date, then code: {value}",
     },
     durations: {
       client_review: "client review delay",
@@ -2103,9 +2107,9 @@ export const en = {
     events: {
       drafted: "Index received",
       verified: "Verified",
-      verification_returned: "Returned at verification",
+      verification_returned: "Rejected at verification",
       approved: "Approved",
-      approval_returned: "Returned at approval",
+      approval_returned: "Rejected at approval",
       deposited: "Deposited",
     },
     actions: {
@@ -2248,7 +2252,7 @@ export const en = {
       workPackage: "Values of the work package",
       common: "Common to the contract (no package)",
       kind: "Kind",
-      noValue: "none",
+      noValue: "no value",
       days: "{value} d",
       cycles: { one: "{count} cycle", other: "{count} cycles" },
       levels: {
@@ -2342,6 +2346,8 @@ export const en = {
       raisedAgain: "Raised again",
       producedBy: "Produced by",
       assign: "Assign",
+      confirmAssign:
+        "Hand this deliverable to {party}? It will appear among that party's deliverables.",
       hours: "{hours} h, declared by the design office",
       impact: "possible impact on {code}",
     },
@@ -2350,6 +2356,7 @@ export const en = {
     title: "Deliverables",
     empty: "No deliverable is assigned to you on this project.",
     deposit: "Deposit index {index}",
+    depositAgain: "Deposit index {index} again, as returned",
     index: "Index",
     file: "File",
     submit: "Deposit",
@@ -2652,6 +2659,7 @@ export const en = {
       scopeAndBasis: "Validated needs the scope reviewed and the basis.",
       failed: "The decision could not be recorded.",
     },
+    versioned: "{name}, version {version}",
     features: {
       assessment: "Proposed replies to remarks",
       assistant: "Assistant answers",

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { subjectLabel } from "@/components/validation/subject";
 import { useLocale, useT } from "@/i18n";
 import { getProject } from "@/lib/projects";
 import type { Counts, Estimate, ReportRow } from "@/lib/sampled-audit/estimate";
@@ -257,7 +258,8 @@ function ItemCard({ item }: { item: Item }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{label}</span>
         <span className="text-xs text-muted-foreground">
-          {t(`feedbackAdmin.kinds.${item.kind}`)} · {item.subjectKey} {item.subjectVersion}
+          {t(`feedbackAdmin.kinds.${item.kind}`)} ·{" "}
+          {subjectLabel(t, item.subjectKind, item.subjectKey, item.subjectVersion)}
         </span>
         <Badge variant="outline" data-testid="audit-verdict">
           {item.verdict

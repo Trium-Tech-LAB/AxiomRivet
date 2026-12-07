@@ -47,6 +47,7 @@ export function durationValue(t: Translate, duration: Resolved, value: number | 
 }
 
 export function appliedLabel(t: Translate, duration: Resolved, applied: Applied) {
+  if (applied.value === null) return t("register.calibration.noValue");
   return `${durationValue(t, duration, applied.value)} (${t(`register.calibration.levels.${applied.level}`)})`;
 }
 
