@@ -4,8 +4,12 @@
 import { locatePassage, MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
 import { type DatasheetModel, LlmError, type TokenUsage } from "../llm";
 import {
+  ELECTRICAL_UNIT_KINDS,
+  ELECTRICAL_UNITS_WRITTEN,
+  engineUnitKind,
   foldUnit,
   GROUP_SEPARATORS,
+  megaPrefix,
   THRESHOLD_PATTERN,
   thresholdWritten,
   UNIT_KINDS,
@@ -142,6 +146,8 @@ export const MISREAD_BEFORE =
 /**
  * The value and unit when both are read without doubt from the passage, else null. The value
  * returned is the slice of the passage, with its own spaces, so that the database finds it there.
+ * An electrical unit (R55) is read only as written, in its case ("15 kA", never "3 a 4
+ * semaines"); a unit written with a mega prefix ("500 MVA", "2 MW") is never read.
  */
 export function readValue(
   language: DocumentLanguage,
@@ -151,19 +157,23 @@ export function readValue(
 ): { value: string; unit: string } | null {
   const v = value.trim();
   const u = unit.trim();
-  if (!v || !u || !(foldUnit(u) in UNIT_KINDS)) return null;
+  const electrical = foldUnit(u) in ELECTRICAL_UNIT_KINDS;
+  if (!v || !u || megaPrefix(u)) return null;
+  if (electrical ? !ELECTRICAL_UNITS_WRITTEN.has(u) : !(foldUnit(u) in UNIT_KINDS)) return null;
   if (!THRESHOLD_PATTERN.test(v) || ambiguousValue(language, v)) return null;
   if (!thresholdWritten(passage, v, u)) return null;
   const digits = v.replace(/\./g, "\\.").replace(GROUP_SEPARATORS, SPACE);
   const candidates = new RegExp(`(?<![\\d.,]|\\d${SPACE})${digits}(?![\\d.,]\\d)`, "gu");
   for (const m of passage.matchAll(candidates)) {
-    const after = passage
+    const written = passage
       .slice(m.index + m[0].length)
       .normalize("NFKC")
-      .toLowerCase();
-    const unitNext = after.replace(/^\s*/, "").startsWith(foldUnit(u));
-    const rest = after.replace(/^\s*/, "").slice(foldUnit(u).length);
-    if (!unitNext || /^[\p{L}\p{N}/]/u.test(rest)) continue;
+      .replace(/^\s*/, "");
+    const after = electrical ? written : written.toLowerCase();
+    const expected = electrical ? u : foldUnit(u);
+    const rest = after.slice(expected.length);
+    if (!after.startsWith(expected) || /^[\p{L}\p{N}/]/u.test(rest) || megaPrefix(written))
+      continue;
     // The value next to its unit is read only when nothing before it changes its meaning.
     return MISREAD_BEFORE.test(passage.slice(0, m.index)) ? null : { value: m[0], unit: u };
   }
@@ -189,11 +199,21 @@ export const FACTORS: Record<string, [bigint, bigint]> = {
   w: [1n, 1n],
   kw: [1000n, 1n],
   "db(a)": [1n, 1n],
+  // R55: the electrical units of R49.
+  a: [1n, 1n],
+  ka: [1000n, 1n],
+  ma: [1n, 1000n],
+  v: [1n, 1n],
+  kv: [1000n, 1n],
+  va: [1n, 1n],
+  kva: [1000n, 1n],
+  lx: [1n, 1n],
+  lux: [1n, 1n],
 };
 
 /** A written value in the base unit, as numerator and denominator. */
 export function rational(written: string, unit: string): [bigint, bigint] | null {
-  const factor = FACTORS[foldUnit(unit)];
+  const factor = megaPrefix(unit) ? undefined : FACTORS[foldUnit(unit)];
   if (!factor || !THRESHOLD_PATTERN.test(written)) return null;
   const [whole = "", decimals = ""] = written.replace(GROUP_SEPARATORS, "").split(/[.,]/);
   return [BigInt(whole + decimals) * factor[0], 10n ** BigInt(decimals.length) * factor[1]];
@@ -210,8 +230,8 @@ export function flagOf(
   quantity: RequirementQuantity | null,
 ): DatasheetFlag {
   if (value === null || unit === null || !quantity) return "to_compare";
-  const dimension = UNIT_KINDS[foldUnit(unit)];
-  if (!dimension || dimension !== UNIT_KINDS[foldUnit(quantity.unit)]) return "to_compare";
+  const dimension = engineUnitKind(unit);
+  if (!dimension || dimension !== engineUnitKind(quantity.unit)) return "to_compare";
   const v = rational(value, unit);
   const t = rational(quantity.threshold, quantity.unit);
   const tol = rational(quantity.tolerance ?? "0", quantity.unit);

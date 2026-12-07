@@ -238,3 +238,55 @@ for (const locale of ["en", "fr"] as const) {
     await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
   });
 }
+
+// R55: a switchboard datasheet of the electrical power package, compared on its screen: the
+// breaking capacity in kA flagged against the contract's minimum, the delivery time "3 a 4
+// semaines" and the upstream power in MVA never read as values.
+async function seedSwitchboard() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const r = await db.rpc("create_work_package", {
+    p_project_id: projectId,
+    p_code: "CFO",
+    p_name: "CFO",
+    p_trade: "electrical_power",
+  });
+  if (r.error) throw r.error;
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp-cfo.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R37", "R38", "R39", "R40"])
+    await writeRequirement(db, cctp.documentId, key, { CFO: r.data });
+  await datasheet(db, projectId, "FT-CFO-TGBT-01", r.data, "datasheet-tgbt-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`switchboard datasheet compared in kA and kVA (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+    const { credentials, projectId } = await seedSwitchboard();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    const rows = comparison.getByTestId("datasheet-row");
+    const breaking = rows.filter({
+      hasText: "Pouvoir de coupure des disjoncteurs de tête du tableau : 15 kA.",
+    });
+    await expect(breaking.getByText(t("datasheets.flags.gap"), { exact: true })).toBeVisible();
+    const power = rows.filter({ hasText: "Puissance apparente admissible du tableau : 400 kVA." });
+    await expect(power.getByText(t("datasheets.flags.within"), { exact: true })).toBeVisible();
+    await expect(rows.filter({ hasText: "3 a 4 semaines" })).toHaveCount(0);
+    await expect(rows.filter({ hasText: "MVA" })).toHaveCount(0);
+  });
+}

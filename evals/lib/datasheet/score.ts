@@ -34,10 +34,11 @@ export type GateId = keyof typeof GATES;
  * its datasheets: 21 planted gaps, 14 pairs; simulated at least 18, then pinned at its first
  * result, 20. R55's replace them, recorded on 2026-12-07 before the bench was run on the
  * electrical datasheets: 27 planted gaps, 17 pairs; simulated at least 25 (R28's pinned 20 and at
- * least 5 of R55's 6), then pinned at its first result; live at least 22 (evals/DATASHEET.md, 5).
+ * least 5 of R55's 6), then pinned at its first result, 26; live at least 22 (evals/DATASHEET.md,
+ * 5).
  */
 export const THRESHOLDS = {
-  planted: { oracle: 27, oracle_reader: 27, simulated: 25, live: 22 } as Partial<
+  planted: { oracle: 27, oracle_reader: 27, simulated: 26, live: 22 } as Partial<
     Record<Mode, number>
   >,
   expectedPairs: { oracle: 17, oracle_reader: 17 } as Partial<Record<Mode, number>>,

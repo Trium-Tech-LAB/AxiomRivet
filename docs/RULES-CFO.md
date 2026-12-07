@@ -210,6 +210,30 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   installation by an inspection body nor any certificate the installation needs before it is
   energised, with the full statement one action away.
 
+### Electrical datasheets (R55)
+
+The datasheet comparison of R22 (`src/lib/datasheet/compare.ts`) reads the electrical units of
+R49 on a datasheet of any package: a breaking capacity in kA against a minimum, a current in A
+against a maximum in mA, an apparent power in kVA, a voltage, an illuminance. The flag (`gap`,
+`within`, `to_compare`) is computed by the server, never the model, across the multiples of one
+dimension, and the database computes it again before it stores a row (migration
+`20270111101100`, `datasheet_unit` and the citation trigger).
+
+- **Units as written.** An electrical unit is read from a datasheet only in its own case (`A`,
+  `kA`, `mA`, `V`, `kV`, `VA`, `kVA`, `lx`, `lux`): "3 a 4 semaines" is never 3 amperes, `ka` or
+  `KA` is not read. A unit written with a mega prefix (`500 MVA`, `2 MW`, `30 MA`, `5 Mm`) is
+  never read, neither as milli nor without its prefix: the value is left to a person. The HVAC
+  units are still read in any case, as before.
+- **Prompt.** `datasheet-2` names the electrical power works and asks for the unit in its own
+  case: a new version of the feature, not validated (the results of `datasheet-1` keep theirs).
+- **Bench.** `evals/DATASHEET.md`: a main switchboard (French) and an emergency luminaire
+  (English), 6 planted gaps and 3 values within their bound, thresholds written before the bench
+  ran on them; simulated reader 26/27, R55's 6/6; no live model run (no budget).
+- **Fire safety.** An emergency luminaire's datasheet of the electrical power package shows its
+  values within their bound: the fire safety exception of R28 covers smoke control and dampers.
+  Whether emergency lighting should show possible gaps only is the open point of R54, the
+  maintainer's decision.
+
 ## Tests
 
 - `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity
@@ -232,3 +256,12 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   on a gap), the stated illuminance and uniformity in `tests/db/electrical-rules.test.ts`, and
   `tests/e2e/lighting.spec.ts` (the statement on both screens, a room entered, its gaps listed
   and reported, the drawings switched on, en and fr). Fixture `note-eclairage-cfo.docx`.
+- R55: `tests/unit/datasheet-compare.test.ts` (units as written, the French word "a", mega
+  prefixes, flags across multiples), `tests/unit/datasheet-bench.test.ts` (the corpus and two
+  gate mutants: a folded unit, a value read in MVA), `tests/db/datasheet.test.ts` (the two
+  datasheets compared through the database under `datasheet-2`, and forged rows refused: a
+  folded unit, the French word "a", a mega prefix folded, kept or dropped, a flag across
+  multiples), `tests/e2e/datasheets.spec.ts` (a switchboard compared on its screen: 15 kA flagged,
+  400 kVA within, neither the delivery time nor the MVA line read, en and fr). Fixtures
+  `datasheet-cctp-cfo.docx`, `datasheet-tgbt-01.docx`,
+  `datasheet-baes-01-en.docx`.

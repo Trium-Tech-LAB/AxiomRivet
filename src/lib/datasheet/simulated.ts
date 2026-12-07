@@ -1,7 +1,7 @@
 // The simulated provider's datasheet reader (LLM_PROVIDER=simulated): deterministic rules, no
 // model, no knowledge of the bench. It measures the pipeline with a dumb reader, never a model.
 import type { DatasheetProposal } from "../llm";
-import { foldUnit, UNIT_KINDS } from "../requirements/values";
+import { engineUnitKind } from "../requirements/values";
 import type { DatasheetInput } from "./values";
 
 type Row = DatasheetProposal["rows"][number];
@@ -11,6 +11,9 @@ const TAG = /\b[A-Z]{2,5}-\d{2,3}\b/g;
 // A value as written then a unit of the engine's list, on number and word boundaries.
 const QUANTITY =
   /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(m[³3]\/h|m[³3]\/s|l\/s|l\/h|m\/s|[cm]?m[²2]|kpa|pa|bar|kw|w|db\(a\)|mm|cm|m)(?![\p{L}\p{N}/])/giu;
+// R55: an electrical unit only as written, in its case ("a" is a French word, "MA" a mega prefix).
+const ELECTRICAL =
+  /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(kVA|VA|kV|V|kA|mA|A|lux|lx)(?![\p{L}\p{N}/])/gu;
 
 const words = (text: string) =>
   new Set(
@@ -25,10 +28,13 @@ const words = (text: string) =>
 const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w)).length;
 
 function quantities(line: string) {
-  return [...line.matchAll(QUANTITY)].flatMap((m) => {
-    const dimension = UNIT_KINDS[foldUnit(m[2] ?? "")];
-    return dimension ? [{ value: m[1] ?? "", unit: m[2] ?? "", dimension }] : [];
-  });
+  return [...line.matchAll(QUANTITY), ...line.matchAll(ELECTRICAL)]
+    .sort((a, b) => a.index - b.index)
+    .flatMap((m) => {
+      // engineUnitKind refuses a mega prefix ("5 Mm" is not 5 mm).
+      const dimension = engineUnitKind(m[2] ?? "");
+      return dimension ? [{ value: m[1] ?? "", unit: m[2] ?? "", dimension }] : [];
+    });
 }
 
 /**

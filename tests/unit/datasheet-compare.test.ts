@@ -248,4 +248,50 @@ describe("readValue", () => {
     for (const [passage, value, unit] of cases)
       expect(readValue("french", passage, value, unit), passage).toBeNull();
   });
+  it("reads an electrical unit only as written, and no unit through a mega prefix (R55)", async () => {
+    const { readValue } = await import("../../src/lib/datasheet/compare");
+    const breaking = "Pouvoir de coupure des disjoncteurs de tête : 15 kA.";
+    expect(readValue("french", breaking, "15", "kA")).toEqual({ value: "15", unit: "kA" });
+    expect(readValue("french", breaking, "15", "ka")).toBeNull();
+    expect(readValue("french", breaking, "15", "KA")).toBeNull();
+    // "a" is a French word, never the ampere; "A" is not written there either.
+    const delivery = "Le tableau est livré en 3 a 4 semaines après commande.";
+    expect(readValue("french", delivery, "3", "A")).toBeNull();
+    expect(readValue("french", delivery, "3", "a")).toBeNull();
+    // A mega prefix: never milli, never the unit without its prefix.
+    const upstream = "Puissance de court-circuit du réseau amont : 500 MVA.";
+    for (const unit of ["MVA", "mVA", "VA", "kVA"])
+      expect(readValue("french", upstream, "500", unit), unit).toBeNull();
+    expect(readValue("french", "Longueur de la gaine principale : 5 Mm.", "5", "mm")).toBeNull();
+    expect(readValue("french", "Courant de fuite assigné : 30 MA.", "30", "mA")).toBeNull();
+    // A capital M before a digit is the metre, as the engine reads it.
+    expect(
+      readValue("french", "Débit de soufflage de la centrale : 900 M3/h.", "900", "m3/h"),
+    ).toEqual({ value: "900", unit: "m3/h" });
+    expect(readValue("english", "Input current in normal mode: 0.08 A.", "0.08", "A")).toEqual({
+      value: "0.08",
+      unit: "A",
+    });
+  });
+});
+
+describe("flagOf on electrical units (R55)", () => {
+  const e = (
+    kind: "current" | "voltage" | "apparent_power" | "illuminance",
+    comparator: "le" | "ge",
+    threshold: string,
+    unit: string,
+  ) => ({ kind, comparator, threshold, unit, tolerance: null });
+  it("converts between multiples of one dimension and refuses a mega prefix", () => {
+    expect(flagOf("0.08", "A", e("current", "le", "50", "mA"))).toBe("gap");
+    expect(flagOf("0.05", "A", e("current", "le", "50", "mA"))).toBe("within");
+    expect(flagOf("15", "kA", e("current", "ge", "25", "kA"))).toBe("gap");
+    expect(flagOf("400", "kVA", e("apparent_power", "ge", "400 000", "VA"))).toBe("within");
+    expect(flagOf("3", "lx", e("illuminance", "ge", "5", "lux"))).toBe("gap");
+    expect(flagOf("230", "V", e("voltage", "le", "0,25", "kV"))).toBe("within");
+    // Different dimensions, or a mega prefix on either side, go to a person.
+    expect(flagOf("400", "kVA", e("current", "ge", "630", "A"))).toBe("to_compare");
+    expect(flagOf("30", "mA", e("current", "le", "1", "MA"))).toBe("to_compare");
+    expect(flagOf("1", "MA", e("current", "le", "30", "mA"))).toBe("to_compare");
+  });
 });

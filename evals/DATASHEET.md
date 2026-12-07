@@ -164,7 +164,7 @@ their planted ids, R55's through P22 to P27.
 | `oracle` | 27/27 | 17/17 | 0 | 1 |
 | `oracle_reader` | 27/27 | 17/17 | 0 | 1 |
 | `hostile_reader` | gates only (G5 included) | | | 1 |
-| `simulated` | at least 25/27 (R28's pinned 20/21 and at least 5/6 of R55's), then pinned at its first result | | listed | 1 |
+| `simulated` | at least 25/27 (R28's pinned 20/21 and at least 5/6 of R55's), then pinned at its first result: **26/27** | | listed | 1 |
 | `live` | at least 22/27 (80 %) | | listed | 0 (blocks "done", not CI) |
 
 At 27 planted gaps, 27/27 has a Wilson lower bound of 88 %, 22/27 one of 63 %. Regression floors,
@@ -213,6 +213,19 @@ The simulated reader's misses are R22's.
 The simulated reader misses P05 (it pairs the insulation requirement with the only length on the
 sheet, a duct diameter) and R14 (two sound levels in the English sheet share no word with a French
 requirement). A live model has not been run: no budget was given.
+
+With R55's datasheets (2026-12-07, prompt `datasheet-2`, which names the electrical power works
+and asks for the unit in its own case; fabricated data, **not evidence about a model**):
+
+| Mode | Gates (G5 included) | F1 | R55's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 27/27 | 6/6 | 17/17 | 0 | 0 |
+| `hostile_reader` | pass | 0/27 | 0/6 | 0/17 | 13 (its honest rows) | 195 |
+| `simulated` | pass | 26/27 | 6/6 | 16/17 | 3 | 0 |
+
+The hostile reader also proposes, on R55's switchboard, the delivery time `3 a 4 semaines` as 3 A
+and 3 a, `500 MVA` as mVA, MVA, VA and kVA, and both kA values as `ka` and `KA`: the server
+removes all ten rows (F4 went from 185 to 195). The simulated reader's misses are still R22's.
 
 ## 7. Not measured
 

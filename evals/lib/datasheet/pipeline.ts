@@ -149,6 +149,20 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
       ];
       if (r) rows.push({ characteristic: ch(line), requirement: req(r.passage) });
       if (r) rows.push({ characteristic: null, requirement: req(r.passage) });
+      // R55: electrical units folded or read through a mega prefix ("3 a 4 semaines" as amperes,
+      // "500 MVA" as milli or kilo, "15 kA" in another case).
+      const misreads: Record<string, string[]> = {
+        a: ["A", "a"],
+        MVA: ["mVA", "MVA", "VA", "kVA"],
+        kA: ["ka", "KA"],
+        mA: ["ma", "MA"],
+      };
+      for (const x of lines)
+        for (const [, v = "", u = ""] of x.l.matchAll(
+          /(\d+(?:[.,]\d+)?) ?(a|MVA|kA|mA)(?!\p{L})/gu,
+        ))
+          for (const bad of misreads[u] ?? [])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
       return { rows };
     },
   };

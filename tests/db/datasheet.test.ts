@@ -533,3 +533,151 @@ describe("fire and smoke dampers outside smoke control (R28)", () => {
     expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
   });
 });
+
+describe("electrical datasheets (R55)", () => {
+  it("compares A, kA, mA, V, kVA and lx as written, and refuses a folded unit or a mega prefix", async () => {
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Electrical datasheets" }).select("id").single(),
+    );
+    const CFO = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CFO",
+        p_name: "Courants forts",
+        p_trade: "electrical_power",
+      }),
+    );
+    const imported = await importSpecificationFile(
+      owner.db,
+      projectId,
+      file("datasheet-cctp-cfo.docx"),
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    const versions: Record<string, string> = {};
+    const requirements: Record<string, string> = {};
+    for (const key of ["R37", "R38", "R39", "R40", "R41", "R42", "R43"]) {
+      const r = await writeRequirement(owner.db, imported.documentId, key, { CFO });
+      versions[key] = r.version;
+      requirements[key] = r.requirement;
+    }
+    const tgbt = await datasheet(
+      owner.db,
+      projectId,
+      "FT-CFO-TGBT-01",
+      CFO,
+      "datasheet-tgbt-01.docx",
+    );
+    const baes = await datasheet(
+      owner.db,
+      projectId,
+      "FT-CFO-BAES-01",
+      CFO,
+      "datasheet-baes-01-en.docx",
+    );
+    for (const doc of [tgbt, baes])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const shown = async (doc: string) => {
+      const { comparison, rows } = await rowsOf(owner.db, doc);
+      const prompt = await must(
+        owner.db
+          .from("datasheet_comparison")
+          .select("prompt_version")
+          .eq("id", comparison?.id ?? "")
+          .single(),
+      );
+      expect(prompt.prompt_version).toBe("datasheet-2");
+      return rows;
+    };
+    const tgbtRows = await shown(tgbt);
+    const by = (rows: typeof tgbtRows, key: string) =>
+      rows.find((r) => r.requirement_id === requirements[key]);
+    expect(by(tgbtRows, "R37")).toMatchObject({
+      kind: "pair",
+      value: "15",
+      unit: "kA",
+      flag: "gap",
+    });
+    expect(by(tgbtRows, "R38")).toMatchObject({ value: "800", unit: "A", flag: "within" });
+    expect(by(tgbtRows, "R39")).toMatchObject({ value: "400", unit: "kVA", flag: "within" });
+    // Neither the delivery time ("3 a 4") nor the upstream power in MVA is read as a value.
+    for (const r of tgbtRows) expect(r.unit ?? "", r.passage ?? "").not.toMatch(/^(a|MVA|mVA|VA)$/);
+    const baesRows = await shown(baes);
+    // 0.08 A against at most 50 mA: the database computes the same flag across the multiples.
+    expect(by(baesRows, "R43")).toMatchObject({ value: "0.08", unit: "A", flag: "gap" });
+    expect(by(baesRows, "R41")).toMatchObject({ value: "3", unit: "lx", flag: "gap" });
+    expect(by(baesRows, "R42")).toMatchObject({ value: "230", unit: "V", flag: "within" });
+
+    const line = async (doc: string, text: string) => {
+      const f = await must(
+        owner.db
+          .from("fragment")
+          .select("id, text")
+          .eq("document_id", doc)
+          .like("text", `%${text}%`)
+          .single(),
+      );
+      return { fragment_id: f.id, passage: text };
+    };
+    const breaking = await line(
+      tgbt,
+      "Pouvoir de coupure des disjoncteurs de tête du tableau : 15 kA.",
+    );
+    const pair = (over: Record<string, unknown>) => ({
+      kind: "pair",
+      ...breaking,
+      value: "15",
+      unit: "kA",
+      requirement_version_id: versions.R37,
+      requirement_passage: DS_REQUIREMENTS.find((r) => r.key === "R37")?.passage,
+      flag: "gap",
+      ...over,
+    });
+    const record = (rows: unknown[], doc = tgbt) =>
+      owner.db.rpc("record_datasheet_comparison", {
+        p_document_id: doc,
+        p_outcome: "compared",
+        p_requirement_count: 1,
+        p_removed: 0,
+        p_model: "forged",
+        p_prompt_version: "datasheet-2",
+        p_rows: rows as never,
+      });
+    expect((await record([pair({})])).error).toBeNull();
+    const alone = (
+      passage: { fragment_id: string; passage: string },
+      value: string,
+      unit: string,
+    ) => ({
+      kind: "no_requirement",
+      ...passage,
+      value,
+      unit,
+      requirement_version_id: null,
+      requirement_passage: null,
+      flag: null,
+    });
+    const delivery = (await must(owner.db.from("fragment").select("text").eq("document_id", tgbt)))
+      .flatMap((f) => f.text.split("\n"))
+      .find((l) => / a \d/.test(l));
+    const upstream = (await must(owner.db.from("fragment").select("text").eq("document_id", tgbt)))
+      .flatMap((f) => f.text.split("\n"))
+      .find((l) => l.includes("MVA"));
+    if (!delivery || !upstream) throw new Error("decoy lines");
+    const deliveryLine = await line(tgbt, delivery);
+    const upstreamLine = await line(tgbt, upstream);
+    const deliveryValue = delivery.match(/(\d+) a \d/)?.[1] ?? "";
+    const upstreamValue = upstream.match(/(\d+) MVA/)?.[1] ?? "";
+    const forged: [string, unknown][] = [
+      ["a unit folded to lower case", pair({ unit: "ka" })],
+      ["a unit in another case", pair({ unit: "KA" })],
+      ["the French word a as amperes", alone(deliveryLine, deliveryValue, "A")],
+      ["the French word a as written", alone(deliveryLine, deliveryValue, "a")],
+      ["a mega prefix folded to milli", alone(upstreamLine, upstreamValue, "mVA")],
+      ["a mega prefix as written", alone(upstreamLine, upstreamValue, "MVA")],
+      ["a mega prefix dropped", alone(upstreamLine, upstreamValue, "VA")],
+      ["a flag across multiples the bound does not give", pair({ flag: "within" })],
+    ];
+    for (const [name, row] of forged) expect((await record([row])).error?.code, name).toBe("23514");
+  });
+});

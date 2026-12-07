@@ -117,8 +117,11 @@ describe("datasheet bench: corpus and oracle", () => {
           continue;
         }
         expect(valueWritten(p.line, p.value, p.unit ?? "")).toBe(true);
-        expect(p.unit).toBe(quantity.unit);
-        const [v, t] = [num(p.value), num(quantity.threshold)];
+        // R55's input current is stated in A against a maximum in mA: the one conversion planted.
+        const scale: Record<string, number> = { "A/mA": 1000 };
+        const factor = p.unit === quantity.unit ? 1 : scale[`${p.unit}/${quantity.unit}`];
+        expect(factor, `${p.unit} against ${quantity.unit}`).toBeDefined();
+        const [v, t] = [num(p.value) * (factor ?? Number.NaN), num(quantity.threshold)];
         const within = quantity.comparator === "ge" ? v >= t : v <= t;
         expect(p.flag, p.requirement).toBe(within ? "within" : "gap");
       }
