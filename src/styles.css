@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Scan src/ only: the image has no .gitignore, so the server build would also read dist/client
+   and emit a stylesheet the client build never wrote (404 before hydration). */
+@import "tailwindcss" source(".");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";

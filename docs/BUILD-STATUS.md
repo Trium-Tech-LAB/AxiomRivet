@@ -86,6 +86,8 @@ maintainer's). The live model and the human gates are unchanged.
 Approved by the maintainer on 2026-12-06, built after the 1.2 audit fixes (PRs 43 to 51). The
 tables of NF C 15-100 and any other protected text are imported per deployment (R17); tests use
 invented tables under invented references.
+Release 1.3.0 (2026-12-07), the first public release, holds 1.3 and the 1.2 audit fixes, on
+fabricated data, with its limits stated in [releases/1.3.0.md](releases/1.3.0.md).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
