@@ -8,6 +8,18 @@
 
 -- 1. Table --------------------------------------------------------------------------------------------
 
+-- Tags as the screens write them, each once, in a one-dimensional array: a nested array passed to
+-- the function directly (never by the screens) would pass the R27 check and break the screen that
+-- reads it (expert review). Covers smoke_zone too.
+create or replace function public.smoke_tags_valid(p_tags text[]) returns boolean
+language sql immutable set search_path = '' as $$
+  select (cardinality(p_tags) = 0 or array_ndims(p_tags) = 1)
+    and cardinality(p_tags) <= 100
+    and coalesce(bool_and(t ~ '^[A-Z][A-Z0-9]{0,9}[-_./ ]?[0-9]{1,6}[A-Z]{0,2}$'), true)
+    and count(distinct t) = cardinality(p_tags)
+  from unnest(p_tags) t;
+$$;
+
 create table public.lighting_zone (
   id uuid primary key default gen_random_uuid(),
   seq bigint generated always as identity unique,
@@ -155,8 +167,29 @@ begin
 end;
 $$;
 
+-- Whether a document belongs to a package of `p_trade`, or to none (a listing common to every
+-- package): what a reconciliation of that trade reads (R27, R54).
+create function public.document_in_trade(p_document_id uuid, p_trade public.trade) returns boolean
+language sql stable security definer set search_path = '' as $$
+  with packages as (
+    select l.work_package_id from public.document_work_package l
+    where l.document_id = p_document_id
+    union
+    select e.work_package_id from public.document d
+    join public.register_entry e on e.id = d.register_entry_id
+    where d.id = p_document_id and e.work_package_id is not null
+  )
+  select not exists (select 1 from packages)
+    or exists (
+      select 1 from packages p join public.work_package w on w.id = p.work_package_id
+      where w.trade = p_trade);
+$$;
+revoke execute on function public.document_in_trade from public, anon, authenticated;
+
 -- Same body as 20270105100100, the smoke control branch now serving both reconciliations: an item
--- of a note is checked against the zone of that note that lists it, in its own table.
+-- of a note is checked against the zone of that note that lists it, in its own table; an extra
+-- against a document of the reconciliation's trade (or common to every package); a whole list
+-- against a project with a package of that trade (expert review).
 create or replace function public.send_item_feedback(
   p_subject_kind public.result_kind,
   p_anchor_id uuid,
@@ -185,6 +218,7 @@ declare
   v_list text;
   v_tag text;
   v_zone uuid;
+  v_trade public.trade;
 begin
   perform public.require_aal2();
   if auth.uid() is null or p_anchor_id is null or p_locator is null
@@ -232,12 +266,20 @@ begin
         raise exception 'result not found' using errcode = 'insufficient_privilege';
       end if;
       v_zone := nullif(p_locator ->> 'zone_id', '')::uuid;
+      v_trade := case p_subject_kind
+        when 'smoke_reconciliation_item' then 'smoke_control'
+        else 'electrical_power' end;
       if v_tag is null then
         -- The list as a whole, of the project's reconciliation: the anchor is the project.
         if v_zone is not null then
           raise exception 'result not found' using errcode = 'insufficient_privilege';
         end if;
         v_project := p_anchor_id;
+        if not exists (
+            select 1 from public.work_package w
+            where w.project_id = p_anchor_id and w.trade = v_trade) then
+          raise exception 'result not found' using errcode = 'insufficient_privilege';
+        end if;
       else
         -- An item: the note that lists it, or the schedule or drawing that shows it, read by the
         -- caller (one refusal whether it does not exist or is not readable).
@@ -258,7 +300,7 @@ begin
                   and v_tag = any (z.units)))) then
             raise exception 'result not found' using errcode = 'insufficient_privilege';
           end if;
-        elsif v_zone is not null then
+        elsif v_zone is not null or not public.document_in_trade(p_anchor_id, v_trade) then
           raise exception 'result not found' using errcode = 'insufficient_privilege';
         elsif v_list = 'drawings_extra' and not exists (
             select 1 from public.tag_occurrence o

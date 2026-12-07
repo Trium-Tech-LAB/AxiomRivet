@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { lightingOverview } from "@/lib/lighting/lighting.server";
 import { LIGHTING_NOTE } from "../fixtures/lighting";
 import { ok } from "./checks-setup";
-import { type Db, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import {
   enterLightingZones,
   type LightingProject,
@@ -57,6 +57,10 @@ describe("emergency lighting reconciliation (R54)", () => {
     expect(r.drawings.missing.map(line)).toEqual(e.drawings.missing);
     expect(r.drawings.extra.map((o) => ({ tag: o.tag, kinds: o.kinds }))).toEqual(e.drawings.extra);
     expect(r.notSought.map(line)).toEqual(e.notSought);
+    // A gap carries its zone, never the zone's units found (BAES-01 is in every source).
+    expect(JSON.stringify([r.schedules.missing, r.drawings.missing, r.notSought])).not.toContain(
+      "BAES-01",
+    );
     for (const i of [...r.schedules.missing, ...r.drawings.missing]) {
       expect(i.documentId).toBe(t.docs.note);
       const fragment = ok(await db.from("fragment").select("text").eq("id", i.fragmentId).single());
@@ -97,6 +101,12 @@ describe("emergency lighting reconciliation (R54)", () => {
     expect(await code({ p_units: ["baes 91"] })).toBe("23514");
     expect(await code({ p_units: ["BAES-91", "BAES-91"] })).toBe("23514");
     expect(await code({ p_units: [] })).toBe("23514");
+    expect(await code({ p_units: [["BAES-91", "BAES-92"]] })).toBe("23514");
+    // A fragment of another document, even holding the same words.
+    const other = ok(
+      await db.from("fragment").select("id").eq("document_id", t.docs.noteCvc).limit(1).single(),
+    );
+    expect(await code({ p_fragment_id: other.id })).toBe("AR071");
     expect(await code({ p_withdrawn: true })).toBe("23514");
     ok(await record(db, cited));
     ok(await record(db, { ...cited, p_units: ["BAES-92"] }));
@@ -128,6 +138,40 @@ describe("emergency lighting reconciliation (R54)", () => {
       p_passage: hall.passage,
     });
     expect(refused.error?.code).toBe("42501");
+    // An account of ours limited to the HVAC package reads and enters nothing of the CFO note.
+    const hvac = await newUser();
+    const internal = ok(
+      await db
+        .from("party")
+        .select("id")
+        .eq("project_id", t.projectId)
+        .eq("kind", "internal")
+        .single(),
+    );
+    ok(
+      await db.rpc("add_party_member", {
+        p_party_id: internal.id,
+        p_email: hvac.email,
+        p_work_package_ids: [t.wp.CVC],
+      }),
+    );
+    ok(
+      await db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: hvac.email,
+        p_role: "checker",
+      }),
+    );
+    expect((await hvac.db.from("lighting_zone").select("id")).data ?? []).toEqual([]);
+    expect(
+      (
+        await record(hvac.db, {
+          p_zone: "H-1",
+          p_fragment_id: hall.fragmentId,
+          p_passage: hall.passage,
+        })
+      ).error?.code,
+    ).toBe("42501");
   });
 
   it("takes a report on a possible gap, checked against the zone that lists it, never through send_feedback", async () => {
@@ -189,5 +233,28 @@ describe("emergency lighting reconciliation (R54)", () => {
       }),
     ]);
     for (const r of refused) expect(r.error?.code).toBe("42501");
+    // An extra on a listing of the package, or common to all, is taken; on a document of another
+    // trade it is not, nor is a whole list on a project without an electrical power package.
+    ok(await send(db, t.docs.dpgf, { list: "schedules_extra", tag: "BAES-21", zone_id: null }));
+    ok(await send(db, t.docs.schedule, { list: "schedules_extra", tag: "BAES-21", zone_id: null }));
+    expect(
+      (await send(db, t.docs.noteCvc, { list: "schedules_extra", tag: "BAES-21", zone_id: null }))
+        .error?.code,
+    ).toBe("42501");
+    const { id: hvacOnly } = ok(
+      await db.from("project").insert({ name: "HVAC only" }).select("id").single(),
+    );
+    ok(
+      await db.rpc("create_work_package", {
+        p_project_id: hvacOnly,
+        p_code: "CVC",
+        p_name: "Lot CVC",
+        p_trade: "hvac",
+      }),
+    );
+    expect(
+      (await send(db, hvacOnly, { list: "drawings_missing", tag: null, zone_id: null })).error
+        ?.code,
+    ).toBe("42501");
   });
 });

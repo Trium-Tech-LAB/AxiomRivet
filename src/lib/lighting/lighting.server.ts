@@ -125,7 +125,13 @@ export async function lightingOverview(db: Client, projectId: string, withDrawin
     })),
     zones,
     earlierZones,
-    reconciliation: reconcileZones(zones, pattern, schedules, zoneDrawings),
+    // Each listed gap carries its zone, not the zone's other units (found ones included).
+    reconciliation: reconcileZones(
+      zones.map(({ units: _, ...z }) => z),
+      pattern,
+      schedules,
+      zoneDrawings,
+    ),
   };
 }
 

@@ -197,8 +197,14 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 - **Safety installation.** Emergency lighting is treated as fire safety: the feature
   `lighting_reconciliation` is marked fire safety, only possible gaps are listed (a unit found is
   counted, never listed), and each listed gap or list takes a report (`send_item_feedback`,
-  kind `lighting_reconciliation_item`, checked against the zone of the note that lists the tag).
-  A design office reads and enters nothing of it.
+  kind `lighting_reconciliation_item`, checked against the zone of the note that lists the tag;
+  an extra only on a document of an electrical power package or common to all, a whole list only
+  on a project with an electrical power package). The screen carries the fire safety line beside
+  the electrical statement. A design office reads and enters nothing of it.
+- **Open point.** A stated emergency illuminance is checked with the generic `threshold` rule and
+  can show `satisfied` (not validated, indicative): the plan does not list emergency lighting
+  among the life-safety systems whose results show possible gaps only. Whether it should is the
+  maintainer's decision.
 - **Statement.** The checks screen of a project with an electrical power package and the
   emergency lighting screen say that the tool replaces neither the initial verification of the
   installation by an inspection body nor any certificate the installation needs before it is

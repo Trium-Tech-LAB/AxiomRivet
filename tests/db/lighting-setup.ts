@@ -109,7 +109,7 @@ export async function lightingProject() {
       p_suffix_letters: pattern.suffixLetters,
     }),
   );
-  return { owner, limited, office, projectId, entries, docs, patternId };
+  return { owner, limited, office, projectId, wp: { CFO, CVC }, entries, docs, patternId };
 }
 
 export type LightingProject = Awaited<ReturnType<typeof lightingProject>>;

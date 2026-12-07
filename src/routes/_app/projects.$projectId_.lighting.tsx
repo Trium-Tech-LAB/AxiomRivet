@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { z } from "zod";
 import { ElectricalStatement } from "@/components/electrical/ElectricalStatement";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ function LightingPage() {
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("lighting.title")}</h1>
       <ElectricalStatement />
+      <FireSafetyStatement />
       <p className="max-w-3xl text-sm text-muted-foreground">{t("lighting.intro")}</p>
       <p data-testid="lighting-indicative" className="text-sm font-medium">
         {t("lighting.indicative")}
