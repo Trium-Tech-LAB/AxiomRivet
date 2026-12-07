@@ -4171,6 +4171,20 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"second_factor_setting": {
+                  Row: {
+                    "id": number,"note": string | null,"required": boolean,"set_at": string,"set_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"note"?: string | null,"required": boolean,"set_at"?: string,"set_by"?: string
+                  }
+                  Update: {
+                    "id"?: never,"note"?: string | null,"required"?: boolean,"set_at"?: string,"set_by"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"smoke_zone": {
                   Row: {
                     "author_id": string,"created_at": string,"devices": (string)[],"document_id": string,"fans": (string)[],"fragment_id": string | null,"id": string,"passage": string | null,"project_id": string,"seq": number,"withdrawn": boolean,"zone": string
@@ -6169,6 +6183,9 @@ isOneToOne: false
               "article": string,"document_id": string,"effective_on": string,"file_name": string,"id": string,"in_force": boolean,"page": number,"phase": Database["public"]['Enums']["fragment_phase"],"piece_index": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"piece_kind_label": string,"rank": number,"review_code": string,"row_number": number,"sheet": string,"source_code": string,"source_date": string,"source_index": string,"text": string,"work_package_ids": (string)[]
             }[]
                            },
+"second_factor_required":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "send_feedback":
 { Args: { "p_category": Database["public"]['Enums']["feedback_category"],"p_comment"?: string,"p_subject_id": string,"p_subject_kind": Database["public"]['Enums']["result_kind"] }; Returns: string
                            },
@@ -6243,6 +6260,9 @@ isOneToOne: false
                            },
 "shared_with":
 { Args: { "p_document_id": string,"p_party_id": string }; Returns: boolean
+                           },
+"sign_in_mail_target":
+{ Args: { "p_email": string }; Returns: string
                            },
 "similar_validated_replies":
 { Args: { "p_comment_id": string,"p_limit"?: number }; Returns: {

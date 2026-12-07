@@ -332,9 +332,11 @@ links last an hour): someone who copied it can still fetch that one file until i
 
 ### Invitation and password-reset e-mails
 
-**Operator choice; default: off.** The application sends two e-mails through the operator's own
-SMTP server, never through a third-party service: the invitation (R31) and the password reset. It
-sends them only when all three of these are set:
+**Operator choice; default: off.** The application sends three e-mails through an SMTP server the
+operator chooses, never through Supabase Auth: the invitation (R31), the password reset and the
+sign-in code. The operator's own server keeps them on infrastructure it controls; a sending
+service (an "e-mail API" with SMTP submission) is the operator's choice, and then sees every
+address, link and code the application sends. It sends them only when all three of these are set:
 
 | Variable | Where | Example |
 |---|---|---|
@@ -344,7 +346,11 @@ sends them only when all three of these are set:
 
 `AXR_SMTP_URL` is a nodemailer connection URL: `smtps://` for implicit TLS (port 465),
 `smtp://` with STARTTLS on port 587; characters such as `@` or `/` in the user or password are
-percent-encoded. Every link in an e-mail starts from `AXR_PUBLIC_URL`, never from the address a
+percent-encoded. For example, Cloudflare Email Service's SMTP submission takes
+`smtps://api_token:<API token>@smtp.mx.cloudflare.net:465`, with an API token that holds only the
+*Email Sending: Edit* permission and an `AXR_MAIL_FROM` on a domain onboarded for sending there;
+turn off its "Email preview", which otherwise keeps the content of each message (codes included)
+in its dashboard for days. Every link in an e-mail starts from `AXR_PUBLIC_URL`, never from the address a
 request came in on, so a forged `Host` header cannot redirect a link. The application container
 is on the `default` network, which reaches the server's own routes: the SMTP server must be
 reachable from the server, on its port. Then `sudo axr up`.
@@ -358,8 +364,30 @@ reachable from the server, on its port. Then `sudo axr up`.
 - **Password reset.** "Forgot your password?" on the sign-in page asks for an address. The
   answer is the same whether an account has it or not, and the e-mail goes out after the answer,
   so neither the answer nor its timing tells. Supabase Auth issues the link (one hour, used once);
-  one e-mail per address per minute at most. **A reset never replaces the second factor**: an
+  one request per address per minute at most. **A reset never replaces the second factor**: an
   account with a second factor gives its code before the new password is saved.
+- **Sign-in code.** "Sign in with a code sent by e-mail" on the sign-in page (shown only with
+  e-mail on) asks for an address; the answer and its timing are the same whether an account has it
+  or not. Supabase Auth issues the code as a recovery token (`GOTRUE_MAILER_OTP_LENGTH` digits,
+  8 here); a magic link is never used, since Auth would create an account for an unknown address.
+  The application accepts the code for ten minutes after it was asked for, five attempts on the
+  address at most, and sends none if Auth issues fewer than eight digits. Auth derives the token of
+  a reset or invitation link from the address and the same kind of code, and counts attempts per
+  IP address, which behind the application is the server's own: so every attempt of a code or of a
+  link is claimed, before Auth is asked, on one budget of twenty failed attempts an hour for the
+  whole server; past it, codes and links are refused until the hour ends. The code is used once and replaced by the next one; it
+  also replaces the link of a pending password reset of the account, and the reverse. Codes and
+  resets share the limit of one request per address a minute and three an hour, and of 100
+  e-mails sent an hour in all.
+  The session the code opens is at the same level as a password's: **with the second factor
+  required, the code never replaces it**, and no code goes to an account without a verified
+  factor; with it off (see [Second factor](#second-factor)), the mailbox alone opens the account.
+  Known limits: these limits live in the application's memory, so a restart voids the codes in
+  flight; the code is an Auth recovery token, so whoever holds it (the mailbox) can still redeem it
+  through the reset or copied-invitation page until Auth's own expiry (`GOTRUE_MAILER_OTP_EXP`, an
+  hour), not only ten minutes, though with the second factor required that page still asks for
+  it; whoever sends twenty wrong codes or links in an hour blocks sign-in by code, password
+  resets and copied invitation links (not sign-in by password) for everyone until the hour ends.
 - **E-mail off.** Invitations give a link to copy; the reset page tells the person to ask the
   server's operator, who sets a new password through the Auth admin API with the service key
   (no `axr` command does it yet) and hands it over through another channel.
@@ -411,11 +439,29 @@ not, nothing is claimed or sent and the command fails, so the next run sends tha
 
 ### Second factor
 
-**Not an operator choice.** Every account signs in with its password and a TOTP code from an
+**Operator choice; default: required.** Every account signs in with its password, or a code sent
+by e-mail, and a TOTP code from an
 authenticator app (Supabase Auth's own MFA, `GOTRUE_MFA_TOTP_*` in `deploy/compose.yml`): the
 first sign-in shows a QR code and the key as text to enrol, every later sign-in asks for a code.
 The database refuses every read and write of project data, and every function, to a session
-without its verified factor (`aal2`); the screens only follow. The application refuses a code
+without its verified factor (`aal2`); the screens only follow.
+
+`sudo axr second-factor off` turns the requirement off for every account, `sudo axr second-factor
+on` turns it back on, `sudo axr second-factor` prints the setting in force. Each change is a new
+row of `second_factor_setting`, which only the database owner writes (not the application, not
+its service key), and enters the audit chain. With it off, the database accepts a session at
+`aal1` (password or e-mailed code) as if it had passed the factor; enrolled factors are kept.
+Turning the setting on again ends every session that has not passed a factor, so a session
+opened by a password or a mailbox alone while it was off cannot stay to enrol a factor of its
+choosing; each person signs in again and verifies (or enrols) their factor. A factor enrolled
+while the setting was off stays, whoever enrolled it: before turning it on, a deployment
+administrator resets the factor of any account that may have been opened by someone else. A person whose
+account has a factor still gives its code to reset the password, even with the setting off:
+Auth changes such an account's password only after the factor. **Turned off, an account is only as safe as its password and
+its mailbox**: a password reset or a sign-in code goes to any confirmed, not disabled account
+(with the factor required, only to accounts with a verified one), and the daily digest to every
+such account. Keep it on for a
+deployment that holds client documents or is reachable from the Internet. The application refuses a code
 already used on the factor, which Auth alone would accept again within its window, and more than
 ten attempts on a factor in five minutes or thirty in a day; Auth's own limits count per IP
 address, and behind the application every request comes from the application's address. Someone

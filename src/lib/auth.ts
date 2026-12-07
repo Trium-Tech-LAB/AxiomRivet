@@ -3,8 +3,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
-import { openedByLink, openInvitationWith, resetPasswordWith, verifyCode } from "./account.server";
-import { mailEnabled, sendFailure, sendReset } from "./mail.server";
+import {
+  openedByLink,
+  openInvitationWith,
+  resetPasswordWith,
+  type SignInCodeErrorCode,
+  verifyCode,
+  verifyLink,
+  verifySignInCodeWith,
+} from "./account.server";
+import { mailEnabled, sendFailure, sendReset, sendSignInCode } from "./mail.server";
+import { secondFactorRequired } from "./second-factor.server";
 import { serviceClient } from "./service.server";
 import { getSupabase, requireUser } from "./supabase.server";
 
@@ -19,12 +28,14 @@ const totpCode = z.string().regex(/^[0-9]{6}$/);
 export const invitationToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export type AuthErrorCode = "invalidCredentials" | "signUpFailed";
+export type { SignInCodeErrorCode };
 
 export type SecondFactorErrorCode = "invalidCode" | "codeUsed" | "tooManyAttempts" | "enrolFailed";
 
 /**
- * The signed-in user and their assurance level: `aal2` once the second factor is verified in
- * this session; `enrolled` when the account has a verified factor to verify against.
+ * The signed-in user and where they stand with the second factor: `secondFactorPassed` once it is
+ * verified in this session (`aal2`), or at once where the operator turned it off;
+ * `enrolled` when the account has a verified factor to verify against.
  */
 export const getCurrentUser = createServerFn({ method: "GET" }).handler(async () => {
   const supabase = getSupabase();
@@ -34,7 +45,7 @@ export const getCurrentUser = createServerFn({ method: "GET" }).handler(async ()
   return {
     id: data.user.id,
     email: data.user.email ?? "",
-    aal2: aal?.currentLevel === "aal2",
+    secondFactorPassed: aal?.currentLevel === "aal2" || !(await secondFactorRequired()),
     enrolled: aal?.nextLevel === "aal2",
   };
 });
@@ -100,25 +111,30 @@ export const acceptInvitation = createServerFn({ method: "POST" })
       password: credentials.shape.password,
     }),
   )
-  .handler(async ({ data }): Promise<{ error: "invitationInvalid" | "passwordRefused" | null }> => {
-    const supabase = getSupabase();
-    const verified = await supabase.auth.verifyOtp({ token_hash: data.tokenHash, type: data.type });
-    if (verified.error) {
-      // The token is used once. An earlier attempt in this browser used it and then had its
-      // password refused: the account is signed in here and has no second factor yet.
-      const { data: current } = await supabase.auth.getUser();
-      const factors = current.user ? await supabase.auth.mfa.listFactors() : null;
-      if (
-        !current.user ||
-        factors?.error ||
-        (factors?.data.totp.length ?? 0) > 0 ||
-        !(await openedByLink(supabase))
-      )
-        return { error: "invitationInvalid" };
-    }
-    const { error } = await supabase.auth.updateUser({ password: data.password });
-    return { error: error ? "passwordRefused" : null };
-  });
+  .handler(
+    async ({
+      data,
+    }): Promise<{ error: "invitationInvalid" | "passwordRefused" | "tryLater" | null }> => {
+      const supabase = getSupabase();
+      const verified = await verifyLink(supabase, data.tokenHash, data.type);
+      if (verified.error === "budget") return { error: "tryLater" };
+      if (verified.error) {
+        // The token is used once. An earlier attempt in this browser used it and then had its
+        // password refused: the account is signed in here and has no second factor yet.
+        const { data: current } = await supabase.auth.getUser();
+        const factors = current.user ? await supabase.auth.mfa.listFactors() : null;
+        if (
+          !current.user ||
+          factors?.error ||
+          (factors?.data.totp.length ?? 0) > 0 ||
+          !(await openedByLink(supabase))
+        )
+          return { error: "invitationInvalid" };
+      }
+      const { error } = await supabase.auth.updateUser({ password: data.password });
+      return { error: error ? "passwordRefused" : null };
+    },
+  );
 
 /** Signs in from an invitation link (R31): creates the account if the address has none. */
 export const openInvitation = createServerFn({ method: "POST" })
@@ -153,6 +169,40 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
     );
     return { mail: true };
   });
+
+/** Which ways to sign in this server offers besides the password. */
+export const getSignInOptions = createServerFn({ method: "GET" }).handler(() => ({
+  emailCode: mailEnabled(),
+}));
+
+/**
+ * Asks for a sign-in code by e-mail. Like a reset, the answer only says whether this server sends
+ * e-mail at all, and the e-mail goes out after it (mail.server.ts, sendSignInCode).
+ */
+export const requestSignInCode = createServerFn({ method: "POST" })
+  .validator(z.object({ email: z.email().max(320) }))
+  .handler(({ data }) => {
+    if (!mailEnabled()) return { mail: false };
+    const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
+    sendSignInCode(serviceClient(), data.email, locale).catch((error: unknown) =>
+      console.error("sign-in code not sent:", sendFailure(error)),
+    );
+    return { mail: true };
+  });
+
+/** Signs in with an e-mailed code; the second factor follows where the deployment requires it. */
+export const verifySignInCode = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      email: z.email().max(320),
+      // Auth's code length is a deployment setting (docs/DEPLOY.md): 6 by default, 8 advised.
+      code: z.string().regex(/^[0-9]{6,10}$/),
+    }),
+  )
+  .handler(
+    ({ data }): Promise<{ error: SignInCodeErrorCode | null }> =>
+      verifySignInCodeWith(getSupabase(), data),
+  );
 
 export const resetPassword = createServerFn({ method: "POST" })
   .validator(

@@ -57,10 +57,23 @@ export const en = {
     signUp: "Create an account",
     signOut: "Sign out",
     forgot: "Forgot your password?",
+    withCode: "Sign in with a code sent by e-mail",
+    code: {
+      title: "Sign in with a code",
+      intro:
+        "Enter the e-mail address of your account. If an account has it, a code to sign in is sent to it.",
+      send: "Send the code",
+      sent: "If an account has this address, an e-mail with a code has been sent to it. The code can be used once, for {minutes} minutes.",
+      code: "Code received by e-mail",
+      signIn: "Sign in",
+      again: "Send a new code",
+      off: "This server sends no e-mail: sign in with your password.",
+      back: "Back to sign-in",
+    },
     join: {
       title: "Join a project",
       intro:
-        "You are invited to a project. If this address already has an account, enter its password; otherwise choose one. You then pass the second factor, like every account.",
+        "You are invited to a project. If this address already has an account, enter its password; otherwise choose one. You then pass the second factor if this server asks for one.",
       password: "Password",
       open: "Continue",
       secondFactor: "Continue with the second factor",
@@ -84,7 +97,7 @@ export const en = {
     },
     invitation: {
       title: "Open your account",
-      intro: "Choose a password. You will then add a second factor, like every account.",
+      intro: "Choose a password. You will then add a second factor if this server asks for one.",
       password: "Password",
       accept: "Open the account",
     },
@@ -100,6 +113,10 @@ export const en = {
       alreadyMember: "This account already belongs to this project.",
       linkInvalid: "This link is no longer valid. Ask for a new one.",
       codeRequired: "This account has a second factor: enter its six-digit code.",
+      codeInvalid:
+        "This code is wrong or no longer valid. After ten minutes or five wrong attempts, ask for a new one.",
+      tryLater:
+        "Too many wrong codes or links were tried on this server in the last hour. Try again later, or sign in with your password.",
     },
   },
   secondFactor: {
@@ -3608,6 +3625,10 @@ export const en = {
       figures: "Counts:",
       figure: "- {group}, {label}: {count}\n  {link}",
       footer: "To stop this daily e-mail, turn it off in your settings: {link}",
+    },
+    signInCode: {
+      subject: "Your AxiomRivet sign-in code",
+      body: "Hello,\n\nYour code to sign in to AxiomRivet: {code}\n\nIt can be used once, for {minutes} minutes. If you did not ask for it, ignore this e-mail, and tell the administrator of the server if it happens again.\n",
     },
     reset: {
       subject: "Reset your AxiomRivet password",

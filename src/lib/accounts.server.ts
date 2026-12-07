@@ -32,5 +32,11 @@ export async function actOnAccountAs(
     const { error } = await admin.mfa.deleteFactor({ id: factor.id, userId });
     if (error) return { ok: false };
   }
-  return { ok: true };
+  // A reset link or a sign-in code sent before holds the account's recovery token: a new one,
+  // issued and never sent, voids it, so no mailbox sets the password of the account now without
+  // a factor (review S4, also through a copied invitation link's page).
+  const account = await admin.getUserById(userId);
+  if (account.error || !account.data.user.email) return { ok: false };
+  const voided = await admin.generateLink({ type: "recovery", email: account.data.user.email });
+  return { ok: !voided.error };
 }

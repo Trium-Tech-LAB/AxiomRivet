@@ -16,6 +16,7 @@ import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SecondFactorRouteImport } from './routes/second-factor'
+import { Route as SignInCodeRouteImport } from './routes/sign-in-code'
 import { Route as AppDeadlinesRouteImport } from './routes/_app/deadlines'
 import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
@@ -92,6 +93,11 @@ const ResetRoute = ResetRouteImport.update({
 const SecondFactorRoute = SecondFactorRouteImport.update({
   id: '/second-factor',
   path: '/second-factor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInCodeRoute = SignInCodeRouteImport.update({
+  id: '/sign-in-code',
+  path: '/sign-in-code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppDeadlinesRoute = AppDeadlinesRouteImport.update({
@@ -350,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
+  '/sign-in-code': typeof SignInCodeRoute
   '/deadlines': typeof AppDeadlinesRoute
   '/recurring': typeof AppRecurringRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
+  '/sign-in-code': typeof SignInCodeRoute
   '/deadlines': typeof AppDeadlinesRoute
   '/recurring': typeof AppRecurringRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
@@ -454,6 +462,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset': typeof ResetRoute
   '/second-factor': typeof SecondFactorRoute
+  '/sign-in-code': typeof SignInCodeRoute
   '/_app/deadlines': typeof AppDeadlinesRoute
   '/_app/recurring': typeof AppRecurringRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
@@ -507,6 +516,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset'
     | '/second-factor'
+    | '/sign-in-code'
     | '/deadlines'
     | '/recurring'
     | '/projects/$projectId'
@@ -558,6 +568,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset'
     | '/second-factor'
+    | '/sign-in-code'
     | '/deadlines'
     | '/recurring'
     | '/projects/$projectId'
@@ -610,6 +621,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset'
     | '/second-factor'
+    | '/sign-in-code'
     | '/_app/deadlines'
     | '/_app/recurring'
     | '/_app/projects/$projectId'
@@ -663,6 +675,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetRoute: typeof ResetRoute
   SecondFactorRoute: typeof SecondFactorRoute
+  SignInCodeRoute: typeof SignInCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -714,6 +727,13 @@ declare module '@tanstack/react-router' {
       path: '/second-factor'
       fullPath: '/second-factor'
       preLoaderRoute: typeof SecondFactorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in-code': {
+      id: '/sign-in-code'
+      path: '/sign-in-code'
+      fullPath: '/sign-in-code'
+      preLoaderRoute: typeof SignInCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/deadlines': {
@@ -1122,6 +1142,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetRoute: ResetRoute,
   SecondFactorRoute: SecondFactorRoute,
+  SignInCodeRoute: SignInCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

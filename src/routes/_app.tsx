@@ -74,8 +74,9 @@ export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location, context }) => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
-    // The database refuses a session without its second factor; this only routes to it.
-    if (!user.aal2) throw redirect({ to: "/second-factor" });
+    // The database refuses a session without its second factor where it is required; this only
+    // routes to it.
+    if (!user.secondFactorPassed) throw redirect({ to: "/second-factor" });
     const external = await isExternalAccount();
     // R12: a design office works from its own view; our register and imports are not its screens.
     const ours = location.pathname.match(

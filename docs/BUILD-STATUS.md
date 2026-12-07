@@ -24,7 +24,7 @@ maintainer's). The live model and the human gates are unchanged.
 | — | Missing "Done when" criteria | done | Added to ROADMAP.md for R13, R20, R23, R24, R27, R28, R30, R32, R41 |
 | R1 | Deployment on a shared server | built | Deployed 2026-12-04 on the shared server: selftest 15/15, demonstrator over HTTPS in both languages, port scan, audit anchor kept off the server. Loopback ports, reached by SSH tunnel; public TLS needs a domain |
 | R1a | Model provider settings | built | Added by the maintainer, 2026-12-04. Any OpenAI-compatible API; key encrypted server-side, never sent to the browser |
-| R2 | Second factor (TOTP) | built | TOTP mandatory, aal2 enforced in the database. Not yet demonstrated on the server |
+| R2 | Second factor (TOTP) | built | TOTP required by default, aal2 enforced in the database. Since 2026-12-07 (maintainer's request) an operator setting, `axr second-factor on\|off`, owner-only, insert-only and audited (migration `20270112100000`); sign-in by an e-mailed code (eight digits, ten minutes, five attempts, twenty failures an hour per server) beside the password, never in place of the factor while it is required. Not yet demonstrated on the server |
 | R3 | Rule amendments | built | Expert review handled; rules at version 2, `not_validated` labels come with R5a |
 | R4 | Licence, CONTRIBUTING, SECURITY | built, gate pending | LICENSE, NOTICE, CONTRIBUTING, SECURITY, docs/LICENCES.md (the package without a licence removed by pinning unzipper 0.12.3). Gate: publishable check over the cleaned history, at publication, with the maintainer's OK |
 | R5 | Measurement M0 | not built | Waived by the maintainer, 2026-12-04, for the build and for publication; the time saved stays unmeasured and is stated so |

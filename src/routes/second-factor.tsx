@@ -26,7 +26,7 @@ export const Route = createFileRoute("/second-factor")({
   beforeLoad: async ({ search }) => {
     const user = await getCurrentUser();
     if (!user) throw redirect({ to: "/login" });
-    if (user.aal2)
+    if (user.secondFactorPassed)
       throw search.invitation
         ? redirect({ to: "/join", search: { token: search.invitation } })
         : redirect({ to: "/projects" });

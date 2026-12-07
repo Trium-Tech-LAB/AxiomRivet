@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SecondFactorErrorCode } from "./auth";
 import type { Database } from "./database.types";
 import { sha256 } from "./mail.server";
+import { secondFactorRequired } from "./second-factor.server";
+import { claimAttempt, claimCodeAttempt, codeAddress, codeUsed } from "./sign-in-code.server";
 
 type Db = SupabaseClient<Database>;
 
@@ -67,6 +69,7 @@ export async function openedByLink(supabase: Db): Promise<boolean> {
 
 export type ResetErrorCode =
   | "linkInvalid"
+  | "tryLater"
   | "codeRequired"
   | SecondFactorErrorCode
   | "passwordRefused";
@@ -80,16 +83,22 @@ export async function resetPasswordWith(
   supabase: Db,
   input: { tokenHash: string; password: string; code?: string },
 ): Promise<{ error: ResetErrorCode | null }> {
-  const verified = await supabase.auth.verifyOtp({
-    token_hash: input.tokenHash,
-    type: "recovery",
-  });
+  const verified = await verifyLink(supabase, input.tokenHash, "recovery");
+  if (verified.error === "budget") return { error: "tryLater" };
   // The token is used once: an earlier attempt in this browser used it, then its code failed. Only
   // a session opened by such a link goes on, never one signed in with a password (review S2).
   if (verified.error && !(await openedByLink(supabase))) return { error: "linkInvalid" };
   const factors = await supabase.auth.mfa.listFactors();
   if (factors.error) return { error: "linkInvalid" };
   const factor = factors.data.totp[0];
+  // An administrator may have reset the factor since the link was sent: where the factor is
+  // required, a mailbox alone never sets the password of an account without one (review S4).
+  if (!factor && (await secondFactorRequired())) {
+    await supabase.auth.signOut({ scope: "local" });
+    return { error: "linkInvalid" };
+  }
+  // Asked even with the second factor off: Auth changes the password of an account with a factor
+  // only at aal2 (review S3).
   if (factor) {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal?.currentLevel !== "aal2") {
@@ -100,4 +109,59 @@ export async function resetPasswordWith(
   }
   const { error } = await supabase.auth.updateUser({ password: input.password });
   return { error: error ? "passwordRefused" : null };
+}
+
+export type SignInCodeErrorCode = "codeInvalid" | "tryLater";
+
+/**
+ * Verifies a link's token with Auth, on the server's budget of attempts (sign-in-code.server.ts):
+ * Auth derives the token from the address and a short code, so it must not be guessed without
+ * limit (review M1). A link that Auth accepts gives its claim back.
+ */
+export async function verifyLink(
+  supabase: Db,
+  tokenHash: string,
+  type: "invite" | "recovery",
+): Promise<{ error: "budget" | "invalid" | null }> {
+  const claim = claimAttempt();
+  if (!claim) return { error: "budget" };
+  const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+  if (error) return { error: "invalid" };
+  claim.release();
+  return { error: null };
+}
+
+/**
+ * Signs in with a code e-mailed by sendSignInCode. The session it opens is at `aal1`, like a
+ * password's: the second factor follows where the deployment requires it. Every refusal reads the
+ * same and takes the same path, whether the address has an account, the code is wrong, expired or
+ * tried too often (review S5).
+ */
+export async function verifySignInCodeWith(
+  supabase: Db,
+  input: { email: string; code: string },
+): Promise<{ error: SignInCodeErrorCode | null }> {
+  const address = codeAddress(input.email);
+  // Claimed before Auth is asked, so concurrent attempts each count (review M2).
+  const claim = claimCodeAttempt(address);
+  if (claim === "budget") return { error: "tryLater" };
+  if (!claim) return { error: "codeInvalid" };
+  const { error } = await supabase.auth.verifyOtp({
+    email: address,
+    token: input.code,
+    type: "email",
+  });
+  if (error) return { error: "codeInvalid" };
+  claim.release();
+  codeUsed(address);
+  if (await secondFactorRequired()) {
+    // The factor may have been reset by an administrator since the code was sent: a mailbox
+    // alone then never enrols a new one (review S4). A local sign-out removes the session first.
+    const factors = await supabase.auth.mfa.listFactors();
+    if (factors.error || factors.data.totp.length === 0) {
+      await supabase.auth.signOut({ scope: "local" });
+      return { error: "codeInvalid" };
+    }
+  }
+  return { error: null };
 }

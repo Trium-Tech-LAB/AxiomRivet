@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { passedSecondFactor } from "../second-factor.server";
 import { getSupabase, requireUser } from "../supabase.server";
 import {
   isDeploymentAdmin,
@@ -16,9 +17,8 @@ export const getDeploymentAdmin = createServerFn({ method: "GET" }).handler(asyn
   const supabase = getSupabase();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return false;
-  // Below aal2 the database refuses the question itself.
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  return aal?.currentLevel === "aal2" ? isDeploymentAdmin(supabase) : false;
+  // Below the second factor the database refuses the question itself.
+  return (await passedSecondFactor(supabase)) ? isDeploymentAdmin(supabase) : false;
 });
 
 export const getModelSettings = createServerFn({ method: "GET" }).handler(async () => {

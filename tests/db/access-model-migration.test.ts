@@ -539,6 +539,8 @@ describe("the catalog (design test 2)", () => {
         "record_licence_declaration",
         "reference_settings",
         "save_model_settings",
+        // The operator's second-factor setting: a boolean, the same for everyone.
+        "second_factor_required",
         "set_reference_settings",
         "subject_status",
       ],

@@ -23,7 +23,7 @@ function Invite() {
   const t = useT();
   const router = useRouter();
   const { token_hash: tokenHash, type = "invite" } = Route.useSearch();
-  const [error, setError] = useState<"invitationInvalid" | "passwordRefused" | null>(
+  const [error, setError] = useState<"invitationInvalid" | "passwordRefused" | "tryLater" | null>(
     tokenHash ? null : "invitationInvalid",
   );
   const [pending, setPending] = useState(false);

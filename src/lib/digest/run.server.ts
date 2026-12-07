@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { isLocale, type Locale } from "../../i18n";
 import type { Database } from "../database.types";
+import { secondFactorRequired } from "../second-factor.server";
 import { readSteeringInput } from "../steering/steering.server";
 import { supabasePublishableKey, supabaseUrl } from "../supabase-config";
 import { all } from "../tags/tags.server";
@@ -84,7 +85,8 @@ async function allUsers(service: Client): Promise<User[]> {
 /**
  * A person may receive a digest when their account is confirmed, not banned, and has a verified
  * second factor: the token read is at that level, so an account without one would read more
- * than its own session could (review of R31, S4, the same rule as the password reset).
+ * than its own session could (review of R31, S4, the same rule as the password reset). The last
+ * condition holds only while the deployment requires the second factor.
  */
 async function eligible(service: Client, listed: User, now: number): Promise<boolean> {
   // Read again: an account disabled since the run listed it is not read for (review nit).
@@ -94,6 +96,8 @@ async function eligible(service: Client, listed: User, now: number): Promise<boo
   if (!user.email || !user.email_confirmed_at) return false;
   const banned = (user as User & { banned_until?: string | null }).banned_until;
   if (banned && Date.parse(banned) > now) return false;
+  // Where the operator turned the second factor off, a session reads at aal1 just as much.
+  if (!(await secondFactorRequired(service))) return true;
   const factors = await service.auth.admin.mfa.listFactors({ userId: user.id });
   return !factors.error && factors.data.factors.some((f) => f.status === "verified");
 }

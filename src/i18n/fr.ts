@@ -58,10 +58,23 @@ export const fr: Messages = {
     signUp: "Créer un compte",
     signOut: "Se déconnecter",
     forgot: "Mot de passe oublié ?",
+    withCode: "Se connecter avec un code reçu par e-mail",
+    code: {
+      title: "Se connecter avec un code",
+      intro:
+        "Saisissez l'adresse e-mail de votre compte. Si un compte a cette adresse, un code de connexion lui est envoyé.",
+      send: "Envoyer le code",
+      sent: "Si un compte a cette adresse, un e-mail avec un code lui a été envoyé. Le code sert une fois, pendant {minutes} minutes.",
+      code: "Code reçu par e-mail",
+      signIn: "Se connecter",
+      again: "Envoyer un nouveau code",
+      off: "Ce serveur n'envoie pas d'e-mail : connectez-vous avec votre mot de passe.",
+      back: "Retour à la connexion",
+    },
     join: {
       title: "Rejoindre un projet",
       intro:
-        "Vous êtes invité à un projet. Si cette adresse a déjà un compte, saisissez son mot de passe ; sinon, choisissez-en un. Vous passez ensuite le second facteur, comme pour tout compte.",
+        "Vous êtes invité à un projet. Si cette adresse a déjà un compte, saisissez son mot de passe ; sinon, choisissez-en un. Vous passez ensuite le second facteur si ce serveur le demande.",
       password: "Mot de passe",
       open: "Continuer",
       secondFactor: "Continuer avec le second facteur",
@@ -86,7 +99,7 @@ export const fr: Messages = {
     invitation: {
       title: "Ouvrir votre compte",
       intro:
-        "Choisissez un mot de passe. Vous ajouterez ensuite un second facteur, comme pour tout compte.",
+        "Choisissez un mot de passe. Vous ajouterez ensuite un second facteur si ce serveur le demande.",
       password: "Mot de passe",
       accept: "Ouvrir le compte",
     },
@@ -102,6 +115,10 @@ export const fr: Messages = {
       alreadyMember: "Ce compte appartient déjà à ce projet.",
       linkInvalid: "Ce lien n'est plus valable. Demandez-en un nouveau.",
       codeRequired: "Ce compte a un second facteur : saisissez son code à six chiffres.",
+      codeInvalid:
+        "Ce code est faux ou n'est plus valable. Après dix minutes ou cinq essais faux, demandez-en un nouveau.",
+      tryLater:
+        "Trop de codes ou de liens faux ont été essayés sur ce serveur dans l'heure. Réessayez plus tard, ou connectez-vous avec votre mot de passe.",
     },
   },
   secondFactor: {
@@ -3658,6 +3675,10 @@ export const fr: Messages = {
       figure: "- {group}, {label} : {count}\n  {link}",
       footer:
         "Pour ne plus recevoir cet e-mail quotidien, désactivez-le dans vos réglages : {link}",
+    },
+    signInCode: {
+      subject: "Votre code de connexion AxiomRivet",
+      body: "Bonjour,\n\nVotre code pour vous connecter à AxiomRivet : {code}\n\nIl sert une fois, pendant {minutes} minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail, et prévenez l'administrateur du serveur si cela se reproduit.\n",
     },
     reset: {
       subject: "Réinitialiser votre mot de passe AxiomRivet",

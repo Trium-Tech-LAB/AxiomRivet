@@ -77,7 +77,7 @@ function Join() {
       {token && user && (
         <div className="flex flex-col gap-4">
           <p className="text-sm">{t("auth.join.signedInAs", { email: user.email })}</p>
-          {user.aal2 ? (
+          {user.secondFactorPassed ? (
             <Button
               size="lg"
               className="h-11"

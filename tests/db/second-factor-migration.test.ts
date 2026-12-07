@@ -171,6 +171,39 @@ describe("TOTP code claims", () => {
   });
 });
 
+describe("the operator's setting", () => {
+  it("lets an aal1 session through only while the second factor is off, and audits each change", () => {
+    const read = `select name from public.project where id = '${PROJECT}'`;
+    expect(sql("select public.second_factor_required()")).toBe("t");
+    // Nobody but the database owner writes it: neither a user, at either level, nor the server.
+    const off = "insert into public.second_factor_setting (required) values (false)";
+    expect(as(ADMIN, "aal2", off).code).toMatch(/^42501 /);
+    try {
+      sql(`set role service_role; ${off}`);
+      expect.unreachable("the service role wrote the setting");
+    } catch (error) {
+      expect(String((error as { stderr?: string }).stderr)).toMatch(/permission denied/);
+    }
+
+    sql(`insert into public.second_factor_setting (required, note) values (false, 'test')`);
+    expect(as(ADMIN, "aal1", "select public.second_factor_required()")).toEqual({ out: "f" });
+    expect(as(ADMIN, "aal1", read)).toEqual({ out: "Fabricated" });
+    expect(as(ADMIN, "aal1", "select public.is_deployment_admin()")).toEqual({ out: "t" });
+    // A setting already written is never rewritten: the next one replaces it.
+    expect(
+      as(ADMIN, "aal1", "update public.second_factor_setting set required = true").code,
+    ).toMatch(/^42501 /);
+
+    sql("insert into public.second_factor_setting (required) values (true)");
+    expect(as(ADMIN, "aal1", read)).toEqual(SECOND_FACTOR);
+    expect(as(ADMIN, "aal2", read)).toEqual({ out: "Fabricated" });
+    expect(
+      sql(`select string_agg(action, ',' order by seq) from public.audit_event
+           where table_name = 'second_factor_setting'`),
+    ).toBe("insert,insert");
+  });
+});
+
 describe("deny by default", () => {
   it("puts the second-factor policy on every table under row-level security", () => {
     expect(
@@ -196,7 +229,14 @@ describe("deny by default", () => {
   // it returns no row content.
   it("checks the second factor in every security-definer function a user may call", () => {
     // Functions that read no project data, and the claim that is how a session reaches aal2.
-    const exempt = ["displayed_check_state", "no_gap_hidden", "subject_status", "claim_totp_code"];
+    const exempt = [
+      "displayed_check_state",
+      "no_gap_hidden",
+      "subject_status",
+      "claim_totp_code",
+      // The operator's setting: a boolean, the same for everyone.
+      "second_factor_required",
+    ];
     const guards = [
       "require_aal2",
       "owns_project",

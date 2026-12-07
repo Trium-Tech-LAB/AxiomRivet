@@ -36,6 +36,9 @@ usage: axr <command>
   audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
   digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
                      --dry-run reads as each person and sends nothing
+  second-factor [on|off|status]
+                     whether every account must pass its TOTP second factor (default: on);
+                     each change enters the audit chain
   pnpm ARGS...       run a pnpm script of the application in its container, with its environment
   compose ARGS...    docker compose with the deployment's files and settings
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
@@ -173,6 +176,30 @@ cmd_user_add() {
 	echo "$password"
 }
 
+# R2: the second factor, required unless the operator turns it off (docs/DEPLOY.md, "Second
+# factor"). One row per change in second_factor_setting, written as the database owner only.
+cmd_second_factor() {
+	case "${1:-status}" in
+	on | off)
+		local required=true
+		[ "$1" = off ] && required=false
+		wait_healthy db
+		# Turned on, every session that has not passed a factor ends: one opened while it was off
+		# by a mailbox or a password alone does not stay to enrol a factor of its choosing.
+		psql_admin -c "set role postgres;
+			insert into public.second_factor_setting (required, note) values ($required, 'axr second-factor $1');
+			reset role;
+			delete from auth.sessions where $required and aal is distinct from 'aal2';"
+		;;
+	status) ;;
+	*)
+		echo "usage: axr second-factor [on|off|status]" >&2
+		exit 2
+		;;
+	esac
+	psql_admin -tA -c "select 'second factor: ' || case when public.second_factor_required() then 'required' else 'off' end;"
+}
+
 cmd_demo() {
 	in_app pnpm -s demo:load ${1:+--email "$1"}
 }
@@ -287,6 +314,7 @@ restore) cmd_restore "$@" ;;
 audit-export) in_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
+second-factor) cmd_second_factor "$@" ;;
 pnpm) in_app pnpm "$@" ;;
 selftest) "$APP/deploy/selftest.sh" ;;
 compose) compose "$@" ;;

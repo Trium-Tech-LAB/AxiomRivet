@@ -6,13 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
-import { type AuthErrorCode, authenticate } from "@/lib/auth";
+import { type AuthErrorCode, authenticate, getSignInOptions } from "@/lib/auth";
 
-export const Route = createFileRoute("/login")({ component: Login });
+export const Route = createFileRoute("/login")({
+  loader: () => getSignInOptions(),
+  component: Login,
+});
 
 function Login() {
   const t = useT();
   const router = useRouter();
+  const { emailCode } = Route.useLoaderData();
   const [error, setError] = useState<AuthErrorCode | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -83,6 +87,11 @@ function Login() {
           {t("auth.signUp")}
         </Button>
       </form>
+      {emailCode && (
+        <Link to="/sign-in-code" className="text-sm underline underline-offset-4">
+          {t("auth.withCode")}
+        </Link>
+      )}
       <Link to="/reset" className="text-sm underline underline-offset-4">
         {t("auth.forgot")}
       </Link>
