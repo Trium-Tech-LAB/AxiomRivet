@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { REGULATION_MD, STANDARD_MD } from "../fixtures/reference";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R17: the import screen of regulations and standards, in the public default (reference_only, both
@@ -43,9 +44,11 @@ for (const locale of ["en", "fr"] as const) {
       translate(locale, key, vars);
     await signUp(page, locale);
     // Not a deployment administrator: no settings link.
+    await expandMenu(page);
     await expect(page.getByRole("link", { name: t("nav.referenceSettings") })).toHaveCount(0);
     await page.getByLabel(t("projects.name")).fill(`E2E ${randomUUID().slice(0, 8)}`);
     await page.getByRole("button", { name: t("projects.create") }).click();
+    await expandMenu(page, { name: t("references.open") });
     await page.getByRole("link", { name: t("references.open") }).click();
     await expect(
       page.getByRole("heading", { level: 1, name: t("references.title") }),
@@ -102,6 +105,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(standard.getByTestId("typed-status")).toHaveText(t("references.typed"));
 
     // It waits for a person on the requirements screen, citing its clause.
+    await expandMenu(page, { name: t("requirements.open") });
     await page.getByRole("link", { name: t("requirements.open") }).click();
     await expect(page.getByTestId("requirement-clause").first()).toHaveText(
       t("references.citesClause", { clause: "2.1", reference: "FAB-STD-0001" }),
@@ -123,6 +127,7 @@ test("regulations and standards: the operator's settings screen (fr)", async ({ 
      select id, 'grant', 'E2E Admin', 'E2E operator' from auth.users where email = '${email}'`,
   ]);
   await page.goto("/projects");
+  await expandMenu(page, { name: t("nav.referenceSettings") });
   await page.getByRole("link", { name: t("nav.referenceSettings") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("referenceSettings.title"));
   // Read only: the mode is deployment-wide, and other tests share the database.
@@ -145,6 +150,7 @@ test("regulations and standards: a CSV of references, clauses and values (fr)", 
   await signUp(page, "fr");
   await page.getByLabel(t("projects.name")).fill(`E2E ${randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: t("projects.create") }).click();
+  await expandMenu(page, { name: t("references.open") });
   await page.getByRole("link", { name: t("references.open") }).click();
   await expect(page.getByRole("heading", { level: 1, name: t("references.title") })).toBeVisible();
 
@@ -182,6 +188,7 @@ test("regulations and standards: a CSV of references, clauses and values (fr)", 
   await expect(standard.getByTestId("reference-clauses")).toContainText("2");
 
   // The typed value waits for a person on the requirements screen, citing its clause.
+  await expandMenu(page, { name: t("requirements.open") });
   await page.getByRole("link", { name: t("requirements.open") }).click();
   await expect(page.getByTestId("requirement-clause").first()).toHaveText(
     t("references.citesClause", { clause: "3.2", reference: "FAB-STD-0501" }),

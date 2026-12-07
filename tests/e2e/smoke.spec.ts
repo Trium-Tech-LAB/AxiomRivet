@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { enterZones, readZoneDrawing, smokeProject } from "../db/smoke-setup";
 import { SMOKE_NOTE } from "../fixtures/smoke";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R27: on the screens of the smoke control package, the one-line fire safety statement with the
@@ -51,6 +52,7 @@ for (const locale of ["en", "fr"] as const) {
     await statement();
 
     await page.goto(`/projects/${project.projectId}`);
+    await expandMenu(page, { name: t("smoke.open") });
     await page.getByRole("link", { name: t("smoke.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("smoke.title"));
     await statement();

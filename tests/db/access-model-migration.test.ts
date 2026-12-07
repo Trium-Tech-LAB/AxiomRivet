@@ -286,7 +286,7 @@ describe("the catalog (design test 2)", () => {
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
         'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
         'record_smoke_zone', 'record_lighting_zone', 'edition_proposal',
-        'record_reference_edition'])
+        'record_reference_edition', 'my_access', 'member_domains', 'set_account_domains'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -527,6 +527,9 @@ describe("the catalog (design test 2)", () => {
       ],
       // Audit of 1.2, bug 3: an external account's own readable pieces in force now, no date.
       externalBaseline: ["external_pieces_in_force"],
+      // Trades per account: a deployment administrator sets an account's domains; the caller's
+      // own effective scope; each member's domains, for a full account of the project.
+      accountTrades: ["member_domains", "my_access", "set_account_domains"],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

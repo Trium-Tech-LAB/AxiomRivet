@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R33: "research preview" on every screen, the sign-in screen included, from the catalogs in both
@@ -78,6 +79,7 @@ for (const locale of ["en", "fr"] as const) {
     // A deployment administrator sees every part, each with its state.
     grantAdmin(email);
     await page.reload();
+    await expandMenu(page, { name: translate(locale, "nav.status") });
     await expect(page.getByRole("link", { name: translate(locale, "nav.status") })).toBeVisible();
     for (const part of [
       "application",

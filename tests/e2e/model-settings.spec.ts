@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { translate } from "../../src/i18n";
-import { MODEL_TASKS } from "../../src/lib/model-settings/tasks";
+import { OVERRIDE_TASKS } from "../../src/lib/model-settings/tasks";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const DB_URL =
@@ -38,6 +39,7 @@ test("model settings: administrators only, save, test connection, back to the en
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
 
   // Not an administrator: no link, and the screen refuses.
+  await expandMenu(page);
   await expect(page.getByRole("link", { name: t("nav.modelSettings") })).toHaveCount(0);
   await page.goto("/settings/model");
   await expect(page.getByText(t("modelSettings.forbidden"))).toBeVisible();
@@ -45,17 +47,24 @@ test("model settings: administrators only, save, test connection, back to the en
 
   grantAdmin(email);
   await page.goto("/projects");
+  await expandMenu(page, { name: t("nav.modelSettings") });
   await page.getByRole("link", { name: t("nav.modelSettings") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("modelSettings.title"));
-  await expect(page.getByText(t("modelSettings.differences"))).toBeVisible();
   // A value typed before hydration is lost: wait for the page to be interactive.
   await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+  // The provider differences sit behind the "?".
+  await expect(page.getByText(t("modelSettings.differences"))).toBeHidden();
+  await page.getByRole("main").getByLabel(t("help")).click();
+  await expect(page.getByText(t("modelSettings.differences"))).toBeVisible();
 
   await page.getByLabel(t("modelSettings.baseUrl")).fill("http://127.0.0.1:9/v1");
-  await page.getByLabel(t("modelSettings.tasks.default")).fill("e2e-default");
+  await page.getByLabel(t("modelSettings.model"), { exact: true }).fill("e2e-default");
+  // One model for everything; a different one per function is folded away until asked for.
+  await expect(page.getByLabel(t("modelSettings.tasks.assistant"))).toBeHidden();
+  await page.getByText(t("modelSettings.models")).click();
   await page.getByLabel(t("modelSettings.tasks.assistant")).fill("e2e-assistant");
   // Every task that calls the model has its own override (audit of 1.2: only three had one).
-  for (const task of MODEL_TASKS)
+  for (const task of OVERRIDE_TASKS)
     await expect(page.getByLabel(t(`modelSettings.tasks.${task}`), { exact: true })).toBeVisible();
   await page.getByLabel(t("modelSettings.tasks.note_inventory")).fill("e2e-notes");
   await page.getByLabel(t("modelSettings.cap")).fill("1000");

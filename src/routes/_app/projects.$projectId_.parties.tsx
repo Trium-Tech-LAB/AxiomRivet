@@ -446,7 +446,13 @@ function MemberRow({
     <li className="flex flex-col gap-2 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{member.email}</span>
-        {member.scopeAll ? (
+        {member.scopeAll && member.narrowedTo ? (
+          member.narrowedTo.map((domain) => (
+            <Badge key={domain} variant="secondary">
+              {t(`accounts.domains.names.${domain}`)}
+            </Badge>
+          ))
+        ) : member.scopeAll ? (
           <Badge variant="secondary">{t("parties.allPackages")}</Badge>
         ) : codes.length === 0 ? (
           <Badge variant="outline">{t("parties.noPackage")}</Badge>

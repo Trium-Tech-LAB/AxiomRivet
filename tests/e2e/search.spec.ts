@@ -8,6 +8,7 @@ import {
   type PieceOptions,
 } from "../../src/lib/specification/import.server";
 import { newUser } from "../db/helpers";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // The suite runs in both search modes (CI runs it again with SEARCH_MODE=hybrid). In hybrid mode
@@ -123,6 +124,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // From the project, the search entry.
     await page.goto(`/projects/${projectId}`);
+    await expandMenu(page, { name: t("search.open") });
     await page.getByRole("link", { name: t("search.open") }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("search.title"));
 

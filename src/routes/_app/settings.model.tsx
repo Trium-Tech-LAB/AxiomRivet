@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
+import { Hint } from "@/components/Hint";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,10 +89,12 @@ function SettingsForm({ settings }: { settings: ModelSettingsView }) {
 
   return (
     <>
-      <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-        <p>{t("modelSettings.intro")}</p>
-        <p className="font-medium text-foreground">{t("modelSettings.differences")}</p>
-        <p>{t("modelSettings.openRouter")}</p>
+      <div className="flex items-start gap-2 text-sm text-muted-foreground">
+        <p className="flex-1">{t("modelSettings.intro")}</p>
+        <Hint align="right">
+          <p className="font-semibold">{t("modelSettings.differences")}</p>
+          <p className="mt-2">{t("modelSettings.openRouter")}</p>
+        </Hint>
       </div>
       <p className="text-sm" data-testid="model-source">
         {t(savedProvider ? "modelSettings.sourceSaved" : "modelSettings.sourceEnvironment")}
@@ -119,25 +122,6 @@ function SettingsForm({ settings }: { settings: ModelSettingsView }) {
           </p>
         </div>
 
-        <fieldset className="flex flex-col gap-3">
-          <legend className="text-sm font-medium">{t("modelSettings.models")}</legend>
-          <p className="text-xs text-muted-foreground">{t("modelSettings.modelsHint")}</p>
-          {MODEL_TASKS.map((task) => (
-            <div key={task} className="flex flex-col gap-1">
-              <Label htmlFor={`model-${task}`}>{t(`modelSettings.tasks.${task}`)}</Label>
-              <Input
-                id={`model-${task}`}
-                name={`model-${task}`}
-                required={task === "default"}
-                maxLength={200}
-                defaultValue={
-                  (task === "default" ? settings.defaultModel : settings.taskModels[task]) ?? ""
-                }
-              />
-            </div>
-          ))}
-        </fieldset>
-
         <div className="flex flex-col gap-2">
           <Label htmlFor="apiKey">{t("modelSettings.apiKey")}</Label>
           <p className="text-sm" data-testid="key-state">
@@ -162,6 +146,42 @@ function SettingsForm({ settings }: { settings: ModelSettingsView }) {
             </label>
           )}
         </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="model-default">{t("modelSettings.model")}</Label>
+          <Input
+            id="model-default"
+            name="model-default"
+            required
+            maxLength={200}
+            defaultValue={settings.defaultModel ?? ""}
+          />
+        </div>
+
+        {/* One model serves every function; a different one per function stays folded away. */}
+        <details
+          className="rounded-lg border px-3 py-2"
+          open={OVERRIDE_TASKS.some((task) => settings.taskModels[task])}
+        >
+          <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+            {t("modelSettings.models")}
+          </summary>
+          <div className="flex flex-col gap-3 pt-3">
+            <p className="text-xs text-muted-foreground">{t("modelSettings.modelsHint")}</p>
+            {OVERRIDE_TASKS.map((task) => (
+              <div key={task} className="flex flex-col gap-1">
+                <Label htmlFor={`model-${task}`}>{t(`modelSettings.tasks.${task}`)}</Label>
+                <Input
+                  id={`model-${task}`}
+                  name={`model-${task}`}
+                  maxLength={200}
+                  placeholder={settings.defaultModel ?? ""}
+                  defaultValue={settings.taskModels[task] ?? ""}
+                />
+              </div>
+            ))}
+          </div>
+        </details>
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="cap">{t("modelSettings.cap")}</Label>
@@ -221,24 +241,30 @@ function SettingsForm({ settings }: { settings: ModelSettingsView }) {
 
 function Calls({ settings }: { settings: ModelSettingsView }) {
   const t = useT();
+  const total = MODEL_TASKS.reduce((sum, task) => sum + settings.calls[task], 0);
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="text-lg font-semibold">{t("modelSettings.calls")}</h2>
-      <ul className="text-sm" data-testid="call-counts">
-        {MODEL_TASKS.map((task) => (
-          <li key={task}>
-            {t("modelSettings.callLine", {
-              task: t(`modelSettings.tasks.${task}`),
-              count: settings.calls[task],
-            })}
-          </li>
-        ))}
-      </ul>
       <p className="text-sm text-muted-foreground">
         {settings.monthlyCallCap === null
           ? t("modelSettings.noCap")
           : t("modelSettings.capLine", { cap: settings.monthlyCallCap })}
       </p>
+      {/* The count per function, folded: the total is what the cap is compared with. */}
+      <details>
+        <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+          {t("modelSettings.callsTotal", { count: total })}
+        </summary>
+        <ul className="pt-1 text-sm" data-testid="call-counts">
+          {MODEL_TASKS.map((task) => (
+            <li key={task}>
+              {t("modelSettings.callLine", {
+                task: t(`modelSettings.tasks.${task}`),
+                count: settings.calls[task],
+              })}
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }

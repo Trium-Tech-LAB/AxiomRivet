@@ -4,6 +4,7 @@ import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import type { Database } from "./database.types";
 import { guideProgress } from "./guide.server";
 import { isDeploymentAdmin } from "./model-settings/settings.server";
+import { navTrades } from "./nav.server";
 import { readPreferences } from "./preferences.server";
 import { secondFactorRequired } from "./second-factor.server";
 
@@ -29,8 +30,8 @@ export async function currentUser(supabase: Db) {
 /**
  * What every screen needs before it loads, in one request to the server instead of one per
  * question (each of which verified the session again): the locale, the person, whether they
- * administer the deployment or work for an external design office, their preferences, and the
- * first review cycle guide of the project on screen. Every read goes through the person's own
+ * administer the deployment or work for an external design office, their preferences, and, on a
+ * project, its first review cycle guide and the trades the side menu shows. Every read goes through the person's own
  * session and row-level security, as before; nothing here decides access, which the database does.
  */
 export async function readShell(supabase: Db, projectId: string | undefined) {
@@ -41,12 +42,14 @@ export async function readShell(supabase: Db, projectId: string | undefined) {
   const [deploymentAdmin, external] = past
     ? await Promise.all([isDeploymentAdmin(supabase), isExternalAccount(supabase)])
     : [false, false];
-  // R32: the first review cycle guide, on our side, for a person who has not hidden it.
-  const guide =
-    past && projectId && !external && !preferences.guideHidden
-      ? await guideProgress(supabase, projectId).catch(() => null)
-      : null;
-  return { locale, user, deploymentAdmin, external, preferences, guide };
+  const ours = past && projectId && !external ? projectId : undefined;
+  const [guide, trades] = await Promise.all([
+    // R32: the first review cycle guide, on our side, for a person who has not hidden it.
+    ours && !preferences.guideHidden ? guideProgress(supabase, ours).catch(() => null) : null,
+    // The menu only: a failure shows every trade screen, each of which reads under RLS.
+    ours ? navTrades(supabase, ours).catch(() => null) : null,
+  ]);
+  return { locale, user, deploymentAdmin, external, preferences, guide, navTrades: trades };
 }
 
 /** R12: whether the signed-in account works for an external design office. */

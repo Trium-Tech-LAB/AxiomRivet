@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { inputLabel } from "../../src/lib/checks/rules";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 const fixture = (name: string) =>
@@ -60,6 +61,7 @@ for (const locale of ["en", "fr"] as const) {
       ).toBeVisible();
 
       // 1. A power reserve of at least 20 %, decided by a person.
+      await expandMenu(page, { name: t("requirements.open") });
       await page.getByRole("link", { name: t("requirements.open") }).click();
       await page.getByRole("button", { name: t("requirements.propose") }).click();
       await expect(
@@ -80,6 +82,7 @@ for (const locale of ["en", "fr"] as const) {
 
       // 2. The power balance check, under its own group.
       await page.goBack();
+      await expandMenu(page, { name: t("checks.open") });
       await page.getByRole("link", { name: t("checks.open") }).click();
       const title = `Power balance ${randomUUID().slice(0, 8)}`;
       await page.getByLabel(t("checks.deliverableTitle")).fill(title);

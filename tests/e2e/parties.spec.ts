@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { CCTP_QUANTIFIED_DOCX } from "../fixtures/requirements";
 import { issuedLink, join } from "./join";
+import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
 // R11: an external design office gets access through the parties screen, after the administrator
@@ -45,6 +46,7 @@ for (const locale of ["en", "fr"] as const) {
     await page.getByRole("button", { name: t("specification.import"), exact: true }).click();
     await expect(page.getByRole("status")).toBeVisible();
 
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     await page.getByLabel(t("contract.code")).fill("DES");
     await page.getByLabel(t("contract.name"), { exact: true }).fill("Smoke");
@@ -53,6 +55,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByRole("cell", { name: "Smoke", exact: true })).toBeVisible();
 
     // A design office on DES: nothing of DES is a piece yet, so its list is empty.
+    await expandMenu(page, { name: t("parties.open") });
     await page.getByRole("link", { name: t("parties.open") }).click();
     await expect(page.getByRole("heading", { level: 1, name: t("parties.title") })).toBeVisible();
     const office = `BE Exemple ${randomUUID().slice(0, 4)}`;
@@ -70,6 +73,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(card.getByRole("listitem").filter({ hasText: email })).toContainText("DES");
 
     // Linking the CCTP to DES names the office that will read it, and waits for a confirmation.
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     const piece = page.getByRole("row", { name: new RegExp(CCTP_QUANTIFIED_DOCX.file) });
     await piece
@@ -84,11 +88,13 @@ for (const locale of ["en", "fr"] as const) {
     await join(page, locale, link);
     // A design office lands on its own view of the project.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("office.title"));
+    await expandMenu(page, { name: t("contract.open") });
     await page.getByRole("link", { name: t("contract.open") }).click();
     await expect(
       page.getByRole("row", { name: new RegExp(CCTP_QUANTIFIED_DOCX.file) }),
     ).toBeVisible();
     // A design office has no project to create and no one to add.
+    await expandMenu(page, { name: t("parties.open") });
     await page.getByRole("link", { name: t("parties.open") }).click();
     await expect(page.getByLabel(t("parties.newParty"))).toHaveCount(0);
 
@@ -104,6 +110,7 @@ for (const locale of ["en", "fr"] as const) {
     await page.getByRole("button", { name: t("auth.signIn") }).click();
     await passSecondFactor(page, locale, admin.secret);
     await page.getByRole("link", { name: projectName }).click();
+    await expandMenu(page, { name: t("parties.open") });
     await page.getByRole("link", { name: t("parties.open") }).click();
     const member = page.getByRole("region", { name: office }).getByRole("listitem").filter({
       hasText: email,
