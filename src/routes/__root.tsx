@@ -4,33 +4,16 @@ import { ResearchPreview } from "@/components/ResearchPreview";
 import { type Locale, LocaleContext, translate } from "@/i18n";
 import { accentStyle, DEFAULT_APPEARANCE } from "@/lib/appearance";
 import { getShell, type Shell } from "@/lib/shell";
+import { preloadShell, takeShell } from "@/lib/shell-preload";
 import appCss from "../styles.css?url";
-
-/**
- * In the browser, the shell a link's preload asked for (on hover), kept for the click that follows
- * so that it does not ask again. Used once, only for the same address and for a few seconds, as
- * the preloaded data of the screen itself (router.tsx); never on the server, where this module
- * outlives the request.
- */
-const PRELOAD_REUSE_MS = 10_000;
-let preloaded: { href: string; at: number; shell: Promise<Shell> } | undefined;
 
 export const Route = createRootRoute({
   beforeLoad: ({ location, preload }): Promise<Shell> => {
     const projectId = location.pathname.match(/^\/projects\/([0-9a-f-]{36})/)?.[1];
     const ask = () => getShell({ data: { projectId } });
     if (typeof window === "undefined") return ask();
-    if (preload) {
-      const shell = ask();
-      preloaded = { href: location.href, at: Date.now(), shell };
-      return shell;
-    }
-    const reuse =
-      preloaded?.href === location.href && Date.now() - preloaded.at < PRELOAD_REUSE_MS
-        ? preloaded.shell.catch(ask)
-        : undefined;
-    preloaded = undefined;
-    return reuse ?? ask();
+    // A hover's preload is kept for the click that follows (shell-preload.ts).
+    return preload ? preloadShell(location.href, ask) : takeShell(location.href, ask);
   },
   loader: ({ context }) => ({ locale: context.locale }),
   head: ({ loaderData }) => ({
