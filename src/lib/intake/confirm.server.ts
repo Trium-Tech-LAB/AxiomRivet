@@ -43,6 +43,8 @@ export type ConfirmOutcome = {
   /** Packages left unlinked until a person confirms what an external party will read (R11). */
   pendingLinks?: PendingLink[];
   error?: UploadErrorCode | "expired" | "laterIndexMissing" | "interrupted";
+  /** The file's name, for an interrupted file: it may have left the list once stored. */
+  fileName?: string;
 };
 
 /**
@@ -125,7 +127,7 @@ export async function confirmIntake(
       );
     } catch (error) {
       console.warn(`intake: a file was not finished: ${(error as Error).message}`);
-      outcomes.push({ id: item.id, ok: false, error: "interrupted" });
+      outcomes.push({ id: item.id, ok: false, error: "interrupted", fileName: row.file_name });
       continue;
     }
     if (result.ok) {

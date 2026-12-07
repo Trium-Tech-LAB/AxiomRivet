@@ -506,6 +506,14 @@ function Confirmation({
           </span>
         )}
       </div>
+      {/* A file interrupted after it was stored leaves the list on reload: named here. */}
+      {outcomes
+        ?.filter((o) => o.error === "interrupted")
+        .map((o) => (
+          <span key={o.id} role="alert" className="text-sm text-destructive">
+            {t("intake.interruptedFile", { file: o.fileName ?? "" })}
+          </span>
+        ))}
     </div>
   );
 }

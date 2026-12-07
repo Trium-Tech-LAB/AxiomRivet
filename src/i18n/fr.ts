@@ -1755,6 +1755,8 @@ export const fr: Messages = {
     expired: "Expiré : déposez le fichier à nouveau.",
     laterIndexMissing: "Non importé : l’indice ultérieur qui le remplace n’a pas été importé.",
     interrupted: "Non terminé : confirmez de nouveau ce fichier.",
+    interruptedFile:
+      "{file} n’a pas été terminé. S’il figure sur l’écran Contrat, rattachez-y ses lots ; sinon, déposez-le de nouveau.",
   },
   pieceKinds: {
     cctp: "CCTP",

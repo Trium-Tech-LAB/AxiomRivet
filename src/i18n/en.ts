@@ -1725,6 +1725,8 @@ export const en = {
     expired: "Expired: drop the file again.",
     laterIndexMissing: "Not imported: the later index that supersedes it was not imported.",
     interrupted: "Not finished: confirm this file again.",
+    interruptedFile:
+      "{file} was not finished. If the contract screen lists it, link its work packages there; otherwise drop it again.",
   },
   pieceKinds: {
     cctp: "CCTP",
