@@ -55,7 +55,12 @@ for (const [locale, c] of [
     await page.getByRole("link", { name: c.nav.recurring, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.recurring.title);
     const main = page.getByRole("main");
-    await expect(main.getByText(c.recurring.vectors.off)).toBeVisible();
+    // The suite runs in both search modes (CI runs it again with SEARCH_MODE=hybrid).
+    await expect(
+      main.getByText(
+        process.env.SEARCH_MODE === "hybrid" ? c.recurring.vectors.used : c.recurring.vectors.off,
+      ),
+    ).toBeVisible();
     await expect(main.getByText(c.recurring.themes.none)).toBeVisible();
 
     // The planted pair is proposed as one group, the dissimilar remark is not.

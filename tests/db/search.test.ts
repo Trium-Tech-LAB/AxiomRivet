@@ -130,6 +130,70 @@ describe("hybrid search", () => {
     for (const c of hybrid.candidates) expect(second.ids).not.toContain(c.id);
   });
 
+  it("indexes two pieces imported at once into a collection neither found", async () => {
+    // Its own model, so that the collection does not exist yet; dropped at the end.
+    const fresh = hashEmbedder(64, randomUUID().slice(0, 8));
+    const freshDeps = { qdrant, embedder: async () => fresh };
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const [a, b] = await Promise.all([
+      addSpecification(db, projectId, TEXTS.slice(0, 2)),
+      addSpecification(db, projectId, TEXTS.slice(2)),
+    ]);
+    try {
+      await expect(
+        Promise.all([
+          indexDocument(db, a.documentId, freshDeps),
+          indexDocument(db, b.documentId, freshDeps),
+        ]),
+      ).resolves.toEqual([2, 1]);
+      await expect(qdrant.count(collectionFor(fresh), projectId)).resolves.toBe(3);
+    } finally {
+      await qdrant.drop(collectionFor(fresh));
+    }
+  });
+
+  it("brings a change order's fragments only while the order is in force", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const spec = await addSpecification(db, projectId, TEXTS);
+    await indexDocument(db, spec.documentId, deps);
+    const order = await db.rpc("import_change_order", {
+      p_project_id: projectId,
+      p_file_name: "fm-01.pdf",
+      p_sha256: digest(),
+      p_storage_path: `${projectId}/fm-${randomUUID()}`,
+      p_fragments: [
+        { ordinal: 0, article: "1", page: 1, text: `Les gaines de soufflage sont en inox.` },
+      ],
+      p_number: "FM-01",
+    });
+    if (order.error) throw order.error;
+    await indexDocument(db, order.data, deps);
+    const fragment = await db.from("fragment").select("id").eq("document_id", order.data).single();
+    if (fragment.error) throw fragment.error;
+    const ids = async () =>
+      (await vectorCandidates(db, projectId, "gaines de soufflage", deps)).map((r) => r.id);
+
+    // Imported, not accepted: indexed, never proposed (a citation of it would be refused).
+    expect(await ids()).not.toContain(fragment.data.id);
+    const submitted = await db.rpc("record_change_order_status", {
+      p_document_id: order.data,
+      p_status: "submitted",
+      p_reason: "Recorded submitted",
+    });
+    expect(submitted.error).toBeNull();
+    expect(await ids()).not.toContain(fragment.data.id);
+    const accepted = await db.rpc("record_change_order_status", {
+      p_document_id: order.data,
+      p_status: "accepted",
+      p_reason: "Recorded accepted",
+      p_effective_on: new Date().toISOString().slice(0, 10),
+    });
+    expect(accepted.error).toBeNull();
+    expect(await ids()).toContain(fragment.data.id);
+  });
+
   it("falls back, without stopping, on an answer of Qdrant it does not expect", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);

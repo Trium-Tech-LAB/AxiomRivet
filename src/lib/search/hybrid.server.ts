@@ -76,7 +76,9 @@ export async function vectorCandidates(
     if (hits.length === 0) return [];
     const rows = await supabase
       .from("fragment")
-      .select("id, section_path, article, page, text, sheet, row_number, document(piece_kind)")
+      .select(
+        "id, section_path, article, page, text, sheet, row_number, phase, document_id, document(piece_kind)",
+      )
       .eq("project_id", projectId)
       .in("phase", CONTRACT_PHASES)
       .in(
@@ -84,8 +86,29 @@ export async function vectorCandidates(
         hits.map((h) => h.id),
       );
     if (rows.error) throw new Error(rows.error.message);
+    // As the full-text search: a change order's fragments only while that order is in force. The
+    // index holds them all (it follows imports); a citation of one not in force is refused.
+    const now = new Date();
+    const orders = [
+      ...new Set(rows.data.filter((r) => r.phase === "change_order").map((r) => r.document_id)),
+    ];
+    const inForce = new Set<string>();
+    for (const id of orders) {
+      const check = await supabase.rpc("change_order_in_force", {
+        p_document_id: id,
+        p_effective_on: now.toISOString().slice(0, 10),
+        p_recorded_at: now.toISOString(),
+      });
+      if (check.error) throw new Error(check.error.message);
+      if (check.data) inForce.add(id);
+    }
     const byId = new Map(
-      rows.data.map(({ document, ...r }) => [r.id, { ...r, piece_kind: document.piece_kind }]),
+      rows.data
+        .filter((r) => r.phase === "contract" || inForce.has(r.document_id))
+        .map(({ document, phase: _phase, document_id: _document, ...r }) => [
+          r.id,
+          { ...r, piece_kind: document.piece_kind },
+        ]),
     );
     return hits.flatMap((h) => {
       const row = byId.get(h.id);

@@ -1,0 +1,80 @@
+# Everything the test suites need on a GitHub runner, as CLAUDE.md lists it: dependencies, the
+# local Supabase stack (native runtime, no Docker), the rule engine's sandbox (bubblewrap), Lean
+# at the pinned toolchain, the OCR languages, the embedding model checked against its pins, and
+# the Playwright browser. Qdrant runs as a service container of the calling job.
+name: test-stack
+description: Prepares a runner for pnpm test and pnpm e2e
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: System packages (sandbox, OCR)
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q bubblewrap tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng
+        # Ubuntu 24.04 confines unprivileged user namespaces, which bubblewrap needs.
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+    - name: Lean (pinned toolchain)
+      shell: bash
+      run: |
+        curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+          | sh -s -- -y --default-toolchain "$(cat lean/lean-toolchain)"
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        # The checker runs lean in a read-only sandbox, where the elan shim found no toolchain: the
+        # toolchain's own bin directory goes first on PATH, as on a server.
+        bin=$(cd lean && "$HOME/.elan/bin/elan" which lean | xargs dirname)
+        "$bin/lean" --version
+        echo "$bin" >> "$GITHUB_PATH"
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          engine/target
+        key: cargo-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+    - name: Rule engine
+      shell: bash
+      run: pnpm engine:build
+    - name: Embedding model (checked against src/lib/search/pins.json)
+      shell: bash
+      run: pnpm search:setup --model-only
+    - name: Supabase CLI
+      uses: supabase/setup-cli@v1
+      with:
+        version: 3.5.0
+    - name: Local Supabase (all migrations)
+      shell: bash
+      run: supabase start --runtime native
+    - name: Service role key for the server and the tests
+      shell: bash
+      # Read once here: many test workers calling `supabase status` at once did not all get it.
+      run: |
+        json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=s.indexOf("{");let v={};try{v=i<0?{}:JSON.parse(s.slice(i))}catch{}const r=process.argv[1].split(".").reduce((o,k)=>o?.[k],v);process.stdout.write(typeof r==="string"?r:"")})' "$1"; }
+        # The native stack is found by id, as src/lib/service.server.ts does when status alone fails.
+        key=$(supabase status --env --output-format json 2>/dev/null | json SERVICE_ROLE_KEY || true)
+        if [ -z "$key" ]; then
+          supabase stack list --output-format json >/tmp/stacks.json 2>/tmp/stacks.err || cat /tmp/stacks.err >&2
+          id=$(node -e 'const s=JSON.parse(require("fs").readFileSync("/tmp/stacks.json","utf8")).stacks??[];process.stdout.write((s.find(x=>x.owner==="reachable")??s[0])?.id??"")' || true)
+          echo "stack: ${id:-none}"
+          key=$(supabase status --env --output-format json --stack "$id" 2>/tmp/status.err | json SERVICE_ROLE_KEY || true)
+        fi
+        if [ -z "$key" ]; then
+          # What status printed, values hidden, to see why no key was found.
+          set +e
+          supabase status --env --output-format json ${id:+--stack "$id"} --debug >/tmp/status.out 2>/tmp/status.err
+          echo "status exit $?"
+          sed -E 's/"([A-Z_]+)":"[^"]*"/"\1":"…"/g; s/=.*/=…/' /tmp/status.out | head -c 2000
+          grep -v -i "key\|secret\|password" /tmp/status.err | tail -40
+          exit 1
+        fi
+        echo "::add-mask::$key"
+        echo "SUPABASE_SERVICE_ROLE_KEY=$key" >> "$GITHUB_ENV"
+    - name: Browser
+      shell: bash
+      run: pnpm exec playwright install --with-deps chromium
