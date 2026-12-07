@@ -1259,6 +1259,8 @@ export const fr: Messages = {
         "Acoustique : niveau à la source moins les atténuations le long du réseau",
       friction_loss_consistency:
         "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
+      heat_loss_consistency:
+        "Déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
     },
     ruleGroups: {
       general: "Général",
@@ -1335,6 +1337,13 @@ export const fr: Messages = {
       viscosity: "Viscosité cinématique du fluide",
       laminar_limit:
         "Nombre de Reynolds en dessous duquel l'écoulement est laminaire (texte applicable)",
+      temperature_inside: "Température intérieure de base",
+      temperature_outside: "Température extérieure de base",
+      air_flow: "Débit d'air (ventilation, infiltrations)",
+      air_heat_capacity: "Capacité thermique volumique de l'air",
+      wall: "Paroi, baie ou plancher",
+      bridge: "Pont thermique",
+      transmittance: "Coefficient de transmission (U ou ψ)",
     },
     item: "{name} {n}",
     optional: "facultatif",

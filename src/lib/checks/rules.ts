@@ -38,6 +38,7 @@ export const ENGINE_RULES = [
   "sound_room_level",
   "sound_attenuation_chain",
   "friction_loss_consistency",
+  "heat_loss_consistency",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -87,6 +88,7 @@ export const RULE_GROUPS = {
     "sound_room_level",
     "sound_attenuation_chain",
     "friction_loss_consistency",
+    "heat_loss_consistency",
   ],
   smoke_control: [
     "smoke_threshold",
@@ -176,6 +178,13 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   ],
   sound_room_level: ["directivity", "distance", "room_constant"],
   sound_attenuation_chain: ["source_level"],
+  heat_loss_consistency: [
+    "temperature_inside",
+    "temperature_outside",
+    "air_flow",
+    "air_heat_capacity",
+    "stated",
+  ],
   friction_loss_consistency: [
     "velocity",
     "diameter",
@@ -220,6 +229,10 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
   sound_level_sum: [["band", ["level", "weighting"]]],
   sound_room_level: [["band", ["level", "weighting"]]],
   sound_attenuation_chain: [["attenuation", []]],
+  heat_loss_consistency: [
+    ["wall", ["transmittance", "area"]],
+    ["bridge", ["transmittance", "length"]],
+  ],
 };
 
 /**
@@ -265,12 +278,14 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   sound_room_level: ["directivity", "distance", "room_constant"],
   sound_attenuation_chain: ["source_level"],
   friction_loss_consistency: FIXED_INPUTS.friction_loss_consistency ?? [],
+  heat_loss_consistency: ["temperature_inside", "temperature_outside", "stated"],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
   power_balance: ["power_factor"],
   permissible_current_vs_device: ["device_factor"],
   voltage_drop: ["voltage"],
+  heat_loss_consistency: ["air_flow", "air_heat_capacity"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -348,6 +363,13 @@ export const INPUT_NAMES = [
   "roughness",
   "viscosity",
   "laminar_limit",
+  "temperature_inside",
+  "temperature_outside",
+  "air_flow",
+  "air_heat_capacity",
+  "wall",
+  "bridge",
+  "transmittance",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

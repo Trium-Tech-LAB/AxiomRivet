@@ -305,6 +305,26 @@ const CASES: Case[] = [
     },
     expected: "satisfied",
   },
+  // R29a: (7.5 + 5.6 + 6 + 20.4) W/K x 26 K = 1027 W, 1050 W stated: within 5 %.
+  {
+    rule: "heat_loss_consistency",
+    trade: "hvac",
+    quantity: R("ratio", "le", "5", "%"),
+    inputs: {
+      temperature_inside: ["19", "°C"],
+      temperature_outside: ["-7", "°C"],
+      stated: ["1050", "W"],
+      "wall.1.transmittance": ["0,25", "W/(m².K)"],
+      "wall.1.area": ["30", "m²"],
+      "wall.2.transmittance": ["1,4", "W/(m²·K)"],
+      "wall.2.area": ["4", "m²"],
+      "bridge.1.transmittance": ["0,6", "W/(m.K)"],
+      "bridge.1.length": ["10", "m"],
+      air_flow: ["60", "m³/h"],
+      air_heat_capacity: ["0,34", "Wh/(m³.K)"],
+    },
+    expected: "satisfied",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */

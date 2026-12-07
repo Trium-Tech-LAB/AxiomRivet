@@ -15,6 +15,7 @@ inductive Dim where
   | density | specificHeat | temperature | pressurePerLength | rank
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
   | resistance | decibel | kinematicViscosity
+  | thermalTransmittance | linearTransmittance | volumetricHeatCapacity | conductance
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -34,6 +35,7 @@ its sign; both are converted to kelvin by `Qty.si`. `rank` is a position on a cl
 inductive U where
   | m | cm | mm | m2 | cm2 | mm2 | m3_s | m3_h | l_s | l_h | m_s | pa | kpa | bar | w | kw | dBA
   | dB | dBNeg | m2_s | mm2_s
+  | w_m2K | w_mK | j_m3K | kj_m3K | wh_m3K
   | pers | m3 | l | pct | one
   | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
@@ -70,6 +72,9 @@ def U.dim : U → Dim
   | .ohm_m_len | .mohm_m_len | .ohm_km_len => .reactancePerLength
   | .ohm | .mohm => .resistance
   | .m2_s | .mm2_s => .kinematicViscosity
+  | .w_m2K => .thermalTransmittance
+  | .w_mK => .linearTransmittance
+  | .j_m3K | .kj_m3K | .wh_m3K => .volumetricHeatCapacity
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -93,6 +98,8 @@ def U.factor : U → Nat × Nat
   | .ohm_m_len => (1, 1) | .mohm_m_len => (1, 1000) | .ohm_km_len => (1, 1000)
   | .ohm => (1, 1) | .mohm => (1, 1000)
   | .m2_s => (1, 1) | .mm2_s => (1, 1000000)
+  | .w_m2K => (1, 1) | .w_mK => (1, 1)
+  | .j_m3K => (1, 1) | .kj_m3K => (1000, 1) | .wh_m3K => (3600, 1)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -219,7 +226,12 @@ inductive Term where
 /-- The dimension of a term, or none when its parts do not fit. -/
 def Term.dim : Term → Option Dim
   | .q x => some x.unit.dim
-  | .linear r l => if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure else none
+  | .linear r l =>
+    if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure
+    -- R29a: U times an area, or psi times a length: a conductance in W/K.
+    else if r.hasDim .thermalTransmittance && l.hasDim .area then some .conductance
+    else if r.hasDim .linearTransmittance && l.hasDim .length then some .conductance
+    else none
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
   | .weighted p u s =>
     if (p.hasDim .power || p.hasDim .apparentPower) && u.hasDim .ratio && s.hasDim .ratio
@@ -293,6 +305,7 @@ inductive Method where
   | shortCircuit
   | levelSumUpper | levelSumLower | chain
   | frictionLaminar | frictionUpper | frictionLower
+  | heatLoss
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -362,6 +375,20 @@ def Problem.coilPowerSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     let c := fmul (fmul rho.si cp.si) (fmul flow.si (fdist tOut.si tIn.si))
     (fdist stated.si c, relBound p.bound c)
   | _ => ((0, 1), (0, 1))
+
+/-- R29a: (sum of U A and psi L over `xs` + air flow x volumetric heat capacity when given) x
+|t_inside - t_outside|, against the stated loss. The fixed inputs are the inside and outside
+temperatures and the stated loss, then the air flow and its heat capacity. -/
+def Problem.heatLossValue (p : Problem) : Nat × Nat :=
+  let walls := fsum (p.xs.map (Term.val p.a))
+  let h := match p.ins with
+    | [_, _, _, q, c] => fadd walls (fmul q.si c.si)
+    | _ => walls
+  fmul h (fdist (p.ins.getD 0 p.a).si (p.ins.getD 1 p.a).si)
+
+def Problem.heatLossSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  let c := p.heatLossValue
+  (fdist (p.ins.getD 2 p.a).si c, relBound p.bound c)
 
 def Problem.waterFlowSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.ins with
@@ -574,6 +601,7 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   | .statedDuct => p.statedDuctSides
   | .coilPower => p.coilPowerSides
   | .waterFlow => p.waterFlowSides
+  | .heatLoss => p.heatLossSides
   | .heatRecovery => p.heatRecoverySides
   | .classMatch =>
     let pairs := rankPairs p.ins
@@ -711,6 +739,15 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
       (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
+  | .heatLoss =>
+    -- Walls and bridges are U A or psi L; the air term, when given, a flow and a positive heat
+    -- capacity; a relative threshold on a positive loss.
+    p.tol.num == 0 && p.cmp.isMax && p.ys.isEmpty && !p.xs.isEmpty &&
+      p.xs.all (fun t => t.dim == some .conductance) &&
+      (dimsAre p.ins [.temperature, .temperature, .power] ||
+        (dimsAre p.ins [.temperature, .temperature, .power, .volumeFlow, .volumetricHeatCapacity] &&
+          (p.ins.getD 4 p.a).num > 0)) &&
+      boundOf p.bound .power && (!p.bound.hasDim .ratio || p.heatLossValue.1 > 0)
   | .statedDuct =>
     p.tol.num == 0 && dimsAre p.ins [.volumeFlow, .area, .velocity] &&
       (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .velocity

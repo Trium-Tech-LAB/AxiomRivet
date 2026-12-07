@@ -1237,6 +1237,8 @@ export const en = {
         "Acoustics: level at the source less the attenuations along the duct path",
       friction_loss_consistency:
         "Stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
+      heat_loss_consistency:
+        "Stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
     },
     ruleGroups: {
       general: "General",
@@ -1312,6 +1314,13 @@ export const en = {
       roughness: "Absolute roughness of the wall",
       viscosity: "Kinematic viscosity of the fluid",
       laminar_limit: "Reynolds number below which the flow is laminar (governing text)",
+      temperature_inside: "Inside base temperature",
+      temperature_outside: "Outside base temperature",
+      air_flow: "Air flow (ventilation, infiltration)",
+      air_heat_capacity: "Volumetric heat capacity of air",
+      wall: "Wall, window or floor",
+      bridge: "Thermal bridge",
+      transmittance: "Thermal transmittance (U or ψ)",
     },
     item: "{name} {n}",
     optional: "optional",

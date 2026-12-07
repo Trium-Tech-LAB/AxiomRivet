@@ -47,6 +47,7 @@ export const LEAN_METHODS = [
   "frictionLaminar",
   "frictionUpper",
   "frictionLower",
+  "heatLoss",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -118,7 +119,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "72e5be8cca7402520aef856243a7faf8de76b5a7baf2d1f2f480e5d0556e5f28",
+  "Check/Rules.lean": "7d984340a5242a8173c100e995ab253bb458836a00ebdd9a64ad2cd0200db052",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -221,6 +222,22 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   // R25a: kinematic viscosity.
   "m2/s": "m2_s",
   "mm2/s": "mm2_s",
+  // R29a: heat losses.
+  "w/(m2.k)": "w_m2K",
+  "w/(m2\u00b7k)": "w_m2K",
+  "w/m2/k": "w_m2K",
+  "w/(m.k)": "w_mK",
+  "w/(m\u00b7k)": "w_mK",
+  "w/m/k": "w_mK",
+  "j/(m3.k)": "j_m3K",
+  "j/(m3\u00b7k)": "j_m3K",
+  "j/m3/k": "j_m3K",
+  "kj/(m3.k)": "kj_m3K",
+  "kj/(m3\u00b7k)": "kj_m3K",
+  "kj/m3/k": "kj_m3K",
+  "wh/(m3.k)": "wh_m3K",
+  "wh/(m3\u00b7k)": "wh_m3K",
+  "wh/m3/k": "wh_m3K",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -935,6 +952,30 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: [{ kind: "q", x: source }],
         ys: plain("attenuation"),
+      };
+    }
+    case "heat_loss_consistency": {
+      // R29a: walls and bridges as U A and psi L, then the temperatures, the stated loss and the
+      // air term when given.
+      const [inside, outside, stated] = [
+        input("temperature_inside"),
+        input("temperature_outside"),
+        input("stated"),
+      ];
+      const [flow, capacity] = [input("air_flow"), input("air_heat_capacity")];
+      if (!inside || !outside || !stated || (flow === null) !== (capacity === null)) return null;
+      const terms = (prefix: string, field: string) =>
+        listItems<LeanTerm>((i) => {
+          const [r, l] = [input(`${prefix}.${i}.transmittance`), input(`${prefix}.${i}.${field}`)];
+          return r && l ? { kind: "linear", r, l } : null;
+        });
+      return {
+        ...base,
+        method: "heatLoss",
+        a: null,
+        b: null,
+        xs: [...terms("wall", "area"), ...terms("bridge", "length")],
+        ins: [inside, outside, stated, ...(flow && capacity ? [flow, capacity] : [])],
       };
     }
     case "friction_loss_consistency": {

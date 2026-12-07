@@ -110,6 +110,10 @@ The relative margin of the balance rules is taken on the other side: an overpres
   zones, fans and devices is counted by the application, not by the engine.
 - **R29**: losses and gains against installed power per room: `installed_power_vs_load`. Water
   flow: `water_flow_consistency`. Pipe velocity: `pipe_water_velocity_max`, minimum and maximum.
+- **R29a** (2026-12-07): the steady-state loss of a room recomputed, `heat_loss_consistency`
+  (section "Heat losses" below), then against the emitter with `installed_power_vs_load`. A
+  dynamic cooling load is not recomputed: its components against its stated total with
+  `sum_balance`, and its method marked "not checked by the engine" on the note (R19).
 
 ### Classes
 
@@ -188,6 +192,19 @@ the code). Re = v D / nu.
 100 mm pipe (eps 0.045 mm, nu 1 mm2/s, rho 998 kg/m3) gives Re = 150 000 and J between 214.667 and
 214.786 Pa/m: 215 Pa/m stated is within 2 %, 230 is not, 219.07 (1.9999 %) is too close.
 
+## Heat losses (R29a, 2026-12-07)
+
+`heat_loss_consistency` (recomputed result, maximum only): fixed inputs `temperature_inside`,
+`temperature_outside` (base temperatures, from the note or the imported text), `stated` (the
+room's loss, W), and optionally `air_flow` with `air_heat_capacity` (together, or
+`unexpected_input:air_heat_capacity`); lists `wall.N.transmittance` (U, `W/(m2.K)`) with
+`wall.N.area`, and `bridge.N.transmittance` (psi, `W/(m.K)`) with `bridge.N.length`, at least one
+wall. Recomputed loss = (Σ U A + Σ psi L + Q c) × |t_inside − t_outside|; A = |stated − recomputed|,
+B = the threshold, or the threshold × recomputed. A zero recomputed loss is `zero_heat_loss`. All
+rational: Lean checks the dimensions of every term (U with an area, psi with a length), the air
+term and the certificate. The volumetric heat capacity of air is written as the note gives it
+(`J/(m3.K)`, `kJ/(m3.K)` or `Wh/(m3.K)`); no conventional value is in the code.
+
 ## Units added for R23
 
 | Dimension | Units as written | SI |
@@ -223,6 +240,9 @@ stored beside it.
 - `engine/tests/kinds.rs`: one conversion per unit, a worked example satisfied and one violated
   per rule with the expected A and B worked out by hand, every refusal, and properties against an
   independent computation (seeded).
+- `engine/tests/heat_loss.rs` and `tests/unit/lean-heat-loss.test.ts` (R29a): a room consistent
+  and one not, with and without air, proved and refuted, a forged term and a half air term
+  rejected.
 - `engine/tests/friction.rs` and `tests/unit/lean-friction.test.ts` (R25a): the witnesses checked
   independently with integers, the worked examples proved and refuted, witnesses that do not
   bracket the root, a denominator past 5000 and a laminar claim on a turbulent flow rejected, the

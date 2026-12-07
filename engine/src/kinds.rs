@@ -197,6 +197,12 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "heat_loss_consistency",
+        version: 1,
+        kind: Kind::Consistency,
+        comparators: MAX,
+    },
+    KindDef {
         id: "friction_loss_consistency",
         version: 1,
         kind: Kind::Friction,
@@ -254,6 +260,13 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "stated",
         ],
         "sound_room_level" => &["directivity", "distance", "room_constant"],
+        "heat_loss_consistency" => &[
+            "temperature_inside",
+            "temperature_outside",
+            "air_flow",
+            "air_heat_capacity",
+            "stated",
+        ],
         "friction_loss_consistency" => &[
             "velocity",
             "diameter",
@@ -291,6 +304,11 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
         // R26: a band's correction (A weighting) is optional and may be negative.
         "sound_level_sum" | "sound_room_level" => &[("band", &["level", "weighting"])],
         "sound_attenuation_chain" => &[("attenuation", &[])],
+        // R29a: walls (U, area) and thermal bridges (psi, length), the latter optional.
+        "heat_loss_consistency" => &[
+            ("wall", &["transmittance", "area"]),
+            ("bridge", &["transmittance", "length"]),
+        ],
         "fan_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -807,6 +825,47 @@ fn permissible_current(inputs: &Inputs) -> Result<(BigRational, BigRational, Dim
     Ok((permissible, device, Dimension::Current))
 }
 
+/// R29a: the steady-state loss of a room, (sum of U A over the walls + sum of psi L over the
+/// thermal bridges + air flow x volumetric heat capacity of air) x |t_inside - t_outside|. The air
+/// term is taken when the flow is given, with its heat capacity; base temperatures and
+/// conventional values come from the note or the imported text through a person.
+fn heat_loss(inputs: &Inputs) -> Result<BigRational, String> {
+    let walls = inputs.count("wall", false)?;
+    let bridges = inputs.count("bridge", true)?;
+    let mut conductance = zero();
+    for i in 1..=walls {
+        conductance += inputs.read(
+            &format!("wall.{i}.transmittance"),
+            Dimension::ThermalTransmittance,
+        )? * inputs.read(&format!("wall.{i}.area"), Dimension::Area)?;
+    }
+    for i in 1..=bridges {
+        conductance += inputs.read(
+            &format!("bridge.{i}.transmittance"),
+            Dimension::LinearTransmittance,
+        )? * inputs.read(&format!("bridge.{i}.length"), Dimension::Length)?;
+    }
+    match (
+        inputs.map.contains_key("air_flow"),
+        inputs.map.contains_key("air_heat_capacity"),
+    ) {
+        (true, _) => {
+            conductance += inputs.read("air_flow", Dimension::VolumeFlow)?
+                * inputs.positive("air_heat_capacity", Dimension::VolumetricHeatCapacity)?;
+        }
+        (false, true) => return Err("unexpected_input:air_heat_capacity".into()),
+        (false, false) => {}
+    }
+    let inside = inputs.read("temperature_inside", Dimension::Temperature)?;
+    let outside = inputs.read("temperature_outside", Dimension::Temperature)?;
+    let loss = conductance * abs_diff(&inside, &outside);
+    if loss.is_zero() {
+        // Nothing to compare a stated loss with, absolutely or relatively.
+        return Err("zero_heat_loss".into());
+    }
+    Ok(loss)
+}
+
 fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {
     let (computed, dimension) = match rule.id {
         "stated_duct_velocity" => {
@@ -837,6 +896,7 @@ fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Com
             }
             (power / (density * cp * dt), Dimension::VolumeFlow)
         }
+        "heat_loss_consistency" => (heat_loss(inputs)?, Dimension::Power),
         _ => unreachable!("every consistency rule has its formula"),
     };
     let stated = inputs.read("stated", dimension)?;
