@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { passedSecondFactor } from "../second-factor.server";
-import { getSupabase, requireUser } from "../supabase.server";
+import { requireUser } from "../supabase.server";
 import {
   isDeploymentAdmin,
   readModelSettings,
@@ -11,15 +10,6 @@ import {
 import { MODEL_TASKS, OVERRIDE_TASKS, plainBaseUrl } from "./tasks";
 
 const modelName = z.string().trim().min(1).max(200);
-
-/** Whether the signed-in account is a deployment administrator (the link to the settings). */
-export const getDeploymentAdmin = createServerFn({ method: "GET" }).handler(async () => {
-  const supabase = getSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return false;
-  // Below the second factor the database refuses the question itself.
-  return (await passedSecondFactor(supabase)) ? isDeploymentAdmin(supabase) : false;
-});
 
 export const getModelSettings = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();

@@ -1,0 +1,49 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server";
+import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
+import { APPEARANCE_COOKIE, parseAppearance } from "./appearance";
+import type { Database } from "./database.types";
+
+const YEAR = 60 * 60 * 24 * 365;
+
+export function rememberOnDevice(appearance: { theme: string; accent: string }) {
+  setCookie(APPEARANCE_COOKIE, `${appearance.theme}.${appearance.accent}`, {
+    path: "/",
+    maxAge: YEAR,
+    sameSite: "lax",
+  });
+}
+
+/**
+ * The person's own choices (R32): their row, which row-level security limits to them. Before
+ * sign-in, or before the second factor (the database refuses the read then), the device's last
+ * appearance.
+ */
+export async function readPreferences(supabase: SupabaseClient<Database>) {
+  const { data, error } = await supabase
+    .from("person_preference")
+    .select("theme, accent, guide_hidden, digest, locale")
+    .maybeSingle();
+  // A signed-in person without a row has the defaults, never the device's last person's choice.
+  if (!error) {
+    // R42: the locale of the person's e-mails, kept once from the screens they read.
+    if (!data?.locale)
+      await supabase.from("person_preference").upsert(
+        {
+          locale: negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language")),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+    const appearance = parseAppearance(data);
+    if (getCookie(APPEARANCE_COOKIE) !== `${appearance.theme}.${appearance.accent}`)
+      rememberOnDevice(appearance);
+    return {
+      ...appearance,
+      guideHidden: data?.guide_hidden ?? false,
+      digest: data?.digest ?? true,
+    };
+  }
+  const [theme, accent] = (getCookie(APPEARANCE_COOKIE) ?? "").split(".");
+  return { ...parseAppearance({ theme, accent }), guideHidden: false, digest: true };
+}

@@ -1,11 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server";
-import { isLocale, LOCALE_COOKIE, negotiateLocale } from "@/i18n";
+import { setCookie } from "@tanstack/react-start/server";
+import { isLocale, LOCALE_COOKIE } from "@/i18n";
 import { getSupabase } from "./supabase.server";
-
-export const getLocale = createServerFn({ method: "GET" }).handler(() =>
-  negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language")),
-);
 
 export const setLocale = createServerFn({ method: "POST" })
   .validator((value: unknown) => {

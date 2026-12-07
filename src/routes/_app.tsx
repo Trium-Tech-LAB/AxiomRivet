@@ -27,37 +27,26 @@ import { navItem as item, ProjectNav, SettingsGroup } from "@/components/nav/Sid
 import { SourceProvider } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
-import { getCurrentUser, signOut } from "@/lib/auth";
-import { getGuideProgress } from "@/lib/guide";
-import { getNavTrades } from "@/lib/nav";
-import { isExternalAccount } from "@/lib/office/office";
+import { signOut } from "@/lib/auth";
 import { savePreferences } from "@/lib/preferences";
 import { listProjects } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async ({ location, context }) => {
-    const user = await getCurrentUser();
+  beforeLoad: ({ location, context }) => {
+    // The shell (root route) read the person, the design office flag, the guide and the menu's
+    // trades in one request.
+    const { user, external, guide, navTrades } = context;
     if (!user) throw redirect({ to: "/login" });
     // The database refuses a session without its second factor where it is required; this only
     // routes to it.
     if (!user.secondFactorPassed) throw redirect({ to: "/second-factor" });
-    const external = await isExternalAccount();
     // R12: a design office works from its own view; our register and imports are not its screens.
     const ours = location.pathname.match(
       /^\/projects\/([0-9a-f-]{36})(\/register|\/links|\/today)?\/?$/,
     );
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
-    // R32: the first review cycle guide, on our side, for a person who has not hidden it.
-    const projectId = location.pathname.match(/^\/projects\/([0-9a-f-]{36})/)?.[1];
-    const [guide, navTrades] = await Promise.all([
-      projectId && !external && !context.preferences.guideHidden
-        ? getGuideProgress({ data: { projectId } }).catch(() => null)
-        : null,
-      // The menu only: a failure shows every trade screen, each of which reads under RLS.
-      projectId && !external ? getNavTrades({ data: { projectId } }).catch(() => null) : null,
-    ]);
     return { user, external, guide, navTrades };
   },
   loader: () => listProjects(),

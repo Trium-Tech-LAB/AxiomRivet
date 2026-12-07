@@ -3,21 +3,17 @@ import type { ReactNode } from "react";
 import { ResearchPreview } from "@/components/ResearchPreview";
 import { type Locale, LocaleContext, translate } from "@/i18n";
 import { accentStyle, DEFAULT_APPEARANCE } from "@/lib/appearance";
-import { getCurrentUser } from "@/lib/auth";
-import { getLocale } from "@/lib/locale";
-import { getDeploymentAdmin } from "@/lib/model-settings/settings";
-import { getPreferences } from "@/lib/preferences";
+import { getShell, type Shell } from "@/lib/shell";
+import { preloadShell, takeShell } from "@/lib/shell-preload";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
-  beforeLoad: async () => {
-    const [locale, user, deploymentAdmin, preferences] = await Promise.all([
-      getLocale(),
-      getCurrentUser(),
-      getDeploymentAdmin(),
-      getPreferences(),
-    ]);
-    return { locale, user, deploymentAdmin, preferences };
+  beforeLoad: ({ location, preload }): Promise<Shell> => {
+    const projectId = location.pathname.match(/^\/projects\/([0-9a-f-]{36})/)?.[1];
+    const ask = () => getShell({ data: { projectId } });
+    if (typeof window === "undefined") return ask();
+    // A hover's preload is kept for the click that follows (shell-preload.ts).
+    return preload ? preloadShell(location.href, ask) : takeShell(location.href, ask);
   },
   loader: ({ context }) => ({ locale: context.locale }),
   head: ({ loaderData }) => ({
