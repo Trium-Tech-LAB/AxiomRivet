@@ -293,6 +293,32 @@ verdicts. What it will need:
 - a rule or feature moved to `validated` only by the validator's own recorded review, never
   because a threshold of this measurement was met.
 
+## R63 — Measurement M-CFA (built, gate pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --cfa` draws a sampled audit campaign (R5b) and prints its
+low-current sample: the lines of a campaign for the results of the low-current work packages
+(generic and low-current rules, datasheet comparison), cut as M-CFO is, each stratum judged
+against the thresholds of [evals/CFA.md](../evals/CFA.md), written on 2026-12-07 before any run.
+Shown on a fabricated project (`tests/db/sampled-audit-cfa.test.ts`): `threshold` checks of a
+low-current package and of an electrical power package fall in M-CFA's and M-CFO's samples
+respectively, never both; a missed loop length is `not met` at any count; the report holds counts
+only.
+
+### Gate, human (not done)
+
+**No figure on real CFA notes exists.** None will be written here until a reviewer has recorded
+verdicts. What it will need: real low-current notes (power budgets of PoE switches and power
+supplies, battery autonomy, loop capacities) and datasheets with their contract baseline imported
+and requirements validated, on the organisation's own deployment; a low-current practitioner and a
+fire safety practitioner named by the maintainer; a campaign drawn by the database's seed, every
+drawn CFA item given a verdict, then `pnpm audit:sample --report <campaign> --cfa` copied here
+(counts and rates only); by hand, the inventory's recall and precision, the items covered by a
+rule, the correspondence gaps of R61 listed and confirmed, and the minutes to check a note with
+and without the tool. A rule or feature moves to `validated` only by the validator's own recorded
+review.
+
 ## R32 — Test with site users on a real cycle (built, gate pending)
 
 ### Built (automatic)
