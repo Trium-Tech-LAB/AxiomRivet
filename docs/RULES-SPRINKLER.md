@@ -1,0 +1,152 @@
+# Rules of the engine for sprinkler systems (R64 to R67)
+
+What the rule engine (`engine/`) and the Lean checker (`lean/Check/Rules.lean`) compute for the
+sprinkler package of version 1.5, approved by the maintainer on 2026-12-07. The general
+behaviour of every rule (exact rationals, certificate, Lean recomputation, no value of the trade in
+the code, refusals as `not_verifiable`) is the one described in [RULES-HVAC.md](RULES-HVAC.md),
+"What every rule does"; the low-current rules this package copies are in
+[RULES-CFA.md](RULES-CFA.md).
+
+**Status: not validated, fire safety.** Every rule of this file ships `not_validated` with the
+label "not validated, indicative result". All six rules are fire safety subjects (a sprinkler rule
+is a fire safety rule, CLAUDE.md): until a fire safety validator validates them, their results show
+only possible gaps, and a check that finds none is "not shown". The tool never says that a
+sprinkler installation is sufficient, and **the insurer's or certifier's approval is never
+implied**: the statement of `validation.fireSafety` says that the tool replaces neither the
+insurer's or certifier's approval nor the acceptance tests on site, and it stands on the checks
+screen of every deliverable of a sprinkler work package (also before any check is set up), as it
+does for a smoke control one.
+
+**No value of the trade is written in the code.** Design densities, design areas, durations,
+K factors, Hazen-Williams coefficients, minimum flows and pressures, and the hazard classes come
+from the note, the contract or the deployer's imported rule book (R17: the insurers' rule book
+APSAD R1, NF EN 12845), validated by a person. No text of these standards enters the repository,
+and the fixtures use invented values. The only constants in the code are conversions of units and
+of the formulas themselves (below).
+
+## Units (R64)
+
+| Dimension | Units as written | Reference |
+|---|---|---|
+| volume flow | `l/min` (added to `m3/s`, `m3/h`, `l/s`, `l/h`) | `m3/s` |
+| flow per area, a density | `mm/min`, `l/min/m2`, `l/(min.m2)` (also `l/min/m²` and `·`) | `m3/s/m2` |
+| K factor of a head | `l/min/bar0.5`, written `l/min/bar^0.5`, `l/min/bar½`, `l/min/√bar` as well | own unit |
+
+One millimetre per minute is one litre per minute per square metre: both are 1/60000 m3/s per m2.
+The K factor is a dimension of its own, `KFactor` in the engine and `.kFactor` in Lean, with a
+1:1 factor in its own unit: only `head_discharge` reads it and it converts to nothing else. The
+calculation-note reader reads them in either case of the L and folds every spelling of the K
+factor to `l/min/bar0.5`, the one the engine reads (NFKC turns `½` into a fraction slash, which
+the aliases of `numbers.ts` also fold). They are kept out of `ENGINE_UNIT_KINDS`, as R57 did for
+the low-current units: the requirement proposals and the datasheet comparison do not read them.
+New quantity kinds (migration `20270116100000`): `k_factor` and `volume`, entered by a person;
+densities, flows, pressures and durations reuse `flow_per_area`, `volume_flow`, `pressure` and
+`duration`.
+
+## Rules (R65 to R67)
+
+Each is a capacity (A) against a demand (B) plus the validated reserve, absolute or relative
+(B × (1 + reserve)), a minimum only (`ge`, `gt`), Lean method `covers`, except the two rules
+that need more.
+
+- **`sprinkler_design_flow` (R65)**: the demand the note states for the design area (fixed input
+  `design_flow`, a volume flow) against the sum over the design areas of density times area (list
+  `design_area.N.density`, `design_area.N.area`, at least one, both positive) plus the allowances,
+  hose streams for instance (list `allowance.N`, plain volume flows, optional). Lean reads each
+  area as `Term.linear` (a flow per area times an area, a volume flow). Requirement kinds:
+  `volume_flow` or `ratio`.
+- **`head_discharge` (R65)**: the discharge of a head, Q = K √P, against the minimum flow of a
+  head the requirement states (an absolute volume flow). Decided by squaring, all values being
+  positive: K² P ≥ Qmin², with P in bar, Q in litres per minute (strictly for `gt`). A and B of
+  the certificate are those exact rationals. **The discharge shown is rounded down** to 12
+  decimals in m3/s (a minimum is never overstated): the engine shows the greatest n/10^12 whose
+  square is at most the true square, and Lean receives it as a third fixed input (`m3_s`, scale
+  12) and checks it itself (`greatestLowerRoot`: n²·q₂ ≤ q₁·10^24 < (n+1)²·q₂); `Problem.display`
+  returns it, so that a proof never stands beside a wrong displayed value. A zero K or P is
+  `non_positive_input`; a relative threshold is refused (`relative_threshold_not_supported`):
+  the discharge is the compared quantity, a ratio has no reference. Requirement kind
+  `volume_flow` only.
+- **`sprinkler_pressure_vs_path` (R66)**: the pressure available at the start of the most remote
+  path (fixed input `available_pressure`) against the pressure it needs, the sum of the losses
+  stated along the path: sections (loss per metre × length), fittings (coefficient × dynamic
+  pressure, with the stated fluid `density`) and plain pressures (`component.N`: the pressure at
+  the most remote head, the static head as a pressure, the loss of the valve set). The same code
+  as `fan_pressure_vs_network`, generalised by the name of its capacity input; a minimum only.
+  Requirement kinds: `pressure` or `ratio`.
+- **`hazen_williams_consistency` (R66 with R25b)**: the stated loss per metre S against the
+  Hazen-Williams loss of the stated flow Q (l/min), internal diameter d (mm) and coefficient C
+  (a pure number, unit `1`, or written as a percentage: 12 000 % is 120):
+
+  J (bar/m) = 605000 · Q^1.85 / (C^1.85 · d^4.87)
+
+  The constant 605000 is the conversion of the metric form of the formula, not a table of a
+  standard; C comes from the note. The exponents are 185/100 and 487/100, so
+  J^100 = 605000^100 · Q^185 / (C^185 · d^487) and a rational x is at most J exactly when
+  x^100 · C^185 · d^487 ≤ 605000^100 · Q^185, naturals once the fractions are cross-multiplied.
+  The engine finds rationals lo ≤ J ≤ hi (a floating point value only places the first, the two
+  integer inequalities are then checked, and a few steps of ±1 correct it), first with 12
+  significant digits, then, by exact bisection on integers, with 24. Converted to Pa/m (× 100 000),
+  the deviation |S − J| (or |S − J| / J against a ratio) is compared with the threshold over the
+  whole of [lo, hi], as R25a does: at most it for every J of the bracket proves that the maximum
+  holds, above it for every J that it fails; otherwise the next bracket, then
+  `too_close_to_decide`, left to a person. The interval [lo, hi] in Pa/m is shown beside the result
+  (`interval`) and the witnesses in bar/m are what Lean receives (`wit`). A maximum only
+  (`le`, `lt`); requirement kinds `pressure_per_length` or `ratio`. Lean methods `hazenUpper`
+  (the largest deviation proves a maximum holds) and `hazenLower` (the smallest proves it fails)
+  check the two inequalities with Nat arithmetic (`hwBelow`, `hwAbove`) and recompute the
+  deviation from the witnesses.
+- **`water_supply_vs_demand` (R67)**: the stated pressure of the supply or of the pump curve at
+  the demand flow (fixed input `supply_pressure`) against the pressure demanded (fixed input
+  `demand_pressure`) plus the reserve. Lean `covers` with plain terms. Requirement kinds:
+  `pressure` or `ratio`.
+- **`tank_volume` (R67)**: the volume of the tank (fixed input `tank_volume`) against the flow
+  times the duration (fixed inputs `flow`, `duration`), the duration being the one the applicable
+  rule book sets, read from the note or the requirement. Durations have the hour as their base
+  unit (R57), so the term is the flow in m3/s × the duration in hours × 3600: the same factor in
+  the engine and in `Term.val` of Lean for exactly that pair of dimensions, which Lean accepts
+  as a `Term.linear` of dimension volume (`volume` is allowed among the dimensions of `covers`).
+  Requirement kinds: `volume` or `ratio`.
+
+## Choices
+
+The most cautious, which a practitioner may revise:
+
+- the six rules are fire safety subjects, as R58 to R60 were;
+- `head_discharge` takes an absolute minimum flow only, never a ratio;
+- the Hazen-Williams coefficient is a stated input of the pipe, never a default by material; the
+  formula's own conversion constant is the only number in the code;
+- a stated loss only in Pa/m: a loss written in bar/m or mbar/m is not read (no unit of that
+  dimension was asked for in R64) and stays to a person;
+- design area and density are listed as they stand in the note: there is no lookup from a hazard
+  class (`hazard_class` is a class the generic `classification_match` compares, its scale
+  validated by a person);
+- the written inputs of the Hazen-Williams rule keep the engine's 12 digits on each side of the
+  decimal mark (`MAX_DIGITS`); Lean refuses more than 12 decimals and 24 digits, and brackets of
+  more than 40 digits, so that the powers it raises stay bounded (`hazenWitnesses`).
+
+## Limits
+
+- **Not validated by any practitioner (R5a).** The gate of R64 is a sprinkler practitioner's
+  review, not done; nothing of this file is validated.
+- The hydraulically most remote path, the design area, the density and the allowances are as the
+  note states them: the tool does not find the most remote head or choose a design area (no
+  hydraulic network is modelled) and does not check that the losses listed are those of the path.
+- The supply pressure is a stated value at the demand flow: no pump curve is interpolated.
+- A bracket of 24 digits is the finest tried: a stated loss that equals the formula's value to
+  twenty digits is `too_close_to_decide`.
+- Drawings and datasheets of a sprinkler package (R68, R69) and the measurement (R70) are not
+  built here.
+
+## Tests
+
+`engine/tests/sprinkler.rs` (worked examples satisfied and violated for each rule, units,
+refusals, a planted `too_close_to_decide`, the 24-digit refinement, a proptest that the bracket
+satisfies the integer inequalities and contains the floating point value, a proptest that the
+discharge is rounded down),
+`tests/unit/lean-sprinkler.test.ts` (each rule proved and refuted by Lean, a certificate altered by
+one unit rejected, a discharge rounded up or down by one unit, in another unit or for another K
+rejected, forged brackets, terms that are no flow or volume rejected, a seeded differential test
+against the engine on random pipes), `tests/db/note-pipeline.test.ts` (each rule from a
+fabricated note through the simulated model, a person's validation, the engine and Lean, displayed
+as a fire safety rule, and the planted Hazen-Williams case left to a person),
+`tests/unit/dictionary.test.ts`, `tests/unit/calc-note.test.ts`.
