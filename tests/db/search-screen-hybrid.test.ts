@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { collectionFor, indexDocument } from "@/lib/search/index.server";
 import { Qdrant } from "@/lib/search/qdrant.server";
-import { searchProjectWith } from "@/lib/search/screen";
+import { searchProjectWith } from "@/lib/search/screen.server";
 import { type Db, digest, newUser } from "./helpers";
 
 import { hashEmbedder } from "./search-helpers";

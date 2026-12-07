@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { importExecutionFile, importMinutesFile } from "@/lib/execution/import.server";
-import { searchProject } from "@/lib/search/screen";
+import { searchProject } from "@/lib/search/screen.server";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { NOTE_PDF } from "../fixtures/calc-notes";
 import { DATASHEET_PDF } from "../fixtures/english";
