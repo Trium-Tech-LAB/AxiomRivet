@@ -97,3 +97,7 @@ $$;
 
 insert into public.validation_subject (kind, key, version, enabled) values
   ('feature', 'datasheet_comparison', 2, true);
+-- Its fire safety version too (R28, review M1), which alone lifts the exception on a fire safety
+-- datasheet's comparisons made with prompt datasheet-2.
+insert into public.validation_subject (kind, key, version, fire_safety, enabled) values
+  ('feature', 'datasheet_comparison_fire_safety', 2, true, true);

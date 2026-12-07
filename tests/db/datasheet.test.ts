@@ -693,4 +693,68 @@ describe("electrical datasheets (R55)", () => {
     ];
     for (const [name, row] of forged) expect((await record([row])).error?.code, name).toBe("23514");
   });
+
+  it("hides an emergency luminaire's values within, on the screen's reading and in the audit", async () => {
+    // Emergency lighting is fire safety (maintainer, 2026-12-07): the BAES datasheet names it.
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Emergency luminaire" }).select("id").single(),
+    );
+    const CFO = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CFO",
+        p_name: "Courants forts",
+        p_trade: "electrical_power",
+      }),
+    );
+    const imported = await importSpecificationFile(
+      owner.db,
+      projectId,
+      file("datasheet-cctp-cfo.docx"),
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    for (const key of ["R41", "R42", "R43"])
+      await writeRequirement(owner.db, imported.documentId, key, { CFO });
+    const baes = await datasheet(
+      owner.db,
+      projectId,
+      "FT-CFO-BAES-01",
+      CFO,
+      "datasheet-baes-01-en.docx",
+    );
+    expect((await runComparison(owner.db, new SimulatedModel(), baes)).error).toBeNull();
+    const read = await fireSafetyOf(owner.db, projectId, [baes]);
+    expect(read.get(baes)?.reason).toBe("term");
+    const { rows } = await rowsOf(owner.db, baes);
+    const within = rows.find((r) => r.flag === "within");
+    if (!within) throw new Error("no within row");
+    const audit = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+      sizes: { finding: 100, no_gap: 100, not_found: 100, other: 100 },
+    });
+    if (!audit.ok) throw new Error(JSON.stringify(audit));
+    const shown = await readAudits(owner.db, projectId, audit.id);
+    if (!shown.allowed || !shown.audit) throw new Error("no audit");
+    const drawn = shown.audit.items.filter((i) => i.kind === "datasheet_row");
+    expect(drawn.find((i) => i.datasheet?.passage === within.passage)?.datasheet?.flag).toBe(
+      "not_shown",
+    );
+    expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
+  });
+
+  it("has a fire safety subject for every version of the comparison", async () => {
+    const subjects = await must(
+      serviceClient()
+        .from("validation_subject")
+        .select("key, version, fire_safety")
+        .eq("kind", "feature")
+        .in("key", ["datasheet_comparison", "datasheet_comparison_fire_safety"]),
+    );
+    const fire = subjects.filter((s) => s.key === "datasheet_comparison_fire_safety");
+    for (const v of subjects.filter((s) => s.key === "datasheet_comparison"))
+      expect(fire.find((f) => f.version === v.version)?.fire_safety, `v${v.version}`).toBe(true);
+  });
 });
