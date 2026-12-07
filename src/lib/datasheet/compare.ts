@@ -123,10 +123,25 @@ export type Comparison = {
  */
 export function displayedRows<T extends { flag: DatasheetFlag | null }>(
   rows: T[],
-  scope: { indicative: boolean; fireSafety: boolean },
+  scope: {
+    indicative: boolean;
+    fireSafety: boolean;
+    /**
+     * A row paired with an emergency lighting requirement (maintainer, 2026-12-07) is fire safety
+     * in any datasheet: hidden when found within while the fire safety feature is not validated.
+     */
+    fireSafetyRow?: (row: T) => boolean;
+    fireSafetyIndicative?: boolean;
+  },
 ): { shown: T[]; hidden: number } {
-  const shown =
-    scope.indicative && scope.fireSafety ? rows.filter((r) => r.flag !== "within") : rows;
+  const shown = rows.filter(
+    (r) =>
+      r.flag !== "within" ||
+      !(
+        (scope.indicative && scope.fireSafety) ||
+        ((scope.fireSafetyIndicative ?? true) && (scope.fireSafetyRow?.(r) ?? false))
+      ),
+  );
   return { shown, hidden: rows.length - shown.length };
 }
 

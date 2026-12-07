@@ -178,8 +178,8 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 
 - **Stated values, never recomputed.** Illuminance and uniformity are computed by the designer's
   software. Their stated values are checked with the generic `threshold` rule against a validated
-  requirement: a maintained or emergency illuminance in lx (templates `illuminance_min`,
-  `emergency_illuminance_min`) and a uniformity as a ratio (template
+  requirement: a maintained illuminance in lx (template `illuminance_min`; an emergency one takes
+  the fire safety rule below) and a uniformity as a ratio (template
   `illuminance_uniformity_min`, minimum over average). The check proves the comparison of the
   stated value with the bound, nothing of how the value was computed. Worked example (invented,
   `FAB-STD-150`): 520 lx against at least 500 lx is satisfied; a uniformity of 0.55 against at
@@ -201,10 +201,30 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   an extra only on a document of an electrical power package or common to all, a whole list only
   on a project with an electrical power package). The screen carries the fire safety line beside
   the electrical statement. A design office reads and enters nothing of it.
-- **Open point.** A stated emergency illuminance is checked with the generic `threshold` rule and
-  can show `satisfied` (not validated, indicative): the plan does not list emergency lighting
-  among the life-safety systems whose results show possible gaps only. Whether it should is the
-  maintainer's decision.
+- **Emergency illuminance, fire safety** (maintainer's decision, 2026-12-07). A stated emergency
+  lighting illuminance (template `emergency_illuminance_min`) is checked with its own rule,
+  `emergency_illuminance`: the engine runs `threshold`, the subject is fire safety, so until a
+  fire safety validator validates it a result finding no gap is never shown
+  (`not_shown_fire_safety`), only possible gaps (migrations `20270111101300`,
+  `20270111101400`). It binds an illuminance, minimum or maximum (a maximum shows only possible gaps
+  too), read from the requirement's kind or its unit (`lx`, `lux`, spaces ignored). The database decides which requirement is an emergency one from its
+  validated text and cited passage: an illuminance naming safety, emergency, evacuation, escape
+  or anti-panic lighting (`sécurité`, `secours`, `BAES`, `BAEH`, `balisage`, `évacuation`,
+  `anti-panique`, `emergency`, `escape`, `egress`, `evacuation`, `safety`, `exit`), or any
+  illuminance a person checks with the rule. There `threshold` becomes the emergency
+  illuminance rule when the check is set up (from the checks screen or a datasheet row alike; so
+  does `smoke_threshold`, which a fire safety datasheet sends, outside a smoke control package),
+  and a `threshold` result is recorded under it, so a requirement revised into an emergency one,
+  by a person or a change order, shows only possible gaps at its next run; a rule that is not a
+  fire safety one is refused (`AR041`). A result computed before the revision stays marked to
+  revalidate. On the datasheet screen, a row paired with an emergency requirement, and any
+  datasheet naming emergency lighting (BAES, emergency luminaire, exit sign), hide a value found
+  within its bound, as R28 does for dampers. Limits: the reading by terms errs towards fire
+  safety (an office illuminance whose text mentions safety shows possible gaps only); an
+  emergency illuminance whose text and passage name none of the terms, such as a requirement
+  read from a clause with no passage, is checked as an ordinary one unless a person chooses the
+  rule, so M-CFO draws `threshold` at zero misses (`evals/CFO.md`); the Excel export does not
+  mark a result to revalidate (any rule).
 - **Statement.** The checks screen of a project with an electrical power package and the
   emergency lighting screen say that the tool replaces neither the initial verification of the
   installation by an inspection body nor any certificate the installation needs before it is

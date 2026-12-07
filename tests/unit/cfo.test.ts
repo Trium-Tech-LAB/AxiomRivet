@@ -50,7 +50,7 @@ describe("M-CFO thresholds (R56)", () => {
     for (const line of [
       "**written on 2026-12-07, before any run**",
       "| `no_gap`, power balance, current ratings, voltage drop, generic ratios and balances | miss rate at most 5 %",
-      "| `no_gap`, breaking capacity rules, `threshold` and datasheet comparison | no missed item",
+      "| `no_gap`, breaking capacity rules, `emergency_illuminance`, `threshold` and datasheet comparison | no missed item",
       "| `finding` | false-alarm rate at most 20 %",
       "at least 30 reviewed items",
     ])
@@ -65,6 +65,7 @@ describe("M-CFO thresholds (R56)", () => {
       "voltage_drop",
       "breaking_capacity_vs_impedance",
       "threshold",
+      "emergency_illuminance",
     ])
       expect(has("rule", key), key).toBe(true);
     expect(has("feature", "datasheet_comparison")).toBe(true);
@@ -84,6 +85,7 @@ describe("M-CFO thresholds (R56)", () => {
       // Breaking capacity, threshold (emergency illuminance), datasheets: one miss is too many.
       row("rule", "breaking_capacity_vs_short_circuit", "no_gap", { missed: 1, agreed: 29 }),
       row("rule", "threshold", "no_gap", { drawn: 3, reviewed: 3, missed: 1, agreed: 2 }),
+      row("rule", "emergency_illuminance", "no_gap", { drawn: 2, reviewed: 2, missed: 1 }),
       row("feature", "datasheet_comparison", "no_gap", { missed: 0 }),
       // 6 wrong of 30 = 20 %: met; 7 of 30: not met.
       row("rule", "device_rating_vs_design_current", "finding", { wrong: 6, agreed: 24 }),
@@ -103,6 +105,7 @@ describe("M-CFO thresholds (R56)", () => {
       "rule voltage_drop v1 no_gap: not met",
       "rule breaking_capacity_vs_short_circuit v1 no_gap: not met",
       "rule threshold v1 no_gap: not met",
+      "rule emergency_illuminance v1 no_gap: not met",
       "feature datasheet_comparison v1 no_gap: met",
       "rule device_rating_vs_design_current v1 finding: met",
       "rule permissible_current_vs_device v1 finding: not met",

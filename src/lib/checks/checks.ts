@@ -4,7 +4,7 @@ import { heldPassage, readFragments } from "../reference/held";
 import { THRESHOLD_PATTERN } from "../requirements/values";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
-import { isSmokeRule, RULES, resultView, ruleInputs } from "./rules";
+import { isFireSafetyRule, RULES, resultView, ruleInputs } from "./rules";
 import { runCheck } from "./run.server";
 
 /** Maps a database refusal to a code the screen translates. */
@@ -14,6 +14,7 @@ function refusal(code: string | undefined) {
   if (code === "23514") return "invalid" as const;
   if (code === "42501") return "forbidden" as const;
   if (code === "AR040") return "workPackage" as const;
+  if (code === "AR041") return "emergencyLighting" as const;
   return null;
 }
 
@@ -141,7 +142,9 @@ export const listChecks = createServerFn({ method: "GET" })
               id: c.id,
               rule: c.rule,
               objectLabel: c.object_label ?? "",
-              smokeRule: isSmokeRule(c.rule),
+              /** Smoke control or emergency lighting: possible gaps only until validated. */
+              fireSafetyRule:
+                isFireSafetyRule(c.rule) || (result !== undefined && isFireSafetyRule(result.rule)),
               requirement: requirementView(c.requirement_id),
               spec: ruleInputs(c.rule),
               inputs: (inputs.data ?? [])

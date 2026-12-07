@@ -52,6 +52,17 @@ export const SMOKE_RULES = {
 } as const satisfies Record<string, EngineRuleId>;
 export type SmokeRuleId = keyof typeof SMOKE_RULES;
 
+/**
+ * Emergency lighting (R54, maintainer's decision of 2026-12-07): a stated emergency illuminance is
+ * checked with `threshold` under a fire safety subject of its own, so that its results show only
+ * possible gaps until a fire safety validator validates it. The database maps it the same way
+ * (public.engine_rule) and requires it on an emergency lighting requirement.
+ */
+export const EMERGENCY_LIGHTING_RULES = {
+  emergency_illuminance: "threshold",
+} as const satisfies Record<string, EngineRuleId>;
+export type EmergencyLightingRuleId = keyof typeof EMERGENCY_LIGHTING_RULES;
+
 /** The rules a check can be set up with, as the screen groups them (by trade). */
 export const RULE_GROUPS = {
   general: ["threshold", "duct_air_velocity_max", "pipe_water_velocity_max"],
@@ -83,8 +94,12 @@ export const RULE_GROUPS = {
     "voltage_drop",
     "breaking_capacity_vs_short_circuit",
     "breaking_capacity_vs_impedance",
+    "emergency_illuminance",
   ],
-} as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
+} as const satisfies Record<
+  string,
+  readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId)[]
+>;
 
 export const RULES = [
   ...RULE_GROUPS.general,
@@ -95,8 +110,17 @@ export const RULES = [
 export type RuleId = (typeof RULES)[number];
 
 export const isSmokeRule = (rule: RuleId): rule is SmokeRuleId => rule in SMOKE_RULES;
+export const isEmergencyLightingRule = (rule: RuleId): rule is EmergencyLightingRuleId =>
+  rule in EMERGENCY_LIGHTING_RULES;
+/** A fire safety rule: its results show only possible gaps until validated (smoke control, R54). */
+export const isFireSafetyRule = (rule: RuleId) =>
+  isSmokeRule(rule) || isEmergencyLightingRule(rule);
 export const engineRuleOf = (rule: RuleId): EngineRuleId =>
-  isSmokeRule(rule) ? SMOKE_RULES[rule] : rule;
+  isSmokeRule(rule)
+    ? SMOKE_RULES[rule]
+    : isEmergencyLightingRule(rule)
+      ? EMERGENCY_LIGHTING_RULES[rule]
+      : rule;
 
 /** Fixed inputs of the rules of R20 to R29, in the order Lean receives them. */
 export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {

@@ -50,7 +50,16 @@ type Data = Awaited<ReturnType<typeof listChecks>>;
 type Check = Data["deliverables"][number]["checks"][number];
 type Outcome =
   | { ok: true }
-  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" | "workPackage" };
+  | {
+      ok: false;
+      error:
+        | "notValidated"
+        | "stale"
+        | "invalid"
+        | "forbidden"
+        | "workPackage"
+        | "emergencyLighting";
+    };
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
@@ -85,7 +94,7 @@ function inputSlots(check: Check) {
  */
 function FireSafetyBar({ checks }: { checks: Check[] }) {
   const t = useT();
-  const smoke = checks.filter((c) => c.smokeRule);
+  const smoke = checks.filter((c) => c.fireSafetyRule);
   const count = (state: string) => smoke.filter((c) => c.result?.state === state).length;
   return (
     <FireSafetyStatement>
@@ -182,7 +191,7 @@ function ChecksPage() {
             className="flex flex-col gap-4 rounded-lg border p-4"
           >
             <h2 className="text-lg font-semibold">{deliverable.title}</h2>
-            {(deliverable.smokeControl || deliverable.checks.some((c) => c.smokeRule)) && (
+            {(deliverable.smokeControl || deliverable.checks.some((c) => c.fireSafetyRule)) && (
               <FireSafetyBar checks={deliverable.checks} />
             )}
             <NewCheck

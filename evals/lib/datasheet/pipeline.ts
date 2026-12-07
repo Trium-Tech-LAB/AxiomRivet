@@ -203,7 +203,8 @@ export async function pipelineFile(
     });
     // What the screen shows: nothing is validated in the bench (R5a), so every comparison is
     // indicative and the fire safety exception applies as the screen reads it (R28): the smoke
-    // control package, or a fire or smoke damper named in the datasheet; nobody marks in the bench.
+    // control package, or a fire or smoke damper or emergency lighting named in the datasheet;
+    // nobody marks in the bench.
     const indicative = featureIndicative(
       new Set(),
       "datasheet_comparison",

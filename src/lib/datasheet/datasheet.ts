@@ -14,6 +14,7 @@ import {
   pairToCheck,
   runComparison,
 } from "./compare.server";
+import { emergencyLightingVersion } from "./fire-safety";
 
 /** The roles that work on documents, as record_datasheet_comparison requires them. */
 export const WRITERS: ProjectRole[] = ["producer", "change_manager", "checker", "approver"];
@@ -76,7 +77,7 @@ export const getDatasheets = createServerFn({ method: "GET" })
           await supabase
             .from("datasheet_row")
             .select(
-              "id, kind, passage, fragment_id, value, unit, requirement_id, requirement_version_id, requirement_passage, flag, requirement_version(fragment_id)",
+              "id, kind, passage, fragment_id, value, unit, requirement_id, requirement_version_id, requirement_passage, flag, requirement_version(fragment_id, text, passage, quantity_kind, unit)",
             )
             .eq("comparison_id", comparison.id)
             .order("ordinal"),
@@ -117,6 +118,15 @@ export const getDatasheets = createServerFn({ method: "GET" })
     const { shown, hidden } = displayedRows(rows, {
       indicative: shownIndicative,
       fireSafety: fire,
+      fireSafetyRow: (r) =>
+        r.requirement_version !== null && emergencyLightingVersion(r.requirement_version),
+      fireSafetyIndicative: comparison
+        ? featureIndicative(
+            validated,
+            "datasheet_comparison_fire_safety",
+            comparison.prompt_version,
+          )
+        : true,
     });
     const current = shown.map((r) => {
       const stale = r.requirement_version_id !== null && !inForce.has(r.requirement_version_id);

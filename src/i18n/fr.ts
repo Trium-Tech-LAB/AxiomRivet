@@ -1205,6 +1205,8 @@ export const fr: Messages = {
         "Pouvoir de coupure de la protection contre le courant de court-circuit indiqué",
       breaking_capacity_vs_impedance:
         "Pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
+      emergency_illuminance:
+        "Éclairage de sécurité : éclairement indiqué contre le minimum (sécurité incendie, écarts possibles seulement)",
     },
     ruleGroups: {
       general: "Général",
@@ -1340,6 +1342,8 @@ export const fr: Messages = {
       forbidden: "Vous n'avez pas le droit de faire cela dans ce projet.",
       workPackage:
         "Ce projet a un lot de désenfumage : indiquez le lot du livrable avant d'y ajouter une vérification avec une autre règle.",
+      emergencyLighting:
+        "Cette exigence porte sur l'éclairement de sécurité : vérifiez-la avec la règle d'éclairage de sécurité, qui ne montre que des écarts possibles. Une exigence vérifiée avec cette règle n'en prend pas d'autre.",
     },
   },
   requirements: {
@@ -2433,7 +2437,7 @@ export const fr: Messages = {
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
-        "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez au BE le fichier de cet indice, ou renvoyez l'indice.",
+        "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez le fichier de cet indice à celui qui l'a produit (BE interne ou externe), ou renvoyez l'indice.",
       noteFileRequired: "L'indice d'une note de calcul s'enregistre avec son fichier.",
       noAccount: "Refusé.",
       invalid: "Refusé.",

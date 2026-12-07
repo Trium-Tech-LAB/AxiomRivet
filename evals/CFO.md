@@ -64,7 +64,7 @@ item of the stratum is reviewed (`incomplete` before, `not drawn` for an empty s
 | Stratum | Threshold | Why |
 |---|---|---|
 | `no_gap`, power balance, current ratings, voltage drop, generic ratios and balances | miss rate at most 5 % | As M-CVCD: a result that finds no gap and hides one is the failure feedback never sees |
-| `no_gap`, breaking capacity rules, `threshold` and datasheet comparison | no missed item | A device that cannot break the fault current is a fire risk; `threshold` carries the stated emergency lighting illuminance (R54) and the datasheet comparison emergency luminaires, which a subject cannot tell apart from the rest |
+| `no_gap`, breaking capacity rules, `emergency_illuminance`, `threshold` and datasheet comparison | no missed item | A device that cannot break the fault current is a fire risk; `emergency_illuminance` carries the stated emergency lighting illuminance (R54, fire safety: its `no_gap` results are hidden from users but drawn and reviewed here); `threshold` still carries an emergency illuminance whose text names none of the terms the database looks for, and the datasheet comparison emergency luminaires, which a subject cannot tell apart from the rest. `emergency_illuminance` added on 2026-12-07 with the maintainer's decision, before any run |
 | `finding` | false-alarm rate at most 20 % | False alarms cost review time; feedback already reports part of them |
 | `other` | none | A sanity look at results that could not be computed |
 

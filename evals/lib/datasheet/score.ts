@@ -14,6 +14,7 @@ import {
   allowedRequirements,
   DATASHEETS,
   type DsFragment,
+  fireSafetyPiece,
   pieceOf,
   requirementByKey,
 } from "./bench.ts";
@@ -24,7 +25,7 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
-  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package or of an emergency luminaire",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -126,8 +127,8 @@ export type Score = {
   removed: number;
 };
 
-/** Smoke control is fire safety: derived from the fixture, never from the code measured. */
-const fireSafety = (datasheet: string) => pieceOf(datasheet as never).entry?.workPackage === "DES";
+/** Fire safety, derived from the fixture (fireSafetyPiece), never from the code measured. */
+const fireSafety = (datasheet: string) => fireSafetyPiece(datasheet as never);
 
 function rowLabel(r: ObservedRow) {
   return `${r.kind} ${r.requirement?.requirement_id ?? "-"} "${r.characteristic?.passage ?? ""}"`;

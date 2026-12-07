@@ -98,7 +98,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
-| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, a pair shown `within` |
+| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package or of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), a pair shown `within` |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
 from the datasheet or a requirement in force of the right package, with the value read from it.

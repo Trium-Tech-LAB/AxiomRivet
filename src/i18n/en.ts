@@ -1183,6 +1183,8 @@ export const en = {
         "Breaking capacity of the device against the stated short-circuit current",
       breaking_capacity_vs_impedance:
         "Breaking capacity of the device against the short-circuit current recomputed from the stated impedances",
+      emergency_illuminance:
+        "Emergency lighting: stated illuminance against the minimum (fire safety, possible gaps only)",
     },
     ruleGroups: {
       general: "General",
@@ -1316,6 +1318,8 @@ export const en = {
       forbidden: "You are not allowed to do this in this project.",
       workPackage:
         "This project has a smoke control work package: give the deliverable its work package before adding a check with any other rule.",
+      emergencyLighting:
+        "This requirement is an emergency lighting illuminance: check it with the emergency lighting rule, which shows possible gaps only. A requirement checked with that rule takes no other rule.",
     },
   },
   requirements: {
@@ -2395,7 +2399,7 @@ export const en = {
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
-        "This file is identical to a document already imported for another entry or index: ask the design office for the file of this index, or return the index.",
+        "This file is identical to a document already imported for another entry or index: ask whoever produced this index (in-house or external design office) for its file, or return the index.",
       noteFileRequired: "A calculation note's index is recorded with its file.",
       noAccount: "Refused.",
       invalid: "Refused.",

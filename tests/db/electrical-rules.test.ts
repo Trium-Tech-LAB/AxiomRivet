@@ -41,9 +41,8 @@ beforeAll(async () => {
   );
 });
 
-/** A requirement entered and validated by a person, with the given quantity. */
-async function requirement(quantity: Quantity) {
-  const text = "Fabricated electrical requirement";
+/** A requirement entered and validated by a person, with the given quantity and text. */
+async function requirement(quantity: Quantity, text = "Fabricated electrical requirement") {
   const proposed = ok(
     await db.rpc("propose_requirement", {
       p_fragment_id: fragmentId,
@@ -439,5 +438,131 @@ describe("stated lighting values (R54) through the database, the engine and Lean
     );
     await enterAll(lux, { value: ["520", "lx"] });
     expect((await run(lux)).displayed_state).toBe("not_verifiable");
+  });
+});
+
+describe("emergency lighting illuminance as fire safety (maintainer, 2026-12-07)", () => {
+  const minimum = { kind: "illuminance", comparator: "ge", threshold: "5", unit: "lx" } as const;
+  const emergency = "Fabricated: éclairage de sécurité d'évacuation, 5 lx au sol";
+
+  async function ruleOf(checkId: string) {
+    return ok(await db.from("rule_check").select("rule").eq("id", checkId).single()).rule;
+  }
+
+  it("shows only possible gaps, never a satisfied result", async () => {
+    const met = await check("emergency_illuminance", await requirement(minimum, emergency));
+    await enterAll(met, { value: ["6", "lx"] });
+    const first = await run(met);
+    expect(first.displayed_state).toBe("not_shown_fire_safety");
+    expect([first.indicative, first.validation_status]).toEqual([true, "not_validated"]);
+    const short = await check("emergency_illuminance", await requirement(minimum, emergency));
+    await enterAll(short, { value: ["3", "lx"] });
+    const second = await run(short);
+    expect([second.displayed_state, second.assurance]).toEqual(["possible_gap", "formal_proof"]);
+  });
+
+  it("turns the plain threshold into the fire safety rule on a requirement naming emergency lighting", async () => {
+    for (const [text, quantity] of [
+      [emergency, minimum],
+      ["Fabricated BAES ambiance", minimum],
+      ["Fabricated escape route lighting", minimum],
+      // Nothing ties the unit to the kind: an illuminance in lx is read from its unit too.
+      [emergency, { ...minimum, kind: "ratio" }],
+    ] as const) {
+      const id = await check("threshold", await requirement(quantity, text));
+      expect(await ruleOf(id)).toBe("emergency_illuminance");
+      await enterAll(id, { value: ["6", "lx"] });
+      expect((await run(id)).displayed_state).toBe("not_shown_fire_safety");
+    }
+    // An ordinary illuminance keeps the plain threshold, and a result it can state.
+    const office = await check("threshold", await requirement(minimum, "Fabricated office"));
+    expect(await ruleOf(office)).toBe("threshold");
+    await enterAll(office, { value: ["6", "lx"] });
+    expect((await run(office)).displayed_state).toBe("satisfied");
+    // The rule is not chosen beside ordinary checks of a requirement naming no term.
+    const officeRequirement = ok(
+      await db.from("rule_check").select("requirement_id").eq("id", office).single(),
+    ).requirement_id;
+    await expect(check("emergency_illuminance", officeRequirement)).rejects.toThrow();
+  });
+
+  it("binds an illuminance only, any bound, and refuses a rule that is not fire safety", async () => {
+    await expect(
+      check(
+        "emergency_illuminance",
+        await requirement(
+          { kind: "ratio", comparator: "ge", threshold: "60", unit: "%" },
+          emergency,
+        ),
+      ),
+    ).rejects.toThrow();
+    // A maximum shows only possible gaps too.
+    const maximum = await check(
+      "threshold",
+      await requirement({ ...minimum, comparator: "le", unit: "l x" }, emergency),
+    );
+    expect(await ruleOf(maximum)).toBe("emergency_illuminance");
+    await enterAll(maximum, { value: ["4", "lx"] });
+    expect((await run(maximum)).displayed_state).toBe("not_shown_fire_safety");
+    await expect(check("ratio_min", await requirement(minimum, emergency))).rejects.toThrow();
+    // A datasheet the fire safety exception covers sends smoke_threshold (R28): outside a smoke
+    // control package, emergency lighting stays its own subject.
+    expect(
+      await ruleOf(await check("smoke_threshold", await requirement(minimum, emergency))),
+    ).toBe("emergency_illuminance");
+    // A minimum illuminance naming no term may be checked as fire safety by a person's choice;
+    // the plain threshold then becomes that rule too.
+    const chosen = await requirement(minimum, "Fabricated corridor");
+    await check("emergency_illuminance", chosen);
+    expect(await ruleOf(await check("threshold", chosen))).toBe("emergency_illuminance");
+  });
+
+  it("has a fire safety subject for every enabled version of the threshold rule it runs", async () => {
+    const subjects = ok(
+      await serviceClient()
+        .from("validation_subject")
+        .select("key, version, fire_safety, enabled")
+        .eq("kind", "rule")
+        .in("key", ["threshold", "emergency_illuminance"]),
+    );
+    const alias = subjects.filter((s) => s.key === "emergency_illuminance");
+    for (const t of subjects.filter((s) => s.key === "threshold" && s.enabled))
+      expect(alias.find((a) => a.version === t.version)?.fire_safety, `v${t.version}`).toBe(true);
+  });
+
+  it("records a result under the fire safety rule once the requirement is revised into emergency lighting", async () => {
+    const id = await requirement(minimum, "Fabricated stair");
+    const plain = await check("threshold", id);
+    await enterAll(plain, { value: ["6", "lx"] });
+    expect((await run(plain)).displayed_state).toBe("satisfied");
+    const current = ok(
+      await db
+        .from("requirement_version")
+        .select("id")
+        .eq("requirement_id", id)
+        .eq("status", "validated")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single(),
+    );
+    ok(
+      await db.rpc("decide_requirement", {
+        p_revises_id: current.id,
+        p_status: "validated",
+        p_text: "Fabricated stair, éclairage de sécurité",
+        p_passage: passage,
+        p_quantity_kind: "illuminance",
+        p_comparator: "ge",
+        p_threshold: "5",
+        p_unit: "lx",
+      }),
+    );
+    const again = await run(plain);
+    expect([again.rule, again.displayed_state]).toEqual([
+      "emergency_illuminance",
+      "not_shown_fire_safety",
+    ]);
+    // A check of its own with the rule may be added beside the older one.
+    expect(await ruleOf(await check("emergency_illuminance", id))).toBe("emergency_illuminance");
   });
 });
