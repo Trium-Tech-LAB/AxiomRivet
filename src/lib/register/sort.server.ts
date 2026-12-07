@@ -93,43 +93,47 @@ async function runSorts(
   try {
     for (let start = 0; start < remarks.length; start += SORT_BATCH) {
       const batch = remarks.slice(start, start + SORT_BATCH);
-      const listed = batch.map((r, index) => ({ index, text: r.original_text }));
-      let answer: Awaited<ReturnType<SortModel["proposeRemarkSorts"]>>;
+      // A batch stays counted as pending until its proposals are stored (or it failed): a reader
+      // that sees the count drop also sees what the batch proposed.
       try {
-        answer = await model.proposeRemarkSorts(buildSortPrompt(document, listed), listed);
-      } catch (error) {
-        if (!(error instanceof LlmError)) {
-          run.failed += remarks.length - start;
-          console.warn(`remark sort: model stopped: ${(error as Error).message}`);
-          return run;
+        const listed = batch.map((r, index) => ({ index, text: r.original_text }));
+        let answer: Awaited<ReturnType<SortModel["proposeRemarkSorts"]>>;
+        try {
+          answer = await model.proposeRemarkSorts(buildSortPrompt(document, listed), listed);
+        } catch (error) {
+          if (!(error instanceof LlmError)) {
+            run.failed += remarks.length - start;
+            console.warn(`remark sort: model stopped: ${(error as Error).message}`);
+            return run;
+          }
+          run.failed += batch.length;
+          continue;
         }
-        run.failed += batch.length;
-        continue;
+        const seen = new Set<number>();
+        const rows = answer.sorts.flatMap((s) => {
+          const remark = batch[s.index];
+          if (!remark || seen.has(s.index) || s.action === "unsure") return [];
+          seen.add(s.index);
+          return [
+            {
+              project_id: projectId,
+              comment_id: remark.id,
+              action: s.action,
+              origin: "model" as const,
+              model: model.model.slice(0, 200),
+              prompt_version: SORT_PROMPT_VERSION,
+            },
+          ];
+        });
+        run.unsure += batch.length - rows.length;
+        if (rows.length > 0) {
+          const { error } = await db.from("remark_sort").insert(rows);
+          if (error) throw new Error(error.message);
+          run.proposed += rows.length;
+        }
       } finally {
         left -= batch.length;
         waiting.set(documentId, Math.max(0, (waiting.get(documentId) ?? 0) - batch.length));
-      }
-      const seen = new Set<number>();
-      const rows = answer.sorts.flatMap((s) => {
-        const remark = batch[s.index];
-        if (!remark || seen.has(s.index) || s.action === "unsure") return [];
-        seen.add(s.index);
-        return [
-          {
-            project_id: projectId,
-            comment_id: remark.id,
-            action: s.action,
-            origin: "model" as const,
-            model: model.model.slice(0, 200),
-            prompt_version: SORT_PROMPT_VERSION,
-          },
-        ];
-      });
-      run.unsure += batch.length - rows.length;
-      if (rows.length > 0) {
-        const { error } = await db.from("remark_sort").insert(rows);
-        if (error) throw new Error(error.message);
-        run.proposed += rows.length;
       }
     }
     return run;
