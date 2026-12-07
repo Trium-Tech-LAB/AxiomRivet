@@ -258,19 +258,29 @@ export const recordPrecedenceFn = createServerFn({ method: "POST" })
 
 /**
  * The links imports left waiting for a person's confirmation (an external party would read the
- * piece), with the parties that would read it now. Our accounts with full access only.
+ * piece), with the parties that would read it now. Only an administrator or change manager
+ * decides them (and sees who would read the piece); other accounts of ours see them listed.
  */
 export const listPendingLinks = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const rows = await supabase.rpc("pending_links", { p_project_id: data.projectId });
+    const [rows, decides] = await Promise.all([
+      supabase.rpc("pending_links", { p_project_id: data.projectId }),
+      supabase.rpc("has_role", {
+        p_project_id: data.projectId,
+        p_roles: ["administrator", "change_manager"],
+      }),
+    ]);
     if (rows.error) throw new Error(rows.error.message);
+    if (decides.error) throw new Error(decides.error.message);
+    const canDecide = decides.data === true;
     const pieces = new Map<
       string,
       {
         documentId: string;
         fileName: string;
+        canDecide: boolean;
         pendingLinks: {
           workPackageId: string;
           readers: { id: string; name: string }[] | null;
@@ -278,9 +288,11 @@ export const listPendingLinks = createServerFn({ method: "GET" })
       }
     >();
     // The parties that would read each piece now; null when this account cannot tell (the
-    // confirmation reads them again before linking).
+    // confirmation reads them again before linking). link_exposure answers only an administrator
+    // or change manager: for any other role its empty answer is withheld, never "no reader".
     const readers = await Promise.all(
       rows.data.map(async (r) => {
+        if (!canDecide) return null;
         const exposure = await supabase.rpc("link_exposure", {
           p_document_id: r.document_id,
           p_work_package_id: r.work_package_id,
@@ -292,6 +304,7 @@ export const listPendingLinks = createServerFn({ method: "GET" })
       const piece = pieces.get(r.document_id) ?? {
         documentId: r.document_id,
         fileName: r.file_name,
+        canDecide,
         pendingLinks: [],
       };
       piece.pendingLinks.push({ workPackageId: r.work_package_id, readers: readers[i] ?? null });

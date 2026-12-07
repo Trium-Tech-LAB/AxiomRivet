@@ -290,6 +290,8 @@ export const fr: Messages = {
       unlinked:
         "Une pièce laissée non rattachée est commune à tous les comptes internes du projet ; aucun bureau d'études ne la lit.",
       leave: "Laisser non rattaché",
+      byManager:
+        "Un administrateur ou le responsable des modifications le confirme ou le laisse non rattaché.",
       failed: "Le rattachement a été refusé. Rattachez la pièce depuis l'écran Contrat.",
     },
     failed:

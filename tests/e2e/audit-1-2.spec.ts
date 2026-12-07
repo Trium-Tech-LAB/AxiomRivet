@@ -139,6 +139,18 @@ test("bug 1: a .zip of pieces for the office's package imports every file", asyn
   await page.waitForLoadState("networkidle");
   await expect(pending).toContainText(p.officeName);
   await expect(pending).toContainText("CCTP_CVC_indA.pdf");
+  // One of ours without the role to link sees it listed, never "no external party reads that
+  // package" (who reads it is withheld from that role), and no button it could not use.
+  await signIn(page, p.checker);
+  await page.goto(`/projects/${p.projectId}`);
+  await page.waitForLoadState("networkidle");
+  await expect(pending).toContainText("CCTP_CVC_indA.pdf");
+  await expect(pending).toContainText(c.specification.pendingLinks.someone);
+  await expect(pending).toContainText(c.specification.pendingLinks.byManager);
+  await expect(pending.getByRole("button")).toHaveCount(0);
+  await signIn(page, p.owner);
+  await page.goto(`/projects/${p.projectId}`);
+  await page.waitForLoadState("networkidle");
   await pending.getByRole("button", { name: c.specification.pendingLinks.leave }).click();
   await expect(pending).toHaveCount(0);
   await page.reload();

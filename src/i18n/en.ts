@@ -286,6 +286,7 @@ export const en = {
       unlinked:
         "A piece left unlinked is common to every internal account of the project; no design office reads it.",
       leave: "Leave unlinked",
+      byManager: "An administrator or change manager confirms it or leaves it unlinked.",
       failed: "The link was refused. Link it from the contract screen.",
     },
     failed:

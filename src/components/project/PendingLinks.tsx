@@ -9,6 +9,8 @@ import { leaveUnlinkedFn, linkWorkPackageFn } from "@/lib/contract/contract";
 export type PendingPiece = {
   documentId: string;
   fileName: string;
+  /** Whether this account links or leaves it (administrator or change manager). */
+  canDecide: boolean;
   /** Readers null: not known to this account (they are read again at the confirmation). */
   pendingLinks: { workPackageId: string; readers: { id: string; name: string }[] | null }[];
 };
@@ -39,6 +41,7 @@ export function PendingLinks({
       readers: shown.get(`${p.documentId}/${l.workPackageId}`) ?? l.readers,
       documentId: p.documentId,
       fileName: p.fileName,
+      canDecide: p.canDecide,
     })),
   );
   // What the database lists: a decision reloads the page's data, so the row leaves the list.
@@ -67,42 +70,50 @@ export function PendingLinks({
                       : t("specification.pendingLinks.someone"),
                   })}
             </span>
-            <Button
-              size="sm"
-              onClick={async () => {
-                setFailed(false);
-                const outcome = await link({
-                  data: {
-                    documentId: r.documentId,
-                    workPackageId: r.workPackageId,
-                    confirmExternal: true,
-                    confirmedParties: (r.readers ?? []).map((p) => p.id),
-                  },
-                });
-                if (outcome.ok && "readers" in outcome)
-                  setShown((m) =>
-                    new Map(m).set(`${r.documentId}/${r.workPackageId}`, outcome.readers),
-                  );
-                else if (outcome.ok) await router.invalidate();
-                else setFailed(true);
-              }}
-            >
-              {t("contract.exposureConfirm")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={async () => {
-                setFailed(false);
-                const outcome = await leave({
-                  data: { documentId: r.documentId, workPackageId: r.workPackageId },
-                });
-                if (!outcome.ok) return setFailed(true);
-                await router.invalidate();
-              }}
-            >
-              {t("specification.pendingLinks.leave")}
-            </Button>
+            {r.canDecide ? (
+              <>
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    setFailed(false);
+                    const outcome = await link({
+                      data: {
+                        documentId: r.documentId,
+                        workPackageId: r.workPackageId,
+                        confirmExternal: true,
+                        confirmedParties: (r.readers ?? []).map((p) => p.id),
+                      },
+                    });
+                    if (outcome.ok && "readers" in outcome)
+                      setShown((m) =>
+                        new Map(m).set(`${r.documentId}/${r.workPackageId}`, outcome.readers),
+                      );
+                    else if (outcome.ok) await router.invalidate();
+                    else setFailed(true);
+                  }}
+                >
+                  {t("contract.exposureConfirm")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    setFailed(false);
+                    const outcome = await leave({
+                      data: { documentId: r.documentId, workPackageId: r.workPackageId },
+                    });
+                    if (!outcome.ok) return setFailed(true);
+                    await router.invalidate();
+                  }}
+                >
+                  {t("specification.pendingLinks.leave")}
+                </Button>
+              </>
+            ) : (
+              <span className="text-muted-foreground">
+                {t("specification.pendingLinks.byManager")}
+              </span>
+            )}
           </div>
         ))}
         <span className="text-muted-foreground">{t("specification.pendingLinks.unlinked")}</span>
