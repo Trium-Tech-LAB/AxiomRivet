@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in AxiomRivet does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach or quote a real document.** No real specification, remark, drawing,
+        screenshot of a real project, file name, or project, client, company or person name.
+        Reproduce the problem with fabricated data (the fixtures in `tests/fixtures/` help).
+        A security problem is reported privately: see SECURITY.md.
+
+        A wrong, missed or unclear result of a rule or of the model, seen in a deployment, goes
+        to the feedback button of that result instead.
+  - type: checkboxes
+    id: confidentiality
+    attributes:
+      label: Confidentiality
+      options:
+        - label: This issue contains no real document, excerpt, name or code from a real job.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Where it runs
+      options:
+        - Local (pnpm dev)
+        - Shared server (docs/DEPLOY.md)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce, with fabricated data
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Remove any secret, host name or document content first.
+      render: text

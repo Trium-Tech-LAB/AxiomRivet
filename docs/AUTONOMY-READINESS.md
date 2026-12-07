@@ -9,8 +9,9 @@ autonomously, stopping before 1.3?
 continuous improvement, 43 of the 50 steps (R1 to R48, with R5a and R5b) can reach their "Done
 when" without anyone, and no practitioner review blocks the build any more. What remains: three
 inputs to give once (the server, a model budget; the copyright holder is now given), human reviews that run
-beside the build without blocking it (M0, the sampled audits), and two things only people can
-do before the repository is published after 1.2 (M0, the user test), plus one merge OK per release. It never fakes a
+beside the build without blocking it (the sampled audits), and one thing only people can
+do before the repository is published after 1.2 (the user test; M0 was waived by the maintainer
+on 2026-12-04), plus one merge OK per release. It never fakes a
 gate: a step whose gate is pending is reported as "built, gate pending", never as done.
 
 ## Verdicts
@@ -29,7 +30,7 @@ gate is not repeated per step.
 | R2 | Second factor | Auto | After R1 |
 | R3 | Rule amendments | Auto | Ships `not_validated`; a practitioner's review comes later, on feedback and audit |
 | R4 | Licence, CONTRIBUTING, SECURITY | Human | Copyright holder given: `Barbonymous` (maintainer, 2026-12-04). Human: the OK to prepare a cleaned copy of the history (personal e-mail addresses replaced) for the new public repository, needed only at publication |
-| R5 | Measurement M0 | Human, not blocking | A real closed project, a practitioner's annotated references, one review cycle timed by the person doing it, real calculation notes for the replay, then the maintainer's decision; needed before publication (after 1.2), no longer before R8 |
+| R5 | Measurement M0 | Waived | Waived by the maintainer on 2026-12-04, for the build and for publication; every public text states that the time saved is not measured |
 | R5a | Validation status, indicative results, feedback | Auto | — |
 | R5b | Sampled audit | Auto, review Human, not blocking | Drawing and scoring the sample is automatic; a competent person reviews each audit when it runs |
 | R6 | Schema with trades | Auto | `expert` review by subagent |
@@ -93,8 +94,9 @@ publication", which comes after 1.2. The build therefore runs through to 1.2 wit
 weeks of build happen before anyone knows whether the core value holds on real documents
 (the only real figures today are a 38 % proxy for the right reference and no measured human
 time). Feedback cannot answer that question, because nothing in it compares with the work done
-without the tool. So M0 still has to be run, by people, and its result is stated in the
-publication's release notes whatever it is. Running it early remains the cheaper choice.
+without the tool. The maintainer waived M0 on 2026-12-04, for the build and for publication: the
+risk is accepted, and the README, `docs/MEASUREMENT-v3.md` and the release notes state that the
+time saved is not measured, with no figure.
 
 ## Where each kind of work runs
 
@@ -139,7 +141,7 @@ There is only one Mac: its database and end-to-end runs are serialized (one loca
 | Checkpoint | Blocks | What the build does meanwhile |
 |---|---|---|
 | VPS and domain (R1) | R1, R2, the server half of R31 and R33 | Continues with R3, R6, R7 and the rest, none of which needs the server |
-| M0 (R5) | Publication only | Nothing up to 1.2 |
+| M0 (R5) | Waived (2026-12-04) | Nothing |
 | Practitioner reviews | Nothing | Rules ship `not_validated`; a review moves them to `validated` whenever it happens |
 | Fire safety review (R27) | Showing no-gap results of smoke control | Shows possible gaps only, as designed |
 | Real CVCD notes and a reviewer (R30) | Nothing | The first audit runs when they exist; its result goes into the 0.9 measurement |
@@ -198,8 +200,7 @@ So that the build does not stop on an input, the maintainer gives, once:
 
 Needed later, not to start (they no longer stop the build):
 
-7. **M0**, before publication: the closed project to use, its calculation notes in `corpus/`, who
-   annotates, when the timed cycle happens.
+7. **M0**: waived by the maintainer (2026-12-04); nothing to give.
 8. **Audits**: real CVCD notes in `corpus/`, and who reviews the samples; for smoke control, a
    competent fire safety person.
 9. **The user test**, before publication: two or three site users.
@@ -208,7 +209,6 @@ Needed later, not to start (they no longer stop the build):
 
 ## Human gates that remain whatever is given up front
 
-- The M0 annotations, the timed review cycle and the decision that follows (before publication).
 - The review of each sampled audit, and the review that moves a rule to `validated`; for smoke
   control, by a competent fire safety person.
 - The user test with site users (before publication).
@@ -247,5 +247,5 @@ run is serialized on one Mac. Assuming half that pace, three to four steps a day
 Calendar time: **about three to five weeks**, if the up-front inputs are given at the start,
 the Mac stays available, and each release's merge is answered within a day. Continuous
 improvement takes practitioner reviews off the critical path; what stays on it is the VPS (for
-0.5 only) and the merges; M0 and the user test gate only the publication, after 1.2. The real pace is
+0.5 only) and the merges; the user test gates only the publication, after 1.2 (M0 was waived). The real pace is
 tracked in `docs/BUILD-STATUS.md`, and this estimate is revised after 0.6.

@@ -48,8 +48,9 @@ Every step of PLAN-v3 is kept; none is dropped. The correspondence is at the end
    texts each deployment imports (R17) or from the contract, validated by a human. The texts
    named below are references, never content; a reference must be confirmed by the trade's
    practitioner before a rule relies on it.
-4. **Measure, then keep measuring.** M0 measures the existing tool on a real closed project
-   before the repository is published (after 1.2); each trade ends with its first sampled audit. A rule not yet validated
+4. **Measure, then keep measuring.** M0, the measurement of the existing tool on a real closed
+   project, was waived by the maintainer (2026-12-04), so the time saved is stated as not
+   measured; each trade ends with its first sampled audit. A rule not yet validated
    by a practitioner ships labelled "not validated, indicative result", and its feedback and
    audits drive its fixes (continuous improvement, below).
 5. **Lean where it can be written.** A rule whose inequality can be written in rationals (sums,
@@ -149,7 +150,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 | Smoke control validation (R27) | Disabled until a fire safety practitioner validates | **Partly continuous**: shipped showing only possible gaps; `validated` only after a competent person's review | Life safety: no positive statement without that review |
 | Practitioner sample of datasheet comparisons (R22, R28) | Nothing shown before the sample | **Continuous**, once the automatic bench with planted gaps passes; the sample becomes part of the audit | The bench needs no person; field misses go to the audit |
 | M-CVCD (R30) | Blocks 0.9 | **Continuous**: becomes the first sampled audit of the CVCD rules, recorded when done | It is a sample review either way |
-| M0 (R5) | Blocks R8 onwards | **Stays a measurement**, which feedback cannot replace (nothing compares with the work done without the tool); it no longer blocks the build and must be done before the repository is published, after 1.2 | Building on an unmeasured core value is a risk the maintainer accepts; claiming it is not |
+| M0 (R5) | Blocks R8 onwards | **Waived** by the maintainer (2026-12-04), for the build and for publication. Feedback cannot replace it (nothing compares with the work done without the tool), so the time saved stays unmeasured and every public text says so | Building and publishing on an unmeasured core value is a risk the maintainer accepts; claiming it is not |
 | User test (R32) | Blocks 1.0 | **Stays a gate for publication**, after 1.2; after it, continuous through the bug button and the time per review read from the timestamps already recorded in the deployment | People who give up do not report |
 | D8 answer and defaults K, M (R40) | Input before building | **Continuous**: ships with the proposed durations and K = 10, M = 5; human overrides and `wrong` reports correct it | Calibration already corrects itself by design |
 | Assistant bench (R43) | Before anything is shown | **Stays, automatic**: the bench runs in CI without a person; real use is then continuous | No wrong citation shown as valid is enforced by the server (invariant 2) |
@@ -170,7 +171,7 @@ gate, if it has one, has run.
 
 | Release | Name | Steps | Gate to ship |
 |---|---|---|---|
-| 0.5 | Shared server | R1 to R5b | — (M0 runs here; it gates publication) |
+| 0.5 | Shared server | R1 to R5b | — (M0 waived) |
 | 0.6 | Contract baseline | R6 to R10, with R8a | — |
 | 0.7 | External design office | R11 to R16 | `expert` review of the access model |
 | 0.8 | Calculation checks | R17 to R22 | automatic benches pass; rules ship `not_validated` |
@@ -178,7 +179,7 @@ gate, if it has one, has run.
 | 1.0 | Ready for use (internal) | R31 to R34 | clean install from one command; the demonstration passes |
 | 1.1 | Steering | R35 to R42 | — |
 | 1.2 | Assistant and coordination | R43 to R48 | assistant bench |
-| Publication | Public repository, research preview | none (after 1.2) | M0 done and stated; user test on a real cycle; cleaned history in a new public repository; licence report current; "research preview" shown in README, app and release notes |
+| Publication | Public repository, research preview | none (after 1.2) | M0 not done, stated as such (waived); user test on a real cycle; cleaned history in a new public repository; licence report current; "research preview" shown in README, app and release notes |
 | 1.3 | Electrical power (CFO) | R49 to R56 | M-CFO |
 | 1.4 | Low-current systems (CFA) | R57 to R63 | M-CFA |
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
@@ -191,12 +192,10 @@ answer to "does it save time on a real project?".
 **Features**: the whole tool on a Linux server over HTTPS, accounts invited by an administrator,
 second factor at sign-in, backups and restore, audit anchors kept off the server; a tolerance
 on each requirement, minimum velocities, sound levels in dB(A), numbers written with spaces;
-Apache-2.0 licence, contribution and security files; the measurement M0 on a real closed
-project; a validation status on every rule and model-based feature, "not validated, indicative
+Apache-2.0 licence, contribution and security files (M0 waived); a validation status on every rule and model-based feature, "not validated, indicative
 result" labels, a feedback button on every result and a bug button on every screen, and the
 sampled audit.
-**Human gates**: a VPS with SSH access and a domain name; a closed project, a practitioner's
-annotations and one timed review cycle (before publication, after 1.2). The copyright holder is
+**Human gates**: a VPS with SSH access and a domain name. The copyright holder is
 `Barbonymous` (maintainer, 2026-12-04).
 **User gain**: several people work on the same projects from their browser, safely; every
 problem a user sees can be reported in one click and feeds the next fix.
@@ -318,8 +317,9 @@ validated; a manager sees all projects in one list.
 ### Publication — after 1.2 (no new step)
 
 **Goal**: open the repository to everyone, once what it claims is measured.
-**Conditions**: M0 done on a real closed project and its result stated in the release notes,
-whatever it is; the user test of R32 done on real cycles; the licence report of R4 current;
+**Conditions**: M0 was waived by the maintainer (2026-12-04): the release notes, the README and
+`docs/MEASUREMENT-v3.md` state that the time the tool saves has not been measured on a real
+project, and give no figure for it; the user test of R32 done on real cycles; the licence report of R4 current;
 the publishable check passing on every commit. The history is cleaned (personal e-mail
 addresses replaced by the GitHub no-reply address) and published into a **new** public
 repository, leaving this one untouched (maintainer, 2026-12-04). Only the maintainer creates
@@ -329,7 +329,7 @@ checks, with his explicit OK.
 preview" appears in the README, in the application on every screen (a banner or footer, from
 the catalogs, in every locale) and in the release notes. It adds to the "not validated,
 indicative result" labels and the fire safety statements, never replaces them, and changes no
-gate: M0, the user test and every invariant still apply. The label in the application is built
+gate: the user test and every invariant still apply. The label in the application is built
 by R33, in 1.0, and shown from then on: publication changes nothing in the application.
 **Done when** (R33): every screen, the sign-in screen included, shows "research preview" from
 the catalogs in both languages, and no layout hides it (E2E).
@@ -389,7 +389,7 @@ releases ship in this order, each after its own measurement.
 | R2 | Second factor (TOTP) | v2 30 | R1 | — |
 | R3 | Rule amendments: tolerance, minimum velocity, dB(A), digit grouping | v2 31 | — | ships `not_validated`; practitioner review later |
 | R4 | Licence, CONTRIBUTING, SECURITY | 55 | — | copyright holder `Barbonymous` (given): LICENSE and NOTICE read "Copyright 2026 Barbonymous"; before any public push |
-| R5 | Measurement M0 on a real closed project | new | — (the tool as on `main`) | a closed project, a practitioner's annotations, one timed review cycle; before publication |
+| R5 | Measurement M0 on a real closed project | new | — (the tool as on `main`) | waived by the maintainer, 2026-12-04 (build and publication) |
 | R5a | Validation status, indicative results and feedback | new | — | — |
 | R5b | Sampled audit of results | new | R5a | a competent reviewer at each audit |
 | **Phase 1** | **Core A: verification and the external design office** | | | |
@@ -533,9 +533,10 @@ cycle, halved" to the written replies.
 
 **Done when** the three figures are in `docs/MEASUREMENT-v3.md` with their limits, and the
 maintainer records the decision: continue, change angle, or stop. Since the move to continuous
-improvement (2026-12-04), M0 no longer blocks the build; it must be done before the repository is
-published (after 1.2), and until it is, `docs/MEASUREMENT-v3.md` and the release notes say that the core value is not
-measured on real documents.
+improvement (2026-12-04), M0 no longer blocks the build, and the maintainer waived it on
+2026-12-04 for the build and for publication. It is not run unless he decides otherwise;
+`docs/MEASUREMENT-v3.md`, the README and the release notes say that the time saved is not
+measured on a real project, and give no figure for it.
 
 ### R5a — Validation status, indicative results and feedback (new)
 
@@ -1229,7 +1230,7 @@ diameters: gate. The stated thickness against a required minimum is a threshold:
 
 | Gate | When | What it decides |
 |---|---|---|
-| M0 (R5) | before publication, after 1.2 | continue, change angle or stop (the PRD's stop criterion, made testable) |
+| M0 (R5) | waived (maintainer, 2026-12-04) | none: the time saved stays unmeasured and is stated so |
 | M-CVCD (R30) | first sampled audit of 0.9 | the inventory's precision and the rules' miss rate on real notes; which rules a practitioner moves to `validated` |
 | M-CFO, M-CFA, M-sprinkler, M-piping | first sampled audit of each package | the same, per trade |
 
@@ -1240,7 +1241,6 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
 
 - The maintainer's approval of the order, and of the trades entering the scope of `CLAUDE.md`
   (today written for HVAC contractors).
-- One real closed project for M0, a practitioner's annotations and one timed cycle.
 - One practitioner **per trade** (HVAC, fire safety, electrical, low-current, sprinkler,
   piping), each reviewing the rules of their trade on feedback and audits to move them to
   `validated`. One person may
