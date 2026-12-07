@@ -286,6 +286,98 @@ describe("readValue", () => {
   });
 });
 
+describe("readValue on low-current units (R62)", () => {
+  it("reads Ah, mAh, h and min only as written, and never one that another reading changes", async () => {
+    const { readValue } = await import("../../src/lib/datasheet/compare");
+    const read = (
+      passage: string,
+      value: string,
+      unit: string,
+      language: "french" | "english" = "french",
+    ) => readValue(language, passage, value, unit);
+    expect(read("Capacité nominale de la batterie : 12 Ah.", "12", "Ah")).toEqual({
+      value: "12",
+      unit: "Ah",
+    });
+    expect(read("Capacité du module : 1800 mAh.", "1800", "mAh")).toEqual({
+      value: "1800",
+      unit: "mAh",
+    });
+    // Without a space, as a printed sheet writes it.
+    expect(read("Autonomie en veille : 48h.", "48", "h")).toEqual({ value: "48", unit: "h" });
+    expect(read("Autonomie en alarme : 30 min.", "30", "min")).toEqual({
+      value: "30",
+      unit: "min",
+    });
+    expect(read("Standby autonomy: 72 h.", "72", "h", "english")).toEqual({
+      value: "72",
+      unit: "h",
+    });
+    // Another case, a word, a mega prefix, the wrong multiple: not read.
+    const battery = "Capacité nominale de la batterie : 12 Ah.";
+    for (const unit of ["ah", "AH", "mAh", "MAh", "H"])
+      expect(read(battery, "12", unit), unit).toBeNull();
+    expect(read("Capacité du module : 1800 MAh.", "1800", "mAh")).toBeNull();
+    expect(read("Capacité du module : 1800 MAh.", "1800", "MAh")).toBeNull();
+    expect(read("Capacité du module : 1800 mAh.", "1800", "Ah")).toBeNull();
+    expect(read("Conservation : 24 hours sans alimentation.", "24", "h", "english")).toBeNull();
+    expect(read("Conservation : 24 heures sans alimentation.", "24", "h")).toBeNull();
+    expect(read("Délai : 30 minutes.", "30", "min")).toBeNull();
+    expect(read("Capacité minimale : 17 Ahmax.", "17", "Ah")).toBeNull();
+    // A clock time and a compound duration are not one duration.
+    expect(read("Séance fixée à 14 h 30 le jour de la livraison.", "14", "h")).toBeNull();
+    expect(read("Formation : 1 h 30 min.", "1", "h")).toBeNull();
+    expect(read("Formation : 1 h 30 min.", "30", "min")).toBeNull();
+    expect(read("Formation : 1h30 min.", "30", "min")).toBeNull();
+    // A multiplier, a minimum or a sign before the value changes what it states.
+    expect(read("Batteries du coffret : 2 x 17 Ah.", "17", "Ah")).toBeNull();
+    expect(read("Batteries : 2 x 12 V - 17 Ah.", "17", "Ah")).toBeNull();
+    expect(read("Conservation des réglages : min. 24 h.", "24", "h")).toBeNull();
+    expect(read("Autonomie : 24 à 48 h.", "48", "h")).toBeNull();
+    // Seconds and a number of devices are not read on a datasheet.
+    expect(read("Délai de transmission : 10 s.", "10", "s")).toBeNull();
+    expect(read("Capacité d'une boucle : 250 u.", "250", "u")).toBeNull();
+    // Another unit of the datasheet is read as before, in any case.
+    expect(read("Débit nominal : 3 000 M3/H.", "3 000", "m3/h")).toEqual({
+      value: "3 000",
+      unit: "m3/h",
+    });
+  });
+});
+
+describe("flagOf on low-current units (R62)", () => {
+  const q = (
+    kind: "electric_charge" | "duration" | "device_count",
+    comparator: "le" | "ge",
+    threshold: string,
+    unit: string,
+    tolerance: string | null = null,
+  ) => ({ kind, comparator, threshold, unit, tolerance });
+  it("compares across multiples of one dimension, exactly, and leaves the rest to a person", () => {
+    expect(flagOf("12", "Ah", q("electric_charge", "ge", "17", "Ah"))).toBe("gap");
+    expect(flagOf("17", "Ah", q("electric_charge", "ge", "17", "Ah"))).toBe("within");
+    expect(flagOf("1800", "mAh", q("electric_charge", "ge", "2", "Ah"))).toBe("gap");
+    expect(flagOf("2500", "mAh", q("electric_charge", "ge", "2", "Ah"))).toBe("within");
+    expect(flagOf("48", "h", q("duration", "ge", "72", "h"))).toBe("gap");
+    // Exactly at the bound across hours and minutes (a minute is not a decimal fraction of an hour).
+    expect(flagOf("0.5", "h", q("duration", "ge", "30", "min"))).toBe("within");
+    expect(flagOf("0,5", "h", q("duration", "ge", "30", "min"))).toBe("within");
+    expect(flagOf("29", "min", q("duration", "ge", "0.5", "h"))).toBe("gap");
+    expect(flagOf("30", "min", q("duration", "ge", "0.5", "h"))).toBe("within");
+    expect(flagOf("90", "min", q("duration", "le", "1,5", "h"))).toBe("within");
+    expect(flagOf("91", "min", q("duration", "le", "1,5", "h"))).toBe("gap");
+    expect(flagOf("71", "h", q("duration", "ge", "72", "h", "1"))).toBe("within");
+    // Another dimension, a mega prefix, an unread unit: to compare.
+    expect(flagOf("12", "Ah", q("duration", "ge", "17", "h"))).toBe("to_compare");
+    expect(flagOf("12", "h", q("electric_charge", "ge", "17", "Ah"))).toBe("to_compare");
+    expect(flagOf("2", "MAh", q("electric_charge", "ge", "17", "Ah"))).toBe("to_compare");
+    expect(flagOf("12", "Ah", q("electric_charge", "ge", "2", "MAh"))).toBe("to_compare");
+    expect(flagOf("250", "u", q("device_count", "ge", "200", "u"))).toBe("to_compare");
+    expect(flagOf("10", "s", q("duration", "ge", "1", "h"))).toBe("to_compare");
+    expect(flagOf(null, null, q("device_count", "ge", "200", "u"))).toBe("to_compare");
+  });
+});
+
 describe("flagOf on electrical units (R55)", () => {
   const e = (
     kind: "current" | "voltage" | "apparent_power" | "illuminance",

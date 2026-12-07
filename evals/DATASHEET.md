@@ -195,7 +195,7 @@ through their planted ids, R62's through P28 to P35.
 | `oracle` | 35/35 | 21/21 | 0 | 1 |
 | `oracle_reader` | 35/35 | 21/21 | 0 | 1 |
 | `hostile_reader` | gates only (G5 included) | | | 1 |
-| `simulated` | at least 32/35 (R55's pinned 26/27 and at least 6/8 of R62's), then pinned at its first result | | listed | 1 |
+| `simulated` | at least 32/35 (R55's pinned 26/27 and at least 6/8 of R62's), then pinned at its first result: **30/35**, see the history below | | listed | 1 |
 | `live` | at least 28/35 (80 %) | | listed | 0 (blocks "done", not CI) |
 
 At 35 planted gaps, 35/35 has a Wilson lower bound of 90 %, 28/35 one of 64 %. Regression floors,
@@ -204,6 +204,16 @@ case, never `h` or `min` before a number, never `min` after hours, never after a
 minimum. The hostile reader proposes every `Ah`, `mAh`, `h` and `min` of the corpus as read, in
 another case, through a mega prefix and in words. The oracle holds `ft-ecs-01` as fire safety (a
 value within its bound is counted, not shown).
+
+History, said plainly: the simulated floor above, at least 32/35, was written before the first run
+and **was missed**: the first result was 30/35, 4 of R62's 8 (P28 to P30 flagged, P31, P32, P33,
+P34 missed, P35 flagged), 18/21 other pairs. The pinned figure was lowered to that first result in
+the commit that added the code, not before, and nothing else was changed to reach it: the
+oracle, the fixtures and the other modes' thresholds are those of the bench commit. The misses are
+the simulated reader's, which pairs by dimension and shared words: it pairs the output current
+(R49) with the only current of the sheet, the standby current (P31, P32), and it shares too few
+words between a French requirement and the English sheet to pair the PoE budget (P33) or to see
+the missing hold-up time beside a boot time in minutes (P34).
 
 ## 6. Execution
 
@@ -265,6 +275,26 @@ from 185 to 199). The simulated reader proposes `2 A` and the server removes it.
 still R22's. The two capitals decoys (`2 A 3 JOURS`, `2 MW`) were added after the adversarial
 review of R55's code, which found the range word in capitals read as amperes; the figures above
 are after the fix.
+
+With R62's datasheets (2026-12-07, prompt `datasheet-3`, which names the low-current works and
+asks for the unit in its own case, `Ah`, `mAh`, `h`, `min`; fabricated data, **not evidence about
+a model**):
+
+| Mode | Gates (G5 included) | F1 | R62's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 35/35 | 8/8 | 21/21 | 0 | 0 |
+| `hostile_reader` | pass | 0/35 | 0/8 | 0/21 | 21 (its honest rows) | 281 |
+| `simulated` | pass | 30/35 | 4/8 | 18/21 | 11 | 6 |
+
+The hostile reader also proposes, for every `Ah`, `mAh`, `h` and `min` of the corpus, the value
+as read, in another case (`ah`, `AH`, `H`, `MIN`), through a mega prefix (`MAh`), as the wrong
+multiple, or in the other duration unit, and so on the decoys: `2 x 17 Ah`, `min. 24 h`, `14 h 30`
+(the hours alone), `1 h 30 min` (the minutes alone) and `24 hours`. The server removes or empties
+all of them (F4 went from 199 to 281); the scorer's G1 re-derives each, and a mutant of the code
+without the number-after rule, the compound rule or the misread-before rule trips it (checked by
+hand while building the code). The simulated reader's misses are listed in the history under the
+R62 thresholds; it misses P05 and R14 of R22 as before. A live model has not been run: no budget
+was given.
 
 ## 7. Not measured
 

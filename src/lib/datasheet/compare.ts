@@ -4,15 +4,16 @@
 import { locatePassage, MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
 import { type DatasheetModel, LlmError, type TokenUsage } from "../llm";
 import {
-  ELECTRICAL_UNIT_KINDS,
-  ELECTRICAL_UNITS_WRITTEN,
-  engineUnitKind,
+  datasheetUnitKind,
   foldUnit,
   GROUP_SEPARATORS,
   megaPrefix,
+  neverBeforeANumber,
   THRESHOLD_PATTERN,
   thresholdWritten,
   UNIT_KINDS,
+  unitWrittenAsRead,
+  unitWrittenExactly,
 } from "../requirements/values";
 import { buildDatasheetPrompt } from "./prompt";
 import type {
@@ -161,9 +162,10 @@ export const MISREAD_BEFORE =
 /**
  * The value and unit when both are read without doubt from the passage, else null. The value
  * returned is the slice of the passage, with its own spaces, so that the database finds it there.
- * An electrical unit (R55) is read only as written, in its case ("15 kA", never "3 a 4
- * semaines"), and "A" never before a number ("3 A 4 SEMAINES"); a unit written with a mega
- * prefix ("500 MVA", "2 MW") is never read.
+ * An electrical unit (R55) or a low-current one (R62: Ah, mAh, h, min) is read only as written, in
+ * its case ("15 kA", never "3 a 4 semaines"; "72h", never "72 hours"), and "A", "h" and "min"
+ * never before a number ("3 A 4 SEMAINES", the clock time "14 h 30"), nor "min" after hours
+ * ("1 h 30 min"); a unit written with a mega prefix ("500 MVA", "2 MW", "3 MAh") is never read.
  */
 export function readValue(
   language: DocumentLanguage,
@@ -173,9 +175,9 @@ export function readValue(
 ): { value: string; unit: string } | null {
   const v = value.trim();
   const u = unit.trim();
-  const electrical = foldUnit(u) in ELECTRICAL_UNIT_KINDS;
+  const exact = unitWrittenExactly(u);
   if (!v || !u || megaPrefix(u)) return null;
-  if (electrical ? !ELECTRICAL_UNITS_WRITTEN.has(u) : !(foldUnit(u) in UNIT_KINDS)) return null;
+  if (exact ? !unitWrittenAsRead(u) : !(foldUnit(u) in UNIT_KINDS)) return null;
   if (!THRESHOLD_PATTERN.test(v) || ambiguousValue(language, v)) return null;
   if (!thresholdWritten(passage, v, u)) return null;
   const digits = v.replace(/\./g, "\\.").replace(GROUP_SEPARATORS, SPACE);
@@ -185,13 +187,15 @@ export function readValue(
       .slice(m.index + m[0].length)
       .normalize("NFKC")
       .replace(/^\s*/, "");
-    const after = electrical ? written : written.toLowerCase();
-    const expected = electrical ? u : foldUnit(u);
+    const after = exact ? written : written.toLowerCase();
+    const expected = exact ? u : foldUnit(u);
     const rest = after.slice(expected.length);
     if (!after.startsWith(expected) || /^[\p{L}\p{N}/]/u.test(rest) || megaPrefix(written))
       continue;
-    // "3 A 4 SEMAINES": a capital A between two numbers is the French range word, not amperes.
-    if (electrical && u === "A" && /^\s*\d/u.test(rest)) continue;
+    // "3 A 4 SEMAINES": a capital A between two numbers is the French range word, not amperes;
+    // "14 h 30" is a clock time and "1 h 30 min" a compound duration, not a lone "h" or "min".
+    if (exact && neverBeforeANumber(u) && /^\s*\d/u.test(rest)) continue;
+    if (u === "min" && /\d\s*h\s*$/u.test(passage.slice(0, m.index))) continue;
     // The value next to its unit is read only when nothing before it changes its meaning.
     return MISREAD_BEFORE.test(passage.slice(0, m.index)) ? null : { value: m[0], unit: u };
   }
@@ -227,6 +231,11 @@ export const FACTORS: Record<string, [bigint, bigint]> = {
   kva: [1000n, 1n],
   lx: [1n, 1n],
   lux: [1n, 1n],
+  // R62: the low-current units of R57, in ampere-hours and in hours.
+  ah: [1n, 1n],
+  mah: [1n, 1000n],
+  h: [1n, 1n],
+  min: [1n, 60n],
 };
 
 /** A written value in the base unit, as numerator and denominator. */
@@ -248,8 +257,8 @@ export function flagOf(
   quantity: RequirementQuantity | null,
 ): DatasheetFlag {
   if (value === null || unit === null || !quantity) return "to_compare";
-  const dimension = engineUnitKind(unit);
-  if (!dimension || dimension !== engineUnitKind(quantity.unit)) return "to_compare";
+  const dimension = datasheetUnitKind(unit);
+  if (!dimension || dimension !== datasheetUnitKind(quantity.unit)) return "to_compare";
   const v = rational(value, unit);
   const t = rational(quantity.threshold, quantity.unit);
   const tol = rational(quantity.tolerance ?? "0", quantity.unit);

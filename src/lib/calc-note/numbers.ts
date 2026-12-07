@@ -157,8 +157,9 @@ const ALIASES: Record<string, string> = {
 const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
   ...ENGINE_UNIT_KINDS,
   db: "sound_level",
-  // R57: kept out of `ENGINE_UNIT_KINDS` for the same reason: the datasheet comparison and the
-  // requirement proposals do not read them (R62 decides for the datasheets).
+  // R57: kept out of `ENGINE_UNIT_KINDS` for the same reason: the requirement proposals do not
+  // read them. The datasheet comparison reads Ah, mAh, h and min only as written, from its own
+  // list (R62, `LOW_CURRENT_UNIT_KINDS`), never s or u.
   u: "device_count",
   h: "duration",
   min: "duration",

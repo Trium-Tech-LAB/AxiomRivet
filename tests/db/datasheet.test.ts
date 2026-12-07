@@ -586,7 +586,7 @@ describe("electrical datasheets (R55)", () => {
           .eq("id", comparison?.id ?? "")
           .single(),
       );
-      expect(prompt.prompt_version).toBe("datasheet-2");
+      expect(prompt.prompt_version).toBe("datasheet-3");
       return rows;
     };
     const tgbtRows = await shown(tgbt);
@@ -756,5 +756,202 @@ describe("electrical datasheets (R55)", () => {
     const fire = subjects.filter((s) => s.key === "datasheet_comparison_fire_safety");
     for (const v of subjects.filter((s) => s.key === "datasheet_comparison"))
       expect(fire.find((f) => f.version === v.version)?.fire_safety, `v${v.version}`).toBe(true);
+  });
+});
+
+describe("low-current datasheets (R62)", () => {
+  const setup = async () => {
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Low-current datasheets" }).select("id").single(),
+    );
+    const CFA = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CFA",
+        p_name: "Courants faibles",
+        p_trade: "low_current",
+      }),
+    );
+    const imported = await importSpecificationFile(
+      owner.db,
+      projectId,
+      file("datasheet-cctp-cfa.docx"),
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    const versions: Record<string, string> = {};
+    const requirements: Record<string, string> = {};
+    for (const key of ["R44", "R45", "R46", "R47", "R48", "R49", "R50", "R51", "R52", "R53"]) {
+      const r = await writeRequirement(owner.db, imported.documentId, key, { CFA });
+      versions[key] = r.version;
+      requirements[key] = r.requirement;
+    }
+    const ecs = await datasheet(owner.db, projectId, "FT-CFA-ECS-01", CFA, "datasheet-ecs-01.docx");
+    const poe = await datasheet(
+      owner.db,
+      projectId,
+      "FT-CFA-POE-01",
+      CFA,
+      "datasheet-poe-01-en.docx",
+    );
+    return { owner, projectId, versions, requirements, ecs, poe };
+  };
+  const lineOf = async (db: Db, doc: string, text: string) => {
+    const frags = await must(db.from("fragment").select("id, text").eq("document_id", doc));
+    const f = frags.find((x) => x.text.split("\n").some((l) => l.includes(text)));
+    const passage = f?.text.split("\n").find((l) => l.includes(text));
+    if (!f || !passage) throw new Error(`no line with ${text}`);
+    return { fragment_id: f.id, passage };
+  };
+
+  it("compares Ah, mAh, h and min as written, across multiples, and reads no decoy", async () => {
+    const { owner, requirements, ecs, poe } = await setup();
+    for (const doc of [ecs, poe])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const read = async (doc: string) => {
+      const { comparison, rows } = await rowsOf(owner.db, doc);
+      const prompt = await must(
+        owner.db
+          .from("datasheet_comparison")
+          .select("prompt_version")
+          .eq("id", comparison?.id ?? "")
+          .single(),
+      );
+      expect(prompt.prompt_version).toBe("datasheet-3");
+      return rows;
+    };
+    const ecsRows = await read(ecs);
+    const by = (key: string) => ecsRows.find((r) => r.requirement_id === requirements[key]);
+    expect(by("R44")).toMatchObject({ kind: "pair", value: "12", unit: "Ah", flag: "gap" });
+    expect(by("R45")).toMatchObject({ value: "48", unit: "h", flag: "gap" });
+    // 0.5 h against at least 30 min: the database computes the same flag across the units.
+    expect(by("R46")).toMatchObject({ value: "0,5", unit: "h", flag: "within" });
+    expect(by("R48")).toMatchObject({ value: "1800", unit: "mAh", flag: "gap" });
+    // A number of devices is read from no unit: a person compares.
+    expect(by("R47")).toMatchObject({ kind: "pair", value: null, flag: "to_compare" });
+    // None of the decoys is read as a value: a multiplier, a minimum, a clock time, minutes after
+    // hours.
+    const decoys = /14 h 30|1 h 30 min|2 x 17 Ah|min\. 24 h/;
+    expect(ecsRows.filter((r) => decoys.test(r.passage ?? "") && r.value !== null)).toEqual([]);
+    for (const r of await read(poe)) expect(r.passage ?? "").not.toContain("24 hours");
+  });
+
+  it("refuses a forged value in the wrong case, through a mega prefix, in a clock time or a compound duration", async () => {
+    const { owner, versions, ecs, poe } = await setup();
+    const battery = await lineOf(owner.db, ecs, "Capacité nominale de la batterie de l'équipement");
+    const standby = await lineOf(owner.db, ecs, "Autonomie en veille sur batterie");
+    const alarm = await lineOf(owner.db, ecs, "Autonomie en alarme à la suite de la veille");
+    const module = await lineOf(owner.db, ecs, "1800 mAh");
+    const clock = await lineOf(owner.db, ecs, "14 h 30");
+    const training = await lineOf(owner.db, ecs, "1 h 30 min");
+    const hours = await lineOf(owner.db, poe, "24 hours");
+    const pair = (line: { fragment_id: string; passage: string }, key: string, over = {}) => ({
+      kind: "pair",
+      ...line,
+      requirement_version_id: versions[key],
+      requirement_passage: DS_REQUIREMENTS.find((r) => r.key === key)?.passage,
+      ...over,
+    });
+    const alone = (
+      line: { fragment_id: string; passage: string },
+      value: string,
+      unit: string,
+    ) => ({
+      kind: "no_requirement",
+      ...line,
+      value,
+      unit,
+      requirement_version_id: null,
+      requirement_passage: null,
+      flag: null,
+    });
+    const record = (doc: string, rows: unknown[]) =>
+      owner.db.rpc("record_datasheet_comparison", {
+        p_document_id: doc,
+        p_outcome: "compared",
+        p_requirement_count: 1,
+        p_removed: 0,
+        p_model: "forged",
+        p_prompt_version: "datasheet-3",
+        p_rows: rows as never,
+      });
+    // As written, and the flag across multiples the bound gives.
+    const honest = [
+      pair(battery, "R44", { value: "12", unit: "Ah", flag: "gap" }),
+      pair(standby, "R45", { value: "48", unit: "h", flag: "gap" }),
+      pair(alarm, "R46", { value: "0,5", unit: "h", flag: "within" }),
+      pair(module, "R48", { value: "1800", unit: "mAh", flag: "gap" }),
+    ];
+    // Control: a value read as written on a line of the same kind is accepted.
+    const lead = await lineOf(owner.db, ecs, "intervention du fabricant sous 2 h");
+    honest.push(alone(lead, "2", "h") as never);
+    for (const row of honest) expect((await record(ecs, [row])).error, String(row.kind)).toBeNull();
+    const forged: [string, string, unknown][] = [
+      [
+        "a capacity folded to lower case",
+        ecs,
+        pair(battery, "R44", { value: "12", unit: "ah", flag: "gap" }),
+      ],
+      [
+        "a capacity in capitals",
+        ecs,
+        pair(battery, "R44", { value: "12", unit: "AH", flag: "gap" }),
+      ],
+      [
+        "a duration in a capital",
+        ecs,
+        pair(standby, "R45", { value: "48", unit: "H", flag: "gap" }),
+      ],
+      ["a mega prefix as written", ecs, alone(module, "1800", "MAh")],
+      ["a milli-ampere-hour as ampere-hours", ecs, alone(module, "1800", "Ah")],
+      ["a clock time as hours", ecs, alone(clock, "14", "h")],
+      ["the hours of a compound duration", ecs, alone(training, "1", "h")],
+      ["the minutes of a compound duration", ecs, alone(training, "30", "min")],
+      ["a duration written in a word", poe, alone(hours, "24", "h")],
+      [
+        "a flag across hours and minutes the bound does not give",
+        ecs,
+        pair(alarm, "R46", { value: "0,5", unit: "h", flag: "gap" }),
+      ],
+      [
+        "a flag across mAh and Ah the bound does not give",
+        ecs,
+        pair(module, "R48", { value: "1800", unit: "mAh", flag: "within" }),
+      ],
+      ["a seconds unit, not read on a datasheet", ecs, alone(training, "30", "s")],
+      [
+        "a number of devices, not read on a datasheet",
+        ecs,
+        alone(await lineOf(owner.db, ecs, "250 points adressables"), "250", "u"),
+      ],
+    ];
+    for (const [name, doc, row] of forged)
+      expect((await record(doc, [row])).error?.code, name).toBe("23514");
+  });
+
+  it("reads a fire alarm control panel as fire safety by its wording, not a PoE switch", async () => {
+    const { owner, projectId, ecs, poe } = await setup();
+    for (const doc of [ecs, poe])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const read = await fireSafetyOf(owner.db, projectId, [ecs, poe]);
+    expect(read.get(ecs)?.reason).toBe("term");
+    expect(read.get(poe)?.reason).toBeNull();
+    const { rows } = await rowsOf(owner.db, ecs);
+    const within = rows.find((r) => r.flag === "within");
+    if (!within) throw new Error("no within row");
+    const audit = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+      sizes: { finding: 100, no_gap: 100, not_found: 100, other: 100 },
+    });
+    if (!audit.ok) throw new Error(JSON.stringify(audit));
+    const shown = await readAudits(owner.db, projectId, audit.id);
+    if (!shown.allowed || !shown.audit) throw new Error("no audit");
+    const drawn = shown.audit.items.filter((i) => i.kind === "datasheet_row");
+    expect(drawn.find((i) => i.datasheet?.passage === within.passage)?.datasheet?.flag).toBe(
+      "not_shown",
+    );
+    expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
   });
 });

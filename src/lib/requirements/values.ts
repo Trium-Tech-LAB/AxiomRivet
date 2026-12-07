@@ -115,6 +115,37 @@ export const ELECTRICAL_UNITS_WRITTEN: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The low-current units the datasheet comparison reads (R62): the battery capacity in ampere-hours
+ * and the durations of a standby or an alarm. Apart from `ENGINE_UNIT_KINDS`, which the
+ * requirement proposals and the note reader take (the note reader has its own, wider list, R57):
+ * a datasheet states them only as written, never in any case. "s" (seconds) and "u" (a number of
+ * devices) are not read on a datasheet, too ambiguous: such a value stays to compare.
+ */
+export const LOW_CURRENT_UNIT_KINDS: Record<string, QuantityKind> = {
+  ah: "electric_charge",
+  mah: "electric_charge",
+  h: "duration",
+  min: "duration",
+};
+
+/**
+ * The low-current units as a document must write them to be read without a person: "MAh" (mega)
+ * would fold to the milliampere-hour, "H" and "MIN" are not the units of a duration.
+ */
+export const LOW_CURRENT_UNITS_WRITTEN: ReadonlySet<string> = new Set(["Ah", "mAh", "h", "min"]);
+
+/**
+ * The units read only as written, in their case (R55 electrical, R62 low-current), and, of them,
+ * those that are never read before a number: "A" (the French range word "3 A 4 SEMAINES"), "h" and
+ * "min" (a clock time "14 h 30", the hours of "1 h 30 min").
+ */
+export const unitWrittenExactly = (unit: string) =>
+  foldUnit(unit) in ELECTRICAL_UNIT_KINDS || foldUnit(unit) in LOW_CURRENT_UNIT_KINDS;
+export const unitWrittenAsRead = (unit: string) =>
+  ELECTRICAL_UNITS_WRITTEN.has(unit) || LOW_CURRENT_UNITS_WRITTEN.has(unit);
+export const neverBeforeANumber = (unit: string) => unit === "A" || unit === "h" || unit === "min";
+
+/**
  * A capital M before a letter (MW, MVA, MA): a mega prefix, which folding would turn into milli.
  * The engine refuses it (engine/src/units.rs, `mega_prefix`); a capital M before a digit or a
  * sign (M3/h, M/s) is the metre.
@@ -124,6 +155,17 @@ export const megaPrefix = (unit: string) => /^\s*M\p{L}/u.test(unit.normalize("N
 /** The quantity kind of a unit the engine converts, as the engine reads it, or null. */
 export function engineUnitKind(unit: string): (typeof PROPOSED_QUANTITY_KINDS)[number] | null {
   return megaPrefix(unit) ? null : (ENGINE_UNIT_KINDS[foldUnit(unit)] ?? null);
+}
+
+/**
+ * The quantity kind of a unit the datasheet comparison converts: the engine's (`engineUnitKind`)
+ * and the low-current units of R62, or null (a mega prefix included).
+ */
+export function datasheetUnitKind(unit: string): QuantityKind | null {
+  return (
+    engineUnitKind(unit) ??
+    (megaPrefix(unit) ? null : (LOW_CURRENT_UNIT_KINDS[foldUnit(unit)] ?? null))
+  );
 }
 
 /**

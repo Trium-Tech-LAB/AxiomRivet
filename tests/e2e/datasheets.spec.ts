@@ -295,3 +295,70 @@ for (const locale of ["en", "fr"] as const) {
     await expect(rows.filter({ hasText: "2 MW" })).toHaveCount(0);
   });
 }
+
+// R62: a fire alarm control panel's datasheet of the low-current package, compared on its screen:
+// the battery in Ah, the autonomy written "48h" and the alarm module's battery in mAh flagged
+// against the contract's minimums, the alarm autonomy within its bound (0,5 h against 30 min)
+// counted and not shown (fire alarm equipment is fire safety), and no decoy read as a value.
+async function seedPanel() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const r = await db.rpc("create_work_package", {
+    p_project_id: projectId,
+    p_code: "CFA",
+    p_name: "CFA",
+    p_trade: "low_current",
+  });
+  if (r.error) throw r.error;
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp-cfa.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R44", "R45", "R46", "R47", "R48", "R49"])
+    await writeRequirement(db, cctp.documentId, key, { CFA: r.data });
+  await datasheet(db, projectId, "FT-CFA-ECS-01", r.data, "datasheet-ecs-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`fire alarm panel datasheet compared in Ah, mAh, h and min (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedPanel();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.term"),
+    );
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    const rows = comparison.getByTestId("datasheet-row");
+    const gap = (text: string) =>
+      expect(
+        rows.filter({ hasText: text }).getByText(t("datasheets.flags.gap"), { exact: true }),
+      ).toBeVisible();
+    await gap("Capacité nominale de la batterie de l'équipement : 12 Ah.");
+    await gap("Autonomie en veille sur batterie : 48h.");
+    await gap("Capacité de la batterie du module de report d'alarme : 1800 mAh.");
+    // The alarm autonomy within its bound, 0,5 h against at least 30 min, is counted, not shown.
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+    await expect(rows.filter({ hasText: "Autonomie en alarme" })).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+    // The decoys are never read as values.
+    for (const decoy of ["2 x 17 Ah", "min. 24 h", "14 h 30", "1 h 30 min"])
+      await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
+  });
+}

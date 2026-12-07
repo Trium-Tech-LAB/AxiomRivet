@@ -1,7 +1,7 @@
 // The simulated provider's datasheet reader (LLM_PROVIDER=simulated): deterministic rules, no
 // model, no knowledge of the bench. It measures the pipeline with a dumb reader, never a model.
 import type { DatasheetProposal } from "../llm";
-import { engineUnitKind } from "../requirements/values";
+import { datasheetUnitKind } from "../requirements/values";
 import type { DatasheetInput } from "./values";
 
 type Row = DatasheetProposal["rows"][number];
@@ -14,6 +14,9 @@ const QUANTITY =
 // R55: an electrical unit only as written, in its case ("a" is a French word, "MA" a mega prefix).
 const ELECTRICAL =
   /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(kVA|VA|kV|V|kA|mA|A|lux|lx)(?![\p{L}\p{N}/])/gu;
+// R62: the low-current units only as written ("h" and "min" are also letters of words).
+const LOW_CURRENT =
+  /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(mAh|Ah|min|h)(?![\p{L}\p{N}/])/gu;
 
 const words = (text: string) =>
   new Set(
@@ -28,11 +31,11 @@ const words = (text: string) =>
 const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w)).length;
 
 function quantities(line: string) {
-  return [...line.matchAll(QUANTITY), ...line.matchAll(ELECTRICAL)]
+  return [...line.matchAll(QUANTITY), ...line.matchAll(ELECTRICAL), ...line.matchAll(LOW_CURRENT)]
     .sort((a, b) => a.index - b.index)
     .flatMap((m) => {
-      // engineUnitKind refuses a mega prefix ("5 Mm" is not 5 mm).
-      const dimension = engineUnitKind(m[2] ?? "");
+      // datasheetUnitKind refuses a mega prefix ("5 Mm" is not 5 mm).
+      const dimension = datasheetUnitKind(m[2] ?? "");
       return dimension ? [{ value: m[1] ?? "", unit: m[2] ?? "", dimension }] : [];
     });
 }

@@ -1,7 +1,8 @@
 // R28: which datasheets follow the fire safety exception. A datasheet of a smoke control package,
 // or of no package in a project that has one; and, by the maintainer's prudent default
-// (2026-12-05), a fire or smoke damper datasheet in any package: marked so by a person, or, when
-// no person decided, naming a damper term. A false positive only hides "within" rows.
+// (2026-12-05), a fire or smoke damper datasheet in any package, emergency lighting (R54) and
+// fire alarm equipment (R62): marked so by a person, or, when no person decided, naming one of
+// their terms. A false positive only hides "within" rows.
 
 export type FireSafetyReason = "package" | "person" | "term";
 
@@ -70,6 +71,35 @@ export function namesEmergencyLighting(text: string): boolean {
   );
 }
 
+// Fire detection and alarm equipment (R62; fire detection is a fire safety rule, CLAUDE.md): a fire
+// alarm control panel, a fire detection or alarm system, the fire safety system (SSI) and its
+// centralised smoke control unit (CMSI), folded as fold() writes them. The bare "ECS" is left out
+// on purpose: it is also the French domestic hot water (eau chaude sanitaire) of HVAC datasheets.
+// In English "fire" or "smoke" up to two words before alarm, detection or detector. A false
+// positive only hides "within" rows, and a person may mark a datasheet either way.
+const FIRE_ALARM_TERMS = [
+  "equipement de controle et de signalisation",
+  "centrale d alarme incendie",
+  "centrale de detection incendie",
+  "alarme incendie",
+  "detection incendie",
+  "detecteur incendie",
+  "detecteur de fumee",
+  "systeme de securite incendie",
+  "ssi",
+  "cmsi",
+  "centralisateur de mise en securite incendie",
+];
+const ENGLISH_FIRE_ALARM = / (?:fire|smoke)(?: [a-z0-9]+){0,2} (?:alarm|detection|detector) /;
+
+/** Whether a text names fire detection or fire alarm equipment, in French or English. */
+export function namesFireAlarm(text: string): boolean {
+  const folded = fold(text);
+  return (
+    FIRE_ALARM_TERMS.some((term) => folded.includes(fold(term))) || ENGLISH_FIRE_ALARM.test(folded)
+  );
+}
+
 // The database's reading of an emergency lighting requirement
 // (is_emergency_lighting_version, migration 20270111101400), term for term.
 const EMERGENCY_REQUIREMENT =
@@ -104,5 +134,5 @@ export function fireSafetyReason(datasheet: {
   const { workPackageId, smokePackages, marked, text } = datasheet;
   if (workPackageId ? smokePackages.has(workPackageId) : smokePackages.size > 0) return "package";
   if (marked !== null) return marked ? "person" : null;
-  return namesDamper(text) || namesEmergencyLighting(text) ? "term" : null;
+  return namesDamper(text) || namesEmergencyLighting(text) || namesFireAlarm(text) ? "term" : null;
 }
