@@ -121,14 +121,8 @@ export async function importSpecificationFile(
   if (existing.error) throw new Error(existing.error.message);
   // Linking a work package needs the administrator or change manager role: refused before
   // anything is stored, as when the import linked them itself.
-  if (piece.workPackageIds.length > 0) {
-    const allowed = await supabase.rpc("has_role", {
-      p_project_id: projectId,
-      p_roles: ["administrator", "change_manager"],
-    });
-    if (allowed.error) throw new Error(allowed.error.message);
-    if (!allowed.data) return { ok: false, error: "forbidden" };
-  }
+  if (!(await mayLink(supabase, projectId, piece.workPackageIds)))
+    return { ok: false, error: "forbidden" };
   if (existing.data) {
     const fragmentCount = existing.data.fragment[0]?.count ?? 0;
     return {
@@ -225,6 +219,38 @@ export async function linkMissing(supabase: Client, documentId: string, workPack
     documentId,
     workPackageIds.filter((id) => !done.has(id)),
   );
+}
+
+/**
+ * Whether the caller may link pieces of the project to these work packages: the administrator
+ * or change manager role, and each package of the project and within the caller's scope (a
+ * limited account sees every package, links only its own). Checked before anything is stored.
+ */
+export async function mayLink(supabase: Client, projectId: string, workPackageIds: string[]) {
+  if (workPackageIds.length === 0) return true;
+  const allowed = await supabase.rpc("has_role", {
+    p_project_id: projectId,
+    p_roles: ["administrator", "change_manager"],
+  });
+  if (allowed.error) throw new Error(allowed.error.message);
+  if (!allowed.data) return false;
+  const ids = [...new Set(workPackageIds)];
+  const packages = await supabase
+    .from("work_package")
+    .select("id")
+    .eq("project_id", projectId)
+    .in("id", ids);
+  if (packages.error) throw new Error(packages.error.message);
+  if (packages.data.length !== ids.length) return false;
+  for (const id of ids) {
+    const scoped = await supabase.rpc("in_scope", {
+      p_project_id: projectId,
+      p_work_package_id: id,
+    });
+    if (scoped.error) throw new Error(scoped.error.message);
+    if (!scoped.data) return false;
+  }
+  return true;
 }
 
 /**

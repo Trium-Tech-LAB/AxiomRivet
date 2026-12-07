@@ -285,6 +285,8 @@ export const fr: Messages = {
       title: "En attente de votre confirmation",
       item: "{file} n'est pas encore rattaché au lot {code} : {parties} le lira dès qu'il le sera.",
       someone: "un intervenant externe",
+      noReader:
+        "{file} n'est pas encore rattaché au lot {code} : plus aucun intervenant externe ne lit ce lot.",
       unlinked:
         "Une pièce laissée non rattachée est commune à tous les comptes internes du projet ; aucun bureau d'études ne la lit.",
       leave: "Laisser non rattaché",
@@ -1752,6 +1754,7 @@ export const fr: Messages = {
     result: "{imported} importés · {failed} non importés",
     expired: "Expiré : déposez le fichier à nouveau.",
     laterIndexMissing: "Non importé : l’indice ultérieur qui le remplace n’a pas été importé.",
+    interrupted: "Non terminé : confirmez de nouveau ce fichier.",
   },
   pieceKinds: {
     cctp: "CCTP",

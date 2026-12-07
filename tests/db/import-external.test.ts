@@ -5,7 +5,7 @@ import { importChangeOrderFile } from "@/lib/change-orders/import.server";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { CCAP_DOCX, CHANGE_ORDER_DOCX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
-import { addExternal, ok } from "./access-setup";
+import { accessProject, addExternal, ok } from "./access-setup";
 import { type Db, newUser } from "./helpers";
 import { must } from "./register-setup";
 
@@ -314,5 +314,71 @@ describe("pending links as recorded", () => {
       .select("id");
     expect(update.data ?? []).toEqual([]);
     expect(await pendingOf(t.owner.db, t.projectId)).toEqual([[CCTP_NUMBERED.file, t.A]]);
+  });
+});
+
+describe("pending links within the access model", () => {
+  it("shows a limited change manager the pending links of its packages, the office none", async () => {
+    const t = await accessProject();
+    // Package A is held by the external party X: the piece waits for a confirmation.
+    const cctp = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
+      kind: "cctp",
+      workPackageIds: [t.wp.A],
+    });
+    if (!cctp.ok) throw new Error(cctp.error);
+    expect(cctp.pendingLinks.map((l) => l.workPackageId)).toEqual([t.wp.A]);
+    const pending = async (db: Db) =>
+      (await must(db.rpc("pending_links", { p_project_id: t.projectId }))).map(
+        (r) => r.document_id,
+      );
+    expect(await pending(t.limited.db)).toEqual([cctp.documentId]);
+    expect(await pending(t.do1.db)).toEqual([]);
+    expect(await pending(t.do2.db)).toEqual([]);
+    // The same request again returns the same row: no duplicate, no new audit event.
+    const again = await must(
+      t.owner.db.rpc("record_link_request", {
+        p_document_id: cctp.documentId,
+        p_work_package_id: t.wp.A,
+        p_action: "requested",
+      }),
+    );
+    const rows = await must(
+      t.owner.db.from("link_request").select("id").eq("document_id", cctp.documentId),
+    );
+    expect(rows.map((r) => r.id)).toEqual([again]);
+    // The limited change manager leaves it unlinked, within its scope.
+    await ok(
+      t.limited.db.rpc("record_link_request", {
+        p_document_id: cctp.documentId,
+        p_work_package_id: t.wp.A,
+        p_action: "left_unlinked",
+      }),
+    );
+    expect(await pending(t.owner.db)).toEqual([]);
+    // Nothing to leave unlinked on a pair never requested.
+    const never = await t.owner.db.rpc("record_link_request", {
+      p_document_id: cctp.documentId,
+      p_work_package_id: t.wp.B,
+      p_action: "left_unlinked",
+    });
+    expect(never.error?.code).toBe("22023");
+  });
+
+  it("refuses, before storing anything, a work package of another project", async () => {
+    const t = await projectWithOffice();
+    const other = await projectWithOffice();
+    const result = await importSpecificationFile(
+      t.owner.db,
+      t.projectId,
+      file(CCTP_NUMBERED.file),
+      {
+        kind: "cctp",
+        workPackageIds: [other.A],
+      },
+    );
+    expect(result).toEqual({ ok: false, error: "forbidden" });
+    expect(
+      await must(t.owner.db.from("document").select("id").eq("project_id", t.projectId)),
+    ).toEqual([]);
   });
 });

@@ -9,7 +9,8 @@ import { leaveUnlinkedFn, linkWorkPackageFn } from "@/lib/contract/contract";
 export type PendingPiece = {
   documentId: string;
   fileName: string;
-  pendingLinks: { workPackageId: string; readers: { id: string; name: string }[] }[];
+  /** Readers null: not known to this account (they are read again at the confirmation). */
+  pendingLinks: { workPackageId: string; readers: { id: string; name: string }[] | null }[];
 };
 
 /**
@@ -29,10 +30,9 @@ export function PendingLinks({
   const router = useRouter();
   const link = useServerFn(linkWorkPackageFn);
   const leave = useServerFn(leaveUnlinkedFn);
-  const [done, setDone] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState(false);
   // The parties read again at a confirmation, when they changed since the import showed them.
-  const [shown, setShown] = useState<Map<string, { id: string; name: string }[]>>(new Map());
+  const [shown, setShown] = useState<Map<string, { id: string; name: string }[] | null>>(new Map());
   const rows = pieces.flatMap((p) =>
     p.pendingLinks.map((l) => ({
       ...l,
@@ -41,10 +41,9 @@ export function PendingLinks({
       fileName: p.fileName,
     })),
   );
-  const open = rows.filter((r) => !done.has(`${r.documentId}/${r.workPackageId}`));
+  // What the database lists: a decision reloads the page's data, so the row leaves the list.
+  const open = rows;
   if (open.length === 0) return null;
-  const close = (r: (typeof rows)[number]) =>
-    setDone((d) => new Set(d).add(`${r.documentId}/${r.workPackageId}`));
   return (
     <Alert data-testid="pending-links">
       <AlertDescription className="flex flex-col gap-2">
@@ -55,14 +54,18 @@ export function PendingLinks({
             className="flex flex-wrap items-center gap-2"
           >
             <span>
-              {t("specification.pendingLinks.item", {
-                file: r.fileName,
-                code: workPackages.find((w) => w.id === r.workPackageId)?.code ?? "",
-                parties:
-                  r.readers.length > 0
-                    ? r.readers.map((p) => p.name).join(", ")
-                    : t("specification.pendingLinks.someone"),
-              })}
+              {r.readers?.length === 0
+                ? t("specification.pendingLinks.noReader", {
+                    file: r.fileName,
+                    code: workPackages.find((w) => w.id === r.workPackageId)?.code ?? "",
+                  })
+                : t("specification.pendingLinks.item", {
+                    file: r.fileName,
+                    code: workPackages.find((w) => w.id === r.workPackageId)?.code ?? "",
+                    parties: r.readers
+                      ? r.readers.map((p) => p.name).join(", ")
+                      : t("specification.pendingLinks.someone"),
+                  })}
             </span>
             <Button
               size="sm"
@@ -73,17 +76,15 @@ export function PendingLinks({
                     documentId: r.documentId,
                     workPackageId: r.workPackageId,
                     confirmExternal: true,
-                    confirmedParties: r.readers.map((p) => p.id),
+                    confirmedParties: (r.readers ?? []).map((p) => p.id),
                   },
                 });
                 if (outcome.ok && "readers" in outcome)
                   setShown((m) =>
                     new Map(m).set(`${r.documentId}/${r.workPackageId}`, outcome.readers),
                   );
-                else if (outcome.ok) {
-                  close(r);
-                  await router.invalidate();
-                } else setFailed(true);
+                else if (outcome.ok) await router.invalidate();
+                else setFailed(true);
               }}
             >
               {t("contract.exposureConfirm")}
@@ -97,7 +98,6 @@ export function PendingLinks({
                   data: { documentId: r.documentId, workPackageId: r.workPackageId },
                 });
                 if (!outcome.ok) return setFailed(true);
-                close(r);
                 await router.invalidate();
               }}
             >

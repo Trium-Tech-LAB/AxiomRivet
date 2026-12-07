@@ -42,7 +42,7 @@ export type ConfirmOutcome = {
   documentId?: string;
   /** Packages left unlinked until a person confirms what an external party will read (R11). */
   pendingLinks?: PendingLink[];
-  error?: UploadErrorCode | "expired" | "laterIndexMissing";
+  error?: UploadErrorCode | "expired" | "laterIndexMissing" | "interrupted";
 };
 
 /**
@@ -106,19 +106,28 @@ export async function confirmIntake(
       outcomes.push({ id: item.id, ok: false, error: "expired" });
       continue;
     }
-    const result = await importSpecificationFile(
-      supabase,
-      projectId,
-      { name: row.file_name, type: "", bytes },
-      {
-        kind: item.kind,
-        kindLabel: item.kind === "other" ? item.kindLabel : null,
-        effectiveOn,
-        workPackageIds: item.workPackageIds,
-        dpgf: item.kind === "dpgf" ? item.dpgf : null,
-        supersededBy,
-      },
-    );
+    // One file that fails unexpectedly is reported, the others are still imported: confirming it
+    // again completes it (the import of the same bytes links what is missing).
+    let result: Awaited<ReturnType<typeof importSpecificationFile>>;
+    try {
+      result = await importSpecificationFile(
+        supabase,
+        projectId,
+        { name: row.file_name, type: "", bytes },
+        {
+          kind: item.kind,
+          kindLabel: item.kind === "other" ? item.kindLabel : null,
+          effectiveOn,
+          workPackageIds: item.workPackageIds,
+          dpgf: item.kind === "dpgf" ? item.dpgf : null,
+          supersededBy,
+        },
+      );
+    } catch (error) {
+      console.warn(`intake: a file was not finished: ${(error as Error).message}`);
+      outcomes.push({ id: item.id, ok: false, error: "interrupted" });
+      continue;
+    }
     if (result.ok) {
       documentOf.set(item.id, result.documentId);
       outcomes.push({

@@ -281,6 +281,8 @@ export const en = {
       title: "Waiting for your confirmation",
       item: "{file} is not linked to {code} yet: {parties} will read it once it is linked.",
       someone: "an external party",
+      noReader:
+        "{file} is not linked to {code} yet: no external party reads that package any more.",
       unlinked:
         "A piece left unlinked is common to every internal account of the project; no design office reads it.",
       leave: "Leave unlinked",
@@ -1722,6 +1724,7 @@ export const en = {
     result: "{imported} imported \u00b7 {failed} not imported",
     expired: "Expired: drop the file again.",
     laterIndexMissing: "Not imported: the later index that supersedes it was not imported.",
+    interrupted: "Not finished: confirm this file again.",
   },
   pieceKinds: {
     cctp: "CCTP",

@@ -38,15 +38,20 @@ revoke all on public.link_request from anon, authenticated;
 grant select on public.link_request to authenticated;
 revoke insert, update, delete, truncate on public.link_request from service_role;
 
--- Our accounts with full access read the requests; an external party reads none (it would learn
--- which pieces are meant for its packages before anyone confirmed what it reads).
+-- Our accounts read the requests within their scope (a limited change manager sees what it
+-- imported into its own packages); an external party reads none (it would learn which pieces are
+-- meant for its packages before anyone confirmed what it reads).
 create policy link_request_select on public.link_request for select to authenticated
-  using (project_id in (select public.full_projects()));
+  using (project_id in (select public.full_projects())
+    or (project_id in (select public.limited_projects())
+      and work_package_id in (select public.my_listed_work_packages())
+      and document_id in (select public.readable_documents())));
 
 /**
  * Records that an import left a piece unlinked from a work package (`requested`), or that a
  * person leaves it so (`left_unlinked`). The same people as the link itself (administrator,
- * change manager), within their scope.
+ * change manager), within their scope. Idempotent: the same decision as the latest one returns
+ * it; a pair already linked is not requested; only a requested pair is left unlinked.
  */
 create function public.record_link_request(
   p_document_id uuid, p_work_package_id uuid, p_action text
@@ -54,6 +59,7 @@ create function public.record_link_request(
 language plpgsql security definer set search_path = '' as $$
 declare
   v_project_id uuid;
+  v_latest public.link_request;
   v_id uuid;
 begin
   perform public.require_aal2();
@@ -62,6 +68,21 @@ begin
     array['administrator', 'change_manager']::public.project_role[]);
   perform public.require_scope_of('document', p_document_id),
     public.require_scope_of('work_package', p_work_package_id);
+  perform public.lock_project_access(v_project_id);
+  select * into v_latest from public.link_request l
+  where l.document_id = p_document_id and l.work_package_id = p_work_package_id
+  order by l.seq desc limit 1;
+  if v_latest.action = p_action then
+    return v_latest.id;
+  end if;
+  if p_action = 'requested' and exists (select 1 from public.document_work_package w
+      where w.document_id = p_document_id and w.work_package_id = p_work_package_id) then
+    return null;
+  end if;
+  if p_action = 'left_unlinked' and v_latest.id is null then
+    raise exception 'no link of this piece to this work package is pending'
+      using errcode = 'invalid_parameter_value';
+  end if;
   -- The composite keys refuse a work package of another project; the check refuses an action.
   insert into public.link_request (project_id, document_id, work_package_id, action, decided_by)
   values (v_project_id, p_document_id, p_work_package_id, p_action, auth.uid())

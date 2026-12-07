@@ -271,25 +271,32 @@ export const listPendingLinks = createServerFn({ method: "GET" })
       {
         documentId: string;
         fileName: string;
-        pendingLinks: { workPackageId: string; readers: { id: string; name: string }[] }[];
+        pendingLinks: {
+          workPackageId: string;
+          readers: { id: string; name: string }[] | null;
+        }[];
       }
     >();
-    for (const r of rows.data) {
-      const exposure = await supabase.rpc("link_exposure", {
-        p_document_id: r.document_id,
-        p_work_package_id: r.work_package_id,
-      });
-      const readers = exposure.error
-        ? []
-        : exposure.data.map((p) => ({ id: p.party_id, name: p.name }));
+    // The parties that would read each piece now; null when this account cannot tell (the
+    // confirmation reads them again before linking).
+    const readers = await Promise.all(
+      rows.data.map(async (r) => {
+        const exposure = await supabase.rpc("link_exposure", {
+          p_document_id: r.document_id,
+          p_work_package_id: r.work_package_id,
+        });
+        return exposure.error ? null : exposure.data.map((p) => ({ id: p.party_id, name: p.name }));
+      }),
+    );
+    rows.data.forEach((r, i) => {
       const piece = pieces.get(r.document_id) ?? {
         documentId: r.document_id,
         fileName: r.file_name,
         pendingLinks: [],
       };
-      piece.pendingLinks.push({ workPackageId: r.work_package_id, readers });
+      piece.pendingLinks.push({ workPackageId: r.work_package_id, readers: readers[i] ?? null });
       pieces.set(r.document_id, piece);
-    }
+    });
     return [...pieces.values()];
   });
 
