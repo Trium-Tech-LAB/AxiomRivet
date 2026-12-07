@@ -63,6 +63,11 @@ const WRITTEN_UNITS = [
   "dB(A)",
   "dBA",
   "dB",
+  // Kinematic viscosity (R25a), before the areas it starts with.
+  "mm²/s",
+  "mm2/s",
+  "m²/s",
+  "m2/s",
   // Lengths and areas.
   "mm²",
   "mm2",

@@ -288,6 +288,23 @@ const CASES: Case[] = [
     },
     expected: "violated",
   },
+  // R25a with R25b: water at 1.5 m/s in a 100 mm pipe, Colebrook 214.775 Pa/m, 215 stated: within
+  // 2 %. The laminar limit has no unit: written as a percentage, as the other ratios here.
+  {
+    rule: "friction_loss_consistency",
+    trade: "hvac",
+    quantity: R("ratio", "le", "2", "%"),
+    inputs: {
+      velocity: ["1,5", "m/s"],
+      diameter: ["100", "mm"],
+      roughness: ["0,045", "mm"],
+      viscosity: ["1", "mm²/s"],
+      density: ["998", "kg/m³"],
+      stated: ["215", "Pa/m"],
+      laminar_limit: ["230 000", "%"],
+    },
+    expected: "satisfied",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */

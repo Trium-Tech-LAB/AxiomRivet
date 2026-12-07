@@ -195,6 +195,7 @@ pub(crate) fn level_sum(rule: &KindDef, request: &Request, inputs: &Inputs) -> R
             ranks: None,
             shown: Some((d, bound)),
             witnesses: Some(witnesses),
+            interval: None,
         });
     }
     Err("too_close_to_decide".into())
@@ -263,5 +264,6 @@ pub(crate) fn chain(request: &Request, inputs: &Inputs) -> Result<Computed, Stri
         ranks: None,
         shown: Some((source - attenuation, bound)),
         witnesses: None,
+        interval: None,
     })
 }

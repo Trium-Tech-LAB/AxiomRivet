@@ -1235,6 +1235,8 @@ export const en = {
         "Acoustics: level in the room from the sound power, the directivity, the distance and the room constant",
       sound_attenuation_chain:
         "Acoustics: level at the source less the attenuations along the duct path",
+      friction_loss_consistency:
+        "Stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
     },
     ruleGroups: {
       general: "General",
@@ -1307,6 +1309,9 @@ export const en = {
       room_constant: "Room constant R",
       source_level: "Sound power level at the source",
       attenuation: "Attenuation of an element (duct, bend, silencer, terminal)",
+      roughness: "Absolute roughness of the wall",
+      viscosity: "Kinematic viscosity of the fluid",
+      laminar_limit: "Reynolds number below which the flow is laminar (governing text)",
     },
     item: "{name} {n}",
     optional: "optional",

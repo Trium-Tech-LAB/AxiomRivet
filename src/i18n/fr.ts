@@ -1257,6 +1257,8 @@ export const fr: Messages = {
         "Acoustique : niveau dans le local à partir de la puissance acoustique, de la directivité, de la distance et de la constante de local",
       sound_attenuation_chain:
         "Acoustique : niveau à la source moins les atténuations le long du réseau",
+      friction_loss_consistency:
+        "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
     },
     ruleGroups: {
       general: "Général",
@@ -1329,6 +1331,10 @@ export const fr: Messages = {
       room_constant: "Constante de local R",
       source_level: "Niveau de puissance acoustique à la source",
       attenuation: "Atténuation d'un élément (gaine, coude, silencieux, bouche)",
+      roughness: "Rugosité absolue de la paroi",
+      viscosity: "Viscosité cinématique du fluide",
+      laminar_limit:
+        "Nombre de Reynolds en dessous duquel l'écoulement est laminaire (texte applicable)",
     },
     item: "{name} {n}",
     optional: "facultatif",

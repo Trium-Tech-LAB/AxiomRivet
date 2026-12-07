@@ -2,6 +2,7 @@
 //! comparison. Rules are compiled in; they are never loaded from a document or a model.
 
 pub mod kinds;
+pub mod friction;
 pub mod levels;
 pub mod units;
 

@@ -44,6 +44,9 @@ export const LEAN_METHODS = [
   "levelSumUpper",
   "levelSumLower",
   "chain",
+  "frictionLaminar",
+  "frictionUpper",
+  "frictionLower",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -115,7 +118,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "cf26e38db5ee81ab4451f46879e96a5cead136a5499610f562de50c703818159",
+  "Check/Rules.lean": "72e5be8cca7402520aef856243a7faf8de76b5a7baf2d1f2f480e5d0556e5f28",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -215,6 +218,9 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "\u03c9": "ohm",
   mohm: "mohm",
   "m\u03c9": "mohm",
+  // R25a: kinematic viscosity.
+  "m2/s": "m2_s",
+  "mm2/s": "mm2_s",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -929,6 +935,21 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: [{ kind: "q", x: source }],
         ys: plain("attenuation"),
+      };
+    }
+    case "friction_loss_consistency": {
+      // R25a with R25b: laminar when no witness was needed, else the end of the bracket that
+      // decided: the largest deviation proves a maximum holds, the smallest that it fails.
+      const ins = fixed();
+      if (!ins) return null;
+      const wit = outcome.witnesses;
+      return {
+        ...base,
+        method: !wit ? "frictionLaminar" : satisfied ? "frictionUpper" : "frictionLower",
+        a: null,
+        b: null,
+        ins,
+        ...(wit && { wit: wit.map(([num, den]) => ({ num, den })) }),
       };
     }
     case "classification_match": {

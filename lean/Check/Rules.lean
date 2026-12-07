@@ -14,7 +14,7 @@ inductive Dim where
   | count | volume | ratio | flowPerPerson | flowPerArea | airChangeRate | powerPerArea
   | density | specificHeat | temperature | pressurePerLength | rank
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
-  | resistance | decibel
+  | resistance | decibel | kinematicViscosity
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -33,7 +33,7 @@ def Dim.quot : Dim → Dim → Option Dim
 its sign; both are converted to kelvin by `Qty.si`. `rank` is a position on a class scale. -/
 inductive U where
   | m | cm | mm | m2 | cm2 | mm2 | m3_s | m3_h | l_s | l_h | m_s | pa | kpa | bar | w | kw | dBA
-  | dB | dBNeg
+  | dB | dBNeg | m2_s | mm2_s
   | pers | m3 | l | pct | one
   | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
@@ -69,6 +69,7 @@ def U.dim : U → Dim
   | .ohm_mm2_m | .ohm_m => .resistivity
   | .ohm_m_len | .mohm_m_len | .ohm_km_len => .reactancePerLength
   | .ohm | .mohm => .resistance
+  | .m2_s | .mm2_s => .kinematicViscosity
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -91,6 +92,7 @@ def U.factor : U → Nat × Nat
   | .ohm_mm2_m => (1, 1000000) | .ohm_m => (1, 1)
   | .ohm_m_len => (1, 1) | .mohm_m_len => (1, 1000) | .ohm_km_len => (1, 1000)
   | .ohm => (1, 1) | .mohm => (1, 1000)
+  | .m2_s => (1, 1) | .mm2_s => (1, 1000000)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -290,6 +292,7 @@ inductive Method where
   | powerBalance | deviceRating | permissibleCurrent | voltageDropDerived
   | shortCircuit
   | levelSumUpper | levelSumLower | chain
+  | frictionLaminar | frictionUpper | frictionLower
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -494,6 +497,65 @@ def Problem.levelShownOk (p : Problem) : Bool :=
           fle p.levelHi loD && flt hiE p.levelLo))
   | none => false
 
+/-! R25a with R25b: the loss per metre of a straight section recomputed through Colebrook's
+equation. The fixed inputs are the velocity v, the diameter D, the roughness eps, the kinematic
+viscosity nu, the density rho, the stated loss S and the laminar limit of the Reynolds number;
+the witnesses are x_lo < x_hi, between which 1 / sqrt f lies. With x = 1 / sqrt f, Colebrook's
+equation is g(x) = x + 2 log10(a + b x) = 0, a = eps / (3.7 D), b = 2.51 / Re; g increases, so
+g(x_lo) < 0 < g(x_hi) puts the root between them, and the loss rho v^2 / (2 D x^2) between the
+losses at x_hi and at x_lo. g(x) < 0 exactly when (a + b x)^q 10^p < 1 for x / 2 = p / q. -/
+
+/-- The i-th fixed input in SI. -/
+def Problem.inSi (p : Problem) (i : Nat) : Nat × Nat := (p.ins.getD i p.a).si
+
+def Problem.reynolds (p : Problem) : Nat × Nat := fdiv (fmul (p.inSi 0) (p.inSi 1)) (p.inSi 3)
+def Problem.colA (p : Problem) : Nat × Nat := fdiv (fmul (10, 37) (p.inSi 2)) (p.inSi 1)
+def Problem.colB (p : Problem) : Nat × Nat :=
+  fdiv (fmul (251, 100) (p.inSi 3)) (fmul (p.inSi 0) (p.inSi 1))
+
+/-- a + b x raised to q, and 10 ^ p, for x / 2 = p / q. -/
+def Problem.colebrookSides (p : Problem) (x : Nat × Nat) : Nat × Nat :=
+  let y := fadd p.colA (fmul p.colB x)
+  let e := reduce (x.1, 2 * x.2)
+  (y.1 ^ e.2 * 10 ^ e.1, y.2 ^ e.2)
+
+/-- g(x) < 0, and g(x) > 0. -/
+def Problem.colebrookBelow (p : Problem) (x : Nat × Nat) : Bool :=
+  let s := p.colebrookSides x
+  s.1 < s.2
+def Problem.colebrookAbove (p : Problem) (x : Nat × Nat) : Bool :=
+  let s := p.colebrookSides x
+  s.2 < s.1
+
+def Problem.witLo (p : Problem) : Nat × Nat := p.wit.getD 0 (0, 1)
+def Problem.witHi (p : Problem) : Nat × Nat := p.wit.getD 1 (0, 1)
+
+/-- rho v^2 / (2 D x^2), the loss per metre for x = 1 / sqrt f. -/
+def Problem.lossAt (p : Problem) (x : Nat × Nat) : Nat × Nat :=
+  fdiv (fmul (p.inSi 4) (fmul (p.inSi 0) (p.inSi 0))) (fmul (2, 1) (fmul (p.inSi 1) (fmul x x)))
+
+/-- In laminar flow, f = 64 / Re: the loss is 32 nu rho v / D^2. -/
+def Problem.laminarLoss (p : Problem) : Nat × Nat :=
+  fdiv (fmul (32, 1) (fmul (p.inSi 3) (fmul (p.inSi 4) (p.inSi 0)))) (fmul (p.inSi 1) (p.inSi 1))
+
+/-- |S - J|, or |S - J| / J against a relative threshold. -/
+def Problem.deviation (p : Problem) (j : Nat × Nat) : Nat × Nat :=
+  let dv := fdist (p.inSi 5) j
+  if p.bound.hasDim .ratio then fdiv dv j else dv
+
+def fmax (x y : Nat × Nat) : Nat × Nat := if fle x y then y else x
+def fmin (x y : Nat × Nat) : Nat × Nat := if fle x y then x else y
+
+/-- The largest deviation over the interval of losses (at an end: the deviation is convex in
+the loss, and in its inverse when relative), and the smallest (zero when S is inside). -/
+def Problem.frictionUpperDev (p : Problem) : Nat × Nat :=
+  fmax (p.deviation (p.lossAt p.witHi)) (p.deviation (p.lossAt p.witLo))
+def Problem.frictionLowerDev (p : Problem) : Nat × Nat :=
+  let jLo := p.lossAt p.witHi
+  let jHi := p.lossAt p.witLo
+  if fle jLo (p.inSi 5) && fle (p.inSi 5) jHi then (0, 1)
+  else fmin (p.deviation jLo) (p.deviation jHi)
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -550,6 +612,10 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   -- that may decide: the upper sum against the lower bound, or the lower sum against the upper.
   | .levelSumUpper => (p.levelHi, (p.levelWit 0).1)
   | .levelSumLower => (p.levelLo, (p.levelWit 0).2)
+  -- R25a: the deviation of the stated loss, against the threshold.
+  | .frictionLaminar => (p.deviation p.laminarLoss, p.bound.si)
+  | .frictionUpper => (p.frictionUpperDev, p.bound.si)
+  | .frictionLower => (p.frictionLowerDev, p.bound.si)
   -- R26: the source level against the attenuations along the path plus the bound.
   | .chain => (fsum (p.xs.map (Term.val p.a)), fadd (fsum (p.ys.map (Term.val p.a))) p.bound.si)
 
@@ -596,6 +662,22 @@ def Problem.sineRoundedUp (p : Problem) : Bool :=
   let target := (c.2 * c.2 - c.1 * c.1) * 10 ^ 24
   sn.unit == .one && sn.scale == 12 && Nat.ble target (n * n * (c.2 * c.2)) &&
     (n == 0 || (n - 1) * (n - 1) * (c.2 * c.2) < target)
+
+/-- What every friction method requires: dimensions, positive inputs (the roughness may be zero),
+a maximum, a threshold in Pa/m or a ratio. -/
+def Problem.frictionInputs (p : Problem) : Bool :=
+  p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+    dimsAre p.ins [.velocity, .length, .length, .kinematicViscosity, .density,
+      .pressurePerLength, .ratio] &&
+    (p.ins.getD 0 p.a).num > 0 && (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 3 p.a).num > 0 &&
+    (p.ins.getD 4 p.a).num > 0 && (p.ins.getD 6 p.a).num > 0 &&
+    (p.bound.hasDim .ratio || p.bound.hasDim .pressurePerLength)
+
+/-- Witnesses with denominators of at most 5000, so that no power exceeds 10000. -/
+def Problem.frictionWitnesses (p : Problem) : Bool :=
+  p.wit.length == 2 && p.witLo.1 > 0 && p.witLo.2 > 0 && p.witHi.2 > 0 &&
+    Nat.ble p.witLo.2 5000 && Nat.ble p.witHi.2 5000 && flt p.witLo p.witHi &&
+    p.colebrookBelow p.witLo && p.colebrookAbove p.witHi
 
 /-- Dimensions and preconditions of each rule, as the engine checks them. The duct and pipe rules
 take a maximum or a minimum velocity; the pipe rule decides each on the matching end of its pi
@@ -709,6 +791,10 @@ def Problem.wellFormed (p : Problem) : Bool :=
       bandsOk p.xs p.bandWit &&
       bracketOk (p.levelWit 0).1 (p.levelWit 0).2 p.bound.sgn &&
       p.levelShownOk
+  | .frictionLaminar =>
+    p.frictionInputs && p.wit.isEmpty && flt p.reynolds (p.inSi 6)
+  | .frictionUpper | .frictionLower =>
+    p.frictionInputs && fle (p.inSi 6) p.reynolds && p.frictionWitnesses
   | .chain =>
     -- One source level, attenuations in decibels, a bound in decibels; the level after the path
     -- is not below zero.
@@ -745,16 +831,16 @@ def Problem.certified (p : Problem) : Bool :=
 the upper velocity against a maximum, the lower velocity against a minimum. -/
 def Problem.decidesHolds (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper | .levelSumUpper => p.cmp.isMax
-  | .pipeLower | .levelSumLower => !p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper => p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower => !p.cmp.isMax
   | _ => true
 
 /-- For the pipe rule, whether this end may show that the requirement fails: the lower velocity
 against a maximum, the upper velocity against a minimum. -/
 def Problem.decidesFails (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper | .levelSumUpper => !p.cmp.isMax
-  | .pipeLower | .levelSumLower => p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper => !p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower => p.cmp.isMax
   | _ => true
 
 /-- The requirement holds on this object: A `cmp` B, decided on the certificate. -/

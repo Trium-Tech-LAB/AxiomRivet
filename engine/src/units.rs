@@ -50,6 +50,8 @@ pub enum Dimension {
     ReactancePerLength,
     /// A resistance or a reactance (R53), in ohms.
     Resistance,
+    /// Kinematic viscosity of a fluid (R25a), in square metres per second.
+    KinematicViscosity,
 }
 
 impl Dimension {
@@ -64,6 +66,7 @@ impl Dimension {
             Dimension::Power => "W",
             Dimension::SoundLevel => "dB(A)",
             Dimension::Decibel => "dB",
+            Dimension::KinematicViscosity => "m2/s",
             Dimension::Count => "pers",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
@@ -194,6 +197,9 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // R53: a resistance or a reactance of the fault loop.
         "ohm" | "\u{03c9}" => (Resistance, 1, 1),
         "mohm" | "m\u{03c9}" => (Resistance, 1, 1000),
+        // R25a: kinematic viscosity; mm2/s is the centistokes.
+        "m2/s" => (KinematicViscosity, 1, 1),
+        "mm2/s" => (KinematicViscosity, 1, 1_000_000),
         _ => return None,
     })
 }

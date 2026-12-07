@@ -37,6 +37,7 @@ export const ENGINE_RULES = [
   "sound_level_sum",
   "sound_room_level",
   "sound_attenuation_chain",
+  "friction_loss_consistency",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -85,6 +86,7 @@ export const RULE_GROUPS = {
     "sound_level_sum",
     "sound_room_level",
     "sound_attenuation_chain",
+    "friction_loss_consistency",
   ],
   smoke_control: [
     "smoke_threshold",
@@ -174,6 +176,15 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   ],
   sound_room_level: ["directivity", "distance", "room_constant"],
   sound_attenuation_chain: ["source_level"],
+  friction_loss_consistency: [
+    "velocity",
+    "diameter",
+    "roughness",
+    "viscosity",
+    "density",
+    "stated",
+    "laminar_limit",
+  ],
 };
 
 /**
@@ -253,6 +264,7 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   sound_level_sum: [],
   sound_room_level: ["directivity", "distance", "room_constant"],
   sound_attenuation_chain: ["source_level"],
+  friction_loss_consistency: FIXED_INPUTS.friction_loss_consistency ?? [],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
@@ -333,6 +345,9 @@ export const INPUT_NAMES = [
   "room_constant",
   "source_level",
   "attenuation",
+  "roughness",
+  "viscosity",
+  "laminar_limit",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

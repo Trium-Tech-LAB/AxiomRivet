@@ -52,6 +52,9 @@ pub enum Kind {
     LevelSum,
     /// R26: the source level less the attenuations along the path, against a level (`levels`).
     Chain,
+    /// R25a: the stated loss per metre against the one recomputed from Colebrook, the friction
+    /// factor bracketed by witnesses Lean checks (`friction`).
+    Friction,
 }
 
 pub struct KindDef {
@@ -194,6 +197,12 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "friction_loss_consistency",
+        version: 1,
+        kind: Kind::Friction,
+        comparators: MAX,
+    },
+    KindDef {
         id: "classification_match",
         version: 1,
         kind: Kind::Classification,
@@ -245,6 +254,15 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "stated",
         ],
         "sound_room_level" => &["directivity", "distance", "room_constant"],
+        "friction_loss_consistency" => &[
+            "velocity",
+            "diameter",
+            "roughness",
+            "viscosity",
+            "density",
+            "stated",
+            "laminar_limit",
+        ],
         "sound_attenuation_chain" => &["source_level"],
         "heat_recovery_efficiency" => &[
             "temperature_outdoor",
@@ -318,6 +336,8 @@ pub(crate) struct Computed {
     pub(crate) shown: Option<(BigRational, BigRational)>,
     /// R25b: the brackets Lean checks, in the order `Check.Problem.wit` takes them.
     pub(crate) witnesses: Option<Vec<BigRational>>,
+    /// R25a: the recomputed value lies between these two, shown beside the result.
+    pub(crate) interval: Option<(BigRational, BigRational, &'static str)>,
 }
 
 /// Evaluates one request of a rule of this module. Errors of the request (a missing threshold
@@ -370,7 +390,9 @@ pub fn evaluate(rule: &KindDef, request: &Request) -> Result<Outcome, String> {
                 bound: threshold.map(|(d, t)| value_out(&t, d.si_unit())),
                 tolerance: None,
                 effective_bound: Some(value_out(c.shown.as_ref().map_or(&c.b, |s| &s.1), c.unit)),
-                interval: None,
+                interval: c
+                    .interval
+                    .map(|(lo, hi, unit)| [value_out(&lo, unit), value_out(&hi, unit)]),
                 pi_bound: None,
                 certificate: Some(cert),
                 computed: c.computed.map(|(v, u)| value_out(&v, u)),
@@ -520,6 +542,7 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::Classification => classification(request),
         Kind::LevelSum => crate::levels::level_sum(rule, request, &inputs),
         Kind::Chain => crate::levels::chain(request, &inputs),
+        Kind::Friction => crate::friction::friction(request, &inputs),
     }
 }
 
@@ -548,6 +571,7 @@ fn ratio(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         ranks: None,
         shown: None,
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -598,6 +622,7 @@ fn sum_balance(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         ranks: None,
         shown: None,
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -697,6 +722,7 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
         ranks: None,
         shown: None,
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -824,6 +850,7 @@ fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Com
         ranks: None,
         shown: None,
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -849,6 +876,7 @@ fn heat_recovery(request: &Request, inputs: &Inputs) -> Result<Computed, String>
         ranks: None,
         shown: None,
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -922,6 +950,7 @@ fn short_circuit(request: &Request, inputs: &Inputs) -> Result<Computed, String>
         ranks: None,
         shown: Some((capacity, bound)),
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -982,6 +1011,7 @@ fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> 
         ranks: None,
         shown: Some((shown, t)),
         witnesses: None,
+        interval: None,
     })
 }
 
@@ -1051,5 +1081,6 @@ fn classification(request: &Request) -> Result<Computed, String> {
         ranks: Some(ranks),
         shown: None,
         witnesses: None,
+        interval: None,
     })
 }

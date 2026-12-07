@@ -99,8 +99,10 @@ The relative margin of the balance rules is taken on the other side: an overpres
   with one part (measured) against its total (design). Supply and extract per zone: the two
   pressure rules. Coil and exchanger power: `coil_power_consistency`. Heat recovery:
   `heat_recovery_efficiency`.
-- **R25**: `fan_pressure_vs_network`. The friction factor (Colebrook) is a logarithm: the linear
-  loss per metre is an input taken from the note, never recomputed (gate of step 61).
+- **R25**: `fan_pressure_vs_network`. Its linear loss per metre is the one the note states; since
+  2026-12-07 that stated loss is itself checked against Colebrook by `friction_loss_consistency`
+  (R25a, section "Friction loss" below). The recomputed loss is an interval, not one rational, so
+  it is not fed into the fan rule: the two checks together cover the stated value.
 - **R27**: extraction flow against the requirement: `threshold`, or `ratio_min` per area or volume
   of the zone. Make-up air against extraction: `ratio_min` and `ratio_max` (flow / flow, `%`).
   Velocity at openings: `duct_air_velocity_max` (flow over the free area). Pressure differential:
@@ -162,6 +164,30 @@ the level, except against a strict maximum where d may equal the bound.
 entering it as the bound of a check; a stated-against-recomputed rule for levels (two brackets)
 is not built. Insertion losses and regenerated noise of each element are inputs, never derived.
 
+## Friction loss (R25a with R25b, 2026-12-07)
+
+`friction_loss_consistency` (recomputed result, maximum only): fixed inputs `velocity` v (> 0),
+`diameter` D (> 0), `roughness` eps (>= 0), `viscosity` nu (kinematic, `m2/s` or `mm2/s`, > 0),
+`density` rho (> 0), `stated` S (the loss per metre the note states, `Pa/m`) and `laminar_limit`
+(the Reynolds number below which the governing text calls the flow laminar, > 0, never written in
+the code). Re = v D / nu.
+
+- **Laminar** (Re below the limit): f = 64 / Re, J = 32 nu rho v / D^2, a rational; A = |S - J|
+  (or |S - J| / J against a relative threshold), B = the threshold.
+- **Otherwise, Colebrook**: with x = 1 / sqrt(f), g(x) = x + 2 log10(a + b x), a = eps / (3.7 D),
+  b = 2.51 / Re. g increases, so its root lies between witnesses x_lo < x_hi with g(x_lo) < 0 <
+  g(x_hi); with x / 2 = p / q, g(x) < 0 exactly when (a + b x)^q 10^p < 1, integers that Lean
+  computes. The engine places the witnesses at steps of 1/500, then 1/5000 (Lean refuses a
+  denominator above 5000, so no power exceeds 10 000). J = rho v^2 / (2 D x^2) lies between the
+  losses at x_hi and x_lo, shown as the interval of the result. A is the largest deviation over the
+  interval when the result holds (the deviation is convex in J, or in 1 / J when relative, so the
+  largest is at an end), the smallest (zero when S is inside) when it fails; B is the threshold.
+  When neither decides at 1/5000 the result is `too_close_to_decide`.
+
+`out_of_range:roughness` when eps >= 3.7 D (no root). In the worked example, water at 1.5 m/s in a
+100 mm pipe (eps 0.045 mm, nu 1 mm2/s, rho 998 kg/m3) gives Re = 150 000 and J between 214.667 and
+214.786 Pa/m: 215 Pa/m stated is within 2 %, 230 is not, 219.07 (1.9999 %) is too close.
+
 ## Units added for R23
 
 | Dimension | Units as written | SI |
@@ -197,6 +223,10 @@ stored beside it.
 - `engine/tests/kinds.rs`: one conversion per unit, a worked example satisfied and one violated
   per rule with the expected A and B worked out by hand, every refusal, and properties against an
   independent computation (seeded).
+- `engine/tests/friction.rs` and `tests/unit/lean-friction.test.ts` (R25a): the witnesses checked
+  independently with integers, the worked examples proved and refuted, witnesses that do not
+  bracket the root, a denominator past 5000 and a laminar claim on a turbulent flow rejected, the
+  too-close case, and differential tests against floating point and against Lean.
 - `engine/tests/acoustics.rs` and `tests/unit/lean-acoustics.test.ts` (R26): every bracket checked
   independently by integer powers, the worked examples above proved and refuted, an altered
   bracket, certificate or level shown rejected, the exact tie left to a person, and differential
