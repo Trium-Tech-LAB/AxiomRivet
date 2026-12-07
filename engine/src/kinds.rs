@@ -124,6 +124,25 @@ pub const RULES: &[KindDef] = &[
         kind: Kind::Covers,
         comparators: ANY,
     },
+    // R58 to R60, low-current systems: a capacity against what it feeds.
+    KindDef {
+        id: "power_budget",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "battery_autonomy",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "loop_capacity",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
     KindDef {
         id: "device_rating_vs_design_current",
         version: 1,
@@ -223,6 +242,8 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "sum_balance" => &["total"],
         "fan_pressure_vs_network" => &["fan_available", "density"],
         "power_balance" => &["power_factor"],
+        "power_budget" => &["budget"],
+        "battery_autonomy" | "loop_capacity" => &["capacity"],
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
         "breaking_capacity_vs_short_circuit" => &["breaking_capacity", "short_circuit_current"],
@@ -300,6 +321,12 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             ("consumer", &["power", "utilisation", "simultaneity"]),
         ],
         "permissible_current_vs_device" => &[("correction", &[])],
+        // R58: a device's consumption, times its number when one is given.
+        "power_budget" => &[("device", &["consumption", "count"])],
+        // R59: each state of the system (standby, alarm), its current and its duration.
+        "battery_autonomy" => &[("load", &["current", "duration"])],
+        // R60: the devices of each line of a loop.
+        "loop_capacity" => &[("device", &[])],
         "breaking_capacity_vs_impedance" => &[("factor", &[])],
         // R26: a band's correction (A weighting) is optional and may be negative.
         "sound_level_sum" | "sound_room_level" => &[("band", &["level", "weighting"])],
@@ -671,6 +698,17 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             (sum(&installed), sum(&load), Dimension::Power)
         }
         "power_balance" => power_balance(inputs)?,
+        "power_budget" => power_budget(inputs)?,
+        "battery_autonomy" => battery_autonomy(inputs)?,
+        "loop_capacity" => {
+            let capacity = inputs.read("capacity", Dimension::Number)?;
+            let (_, devices) = plain_list(inputs, "device", Some(Dimension::Number))?;
+            for (i, d) in devices.iter().enumerate() {
+                whole(d, &format!("device.{}", i + 1))?;
+            }
+            whole(&capacity, "capacity")?;
+            (capacity, sum(&devices), Dimension::Number)
+        }
         "device_rating_vs_design_current" => (
             inputs.read("device_rating", Dimension::Current)?,
             inputs.read("design_current", Dimension::Current)?,
@@ -751,6 +789,8 @@ fn reference_side(id: &str) -> &'static str {
         "supply_extract_underpressure" => "supply",
         "installed_power_vs_load" => "load",
         "power_balance" => "consumer",
+        "power_budget" | "loop_capacity" => "device",
+        "battery_autonomy" => "load",
         "device_rating_vs_design_current" => "design_current",
         "permissible_current_vs_device" => "device_rating",
         "breaking_capacity_vs_short_circuit" => "short_circuit_current",
@@ -802,6 +842,54 @@ fn power_balance(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension
         return Err("dimension_mismatch:source.1".into());
     };
     Ok((sum(&sources), demand, source_dim))
+}
+
+/// A number of devices is a whole number.
+fn whole(value: &BigRational, name: &str) -> Result<(), String> {
+    if value.is_integer() && !value.is_negative() {
+        Ok(())
+    } else {
+        Err(format!("not_a_whole_number:{name}"))
+    }
+}
+
+/// R58: the budget of a PoE switch or a power supply (A), in watts or in amperes, against the
+/// consumptions of the devices it feeds (B), each its stated consumption times its stated number
+/// when one is given. Consumptions share the budget's dimension.
+fn power_budget(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let (dimension, budget) = read_any(inputs.get("budget")?, "budget")?;
+    if !matches!(dimension, Dimension::Power | Dimension::Current) {
+        return Err("dimension_not_supported:budget".into());
+    }
+    let devices = inputs.count("device", false)?;
+    let mut demand = zero();
+    for i in 1..=devices {
+        let consumption = inputs.read(&format!("device.{i}.consumption"), dimension)?;
+        let name = format!("device.{i}.count");
+        demand += if inputs.map.contains_key(&name) {
+            let count = inputs.read(&name, Dimension::Number)?;
+            whole(&count, &name)?;
+            consumption * count
+        } else {
+            consumption
+        };
+    }
+    Ok((budget, demand, dimension))
+}
+
+/// R59: the stated capacity of a battery (A) against the charge its loads draw (B), the sum over
+/// the states of the system of the current times the duration, both as the note states them (the
+/// durations from the governing text, imported). The governing text's coefficient on that charge
+/// is the requirement's relative margin (a coefficient of 1.25 is a margin of 25 %).
+fn battery_autonomy(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let capacity = inputs.read("capacity", Dimension::Charge)?;
+    let loads = inputs.count("load", false)?;
+    let mut charge = zero();
+    for i in 1..=loads {
+        charge += inputs.read(&format!("load.{i}.current"), Dimension::Current)?
+            * inputs.read(&format!("load.{i}.duration"), Dimension::Duration)?;
+    }
+    Ok((capacity, charge, Dimension::Charge))
 }
 
 /// R51, second link of the cable sizing chain: the permissible current of the cable (A, its

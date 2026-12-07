@@ -16,6 +16,7 @@ inductive Dim where
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
   | resistance | decibel | kinematicViscosity
   | thermalTransmittance | linearTransmittance | volumetricHeatCapacity | conductance
+  | number | duration | charge
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -41,6 +42,7 @@ inductive U where
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
   | amp | kamp | mamp | volt | kvolt | va | kva | lux
   | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len | ohm | mohm
+  | unit | hour | minute | sec | ah | mah
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -75,6 +77,9 @@ def U.dim : U → Dim
   | .w_m2K => .thermalTransmittance
   | .w_mK => .linearTransmittance
   | .j_m3K | .kj_m3K | .wh_m3K => .volumetricHeatCapacity
+  | .unit => .number
+  | .hour | .minute | .sec => .duration
+  | .ah | .mah => .charge
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -100,6 +105,9 @@ def U.factor : U → Nat × Nat
   | .m2_s => (1, 1) | .mm2_s => (1, 1000000)
   | .w_m2K => (1, 1) | .w_mK => (1, 1)
   | .j_m3K => (1, 1) | .kj_m3K => (1000, 1) | .wh_m3K => (3600, 1)
+  -- R57: devices in units, durations in hours, charges in ampere-hours.
+  | .unit => (1, 1) | .hour => (1, 1) | .minute => (1, 60) | .sec => (1, 3600)
+  | .ah => (1, 1) | .mah => (1, 1000)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -231,6 +239,10 @@ def Term.dim : Term → Option Dim
     -- R29a: U times an area, or psi times a length: a conductance in W/K.
     else if r.hasDim .thermalTransmittance && l.hasDim .area then some .conductance
     else if r.hasDim .linearTransmittance && l.hasDim .length then some .conductance
+    -- R58: a consumption, in watts or amperes, times a number of devices.
+    else if (r.hasDim .power || r.hasDim .current) && l.hasDim .number then some r.unit.dim
+    -- R59: a current times a duration, a charge in ampere-hours.
+    else if r.hasDim .current && l.hasDim .duration then some .charge
     else none
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
   | .weighted p u s =>
@@ -735,7 +747,9 @@ def Problem.wellFormed (p : Problem) : Bool :=
     let d := p.coversDim
     p.tol.num == 0 && !p.ys.isEmpty && d.isSome && p.xs.all (fun t => t.dim == d) &&
       p.ys.all (fun t => t.dim == d) &&
-      (d == some .volumeFlow || d == some .power || d == some .pressure) &&
+      (d == some .volumeFlow || d == some .power || d == some .pressure ||
+        -- R58 to R60: a budget in amperes, a battery's charge, a loop's devices.
+        d == some .current || d == some .charge || d == some .number) &&
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
       (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)

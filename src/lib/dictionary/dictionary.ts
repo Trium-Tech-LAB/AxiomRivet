@@ -148,11 +148,49 @@ const ELECTRICAL_POWER: Dictionary = {
   ],
 };
 
-/** The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3). */
+// R57: low-current systems (CFA). A reserve of a budget, of a battery or of a loop is a ratio the
+// checks of R58 to R60 read as a margin on the demand (a battery coefficient of 1.25 is 25 %); a
+// standby or alarm duration and a number of devices per loop or line are thresholds; a link length
+// a maximum length. Durations and the battery coefficient come from the governing text, imported.
+const LOW_CURRENT: Dictionary = {
+  requirements: [
+    { id: "poe_budget_reserve", ...at("ratio", "ge", "%") },
+    { id: "power_supply_reserve", ...at("ratio", "ge", "%") },
+    { id: "battery_coefficient", ...at("ratio", "ge", "%") },
+    { id: "standby_duration_min", ...at("duration", "ge", "h") },
+    { id: "alarm_duration_min", ...at("duration", "ge", "min") },
+    { id: "loop_address_reserve", ...at("ratio", "ge", "%") },
+    { id: "devices_per_line_max", ...at("device_count", "le", "u") },
+    { id: "link_length_max", ...at("length", "le", "m") },
+  ],
+  deliverables: [
+    { id: "block_diagrams", kind: "drawing" },
+    { id: "device_layouts", kind: "drawing" },
+    { id: "power_budget_note", kind: "calculation_note" },
+    { id: "battery_note", kind: "calculation_note" },
+    { id: "fire_safety_identity_file", kind: "other" },
+    { id: "correspondence_table", kind: "other" },
+    { id: "cabling_test_report", kind: "other" },
+    { id: "acceptance_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "power budget of a PoE switch or a power supply, against the consumptions of the devices it feeds",
+    "battery capacity, against the standby and alarm currents and durations, with the coefficient of the governing text",
+    "number of devices of a loop or a line, against the capacity of the panel",
+    "length of a link or a cable run",
+    "correspondence table: detection zones, safety zones and the operated safety devices of each",
+  ],
+};
+
+/**
+ * The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3), low-current
+ * systems (1.4).
+ */
 export const DICTIONARIES: Partial<Record<Trade, Dictionary>> = {
   hvac: HVAC,
   smoke_control: SMOKE_CONTROL,
   electrical_power: ELECTRICAL_POWER,
+  low_current: LOW_CURRENT,
 };
 
 /** The union of the dictionaries of these trades, each entry once, in the trades' order. */

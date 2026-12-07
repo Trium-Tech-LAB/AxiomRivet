@@ -1,5 +1,5 @@
-// R23 and R49: the HVAC and smoke control dictionary, and the electrical power dictionary
-// (docs/ROADMAP.md, trade packages 1 and 2, "Done when").
+// R23, R49 and R57: the HVAC and smoke control dictionary, the electrical power dictionary and
+// the low-current dictionary (docs/ROADMAP.md, trade packages 1 to 3, "Done when").
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,11 +17,11 @@ import {
   UNIT_KINDS,
 } from "@/lib/requirements/values";
 
-const WITH_DICTIONARY = ["hvac", "smoke_control", "electrical_power"];
-const all = dictionaryOf(["hvac", "smoke_control", "electrical_power"]);
+const WITH_DICTIONARY = ["hvac", "smoke_control", "electrical_power", "low_current"];
+const all = dictionaryOf(["hvac", "smoke_control", "electrical_power", "low_current"]);
 
 describe("trade dictionary (R23)", () => {
-  it("offers templates, deliverables and hints for hvac, smoke_control and electrical_power, and for no other trade", () => {
+  it("offers templates, deliverables and hints for hvac, smoke_control, electrical_power and low_current, and for no other trade", () => {
     for (const trade of TRADES) {
       const d = dictionaryOf([trade]);
       const offered = WITH_DICTIONARY.includes(trade);
@@ -40,6 +40,9 @@ describe("trade dictionary (R23)", () => {
     const electrical = dictionaryOf(["electrical_power"]).requirements.map((r) => r.id);
     expect(electrical).toContain("voltage_drop_max");
     expect(electrical).not.toContain("duct_velocity_max");
+    const lowCurrent = dictionaryOf(["low_current"]).requirements.map((r) => r.id);
+    expect(lowCurrent).toContain("battery_coefficient");
+    expect(lowCurrent).not.toContain("voltage_drop_max");
     // Both trades: each entry once.
     expect(new Set(all.deliverables.map((d) => d.id)).size).toBe(all.deliverables.length);
   });

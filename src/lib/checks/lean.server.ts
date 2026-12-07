@@ -119,7 +119,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "7d984340a5242a8173c100e995ab253bb458836a00ebdd9a64ad2cd0200db052",
+  "Check/Rules.lean": "69654ce123adc9e70fe25ccf66e64728ea223a0fb9805441d5029dfdf0a98873",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -238,6 +238,13 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "wh/(m3.k)": "wh_m3K",
   "wh/(m3\u00b7k)": "wh_m3K",
   "wh/m3/k": "wh_m3K",
+  // R57: devices, durations, battery capacities.
+  u: "unit",
+  h: "hour",
+  min: "minute",
+  s: "sec",
+  ah: "ah",
+  mah: "mah",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -801,6 +808,52 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
             ? ["extract", "supply"]
             : ["installed", "load"];
       return { ...base, method: "covers", a: null, b: null, xs: plain(first), ys: plain(second) };
+    }
+    // R58 to R60: the capacity against what it feeds, as `covers`.
+    case "power_budget": {
+      const budget = input("budget");
+      if (!budget) return null;
+      const devices = listItems<LeanTerm>((i) => {
+        const [c, n] = [input(`device.${i}.consumption`), input(`device.${i}.count`)];
+        if (!c) return null;
+        return n ? { kind: "linear", r: c, l: n } : { kind: "q", x: c };
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: budget }],
+        ys: devices,
+      };
+    }
+    case "battery_autonomy": {
+      const capacity = input("capacity");
+      if (!capacity) return null;
+      const loads = listItems<LeanTerm>((i) => {
+        const [c, t] = [input(`load.${i}.current`), input(`load.${i}.duration`)];
+        return c && t ? { kind: "linear", r: c, l: t } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: capacity }],
+        ys: loads,
+      };
+    }
+    case "loop_capacity": {
+      const capacity = input("capacity");
+      if (!capacity) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: capacity }],
+        ys: plain("device"),
+      };
     }
     case "fan_pressure_vs_network": {
       const fan = input("fan_available");

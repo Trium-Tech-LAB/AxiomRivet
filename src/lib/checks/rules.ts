@@ -39,6 +39,9 @@ export const ENGINE_RULES = [
   "sound_attenuation_chain",
   "friction_loss_consistency",
   "heat_loss_consistency",
+  "power_budget",
+  "battery_autonomy",
+  "loop_capacity",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -106,6 +109,7 @@ export const RULE_GROUPS = {
     "breaking_capacity_vs_impedance",
     "emergency_illuminance",
   ],
+  low_current: ["power_budget", "battery_autonomy", "loop_capacity"],
 } as const satisfies Record<
   string,
   readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId)[]
@@ -116,15 +120,21 @@ export const RULES = [
   ...RULE_GROUPS.hvac,
   ...RULE_GROUPS.smoke_control,
   ...RULE_GROUPS.electrical_power,
+  ...RULE_GROUPS.low_current,
 ] as const;
 export type RuleId = (typeof RULES)[number];
 
 export const isSmokeRule = (rule: RuleId): rule is SmokeRuleId => rule in SMOKE_RULES;
 export const isEmergencyLightingRule = (rule: RuleId): rule is EmergencyLightingRuleId =>
   rule in EMERGENCY_LIGHTING_RULES;
+/**
+ * Low-current rules (R58 to R60) are fire safety subjects, the most cautious choice: the same rule
+ * checks a fire alarm panel's battery or loop, a safety power supply and a PoE switch.
+ */
+const LOW_CURRENT_FIRE_SAFETY: ReadonlySet<RuleId> = new Set(RULE_GROUPS.low_current);
 /** A fire safety rule: its results show only possible gaps until validated (smoke control, R54). */
 export const isFireSafetyRule = (rule: RuleId) =>
-  isSmokeRule(rule) || isEmergencyLightingRule(rule);
+  isSmokeRule(rule) || isEmergencyLightingRule(rule) || LOW_CURRENT_FIRE_SAFETY.has(rule);
 export const engineRuleOf = (rule: RuleId): EngineRuleId =>
   isSmokeRule(rule)
     ? SMOKE_RULES[rule]
@@ -194,6 +204,9 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "stated",
     "laminar_limit",
   ],
+  power_budget: ["budget"],
+  battery_autonomy: ["capacity"],
+  loop_capacity: ["capacity"],
 };
 
 /**
@@ -233,6 +246,9 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["wall", ["transmittance", "area"]],
     ["bridge", ["transmittance", "length"]],
   ],
+  power_budget: [["device", ["consumption", "count"]]],
+  battery_autonomy: [["load", ["current", "duration"]]],
+  loop_capacity: [["device", []]],
 };
 
 /**
@@ -279,6 +295,9 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   sound_attenuation_chain: ["source_level"],
   friction_loss_consistency: FIXED_INPUTS.friction_loss_consistency ?? [],
   heat_loss_consistency: ["temperature_inside", "temperature_outside", "stated"],
+  power_budget: ["budget"],
+  battery_autonomy: ["capacity"],
+  loop_capacity: ["capacity"],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
@@ -370,6 +389,12 @@ export const INPUT_NAMES = [
   "wall",
   "bridge",
   "transmittance",
+  "budget",
+  "device",
+  "consumption",
+  "count",
+  "capacity",
+  "duration",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

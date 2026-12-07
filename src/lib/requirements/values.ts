@@ -32,6 +32,10 @@ export const QUANTITY_KINDS = [
   "air_change_rate",
   "power_per_area",
   "pressure_per_length",
+  // R57, low-current systems: validated by a person, not proposed (requirement-4 unchanged).
+  "device_count",
+  "duration",
+  "electric_charge",
 ] as const;
 export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 

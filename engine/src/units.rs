@@ -59,6 +59,13 @@ pub enum Dimension {
     LinearTransmittance,
     /// Volumetric heat capacity of air (R29a), in joules per cubic metre and kelvin.
     VolumetricHeatCapacity,
+    /// A number of devices, of ports or of addresses (R57), in units ("u"). Never a number of
+    /// occupants (`Count`).
+    Number,
+    /// A duration (R57), in hours: a battery's standby or alarm duration.
+    Duration,
+    /// An electric charge (R57), in ampere-hours: a battery capacity.
+    Charge,
 }
 
 impl Dimension {
@@ -78,6 +85,9 @@ impl Dimension {
             Dimension::LinearTransmittance => "W/(m.K)",
             Dimension::VolumetricHeatCapacity => "J/(m3.K)",
             Dimension::Count => "pers",
+            Dimension::Number => "u",
+            Dimension::Duration => "h",
+            Dimension::Charge => "Ah",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
             Dimension::FlowPerPerson => "m3/s/pers",
@@ -216,6 +226,14 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "j/(m3.k)" | "j/(m3\u{00b7}k)" | "j/m3/k" => (VolumetricHeatCapacity, 1, 1),
         "kj/(m3.k)" | "kj/(m3\u{00b7}k)" | "kj/m3/k" => (VolumetricHeatCapacity, 1000, 1),
         "wh/(m3.k)" | "wh/(m3\u{00b7}k)" | "wh/m3/k" => (VolumetricHeatCapacity, 3600, 1),
+        // R57: devices, durations, battery capacities. "mah" is the milliampere-hour: a mega
+        // prefix (MAh) is refused above.
+        "u" => (Number, 1, 1),
+        "h" => (Duration, 1, 1),
+        "min" => (Duration, 1, 60),
+        "s" => (Duration, 1, 3600),
+        "ah" => (Charge, 1, 1),
+        "mah" => (Charge, 1, 1000),
         _ => return None,
     })
 }

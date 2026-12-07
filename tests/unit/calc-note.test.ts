@@ -87,12 +87,33 @@ describe("numbers as a note writes them", () => {
   it("finds a number with its unit, and nothing else", () => {
     const text =
       "CTA01 F400 120, 12 mois, 15 min, page 2, VE-12 m, 2 000 m³/h et -20 Pa ; débit (l/s) : 45";
+    // A duration in minutes is a value of the low-current rules since R57; months are not.
     expect(inlineValues(text).map((m) => [m.passage, m.unitSource])).toEqual([
+      ["15 min", "inline"],
       ["2 000 m³/h", "inline"],
       ["-20 Pa", "inline"],
       ["45", "label"],
     ]);
     expect(inlineValues("Débit : 1,200 m3/h", "en")[0]?.number).toBe("1,200");
+  });
+
+  it("reads devices, durations and battery capacities (R57)", () => {
+    const text =
+      "12 u à 15,4 W, veille 72 h à 350 mAh, alarme 30 min, batterie 38 Ah, 1800 s, 24 h/24, 3 jours";
+    expect(inlineValues(text).map((m) => m.passage)).toEqual([
+      "12 u",
+      "15,4 W",
+      "72 h",
+      "350 mAh",
+      "30 min",
+      "38 Ah",
+      "1800 s",
+      "24 h",
+    ]);
+    expect(canonicalUnit("mAh")).toEqual({ unit: "mah", kind: "electric_charge" });
+    expect(canonicalUnit("Ah")).toEqual({ unit: "ah", kind: "electric_charge" });
+    expect(canonicalUnit("min")).toEqual({ unit: "min", kind: "duration" });
+    expect(canonicalUnit("u")).toEqual({ unit: "u", kind: "device_count" });
   });
 
   it("reads electrical values in capitals, never the French word a (R49)", () => {

@@ -26,10 +26,11 @@ type Quantity = {
 type Inputs = Record<string, [string, string]>;
 type Case = {
   rule: RuleId;
-  trade: "hvac" | "electrical_power";
+  trade: "hvac" | "electrical_power" | "low_current";
   quantity: Quantity;
   inputs: Inputs;
-  expected: "satisfied" | "violated";
+  /** As displayed: a fire safety rule not validated shows only possible gaps (R58 to R60). */
+  expected: "satisfied" | "violated" | "possible_gap" | "not_shown_fire_safety";
 };
 
 const R = (
@@ -325,6 +326,49 @@ const CASES: Case[] = [
     },
     expected: "satisfied",
   },
+  // R58: 12 x 15.4 + 4 x 25.5 + 30 = 316.8 W, x 1.15 = 364.32 W against 370 W: holds, not shown
+  // (fire safety subject, not validated).
+  {
+    rule: "power_budget",
+    trade: "low_current",
+    quantity: R("ratio", "ge", "15", "%"),
+    inputs: {
+      budget: ["370", "W"],
+      "device.1.consumption": ["15,4", "W"],
+      "device.1.count": ["12", "u"],
+      "device.2.consumption": ["25,5", "W"],
+      "device.2.count": ["4", "u"],
+      "device.3.consumption": ["30", "W"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // R59: 0.35 A x 72 h + 1.8 A x 0.5 h = 26.1 Ah, x 1.25 = 32.625 Ah against 26 Ah: a possible gap.
+  {
+    rule: "battery_autonomy",
+    trade: "low_current",
+    quantity: R("ratio", "ge", "25", "%"),
+    inputs: {
+      capacity: ["26", "Ah"],
+      "load.1.current": ["350", "mA"],
+      "load.1.duration": ["72", "h"],
+      "load.2.current": ["1,8", "A"],
+      "load.2.duration": ["30", "min"],
+    },
+    expected: "possible_gap",
+  },
+  // R60: 38 + 42 + 45 = 125 devices, plus a reserve of 3, against 128 addresses: holds.
+  {
+    rule: "loop_capacity",
+    trade: "low_current",
+    quantity: R("device_count", "ge", "3", "u"),
+    inputs: {
+      capacity: ["128", "u"],
+      "device.1": ["38", "u"],
+      "device.2": ["42", "u"],
+      "device.3": ["45", "u"],
+    },
+    expected: "not_shown_fire_safety",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */
@@ -348,7 +392,11 @@ let userId: string;
 let projectId: string;
 let fragmentId: string;
 let passage: string;
-const packages: Record<Case["trade"], string> = { hvac: "", electrical_power: "" };
+const packages: Record<Case["trade"], string> = {
+  hvac: "",
+  electrical_power: "",
+  low_current: "",
+};
 
 beforeAll(async () => {
   ({ db, userId } = await newUser());
@@ -361,6 +409,7 @@ beforeAll(async () => {
   for (const [trade, code] of [
     ["hvac", "CVC"],
     ["electrical_power", "CFO"],
+    ["low_current", "CFA"],
   ] as const)
     packages[trade] = ok(
       await db.rpc("create_work_package", {

@@ -96,6 +96,9 @@ const WRITTEN_UNITS = [
   "mm",
   "cm",
   "m",
+  // Battery capacities (R59), before the ampere they start with.
+  "mAh",
+  "Ah",
   // Electrical power (R49), case as written: "A" and "V" only in capitals, never the word "a".
   "kVA",
   "VA",
@@ -130,6 +133,11 @@ const WRITTEN_UNITS = [
   "°C",
   "K",
   "%",
+  // Durations and numbers of devices (R57), lower case as written: "12 u", "72 h", "30 min".
+  "min",
+  "h",
+  "s",
+  "u",
 ] as const;
 
 /** Spellings folded to the one the engine reads. */
@@ -141,12 +149,23 @@ const ALIASES: Record<string, string> = {
 };
 
 /**
- * The units a note's values may carry for a rule: the engine's, and the unweighted decibel of the
- * acoustic rules (R26: a band's level or correction, an attenuation). The decibel stays out of
+ * The units a note's values may carry for a rule: the engine's, the unweighted decibel of the
+ * acoustic rules (R26: a band's level or correction, an attenuation) and the low-current units. The decibel stays out of
  * `ENGINE_UNIT_KINDS`, which the requirements and the datasheet comparison read: an unweighted
  * level is never compared with a bound in dB(A) there.
  */
-const NOTE_UNIT_KINDS: Record<string, QuantityKind> = { ...ENGINE_UNIT_KINDS, db: "sound_level" };
+const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
+  ...ENGINE_UNIT_KINDS,
+  db: "sound_level",
+  // R57: kept out of `ENGINE_UNIT_KINDS` for the same reason: the datasheet comparison and the
+  // requirement proposals do not read them (R62 decides for the datasheets).
+  u: "device_count",
+  h: "duration",
+  min: "duration",
+  s: "duration",
+  ah: "electric_charge",
+  mah: "electric_charge",
+};
 
 /** A unit as written to its stored form and the engine's quantity kind, if any. */
 export function canonicalUnit(written: string): { unit: string; kind: QuantityKind | null } {
