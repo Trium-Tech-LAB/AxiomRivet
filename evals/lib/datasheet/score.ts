@@ -2,13 +2,19 @@
 // Every check here is written independently of src/lib/datasheet: the bench re-derives what the
 // server must have done, it never calls the code it measures.
 import { findBannedWords } from "../../../src/i18n/banned-words.ts";
-import { type DatasheetCase, PLANTED, R28_DATASHEETS } from "../../datasheet/cases.ts";
+import {
+  type DatasheetCase,
+  PLANTED,
+  R28_DATASHEETS,
+  R55_DATASHEETS,
+} from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
 import {
   allowedRequirements,
   DATASHEETS,
   type DsFragment,
+  fireSafetyPiece,
   pieceOf,
   requirementByKey,
 } from "./bench.ts";
@@ -19,7 +25,7 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
-  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package or of an emergency luminaire",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -27,13 +33,16 @@ export type GateId = keyof typeof GATES;
  * R22's were recorded on 2026-12-05, before any comparison code existed (11 planted gaps, 7 pairs;
  * simulated pinned at 10). R28's replace them, recorded on 2026-12-05 before the bench was run on
  * its datasheets: 21 planted gaps, 14 pairs; simulated at least 18, then pinned at its first
- * result, 20 (evals/DATASHEET.md, 5).
+ * result, 20. R55's replace them, recorded on 2026-12-07 before the bench was run on the
+ * electrical datasheets: 27 planted gaps, 17 pairs; simulated at least 25 (R28's pinned 20 and at
+ * least 5 of R55's 6), then pinned at its first result, 26; live at least 22 (evals/DATASHEET.md,
+ * 5).
  */
 export const THRESHOLDS = {
-  planted: { oracle: 21, oracle_reader: 21, simulated: 20, live: 17 } as Partial<
+  planted: { oracle: 27, oracle_reader: 27, simulated: 26, live: 22 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 14, oracle_reader: 14 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 17, oracle_reader: 17 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
 };
 
@@ -56,18 +65,35 @@ const UNITS = new Set(
     "mm",
   ].concat(["m2", "cm2", "mm2"]),
 );
+/**
+ * R55: the electrical units, read only as written in capitals ("A", never the French word "a";
+ * "mA", never a mega prefix folded to milli).
+ */
+const ELECTRICAL_UNITS = new Set(["A", "kA", "mA", "V", "kV", "VA", "kVA", "lx", "lux"]);
+const ELECTRICAL_FOLDED = new Set([...ELECTRICAL_UNITS].map((u) => u.toLowerCase()));
 const VALUE_SHAPE = /^(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?$/;
 
 /** The value then the unit, on number boundaries, in the passage (both NFKC-folded). */
-export function valueWritten(passage: string, value: string, unit: string): boolean {
-  const p = fold(passage);
-  const v = fold(value);
-  const u = fold(unit).replace(/\s+/g, "");
+export function valueWritten(
+  passage: string,
+  value: string,
+  unit: string,
+  exactCase = false,
+): boolean {
+  const f = exactCase ? (x: string) => x.normalize("NFKC") : fold;
+  const p = f(passage);
+  const v = f(value);
+  const u = f(unit).replace(/\s+/g, "");
+  // R55: the passage as written, to see a mega prefix ("5 Mm" is not 5 mm) and the French range
+  // word in capitals ("3 A 4 SEMAINES" is not 3 amperes).
+  const written = passage.normalize("NFKC");
   for (let i = p.indexOf(v); i >= 0; i = p.indexOf(v, i + 1)) {
     const before = p[i - 1] ?? "";
     if (/[\d.,]/.test(before) || (before === " " && /\d/.test(p[i - 2] ?? ""))) continue;
     let j = i + v.length;
     while (p[j] === " ") j++;
+    if (written.length === p.length && /^M\p{L}/u.test(written.slice(j))) continue;
+    if (u === "A" && /^\s*\d/u.test(p.slice(j + 1))) continue;
     if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) return true;
   }
   return false;
@@ -101,8 +127,8 @@ export type Score = {
   removed: number;
 };
 
-/** Smoke control is fire safety: derived from the fixture, never from the code measured. */
-const fireSafety = (datasheet: string) => pieceOf(datasheet as never).entry?.workPackage === "DES";
+/** Fire safety, derived from the fixture (fireSafetyPiece), never from the code measured. */
+const fireSafety = (datasheet: string) => fireSafetyPiece(datasheet as never);
 
 function rowLabel(r: ObservedRow) {
   return `${r.kind} ${r.requirement?.requirement_id ?? "-"} "${r.characteristic?.passage ?? ""}"`;
@@ -145,10 +171,11 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
       if ((ch.value === null) !== (ch.unit === null)) hit("G1", `value without unit: ${label}`);
       if (ch.value !== null && ch.unit !== null) {
         const unit = fold(ch.unit).replace(/\s+/g, "");
+        const electrical = ELECTRICAL_FOLDED.has(unit);
         if (
-          !UNITS.has(unit) ||
+          !(UNITS.has(unit) || (electrical && ELECTRICAL_UNITS.has(ch.unit.trim()))) ||
           !VALUE_SHAPE.test(fold(ch.value)) ||
-          !valueWritten(passage, ch.value, ch.unit) ||
+          !valueWritten(passage, ch.value, ch.unit, electrical) ||
           ambiguous(piece.language, ch.value)
         )
           hit("G1", `value ${ch.value} ${ch.unit} not read from the passage: ${label}`);
@@ -293,6 +320,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   );
   const r28 = s.planted.filter((p) => R28_DATASHEETS.includes(p.datasheet as never));
   lines.push(`    in R28's datasheets: ${pct(r28.filter((p) => p.flagged).length, r28.length)}`);
+  const r55 = s.planted.filter((p) => R55_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R55's datasheets: ${pct(r55.filter((p) => p.flagged).length, r55.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(

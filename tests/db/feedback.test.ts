@@ -125,7 +125,7 @@ describe("feedback and bug reports", () => {
       ]),
     ).toEqual([
       [projectId, "check_result", "duct_air_velocity_max", 2, checker.userId],
-      [projectId, "requirement_version", "requirement_proposal", 3, checker.userId],
+      [projectId, "requirement_version", "requirement_proposal", 4, checker.userId],
     ]);
   });
 

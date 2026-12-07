@@ -266,7 +266,8 @@ describe("the catalog (design test 2)", () => {
         'assign_register_entry', 'share_document', 'project_members', 'report_bug',
         'link_document_work_package', 'external_return_entries', 'external_remarks',
         'subject_status', 'create_deliverable', 'feedback_export', 'triage_feedback',
-        'record_sampled_audit_verdict', 'sampled_audit_report', 'decide_validation',
+        'record_sampled_audit_verdict', 'sampled_audit_report', 'sampled_audit_report_by_trade',
+        'decide_validation',
         'record_assessment', 'save_model_settings', 'model_settings_status',
         'record_account_action', 'can_reissue_link', 'require_entry_office',
         'deposit_index_file', 'reply_index_remark', 'design_office_work', 'return_index',
@@ -284,7 +285,8 @@ describe("the catalog (design test 2)", () => {
         'decide_note_item', 'record_note_item_outcome', 'create_note_check', 'note_list',
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
         'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
-        'record_smoke_zone', 'edition_proposal', 'record_reference_edition'])
+        'record_smoke_zone', 'record_lighting_zone', 'edition_proposal',
+        'record_reference_edition'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -329,6 +331,7 @@ describe("the catalog (design test 2)", () => {
         "rename_work_package",
         "revoke_role",
         "sampled_audit_report",
+        "sampled_audit_report_by_trade",
         "save_reply_sheet_template",
         "set_work_package",
         "sort_remarks",
@@ -408,6 +411,8 @@ describe("the catalog (design test 2)", () => {
       tags: ["record_tag_reading", "set_tag_pattern"],
       // R27: one of ours with a producer or checker role and the note's scope.
       smoke: ["record_smoke_zone"],
+      // R54: the same, on an electrical power note.
+      lighting: ["record_lighting_zone"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.

@@ -1,5 +1,5 @@
 import type { RequirementProposal } from "../llm";
-import { type Comparator, foldUnit, UNIT_KINDS } from "./values";
+import { type Comparator, ENGINE_UNIT_KINDS, foldUnit } from "./values";
 
 // French phrasings of a bound. Accented letters are built from code points: only fr.ts holds
 // accented characters, and the formatter rewrites escapes into literal letters.
@@ -18,6 +18,16 @@ const MIN = [`au moins`, `sup${EA}rieure? ou ${EA}gale? ${AG}`, "au minimum", "m
 );
 const [SQ2, CU3] = [String.fromCodePoint(0xb2), String.fromCodePoint(0xb3)];
 const UNIT = [
+  // R49, electrical power; longest first.
+  "kVA",
+  "VA",
+  "kV",
+  "kA",
+  "mA",
+  "lux",
+  "lx",
+  "V",
+  "A",
   "m3\\/h",
   `m${CU3}\\/h`,
   "m3\\/s",
@@ -55,7 +65,7 @@ export function simulatedRequirement(text: string): RequirementProposal {
   for (const sentence of sentences) {
     const match = BOUND.exec(sentence);
     const [, phrase = "", threshold = "", unit = ""] = match ?? [];
-    const kind = UNIT_KINDS[foldUnit(unit)];
+    const kind = ENGINE_UNIT_KINDS[foldUnit(unit)];
     if (!match || !kind) continue;
     const comparator: Comparator = new RegExp(`^(?:${MIN})$`, "iu").test(phrase) ? "ge" : "le";
     const passage = sentence.trim();

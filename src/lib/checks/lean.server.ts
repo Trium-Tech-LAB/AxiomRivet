@@ -36,16 +36,25 @@ export const LEAN_METHODS = [
   "waterFlow",
   "heatRecovery",
   "classMatch",
+  "powerBalance",
+  "deviceRating",
+  "permissibleCurrent",
+  "voltageDropDerived",
+  "shortCircuit",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
 type Written = { value: string; unit: string };
 
-/** A term of a sum, as `Check.Term`: a quantity, a loss per metre times a length, or a fitting. */
+/**
+ * A term of a sum, as `Check.Term`: a quantity, a loss per metre times a length, a fitting, or a
+ * power times its utilisation and simultaneity factors (R50).
+ */
 export type LeanTerm =
   | { kind: "q"; x: Written }
   | { kind: "linear"; r: Written; l: Written }
-  | { kind: "fitting"; zeta: Written; v: Written };
+  | { kind: "fitting"; zeta: Written; v: Written }
+  | { kind: "weighted"; p: Written; u: Written; s: Written };
 
 export type LeanInput = {
   method: LeanMethod;
@@ -100,9 +109,9 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "5b6501e9d5b2375194f36f480584e6cdcd4a30cf4d1a2c66ebb56ef2320046a7",
-  "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
-  "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
+  "Check/Rules.lean": "19428ae4055e144572d483756786671652b7f2f5af87a6a74ce9705e5f6666a2",
+  "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
+  "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
 
 /** Tokens that must not appear in any file Lean runs. */
@@ -167,12 +176,97 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "°c": "degC",
   degc: "degC",
   "pa/m": "pa_m",
+  // R49, electrical power.
+  a: "amp",
+  ka: "kamp",
+  ma: "mamp",
+  v: "volt",
+  kv: "kvolt",
+  va: "va",
+  kva: "kva",
+  lx: "lux",
+  lux: "lux",
+  // R52: the ohm folds to a lower-case omega from either of its code points.
+  "ohm.mm2/m": "ohm_mm2_m",
+  "ohm\u00b7mm2/m": "ohm_mm2_m",
+  "\u03c9.mm2/m": "ohm_mm2_m",
+  "\u03c9\u00b7mm2/m": "ohm_mm2_m",
+  "\u03c9mm2/m": "ohm_mm2_m",
+  "ohm.m": "ohm_m",
+  "ohm\u00b7m": "ohm_m",
+  "\u03c9.m": "ohm_m",
+  "\u03c9\u00b7m": "ohm_m",
+  "ohm/m": "ohm_m_len",
+  "\u03c9/m": "ohm_m_len",
+  "mohm/m": "mohm_m_len",
+  "m\u03c9/m": "mohm_m_len",
+  "ohm/km": "ohm_km_len",
+  "\u03c9/km": "ohm_km_len",
+  // R53: a resistance or a reactance of the fault loop.
+  ohm: "ohm",
+  "\u03c9": "ohm",
+  mohm: "mohm",
+  "m\u03c9": "mohm",
 };
 
 /** A minus sign before a temperature in degrees Celsius: hyphen-minus or U+2212. */
 const MINUS = /^[-\u2212]/;
 
 const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+
+/** Digits after the point of the sine derived from a power factor (the engine's SINE_DIGITS). */
+const SINE_DIGITS = 12;
+
+/**
+ * R52: the sine of the angle whose cosine is written in `cos`, rounded up to 12 digits, as the
+ * engine shows a voltage drop decided by squaring: the least n / 10^12 whose square reaches
+ * 1 - cos^2. Null when the cosine is not a plain ratio between 0 and 1.
+ */
+export function sineUpper(cos: Written): Written | null {
+  const unit = fold(cos.unit);
+  const percent = unit === "%";
+  if (!percent && unit !== "1" && unit !== "-") return null;
+  const value = cos.value.trim();
+  if (!THRESHOLD_PATTERN.test(value)) return null;
+  const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  const cn = BigInt(`${int}${frac}`);
+  const cd = 10n ** BigInt(frac.length) * (percent ? 100n : 1n);
+  if (cn <= 0n || cn > cd) return null;
+  const target = (cd * cd - cn * cn) * 10n ** BigInt(2 * SINE_DIGITS);
+  const squared = cd * cd;
+  // Integer square root of target / cd^2 by Newton's method, then up to the least n.
+  const quotient = target / squared;
+  let n = quotient;
+  if (n > 1n) {
+    let next = (n + quotient / n) / 2n;
+    while (next < n) {
+      n = next;
+      next = (n + quotient / n) / 2n;
+    }
+  }
+  while (n > 0n && (n - 1n) * (n - 1n) * squared >= target) n -= 1n;
+  while (n * n * squared < target) n += 1n;
+  const digits = n.toString().padStart(SINE_DIGITS + 1, "0");
+  return {
+    value: `${digits.slice(0, -SINE_DIGITS)},${digits.slice(-SINE_DIGITS)}`,
+    unit: "1",
+  };
+}
+
+/** A fraction num/den whose denominator divides 10^12, written with 12 digits after the point. */
+function twelveDigits(x: { num: string; den: string }): string | null {
+  try {
+    const scale = 10n ** BigInt(SINE_DIGITS);
+    const den = BigInt(x.den);
+    if (den <= 0n || scale % den !== 0n) return null;
+    const n = BigInt(x.num) * (scale / den);
+    if (n < 0n) return null;
+    const digits = n.toString().padStart(SINE_DIGITS + 1, "0");
+    return `${digits.slice(0, -SINE_DIGITS)},${digits.slice(-SINE_DIGITS)}`;
+  } catch {
+    return null;
+  }
+}
 
 export const leanDirectory = () => resolve(process.env.LEAN_DIR ?? "lean");
 
@@ -197,6 +291,8 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
  */
 function qty(q: Written): string | null {
   let value = q.value.trim();
+  // A capital M before a letter is a mega prefix the engine refuses (`mega_prefix`).
+  if (/^\s*M\p{L}/u.test(q.unit)) return null;
   const folded = fold(q.unit);
   let unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
   if (unit === "degC" && MINUS.test(value)) {
@@ -212,11 +308,18 @@ function qty(q: Written): string | null {
 const ZERO = "{ num := 0, scale := 0, unit := .m }";
 const RANK_LIMIT = 1000;
 
-const TERM_KINDS = ["q", "linear", "fitting"] as const;
+const TERM_KINDS = ["q", "linear", "fitting", "weighted"] as const;
 
 function term(t: LeanTerm): string | null {
   if (!(TERM_KINDS as readonly string[]).includes(t.kind)) return null;
-  const parts = t.kind === "q" ? [t.x] : t.kind === "linear" ? [t.r, t.l] : [t.zeta, t.v];
+  const parts =
+    t.kind === "q"
+      ? [t.x]
+      : t.kind === "linear"
+        ? [t.r, t.l]
+        : t.kind === "fitting"
+          ? [t.zeta, t.v]
+          : [t.p, t.u, t.s];
   const written = parts.map(qty);
   if (written.some((w) => w === null)) return null;
   return `.${t.kind} ${written.map((w) => `(${w})`).join(" ")}`;
@@ -310,10 +413,14 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
 
 /**
  * The display the engine gives (value a/b, effective bound c/d) must be the certificate Lean
- * checks: lhs = a*d, rhs = c*b.
+ * checks: lhs = a*d, rhs = c*b. A voltage drop decided by squaring (R52) is certified on the
+ * squared sides and shows the drop itself: Lean checks that display on its own
+ * (`Problem.display`, the sine rounded up verified by `Problem.sineRoundedUp`); so is the
+ * breaking capacity against a current recomputed from impedances (R53, `currentRoundedUp`).
  */
 export function shownMatchesCertificate(input: LeanInput): boolean {
-  if (!input.shown) return true;
+  if (!input.shown || input.method === "voltageDropDerived" || input.method === "shortCircuit")
+    return true;
   const { value, bound } = input.shown;
   try {
     return (
@@ -657,6 +764,90 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: [{ kind: "q", x: fan }],
         ys: [...sections, ...fittings, ...plain("component")],
+      };
+    }
+    case "power_balance": {
+      const consumers = listItems<LeanTerm>((i) => {
+        const [p, u, s] = [
+          input(`consumer.${i}.power`),
+          input(`consumer.${i}.utilisation`),
+          input(`consumer.${i}.simultaneity`),
+        ];
+        return p && u && s ? { kind: "weighted", p, u, s } : null;
+      });
+      const powerFactor = input("power_factor");
+      return {
+        ...base,
+        method: "powerBalance",
+        a: null,
+        b: null,
+        xs: plain("source"),
+        ys: consumers,
+        ins: powerFactor ? [powerFactor] : [],
+      };
+    }
+    case "device_rating_vs_design_current": {
+      const [rating, design] = [input("device_rating"), input("design_current")];
+      if (!rating || !design) return null;
+      return { ...base, method: "deviceRating", a: null, b: null, ins: [rating, design] };
+    }
+    case "permissible_current_vs_device": {
+      const [tabulated, rating] = [input("tabulated_current"), input("device_rating")];
+      if (!tabulated || !rating) return null;
+      const factor = input("device_factor");
+      return {
+        ...base,
+        method: "permissibleCurrent",
+        a: null,
+        b: null,
+        xs: plain("correction"),
+        ins: factor ? [tabulated, rating, factor] : [tabulated, rating],
+      };
+    }
+    case "voltage_drop": {
+      const names = [
+        "phase_factor",
+        "current",
+        "length",
+        "cross_section",
+        "resistivity",
+        "reactance",
+        "power_factor",
+      ];
+      const values = names.map(input);
+      const cos = input("power_factor");
+      if (!cos || values.some((v) => v === null)) return null;
+      // The sine is always derived from the cosine, never stated, and the display the engine
+      // showed is what Lean checks: without it there is nothing to prove.
+      const sine = sineUpper(cos);
+      if (!sine || !base.shown) return null;
+      const voltage = input("voltage");
+      return {
+        ...base,
+        method: "voltageDropDerived",
+        a: null,
+        b: null,
+        ins: [...(values as Written[]), sine, ...(voltage ? [voltage] : [])],
+      };
+    }
+    case "breaking_capacity_vs_short_circuit": {
+      // A current covering another, plus the threshold: the method of R51's first link.
+      const [capacity, current] = [input("breaking_capacity"), input("short_circuit_current")];
+      if (!capacity || !current) return null;
+      return { ...base, method: "deviceRating", a: null, b: null, ins: [capacity, current] };
+    }
+    case "breaking_capacity_vs_impedance": {
+      const names = ["breaking_capacity", "voltage", "loop_resistance", "loop_reactance"];
+      const values = names.map(input);
+      const current = outcome.computed && twelveDigits(outcome.computed);
+      if (values.some((v) => v === null) || !current || !base.shown) return null;
+      return {
+        ...base,
+        method: "shortCircuit",
+        a: null,
+        b: null,
+        xs: plain("factor"),
+        ins: [...(values as Written[]), { value: current, unit: "A" }],
       };
     }
     case "stated_duct_velocity":

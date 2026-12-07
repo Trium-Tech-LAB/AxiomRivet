@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { fireSafetyOf, isFireSafety } from "../datasheet/compare.server";
+import { emergencyLightingVersion } from "../datasheet/fire-safety";
 import { allIn } from "../tags/tags.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
@@ -48,6 +49,23 @@ export async function recordVerdict(db: Db, itemId: string, verdict: Enums["audi
 /** The counts of a campaign, by subject and stratum (public.sampled_audit_report). */
 export async function auditReport(db: Db, auditId: string): Promise<ReportRow[]> {
   const { data, error } = await db.rpc("sampled_audit_report", { p_audit_id: auditId });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/**
+ * The report of a campaign restricted to the results of the given trades' work packages (R56):
+ * the sample of a trade's measurement (M-CVCD, M-CFO).
+ */
+export async function auditReportByTrade(
+  db: Db,
+  auditId: string,
+  trades: Database["public"]["Enums"]["trade"][],
+): Promise<ReportRow[]> {
+  const { data, error } = await db.rpc("sampled_audit_report_by_trade", {
+    p_audit_id: auditId,
+    p_trades: trades,
+  });
   if (error) throw new Error(error.message);
   return data ?? [];
 }
@@ -154,7 +172,9 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     db.from("intake_file").select("id, path, kind, kind_label").in("id", ids("intake_file")),
     db
       .from("datasheet_row")
-      .select("id, comparison_id, kind, flag, passage, value, unit, requirement_passage")
+      .select(
+        "id, comparison_id, kind, flag, passage, value, unit, requirement_passage, requirement_version(text, passage, quantity_kind, unit)",
+      )
       .in("id", ids("datasheet_row")),
     db
       .from("interface_citation")
@@ -354,7 +374,11 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
             ? {
                 flag:
                   d.flag === "within" &&
-                  smokeComparisons.has(d.comparison_id) &&
+                  // A fire safety datasheet, or a row paired with an emergency lighting
+                  // requirement (maintainer, 2026-12-07), as the datasheet screen reads them.
+                  (smokeComparisons.has(d.comparison_id) ||
+                    (d.requirement_version !== null &&
+                      emergencyLightingVersion(d.requirement_version))) &&
                   // Only the fire safety version of the feature lifts it (review M1).
                   !validated.has(`feature/datasheet_comparison_fire_safety/${i.subject_version}`)
                     ? ("not_shown" as const)

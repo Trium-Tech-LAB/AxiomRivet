@@ -43,6 +43,55 @@ export function namesDamper(text: string): boolean {
   return DAMPER_TERMS.some((term) => folded.includes(fold(term))) || ENGLISH_DAMPER.test(folded);
 }
 
+// Emergency lighting (maintainer's decision, 2026-12-07: treated as fire safety), folded as fold()
+// writes them: an emergency lighting unit (BAES, BAEH), a safety, evacuation or anti-panic
+// lighting, and in English emergency, escape, exit or safety up to two words before a light, a
+// luminaire or a sign.
+const EMERGENCY_LIGHTING_TERMS = [
+  "baes",
+  "baeh",
+  "bloc autonome",
+  "eclairage de securite",
+  "eclairage securite",
+  "eclairage d evacuation",
+  "eclairage evacuation",
+  "anti panique",
+  "antipanique",
+];
+const ENGLISH_EMERGENCY_LIGHTING =
+  / (?:emergency|escape|exit|safety)(?: [a-z0-9]+){0,2} (?:light|lighting|luminaire|sign) /;
+
+/** Whether a text names emergency lighting equipment, in French or English. */
+export function namesEmergencyLighting(text: string): boolean {
+  const folded = fold(text);
+  return (
+    EMERGENCY_LIGHTING_TERMS.some((term) => folded.includes(fold(term))) ||
+    ENGLISH_EMERGENCY_LIGHTING.test(folded)
+  );
+}
+
+// The database's reading of an emergency lighting requirement
+// (is_emergency_lighting_version, migration 20270111101400), term for term.
+const EMERGENCY_REQUIREMENT =
+  /(s[ée]curit[ée]|secours|\bbaes\b|\bbaeh\b|balisage|[ée]vacuation|anti[- ]?pani|emergency|escape|egress|evacuation|safety|\bexit\b)/u;
+
+/**
+ * Whether a requirement version is an emergency lighting one, as the database reads it: an
+ * illuminance, by its kind or its unit, whose text or passage names emergency lighting.
+ */
+export function emergencyLightingVersion(v: {
+  text: string | null;
+  passage: string | null;
+  quantity_kind: string | null;
+  unit: string | null;
+}): boolean {
+  const unit = (v.unit ?? "").replace(/\s/g, "").toLowerCase();
+  if (v.quantity_kind !== "illuminance" && unit !== "lx" && unit !== "lux") return false;
+  return EMERGENCY_REQUIREMENT.test(
+    `${v.text ?? ""} ${v.passage ?? ""}`.normalize("NFC").toLowerCase(),
+  );
+}
+
 /** Why a datasheet follows the fire safety exception, or null when it does not. */
 export function fireSafetyReason(datasheet: {
   workPackageId: string | null;
@@ -55,5 +104,5 @@ export function fireSafetyReason(datasheet: {
   const { workPackageId, smokePackages, marked, text } = datasheet;
   if (workPackageId ? smokePackages.has(workPackageId) : smokePackages.size > 0) return "package";
   if (marked !== null) return marked ? "person" : null;
-  return namesDamper(text) ? "term" : null;
+  return namesDamper(text) || namesEmergencyLighting(text) ? "term" : null;
 }

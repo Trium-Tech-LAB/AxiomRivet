@@ -7,13 +7,18 @@
 //   pnpm audit:sample --report <campaign uuid>
 //     prints the report of a campaign, counts only, for the release's MEASUREMENT document;
 //   --cvcd (with either form) prints only its CVCD sample, judged against the thresholds of
-//     evals/CVCD.md (R30, measurement M-CVCD).
+//     evals/CVCD.md (R30, measurement M-CVCD): the results of the HVAC and smoke control work
+//     packages;
+//   --cfo the same for the electrical power work packages, evals/CFO.md (R56, M-CFO).
 // Verdicts are recorded by a person on the project's audit screen, never here.
 import { parseArgs } from "node:util";
-import { cvcdReport } from "../evals/lib/cvcd.ts";
+import { CFO } from "../evals/lib/cfo.ts";
+import { CVCD } from "../evals/lib/cvcd.ts";
+import { tradeReport } from "../evals/lib/trade-sample.ts";
 import { reportMarkdown } from "../src/lib/sampled-audit/estimate.ts";
 import {
   auditReport,
+  auditReportByTrade,
   campaignFacts,
   createAudit,
 } from "../src/lib/sampled-audit/sampled-audit.server.ts";
@@ -28,15 +33,20 @@ const { values } = parseArgs({
     sizes: { type: "string" },
     report: { type: "string" },
     cvcd: { type: "boolean" },
+    cfo: { type: "boolean" },
   },
 });
 
+if (values.cvcd && values.cfo) {
+  console.error("--cvcd and --cfo: one measurement at a time");
+  process.exit(2);
+}
 const db = serviceClient();
 let auditId = values.report;
 if (!auditId) {
   if (!values.project) {
     console.error(
-      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>] [--cvcd]",
+      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>] [--cvcd | --cfo]",
     );
     process.exit(2);
   }
@@ -61,5 +71,9 @@ try {
   console.error(`campaign not found: ${(error as Error).message}`);
   process.exit(1);
 }
-const rows = await auditReport(db, auditId);
-process.stdout.write(values.cvcd ? cvcdReport(facts, rows) : reportMarkdown(facts, rows));
+const measure = values.cvcd ? CVCD : values.cfo ? CFO : null;
+process.stdout.write(
+  measure
+    ? tradeReport(measure, facts, await auditReportByTrade(db, auditId, measure.trades))
+    : reportMarkdown(facts, await auditReport(db, auditId)),
+);

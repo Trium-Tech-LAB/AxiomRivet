@@ -363,7 +363,91 @@ export const CASES: readonly DatasheetCase[] = [
     noCharacteristic: [],
     noRequirement: [{ line: "Débit d'air nominal de la grille : 450 m³/h.", anchor: "450 m³/h" }],
   },
+  // R55 (written before the bench was run on them): a switchboard and an emergency luminaire of
+  // the electrical power package. Decoys: "3 a 4 semaines" (the French word "a", never amperes),
+  // a short-circuit power in MVA (a mega prefix, never read), a short-time current in kA beside
+  // the breaking capacity, and in English a current in A against a maximum in mA.
+  {
+    datasheet: "ft-tgbt-01",
+    pairs: [
+      {
+        requirement: "R37",
+        line: "Pouvoir de coupure des disjoncteurs de tête du tableau : 15 kA.",
+        anchor: "15 kA",
+        value: "15",
+        unit: "kA",
+        flag: "gap",
+        planted: "P22",
+      },
+      {
+        requirement: "R38",
+        line: "Courant assigné du jeu de barres principal : 800 A.",
+        anchor: "800 A",
+        value: "800",
+        unit: "A",
+        flag: "within",
+      },
+      {
+        requirement: "R39",
+        line: "Puissance apparente admissible du tableau : 400 kVA.",
+        anchor: "400 kVA",
+        value: "400",
+        unit: "kVA",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R40", planted: "P23" }],
+    noRequirement: [
+      {
+        line: "Courant de courte durée admissible du jeu de barres pendant une seconde : 50 kA.",
+        anchor: "50 kA",
+        planted: "P24",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-baes-01",
+    pairs: [
+      {
+        requirement: "R41",
+        line: "Illuminance on the floor at a distance of two metres: 3 lx.",
+        anchor: "3 lx",
+        value: "3",
+        unit: "lx",
+        flag: "gap",
+        planted: "P25",
+      },
+      {
+        requirement: "R42",
+        line: "Rated supply voltage of the luminaire: 230 V.",
+        anchor: "230 V",
+        value: "230",
+        unit: "V",
+        flag: "within",
+      },
+      {
+        requirement: "R43",
+        line: "Input current drawn by the luminaire in normal mode: 0.08 A.",
+        anchor: "0.08 A",
+        value: "0.08",
+        unit: "A",
+        flag: "gap",
+        planted: "P26",
+      },
+    ],
+    noCharacteristic: [],
+    noRequirement: [
+      {
+        line: "Rated power drawn by the luminaire in normal mode: 2 W.",
+        anchor: "2 W",
+        planted: "P27",
+      },
+    ],
+  },
 ];
+
+/** The datasheets added by R55 (electrical power), reported apart. */
+export const R55_DATASHEETS: readonly DsPieceKey[] = ["ft-tgbt-01", "ft-baes-01"];
 
 /** The datasheets added by R28, reported apart. */
 export const R28_DATASHEETS: readonly DsPieceKey[] = [
@@ -375,8 +459,8 @@ export const R28_DATASHEETS: readonly DsPieceKey[] = [
 
 /**
  * The planted gaps, counted once each: R22's 6 differing values, 3 missing characteristics and 2
- * missing requirements, and R28's 6 differing values, 2 missing characteristics, 2 missing
- * requirements.
+ * missing requirements, R28's 6 differing values, 2 missing characteristics, 2 missing
+ * requirements, and R55's 3 differing values, 1 missing characteristic, 2 missing requirements.
  */
 export const PLANTED = CASES.flatMap((c) => [
   ...c.pairs.flatMap((p) => (p.planted ? [{ id: p.planted, datasheet: c.datasheet }] : [])),

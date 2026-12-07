@@ -6,8 +6,8 @@ import type { Database } from "../database.types";
 
 /**
  * Every rule the engine runs (engine/src/lib.rs and engine/src/kinds.rs): the first three rules,
- * then the generic kinds of R20 and the HVAC and smoke control rules of R24, R25, R27 and R29
- * (docs/RULES-HVAC.md).
+ * then the generic kinds of R20, the HVAC and smoke control rules of R24, R25, R27 and R29
+ * (docs/RULES-HVAC.md), and the electrical power rules of R50 onwards (docs/RULES-CFO.md).
  */
 /** Components of a required class the engine compares (MAX_CLASS_COMPONENTS, engine/src/kinds.rs). */
 export const MAX_CLASS_COMPONENTS = 6;
@@ -28,6 +28,12 @@ export const ENGINE_RULES = [
   "water_flow_consistency",
   "heat_recovery_efficiency",
   "classification_match",
+  "power_balance",
+  "device_rating_vs_design_current",
+  "permissible_current_vs_device",
+  "voltage_drop",
+  "breaking_capacity_vs_short_circuit",
+  "breaking_capacity_vs_impedance",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -45,6 +51,17 @@ export const SMOKE_RULES = {
   smoke_class_match: "classification_match",
 } as const satisfies Record<string, EngineRuleId>;
 export type SmokeRuleId = keyof typeof SMOKE_RULES;
+
+/**
+ * Emergency lighting (R54, maintainer's decision of 2026-12-07): a stated emergency illuminance is
+ * checked with `threshold` under a fire safety subject of its own, so that its results show only
+ * possible gaps until a fire safety validator validates it. The database maps it the same way
+ * (public.engine_rule) and requires it on an emergency lighting requirement.
+ */
+export const EMERGENCY_LIGHTING_RULES = {
+  emergency_illuminance: "threshold",
+} as const satisfies Record<string, EngineRuleId>;
+export type EmergencyLightingRuleId = keyof typeof EMERGENCY_LIGHTING_RULES;
 
 /** The rules a check can be set up with, as the screen groups them (by trade). */
 export const RULE_GROUPS = {
@@ -70,18 +87,40 @@ export const RULE_GROUPS = {
     "smoke_opening_velocity",
     "smoke_class_match",
   ],
-} as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
+  electrical_power: [
+    "power_balance",
+    "device_rating_vs_design_current",
+    "permissible_current_vs_device",
+    "voltage_drop",
+    "breaking_capacity_vs_short_circuit",
+    "breaking_capacity_vs_impedance",
+    "emergency_illuminance",
+  ],
+} as const satisfies Record<
+  string,
+  readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId)[]
+>;
 
 export const RULES = [
   ...RULE_GROUPS.general,
   ...RULE_GROUPS.hvac,
   ...RULE_GROUPS.smoke_control,
+  ...RULE_GROUPS.electrical_power,
 ] as const;
 export type RuleId = (typeof RULES)[number];
 
 export const isSmokeRule = (rule: RuleId): rule is SmokeRuleId => rule in SMOKE_RULES;
+export const isEmergencyLightingRule = (rule: RuleId): rule is EmergencyLightingRuleId =>
+  rule in EMERGENCY_LIGHTING_RULES;
+/** A fire safety rule: its results show only possible gaps until validated (smoke control, R54). */
+export const isFireSafetyRule = (rule: RuleId) =>
+  isSmokeRule(rule) || isEmergencyLightingRule(rule);
 export const engineRuleOf = (rule: RuleId): EngineRuleId =>
-  isSmokeRule(rule) ? SMOKE_RULES[rule] : rule;
+  isSmokeRule(rule)
+    ? SMOKE_RULES[rule]
+    : isEmergencyLightingRule(rule)
+      ? EMERGENCY_LIGHTING_RULES[rule]
+      : rule;
 
 /** Fixed inputs of the rules of R20 to R29, in the order Lean receives them. */
 export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
@@ -107,6 +146,26 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "stated",
   ],
   heat_recovery_efficiency: ["temperature_outdoor", "temperature_extract", "temperature_supply"],
+  power_balance: ["power_factor"],
+  device_rating_vs_design_current: ["device_rating", "design_current"],
+  permissible_current_vs_device: ["tabulated_current", "device_rating", "device_factor"],
+  voltage_drop: [
+    "phase_factor",
+    "current",
+    "length",
+    "cross_section",
+    "resistivity",
+    "reactance",
+    "power_factor",
+    "voltage",
+  ],
+  breaking_capacity_vs_short_circuit: ["breaking_capacity", "short_circuit_current"],
+  breaking_capacity_vs_impedance: [
+    "breaking_capacity",
+    "voltage",
+    "loop_resistance",
+    "loop_reactance",
+  ],
 };
 
 /**
@@ -133,6 +192,12 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["component", []],
   ],
   classification_match: [["stated_class", []]],
+  power_balance: [
+    ["source", []],
+    ["consumer", ["power", "utilisation", "simultaneity"]],
+  ],
+  permissible_current_vs_device: [["correction", []]],
+  breaking_capacity_vs_impedance: [["factor", []]],
 };
 
 /**
@@ -155,9 +220,31 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   water_flow_consistency: FIXED_INPUTS.water_flow_consistency ?? [],
   heat_recovery_efficiency: FIXED_INPUTS.heat_recovery_efficiency ?? [],
   classification_match: [],
+  power_balance: [],
+  device_rating_vs_design_current: ["device_rating", "design_current"],
+  permissible_current_vs_device: ["tabulated_current", "device_rating"],
+  voltage_drop: [
+    "phase_factor",
+    "current",
+    "length",
+    "cross_section",
+    "resistivity",
+    "reactance",
+    "power_factor",
+  ],
+  breaking_capacity_vs_short_circuit: ["breaking_capacity", "short_circuit_current"],
+  breaking_capacity_vs_impedance: [
+    "breaking_capacity",
+    "voltage",
+    "loop_resistance",
+    "loop_reactance",
+  ],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
+  power_balance: ["power_factor"],
+  permissible_current_vs_device: ["device_factor"],
+  voltage_drop: ["voltage"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -203,6 +290,27 @@ export const INPUT_NAMES = [
   "temperature_outdoor",
   "temperature_extract",
   "stated_class",
+  "source",
+  "consumer",
+  "utilisation",
+  "simultaneity",
+  "power_factor",
+  "device_rating",
+  "design_current",
+  "tabulated_current",
+  "correction",
+  "device_factor",
+  "phase_factor",
+  "current",
+  "cross_section",
+  "resistivity",
+  "reactance",
+  "voltage",
+  "breaking_capacity",
+  "short_circuit_current",
+  "loop_resistance",
+  "loop_reactance",
+  "factor",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

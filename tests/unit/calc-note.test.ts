@@ -95,6 +95,24 @@ describe("numbers as a note writes them", () => {
     expect(inlineValues("Débit : 1,200 m3/h", "en")[0]?.number).toBe("1,200");
   });
 
+  it("reads electrical values in capitals, never the French word a (R49)", () => {
+    const text =
+      "Le local 12 a une surface de 40 m², In = 32 A, Ik = 6 kA, différentiel 30 mA, 400 V, 630 kVA, 500 lx";
+    expect(inlineValues(text).map((m) => m.passage)).toEqual([
+      "40 m²",
+      "32 A",
+      "6 kA",
+      "30 mA",
+      "400 V",
+      "630 kVA",
+      "500 lx",
+    ]);
+    expect(canonicalUnit("kVA")).toEqual({ unit: "kva", kind: "apparent_power" });
+    expect(canonicalUnit("mA")).toEqual({ unit: "ma", kind: "current" });
+    expect(canonicalUnit("V")).toEqual({ unit: "v", kind: "voltage" });
+    expect(canonicalUnit("lux")).toEqual({ unit: "lux", kind: "illuminance" });
+  });
+
   it("folds units as the engine reads them", () => {
     expect(canonicalUnit("m³/h")).toEqual({ unit: "m3/h", kind: "volume_flow" });
     expect(canonicalUnit("Pa")).toEqual({ unit: "pa", kind: "pressure" });

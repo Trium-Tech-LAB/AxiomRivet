@@ -116,6 +116,50 @@ fn every_unit_of_the_hvac_dictionary_converts_exactly() {
     }
 }
 
+// R49: one conversion per unit of the electrical power dictionary.
+
+#[test]
+fn every_unit_of_the_electrical_dictionary_converts_exactly() {
+    // (unit as written, value, expected SI value, SI unit), stated independently of the engine.
+    let rows: &[(&str, &str, BigRational, &str)] = &[
+        ("A", "32", r(32, 1), "A"),
+        ("kA", "6", r(6000, 1), "A"),
+        ("mA", "30", r(3, 100), "A"),
+        ("V", "230", r(230, 1), "V"),
+        ("kV", "20", r(20000, 1), "V"),
+        ("VA", "500", r(500, 1), "VA"),
+        ("kVA", "630", r(630000, 1), "VA"),
+        ("lx", "300", r(300, 1), "lx"),
+        ("lux", "500", r(500, 1), "lx"),
+        // A cross-section is an area, a cable length a length.
+        ("mm2", "2,5", r(1, 400_000), "m2"),
+        ("mm²", "16", r(1, 62_500), "m2"),
+    ];
+    for (unit, value, expected, si) in rows {
+        let out = eval(req(
+            "threshold",
+            json!({ "value": q(value, unit) }),
+            "ge",
+            q("0", si_written(si)),
+        ));
+        assert_ne!(out["state"], "not_verifiable", "{unit}: {out}");
+        assert_eq!(rat(&out["value"]), *expected, "{unit}");
+        assert_eq!(out["value"]["unit"], *si, "{unit}");
+    }
+}
+
+#[test]
+fn apparent_and_active_power_are_never_compared() {
+    // 100 kVA against a 50 kW threshold: no power factor is assumed, the dimensions differ.
+    let out = eval(req(
+        "threshold",
+        json!({ "value": q("100", "kVA") }),
+        "ge",
+        q("50", "kW"),
+    ));
+    assert_eq!(out["state"], "not_verifiable", "{out}");
+}
+
 /// A unit of the same dimension, as written, for the zero threshold of the conversion test.
 fn si_written(si: &str) -> &str {
     match si {

@@ -12,6 +12,12 @@ export const PROPOSED_QUANTITY_KINDS = [
   "pressure",
   "power",
   "sound_level",
+  // R49, electrical power: a cross-section is an `area`, a power factor or a uniformity a
+  // `ratio` (validated by a person, never proposed: ratios are not in this list).
+  "current",
+  "voltage",
+  "apparent_power",
+  "illuminance",
 ] as const;
 
 /**
@@ -62,6 +68,59 @@ export const UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]
   kw: "power",
   "db(a)": "sound_level",
 };
+
+/**
+ * The electrical units of R49, as the engine converts them (engine/src/units.rs). Apart from
+ * `UNIT_KINDS` because the readers that match units in any case (link suggestions, the
+ * assistant's contradictions) must not take "a", also a French word ("le local 12 a une
+ * surface"); the datasheet comparison reads them only as written (R55, ELECTRICAL_UNITS_WRITTEN).
+ */
+export const ELECTRICAL_UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]> = {
+  a: "current",
+  ka: "current",
+  ma: "current",
+  v: "voltage",
+  kv: "voltage",
+  va: "apparent_power",
+  kva: "apparent_power",
+  lx: "illuminance",
+  lux: "illuminance",
+};
+
+/** Every unit the engine converts with its quantity kind: the requirements and the note reader. */
+export const ENGINE_UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]> = {
+  ...UNIT_KINDS,
+  ...ELECTRICAL_UNIT_KINDS,
+};
+
+/**
+ * The electrical units as a document must write them to be read without a person (R55, the
+ * datasheet comparison): folding would read "a" (a French word) as the ampere and "MA" (mega) as
+ * the milliampere.
+ */
+export const ELECTRICAL_UNITS_WRITTEN: ReadonlySet<string> = new Set([
+  "A",
+  "kA",
+  "mA",
+  "V",
+  "kV",
+  "VA",
+  "kVA",
+  "lx",
+  "lux",
+]);
+
+/**
+ * A capital M before a letter (MW, MVA, MA): a mega prefix, which folding would turn into milli.
+ * The engine refuses it (engine/src/units.rs, `mega_prefix`); a capital M before a digit or a
+ * sign (M3/h, M/s) is the metre.
+ */
+export const megaPrefix = (unit: string) => /^\s*M\p{L}/u.test(unit.normalize("NFKC"));
+
+/** The quantity kind of a unit the engine converts, as the engine reads it, or null. */
+export function engineUnitKind(unit: string): (typeof PROPOSED_QUANTITY_KINDS)[number] | null {
+  return megaPrefix(unit) ? null : (ENGINE_UNIT_KINDS[foldUnit(unit)] ?? null);
+}
 
 /**
  * A value as written (threshold, tolerance, input value), as engine/src/lib.rs reads it: at most

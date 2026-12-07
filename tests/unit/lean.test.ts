@@ -291,6 +291,213 @@ describe("rule amendments of step 31 in Lean", () => {
       expect((await checkWithLean(await leanInput(request))).status).toBe("proved");
   });
 
+  it("proves electrical thresholds across prefixes, and refutes one below its minimum (R49)", async () => {
+    const proved: EngineRequest[] = [
+      {
+        rule: "threshold",
+        inputs: { value: { value: "10 000", unit: "A" } },
+        requirement: { comparator: "ge", threshold: { value: "10", unit: "kA" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "30", unit: "mA" } },
+        requirement: { comparator: "le", threshold: { value: "0,03", unit: "A" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "630", unit: "kVA" } },
+        requirement: { comparator: "le", threshold: { value: "800 000", unit: "VA" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "0,4", unit: "kV" } },
+        requirement: { comparator: "ge", threshold: { value: "400", unit: "V" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "500", unit: "lux" } },
+        requirement: { comparator: "ge", threshold: { value: "300", unit: "lx" } },
+      },
+    ];
+    for (const request of proved)
+      expect(
+        (await checkWithLean(await leanInput(request))).status,
+        request.inputs.value?.unit,
+      ).toBe("proved");
+    const below: EngineRequest = {
+      rule: "threshold",
+      inputs: { value: { value: "6", unit: "kA" } },
+      requirement: { comparator: "ge", threshold: { value: "10", unit: "kA" } },
+    };
+    expect((await checkWithLean(await leanInput(below))).status).toBe("refuted");
+  }, 120_000);
+
+  it("proves and refutes a power balance, and rejects a forged power factor (R50)", async () => {
+    const board = (transformer: string): EngineRequest => ({
+      rule: "power_balance",
+      inputs: {
+        "source.1": { value: transformer, unit: "kVA" },
+        "consumer.1.power": { value: "200", unit: "kW" },
+        "consumer.1.utilisation": { value: "0,8", unit: "1" },
+        "consumer.1.simultaneity": { value: "0,9", unit: "1" },
+        "consumer.2.power": { value: "150", unit: "kW" },
+        "consumer.2.utilisation": { value: "1", unit: "1" },
+        "consumer.2.simultaneity": { value: "0,6", unit: "1" },
+        power_factor: { value: "0,8", unit: "1" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
+    });
+    expect((await checkWithLean(await leanInput(board("400")))).status).toBe("proved");
+    const short = await leanInput(board("315"));
+    expect((await checkWithLean(short)).status).toBe("refuted");
+    // The same certificate with a power factor of 1 does not match what Lean recomputes.
+    const forged = { ...short, ins: [{ value: "1", unit: "1" }] };
+    expect((await checkWithLean(forged)).status).toBe("rejected");
+  }, 120_000);
+
+  it("proves a power balance of 100 consumers, the most a list holds (R50)", async () => {
+    const inputs: EngineRequest["inputs"] = {
+      "source.1": { value: "1000", unit: "kVA" },
+      "source.2": { value: "630", unit: "kVA" },
+      power_factor: { value: "0,85", unit: "1" },
+    };
+    for (let i = 1; i <= 100; i++) {
+      inputs[`consumer.${i}.power`] = { value: `${(i % 17) + 3},${i % 10}`, unit: "kW" };
+      inputs[`consumer.${i}.utilisation`] = { value: "0,8", unit: "1" };
+      inputs[`consumer.${i}.simultaneity`] = { value: `0,${(i % 9) + 1}`, unit: "1" };
+    }
+    const request: EngineRequest = {
+      rule: "power_balance",
+      inputs,
+      requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
+    };
+    const outcome = await checkWithLean(await leanInput(request));
+    expect(outcome.status).toBe("proved");
+  }, 120_000);
+
+  it("proves and refutes the cable sizing chain, and rejects a forged device factor (R51)", async () => {
+    const circuit = (tabulated: string, factor?: string): EngineRequest => ({
+      rule: "permissible_current_vs_device",
+      inputs: {
+        tabulated_current: { value: tabulated, unit: "A" },
+        "correction.1": { value: "0,91", unit: "1" },
+        "correction.2": { value: "0,8", unit: "1" },
+        device_rating: { value: "63", unit: "A" },
+        ...(factor && { device_factor: { value: factor, unit: "1" } }),
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "A" } },
+    });
+    expect((await checkWithLean(await leanInput(circuit("100")))).status).toBe("proved");
+    expect((await checkWithLean(await leanInput(circuit("80")))).status).toBe("refuted");
+    const fuse = await leanInput(circuit("100", "1,2"));
+    expect((await checkWithLean(fuse)).status).toBe("refuted");
+    // The same certificate with the device factor dropped does not match what Lean recomputes.
+    const forged = { ...fuse, ins: fuse.ins?.slice(0, 2) };
+    expect((await checkWithLean(forged)).status).toBe("rejected");
+    // A correction factor in amperes is not a correction factor.
+    const amps = await leanInput(circuit("100"));
+    const wrong = {
+      ...amps,
+      xs: [{ kind: "q" as const, x: { value: "0,91", unit: "A" } }, ...(amps.xs ?? []).slice(1)],
+    };
+    expect((await checkWithLean(wrong)).status).toBe("rejected");
+    const device = await leanInput({
+      rule: "device_rating_vs_design_current",
+      inputs: {
+        device_rating: { value: "63", unit: "A" },
+        design_current: { value: "52", unit: "A" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
+    });
+    expect((await checkWithLean(device)).status).toBe("proved");
+  }, 120_000);
+
+  it("proves a voltage drop decided by squaring, the sine derived from the cosine (R52)", async () => {
+    const feeder = (cos: string): EngineRequest => ({
+      rule: "voltage_drop",
+      inputs: {
+        phase_factor: { value: "1", unit: "1" },
+        current: { value: "100", unit: "A" },
+        length: { value: "50", unit: "m" },
+        cross_section: { value: "25", unit: "mm2" },
+        resistivity: { value: "0,0225", unit: "ohm.mm2/m" },
+        reactance: { value: "0,08", unit: "m\u03a9/m" },
+        power_factor: { value: cos, unit: "1" },
+        voltage: { value: "400", unit: "V" },
+      },
+      requirement: { comparator: "le", threshold: { value: "1", unit: "%" } },
+    });
+    // 0,96 % against 1 %.
+    const derived = await leanInput(feeder("0,8"));
+    expect(derived.method).toBe("voltageDropDerived");
+    expect(derived.ins?.[7]).toEqual({ value: "0,600000000000", unit: "1" });
+    expect((await checkWithLean(derived)).status).toBe("proved");
+    // cos 0,85: 1,009 % against 1 %, refuted; the shown drop uses the sine rounded up.
+    const irrational = await leanInput(feeder("0,85"));
+    expect(irrational.ins?.[7]).toEqual({ value: "0,526782687643", unit: "1" });
+    expect((await checkWithLean(irrational)).status).toBe("refuted");
+    // A sine one digit too high or too low is no rounded-up sine; a sine untied to the cosine
+    // (0,1 with cos 0,8) is refused too.
+    const forge = (input: LeanInput, value: string) => ({
+      ...input,
+      ins: input.ins?.map((q, i) => (i === 7 ? { value, unit: "1" } : q)),
+    });
+    for (const value of ["0,526782687644", "0,526782687642"]) {
+      expect((await checkWithLean(forge(irrational, value))).status).toBe("rejected");
+    }
+    expect((await checkWithLean(forge(derived, "0,1"))).status).toBe("rejected");
+    // The method that took a stated sine is gone: nothing is proved through it.
+    expect(
+      (await checkWithLean({ ...derived, method: "voltageDrop" as LeanInput["method"] })).status,
+    ).toBe("proof_unavailable");
+  }, 120_000);
+
+  it("proves a breaking capacity against a short-circuit current recomputed by squares (R53)", async () => {
+    const fault = (capacity: string, r = "12", x = "16"): EngineRequest => ({
+      rule: "breaking_capacity_vs_impedance",
+      inputs: {
+        breaking_capacity: { value: capacity, unit: "kA" },
+        voltage: { value: "230", unit: "V" },
+        "factor.1": { value: "1,05", unit: "1" },
+        loop_resistance: { value: r, unit: "mohm" },
+        loop_reactance: { value: x, unit: "m\u03a9" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "A" } },
+    });
+    // Ik = 241,5 V / 20 mohm = 12 075 A.
+    const held = await leanInput(fault("15"));
+    expect(held.method).toBe("shortCircuit");
+    expect(held.ins?.[4]).toEqual({ value: "12075,000000000000", unit: "A" });
+    expect((await checkWithLean(held)).status).toBe("proved");
+    expect((await checkWithLean(await leanInput(fault("10")))).status).toBe("refuted");
+    // An irrational impedance: the current shown is rounded up, and one unit off is rejected.
+    const irrational = await leanInput(fault("20", "10", "10"));
+    expect((await checkWithLean(irrational)).status).toBe("proved");
+    const shown = irrational.ins?.[4];
+    if (!shown) throw new Error("no current");
+    const [int, frac = ""] = shown.value.split(",");
+    const lower = (BigInt(`${int}${frac}`) - 1n).toString();
+    const forged = {
+      ...irrational,
+      ins: irrational.ins?.map((q, i) =>
+        i === 4 ? { value: `${lower.slice(0, -12)},${lower.slice(-12)}`, unit: "A" } : q,
+      ),
+    };
+    expect((await checkWithLean(forged)).status).toBe("rejected");
+    // A factor dropped does not match the certificate.
+    expect((await checkWithLean({ ...held, xs: [] })).status).toBe("rejected");
+    // The stated current: the first link's method, a current covering another.
+    const stated = await leanInput({
+      rule: "breaking_capacity_vs_short_circuit",
+      inputs: {
+        breaking_capacity: { value: "15", unit: "kA" },
+        short_circuit_current: { value: "12", unit: "kA" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "kA" } },
+    });
+    expect((await checkWithLean(stated)).status).toBe("proved");
+  }, 120_000);
+
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });

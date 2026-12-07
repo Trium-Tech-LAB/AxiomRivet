@@ -1,11 +1,11 @@
 // Numbers and units as a calculation note writes them (R19). Pure functions, no I/O.
 
-import { foldUnit, type QuantityKind, UNIT_KINDS } from "../requirements/values";
+import { ENGINE_UNIT_KINDS, foldUnit, type QuantityKind } from "../requirements/values";
 
 /**
  * Units read after a number, as written, longest first so that "m³/h" wins over "m". Each is
  * stored folded (`foldUnit`); the quantity kind is the engine's when the engine converts the unit
- * (`UNIT_KINDS`), else null: the value is still listed, a rule cannot read it yet.
+ * (`ENGINE_UNIT_KINDS`), else null: the value is still listed, a rule cannot read it yet.
  */
 const WRITTEN_UNITS = [
   // Volume flows, also per person or per area (ratios of R20).
@@ -56,6 +56,16 @@ const WRITTEN_UNITS = [
   "mm",
   "cm",
   "m",
+  // Electrical power (R49), case as written: "A" and "V" only in capitals, never the word "a".
+  "kVA",
+  "VA",
+  "kV",
+  "kA",
+  "mA",
+  "lux",
+  "lx",
+  "V",
+  "A",
   // Temperatures, ratios.
   "°C",
   "K",
@@ -74,7 +84,7 @@ const ALIASES: Record<string, string> = {
 export function canonicalUnit(written: string): { unit: string; kind: QuantityKind | null } {
   const folded = foldUnit(written);
   const unit = ALIASES[folded] ?? folded;
-  return { unit, kind: UNIT_KINDS[unit] ?? null };
+  return { unit, kind: ENGINE_UNIT_KINDS[unit] ?? null };
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");

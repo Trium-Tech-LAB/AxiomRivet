@@ -57,6 +57,14 @@ export const requirementByKey = (key: string) => DS_REQUIREMENTS.find((r) => r.k
 
 export const DATASHEETS = DS_PIECES.filter((p) => p.role === "datasheet").map((p) => p.key);
 
+/**
+ * Fire safety, derived from the fixture, never from the code measured: smoke control, and the
+ * emergency luminaire (emergency lighting is fire safety, maintainer's decision, 2026-12-07). A
+ * value within its bound is counted there, never shown (R28).
+ */
+export const fireSafetyPiece = (datasheet: DsPieceKey) =>
+  pieceOf(datasheet).entry?.workPackage === "DES" || datasheet === "ft-baes-01";
+
 /** The ideal comparisons: every expected row, citing whole lines and whole requirement passages. */
 export function oracleFile(fragments: DsFragment[]): ObservedFile {
   const fragmentOf = (piece: DsPieceKey, line: string) => {
@@ -68,9 +76,8 @@ export function oracleFile(fragments: DsFragment[]): ObservedFile {
     requirement_id: key,
     passage: requirementByKey(key)?.passage ?? "",
   });
-  // Smoke control is fire safety: a value within its bound is counted, never shown (R28).
   const hides = (c: (typeof CASES)[number], flag: string) =>
-    flag === "within" && pieceOf(c.datasheet).entry?.workPackage === "DES";
+    flag === "within" && fireSafetyPiece(c.datasheet);
   const comparisons: ObservedComparison[] = CASES.map((c) => ({
     datasheet: c.datasheet,
     outcome: "compared",

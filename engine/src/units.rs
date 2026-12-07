@@ -30,6 +30,22 @@ pub enum Dimension {
     /// An absolute temperature, in kelvin; degrees Celsius are converted by adding 273.15.
     Temperature,
     PressurePerLength,
+    /// Electric current (R49): a design current, a rating, a short-circuit current, a breaking
+    /// capacity.
+    Current,
+    /// Electric voltage (R49).
+    Voltage,
+    /// Apparent power (R49), in volt-amperes; never converted to or from an active power.
+    ApparentPower,
+    /// Illuminance (R49), in lux.
+    Illuminance,
+    /// Resistivity of a conductor (R52), in ohm metres; usually written in ohm square
+    /// millimetres per metre.
+    Resistivity,
+    /// Reactance per unit length of a cable (R52), in ohms per metre.
+    ReactancePerLength,
+    /// A resistance or a reactance (R53), in ohms.
+    Resistance,
 }
 
 impl Dimension {
@@ -54,6 +70,13 @@ impl Dimension {
             Dimension::SpecificHeat => "J/(kg.K)",
             Dimension::Temperature => "K",
             Dimension::PressurePerLength => "Pa/m",
+            Dimension::Current => "A",
+            Dimension::Voltage => "V",
+            Dimension::ApparentPower => "VA",
+            Dimension::Illuminance => "lx",
+            Dimension::Resistivity => "ohm.m",
+            Dimension::ReactancePerLength => "ohm/m",
+            Dimension::Resistance => "ohm",
         }
     }
 
@@ -74,6 +97,14 @@ impl Dimension {
     }
 }
 
+/// A unit written with a capital M before a letter (MW, MVA, MA, MΩ): a mega prefix, which
+/// folding would turn into milli, a factor of 10^9. Refused rather than misread (R49 to R53);
+/// a capital M before a digit or a sign (M3/h, M/s) is the metre.
+pub fn mega_prefix(unit: &str) -> bool {
+    let mut chars = unit.trim_start().chars();
+    chars.next() == Some('M') && chars.next().is_some_and(char::is_alphabetic)
+}
+
 /// Folds a unit as written: lower case, no spaces, superscript two and three as digits.
 pub fn fold(unit: &str) -> String {
     unit.chars()
@@ -90,6 +121,9 @@ pub fn fold(unit: &str) -> String {
 /// (dimension, numerator, denominator) of the factor to SI, or None for an unknown unit.
 pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
     use Dimension::*;
+    if mega_prefix(unit) {
+        return None;
+    }
     Some(match fold(unit).as_str() {
         "m" => (Length, 1, 1),
         "cm" => (Length, 1, 100),
@@ -129,6 +163,30 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // Affine: the reader adds 273.15 after this factor (see `CELSIUS_OFFSET`).
         "°c" | "degc" => (Temperature, 1, 1),
         "pa/m" => (PressurePerLength, 1, 1),
+        // R49. Folding loses case: "ma" is the milliampere (residual current devices), never a
+        // megaampere; no megavolt-ampere or megawatt, whose folded spellings would read as milli.
+        "a" => (Current, 1, 1),
+        "ka" => (Current, 1000, 1),
+        "ma" => (Current, 1, 1000),
+        "v" => (Voltage, 1, 1),
+        "kv" => (Voltage, 1000, 1),
+        "va" => (ApparentPower, 1, 1),
+        "kva" => (ApparentPower, 1000, 1),
+        "lx" | "lux" => (Illuminance, 1, 1),
+        // R52. The ohm folds to a lower-case omega from either of its code points (U+03A9,
+        // U+2126). As for the ampere, "mω" is the milliohm, never a megohm.
+        "ohm.mm2/m"
+        | "ohm\u{00b7}mm2/m"
+        | "\u{03c9}.mm2/m"
+        | "\u{03c9}\u{00b7}mm2/m"
+        | "\u{03c9}mm2/m" => (Resistivity, 1, 1_000_000),
+        "ohm.m" | "ohm\u{00b7}m" | "\u{03c9}.m" | "\u{03c9}\u{00b7}m" => (Resistivity, 1, 1),
+        "ohm/m" | "\u{03c9}/m" => (ReactancePerLength, 1, 1),
+        "mohm/m" | "m\u{03c9}/m" => (ReactancePerLength, 1, 1000),
+        "ohm/km" | "\u{03c9}/km" => (ReactancePerLength, 1, 1000),
+        // R53: a resistance or a reactance of the fault loop.
+        "ohm" | "\u{03c9}" => (Resistance, 1, 1),
+        "mohm" | "m\u{03c9}" => (Resistance, 1, 1000),
         _ => return None,
     })
 }

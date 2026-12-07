@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { ElectricalStatement } from "@/components/electrical/ElectricalStatement";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
@@ -49,7 +50,16 @@ type Data = Awaited<ReturnType<typeof listChecks>>;
 type Check = Data["deliverables"][number]["checks"][number];
 type Outcome =
   | { ok: true }
-  | { ok: false; error: "notValidated" | "stale" | "invalid" | "forbidden" | "workPackage" };
+  | {
+      ok: false;
+      error:
+        | "notValidated"
+        | "stale"
+        | "invalid"
+        | "forbidden"
+        | "workPackage"
+        | "emergencyLighting";
+    };
 
 const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
@@ -84,7 +94,7 @@ function inputSlots(check: Check) {
  */
 function FireSafetyBar({ checks }: { checks: Check[] }) {
   const t = useT();
-  const smoke = checks.filter((c) => c.smokeRule);
+  const smoke = checks.filter((c) => c.fireSafetyRule);
   const count = (state: string) => smoke.filter((c) => c.result?.state === state).length;
   return (
     <FireSafetyStatement>
@@ -136,6 +146,7 @@ function ChecksPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("checks.intro")}</p>
+      {checks.workPackages.some((w) => w.trade === "electrical_power") && <ElectricalStatement />}
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -180,7 +191,7 @@ function ChecksPage() {
             className="flex flex-col gap-4 rounded-lg border p-4"
           >
             <h2 className="text-lg font-semibold">{deliverable.title}</h2>
-            {(deliverable.smokeControl || deliverable.checks.some((c) => c.smokeRule)) && (
+            {(deliverable.smokeControl || deliverable.checks.some((c) => c.fireSafetyRule)) && (
               <FireSafetyBar checks={deliverable.checks} />
             )}
             <NewCheck

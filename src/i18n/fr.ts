@@ -1193,11 +1193,26 @@ export const fr: Messages = {
       smoke_opening_velocity: "Désenfumage : vitesse à une ouverture (débit / surface libre)",
       smoke_class_match:
         "Désenfumage : classe d'un ventilateur ou d'un volet rapportée à la classe exigée",
+      power_balance:
+        "Bilan de puissance : sources contre les charges multipliées par leurs coefficients d'utilisation et de simultanéité",
+      device_rating_vs_design_current:
+        "Dimensionnement des câbles (1) : courant assigné ou de réglage de la protection contre le courant d'emploi",
+      permissible_current_vs_device:
+        "Dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
+      voltage_drop:
+        "Chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance",
+      breaking_capacity_vs_short_circuit:
+        "Pouvoir de coupure de la protection contre le courant de court-circuit indiqué",
+      breaking_capacity_vs_impedance:
+        "Pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
+      emergency_illuminance:
+        "Éclairage de sécurité : éclairement indiqué contre le minimum (sécurité incendie, écarts possibles seulement)",
     },
     ruleGroups: {
       general: "Général",
       hvac: "Ventilation, chauffage et rafraîchissement",
       smoke_control: "Désenfumage",
+      electrical_power: "Courants forts",
     },
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
     workPackage: "Lot",
@@ -1234,6 +1249,27 @@ export const fr: Messages = {
       temperature_outdoor: "Température extérieure",
       temperature_extract: "Température de l'air extrait",
       stated_class: "Composante de la classe annoncée",
+      source: "Puissance du branchement ou du transformateur",
+      consumer: "Charge",
+      utilisation: "Coefficient d'utilisation",
+      simultaneity: "Coefficient de simultanéité",
+      power_factor: "Facteur de puissance (cos \u03c6)",
+      device_rating: "Courant assigné ou de réglage de la protection (In, Ir)",
+      design_current: "Courant d'emploi (Ib)",
+      tabulated_current: "Courant tabulé du câble",
+      correction: "Facteur de correction",
+      device_factor: "Coefficient appliqué au courant de la protection par le texte applicable",
+      phase_factor: "Coefficient de phase (1 en triphasé, 2 en monophasé, tel qu'indiqué)",
+      current: "Courant",
+      cross_section: "Section du conducteur",
+      resistivity: "Résistivité du conducteur",
+      reactance: "Réactance linéique",
+      voltage: "Tension de référence de la chute",
+      breaking_capacity: "Pouvoir de coupure de la protection",
+      short_circuit_current: "Courant de court-circuit",
+      loop_resistance: "Résistance de la boucle de défaut",
+      loop_reactance: "Réactance de la boucle de défaut",
+      factor: "Coefficient fixé par le texte applicable (facteur de tension, de charge)",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -1250,6 +1286,10 @@ export const fr: Messages = {
     ranks: "Rangs, annoncé / exigé",
     fireSafetyLine: "Écarts possibles seulement, jamais un avis de sécurité.",
     fireSafetyMore: "Énoncé complet",
+    electricalLine:
+      "Courants forts : ne remplace ni la vérification initiale par un organisme d'inspection, ni aucune attestation requise avant la mise sous tension.",
+    electricalStatement:
+      "L'outil compare les valeurs qu'indique une note de courants forts aux exigences qu'une personne a validées, en recalcule certaines à partir des données indiquées, et liste les écarts possibles avec leurs sources. Il ne dit pas qu'une installation est sûre ni qu'elle peut être mise sous tension. Il ne remplace ni le concepteur, ni la vérification initiale de l'installation par un organisme d'inspection, ni aucune attestation que l'installation exige avant sa mise sous tension, ni les essais sur site. L'éclairement et l'uniformité sont repris tels que le logiciel du concepteur les indique, jamais recalculés. L'éclairage de sécurité est une installation de sécurité : son rapprochement ne liste que des écarts possibles, jamais un bloc trouvé.",
     possibleGaps: "{count} écarts possibles",
     notShown: "{count} non affichés",
     notShownHint:
@@ -1302,6 +1342,8 @@ export const fr: Messages = {
       forbidden: "Vous n'avez pas le droit de faire cela dans ce projet.",
       workPackage:
         "Ce projet a un lot de désenfumage : indiquez le lot du livrable avant d'y ajouter une vérification avec une autre règle.",
+      emergencyLighting:
+        "Cette exigence porte sur l'éclairement de sécurité : vérifiez-la avec la règle d'éclairage de sécurité, qui ne montre que des écarts possibles. Une exigence vérifiée avec cette règle n'en prend pas d'autre.",
     },
   },
   requirements: {
@@ -1358,6 +1400,10 @@ export const fr: Messages = {
       air_change_rate: "Taux de renouvellement d'air",
       power_per_area: "Puissance surfacique",
       pressure_per_length: "Perte de charge linéique",
+      current: "Intensité",
+      voltage: "Tension",
+      apparent_power: "Puissance apparente",
+      illuminance: "Éclairement",
     },
     classTitle: "Classe exigée",
     classHint:
@@ -1445,6 +1491,7 @@ export const fr: Messages = {
       tag_reading: "Repères lus sur un plan",
       duration_value: "Durée calibrée",
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
+      lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -1706,6 +1753,14 @@ export const fr: Messages = {
       pressurised_space_differential: "Différence de pression d'un volume mis en surpression",
       smoke_fan_class: "Classe requise d'un ventilateur de désenfumage",
       smoke_damper_class: "Classe requise d'un volet de désenfumage",
+      supply_power_max: "Puissance apparente maximale du branchement ou du transformateur",
+      board_spare_capacity: "Réserve minimale d'un tableau",
+      voltage_drop_max: "Chute de tension maximale",
+      cable_section_min: "Section de câble minimale",
+      breaking_capacity_min: "Pouvoir de coupure minimal d'un appareil de protection",
+      illuminance_min: "Éclairement moyen à maintenir minimal d'un local ou d'une zone",
+      emergency_illuminance_min: "Éclairement minimal de l'éclairage de sécurité",
+      illuminance_uniformity_min: "Uniformité minimale de l'éclairement (minimum sur moyenne)",
     },
     deliverables: {
       air_flow_note: "Note de calcul des débits et bilan aéraulique",
@@ -1721,6 +1776,14 @@ export const fr: Messages = {
       smoke_zone_drawings: "Plans des zones de désenfumage",
       smoke_fan_datasheet: "Fiche technique de ventilateur de désenfumage",
       smoke_damper_datasheet: "Fiche technique de volet de désenfumage",
+      power_balance_note: "Bilan de puissance",
+      cable_calculation_note:
+        "Note de calcul des câbles (sections, chutes de tension, courants de court-circuit, sélectivité)",
+      single_line_diagrams: "Schémas unifilaires",
+      switchboard_schedules: "Carnets de tableaux",
+      lighting_study: "Étude d'éclairage",
+      emergency_lighting_drawings: "Plans d'éclairage de sécurité",
+      test_report: "Procès-verbal d'essais",
     },
   },
   intake: {
@@ -2374,7 +2437,7 @@ export const fr: Messages = {
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
-        "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez au BE le fichier de cet indice, ou renvoyez l'indice.",
+        "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez le fichier de cet indice à celui qui l'a produit (BE interne ou externe), ou renvoyez l'indice.",
       noteFileRequired: "L'indice d'une note de calcul s'enregistre avec son fichier.",
       noAccount: "Refusé.",
       invalid: "Refusé.",
@@ -2739,6 +2802,7 @@ export const fr: Messages = {
       precedence: "Primauté décidée par la règle",
       requirement_proposal: "Exigences proposées",
       smoke_reconciliation: "Rapprochement du désenfumage",
+      lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },
@@ -3152,6 +3216,77 @@ export const fr: Messages = {
         "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
+    },
+  },
+  lighting: {
+    open: "Éclairage de sécurité",
+    title: "Éclairage de sécurité : blocs par local ou cheminement",
+    intro:
+      "Chaque local ou cheminement d'évacuation d'une note de courants forts, avec les blocs d'éclairage de sécurité que la note lui donne, tel qu'une personne l'a saisi depuis un passage de la note, confronté aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans d'un lot courants forts. Chaque bloc manquant ou en trop est listé avec sa source, pour qu'une personne tranche ; l'outil ne tranche rien. Seuls les locaux, cheminements et blocs saisis sont recherchés, et un bloc en trop n'est recherché que sous un préfixe de repère qu'utilisent les blocs saisis. L'éclairement et l'uniformité sont calculés par le logiciel du concepteur : leurs valeurs indiquées sont vérifiées face aux exigences sur l'écran des vérifications, jamais recalculées.",
+    indicative: "Non validé, résultat indicatif",
+    earlierZones:
+      "{count} locaux ou cheminements ont été saisis sur un indice antérieur d'une note et ne sont pas rapprochés : saisissez-les à nouveau sur l'indice en cours.",
+    external: "L'éclairage de sécurité n'est lu que par les comptes de l'entreprise.",
+    noNote:
+      "Aucune note de courants forts : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot courants forts.",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun bloc n'est recherché.",
+    drawingsOff:
+      "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; ce rapprochement s'appuie donc sur les bordereaux et DPGF seulement : aucun bloc n'est dit manquant sur les plans ou en trop. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot courants forts ; aucun bloc n'est donc dit manquant sur ces plans ou en trop.",
+    drawingsOn: "Activer les plans pour cette vue",
+    drawingsBack: "Désactiver les plans",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    zones: {
+      title: "Locaux et cheminements des notes",
+      none: "Aucun local ni cheminement saisi.",
+      units: "Blocs d'éclairage de sécurité",
+      withdraw: "Retirer {zone}",
+    },
+    form: {
+      title: "Saisir un local ou un cheminement",
+      intro:
+        "Saisissez chaque local ou cheminement d'évacuation tel que la note le donne ; saisir à nouveau un local ou cheminement du même nom le remplace. Les repères sont séparés par des virgules.",
+      note: "Note",
+      zone: "Local ou cheminement",
+      units: "Blocs d'éclairage de sécurité (repères)",
+      fragment: "Passage de la note",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer",
+    },
+    kinds: { unit: "Bloc d'éclairage de sécurité" },
+    counts: {
+      title: "Décompte",
+      items:
+        "{zones} locaux ou cheminements, {items} blocs, dont {notSought} non lus par le motif de repère (listés)",
+      schedules:
+        "Bordereaux et DPGF : {sought} blocs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawings:
+        "Plans : {sought} blocs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      schedulesMissing: "Absents des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, dans aucun local ni cheminement",
+      drawingsMissing: "Absents des plans",
+      drawingsExtra: "Sur les plans, dans aucun local ni cheminement",
+      notSought: "Non lus par le motif de repère",
+      notRead: "Plans non lus",
+      unreadable: "Pages de plans non lues",
+      empty: "Rien de listé.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage de la note, ou le document n'est pas une note de courants forts.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des locaux et cheminements.",
+      invalid:
+        "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple BAES-11), une seule fois, et un local ou cheminement nomme au moins un bloc.",
     },
   },
   equipment: {

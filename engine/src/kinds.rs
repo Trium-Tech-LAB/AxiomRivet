@@ -1,5 +1,5 @@
-//! The generic rule kinds of R20 and the HVAC and smoke control formulas of R24, R25, R27 and
-//! R29. Every value is an exact rational; every comparison is one cross-multiplied inequality
+//! The generic rule kinds of R20, the HVAC and smoke control formulas of R24, R25, R27 and R29,
+//! and the electrical power formulas of R50 onwards. Every value is an exact rational; every comparison is one cross-multiplied inequality
 //! between a value A and a bound B, both computed from the inputs as written and the threshold
 //! a person validated. No threshold, coefficient or constant of any trade is written here: each
 //! comes from the request (the contract, the deployer's standards or the note itself).
@@ -29,13 +29,20 @@ pub enum Kind {
     /// A = |sum of the parts - total|, B = threshold, or threshold x total (R20 `sum_balance`).
     SumBalance,
     /// A = sum of one side, B = sum of the other side plus the threshold, or times one plus the
-    /// threshold (R24 supply and extract per zone, R25 fan duty, R29 installed power).
+    /// threshold (R24 supply and extract per zone, R25 fan duty, R29 installed power, R50 power
+    /// balance).
     Covers,
     /// A = |stated - recomputed|, B = threshold, or threshold x recomputed (R20
     /// `stated_result_consistency`).
     Consistency,
     /// A = |t_supply - t_outdoor| / |t_extract - t_outdoor|, B = threshold (R24).
     HeatRecovery,
+    /// A = the voltage drop b I L (rho cos / S + x sin), or that drop over the voltage, B =
+    /// threshold (R52). The sine is the root of 1 - cos^2, decided exactly by squaring.
+    VoltageDrop,
+    /// A = the breaking capacity, B = the short-circuit current recomputed from the stated
+    /// impedances, F U / sqrt(R^2 + X^2), plus the threshold (R53); decided by squaring.
+    ShortCircuit,
     /// A = components whose stated rank reaches the required rank, B = components (R20
     /// `classification_match`).
     Classification,
@@ -103,6 +110,42 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "power_balance",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "device_rating_vs_design_current",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "permissible_current_vs_device",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "breaking_capacity_vs_short_circuit",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "breaking_capacity_vs_impedance",
+        version: 1,
+        kind: Kind::ShortCircuit,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "voltage_drop",
+        version: 1,
+        kind: Kind::VoltageDrop,
+        comparators: MAX,
+    },
+    KindDef {
         id: "stated_duct_velocity",
         version: 1,
         kind: Kind::Consistency,
@@ -140,6 +183,26 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "ratio_min" | "ratio_max" => &["numerator", "denominator"],
         "sum_balance" => &["total"],
         "fan_pressure_vs_network" => &["fan_available", "density"],
+        "power_balance" => &["power_factor"],
+        "device_rating_vs_design_current" => &["device_rating", "design_current"],
+        "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
+        "breaking_capacity_vs_short_circuit" => &["breaking_capacity", "short_circuit_current"],
+        "breaking_capacity_vs_impedance" => &[
+            "breaking_capacity",
+            "voltage",
+            "loop_resistance",
+            "loop_reactance",
+        ],
+        "voltage_drop" => &[
+            "phase_factor",
+            "current",
+            "length",
+            "cross_section",
+            "resistivity",
+            "reactance",
+            "power_factor",
+            "voltage",
+        ],
         "stated_duct_velocity" => &["flow", "area", "stated"],
         "coil_power_consistency" => &[
             "flow",
@@ -175,6 +238,12 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             &[("supply", &[]), ("extract", &[])]
         }
         "installed_power_vs_load" => &[("installed", &[]), ("load", &[])],
+        "power_balance" => &[
+            ("source", &[]),
+            ("consumer", &["power", "utilisation", "simultaneity"]),
+        ],
+        "permissible_current_vs_device" => &[("correction", &[])],
+        "breaking_capacity_vs_impedance" => &[("factor", &[])],
         "fan_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -215,6 +284,9 @@ struct Computed {
     unit: &'static str,
     computed: Option<(BigRational, &'static str)>,
     ranks: Option<Vec<[usize; 2]>>,
+    /// The value and bound displayed when they are not A and B themselves: the voltage drop
+    /// decided by squaring (R52) shows the drop, not the squared sides of its certificate.
+    shown: Option<(BigRational, BigRational)>,
 }
 
 /// Evaluates one request of a rule of this module. Errors of the request (a missing threshold
@@ -263,10 +335,10 @@ pub fn evaluate(rule: &KindDef, request: &Request) -> Result<Outcome, String> {
                     State::Violated
                 },
                 reason: None,
-                value: Some(value_out(&c.a, c.unit)),
+                value: Some(value_out(c.shown.as_ref().map_or(&c.a, |s| &s.0), c.unit)),
                 bound: threshold.map(|(d, t)| value_out(&t, d.si_unit())),
                 tolerance: None,
-                effective_bound: Some(value_out(&c.b, c.unit)),
+                effective_bound: Some(value_out(c.shown.as_ref().map_or(&c.b, |s| &s.1), c.unit)),
                 interval: None,
                 pi_bound: None,
                 certificate: Some(cert),
@@ -407,6 +479,8 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::Covers => covers(rule, request, &inputs),
         Kind::Consistency => consistency(rule, request, &inputs),
         Kind::HeatRecovery => heat_recovery(request, &inputs),
+        Kind::VoltageDrop => voltage_drop(request, &inputs),
+        Kind::ShortCircuit => short_circuit(request, &inputs),
         Kind::Classification => classification(request),
     }
 }
@@ -434,6 +508,7 @@ fn ratio(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         unit: dimension.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
     })
 }
 
@@ -479,6 +554,7 @@ fn sum_balance(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         unit: dimension.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
     })
 }
 
@@ -508,6 +584,18 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             let (_, load) = plain_list(inputs, "load", Some(Dimension::Power))?;
             (sum(&installed), sum(&load), Dimension::Power)
         }
+        "power_balance" => power_balance(inputs)?,
+        "device_rating_vs_design_current" => (
+            inputs.read("device_rating", Dimension::Current)?,
+            inputs.read("design_current", Dimension::Current)?,
+            Dimension::Current,
+        ),
+        "permissible_current_vs_device" => permissible_current(inputs)?,
+        "breaking_capacity_vs_short_circuit" => (
+            inputs.read("breaking_capacity", Dimension::Current)?,
+            inputs.read("short_circuit_current", Dimension::Current)?,
+            Dimension::Current,
+        ),
         "fan_pressure_vs_network" => {
             let fan = inputs.read("fan_available", Dimension::Pressure)?;
             let sections = inputs.count("section", true)?;
@@ -564,6 +652,7 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
         unit: dimension.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
     })
 }
 
@@ -573,8 +662,79 @@ fn reference_side(id: &str) -> &'static str {
         "supply_extract_overpressure" => "extract",
         "supply_extract_underpressure" => "supply",
         "installed_power_vs_load" => "load",
+        "power_balance" => "consumer",
+        "device_rating_vs_design_current" => "design_current",
+        "permissible_current_vs_device" => "device_rating",
+        "breaking_capacity_vs_short_circuit" => "short_circuit_current",
         _ => "network",
     }
+}
+
+/// R50: the power of the sources (A, the supply or transformers, summed) against the demand of
+/// the consumers (B), each consumer its stated power times its stated utilisation and
+/// simultaneity factors. Sources and consumers share one dimension, active or apparent power;
+/// consumers in active power against sources in apparent power are divided by the stated power
+/// factor, never an assumed one.
+fn power_balance(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let (source_dim, sources) = plain_list(inputs, "source", None)?;
+    if !matches!(source_dim, Dimension::Power | Dimension::ApparentPower) {
+        return Err("dimension_not_supported:source.1".into());
+    }
+    let consumers = inputs.count("consumer", false)?;
+    let mut consumer_dim = None;
+    let mut demand = zero();
+    for i in 1..=consumers {
+        let name = format!("consumer.{i}.power");
+        let (d, power) = read_any(inputs.get(&name)?, &name)?;
+        if !matches!(d, Dimension::Power | Dimension::ApparentPower) {
+            return Err(format!("dimension_not_supported:{name}"));
+        }
+        match consumer_dim {
+            None => consumer_dim = Some(d),
+            Some(expected) if expected != d => return Err(format!("dimension_mismatch:{name}")),
+            _ => {}
+        }
+        let utilisation = inputs.read(&format!("consumer.{i}.utilisation"), Dimension::Ratio)?;
+        let simultaneity = inputs.read(&format!("consumer.{i}.simultaneity"), Dimension::Ratio)?;
+        demand += power * utilisation * simultaneity;
+    }
+    let consumer_dim = consumer_dim.expect("at least one consumer");
+    let demand = if consumer_dim == source_dim {
+        if inputs.map.contains_key("power_factor") {
+            return Err("unexpected_input:power_factor".into());
+        }
+        demand
+    } else if consumer_dim == Dimension::Power && source_dim == Dimension::ApparentPower {
+        let power_factor = inputs.positive("power_factor", Dimension::Ratio)?;
+        if power_factor > one() {
+            return Err("out_of_range:power_factor".into());
+        }
+        demand / power_factor
+    } else {
+        return Err("dimension_mismatch:source.1".into());
+    };
+    Ok((sum(&sources), demand, source_dim))
+}
+
+/// R51, second link of the cable sizing chain: the permissible current of the cable (A, its
+/// tabulated current times every stated correction factor) against the rated or set current of
+/// its protective device (B), times the stated device factor when the governing text sets one
+/// (for instance for fuses). Tabulated currents, correction factors and device factors come from
+/// the deployer's imported tables, never from the code.
+fn permissible_current(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let tabulated = inputs.read("tabulated_current", Dimension::Current)?;
+    let corrections = inputs.count("correction", true)?;
+    let mut permissible = tabulated;
+    for i in 1..=corrections {
+        permissible *= inputs.read(&format!("correction.{i}"), Dimension::Ratio)?;
+    }
+    let rating = inputs.read("device_rating", Dimension::Current)?;
+    let device = if inputs.map.contains_key("device_factor") {
+        inputs.positive("device_factor", Dimension::Ratio)? * rating
+    } else {
+        rating
+    };
+    Ok((permissible, device, Dimension::Current))
 }
 
 fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed, String> {
@@ -618,6 +778,7 @@ fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Com
         unit,
         computed: Some((computed, unit)),
         ranks: None,
+        shown: None,
     })
 }
 
@@ -641,6 +802,138 @@ fn heat_recovery(request: &Request, inputs: &Inputs) -> Result<Computed, String>
         unit: Dimension::Ratio.si_unit(),
         computed: None,
         ranks: None,
+        shown: None,
+    })
+}
+
+/// The digits after the point of the sine derived from the power factor, rounded up, that a
+/// voltage drop decided by squaring is displayed with (R52).
+pub const SINE_DIGITS: u32 = 12;
+
+/// The sine of the angle whose cosine is `cos` (0 < cos <= 1), rounded up to `SINE_DIGITS`
+/// digits: the least n / 10^12 with (n / 10^12)^2 >= 1 - cos^2.
+pub fn sine_upper(cos: &BigRational) -> BigRational {
+    root_upper(&(one() - cos * cos))
+}
+
+/// The square root of a non-negative rational, rounded up to `SINE_DIGITS` digits: the least
+/// n / 10^12 with (n / 10^12)^2 >= x.
+pub fn root_upper(x: &BigRational) -> BigRational {
+    let scale = BigInt::from(10u32).pow(SINE_DIGITS);
+    let num = x.numer() * &scale * &scale;
+    let den = x.denom().clone();
+    let mut n = (&num / &den).sqrt();
+    while &n * &n * &den < num {
+        n += 1;
+    }
+    BigRational::new(n, scale)
+}
+
+/// R53: the breaking capacity of the device (A) against the short-circuit current recomputed from
+/// the stated impedances of the fault loop, Ik = F U / sqrt(R^2 + X^2), F the product of the
+/// stated factors (voltage factor, load factor, as the governing text sets them), U the stated
+/// voltage; plus the threshold, or times one plus it. With E the capacity less the threshold (or
+/// over one plus it), E >= Ik holds iff E >= 0 and E^2 (R^2 + X^2) >= (F U)^2 (strictly for `gt`):
+/// squares, no root. The current shown is Ik rounded up to 12 digits (`root_upper`).
+fn short_circuit(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let capacity = inputs.read("breaking_capacity", Dimension::Current)?;
+    let voltage = inputs.positive("voltage", Dimension::Voltage)?;
+    let factors = inputs.count("factor", true)?;
+    let mut k = voltage;
+    for i in 1..=factors {
+        k *= inputs.positive(&format!("factor.{i}"), Dimension::Ratio)?;
+    }
+    let r = inputs.read("loop_resistance", Dimension::Resistance)?;
+    let x = inputs.read("loop_reactance", Dimension::Resistance)?;
+    let z2 = &r * &r + &x * &x;
+    if z2.is_zero() {
+        return Err("non_positive_input:loop_resistance".into());
+    }
+    let (t, relative) = threshold(request, Dimension::Current)?;
+    let e = if relative {
+        &capacity / (one() + &t)
+    } else {
+        &capacity - &t
+    };
+    let k2 = &k * &k;
+    let (a, b) = if e.is_negative() {
+        // The capacity does not reach the threshold alone: 0 against 1 fails either way.
+        (zero(), one())
+    } else {
+        (&e * &e * &z2, k2.clone())
+    };
+    let current = root_upper(&(k2 / &z2));
+    let bound = if relative {
+        &current * (one() + &t)
+    } else {
+        &current + &t
+    };
+    Ok(Computed {
+        a,
+        b,
+        unit: Dimension::Current.si_unit(),
+        computed: Some((current, Dimension::Current.si_unit())),
+        ranks: None,
+        shown: Some((capacity, bound)),
+    })
+}
+
+/// R52: the voltage drop of a circuit, recomputed from the stated phase factor b (1 three-phase,
+/// 2 single-phase, as the note states), current I, length L, section S, resistivity rho,
+/// reactance per length x and power factor cos: dU = b I L (rho cos / S + x sin). Against a
+/// threshold in volts A is dU; against a ratio A is dU over the stated voltage. The sine is the
+/// root of 1 - cos^2, never a stated one (a stated sine untied to the cosine could prove a drop
+/// smaller than the true one), and the comparison dU <= D is decided exactly by isolating the
+/// root: with P the resistive part and Q
+/// the coefficient of the sine, it holds iff P <= D and Q^2 (1 - cos^2) <= (D - P)^2 (strictly
+/// for `lt`). The certificate is on those squares; the value shown is dU with the sine rounded
+/// up (`sine_upper`).
+fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let b = inputs.positive("phase_factor", Dimension::Ratio)?;
+    let current = inputs.read("current", Dimension::Current)?;
+    let length = inputs.read("length", Dimension::Length)?;
+    let section = inputs.positive("cross_section", Dimension::Area)?;
+    let rho = inputs.read("resistivity", Dimension::Resistivity)?;
+    let x = inputs.read("reactance", Dimension::ReactancePerLength)?;
+    let cos = inputs.positive("power_factor", Dimension::Ratio)?;
+    if cos > one() {
+        return Err("out_of_range:power_factor".into());
+    }
+    let (t, relative) = threshold(request, Dimension::Voltage)?;
+    // Against a ratio, the drop is taken over the stated voltage; against volts, none is read.
+    let scale = if relative {
+        inputs.positive("voltage", Dimension::Voltage)?
+    } else {
+        if inputs.map.contains_key("voltage") {
+            return Err("unexpected_input:voltage".into());
+        }
+        one()
+    };
+    let unit = if relative {
+        Dimension::Ratio.si_unit()
+    } else {
+        Dimension::Voltage.si_unit()
+    };
+    let factor = &b * &current * &length;
+    let p = &factor * &rho * &cos / &section;
+    let q = &factor * &x;
+    let d = &t * &scale;
+    let strict = request.requirement.comparator == crate::Comparator::Lt;
+    let (a, bound) = if (strict && p < d) || (!strict && p <= d) {
+        let r = &d - &p;
+        (&q * &q * (one() - &cos * &cos), &r * &r)
+    } else {
+        // The resistive part alone exceeds the bound: the drop does too, whatever the sine.
+        (one(), zero())
+    };
+    let shown = (&p + &q * sine_upper(&cos)) / &scale;
+    Ok(Computed {
+        a,
+        b: bound,
+        unit,
+        computed: None,
+        ranks: None,
+        shown: Some((shown, t)),
     })
 }
 
@@ -708,5 +1001,6 @@ fn classification(request: &Request) -> Result<Computed, String> {
         unit: "components",
         computed: None,
         ranks: Some(ranks),
+        shown: None,
     })
 }

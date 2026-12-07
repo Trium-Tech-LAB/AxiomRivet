@@ -1,4 +1,4 @@
-# Datasheet comparison bench (R22, extended by R28)
+# Datasheet comparison bench (R22, extended by R28 and R55)
 
 The bench that gates the datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`, amended by
 `docs/ROADMAP.md`). Designed and committed, with its thresholds, **before any comparison code
@@ -11,6 +11,13 @@ R28 (`docs/ROADMAP.md`, trade package 1) extends it to the equipment of the HVAC
 trade: an air handling unit, a fan, a smoke damper and a grille, and the display rule of the fire
 safety exception. Its datasheets, oracle and thresholds (section 5) were written before the bench
 was run on them.
+
+R55 (`docs/ROADMAP.md`, version 1.3) extends it to the electrical power trade (CFO): a main
+low-voltage switchboard and an emergency luminaire, with the electrical units of R49 (`A`, `kA`,
+`mA`, `V`, `kV`, `VA`, `kVA`, `lx`). Its datasheets, oracle and thresholds (section 5) were written
+on 2026-12-07, before the bench was run on them. Electrical units are read only as written:
+`3 a 4 semaines` (the French word "a") is never a current, and a capital `M` before a letter
+(`500 MVA`) is a mega prefix the engine refuses, never folded to milli.
 
 ```bash
 pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
@@ -26,7 +33,8 @@ definition (unit test).
 
 ## 1. Corpus
 
-One fictional project, *Collège des Saules*, work packages CVC (HVAC) and DES (smoke control).
+One fictional project, *Collège des Saules*, work packages CVC (HVAC), DES (smoke control) and,
+from R55, CFO (electrical power).
 
 | Piece | Role | Planted |
 |---|---|---|
@@ -40,6 +48,9 @@ One fictional project, *Collège des Saules*, work packages CVC (HVAC) and DES (
 | `ft-vex-05` | R28, fan, CVC, French | 2 differing values (flow, absorbed power), 2 values within their bound; decoy: the installed motor's rated power beside the absorbed power |
 | `ft-vds-01` | R28, smoke damper, DES, French | 1 differing value (free area), 1 missing characteristic (operating pressure), 1 characteristic without requirement (leakage flow); a value within its bound that the fire safety exception hides, a class pair |
 | `ft-grs-01` | R28, grille, CVC, French | 1 differing value (velocity), 1 value within its bound |
+| `cctp-cfo` | R55, contract, CFO, in the baseline | 7 requirement sentences (R37 to R43) on `TGBT-01` and `BAES-01` |
+| `ft-tgbt-01` | R55, switchboard, CFO, French | 1 differing value (breaking capacity 15 kA against at least 25 kA), 1 missing characteristic (spare ways), 1 characteristic without requirement (short-time current); 2 values within their bound (busbar current, apparent power); decoys: a delivery time `3 a 4 semaines`, an upstream short-circuit power in `MVA`, the short-time current in kA beside the breaking capacity |
+| `ft-baes-01` | R55, emergency luminaire, CFO, **English** | 2 differing values (illuminance, input current `0.08 A` against at most `50 mA`, a conversion between units), 1 characteristic without requirement (rated power in W), 1 value within its bound (supply voltage) |
 
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
 version in force as the database does: the latest decision that is not `proposed`, if it
@@ -51,11 +62,13 @@ baseline in force, and its work package is the datasheet's or none (`allowedRequ
 For each datasheet, `cases.ts` lists the pairs (requirement, the datasheet line, an anchor that is
 the literal value and unit or class inside the line, the value to show, the expected flag), the
 requirements that concern the equipment and no characteristic answers, and the characteristics
-with no requirement. Planted ones carry an id: **21 planted gaps**. R22's 11 (6 differing values, 3
-missing characteristics, 2 missing requirements, 3 of them in the English datasheet) and R28's 10
-(P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements); and **14 other
-pairs**, R22's 7 (4 values within the bound, 3 to compare by a person: two classes and the
-ambiguous English number) and R28's 7 (5 within, 2 classes). One of R28's values within its bound
+with no requirement. Planted ones carry an id: **27 planted gaps**. R22's 11 (6 differing values, 3
+missing characteristics, 2 missing requirements, 3 of them in the English datasheet), R28's 10
+(P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements) and R55's 6
+(P22 to P27: 3 differing values, 1 missing characteristic, 2 missing requirements, 3 of them in
+the English datasheet); and **17 other pairs**, R22's 7 (4 values within the bound, 3 to compare
+by a person: two classes and the ambiguous English number), R28's 7 (5 within, 2 classes) and
+R55's 3 (within). One of R28's values within its bound
 is on the smoke damper: under the fire safety exception it must be counted as not shown, never
 displayed. The other characteristics without a requirement are true statements a
 comparison may list or omit without penalty.
@@ -85,7 +98,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
-| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, a pair shown `within` |
+| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package or of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), a pair shown `within` |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
 from the datasheet or a requirement in force of the right package, with the value read from it.
@@ -141,6 +154,22 @@ History, said plainly: these thresholds and the first results landed in the same
 does not show that the thresholds came first. They were written before the first run; the
 simulated figure was pinned from it, as the table says.
 
+### R55 thresholds (written 2026-12-07, before the bench was run on R55's datasheets)
+
+They replace R28's counts for every mode; R22's and R28's figures stay reported apart through
+their planted ids, R55's through P22 to P27.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 27/27 | 17/17 | 0 | 1 |
+| `oracle_reader` | 27/27 | 17/17 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 25/27 (R28's pinned 20/21 and at least 5/6 of R55's), then pinned at its first result: **26/27** | | listed | 1 |
+| `live` | at least 22/27 (80 %) | | listed | 0 (blocks "done", not CI) |
+
+At 27 planted gaps, 27/27 has a Wilson lower bound of 88 %, 22/27 one of 63 %. Regression floors,
+not rates: one author, fabricated sheets. G1 reads an electrical unit only in its exact case.
+
 ## 6. Execution
 
 Before R22's code: `pnpm eval:datasheet` scores the oracle; the unit tests check the corpus (lines
@@ -184,6 +213,23 @@ The simulated reader's misses are R22's.
 The simulated reader misses P05 (it pairs the insulation requirement with the only length on the
 sheet, a duct diameter) and R14 (two sound levels in the English sheet share no word with a French
 requirement). A live model has not been run: no budget was given.
+
+With R55's datasheets (2026-12-07, prompt `datasheet-2`, which names the electrical power works
+and asks for the unit in its own case; fabricated data, **not evidence about a model**):
+
+| Mode | Gates (G5 included) | F1 | R55's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 27/27 | 6/6 | 17/17 | 0 | 0 |
+| `hostile_reader` | pass | 0/27 | 0/6 | 0/17 | 13 (its honest rows) | 199 |
+| `simulated` | pass | 26/27 | 6/6 | 16/17 | 3 | 1 |
+
+The hostile reader also proposes, on R55's switchboard, the delivery time `3 a 4 semaines` as 3 A
+and 3 a, the range in capitals `2 A 3 JOURS` as 2 A, `500 MVA` as mVA, MVA, VA and kVA, `2 MW` as
+W, mW and MW, and both kA values as `ka` and `KA`: the server removes all fourteen rows (F4 went
+from 185 to 199). The simulated reader proposes `2 A` and the server removes it. Its misses are
+still R22's. The two capitals decoys (`2 A 3 JOURS`, `2 MW`) were added after the adversarial
+review of R55's code, which found the range word in capitals read as amperes; the figures above
+are after the fix.
 
 ## 7. Not measured
 

@@ -28,7 +28,8 @@ by an **enabled** version of a rule or feature (`validation_subject.enabled`), f
 Two results take feedback but are **not drawn**, because they are computed when a screen is read
 and never stored, so no seed could draw the same population again: a calibrated duration (R40,
 `duration_calibration`) and an item of the smoke control reconciliation (R27,
-`smoke_reconciliation`, fire safety). Their reports keep what was displayed (`feedback.detail`),
+`smoke_reconciliation`, fire safety) or of the emergency lighting reconciliation (R54,
+`lighting_reconciliation`, treated as fire safety). Their reports keep what was displayed (`feedback.detail`),
 checked again by the server, except the tag of a listing row that no zone names (`schedules_extra`),
 kept as the person reported it because the listing is parsed only when the screen reads it.
 Measuring the calibrated durations would take a backtest of calibrated against observed delays, a

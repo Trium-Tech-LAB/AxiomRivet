@@ -1171,11 +1171,26 @@ export const en = {
       smoke_ratio_max: "Smoke control: ratio at most a maximum (make-up / extraction)",
       smoke_opening_velocity: "Smoke control: velocity at an opening (flow / free area)",
       smoke_class_match: "Smoke control: class of a fan or damper against the required class",
+      power_balance:
+        "Power balance: sources against the loads times their utilisation and simultaneity factors",
+      device_rating_vs_design_current:
+        "Cable sizing (1): rated or set current of the protective device against the design current",
+      permissible_current_vs_device:
+        "Cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
+      voltage_drop:
+        "Voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor",
+      breaking_capacity_vs_short_circuit:
+        "Breaking capacity of the device against the stated short-circuit current",
+      breaking_capacity_vs_impedance:
+        "Breaking capacity of the device against the short-circuit current recomputed from the stated impedances",
+      emergency_illuminance:
+        "Emergency lighting: stated illuminance against the minimum (fire safety, possible gaps only)",
     },
     ruleGroups: {
       general: "General",
       hvac: "Ventilation, heating and cooling",
       smoke_control: "Smoke control",
+      electrical_power: "Electrical power",
     },
     smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
     workPackage: "Work package",
@@ -1212,6 +1227,27 @@ export const en = {
       temperature_outdoor: "Outdoor temperature",
       temperature_extract: "Extract air temperature",
       stated_class: "Stated class component",
+      source: "Supply or transformer power",
+      consumer: "Load",
+      utilisation: "Utilisation factor",
+      simultaneity: "Simultaneity factor",
+      power_factor: "Power factor (cos \u03c6)",
+      device_rating: "Rated or set current of the protective device (In, Ir)",
+      design_current: "Design current (Ib)",
+      tabulated_current: "Tabulated current of the cable",
+      correction: "Correction factor",
+      device_factor: "Factor applied to the device current by the governing text",
+      phase_factor: "Phase factor (1 three-phase, 2 single-phase, as stated)",
+      current: "Current",
+      cross_section: "Conductor cross-section",
+      resistivity: "Resistivity of the conductor",
+      reactance: "Reactance per unit length",
+      voltage: "Voltage the drop is taken over",
+      breaking_capacity: "Breaking capacity of the device",
+      short_circuit_current: "Short-circuit current",
+      loop_resistance: "Resistance of the fault loop",
+      loop_reactance: "Reactance of the fault loop",
+      factor: "Factor set by the governing text (voltage factor, load factor)",
     },
     item: "{name} {n}",
     optional: "optional",
@@ -1228,6 +1264,10 @@ export const en = {
     ranks: "Ranks, stated / required",
     fireSafetyLine: "Possible gaps only, never a safety opinion.",
     fireSafetyMore: "Full statement",
+    electricalLine:
+      "Electrical power: no substitute for the initial verification by an inspection body, nor for any certificate needed before energising.",
+    electricalStatement:
+      "The tool compares the values an electrical note states with requirements a person validated, recomputes some of them from stated inputs, and lists possible gaps with their sources. It does not say that an installation is safe or may be energised. It replaces neither the designer, the initial verification of the installation by an inspection body, any certificate the installation needs before it is energised, nor the tests on site. Illuminance and uniformity are taken as the designer's software states them, never recomputed. Emergency lighting is a safety installation: its reconciliation lists possible gaps only, never a unit found.",
     possibleGaps: "{count} possible gaps",
     notShown: "{count} not shown",
     notShownHint: "Fire safety rule not validated: a result that finds no gap is never shown.",
@@ -1278,6 +1318,8 @@ export const en = {
       forbidden: "You are not allowed to do this in this project.",
       workPackage:
         "This project has a smoke control work package: give the deliverable its work package before adding a check with any other rule.",
+      emergencyLighting:
+        "This requirement is an emergency lighting illuminance: check it with the emergency lighting rule, which shows possible gaps only. A requirement checked with that rule takes no other rule.",
     },
   },
   requirements: {
@@ -1334,6 +1376,10 @@ export const en = {
       air_change_rate: "Air change rate",
       power_per_area: "Power per area",
       pressure_per_length: "Pressure loss per length",
+      current: "Current",
+      voltage: "Voltage",
+      apparent_power: "Apparent power",
+      illuminance: "Illuminance",
     },
     classTitle: "Required class",
     classHint:
@@ -1420,6 +1466,7 @@ export const en = {
       tag_reading: "Tags read on a drawing",
       duration_value: "Calibrated duration",
       smoke_reconciliation_item: "Smoke control reconciliation item",
+      lighting_reconciliation_item: "Emergency lighting reconciliation item",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -1675,6 +1722,14 @@ export const en = {
       pressurised_space_differential: "Pressure differential of a pressurised space",
       smoke_fan_class: "Required class of a smoke control fan",
       smoke_damper_class: "Required class of a smoke damper",
+      supply_power_max: "Maximum apparent power of the supply or transformer",
+      board_spare_capacity: "Minimum spare capacity of a board",
+      voltage_drop_max: "Maximum voltage drop",
+      cable_section_min: "Minimum cable cross-section",
+      breaking_capacity_min: "Minimum breaking capacity of a protective device",
+      illuminance_min: "Minimum maintained illuminance of a room or area",
+      emergency_illuminance_min: "Minimum illuminance of emergency lighting",
+      illuminance_uniformity_min: "Minimum uniformity of illuminance (minimum over average)",
     },
     deliverables: {
       air_flow_note: "Air flow and air balance note",
@@ -1690,6 +1745,14 @@ export const en = {
       smoke_zone_drawings: "Smoke zone drawings",
       smoke_fan_datasheet: "Smoke control fan datasheet",
       smoke_damper_datasheet: "Smoke damper datasheet",
+      power_balance_note: "Power balance",
+      cable_calculation_note:
+        "Cable calculation note (sections, voltage drops, short-circuit currents, discrimination)",
+      single_line_diagrams: "Single-line diagrams",
+      switchboard_schedules: "Switchboard schedules",
+      lighting_study: "Lighting study",
+      emergency_lighting_drawings: "Emergency lighting drawings",
+      test_report: "Test report",
     },
   },
   intake: {
@@ -2336,7 +2399,7 @@ export const en = {
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
-        "This file is identical to a document already imported for another entry or index: ask the design office for the file of this index, or return the index.",
+        "This file is identical to a document already imported for another entry or index: ask whoever produced this index (in-house or external design office) for its file, or return the index.",
       noteFileRequired: "A calculation note's index is recorded with its file.",
       noAccount: "Refused.",
       invalid: "Refused.",
@@ -2695,6 +2758,7 @@ export const en = {
       precedence: "Precedence decided by the rule",
       requirement_proposal: "Proposed requirements",
       smoke_reconciliation: "Smoke control reconciliation",
+      lighting_reconciliation: "Emergency lighting reconciliation",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
     },
@@ -3108,6 +3172,77 @@ export const en = {
         "Only a producer or checker of the contractor, within the note's work packages, enters zones.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as VED-11), once, a zone names at least one item, and no tag is both a fan and a device.",
+    },
+  },
+  lighting: {
+    open: "Emergency lighting",
+    title: "Emergency lighting: units per room or escape route",
+    intro:
+      "Each room or escape route of an electrical power note, with the emergency lighting units the note gives it, as a person entered it from a passage of the note, set against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the drawings of an electrical power work package. Each missing or extra unit is listed with its source for a person to resolve; the tool resolves nothing. Only the zones and units entered are looked for, and an extra unit is looked for only under a tag prefix the entered units use. Illuminance and uniformity are computed by the designer's software: their stated values are checked against the requirements on the checks screen, never recomputed.",
+    indicative: "Not validated, indicative result",
+    earlierZones:
+      "{count} zones were entered on an earlier index of a note and are not reconciled: enter them again on the current index.",
+    external: "Emergency lighting zones are read by the contractor's own accounts only.",
+    noNote:
+      "No electrical power note: import one as an execution document of a register entry of kind calculation note in an electrical power work package.",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no unit is looked for.",
+    drawingsOff:
+      "Drawings: off. The tag reading of drawings is not measured on real drawings, so this reconciliation relies on the schedules and the bills only: no unit is said missing from the drawings or extra on them. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Drawings: switched on, not compared. The tag reading has read no tag on the drawings of an electrical power work package, so no unit is said missing from them or extra on them.",
+    drawingsOn: "Switch the drawings on for this view",
+    drawingsBack: "Switch the drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    zones: {
+      title: "Rooms and routes of the notes",
+      none: "No room or route entered yet.",
+      units: "Emergency lighting units",
+      withdraw: "Withdraw {zone}",
+    },
+    form: {
+      title: "Enter a room or a route",
+      intro:
+        "Enter each room or escape route as the note gives it; entering one of the same name again replaces it. Tags are separated by commas.",
+      note: "Note",
+      zone: "Room or route",
+      units: "Emergency lighting units (tags)",
+      fragment: "Passage of the note",
+      passage: "Cited text (exact)",
+      save: "Save",
+    },
+    kinds: { unit: "Emergency lighting unit" },
+    counts: {
+      title: "Counts",
+      items:
+        "{zones} rooms or routes, {items} units, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} units looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Drawings: {sought} units looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      schedulesMissing: "Missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, in no room or route",
+      drawingsMissing: "Missing from the drawings",
+      drawingsExtra: "On the drawings, in no room or route",
+      notSought: "Not read by the tag pattern",
+      notRead: "Drawings not read",
+      unreadable: "Pages of drawings not read",
+      empty: "Nothing listed.",
+    },
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the note, or the document is not an electrical power note.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the note's work packages, enters rooms and routes.",
+      invalid:
+        "Refused: each tag is written as a prefix and a number (such as BAES-11), once, and a room or route names at least one unit.",
     },
   },
   equipment: {

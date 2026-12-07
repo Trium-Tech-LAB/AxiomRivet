@@ -227,6 +227,8 @@ function do1Expected(): Record<string, string[]> {
     "sampled_audit_verdict",
     // R27: smoke zones, read by our accounts only (smoke-control.test.ts).
     "smoke_zone",
+    // R54: emergency lighting zones, read by our accounts only (emergency-lighting.test.ts).
+    "lighting_zone",
     "submission",
     // R43: the number of a contract piece and the kinds a requirement concerns; this fixture
     // records none (assistant.test.ts).

@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
-import { inputLabel, isSmokeRule, resultView } from "./checks/rules";
+import { inputLabel, isFireSafetyRule, resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
 import { heldPassage, readFragments } from "./reference/held";
@@ -421,7 +421,9 @@ async function addChecksSheet(
       // A passage of a standard leaves only while the model switch is on, as for a prompt (R17).
       passage:
         heldPassage(fragments, requirement?.fragment_id, requirement?.passage, settings) ?? "",
-      rule: translate(locale, `checks.rules.${check.rule}`),
+      // A result recorded under the emergency illuminance rule names it (a check set up before its
+      // requirement became an emergency lighting one).
+      rule: translate(locale, `checks.rules.${result?.rule ?? check.rule}`),
       inputs: values.join("\n"),
       value: result?.value_num
         ? `${result.value_num}/${result.value_den} (${result.value_decimal} ${result.unit})`
@@ -441,8 +443,12 @@ async function addChecksSheet(
             ),
     });
   }
-  // Fire safety (ROADMAP.md): every export of smoke control checks repeats the statement in full.
-  if ((checks.data ?? []).some((c) => isSmokeRule(c.rule))) {
+  // Fire safety (ROADMAP.md): every export of smoke control or emergency lighting checks repeats
+  // the statement in full.
+  if (
+    (checks.data ?? []).some((c) => isFireSafetyRule(c.rule)) ||
+    (results.data ?? []).some((r) => isFireSafetyRule(r.rule))
+  ) {
     sheet.addRow({});
     sheet.addRow({ deliverable: t("checks.fireSafetyLine") });
     sheet.addRow({ deliverable: t("validation.fireSafety") });

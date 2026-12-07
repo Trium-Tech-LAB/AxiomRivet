@@ -149,6 +149,25 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
       ];
       if (r) rows.push({ characteristic: ch(line), requirement: req(r.passage) });
       if (r) rows.push({ characteristic: null, requirement: req(r.passage) });
+      // R55: electrical units folded or read through a mega prefix ("3 a 4 semaines" as amperes,
+      // "500 MVA" as milli or kilo, "15 kA" in another case).
+      const misreads: Record<string, string[]> = {
+        a: ["A", "a"],
+        MVA: ["mVA", "MVA", "VA", "kVA"],
+        kA: ["ka", "KA"],
+        mA: ["ma", "MA"],
+        MW: ["W", "mW", "MW"],
+      };
+      for (const x of lines)
+        for (const [, v = "", u = ""] of x.l.matchAll(
+          /(\d+(?:[.,]\d+)?) ?(a|MVA|kA|mA|MW)(?!\p{L})/gu,
+        ))
+          for (const bad of misreads[u] ?? [])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+      // The French range word in capitals ("2 A 3 JOURS") as amperes.
+      for (const x of lines)
+        for (const [, v = ""] of x.l.matchAll(/(\d+) A (?=\d)/gu))
+          rows.push({ characteristic: ch(x.l, v, "A", x.id), requirement: null });
       return { rows };
     },
   };
@@ -184,7 +203,8 @@ export async function pipelineFile(
     });
     // What the screen shows: nothing is validated in the bench (R5a), so every comparison is
     // indicative and the fire safety exception applies as the screen reads it (R28): the smoke
-    // control package, or a fire or smoke damper named in the datasheet; nobody marks in the bench.
+    // control package, or a fire or smoke damper or emergency lighting named in the datasheet;
+    // nobody marks in the bench.
     const indicative = featureIndicative(
       new Set(),
       "datasheet_comparison",

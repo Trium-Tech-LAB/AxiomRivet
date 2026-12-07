@@ -42,7 +42,7 @@ export async function sendFeedback(
 export async function sendItemFeedback(
   db: Db,
   input: {
-    kind: "duration_value" | "smoke_reconciliation_item";
+    kind: "duration_value" | "smoke_reconciliation_item" | "lighting_reconciliation_item";
     anchorId: string;
     locator: Record<string, string | null>;
     category: Enums["feedback_category"];

@@ -22,7 +22,7 @@ export async function writeRequirement(
   db: Db,
   doc: string,
   key: string,
-  wp: { CVC: string; DES: string },
+  wp: Partial<Record<"CVC" | "DES" | "CFO", string>>,
 ) {
   const r = DS_REQUIREMENTS.find((x) => x.key === key);
   if (!r) throw new Error(key);
@@ -61,12 +61,14 @@ export async function writeRequirement(
   const { requirement_id } = await must(
     db.from("requirement_version").select("requirement_id").eq("id", version).single(),
   );
-  if (r.workPackage)
+  const workPackage = r.workPackage && wp[r.workPackage];
+  if (r.workPackage && !workPackage) throw new Error(`no work package ${r.workPackage}`);
+  if (workPackage)
     await ok(
       db.rpc("set_work_package", {
         p_table: "requirement",
         p_row_id: requirement_id,
-        p_work_package_id: wp[r.workPackage],
+        p_work_package_id: workPackage,
       }),
     );
   return { version, requirement: requirement_id };
