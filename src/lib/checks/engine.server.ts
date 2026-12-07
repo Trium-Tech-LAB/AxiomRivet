@@ -63,6 +63,11 @@ export const engineOutcomeSchema = z.object({
     .array(z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]))
     .nullable()
     .optional(),
+  /** R25b: the brackets of powers of ten the result rests on, as [numerator, denominator]. */
+  witnesses: z
+    .array(z.tuple([z.string().regex(/^\d+$/), z.string().regex(/^[1-9]\d*$/)]))
+    .max(1000)
+    .optional(),
 });
 export type EngineOutcome = z.infer<typeof engineOutcomeSchema>;
 

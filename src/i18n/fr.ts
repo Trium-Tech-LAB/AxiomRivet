@@ -1251,6 +1251,16 @@ export const fr: Messages = {
         "Pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
       emergency_illuminance:
         "Éclairage de sécurité : éclairement indiqué contre le minimum (sécurité incendie, écarts possibles seulement)",
+      sound_level_sum:
+        "Acoustique : niveau d'une somme de bandes d'octave ou de sources, pondéré A, 10 log10 Σ 10^(L/10)",
+      sound_room_level:
+        "Acoustique : niveau dans le local à partir de la puissance acoustique, de la directivité, de la distance et de la constante de local",
+      sound_attenuation_chain:
+        "Acoustique : niveau à la source moins les atténuations le long du réseau",
+      friction_loss_consistency:
+        "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
+      heat_loss_consistency:
+        "Déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
     },
     ruleGroups: {
       general: "Général",
@@ -1258,6 +1268,7 @@ export const fr: Messages = {
       smoke_control: "Désenfumage",
       electrical_power: "Courants forts",
     },
+    tooClose: "Trop proche pour trancher : à revoir par une personne.",
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
     workPackage: "Lot",
     noWorkPackage: "Aucun lot",
@@ -1314,6 +1325,25 @@ export const fr: Messages = {
       loop_resistance: "Résistance de la boucle de défaut",
       loop_reactance: "Réactance de la boucle de défaut",
       factor: "Coefficient fixé par le texte applicable (facteur de tension, de charge)",
+      band: "Bande d'octave ou source",
+      level: "Niveau (dB)",
+      weighting: "Correction de pondération (dB, pondération A)",
+      directivity: "Facteur de directivité Q",
+      distance: "Distance à la source",
+      room_constant: "Constante de local R",
+      source_level: "Niveau de puissance acoustique à la source",
+      attenuation: "Atténuation d'un élément (gaine, coude, silencieux, bouche)",
+      roughness: "Rugosité absolue de la paroi",
+      viscosity: "Viscosité cinématique du fluide",
+      laminar_limit:
+        "Nombre de Reynolds en dessous duquel l'écoulement est laminaire (texte applicable)",
+      temperature_inside: "Température intérieure de base",
+      temperature_outside: "Température extérieure de base",
+      air_flow: "Débit d'air (ventilation, infiltrations)",
+      air_heat_capacity: "Capacité thermique volumique de l'air",
+      wall: "Paroi, baie ou plancher",
+      bridge: "Pont thermique",
+      transmittance: "Coefficient de transmission (U ou ψ)",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -3497,6 +3527,11 @@ export const fr: Messages = {
     inputName: "Entrée que la valeur renseigne",
     noInput: "Aucune (saisir les entrées dans l'écran des vérifications)",
     createCheck: "Créer la vérification",
+    bindTitle: "Renseigner une entrée d'une vérification de cette note",
+    bindCheck: "Vérification",
+    bindInput: "Entrée",
+    bind: "Renseigner l'entrée",
+    fills: "renseigne {input}",
     notChecked: "Non vérifié par le moteur",
     notApplicable: "Sans objet",
     review: "Enregistrer la revue",

@@ -2,7 +2,8 @@
 
 What the rule engine (`engine/`) and the Lean checker (`lean/Check/Rules.lean`) compute for the
 generic rule kinds of R20 and the HVAC and smoke control package of 0.9, chosen by the maintainer
-on 2026-12-04: every rule he listed except acoustics (R26, not built).
+on 2026-12-04: every rule he listed but acoustics, then acoustics (R26) with the certified bounds of
+R25b, approved on 2026-12-07 (section "Acoustics" below).
 
 **Status: usable as checks (0.9).** A check can be set up, filled and run with every rule
 below on the checks screen; a person validates the requirement (a quantity, or a required class
@@ -98,8 +99,10 @@ The relative margin of the balance rules is taken on the other side: an overpres
   with one part (measured) against its total (design). Supply and extract per zone: the two
   pressure rules. Coil and exchanger power: `coil_power_consistency`. Heat recovery:
   `heat_recovery_efficiency`.
-- **R25**: `fan_pressure_vs_network`. The friction factor (Colebrook) is a logarithm: the linear
-  loss per metre is an input taken from the note, never recomputed (gate of step 61).
+- **R25**: `fan_pressure_vs_network`. Its linear loss per metre is the one the note states; since
+  2026-12-07 that stated loss is itself checked against Colebrook by `friction_loss_consistency`
+  (R25a, section "Friction loss" below). The recomputed loss is an interval, not one rational, so
+  it is not fed into the fan rule: the two checks together cover the stated value.
 - **R27**: extraction flow against the requirement: `threshold`, or `ratio_min` per area or volume
   of the zone. Make-up air against extraction: `ratio_min` and `ratio_max` (flow / flow, `%`).
   Velocity at openings: `duct_air_velocity_max` (flow over the free area). Pressure differential:
@@ -107,6 +110,10 @@ The relative margin of the balance rules is taken on the other side: an overpres
   zones, fans and devices is counted by the application, not by the engine.
 - **R29**: losses and gains against installed power per room: `installed_power_vs_load`. Water
   flow: `water_flow_consistency`. Pipe velocity: `pipe_water_velocity_max`, minimum and maximum.
+- **R29a** (2026-12-07): the steady-state loss of a room recomputed, `heat_loss_consistency`
+  (section "Heat losses" below), then against the emitter with `installed_power_vs_load`. A
+  dynamic cooling load is not recomputed: its components against its stated total with
+  `sum_balance`, and its method marked "not checked by the engine" on the note (R19).
 
 ### Classes
 
@@ -120,6 +127,85 @@ Lean proves the comparison of the ranks. The lookup of a label on its scale is c
 independently, by the engine (Rust) and by the server (TypeScript) before Lean runs; it is not
 itself proved by Lean. The tool compares a stated class with a required one: it never verifies a
 test report or a certificate (ROADMAP.md, "Fire safety: what the tool must never claim").
+
+## Acoustics (R26 with R25b, 2026-12-07)
+
+Three rules, all `not_validated`, in the HVAC group of the checks screen:
+
+| Rule | Inputs | Compared | Comparators |
+|---|---|---|---|
+| `sound_level_sum` | `band.N.level` (dB), `band.N.weighting` (dB, optional, may be negative) | 10 log10 Σ 10^((L + C) / 10) against the bound | any |
+| `sound_room_level` | the bands, `directivity` Q (> 0), `distance` r (> 0), `room_constant` R (> 0) | the same level plus 10 log10(Q / (4 π r²) + 4 / R) | any |
+| `sound_attenuation_chain` | `source_level` (dB), `attenuation.N` (dB) | source − Σ attenuations against the bound | any |
+
+The bound is a level in dB(A) or dB with two decimals at most; a relative threshold is refused.
+dB and dB(A) are two units the engine never converts into each other: no other rule compares a
+value in one with a bound in the other (`dimension_mismatch`). In these three rules the levels,
+weightings and attenuations may be written in either, and the result is in the bound's unit: the
+person who validates the inputs decides that the weighting corrections are an A weighting.
+A level, a weighting correction or a bound with more than two decimals is refused
+(`too_many_decimals`), so that each power of ten has an exponent with a denominator of at most
+1000. The attenuations together may not exceed the source level (`out_of_range:attenuation`). No
+attenuation, weighting correction or room constant is written in the code: each comes from the
+note or the imported text through a person.
+
+**How a level is decided (R25b).** 10^(L/10) is not a rational. For each band the engine finds
+rationals lo and hi with lo^q <= 10^p <= hi^q (exponent p / q), with 12 significant digits, then
+16, 20 and 24 while undecided; Lean checks each bracket by raising it to the integer power q.
+Against a maximum, the sum of the upper ends times the room factor at π's lower bracket
+(333/106) at most the lower end of 10^(M/10) proves that the requirement holds, and the sum of
+the lower ends (π at 355/113) above the upper end of 10^(M/10) that it fails; against a minimum,
+the reverse. Otherwise the result is `not_verifiable` with the reason `too_close_to_decide`,
+shown as "too close to decide: review by a person". An exact tie of an irrational level with its
+bound (one band of 53 dB against at most 53) is always too close.
+
+**The level shown** is d, the level rounded up to a hundredth of a decibel: Lean checks that the
+sum is at most 10^(d/10) and above 10^((d − 0.01)/10) on brackets too, or that d = L + C exactly
+for one band in no room. With a bound of two decimals, d is then on the same side of the bound as
+the level, except against a strict maximum where d may equal the bound. A total level below 0 dB is not
+shown and not decided (`level_below_zero`), since its brackets would need negative exponents;
+no building requirement sits there.
+
+**What is not computed.** The level the note states is compared with the recomputed one only by
+entering it as the bound of a check; a stated-against-recomputed rule for levels (two brackets)
+is not built. Insertion losses and regenerated noise of each element are inputs, never derived.
+
+## Friction loss (R25a with R25b, 2026-12-07)
+
+`friction_loss_consistency` (recomputed result, maximum only): fixed inputs `velocity` v (> 0),
+`diameter` D (> 0), `roughness` eps (>= 0), `viscosity` nu (kinematic, `m2/s` or `mm2/s`, > 0),
+`density` rho (> 0), `stated` S (the loss per metre the note states, `Pa/m`) and `laminar_limit`
+(the Reynolds number below which the governing text calls the flow laminar, > 0, never written in
+the code). Re = v D / nu.
+
+- **Laminar** (Re below the limit): f = 64 / Re, J = 32 nu rho v / D^2, a rational; A = |S - J|
+  (or |S - J| / J against a relative threshold), B = the threshold.
+- **Otherwise, Colebrook**: with x = 1 / sqrt(f), g(x) = x + 2 log10(a + b x), a = eps / (3.7 D),
+  b = 2.51 / Re. g increases, so its root lies between witnesses x_lo < x_hi with g(x_lo) < 0 <
+  g(x_hi); with x / 2 = p / q, g(x) < 0 exactly when (a + b x)^q 10^p < 1, integers that Lean
+  computes. The engine places the witnesses at steps of 1/500, then 1/5000 (Lean refuses a
+  denominator above 5000, so no power exceeds 10 000). J = rho v^2 / (2 D x^2) lies between the
+  losses at x_hi and x_lo, shown as the interval of the result. A is the largest deviation over the
+  interval when the result holds (the deviation is convex in J, or in 1 / J when relative, so the
+  largest is at an end), the smallest (zero when S is inside) when it fails; B is the threshold.
+  When neither decides at 1/5000 the result is `too_close_to_decide`.
+
+`out_of_range:roughness` when eps >= 3.7 D (no root). In the worked example, water at 1.5 m/s in a
+100 mm pipe (eps 0.045 mm, nu 1 mm2/s, rho 998 kg/m3) gives Re = 150 000 and J between 214.667 and
+214.786 Pa/m: 215 Pa/m stated is within 2 %, 230 is not, 219.07 (1.9999 %) is too close.
+
+## Heat losses (R29a, 2026-12-07)
+
+`heat_loss_consistency` (recomputed result, maximum only): fixed inputs `temperature_inside`,
+`temperature_outside` (base temperatures, from the note or the imported text), `stated` (the
+room's loss, W), and optionally `air_flow` with `air_heat_capacity` (together, or
+`unexpected_input:air_heat_capacity`); lists `wall.N.transmittance` (U, `W/(m2.K)`) with
+`wall.N.area`, and `bridge.N.transmittance` (psi, `W/(m.K)`) with `bridge.N.length`, at least one
+wall. Recomputed loss = (Σ U A + Σ psi L + Q c) × |t_inside − t_outside|; A = |stated − recomputed|,
+B = the threshold, or the threshold × recomputed. A zero recomputed loss is `zero_heat_loss`. All
+rational: Lean checks the dimensions of every term (U with an area, psi with a length), the air
+term and the certificate. The volumetric heat capacity of air is written as the note gives it
+(`J/(m3.K)`, `kJ/(m3.K)` or `Wh/(m3.K)`); no conventional value is in the code.
 
 ## Units added for R23
 
@@ -156,6 +242,17 @@ stored beside it.
 - `engine/tests/kinds.rs`: one conversion per unit, a worked example satisfied and one violated
   per rule with the expected A and B worked out by hand, every refusal, and properties against an
   independent computation (seeded).
+- `engine/tests/heat_loss.rs` and `tests/unit/lean-heat-loss.test.ts` (R29a): a room consistent
+  and one not, with and without air, proved and refuted, a forged term and a half air term
+  rejected.
+- `engine/tests/friction.rs` and `tests/unit/lean-friction.test.ts` (R25a): the witnesses checked
+  independently with integers, the worked examples proved and refuted, witnesses that do not
+  bracket the root, a denominator past 5000 and a laminar claim on a turbulent flow rejected, the
+  too-close case, and differential tests against floating point and against Lean.
+- `engine/tests/acoustics.rs` and `tests/unit/lean-acoustics.test.ts` (R26): every bracket checked
+  independently by integer powers, the worked examples above proved and refuted, an altered
+  bracket, certificate or level shown rejected, the exact tie left to a person, and differential
+  tests against floating point (engine) and against Lean (seeded).
 - `tests/unit/lean-hvac.test.ts`: the same examples proved and refuted by Lean, a certificate
   altered by one unit rejected, swapped sides and forged ranks rejected, and a differential test
   of the engine against Lean on seeded random inputs with the boundary (A = B) decided both ways.

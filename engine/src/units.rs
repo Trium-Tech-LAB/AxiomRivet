@@ -16,6 +16,10 @@ pub enum Dimension {
     Power,
     /// A-weighted sound level: one unit, no conversion to or from any other unit.
     SoundLevel,
+    /// A level in decibels, not weighted (R26): a band's level or weighting correction, an
+    /// attenuation. Never compared with a level in dB(A) but through the acoustic rules, which
+    /// take the sum's unit from the bound.
+    Decibel,
     /// A number of occupants.
     Count,
     Volume,
@@ -46,6 +50,15 @@ pub enum Dimension {
     ReactancePerLength,
     /// A resistance or a reactance (R53), in ohms.
     Resistance,
+    /// Kinematic viscosity of a fluid (R25a), in square metres per second.
+    KinematicViscosity,
+    /// Thermal transmittance of a wall, U (R29a), in watts per square metre and kelvin.
+    ThermalTransmittance,
+    /// Linear thermal transmittance of a thermal bridge, psi (R29a), in watts per metre and
+    /// kelvin.
+    LinearTransmittance,
+    /// Volumetric heat capacity of air (R29a), in joules per cubic metre and kelvin.
+    VolumetricHeatCapacity,
 }
 
 impl Dimension {
@@ -59,6 +72,11 @@ impl Dimension {
             Dimension::Pressure => "Pa",
             Dimension::Power => "W",
             Dimension::SoundLevel => "dB(A)",
+            Dimension::Decibel => "dB",
+            Dimension::KinematicViscosity => "m2/s",
+            Dimension::ThermalTransmittance => "W/(m2.K)",
+            Dimension::LinearTransmittance => "W/(m.K)",
+            Dimension::VolumetricHeatCapacity => "J/(m3.K)",
             Dimension::Count => "pers",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
@@ -91,7 +109,7 @@ impl Dimension {
             (VolumeFlow, Volume) => Some(AirChangeRate),
             (Power, Area) => Some(PowerPerArea),
             (Pressure, Length) => Some(PressurePerLength),
-            (a, b) if a == b && !matches!(a, Temperature | SoundLevel) => Some(Ratio),
+            (a, b) if a == b && !matches!(a, Temperature | SoundLevel | Decibel) => Some(Ratio),
             _ => None,
         }
     }
@@ -142,6 +160,8 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
         "db(a)" => (SoundLevel, 1, 1),
+        // R26: an unweighted level, a band's level or correction, an attenuation.
+        "db" => (Decibel, 1, 1),
         "pers" => (Count, 1, 1),
         "m3" => (Volume, 1, 1),
         "l" => (Volume, 1, 1000),
@@ -187,6 +207,15 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // R53: a resistance or a reactance of the fault loop.
         "ohm" | "\u{03c9}" => (Resistance, 1, 1),
         "mohm" | "m\u{03c9}" => (Resistance, 1, 1000),
+        // R25a: kinematic viscosity; mm2/s is the centistokes.
+        "m2/s" => (KinematicViscosity, 1, 1),
+        "mm2/s" => (KinematicViscosity, 1, 1_000_000),
+        // R29a: heat losses.
+        "w/(m2.k)" | "w/(m2\u{00b7}k)" | "w/m2/k" => (ThermalTransmittance, 1, 1),
+        "w/(m.k)" | "w/(m\u{00b7}k)" | "w/m/k" => (LinearTransmittance, 1, 1),
+        "j/(m3.k)" | "j/(m3\u{00b7}k)" | "j/m3/k" => (VolumetricHeatCapacity, 1, 1),
+        "kj/(m3.k)" | "kj/(m3\u{00b7}k)" | "kj/m3/k" => (VolumetricHeatCapacity, 1000, 1),
+        "wh/(m3.k)" | "wh/(m3\u{00b7}k)" | "wh/m3/k" => (VolumetricHeatCapacity, 3600, 1),
         _ => return None,
     })
 }

@@ -28,6 +28,41 @@ const WRITTEN_UNITS = [
   "l/h",
   "L/h",
   "vol/h",
+  "l/s/pers",
+  "L/s/pers",
+  "l/s/m²",
+  "l/s/m2",
+  "1/h",
+  // Density, specific heat, volume, occupants (R19a: every unit the engine converts).
+  "kg/m³",
+  "kg/m3",
+  "kJ/(kg.K)",
+  "kJ/(kg·K)",
+  "kJ/kg/K",
+  "J/(kg.K)",
+  "J/(kg·K)",
+  "J/kg/K",
+  "m³",
+  "m3",
+  "pers",
+  // Thermal transmittances and the heat capacity of air (R29a), before W/m² and kJ.
+  "W/(m².K)",
+  "W/(m²·K)",
+  "W/(m2.K)",
+  "W/(m2·K)",
+  "W/m²/K",
+  "W/m2/K",
+  "W/(m.K)",
+  "W/(m·K)",
+  "W/m/K",
+  "Wh/(m³.K)",
+  "Wh/(m³·K)",
+  "Wh/(m3.K)",
+  "Wh/(m3·K)",
+  "kJ/(m³.K)",
+  "kJ/(m3.K)",
+  "J/(m³.K)",
+  "J/(m3.K)",
   // Velocity, pressure, linear pressure drop.
   "m/s",
   "Pa/m",
@@ -46,6 +81,11 @@ const WRITTEN_UNITS = [
   "dB(A)",
   "dBA",
   "dB",
+  // Kinematic viscosity (R25a), before the areas it starts with.
+  "mm²/s",
+  "mm2/s",
+  "m²/s",
+  "m2/s",
   // Lengths and areas.
   "mm²",
   "mm2",
@@ -66,6 +106,26 @@ const WRITTEN_UNITS = [
   "lx",
   "V",
   "A",
+  // Resistivity, reactance per length, resistance (R52, R53), Ω as U+03A9 or U+2126.
+  "Ω.mm²/m",
+  "Ω·mm²/m",
+  "Ω.mm2/m",
+  "Ω·mm2/m",
+  "ohm.mm2/m",
+  "Ω.m",
+  "Ω·m",
+  "mΩ/m",
+  "Ω/km",
+  "Ω/m",
+  "mΩ",
+  "Ω",
+  "Ω.mm²/m",
+  "Ω·mm²/m",
+  "mΩ/m",
+  "Ω/km",
+  "Ω/m",
+  "mΩ",
+  "Ω",
   // Temperatures, ratios.
   "°C",
   "K",
@@ -80,11 +140,19 @@ const ALIASES: Record<string, string> = {
   "m3/h.m2": "m3/h/m2",
 };
 
+/**
+ * The units a note's values may carry for a rule: the engine's, and the unweighted decibel of the
+ * acoustic rules (R26: a band's level or correction, an attenuation). The decibel stays out of
+ * `ENGINE_UNIT_KINDS`, which the requirements and the datasheet comparison read: an unweighted
+ * level is never compared with a bound in dB(A) there.
+ */
+const NOTE_UNIT_KINDS: Record<string, QuantityKind> = { ...ENGINE_UNIT_KINDS, db: "sound_level" };
+
 /** A unit as written to its stored form and the engine's quantity kind, if any. */
 export function canonicalUnit(written: string): { unit: string; kind: QuantityKind | null } {
   const folded = foldUnit(written);
   const unit = ALIASES[folded] ?? folded;
-  return { unit, kind: ENGINE_UNIT_KINDS[unit] ?? null };
+  return { unit, kind: NOTE_UNIT_KINDS[unit] ?? null };
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");

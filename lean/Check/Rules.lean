@@ -14,7 +14,8 @@ inductive Dim where
   | count | volume | ratio | flowPerPerson | flowPerArea | airChangeRate | powerPerArea
   | density | specificHeat | temperature | pressurePerLength | rank
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
-  | resistance
+  | resistance | decibel | kinematicViscosity
+  | thermalTransmittance | linearTransmittance | volumetricHeatCapacity | conductance
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -25,13 +26,16 @@ def Dim.quot : Dim → Dim → Option Dim
   | .volumeFlow, .volume => some .airChangeRate
   | .power, .area => some .powerPerArea
   | .pressure, .length => some .pressurePerLength
-  | a, b => if a == b && a != .temperature && a != .soundLevel && a != .rank then some .ratio
+  | a, b => if a == b && a != .temperature && a != .soundLevel && a != .decibel && a != .rank
+      then some .ratio
     else none
 
 /-- Units. `degC` is a temperature in degrees Celsius, `degCNeg` one below zero written without
 its sign; both are converted to kelvin by `Qty.si`. `rank` is a position on a class scale. -/
 inductive U where
   | m | cm | mm | m2 | cm2 | mm2 | m3_s | m3_h | l_s | l_h | m_s | pa | kpa | bar | w | kw | dBA
+  | dB | dBNeg | m2_s | mm2_s
+  | w_m2K | w_mK | j_m3K | kj_m3K | wh_m3K
   | pers | m3 | l | pct | one
   | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
@@ -47,6 +51,7 @@ def U.dim : U → Dim
   | .pa | .kpa | .bar => .pressure
   | .w | .kw => .power
   | .dBA => .soundLevel
+  | .dB | .dBNeg => .decibel
   | .pers => .count
   | .m3 | .l => .volume
   | .pct | .one => .ratio
@@ -66,6 +71,10 @@ def U.dim : U → Dim
   | .ohm_mm2_m | .ohm_m => .resistivity
   | .ohm_m_len | .mohm_m_len | .ohm_km_len => .reactancePerLength
   | .ohm | .mohm => .resistance
+  | .m2_s | .mm2_s => .kinematicViscosity
+  | .w_m2K => .thermalTransmittance
+  | .w_mK => .linearTransmittance
+  | .j_m3K | .kj_m3K | .wh_m3K => .volumetricHeatCapacity
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -75,7 +84,7 @@ def U.factor : U → Nat × Nat
   | .m_s => (1, 1)
   | .pa => (1, 1) | .kpa => (1000, 1) | .bar => (100000, 1)
   | .w => (1, 1) | .kw => (1000, 1)
-  | .dBA => (1, 1)
+  | .dBA | .dB | .dBNeg => (1, 1)
   | .pers => (1, 1) | .m3 => (1, 1) | .l => (1, 1000) | .pct => (1, 100) | .one => (1, 1)
   | .m3_s_pers => (1, 1) | .m3_h_pers => (1, 3600) | .l_s_pers => (1, 1000)
   | .m3_s_m2 => (1, 1) | .m3_h_m2 => (1, 3600) | .l_s_m2 => (1, 1000)
@@ -88,6 +97,9 @@ def U.factor : U → Nat × Nat
   | .ohm_mm2_m => (1, 1000000) | .ohm_m => (1, 1)
   | .ohm_m_len => (1, 1) | .mohm_m_len => (1, 1000) | .ohm_km_len => (1, 1000)
   | .ohm => (1, 1) | .mohm => (1, 1000)
+  | .m2_s => (1, 1) | .mm2_s => (1, 1000000)
+  | .w_m2K => (1, 1) | .w_mK => (1, 1)
+  | .j_m3K => (1, 1) | .kj_m3K => (1000, 1) | .wh_m3K => (3600, 1)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -107,9 +119,16 @@ def Qty.si (q : Qty) : Nat × Nat :=
 def Qty.valid (q : Qty) : Bool :=
   match q.unit with
   | .degCNeg => Nat.ble (q.num * 100) (27315 * 10 ^ q.scale)
+  -- A negative level in decibels is the correction of a band only (`Term.band`, R26): nowhere
+  -- else is it valid, so that no other method reads it as positive.
+  | .dBNeg => false
   | _ => true
 
 def Qty.hasDim (q : Qty) (d : Dim) : Bool := q.unit.dim == d
+
+/-- A level in decibels, weighted (dB(A)) or not (dB): the acoustic rules (R26) take either, the
+sum in the bound's unit; no other method mixes them. -/
+def Qty.isLevel (q : Qty) : Bool := q.hasDim .soundLevel || q.hasDim .decibel
 
 /-- A difference in SI: a tolerance. A temperature difference written in degrees Celsius is the
 same number of kelvin, with no offset; a difference has no sign (`degCNeg` is refused by
@@ -132,6 +151,68 @@ def fprod (l : List (Nat × Nat)) : Nat × Nat := l.foldl fmul (1, 1)
 /-- Equality of two fractions with positive denominators. -/
 def feq (x y : Nat × Nat) : Bool := x.1 * y.2 == y.1 * x.2
 
+/-- x <= y and x < y for fractions with positive denominators. -/
+def fle (x y : Nat × Nat) : Bool := Nat.ble (x.1 * y.2) (y.1 * x.2)
+def flt (x y : Nat × Nat) : Bool := x.1 * y.2 < y.1 * x.2
+
+/-! R25b, certified bounds (maintainer's choice, 2026-12-07). A power of ten with a rational
+exponent is not a rational, and Lean without mathlib has no real logarithm; but a rational `lo`
+is at most 10 ^ (p / q) exactly when lo ^ q <= 10 ^ p, both sides natural numbers. The engine
+finds such brackets; Lean checks each one by raising it to the integer power q, and decides
+only when the brackets leave no doubt. -/
+
+/-- A signed fraction: (negative, (numerator, denominator)). -/
+abbrev SFrac := Bool × (Nat × Nat)
+
+/-- A level in decibels, signed: a correction may be written below zero (`dBNeg`). -/
+def Qty.sgn (q : Qty) : SFrac :=
+  match q.unit with
+  | .dBNeg => (true, (q.num, 10 ^ q.scale))
+  | _ => (false, q.si)
+
+/-- x + y for signed fractions with positive denominators. -/
+def sadd (x y : SFrac) : SFrac :=
+  let a := x.2.1 * y.2.2
+  let b := y.2.1 * x.2.2
+  let d := x.2.2 * y.2.2
+  if x.1 == y.1 then (x.1, (a + b, d))
+  else if Nat.ble b a then (x.1, (a - b, d)) else (y.1, (b - a, d))
+
+/-- The exponent x / 10 of a level x in decibels, reduced: (negative, p, q). -/
+def tenthExp (x : SFrac) : Bool × Nat × Nat :=
+  let n := x.2.1
+  let d := x.2.2 * 10
+  let g := Nat.gcd n d
+  (x.1 && n != 0, n / g, d / g)
+
+/-- lo <= 10 ^ (±p / q), checked by raising both sides to the power q. -/
+def lowerOk (lo : Nat × Nat) (e : Bool × Nat × Nat) : Bool :=
+  let (neg, p, q) := e
+  lo.2 > 0 && q > 0 &&
+    if neg then Nat.ble (lo.1 ^ q * 10 ^ p) (lo.2 ^ q)
+    else Nat.ble (lo.1 ^ q) (10 ^ p * lo.2 ^ q)
+
+/-- hi >= 10 ^ (±p / q), checked by raising both sides to the power q. -/
+def upperOk (hi : Nat × Nat) (e : Bool × Nat × Nat) : Bool :=
+  let (neg, p, q) := e
+  hi.2 > 0 && q > 0 &&
+    if neg then Nat.ble (hi.2 ^ q) (hi.1 ^ q * 10 ^ p)
+    else Nat.ble (10 ^ p * hi.2 ^ q) (hi.1 ^ q)
+
+/-- Both ends of a bracket of 10 ^ (x / 10). -/
+def bracketOk (lo hi : Nat × Nat) (x : SFrac) : Bool :=
+  lowerOk lo (tenthExp x) && upperOk hi (tenthExp x)
+
+/-- Every other element of a list, from the first (`evens`) or the second (`odds`). -/
+def evens : List (Nat × Nat) → List (Nat × Nat)
+  | a :: _ :: rest => a :: evens rest
+  | [a] => [a]
+  | [] => []
+
+def odds : List (Nat × Nat) → List (Nat × Nat)
+  | _ :: b :: rest => b :: odds rest
+  | _ => []
+
 /-- One term of a sum: a quantity as it is, a loss per metre times a length, a loss
 coefficient times the dynamic pressure (density times velocity squared over two), or a power
 times its utilisation and simultaneity factors (R50). -/
@@ -140,15 +221,22 @@ inductive Term where
   | linear (r l : Qty)
   | fitting (zeta v : Qty)
   | weighted (p u s : Qty)
+  | band (l c : Qty)
 
 /-- The dimension of a term, or none when its parts do not fit. -/
 def Term.dim : Term → Option Dim
   | .q x => some x.unit.dim
-  | .linear r l => if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure else none
+  | .linear r l =>
+    if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure
+    -- R29a: U times an area, or psi times a length: a conductance in W/K.
+    else if r.hasDim .thermalTransmittance && l.hasDim .area then some .conductance
+    else if r.hasDim .linearTransmittance && l.hasDim .length then some .conductance
+    else none
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
   | .weighted p u s =>
     if (p.hasDim .power || p.hasDim .apparentPower) && u.hasDim .ratio && s.hasDim .ratio
     then some p.unit.dim else none
+  | .band l c => if l.isLevel && c.isLevel then some .soundLevel else none
 
 def Term.isFitting : Term → Bool
   | .fitting _ _ => true
@@ -162,11 +250,22 @@ def Term.isWeighted : Term → Bool
   | .weighted _ _ _ => true
   | _ => false
 
+def Term.isBand : Term → Bool
+  | .band _ _ => true
+  | _ => false
+
+/-- A plain level in decibels, weighted or not. -/
+def Term.isLevel : Term → Bool
+  | .q x => x.isLevel
+  | _ => false
+
 def Term.valid : Term → Bool
   | .q x => x.valid
   | .linear r l => r.valid && l.valid
   | .fitting z v => z.valid && v.valid
   | .weighted p u s => p.valid && u.valid && s.valid
+  -- A band's correction may be negative (`dBNeg`); its level may not.
+  | .band l c => l.valid && (c.valid || c.unit == .dBNeg)
 
 /-- The value of a term in SI, the density `rho` used by fittings only. -/
 def Term.val (rho : Qty) : Term → Nat × Nat
@@ -174,6 +273,7 @@ def Term.val (rho : Qty) : Term → Nat × Nat
   | .linear r l => fmul r.si l.si
   | .fitting z v => fmul (fmul z.si (fmul rho.si (fmul v.si v.si))) (1, 2)
   | .weighted p u s => fmul p.si (fmul u.si s.si)
+  | .band l _ => l.si
 
 /-- Stated rank, required rank, for each component of a class. -/
 def rankPairs : List Qty → List (Nat × Nat)
@@ -203,6 +303,9 @@ inductive Method where
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
   | powerBalance | deviceRating | permissibleCurrent | voltageDropDerived
   | shortCircuit
+  | levelSumUpper | levelSumLower | chain
+  | frictionLaminar | frictionUpper | frictionLower
+  | heatLoss
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -228,6 +331,8 @@ structure Problem where
   /-- The value A and the bound B the engine displays, reduced; when given, they must be the ones
   Lean computes, so that a proof never stands beside a wrong displayed value. -/
   shown : Option ((Nat × Nat) × (Nat × Nat)) := none
+  /-- R25b: the brackets the engine found, as fractions, each checked here by `bracketOk`. -/
+  wit : List (Nat × Nat) := []
 
 def reduce (p : Nat × Nat) : Nat × Nat :=
   (p.1 / Nat.gcd p.1 p.2, p.2 / Nat.gcd p.1 p.2)
@@ -270,6 +375,20 @@ def Problem.coilPowerSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     let c := fmul (fmul rho.si cp.si) (fmul flow.si (fdist tOut.si tIn.si))
     (fdist stated.si c, relBound p.bound c)
   | _ => ((0, 1), (0, 1))
+
+/-- R29a: (sum of U A and psi L over `xs` + air flow x volumetric heat capacity when given) x
+|t_inside - t_outside|, against the stated loss. The fixed inputs are the inside and outside
+temperatures and the stated loss, then the air flow and its heat capacity. -/
+def Problem.heatLossValue (p : Problem) : Nat × Nat :=
+  let walls := fsum (p.xs.map (Term.val p.a))
+  let h := match p.ins with
+    | [_, _, _, q, c] => fadd walls (fmul q.si c.si)
+    | _ => walls
+  fmul h (fdist (p.ins.getD 0 p.a).si (p.ins.getD 1 p.a).si)
+
+def Problem.heatLossSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  let c := p.heatLossValue
+  (fdist (p.ins.getD 2 p.a).si c, relBound p.bound c)
 
 def Problem.waterFlowSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.ins with
@@ -348,6 +467,122 @@ def Problem.capacityLeft (p : Problem) : Option (Nat × Nat) :=
   if p.bound.hasDim .ratio then some (fdiv c (fadd (1, 1) t))
   else if t.1 * c.2 ≤ c.1 * t.2 then some (fdist c t) else none
 
+/-! R26 with R25b: the A-weighted level of bands or sources, 10 log10 of the sum of
+10 ^ ((L + C) / 10), times the room factor Q / (4 pi r^2) + 4 / R for a room level. The fixed inputs
+are the level shown `d` then, for a room level, the directivity Q, the distance r and the room
+constant R. The brackets are, in order: lo and hi of each band, of the bound M, of the level shown
+d, and of d less a hundredth of a decibel. -/
+
+/-- The room factor's upper and lower values, pi bracketed by 333/106 < pi < 355/113; one when
+there is no room. -/
+def roomFactor (room : List Qty) (upper : Bool) : Nat × Nat :=
+  match room with
+  | [q, r, rc] =>
+    let pi := if upper then (333, 106) else (355, 113)
+    fadd (fdiv q.si (fmul (fmul (4, 1) pi) (fmul r.si r.si))) (fdiv (4, 1) rc.si)
+  | _ => (1, 1)
+
+def Problem.room (p : Problem) : List Qty := p.ins.drop 1
+
+def Problem.bandWit (p : Problem) : List (Nat × Nat) := p.wit.take (2 * p.xs.length)
+
+/-- The bracket pairs after the bands: M, then d, then d less a tenth. -/
+def Problem.levelWit (p : Problem) (i : Nat) : (Nat × Nat) × (Nat × Nat) :=
+  let rest := p.wit.drop (2 * p.xs.length)
+  (rest.getD (2 * i) (0, 1), rest.getD (2 * i + 1) (0, 1))
+
+/-- The sum of the bands' upper (or lower) brackets, times the room factor's. -/
+def Problem.levelHi (p : Problem) : Nat × Nat := fmul (fsum (odds p.bandWit)) (roomFactor p.room true)
+def Problem.levelLo (p : Problem) : Nat × Nat := fmul (fsum (evens p.bandWit)) (roomFactor p.room false)
+
+/-- Each band bracketed: 10 ^ ((L + C) / 10) between its lo and hi. -/
+def bandsOk : List Term → List (Nat × Nat) → Bool
+  | .band l c :: ts, lo :: hi :: ws =>
+    Nat.ble l.scale 2 && Nat.ble c.scale 2 && bracketOk lo hi (sadd l.sgn c.sgn) && bandsOk ts ws
+  | [], [] => true
+  | _, _ => false
+
+/-- Equality of two signed fractions, zero having either sign. -/
+def sfeq (x y : SFrac) : Bool :=
+  (x.1 == y.1 || (x.2.1 == 0 && y.2.1 == 0)) && feq x.2 y.2
+
+/-- The level shown, d, with two decimals: the true level is at most d and above d less a
+hundredth of a decibel, so that d is the true level rounded up. A single band in no room is its
+own level, L + C, which no bracket can show when it is not a multiple of ten: it is checked
+exactly. -/
+def Problem.levelShownOk (p : Problem) : Bool :=
+  match p.ins.head? with
+  | some d =>
+    let (loD, hiD) := p.levelWit 1
+    let (loE, hiE) := p.levelWit 2
+    let exact := match p.xs, p.room with
+      | [.band l c], [] => sfeq (sadd l.sgn c.sgn) d.sgn
+      | _, _ => false
+    d.isLevel && Nat.ble d.scale 2 &&
+      (exact ||
+        (bracketOk loD hiD d.sgn && bracketOk loE hiE (sadd d.sgn (true, (1, 100))) &&
+          fle p.levelHi loD && flt hiE p.levelLo))
+  | none => false
+
+/-! R25a with R25b: the loss per metre of a straight section recomputed through Colebrook's
+equation. The fixed inputs are the velocity v, the diameter D, the roughness eps, the kinematic
+viscosity nu, the density rho, the stated loss S and the laminar limit of the Reynolds number;
+the witnesses are x_lo < x_hi, between which 1 / sqrt f lies. With x = 1 / sqrt f, Colebrook's
+equation is g(x) = x + 2 log10(a + b x) = 0, a = eps / (3.7 D), b = 2.51 / Re; g increases, so
+g(x_lo) < 0 < g(x_hi) puts the root between them, and the loss rho v^2 / (2 D x^2) between the
+losses at x_hi and at x_lo. g(x) < 0 exactly when (a + b x)^q 10^p < 1 for x / 2 = p / q. -/
+
+/-- The i-th fixed input in SI. -/
+def Problem.inSi (p : Problem) (i : Nat) : Nat × Nat := (p.ins.getD i p.a).si
+
+def Problem.reynolds (p : Problem) : Nat × Nat := fdiv (fmul (p.inSi 0) (p.inSi 1)) (p.inSi 3)
+def Problem.colA (p : Problem) : Nat × Nat := fdiv (fmul (10, 37) (p.inSi 2)) (p.inSi 1)
+def Problem.colB (p : Problem) : Nat × Nat :=
+  fdiv (fmul (251, 100) (p.inSi 3)) (fmul (p.inSi 0) (p.inSi 1))
+
+/-- a + b x raised to q, and 10 ^ p, for x / 2 = p / q. -/
+def Problem.colebrookSides (p : Problem) (x : Nat × Nat) : Nat × Nat :=
+  let y := fadd p.colA (fmul p.colB x)
+  let e := reduce (x.1, 2 * x.2)
+  (y.1 ^ e.2 * 10 ^ e.1, y.2 ^ e.2)
+
+/-- g(x) < 0, and g(x) > 0. -/
+def Problem.colebrookBelow (p : Problem) (x : Nat × Nat) : Bool :=
+  let s := p.colebrookSides x
+  s.1 < s.2
+def Problem.colebrookAbove (p : Problem) (x : Nat × Nat) : Bool :=
+  let s := p.colebrookSides x
+  s.2 < s.1
+
+def Problem.witLo (p : Problem) : Nat × Nat := p.wit.getD 0 (0, 1)
+def Problem.witHi (p : Problem) : Nat × Nat := p.wit.getD 1 (0, 1)
+
+/-- rho v^2 / (2 D x^2), the loss per metre for x = 1 / sqrt f. -/
+def Problem.lossAt (p : Problem) (x : Nat × Nat) : Nat × Nat :=
+  fdiv (fmul (p.inSi 4) (fmul (p.inSi 0) (p.inSi 0))) (fmul (2, 1) (fmul (p.inSi 1) (fmul x x)))
+
+/-- In laminar flow, f = 64 / Re: the loss is 32 nu rho v / D^2. -/
+def Problem.laminarLoss (p : Problem) : Nat × Nat :=
+  fdiv (fmul (32, 1) (fmul (p.inSi 3) (fmul (p.inSi 4) (p.inSi 0)))) (fmul (p.inSi 1) (p.inSi 1))
+
+/-- |S - J|, or |S - J| / J against a relative threshold. -/
+def Problem.deviation (p : Problem) (j : Nat × Nat) : Nat × Nat :=
+  let dv := fdist (p.inSi 5) j
+  if p.bound.hasDim .ratio then fdiv dv j else dv
+
+def fmax (x y : Nat × Nat) : Nat × Nat := if fle x y then y else x
+def fmin (x y : Nat × Nat) : Nat × Nat := if fle x y then x else y
+
+/-- The largest deviation over the interval of losses (at an end: the deviation is convex in
+the loss, and in its inverse when relative), and the smallest (zero when S is inside). -/
+def Problem.frictionUpperDev (p : Problem) : Nat × Nat :=
+  fmax (p.deviation (p.lossAt p.witHi)) (p.deviation (p.lossAt p.witLo))
+def Problem.frictionLowerDev (p : Problem) : Nat × Nat :=
+  let jLo := p.lossAt p.witHi
+  let jHi := p.lossAt p.witLo
+  if fle jLo (p.inSi 5) && fle (p.inSi 5) jHi then (0, 1)
+  else fmin (p.deviation jLo) (p.deviation jHi)
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -366,6 +601,7 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   | .statedDuct => p.statedDuctSides
   | .coilPower => p.coilPowerSides
   | .waterFlow => p.waterFlowSides
+  | .heatLoss => p.heatLossSides
   | .heatRecovery => p.heatRecoverySides
   | .classMatch =>
     let pairs := rankPairs p.ins
@@ -400,6 +636,16 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     match p.capacityLeft with
     | some e => (fmul (fmul e e) p.faultZ2, fmul p.faultSource p.faultSource)
     | none => ((0, 1), (1, 1))
+  -- R26: the sum of the 10 ^ (L / 10) against 10 ^ (M / 10), each side on the end of its brackets
+  -- that may decide: the upper sum against the lower bound, or the lower sum against the upper.
+  | .levelSumUpper => (p.levelHi, (p.levelWit 0).1)
+  | .levelSumLower => (p.levelLo, (p.levelWit 0).2)
+  -- R25a: the deviation of the stated loss, against the threshold.
+  | .frictionLaminar => (p.deviation p.laminarLoss, p.bound.si)
+  | .frictionUpper => (p.frictionUpperDev, p.bound.si)
+  | .frictionLower => (p.frictionLowerDev, p.bound.si)
+  -- R26: the source level against the attenuations along the path plus the bound.
+  | .chain => (fsum (p.xs.map (Term.val p.a)), fadd (fsum (p.ys.map (Term.val p.a))) p.bound.si)
 
 /-- The dimensions an input list must have, in order. -/
 def dimsAre (qs : List Qty) (ds : List Dim) : Bool :=
@@ -445,6 +691,22 @@ def Problem.sineRoundedUp (p : Problem) : Bool :=
   sn.unit == .one && sn.scale == 12 && Nat.ble target (n * n * (c.2 * c.2)) &&
     (n == 0 || (n - 1) * (n - 1) * (c.2 * c.2) < target)
 
+/-- What every friction method requires: dimensions, positive inputs (the roughness may be zero),
+a maximum, a threshold in Pa/m or a ratio. -/
+def Problem.frictionInputs (p : Problem) : Bool :=
+  p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+    dimsAre p.ins [.velocity, .length, .length, .kinematicViscosity, .density,
+      .pressurePerLength, .ratio] &&
+    (p.ins.getD 0 p.a).num > 0 && (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 3 p.a).num > 0 &&
+    (p.ins.getD 4 p.a).num > 0 && (p.ins.getD 6 p.a).num > 0 &&
+    (p.bound.hasDim .ratio || p.bound.hasDim .pressurePerLength)
+
+/-- Witnesses with denominators of at most 5000, so that no power exceeds 10000. -/
+def Problem.frictionWitnesses (p : Problem) : Bool :=
+  p.wit.length == 2 && p.witLo.1 > 0 && p.witLo.2 > 0 && p.witHi.2 > 0 &&
+    Nat.ble p.witLo.2 5000 && Nat.ble p.witHi.2 5000 && flt p.witLo p.witHi &&
+    p.colebrookBelow p.witLo && p.colebrookAbove p.witHi
+
 /-- Dimensions and preconditions of each rule, as the engine checks them. The duct and pipe rules
 take a maximum or a minimum velocity; the pipe rule decides each on the matching end of its pi
 bracket (`holds`, `fails`). The methods after `threshold` take no tolerance: their margin is the
@@ -477,6 +739,15 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
       (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
+  | .heatLoss =>
+    -- Walls and bridges are U A or psi L; the air term, when given, a flow and a positive heat
+    -- capacity; a relative threshold on a positive loss.
+    p.tol.num == 0 && p.cmp.isMax && p.ys.isEmpty && !p.xs.isEmpty &&
+      p.xs.all (fun t => t.dim == some .conductance) &&
+      (dimsAre p.ins [.temperature, .temperature, .power] ||
+        (dimsAre p.ins [.temperature, .temperature, .power, .volumeFlow, .volumetricHeatCapacity] &&
+          (p.ins.getD 4 p.a).num > 0)) &&
+      boundOf p.bound .power && (!p.bound.hasDim .ratio || p.heatLossValue.1 > 0)
   | .statedDuct =>
     p.tol.num == 0 && dimsAre p.ins [.volumeFlow, .area, .velocity] &&
       (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .velocity
@@ -543,6 +814,32 @@ def Problem.wellFormed (p : Problem) : Bool :=
       dimsAre p.ins [.current, .voltage, .resistance, .resistance, .current] &&
       (p.ins.getD 1 p.a).num > 0 && p.faultZ2.1 > 0 &&
       (p.bound.hasDim .ratio || p.bound.hasDim .current) && p.currentRoundedUp
+  | .levelSumUpper | .levelSumLower =>
+    -- Levels and corrections with two decimals at most, so that each power is at most 1000; a
+    -- room level takes a positive directivity, distance and room constant.
+    let roomOk := match p.room with
+      | [] => true
+      | [q, r, rc] => q.hasDim .ratio && r.hasDim .length && rc.hasDim .area &&
+          q.num > 0 && r.num > 0 && rc.num > 0
+      | _ => false
+    p.tol.num == 0 && p.bound.isLevel && Nat.ble p.bound.scale 2 &&
+      p.ys.isEmpty && !p.xs.isEmpty && p.xs.all Term.isBand && termsAre p.xs .soundLevel &&
+      p.wit.length == 2 * p.xs.length + 6 && roomOk &&
+      bandsOk p.xs p.bandWit &&
+      bracketOk (p.levelWit 0).1 (p.levelWit 0).2 p.bound.sgn &&
+      p.levelShownOk
+  | .frictionLaminar =>
+    p.frictionInputs && p.wit.isEmpty && flt p.reynolds (p.inSi 6)
+  | .frictionUpper | .frictionLower =>
+    p.frictionInputs && fle (p.inSi 6) p.reynolds && p.frictionWitnesses
+  | .chain =>
+    -- One source level, attenuations in decibels, a bound in decibels; the level after the path
+    -- is not below zero.
+    let src := fsum (p.xs.map (Term.val p.a))
+    let att := fsum (p.ys.map (Term.val p.a))
+    p.tol.num == 0 && p.xs.length == 1 && !p.ys.isEmpty && p.xs.all Term.isPlain &&
+      p.ys.all Term.isPlain && p.xs.all Term.isLevel && p.ys.all Term.isLevel &&
+      p.bound.isLevel && fle att src
 
 /-- The value and bound the engine displays: the sides, except for the voltage drop decided by
 squaring, which shows the drop with its sine rounded up and the threshold. -/
@@ -550,6 +847,8 @@ def Problem.display (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.method with
   | .voltageDropDerived => (p.dropShown, p.bound.si)
   | .shortCircuit => ((p.ins.getD 0 p.a).si, p.margin (p.ins.getD 4 p.a).si)
+  | .levelSumUpper | .levelSumLower => ((p.ins.getD 0 p.a).si, p.bound.si)
+  | .chain => (fdist (fsum (p.xs.map (Term.val p.a))) (fsum (p.ys.map (Term.val p.a))), p.bound.si)
   | _ => p.sides
 
 /-- The cross-multiplied integers of value against the effective bound, both reduced. -/
@@ -569,16 +868,16 @@ def Problem.certified (p : Problem) : Bool :=
 the upper velocity against a maximum, the lower velocity against a minimum. -/
 def Problem.decidesHolds (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper => p.cmp.isMax
-  | .pipeLower => !p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper => p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower => !p.cmp.isMax
   | _ => true
 
 /-- For the pipe rule, whether this end may show that the requirement fails: the lower velocity
 against a maximum, the upper velocity against a minimum. -/
 def Problem.decidesFails (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper => !p.cmp.isMax
-  | .pipeLower => p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper => !p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower => p.cmp.isMax
   | _ => true
 
 /-- The requirement holds on this object: A `cmp` B, decided on the certificate. -/

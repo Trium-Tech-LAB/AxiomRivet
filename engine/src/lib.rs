@@ -2,6 +2,8 @@
 //! comparison. Rules are compiled in; they are never loaded from a document or a model.
 
 pub mod kinds;
+pub mod friction;
+pub mod levels;
 pub mod units;
 
 use num_bigint::BigInt;
@@ -138,6 +140,10 @@ pub struct Outcome {
     /// For `classification_match`, the rank of the stated and of the required label of each
     /// component on its scale, counted from zero.
     pub ranks: Option<Vec<[usize; 2]>>,
+    /// R25b: the brackets of powers of ten the result rests on, as (numerator, denominator),
+    /// in the order Lean checks them. Absent for every rule that needs none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub witnesses: Option<Vec<[String; 2]>>,
 }
 
 struct InputDef {
@@ -385,6 +391,7 @@ pub(crate) fn empty_outcome(id: &str, version: u32, reason: String) -> Outcome {
         certificate: None,
         computed: None,
         ranks: None,
+        witnesses: None,
     }
 }
 
@@ -472,6 +479,7 @@ fn evaluate_rule(rule: &RuleDef, request: &Request) -> Result<Outcome, String> {
             certificate: Some(certificate),
             computed: None,
             ranks: None,
+            witnesses: None,
         }
     };
     match rule.id {

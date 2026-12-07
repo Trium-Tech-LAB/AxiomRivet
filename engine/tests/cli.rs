@@ -541,9 +541,14 @@ fn sound_level_against_a_maximum_is_satisfied() {
 
 #[test]
 fn sound_level_is_never_converted() {
+    // A level in dB (unweighted, R26) is never compared with one in dB(A), either way.
     assert_not_verifiable(
         &run(&sound(q("30", "dB(A)"), q("35", "dB"))),
-        "unknown_unit:threshold",
+        "dimension_mismatch:value",
+    );
+    assert_not_verifiable(
+        &run(&sound(q("30", "dB"), q("35", "dB(A)"))),
+        "dimension_mismatch:value",
     );
     assert_not_verifiable(
         &run(&sound(q("30", "dB(A)"), q("35", "Pa"))),

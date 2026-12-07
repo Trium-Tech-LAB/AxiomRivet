@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
 import {
   addNoteItem,
+  bindNoteItemInput,
   createNoteCheck,
   decideNoteItem,
   getNotes,
@@ -177,14 +178,29 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
       {data.canDecide && <AddItemForm documentId={note.document_id} />}
       <ul className="flex flex-col gap-3">
         {note.items.map((item) => (
-          <ItemCard key={item.item_id} item={item} data={data} />
+          <ItemCard key={item.item_id} item={item} data={data} checks={noteChecks(note)} />
         ))}
       </ul>
     </section>
   );
 }
 
-function ItemCard({ item, data }: { item: Item; data: Data }) {
+/** The checks items of this note opened, once each: the checks another item may fill (R19a). */
+function noteChecks(note: Note): NoteCheck[] {
+  const seen = new Map<string, NoteCheck>();
+  for (const i of note.items)
+    if (i.check_id && i.rule && !seen.has(i.check_id))
+      seen.set(i.check_id, {
+        id: i.check_id,
+        rule: i.rule as RuleId,
+        object: i.object_label ?? "",
+      });
+  return [...seen.values()];
+}
+
+type NoteCheck = { id: string; rule: RuleId; object: string };
+
+function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: NoteCheck[] }) {
   const t = useT();
   const { act, busy, errorAlert } = useAction();
   const pending = (PENDING_STATES as readonly string[]).includes(item.state);
@@ -254,12 +270,15 @@ function ItemCard({ item, data }: { item: Item; data: Data }) {
             : t("checks.noResult")}
           {item.assurance && ` · ${t(`checks.assurance.${item.assurance}`)}`}
           {item.indicative && ` · ${t("notes.indicative")}`}
+          {item.input_name && ` · ${t("notes.fills", { input: inputLabel(t, item.input_name) })}`}
         </p>
       )}
       {item.origin === "llm" && !data.external && item.proposalId && (
         <FeedbackButton kind="note_item" subjectId={item.proposalId} />
       )}
-      {data.canDecide && <ItemActions item={item} data={data} act={act} busy={busy} />}
+      {data.canDecide && (
+        <ItemActions item={item} data={data} checks={checks} act={act} busy={busy} />
+      )}
       {errorAlert}
     </li>
   );
@@ -268,11 +287,13 @@ function ItemCard({ item, data }: { item: Item; data: Data }) {
 function ItemActions({
   item,
   data,
+  checks,
   act,
   busy,
 }: {
   item: Item;
   data: Data;
+  checks: NoteCheck[];
   act: ReturnType<typeof useAction>["act"];
   busy: boolean;
 }) {
@@ -439,6 +460,9 @@ function ItemActions({
             </Button>
           </form>
         )}
+        {data.canCheck && checks.length > 0 && (
+          <BindInputForm itemId={id} checks={checks} act={act} busy={busy} />
+        )}
         <div className="flex flex-wrap items-end gap-2">
           <Button
             size="sm"
@@ -586,6 +610,93 @@ function AddItemForm({ documentId }: { documentId: string }) {
           {t("notes.add.cancel")}
         </Button>
       </div>
+    </form>
+  );
+}
+
+/**
+ * R19a: the validated value fills one input of a check another item of this note opened. List
+ * inputs are named `prefix.N` or `prefix.N.field`, so the name is typed, with the rule's inputs
+ * offered; the database refuses a name the rule does not take or an input already entered.
+ */
+function BindInputForm({
+  itemId,
+  checks,
+  act,
+  busy,
+}: {
+  itemId: string;
+  checks: NoteCheck[];
+  act: ReturnType<typeof useAction>["act"];
+  busy: boolean;
+}) {
+  const t = useT();
+  const [checkId, setCheckId] = useState(checks[0]?.id ?? "");
+  const check = checks.find((c) => c.id === checkId) ?? checks[0];
+  const spec = check ? ruleInputs(check.rule) : { required: [], optional: [], lists: [] };
+  const suggestions = [
+    ...spec.required,
+    ...spec.optional,
+    ...spec.lists.map((l) =>
+      l.fields.length > 0 ? `${l.prefix}.1.${l.fields[0]}` : `${l.prefix}.1`,
+    ),
+  ];
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      data-testid="bind-input"
+      aria-label={t("notes.bindTitle")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        void act(() =>
+          bindNoteItemInput({
+            data: {
+              itemId,
+              checkId: String(form.get("check")),
+              inputName: String(form.get("input") ?? ""),
+            },
+          }),
+        );
+      }}
+    >
+      <p className="w-full text-xs text-muted-foreground">{t("notes.bindTitle")}</p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`bind-check-${itemId}`}>{t("notes.bindCheck")}</Label>
+        <select
+          id={`bind-check-${itemId}`}
+          name="check"
+          value={checkId}
+          onChange={(event) => setCheckId(event.target.value)}
+          className={`${selectClass} max-w-xs`}
+        >
+          {checks.map((c) => (
+            <option key={c.id} value={c.id}>
+              {t("notes.checkLabel", { rule: t(`checks.rules.${c.rule}`), object: c.object })}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`bind-input-${itemId}`}>{t("notes.bindInput")}</Label>
+        <Input
+          id={`bind-input-${itemId}`}
+          name="input"
+          required
+          list={`bind-inputs-${itemId}`}
+          className="w-48"
+        />
+        <datalist id={`bind-inputs-${itemId}`}>
+          {suggestions.map((name) => (
+            <option key={name} value={name}>
+              {inputLabel(t, name)}
+            </option>
+          ))}
+        </datalist>
+      </div>
+      <Button type="submit" size="sm" variant="outline" disabled={busy}>
+        {t("notes.bind")}
+      </Button>
     </form>
   );
 }

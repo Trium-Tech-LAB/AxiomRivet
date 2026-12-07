@@ -198,6 +198,28 @@ export const createNoteCheck = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/**
+ * R19a: a validated item fills one input of a check another item of the same note opened; the
+ * database checks the note, the input name and that the input is not entered yet.
+ */
+export const bindNoteItemInput = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      itemId: z.uuid(),
+      checkId: z.uuid(),
+      inputName: z.string().trim().min(1).max(40),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("bind_note_item_input", {
+      p_item_id: data.itemId,
+      p_check_id: data.checkId,
+      p_input_name: data.inputName,
+    });
+    return outcome(error);
+  });
+
 /** Escapes the wildcards of a LIKE pattern, so that the passage is matched as written. */
 const likeEscaped = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
