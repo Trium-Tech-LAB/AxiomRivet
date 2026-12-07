@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { searchProject } from "@/lib/search/screen";
+import { searchProject } from "@/lib/search/screen.server";
 import { importSpecificationFile, type PieceOptions } from "@/lib/specification/import.server";
 import { CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";

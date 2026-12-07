@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { searchCandidates } from "@/lib/assessment/assess.server";
-import { searchProject } from "@/lib/search/screen";
+import { searchProject } from "@/lib/search/screen.server";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { DATASHEET_PDF, TECHNICAL_NOTE_DOCX } from "../fixtures/english";
 import { CCTP_NUMBERED } from "../fixtures/expected";
