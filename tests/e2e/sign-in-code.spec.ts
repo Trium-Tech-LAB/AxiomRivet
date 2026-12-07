@@ -11,8 +11,9 @@ import { passSecondFactor } from "./second-factor";
 async function openIn(page: Page, locale: Locale, path: string) {
   await page.goto(path);
   // The page may already speak the locale chosen on an earlier page (cookie): match any label.
+  // A label's text runs on into its select's options ("LanguageEnglish"): anchor the start only.
   const labels = locales.map((each) => translate(each, "language.label")).join("|");
-  const language = page.getByLabel(new RegExp(`^(${labels})$`));
+  const language = page.getByLabel(new RegExp(`^(${labels})`));
   await expect(language).toBeEnabled();
   await language.selectOption(locale);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
