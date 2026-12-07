@@ -140,7 +140,8 @@ function Domains({ account }: { account: Account }) {
               type="checkbox"
               className="size-4 accent-(--primary)"
               // A tick before hydration would be lost.
-              disabled={!hydrated}
+              // Nor is a tick changed while a save is under way.
+              disabled={!hydrated || state === "pending"}
               checked={chosen.includes(domain)}
               onChange={(event) => {
                 setState("idle");

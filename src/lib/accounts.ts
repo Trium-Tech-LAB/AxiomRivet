@@ -4,6 +4,7 @@ import { actOnAccountAs } from "./accounts.server";
 import { isDeploymentAdmin } from "./model-settings/settings.server";
 import { serviceClient } from "./service.server";
 import { requireUser } from "./supabase.server";
+import { all } from "./tags/tags.server";
 
 /** The trade domains an account may be narrowed to, as the database names them. */
 export const TRADE_DOMAINS = [
@@ -34,15 +35,28 @@ export const listAccounts = createServerFn({ method: "GET" }).handler(async () =
   const { data, error } = await serviceClient().auth.admin.listUsers({ perPage: 1000 });
   if (error) throw new Error(error.message);
   // The administrator's own session reads every account's domains (policy of account_domain).
+  // Every page, in a stable order: a domain left out would show unticked, and saving the row
+  // would then withdraw it (PostgREST caps a response at its max rows).
   const [domains, external] = await Promise.all([
-    supabase.from("account_domain").select("user_id, domain"),
-    serviceClient()
-      .from("party_member")
-      .select("user_id, party!inner(kind)")
-      .neq("party.kind", "internal"),
+    all((from, to) =>
+      supabase
+        .from("account_domain")
+        .select("user_id, domain")
+        .order("user_id")
+        .order("domain")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      serviceClient()
+        .from("party_member")
+        .select("user_id, project_id, party!inner(kind)")
+        .neq("party.kind", "internal")
+        .order("user_id")
+        .order("project_id")
+        .range(from, to),
+    ),
   ]);
-  if (domains.error || external.error) throw new Error("account domains");
-  const externalIds = new Set((external.data ?? []).map((m) => m.user_id));
+  const externalIds = new Set(external.map((m) => m.user_id));
   const accounts: Account[] = data.users
     .map((u) => ({
       id: u.id,
@@ -50,7 +64,7 @@ export const listAccounts = createServerFn({ method: "GET" }).handler(async () =
       disabled: u.banned_until ? Date.parse(u.banned_until) > Date.now() : false,
       external: externalIds.has(u.id),
       domains: TRADE_DOMAINS.filter((d) =>
-        (domains.data ?? []).some((r) => r.user_id === u.id && r.domain === d),
+        domains.some((r) => r.user_id === u.id && r.domain === d),
       ),
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
