@@ -2094,8 +2094,9 @@ export const en = {
     baseUrl: "Base URL of the API",
     baseUrlHint:
       "For example https://openrouter.ai/api/v1, or http://127.0.0.1:11434/v1 for Ollama.",
-    models: "Model per task",
-    modelsHint: "An empty override uses the default model.",
+    model: "Model",
+    models: "A different model for some functions (optional)",
+    modelsHint: "Leave a box empty: the function uses the model above.",
     tasks: {
       default: "Default",
       reply_proposal: "Proposed replies to remarks",
@@ -2120,6 +2121,7 @@ export const en = {
     saved: "Settings saved. The next model call uses them.",
     useEnvironment: "Use the environment variables",
     calls: "Calls this month",
+    callsTotal: "Calls this month: {count}",
     callLine: "{task}: {count}",
     capLine: "Cap: {cap} calls in all",
     noCap: "No cap",

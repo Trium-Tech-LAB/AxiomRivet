@@ -2130,8 +2130,9 @@ export const fr: Messages = {
     baseUrl: "URL de base de l'API",
     baseUrlHint:
       "Par exemple https://openrouter.ai/api/v1, ou http://127.0.0.1:11434/v1 pour Ollama.",
-    models: "Modèle par tâche",
-    modelsHint: "Un remplacement vide utilise le modèle par défaut.",
+    model: "Modèle",
+    models: "Un modèle différent pour certaines fonctions (facultatif)",
+    modelsHint: "Laissez une case vide : la fonction utilise le modèle ci-dessus.",
     tasks: {
       default: "Par défaut",
       reply_proposal: "Réponses proposées aux remarques",
@@ -2158,6 +2159,7 @@ export const fr: Messages = {
     saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
     useEnvironment: "Utiliser les variables d'environnement",
     calls: "Appels ce mois-ci",
+    callsTotal: "Appels ce mois-ci : {count}",
     callLine: "{task} : {count}",
     capLine: "Plafond : {cap} appels au total",
     noCap: "Aucun plafond",
