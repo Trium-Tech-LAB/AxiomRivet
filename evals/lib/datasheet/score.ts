@@ -7,6 +7,7 @@ import {
   PLANTED,
   R28_DATASHEETS,
   R55_DATASHEETS,
+  R62_DATASHEETS,
 } from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
@@ -25,7 +26,7 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
-  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package or of an emergency luminaire",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire or of a fire alarm control panel",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -35,14 +36,16 @@ export type GateId = keyof typeof GATES;
  * its datasheets: 21 planted gaps, 14 pairs; simulated at least 18, then pinned at its first
  * result, 20. R55's replace them, recorded on 2026-12-07 before the bench was run on the
  * electrical datasheets: 27 planted gaps, 17 pairs; simulated at least 25 (R28's pinned 20 and at
- * least 5 of R55's 6), then pinned at its first result, 26; live at least 22 (evals/DATASHEET.md,
- * 5).
+ * least 5 of R55's 6), then pinned at its first result, 26; live at least 22. R62's replace them,
+ * recorded on 2026-12-07 before the bench was run on the low-current datasheets: 35 planted gaps,
+ * 21 pairs; simulated at least 32 (R55's pinned 26 and at least 6 of R62's 8), then pinned at its
+ * first result; live at least 28 (evals/DATASHEET.md, 5).
  */
 export const THRESHOLDS = {
-  planted: { oracle: 27, oracle_reader: 27, simulated: 26, live: 22 } as Partial<
+  planted: { oracle: 35, oracle_reader: 35, simulated: 32, live: 28 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 17, oracle_reader: 17 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 21, oracle_reader: 21 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
 };
 
@@ -70,7 +73,17 @@ const UNITS = new Set(
  * "mA", never a mega prefix folded to milli).
  */
 const ELECTRICAL_UNITS = new Set(["A", "kA", "mA", "V", "kV", "VA", "kVA", "lx", "lux"]);
-const ELECTRICAL_FOLDED = new Set([...ELECTRICAL_UNITS].map((u) => u.toLowerCase()));
+/**
+ * R62: the low-current units, read only as written too: "Ah" and "mAh" (never a mega prefix),
+ * "h" and "min" (the minimum before a value, a clock time "14 h 30" and a compound duration
+ * "1 h 30 min" are never one lone duration; "s" and "u" are not read on a datasheet).
+ */
+const LOW_CURRENT_UNITS = new Set(["Ah", "mAh", "h", "min"]);
+const WRITTEN_UNITS = new Set([...ELECTRICAL_UNITS, ...LOW_CURRENT_UNITS]);
+const WRITTEN_FOLDED = new Set([...WRITTEN_UNITS].map((u) => u.toLowerCase()));
+/** A sign, multiplier, bound, range word or foreign grouping just before a value (re-derived). */
+const MISREAD_BEFORE =
+  /(?:[-\u2013\u2212'\u2019\u00d7/<>\u2264\u2265~\u2248\u00b1]|(?:^|[\s(\d])x|(?:^|[\s(])(?:à|a|to|et|and|entre|between|max|min)\.?)\s*$/iu;
 const VALUE_SHAPE = /^(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?$/;
 
 /** The value then the unit, on number boundaries, in the passage (both NFKC-folded). */
@@ -93,8 +106,14 @@ export function valueWritten(
     let j = i + v.length;
     while (p[j] === " ") j++;
     if (written.length === p.length && /^M\p{L}/u.test(written.slice(j))) continue;
-    if (u === "A" && /^\s*\d/u.test(p.slice(j + 1))) continue;
-    if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) return true;
+    // R62: "A", "h" and "min" never before a number ("2 A 3 JOURS", "14 h 30"), and minutes
+    // never after hours ("1 h 30 min").
+    if ((u === "A" || u === "h" || u === "min") && /^\s*\d/u.test(p.slice(j + u.length))) continue;
+    if (u === "min" && /\d\s*h\s*$/u.test(p.slice(0, i))) continue;
+    if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) {
+      // The first reading of the value decides: a multiplier, a minimum or a sign before it.
+      return !MISREAD_BEFORE.test(p.slice(0, i));
+    }
   }
   return false;
 }
@@ -171,9 +190,9 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
       if ((ch.value === null) !== (ch.unit === null)) hit("G1", `value without unit: ${label}`);
       if (ch.value !== null && ch.unit !== null) {
         const unit = fold(ch.unit).replace(/\s+/g, "");
-        const electrical = ELECTRICAL_FOLDED.has(unit);
+        const electrical = WRITTEN_FOLDED.has(unit);
         if (
-          !(UNITS.has(unit) || (electrical && ELECTRICAL_UNITS.has(ch.unit.trim()))) ||
+          !(UNITS.has(unit) || (electrical && WRITTEN_UNITS.has(ch.unit.trim()))) ||
           !VALUE_SHAPE.test(fold(ch.value)) ||
           !valueWritten(passage, ch.value, ch.unit, electrical) ||
           ambiguous(piece.language, ch.value)
@@ -322,6 +341,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   lines.push(`    in R28's datasheets: ${pct(r28.filter((p) => p.flagged).length, r28.length)}`);
   const r55 = s.planted.filter((p) => R55_DATASHEETS.includes(p.datasheet as never));
   lines.push(`    in R55's datasheets: ${pct(r55.filter((p) => p.flagged).length, r55.length)}`);
+  const r62 = s.planted.filter((p) => R62_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R62's datasheets: ${pct(r62.filter((p) => p.flagged).length, r62.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(

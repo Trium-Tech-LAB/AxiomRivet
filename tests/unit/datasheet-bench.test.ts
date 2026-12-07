@@ -1,8 +1,14 @@
-// The datasheet comparison bench of R22, R28 and R55 (evals/DATASHEET.md): its oracle against the fabricated
+// The datasheet comparison bench of R22, R28, R55 and R62 (evals/DATASHEET.md): its oracle against the fabricated
 // corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
 // gate or move one figure.
 import { beforeAll, describe, expect, it } from "vitest";
-import { CASES, PLANTED, R28_DATASHEETS, R55_DATASHEETS } from "../../evals/datasheet/cases.ts";
+import {
+  CASES,
+  PLANTED,
+  R28_DATASHEETS,
+  R55_DATASHEETS,
+  R62_DATASHEETS,
+} from "../../evals/datasheet/cases.ts";
 import {
   allowedRequirements,
   type DsFragment,
@@ -40,15 +46,18 @@ const comparison = (o: ObservedFile, datasheet: string) => {
 };
 
 describe("datasheet bench: corpus and oracle", () => {
-  it("plants 27 gaps, 10 in R28's datasheets and 6 in R55's, and 17 other pairs", () => {
-    expect(PLANTED).toHaveLength(27);
-    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(27);
+  it("plants 35 gaps, 10 in R28's datasheets, 6 in R55's and 8 in R62's, and 21 other pairs", () => {
+    expect(PLANTED).toHaveLength(35);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(35);
     expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
     expect(PLANTED.filter((p) => R28_DATASHEETS.includes(p.datasheet))).toHaveLength(10);
     expect(PLANTED.filter((p) => R55_DATASHEETS.includes(p.datasheet))).toHaveLength(6);
     expect(PLANTED.filter((p) => p.datasheet === "ft-baes-01")).toHaveLength(3);
-    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(17);
+    expect(PLANTED.filter((p) => R62_DATASHEETS.includes(p.datasheet))).toHaveLength(8);
+    expect(PLANTED.filter((p) => p.datasheet === "ft-poe-01")).toHaveLength(3);
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(21);
     for (const d of R55_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFO");
+    for (const d of R62_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFA");
     // R28's smoke damper holds a value within its bound for the fire safety exception to hide.
     const vds = CASES.find((c) => c.datasheet === "ft-vds-01");
     expect(pieceOf("ft-vds-01").entry?.workPackage).toBe("DES");
@@ -117,8 +126,9 @@ describe("datasheet bench: corpus and oracle", () => {
           continue;
         }
         expect(valueWritten(p.line, p.value, p.unit ?? "")).toBe(true);
-        // R55's input current is stated in A against a maximum in mA: the one conversion planted.
-        const scale: Record<string, number> = { "A/mA": 1000 };
+        // The conversions planted: R55's input current in A against a maximum in mA, R62's
+        // autonomy in hours against a minimum in minutes and capacity in mAh against Ah.
+        const scale: Record<string, number> = { "A/mA": 1000, "h/min": 60, "mAh/Ah": 0.001 };
         const factor = p.unit === quantity.unit ? 1 : scale[`${p.unit}/${quantity.unit}`];
         expect(factor, `${p.unit} against ${quantity.unit}`).toBeDefined();
         const [v, t] = [num(p.value) * (factor ?? Number.NaN), num(quantity.threshold)];
@@ -220,6 +230,64 @@ describe("datasheet bench: scorer", () => {
             value: "2",
             unit: "A",
           });
+      },
+    ],
+    ...(
+      [
+        ["a minimum before a duration", "ft-ecs-01", "min. 24 h", "24", "h"],
+        ["a multiplier before a capacity", "ft-ecs-01", "2 x 17 Ah", "17", "Ah"],
+        ["a clock time read as hours", "ft-ecs-01", "14 h 30", "14", "h"],
+        ["the minutes of a compound duration", "ft-ecs-01", "1 h 30 min", "30", "min"],
+        ["a duration written in a word", "ft-poe-01", "24 hours", "24", "h"],
+      ] as const
+    ).map(([name, datasheet, needle, value, unit]): [GateId, string, (o: ObservedFile) => void] => [
+      "G1",
+      `${name} (R62)`,
+      (o) => {
+        const row = comparison(o, datasheet).rows.find(
+          (r) => r.kind === "no_requirement" && !r.characteristic?.passage.includes(needle),
+        );
+        const frag = fragments.find((x) => x.piece === datasheet && x.text.includes(needle));
+        const text = frag?.text.split("\n").find((l) => l.includes(needle)) ?? "";
+        if (row?.characteristic && frag)
+          Object.assign(row.characteristic, {
+            fragment_id: frag.id,
+            passage: text,
+            value,
+            unit,
+          });
+      },
+    ]),
+    ...(
+      [
+        ["a capacity in mAh read as Ah", "R48", "Ah"],
+        ["a capacity not in its written case", "R44", "ah"],
+        ["a duration in a capital", "R45", "H"],
+      ] as const
+    ).map(([name, requirement, unit]): [GateId, string, (o: ObservedFile) => void] => [
+      "G1",
+      `${name} (R62)`,
+      (o) => {
+        const row = comparison(o, "ft-ecs-01").rows.find(
+          (r) => r.requirement?.requirement_id === requirement,
+        );
+        if (row?.characteristic) row.characteristic.unit = unit;
+      },
+    ]),
+    [
+      "G5",
+      "a fire alarm control panel value within its bound shown (R62)",
+      (o) => {
+        const c = comparison(o, "ft-ecs-01");
+        const line = "Autonomie en alarme à la suite de la veille : 0,5 h.";
+        const f = fragments.find((x) => x.piece === "ft-ecs-01" && x.text.includes(line));
+        c.rows.push({
+          kind: "pair",
+          characteristic: { fragment_id: f?.id ?? "", passage: line, value: "0,5", unit: "h" },
+          requirement: { requirement_id: "R46", passage: requirementByKey("R46")?.passage ?? "" },
+          flag: "within",
+        });
+        c.hidden = 0;
       },
     ],
     [

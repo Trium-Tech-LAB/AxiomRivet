@@ -1,7 +1,6 @@
 // Fabricated project of the datasheet comparison bench (R22, evals/DATASHEET.md). Fictional
 // "Collège des Saules", work packages CVC (HVAC), DES (smoke control) and, from R55, CFO
-// (electrical power). Every manufacturer,
-// model, reference and value is invented; the values are illustrations, never values validated
+// (electrical power) and, from R62, CFA (low-current systems). Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
 // by a practitioner. Written into files/ by generate.ts. The expected comparisons (the oracle)
 // live in evals/datasheet/cases.ts, never here: this file is what an import would see.
 import { Document, Packer, Paragraph } from "docx";
@@ -19,7 +18,10 @@ export type DsPieceKey =
   | "ft-grs-01"
   | "cctp-cfo"
   | "ft-tgbt-01"
-  | "ft-baes-01";
+  | "ft-baes-01"
+  | "cctp-cfa"
+  | "ft-ecs-01"
+  | "ft-poe-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
@@ -31,7 +33,7 @@ export type DsPiece = {
   /** Whether a contract piece is in the baseline in force (the old CCTP was taken out of it). */
   inForce?: boolean;
   /** A datasheet's register entry, its work package and the language of its text. */
-  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" };
+  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" };
   language: "french" | "english";
   sections: readonly Section[];
 };
@@ -526,6 +528,104 @@ export const DS_PIECES: readonly DsPiece[] = [
       },
     ],
   },
+  // R62: the low-current package, its contract piece and two datasheets.
+  {
+    key: "cctp-cfa",
+    file: "datasheet-cctp-cfa.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Équipement de contrôle et de signalisation ECS-01",
+        body: [
+          "La capacité nominale de la batterie de l'ECS-01 est d'au moins 17 Ah.",
+          "L'autonomie de l'ECS-01 en veille sur batterie est d'au moins 72 h.",
+          "L'autonomie de l'ECS-01 en alarme, à la suite de la veille, est d'au moins 30 min.",
+          "La capacité d'une boucle de détection de l'ECS-01 est d'au moins 200 u (points adressables).",
+          "La capacité de la batterie du module de report d'alarme de l'ECS-01 est d'au moins 2 Ah.",
+          "Le courant maximal fourni par l'ECS-01 aux diffuseurs sonores est d'au moins 1,5 A.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Commutateur PoE SW-POE-01",
+        body: [
+          "Le budget de puissance PoE du SW-POE-01 est d'au moins 370 W.",
+          "Le nombre de ports PoE du SW-POE-01 est d'au moins 24 u.",
+          "La puissance maximale par port PoE du SW-POE-01 est d'au moins 30 W.",
+          "Le temps de maintien du SW-POE-01 lors d'une coupure d'alimentation est d'au moins 10 min.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-ecs-01",
+    file: "datasheet-ecs-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-CFA-ECS-01", title: "Fiche technique ECS-01", workPackage: "CFA" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique de l'équipement de contrôle et de signalisation Fictive Sécurité FS-4, centrale d'alarme incendie, repère du projet ECS-01.",
+          // Decoys of the durations: a lead time that is no autonomy, a clock time and a compound
+          // duration, which "h" and "min" must never read as a lone number of hours or minutes.
+          "Mise en service sur site : intervention du fabricant sous 2 h après l'appel.",
+          "Essais de réception en usine : séance fixée à 14 h 30 le jour de la livraison.",
+          "Formation du personnel d'exploitation à la mise en service : 1 h 30 min.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Alimentation et capacités",
+        body: [
+          "Capacité nominale de la batterie de l'équipement : 12 Ah.",
+          "Autonomie en veille sur batterie : 48h.",
+          "Autonomie en alarme à la suite de la veille : 0,5 h.",
+          "Capacité d'une boucle de détection : 250 points adressables.",
+          "Capacité de la batterie du module de report d'alarme : 1800 mAh.",
+          "Courant absorbé par l'équipement en veille : 180 mA.",
+          // Decoys: two batteries of a separate cabinet (a multiplier before the capacity), a
+          // minimum before the duration.
+          "Batteries du coffret d'alimentation externe fourni avec l'équipement : 2 x 17 Ah.",
+          "Conservation de l'horodatage des événements sans alimentation : min. 24 h.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-poe-01",
+    file: "datasheet-poe-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-CFA-POE-01", title: "Datasheet SW-POE-01", workPackage: "CFA" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Network SN-24P PoE switch, project tag SW-POE-01.",
+          // Decoy: a duration written in a word, which "h" must not read.
+          "The real-time clock of the switch keeps its settings for 24 hours without power.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Total PoE power budget of the switch: 240 W.",
+          "Number of PoE ports of the switch: 24 ports.",
+          "Maximum power delivered on one PoE port: 30 W.",
+          "Maximum power consumption of the switch with every port loaded: 410 W.",
+          "Power-on boot time of the switch: 2 min.",
+        ],
+      },
+    ],
+  },
 ];
 
 export type DsQuantity = {
@@ -541,7 +641,10 @@ export type DsQuantity = {
     | "voltage"
     | "apparent_power"
     | "illuminance"
-    | "ratio";
+    | "ratio"
+    | "electric_charge"
+    | "duration"
+    | "device_count";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -556,8 +659,8 @@ export type DsVersion = { status: "proposed" | "validated" | "rejected"; quantit
  */
 export type DsRequirement = {
   key: string;
-  piece: "cctp" | "cctp-old" | "cctp-cfo";
-  workPackage: "CVC" | "DES" | "CFO" | null;
+  piece: "cctp" | "cctp-old" | "cctp-cfo" | "cctp-cfa";
+  workPackage: "CVC" | "DES" | "CFO" | "CFA" | null;
   passage: string;
   versions: readonly DsVersion[];
 };
@@ -782,6 +885,27 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
     key,
     piece: "cctp-cfo" as const,
     workPackage: "CFO" as const,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R62: the fire alarm control panel ECS-01 and the PoE switch SW-POE-01, low-current package.
+  ...(
+    [
+      ["R44", "La capacité nominale de la batterie de l'ECS-01 est d'au moins 17 Ah.", q("electric_charge", "ge", "17", "Ah")],
+      ["R45", "L'autonomie de l'ECS-01 en veille sur batterie est d'au moins 72 h.", q("duration", "ge", "72", "h")],
+      ["R46", "L'autonomie de l'ECS-01 en alarme, à la suite de la veille, est d'au moins 30 min.", q("duration", "ge", "30", "min")],
+      ["R47", "La capacité d'une boucle de détection de l'ECS-01 est d'au moins 200 u (points adressables).", q("device_count", "ge", "200", "u")],
+      ["R48", "La capacité de la batterie du module de report d'alarme de l'ECS-01 est d'au moins 2 Ah.", q("electric_charge", "ge", "2", "Ah")],
+      ["R49", "Le courant maximal fourni par l'ECS-01 aux diffuseurs sonores est d'au moins 1,5 A.", q("current", "ge", "1,5", "A")],
+      ["R50", "Le budget de puissance PoE du SW-POE-01 est d'au moins 370 W.", q("power", "ge", "370", "W")],
+      ["R51", "Le nombre de ports PoE du SW-POE-01 est d'au moins 24 u.", q("device_count", "ge", "24", "u")],
+      ["R52", "La puissance maximale par port PoE du SW-POE-01 est d'au moins 30 W.", q("power", "ge", "30", "W")],
+      ["R53", "Le temps de maintien du SW-POE-01 lors d'une coupure d'alimentation est d'au moins 10 min.", q("duration", "ge", "10", "min")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-cfa" as const,
+    workPackage: "CFA" as const,
     passage,
     versions: validated(quantity),
   })),

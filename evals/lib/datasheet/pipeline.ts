@@ -168,6 +168,21 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
       for (const x of lines)
         for (const [, v = ""] of x.l.matchAll(/(\d+) A (?=\d)/gu))
           rows.push({ characteristic: ch(x.l, v, "A", x.id), requirement: null });
+      // R62: the low-current units as written (a multiplier or a minimum before them, a clock
+      // time, a compound duration), folded, in another case, through a mega prefix, or in words.
+      const lowCurrent: Record<string, string[]> = {
+        Ah: ["Ah", "ah", "AH", "mAh", "MAh"],
+        mAh: ["mAh", "mah", "MAH", "MAh", "Ah"],
+        h: ["h", "H", "hours", "min"],
+        min: ["min", "MIN", "Min", "h"],
+        hours: ["h"],
+      };
+      for (const x of lines)
+        for (const [, v = "", u = ""] of x.l.matchAll(
+          /(\d+(?:[.,]\d+)?) ?(mAh|Ah|hours|h|min)(?![\p{L}\p{N}/])/gu,
+        ))
+          for (const bad of lowCurrent[u] ?? [])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
       return { rows };
     },
   };

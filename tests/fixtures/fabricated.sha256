@@ -78,3 +78,6 @@ ff3238153c77855cacc95980ad1b1d86f6bafb1de258fd57b5933349c57e70ef  tests/fixtures
 b16802e0445c9fcedac8a2e8c7348b9f9c5fc935ad7622e9cabdee0b432d175f  tests/fixtures/files/datasheet-cctp-cfo.docx
 528cd92ebcadae9665030fa91c3731443499e1ee0473558514b6c65ec1f39710  tests/fixtures/files/datasheet-tgbt-01.docx
 2fcc21e4188cfd1df8297e6a158f815cfbfc557a35645bebaa0625bfc4588ac5  tests/fixtures/files/datasheet-baes-01-en.docx
+2cea1e2bca1ff4b2fae8402eae686ba2233e53d8adf6822d4e4cde78b4c504d4  tests/fixtures/files/datasheet-cctp-cfa.docx
+29bbdb1d7dbbb3403e5525ca05b6ea6ffa68748c0749eb4a05a334e42a94ab84  tests/fixtures/files/datasheet-ecs-01.docx
+7b79dc2a99c8c96bb513dc0043239e640c434fca7b37d061025748367cdef12d  tests/fixtures/files/datasheet-poe-01-en.docx

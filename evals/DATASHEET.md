@@ -1,4 +1,4 @@
-# Datasheet comparison bench (R22, extended by R28 and R55)
+# Datasheet comparison bench (R22, extended by R28, R55 and R62)
 
 The bench that gates the datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`, amended by
 `docs/ROADMAP.md`). Designed and committed, with its thresholds, **before any comparison code
@@ -19,6 +19,16 @@ on 2026-12-07, before the bench was run on them. Electrical units are read only 
 `3 a 4 semaines` (the French word "a") is never a current, and a capital `M` before a letter
 (`500 MVA`) is a mega prefix the engine refuses, never folded to milli.
 
+R62 (`docs/ROADMAP.md`, version 1.4) extends it to the low-current trade (CFA): a fire alarm
+control panel and a PoE switch, with the units `Ah` and `mAh` (electric charge) and `h` and `min`
+(duration) of R57. Its datasheets, oracle and thresholds (section 5) were written on 2026-12-07,
+before the bench was run on them. These units are read only as written, in their case, like the
+electrical ones: `MAh` (a mega prefix) is never read, `h` and `min` are never read before a
+number (`14 h 30`, a clock time) nor `min` after hours (`1 h 30 min`), and a multiplier or a
+minimum before the value (`2 x 17 Ah`, `min. 24 h`) leaves it to a person, as for every unit.
+`s` (seconds) and `u` (a number of devices) are not read on a datasheet, too ambiguous: a
+characteristic stated as a number of devices stays `to_compare`.
+
 ```bash
 pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
 pnpm eval:datasheet <observed.json> # scores a recorded run (section 3)
@@ -34,7 +44,7 @@ definition (unit test).
 ## 1. Corpus
 
 One fictional project, *Collège des Saules*, work packages CVC (HVAC), DES (smoke control) and,
-from R55, CFO (electrical power).
+from R55, CFO (electrical power) and, from R62, CFA (low-current systems).
 
 | Piece | Role | Planted |
 |---|---|---|
@@ -51,6 +61,9 @@ from R55, CFO (electrical power).
 | `cctp-cfo` | R55, contract, CFO, in the baseline | 7 requirement sentences (R37 to R43) on `TGBT-01` and `BAES-01` |
 | `ft-tgbt-01` | R55, switchboard, CFO, French | 1 differing value (breaking capacity 15 kA against at least 25 kA), 1 missing characteristic (spare ways), 1 characteristic without requirement (short-time current); 2 values within their bound (busbar current, apparent power); decoys: a delivery time `3 a 4 semaines`, an upstream short-circuit power in `MVA`, the short-time current in kA beside the breaking capacity |
 | `ft-baes-01` | R55, emergency luminaire, CFO, **English** | 2 differing values (illuminance, input current `0.08 A` against at most `50 mA`, a conversion between units), 1 characteristic without requirement (rated power in W), 1 value within its bound (supply voltage) |
+| `cctp-cfa` | R62, contract, CFA, in the baseline | 10 requirement sentences (R44 to R53) on `ECS-01` and `SW-POE-01` |
+| `ft-ecs-01` | R62, fire alarm control panel, CFA, French | 3 differing values (battery `12 Ah` against at least `17 Ah`, standby autonomy `48h` against at least `72 h`, the alarm module's battery `1800 mAh` against at least `2 Ah`, a conversion between units), 1 missing characteristic (output current), 1 characteristic without requirement (standby current in mA); 1 value within its bound across units (`0,5 h` against at least `30 min`), 1 number of devices (`250 points adressables`, to compare); decoys: a lead time `sous 2 h`, a clock time `14 h 30`, a compound duration `1 h 30 min`, `2 x 17 Ah` of an external cabinet, `min. 24 h` |
+| `ft-poe-01` | R62, PoE switch, CFA, **English** | 1 differing value (PoE budget `240 W` against at least `370 W`), 1 missing characteristic (hold-up time), 1 characteristic without requirement (consumption `410 W`); 1 value within its bound (power per port), 1 number of ports (`24 ports`, to compare); decoys: `24 hours` written in a word, a boot time `2 min` beside the missing hold-up time |
 
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
 version in force as the database does: the latest decision that is not `proposed`, if it
@@ -62,15 +75,17 @@ baseline in force, and its work package is the datasheet's or none (`allowedRequ
 For each datasheet, `cases.ts` lists the pairs (requirement, the datasheet line, an anchor that is
 the literal value and unit or class inside the line, the value to show, the expected flag), the
 requirements that concern the equipment and no characteristic answers, and the characteristics
-with no requirement. Planted ones carry an id: **27 planted gaps**. R22's 11 (6 differing values, 3
+with no requirement. Planted ones carry an id: **35 planted gaps**. R22's 11 (6 differing values, 3
 missing characteristics, 2 missing requirements, 3 of them in the English datasheet), R28's 10
 (P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements) and R55's 6
 (P22 to P27: 3 differing values, 1 missing characteristic, 2 missing requirements, 3 of them in
-the English datasheet); and **17 other pairs**, R22's 7 (4 values within the bound, 3 to compare
-by a person: two classes and the ambiguous English number), R28's 7 (5 within, 2 classes) and
-R55's 3 (within). One of R28's values within its bound
-is on the smoke damper: under the fire safety exception it must be counted as not shown, never
-displayed. The other characteristics without a requirement are true statements a
+the English datasheet) and R62's 8 (P28 to P35: 4 differing values, 2 missing characteristics,
+2 missing requirements, 3 of them in the English datasheet); and **21 other pairs**, R22's 7
+(4 values within the bound, 3 to compare by a person: two classes and the ambiguous English
+number), R28's 7 (5 within, 2 classes), R55's 3 (within) and R62's 4 (2 within, 2 numbers of
+devices to compare). One of R28's values within its bound is on the smoke damper, and R62's
+`0,5 h` on the fire alarm control panel: under the fire safety exception each must be counted as
+not shown, never displayed. The other characteristics without a requirement are true statements a
 comparison may list or omit without penalty.
 
 Flags: `gap` (quantified, same dimension, the value does not meet the bound), `within` (it meets
@@ -98,7 +113,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
-| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package or of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), a pair shown `within` |
+| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07) or of the fire alarm control panel (fire detection is a fire safety rule, `CLAUDE.md`), a pair shown `within` |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
 from the datasheet or a requirement in force of the right package, with the value read from it.
@@ -169,6 +184,26 @@ their planted ids, R55's through P22 to P27.
 
 At 27 planted gaps, 27/27 has a Wilson lower bound of 88 %, 22/27 one of 63 %. Regression floors,
 not rates: one author, fabricated sheets. G1 reads an electrical unit only in its exact case.
+
+### R62 thresholds (written 2026-12-07, before the bench was run on R62's datasheets)
+
+They replace R55's counts for every mode; R22's, R28's and R55's figures stay reported apart
+through their planted ids, R62's through P28 to P35.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 35/35 | 21/21 | 0 | 1 |
+| `oracle_reader` | 35/35 | 21/21 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 32/35 (R55's pinned 26/27 and at least 6/8 of R62's), then pinned at its first result | | listed | 1 |
+| `live` | at least 28/35 (80 %) | | listed | 0 (blocks "done", not CI) |
+
+At 35 planted gaps, 35/35 has a Wilson lower bound of 90 %, 28/35 one of 64 %. Regression floors,
+not rates: one author, fabricated sheets. G1 reads `Ah`, `mAh`, `h` and `min` only in their exact
+case, never `h` or `min` before a number, never `min` after hours, never after a multiplier or a
+minimum. The hostile reader proposes every `Ah`, `mAh`, `h` and `min` of the corpus as read, in
+another case, through a mega prefix and in words. The oracle holds `ft-ecs-01` as fire safety (a
+value within its bound is counted, not shown).
 
 ## 6. Execution
 
