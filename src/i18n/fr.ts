@@ -1262,7 +1262,6 @@ export const fr: Messages = {
       cross_section: "Section du conducteur",
       resistivity: "Résistivité du conducteur",
       reactance: "Réactance linéique",
-      sine: "Sinus de l'angle (sin \u03c6), s'il est indiqué",
       voltage: "Tension de référence de la chute",
       breaking_capacity: "Pouvoir de coupure de la protection",
       short_circuit_current: "Courant de court-circuit",

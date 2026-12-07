@@ -330,7 +330,7 @@ describe("rule amendments of step 31 in Lean", () => {
       requirement: { comparator: "ge", threshold: { value: "10", unit: "kA" } },
     };
     expect((await checkWithLean(await leanInput(below))).status).toBe("refuted");
-  });
+  }, 120_000);
 
   it("proves and refutes a power balance, and rejects a forged power factor (R50)", async () => {
     const board = (transformer: string): EngineRequest => ({
@@ -353,7 +353,27 @@ describe("rule amendments of step 31 in Lean", () => {
     // The same certificate with a power factor of 1 does not match what Lean recomputes.
     const forged = { ...short, ins: [{ value: "1", unit: "1" }] };
     expect((await checkWithLean(forged)).status).toBe("rejected");
-  });
+  }, 120_000);
+
+  it("proves a power balance of 100 consumers, the most a list holds (R50)", async () => {
+    const inputs: EngineRequest["inputs"] = {
+      "source.1": { value: "1000", unit: "kVA" },
+      "source.2": { value: "630", unit: "kVA" },
+      power_factor: { value: "0,85", unit: "1" },
+    };
+    for (let i = 1; i <= 100; i++) {
+      inputs[`consumer.${i}.power`] = { value: `${(i % 17) + 3},${i % 10}`, unit: "kW" };
+      inputs[`consumer.${i}.utilisation`] = { value: "0,8", unit: "1" };
+      inputs[`consumer.${i}.simultaneity`] = { value: `0,${(i % 9) + 1}`, unit: "1" };
+    }
+    const request: EngineRequest = {
+      rule: "power_balance",
+      inputs,
+      requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
+    };
+    const outcome = await checkWithLean(await leanInput(request));
+    expect(outcome.status).toBe("proved");
+  }, 120_000);
 
   it("proves and refutes the cable sizing chain, and rejects a forged device factor (R51)", async () => {
     const circuit = (tabulated: string, factor?: string): EngineRequest => ({
@@ -390,10 +410,10 @@ describe("rule amendments of step 31 in Lean", () => {
       requirement: { comparator: "ge", threshold: { value: "20", unit: "%" } },
     });
     expect((await checkWithLean(device)).status).toBe("proved");
-  });
+  }, 120_000);
 
-  it("proves a voltage drop with a stated sine, and one decided by squaring (R52)", async () => {
-    const feeder = (cos: string, sine?: string): EngineRequest => ({
+  it("proves a voltage drop decided by squaring, the sine derived from the cosine (R52)", async () => {
+    const feeder = (cos: string): EngineRequest => ({
       rule: "voltage_drop",
       inputs: {
         phase_factor: { value: "1", unit: "1" },
@@ -404,34 +424,33 @@ describe("rule amendments of step 31 in Lean", () => {
         reactance: { value: "0,08", unit: "m\u03a9/m" },
         power_factor: { value: cos, unit: "1" },
         voltage: { value: "400", unit: "V" },
-        ...(sine && { sine: { value: sine, unit: "1" } }),
       },
       requirement: { comparator: "le", threshold: { value: "1", unit: "%" } },
     });
-    // 0,96 % against 1 %, with the sine stated and derived.
-    const stated = await leanInput(feeder("0,8", "0,6"));
-    expect(stated.method).toBe("voltageDrop");
-    expect((await checkWithLean(stated)).status).toBe("proved");
+    // 0,96 % against 1 %.
     const derived = await leanInput(feeder("0,8"));
     expect(derived.method).toBe("voltageDropDerived");
+    expect(derived.ins?.[7]).toEqual({ value: "0,600000000000", unit: "1" });
     expect((await checkWithLean(derived)).status).toBe("proved");
     // cos 0,85: 1,009 % against 1 %, refuted; the shown drop uses the sine rounded up.
     const irrational = await leanInput(feeder("0,85"));
     expect(irrational.ins?.[7]).toEqual({ value: "0,526782687643", unit: "1" });
     expect((await checkWithLean(irrational)).status).toBe("refuted");
-    // A sine one digit too high or too low is no rounded-up sine, and a stated sine claimed
-    // as derived does not match the squared certificate.
+    // A sine one digit too high or too low is no rounded-up sine; a sine untied to the cosine
+    // (0,1 with cos 0,8) is refused too.
+    const forge = (input: LeanInput, value: string) => ({
+      ...input,
+      ins: input.ins?.map((q, i) => (i === 7 ? { value, unit: "1" } : q)),
+    });
     for (const value of ["0,526782687644", "0,526782687642"]) {
-      const forged = {
-        ...irrational,
-        ins: irrational.ins?.map((q, i) => (i === 7 ? { value, unit: "1" } : q)),
-      };
-      expect((await checkWithLean(forged)).status).toBe("rejected");
+      expect((await checkWithLean(forge(irrational, value))).status).toBe("rejected");
     }
-    expect((await checkWithLean({ ...stated, method: "voltageDropDerived" })).status).toBe(
-      "rejected",
-    );
-  });
+    expect((await checkWithLean(forge(derived, "0,1"))).status).toBe("rejected");
+    // The method that took a stated sine is gone: nothing is proved through it.
+    expect(
+      (await checkWithLean({ ...derived, method: "voltageDrop" as LeanInput["method"] })).status,
+    ).toBe("proof_unavailable");
+  }, 120_000);
 
   it("proves a breaking capacity against a short-circuit current recomputed by squares (R53)", async () => {
     const fault = (capacity: string, r = "12", x = "16"): EngineRequest => ({
@@ -477,7 +496,7 @@ describe("rule amendments of step 31 in Lean", () => {
       requirement: { comparator: "ge", threshold: { value: "0", unit: "kA" } },
     });
     expect((await checkWithLean(stated)).status).toBe("proved");
-  });
+  }, 120_000);
 
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));

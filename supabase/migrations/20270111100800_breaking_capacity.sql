@@ -97,13 +97,16 @@ language sql stable security definer set search_path = '' as $$
           -- R50: the supply power, or a margin on the demand.
           when 'power_balance' then v.quantity_kind in ('power', 'apparent_power', 'ratio')
           -- R51: a reserve on the design current or on the device, as a current or a ratio.
-          when 'device_rating_vs_design_current' then v.quantity_kind in ('current', 'ratio')
-          when 'permissible_current_vs_device' then v.quantity_kind in ('current', 'ratio')
+          when 'device_rating_vs_design_current' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
+          when 'permissible_current_vs_device' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
           -- R52: a maximum drop, in volts or as a share of the voltage.
           when 'voltage_drop' then v.comparator in ('le', 'lt')
             and v.quantity_kind in ('voltage', 'ratio')
           -- R53: a margin on the short-circuit current, as a current or a ratio.
-          when 'breaking_capacity_vs_short_circuit' then v.quantity_kind in ('current', 'ratio')
+          when 'breaking_capacity_vs_short_circuit' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
           when 'breaking_capacity_vs_impedance' then v.comparator in ('ge', 'gt')
             and v.quantity_kind in ('current', 'ratio')
           else false

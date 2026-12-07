@@ -1240,7 +1240,6 @@ export const en = {
       cross_section: "Conductor cross-section",
       resistivity: "Resistivity of the conductor",
       reactance: "Reactance per unit length",
-      sine: "Sine of the angle (sin \u03c6), when stated",
       voltage: "Voltage the drop is taken over",
       breaking_capacity: "Breaking capacity of the device",
       short_circuit_current: "Short-circuit current",

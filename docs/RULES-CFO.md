@@ -31,7 +31,10 @@ of NF C 15-100 never enter the repository; tests use invented tables under inven
 | resistance, reactance (R53) | `ohm`, `Ω`, `mohm`, `mΩ` | `ohm` |
 
 The ohm is read from either of its code points (Ω U+03A9, Ω U+2126); as for the ampere, `mΩ`
-is the milliohm, never a megohm. An apparent power is never compared with an active power, nor added to one: the engine and Lean
+is the milliohm, never a megohm. A unit written with a capital M before a letter (`MVA`, `MW`,
+`MA`, `MΩ`) is a mega prefix, which folding to lower case would turn into milli: the engine and
+Lean refuse it (`not_verifiable`) rather than misread it by 10⁹; a person enters the value in kVA,
+kW, kA or Ω. A capital M before a digit or a sign (`M3/h`, `M/s`) is still the metre. An apparent power is never compared with an active power, nor added to one: the engine and Lean
 keep them as two dimensions. The calculation-note reader takes the electrical units in capitals
 only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 
@@ -40,10 +43,10 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 | Rule | Kind (R20) | Inputs | A | B | Comparators |
 |---|---|---|---|---|---|
 | `power_balance` (R50) | balance | `source.N` (powers), `consumer.N.power`, `consumer.N.utilisation`, `consumer.N.simultaneity` (ratios), `power_factor` (ratio, only when needed) | Σ sources | Σ (P × K<sub>u</sub> × K<sub>s</sub>), divided by cos φ when needed, + threshold or × (1 + threshold) | any |
-| `device_rating_vs_design_current` (R51) | balance | `device_rating` (I<sub>n</sub> or I<sub>r</sub>), `design_current` (I<sub>B</sub>) | I<sub>n</sub> | I<sub>B</sub> + threshold, or × (1 + threshold) | any |
-| `permissible_current_vs_device` (R51) | balance | `tabulated_current`, `correction.N` (ratios, none or more), `device_rating`, `device_factor` (ratio > 0, only when the governing text sets one) | I<sub>z</sub> = tabulated × Π corrections | (device factor ×) I<sub>n</sub> + threshold, or × (1 + threshold) | any |
-| `voltage_drop` (R52) | recomputed value | `phase_factor` (b), `current` (I), `length` (L), `cross_section` (S), `resistivity` (ρ), `reactance` (x), `power_factor` (cos φ), `sine` (sin φ, when stated), `voltage` (U, against a ratio only) | ΔU = b I L (ρ cos φ / S + x sin φ), or ΔU / U | threshold | `le` `lt` |
-| `breaking_capacity_vs_short_circuit` (R53) | balance | `breaking_capacity` (I<sub>cu</sub>), `short_circuit_current` (I<sub>k</sub>, as stated) | I<sub>cu</sub> | I<sub>k</sub> + threshold, or × (1 + threshold) | any |
+| `device_rating_vs_design_current` (R51) | balance | `device_rating` (I<sub>n</sub> or I<sub>r</sub>), `design_current` (I<sub>B</sub>) | I<sub>n</sub> | I<sub>B</sub> + threshold, or × (1 + threshold) | `ge` `gt` |
+| `permissible_current_vs_device` (R51) | balance | `tabulated_current`, `correction.N` (ratios, none or more), `device_rating`, `device_factor` (ratio > 0, only when the governing text sets one) | I<sub>z</sub> = tabulated × Π corrections | (device factor ×) I<sub>n</sub> + threshold, or × (1 + threshold) | `ge` `gt` |
+| `voltage_drop` (R52) | recomputed value | `phase_factor` (b), `current` (I), `length` (L), `cross_section` (S), `resistivity` (ρ), `reactance` (x), `power_factor` (cos φ), `voltage` (U, against a ratio only) | ΔU = b I L (ρ cos φ / S + x sin φ), or ΔU / U | threshold | `le` `lt` |
+| `breaking_capacity_vs_short_circuit` (R53) | balance | `breaking_capacity` (I<sub>cu</sub>), `short_circuit_current` (I<sub>k</sub>, as stated) | I<sub>cu</sub> | I<sub>k</sub> + threshold, or × (1 + threshold) | `ge` `gt` |
 | `breaking_capacity_vs_impedance` (R53) | recomputed bound | `breaking_capacity`, `voltage` (U), `factor.N` (ratios > 0, none or more), `loop_resistance` (R), `loop_reactance` (X) | I<sub>cu</sub> | F U / √(R² + X²) + threshold, or × (1 + threshold), F = Π factors | `ge` `gt` |
 
 ### Power balance (R50)
@@ -65,6 +68,8 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   and 150 kW (1, 0.6), power factor 0.8: demand 144 + 90 = 234 kW, / 0.8 = 292.5 kVA. With a
   20 % reserve, B = 351 kVA: a 400 kVA transformer is satisfied, a 315 kVA one violated. With a
   20 kVA reserve, B = 312.5 kVA and 315 kVA is satisfied.
+- **Lists.** At most 100 sources and 100 consumers (`MAX_LIST_ITEMS`); the Lean templates raise
+  the recursion depth so that a full list is proved, not refused.
 - **Lean.** Method `powerBalance`: consumers are `weighted` terms (power × utilisation ×
   simultaneity), the power factor is accepted only between 0 and 1 and only when consumers are
   active and sources apparent; a forged power factor is rejected.
@@ -88,7 +93,13 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   assumes one.
 - **Threshold.** A reserve as a current (I<sub>z</sub> ≥ I<sub>n</sub> + 5 A) or as a ratio taken
   on the device side (I<sub>z</sub> ≥ 1.1 × I<sub>n</sub>); for a contract that only requires the
-  chain to hold, the person validates a threshold of 0 A.
+  chain to hold, the person validates a threshold of 0 A. Each link says that one current covers
+  another, so it binds a minimum only (`ge`, `gt`): a maximum would read the reserve as a ceiling,
+  and both the database and the engine refuse it.
+- **Optional factor not validated.** Only validated values reach the engine. A device factor
+  entered but not validated, or rejected, is not sent, and the device current is then taken as
+  it is: the result lists the inputs it used, and the person checks there that the factor the
+  governing text requires is among them.
 - **Worked example** (invented table values). I<sub>B</sub> = 52 A, a 63 A breaker: 63 ≥ 52 is
   satisfied; with a 20 % reserve, 52 × 1.2 = 62.4 A, satisfied; with 25 %, 65 A, violated. A
   tabulated current of 100 A with factors 0.91 and 0.8: I<sub>z</sub> = 72.8 A ≥ 63 A,
@@ -106,24 +117,33 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   per length of the conductor (from the note or the deployer's tables, never assumed), and the
   power factor. Against a threshold in volts A is ΔU and no voltage is read (one given is
   refused); against a ratio A is ΔU / U, U the stated voltage. A voltage drop is a maximum: `le`
-  or `lt` only. The cosine is greater than 0 and at most 1, a stated sine at most 1.
-- **With the sine stated** the comparison is direct and exact.
-- **Without it** sin φ = √(1 − cos² φ) is in general irrational. The engine isolates the root and
+  or `lt` only. The cosine is greater than 0 and at most 1.
+- **Voltage.** U is the voltage the note takes the drop over, validated with the phase factor: by
+  the usual convention b = 1 goes with the phase-to-neutral voltage of a three-phase circuit
+  (230 V on a 400 V network) and b = 2 with the single-phase voltage; a note that writes b = 1
+  against 400 V uses another convention, which the person checks before validating. The tool
+  applies none.
+- **The sine is never an input.** A stated sine untied to the stated cosine could show a smaller
+  drop than the true one, so it is refused (`unexpected_input:sine`) and the sine is always
+  derived from the cosine. sin φ = √(1 − cos² φ) is in general irrational. The engine isolates the root and
   squares: with P = b I L ρ cos φ / S and Q = b I L x, ΔU ≤ D (D the threshold, times U against a
   ratio) holds exactly when P ≤ D and Q² (1 − cos² φ) ≤ (D − P)² (both strict for `lt`); when P
   alone exceeds D the drop does too, and the certificate is 1 against 0. The certificate is on
   those squares, so the decision is exact, never rounded. The value shown is ΔU with the sine
   rounded up to 12 digits (the least n / 10¹² whose square reaches 1 − cos² φ); Lean checks both
   the squared certificate and that the sine shown is that rounding, and recomputes the value
-  shown from it. Known limit: a drop within 10⁻¹² of the bound may show a value a hair above a
+  shown from it. The value shown is therefore an upper bound of the drop, exact when the sine is
+  (cos φ = 0.8); known limit: a drop within 10⁻¹² of the bound may show a value a hair above a
   bound it satisfies; the decision is the exact one.
 - **Worked example** (invented resistivity and reactance). 100 A over 50 m of 25 mm², ρ = 0.0225
   Ω·mm²/m, x = 0.08 mΩ/m, cos φ = 0.8, 400 V, three-phase: ΔU = 5000 × (0.00072 + 0.000048) =
-  3.84 V, 0.96 % of 400 V, satisfied against 1 %, violated against 0.9 %, with sin φ = 0.6 stated
-  or derived. With cos φ = 0.85 and no sine stated: about 4.036 V, 1.009 %, violated against 1 %
-  and satisfied against 1.1 %.
-- **Lean.** Methods `voltageDrop` (sine stated) and `voltageDropDerived`; a sine one unit of the
-  twelfth digit too high or too low, or a stated sine passed as derived, is rejected.
+  3.84 V, 0.96 % of 400 V, satisfied against 1 %, violated against 0.9 %, sin φ = 0.6 exactly.
+  With cos φ = 0.85: about 4.036 V, 1.009 %, violated against 1 % and satisfied against 1.1 %.
+  (The example takes the drop over 400 V with b = 1 only to keep the arithmetic simple; see
+  Voltage above.)
+- **Lean.** Method `voltageDropDerived`; a sine one unit of the twelfth digit too high or too low,
+  or any other sine than the rounding of the stated cosine's, is rejected. Without the value the
+  engine showed, nothing is sent to Lean (no proof).
 
 ### Breaking capacity and short-circuit current (R53)
 
@@ -138,7 +158,8 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   (strictly for `gt`): squares, no root, so the decision is exact. A threshold larger than the
   capacity is violated (certificate 0 against 1). The current shown, and the bound shown beside
   the capacity, use I<sub>k</sub> rounded up to 12 digits (in amperes), the recomputed value shown
-  on the checks screen; Lean checks the squared certificate and that rounding.
+  on the checks screen: an upper bound of the current, not its exact value; Lean checks the
+  squared certificate and that rounding.
 - **Discrimination** between devices comes from the manufacturers' tables: the tool never
   computes it and no rule of the catalog is meant for it. The note inventory lists a stated
   discrimination as an item (inventory hint of the dictionary) for a person to settle by review
@@ -157,11 +178,13 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 
 - `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity
   and in percent, currents in kA and mA, one dimension per side, every refusal; for the voltage
-  drop, the decision by squaring equal to the direct one on angles with a rational sine, for
-  every threshold from 0.50 % to 1.50 % and both comparators, and the rounded-up sine the least
-  twelve-digit upper bound.
+  drop, the decision by squaring equal to the exact rational one on angles with a rational sine,
+  for every threshold from 0.50 % to 1.50 % and both comparators, the rounded-up sine the least
+  twelve-digit upper bound, a stated sine refused; a maximum refused on every rule that says one
+  current covers another; a mega prefix refused.
 - `tests/unit/lean.test.ts`: the same examples proved and refuted, a forged power factor or
-  device factor and a correction in amperes rejected.
+  device factor and a correction in amperes rejected, a sine untied to the cosine rejected, a
+  power balance of 100 consumers (the most a list holds) proved.
 - `tests/db/electrical-rules.test.ts`: checks run on an electrical package (formal proof,
   indicative, not validated), not verifiable without the power factor, each rule refused on a
   requirement of another quantity, an unknown input refused.

@@ -39,7 +39,6 @@ export const LEAN_METHODS = [
   "powerBalance",
   "deviceRating",
   "permissibleCurrent",
-  "voltageDrop",
   "voltageDropDerived",
   "shortCircuit",
 ] as const;
@@ -110,9 +109,9 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "e88cb9366c52d01ae2475ad23a3045fcdd752ec0e8ebb3749adc7c5af868ce66",
-  "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
-  "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
+  "Check/Rules.lean": "19428ae4055e144572d483756786671652b7f2f5af87a6a74ce9705e5f6666a2",
+  "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
+  "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
 
 /** Tokens that must not appear in any file Lean runs. */
@@ -292,6 +291,8 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
  */
 function qty(q: Written): string | null {
   let value = q.value.trim();
+  // A capital M before a letter is a mega prefix the engine refuses (`mega_prefix`).
+  if (/^\s*M\p{L}/u.test(q.unit)) return null;
   const folded = fold(q.unit);
   let unit = Object.hasOwn(UNIT_CONSTRUCTORS, folded) ? UNIT_CONSTRUCTORS[folded] : undefined;
   if (unit === "degC" && MINUS.test(value)) {
@@ -816,13 +817,14 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
       const values = names.map(input);
       const cos = input("power_factor");
       if (!cos || values.some((v) => v === null)) return null;
-      const stated = input("sine");
-      const sine = stated ?? sineUpper(cos);
-      if (!sine) return null;
+      // The sine is always derived from the cosine, never stated, and the display the engine
+      // showed is what Lean checks: without it there is nothing to prove.
+      const sine = sineUpper(cos);
+      if (!sine || !base.shown) return null;
       const voltage = input("voltage");
       return {
         ...base,
-        method: stated ? "voltageDrop" : "voltageDropDerived",
+        method: "voltageDropDerived",
         a: null,
         b: null,
         ins: [...(values as Written[]), sine, ...(voltage ? [voltage] : [])],
@@ -838,7 +840,7 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
       const names = ["breaking_capacity", "voltage", "loop_resistance", "loop_reactance"];
       const values = names.map(input);
       const current = outcome.computed && twelveDigits(outcome.computed);
-      if (values.some((v) => v === null) || !current) return null;
+      if (values.some((v) => v === null) || !current || !base.shown) return null;
       return {
         ...base,
         method: "shortCircuit",

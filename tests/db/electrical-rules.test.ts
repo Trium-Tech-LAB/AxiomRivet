@@ -260,6 +260,31 @@ describe("cable sizing chain (R51) through the database, the engine and Lean", (
       p_object_label: "Fabricated circuit",
     });
     expect(refused.error).not.toBeNull();
+    // A reserve is a minimum: a maximum on either link is refused.
+    const ceiling = await requirement({
+      kind: "current",
+      comparator: "le",
+      threshold: "10",
+      unit: "A",
+    });
+    for (const rule of [
+      "device_rating_vs_design_current",
+      "permissible_current_vs_device",
+    ] as const) {
+      const refusedMax = await db.rpc("create_check", {
+        p_deliverable_id: ok(
+          await db.rpc("create_deliverable", {
+            p_project_id: projectId,
+            p_title: "Fabricated circuit",
+            p_work_package_id: electricalPackage,
+          }),
+        ),
+        p_requirement_id: ceiling,
+        p_rule: rule,
+        p_object_label: "Fabricated circuit",
+      });
+      expect(refusedMax.error).not.toBeNull();
+    }
   });
 });
 
@@ -276,7 +301,7 @@ const FEEDER: Inputs = {
 };
 
 describe("voltage drop (R52) through the database, the engine and Lean", () => {
-  it("decides with the sine stated or derived from the power factor, both proved", async () => {
+  it("decides with the sine derived from the power factor, proved, and takes no stated sine", async () => {
     const requirementId = await requirement({
       kind: "ratio",
       comparator: "le",
@@ -284,15 +309,13 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
       unit: "%",
     });
     // 3,84 V over 400 V = 0,96 % <= 1 %.
-    const stated = await check("voltage_drop", requirementId);
-    await enterAll(stated, { ...FEEDER, sine: ["0,6", "1"] });
-    const first = await run(stated);
-    expect([first.displayed_state, first.assurance]).toEqual(["satisfied", "formal_proof"]);
-    expect([first.indicative, first.validation_status]).toEqual([true, "not_validated"]);
     const derived = await check("voltage_drop", requirementId);
     await enterAll(derived, FEEDER);
     const second = await run(derived);
     expect([second.displayed_state, second.assurance]).toEqual(["satisfied", "formal_proof"]);
+    expect([second.indicative, second.validation_status]).toEqual([true, "not_validated"]);
+    // A sine untied to the cosine is no input of the rule.
+    await expect(enterValidated(db, derived, "sine", "0,1", "1")).rejects.toThrow();
     // cos 0,85: about 1,009 % > 1 %.
     const irrational = await check("voltage_drop", requirementId);
     await enterAll(irrational, { ...FEEDER, power_factor: ["0,85", "1"] });
@@ -329,7 +352,7 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
     });
     const checkId = await check("voltage_drop", volts);
     const { voltage: _, ...withoutVoltage } = FEEDER;
-    await enterAll(checkId, { ...withoutVoltage, sine: ["0,6", "1"] });
+    await enterAll(checkId, withoutVoltage);
     expect((await run(checkId)).displayed_state).toBe("satisfied");
   });
 });
@@ -369,19 +392,24 @@ describe("breaking capacity (R53) through the database, the engine and Lean", ()
       { kind: "current", comparator: "le", threshold: "10", unit: "kA" },
       { kind: "voltage", comparator: "ge", threshold: "230", unit: "V" },
     ] as const) {
-      const refused = await db.rpc("create_check", {
-        p_deliverable_id: ok(
-          await db.rpc("create_deliverable", {
-            p_project_id: projectId,
-            p_title: "Fabricated board",
-            p_work_package_id: electricalPackage,
-          }),
-        ),
-        p_requirement_id: await requirement(quantity),
-        p_rule: "breaking_capacity_vs_impedance",
-        p_object_label: "Fabricated board",
-      });
-      expect(refused.error).not.toBeNull();
+      for (const rule of [
+        "breaking_capacity_vs_impedance",
+        "breaking_capacity_vs_short_circuit",
+      ] as const) {
+        const refused = await db.rpc("create_check", {
+          p_deliverable_id: ok(
+            await db.rpc("create_deliverable", {
+              p_project_id: projectId,
+              p_title: "Fabricated board",
+              p_work_package_id: electricalPackage,
+            }),
+          ),
+          p_requirement_id: await requirement(quantity),
+          p_rule: rule,
+          p_object_label: "Fabricated board",
+        });
+        expect(refused.error).not.toBeNull();
+      }
     }
   });
 });

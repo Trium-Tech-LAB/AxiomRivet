@@ -133,7 +133,6 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "resistivity",
     "reactance",
     "power_factor",
-    "sine",
     "voltage",
   ],
   breaking_capacity_vs_short_circuit: ["breaking_capacity", "short_circuit_current"],
@@ -221,7 +220,7 @@ const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
   power_balance: ["power_factor"],
   permissible_current_vs_device: ["device_factor"],
-  voltage_drop: ["sine", "voltage"],
+  voltage_drop: ["voltage"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -282,7 +281,6 @@ export const INPUT_NAMES = [
   "cross_section",
   "resistivity",
   "reactance",
-  "sine",
   "voltage",
   "breaking_capacity",
   "short_circuit_current",

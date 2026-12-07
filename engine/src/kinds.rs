@@ -38,7 +38,7 @@ pub enum Kind {
     /// A = |t_supply - t_outdoor| / |t_extract - t_outdoor|, B = threshold (R24).
     HeatRecovery,
     /// A = the voltage drop b I L (rho cos / S + x sin), or that drop over the voltage, B =
-    /// threshold (R52). Without a stated sine, decided exactly by squaring.
+    /// threshold (R52). The sine is the root of 1 - cos^2, decided exactly by squaring.
     VoltageDrop,
     /// A = the breaking capacity, B = the short-circuit current recomputed from the stated
     /// impedances, F U / sqrt(R^2 + X^2), plus the threshold (R53); decided by squaring.
@@ -119,19 +119,19 @@ pub const RULES: &[KindDef] = &[
         id: "device_rating_vs_design_current",
         version: 1,
         kind: Kind::Covers,
-        comparators: ANY,
+        comparators: MIN,
     },
     KindDef {
         id: "permissible_current_vs_device",
         version: 1,
         kind: Kind::Covers,
-        comparators: ANY,
+        comparators: MIN,
     },
     KindDef {
         id: "breaking_capacity_vs_short_circuit",
         version: 1,
         kind: Kind::Covers,
-        comparators: ANY,
+        comparators: MIN,
     },
     KindDef {
         id: "breaking_capacity_vs_impedance",
@@ -187,9 +187,12 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
         "breaking_capacity_vs_short_circuit" => &["breaking_capacity", "short_circuit_current"],
-        "breaking_capacity_vs_impedance" => {
-            &["breaking_capacity", "voltage", "loop_resistance", "loop_reactance"]
-        }
+        "breaking_capacity_vs_impedance" => &[
+            "breaking_capacity",
+            "voltage",
+            "loop_resistance",
+            "loop_reactance",
+        ],
         "voltage_drop" => &[
             "phase_factor",
             "current",
@@ -198,7 +201,6 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "resistivity",
             "reactance",
             "power_factor",
-            "sine",
             "voltage",
         ],
         "stated_duct_velocity" => &["flow", "area", "stated"],
@@ -879,9 +881,10 @@ fn short_circuit(request: &Request, inputs: &Inputs) -> Result<Computed, String>
 /// R52: the voltage drop of a circuit, recomputed from the stated phase factor b (1 three-phase,
 /// 2 single-phase, as the note states), current I, length L, section S, resistivity rho,
 /// reactance per length x and power factor cos: dU = b I L (rho cos / S + x sin). Against a
-/// threshold in volts A is dU; against a ratio A is dU over the stated voltage. With a stated
-/// sine the comparison is direct; without, the sine is the root of 1 - cos^2, and the
-/// comparison dU <= D is decided exactly by isolating the root: with P the resistive part and Q
+/// threshold in volts A is dU; against a ratio A is dU over the stated voltage. The sine is the
+/// root of 1 - cos^2, never a stated one (a stated sine untied to the cosine could prove a drop
+/// smaller than the true one), and the comparison dU <= D is decided exactly by isolating the
+/// root: with P the resistive part and Q
 /// the coefficient of the sine, it holds iff P <= D and Q^2 (1 - cos^2) <= (D - P)^2 (strictly
 /// for `lt`). The certificate is on those squares; the value shown is dU with the sine rounded
 /// up (`sine_upper`).
@@ -914,20 +917,6 @@ fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> 
     let factor = &b * &current * &length;
     let p = &factor * &rho * &cos / &section;
     let q = &factor * &x;
-    if inputs.map.contains_key("sine") {
-        let sin = inputs.read("sine", Dimension::Ratio)?;
-        if sin > one() {
-            return Err("out_of_range:sine".into());
-        }
-        return Ok(Computed {
-            a: (p + q * sin) / &scale,
-            b: t,
-            unit,
-            computed: None,
-            ranks: None,
-            shown: None,
-        });
-    }
     let d = &t * &scale;
     let strict = request.requirement.comparator == crate::Comparator::Lt;
     let (a, bound) = if (strict && p < d) || (!strict && p <= d) {

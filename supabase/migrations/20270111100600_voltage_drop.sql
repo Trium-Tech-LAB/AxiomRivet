@@ -1,8 +1,8 @@
 -- R52 (docs/RULES-CFO.md): the voltage drop of a circuit, recomputed from the stated phase
 -- factor, current, length, section, resistivity, reactance and power factor, against a validated
--- maximum in volts or as a share of the stated voltage. With a stated sine the comparison is
--- direct; without, the engine decides it exactly by isolating the root and squaring. No value of
--- the trade is written here. Not validated by any practitioner (R5a).
+-- maximum in volts or as a share of the stated voltage. The sine is always derived from the power
+-- factor: the engine decides exactly by isolating the root and squaring, so no stated sine can
+-- disagree with the cosine. No value of the trade is written here. Not validated by any practitioner (R5a).
 
 insert into public.validation_subject (kind, key, version, fire_safety, enabled, rule) values
   ('rule', 'voltage_drop', 1, false, true, 'voltage_drop');
@@ -33,14 +33,14 @@ language sql immutable set search_path = '' as $$
   end;
 $$;
 
--- Optional single inputs: the sine when the note states it, the voltage against a ratio.
+-- Optional single input: the voltage, against a maximum given as a ratio.
 create or replace function public.rule_optional_inputs(p_rule public.check_rule) returns text[]
 language sql immutable set search_path = '' as $$
   select case public.engine_rule(p_rule)
     when 'fan_pressure_vs_network' then array['density']
     when 'power_balance' then array['power_factor']
     when 'permissible_current_vs_device' then array['device_factor']
-    when 'voltage_drop' then array['sine', 'voltage']
+    when 'voltage_drop' then array['voltage']
     else array[]::text[]
   end;
 $$;
@@ -83,8 +83,10 @@ language sql stable security definer set search_path = '' as $$
           -- R50: the supply power, or a margin on the demand.
           when 'power_balance' then v.quantity_kind in ('power', 'apparent_power', 'ratio')
           -- R51: a reserve on the design current or on the device, as a current or a ratio.
-          when 'device_rating_vs_design_current' then v.quantity_kind in ('current', 'ratio')
-          when 'permissible_current_vs_device' then v.quantity_kind in ('current', 'ratio')
+          when 'device_rating_vs_design_current' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
+          when 'permissible_current_vs_device' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
           -- R52: a maximum drop, in volts or as a share of the voltage.
           when 'voltage_drop' then v.comparator in ('le', 'lt')
             and v.quantity_kind in ('voltage', 'ratio')

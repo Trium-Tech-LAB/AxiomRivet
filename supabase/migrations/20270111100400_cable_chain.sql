@@ -100,8 +100,10 @@ language sql stable security definer set search_path = '' as $$
           -- R50: the supply power, or a margin on the demand.
           when 'power_balance' then v.quantity_kind in ('power', 'apparent_power', 'ratio')
           -- R51: a reserve on the design current or on the device, as a current or a ratio.
-          when 'device_rating_vs_design_current' then v.quantity_kind in ('current', 'ratio')
-          when 'permissible_current_vs_device' then v.quantity_kind in ('current', 'ratio')
+          when 'device_rating_vs_design_current' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
+          when 'permissible_current_vs_device' then v.comparator in ('ge', 'gt')
+            and v.quantity_kind in ('current', 'ratio')
           else false
         end
       end

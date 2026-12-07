@@ -201,7 +201,7 @@ HVAC formulas of R20 to R29, each comparing a value A with a bound B computed fr
 inductive Method where
   | duct | pipeUpper | pipeLower | threshold
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
-  | powerBalance | deviceRating | permissibleCurrent | voltageDrop | voltageDropDerived
+  | powerBalance | deviceRating | permissibleCurrent | voltageDropDerived
   | shortCircuit
   deriving DecidableEq, Repr
 
@@ -311,8 +311,8 @@ def Problem.deviceSide (p : Problem) : Nat × Nat :=
   | _ => (0, 1)
 
 /-- R52: the resistive part P of the voltage drop (b I L rho cos / S), the coefficient Q of the
-sine (b I L x), the sine (stated, or the derived one rounded up) and the scale the drop is
-divided by (the stated voltage against a ratio, else one). -/
+sine (b I L x), the sine derived from the cosine, rounded up, and the scale the drop is divided
+by (the stated voltage against a ratio, else one). -/
 def Problem.dropParts (p : Problem) : (Nat × Nat) × (Nat × Nat) × (Nat × Nat) × (Nat × Nat) :=
   let parts (b i l s rho x c sn : Qty) (u : Nat × Nat) :=
     let f := fmul b.si (fmul i.si l.si)
@@ -384,7 +384,6 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     match p.ins.head? with
     | some t => (fmul t.si (fprod (p.xs.map (Term.val p.a))), p.margin p.deviceSide)
     | none => ((0, 1), (0, 1))
-  | .voltageDrop => (p.dropShown, p.bound.si)
   | .voltageDropDerived =>
     -- R52, the sine the root of 1 - cos^2: P + Q sin <= D iff P <= D and Q^2 (1 - cos^2) <=
     -- (D - P)^2 (strictly for `lt`); when P alone exceeds D, 1 against 0 fails either way.
@@ -520,20 +519,20 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!p.bound.hasDim .ratio || p.demand.1 > 0)
   | .deviceRating =>
-    p.tol.num == 0 && p.xs.isEmpty && p.ys.isEmpty && dimsAre p.ins [.current, .current] &&
+    -- A minimum: the device covers the current.
+    p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && dimsAre p.ins [.current, .current] &&
       (p.bound.hasDim .ratio || p.bound.hasDim .current) &&
       (!p.bound.hasDim .ratio || (p.ins.getD 1 p.a).num > 0)
   | .permissibleCurrent =>
     -- Corrections are plain ratios; the device factor, when there is one, a positive ratio.
-    p.tol.num == 0 && p.ys.isEmpty && p.xs.all Term.isPlain && termsAre p.xs .ratio &&
+    p.tol.num == 0 && !p.cmp.isMax && p.ys.isEmpty && p.xs.all Term.isPlain &&
+      termsAre p.xs .ratio &&
       (match p.ins with
         | [t, n] => t.hasDim .current && n.hasDim .current
         | [t, n, k] => t.hasDim .current && n.hasDim .current && k.hasDim .ratio && k.num > 0
         | _ => false) &&
       (p.bound.hasDim .ratio || p.bound.hasDim .current) &&
       (!p.bound.hasDim .ratio || p.deviceSide.1 > 0)
-  | .voltageDrop =>
-    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs
   | .voltageDropDerived =>
     p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs &&
       p.sineRoundedUp
