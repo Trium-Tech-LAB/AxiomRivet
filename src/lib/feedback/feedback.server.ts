@@ -46,7 +46,8 @@ export async function sendItemFeedback(
       | "duration_value"
       | "smoke_reconciliation_item"
       | "lighting_reconciliation_item"
-      | "fire_detection_reconciliation_item";
+      | "fire_detection_reconciliation_item"
+      | "sprinkler_reconciliation_item";
     anchorId: string;
     locator: Record<string, string | null>;
     category: Enums["feedback_category"];
@@ -56,6 +57,16 @@ export async function sendItemFeedback(
   // R61 has its own lists and checks (public.send_fire_detection_feedback).
   if (input.kind === "fire_detection_reconciliation_item") {
     const { error } = await db.rpc("send_fire_detection_feedback", {
+      p_anchor_id: input.anchorId,
+      p_locator: input.locator,
+      p_category: input.category,
+      ...(input.comment?.trim() && { p_comment: input.comment }),
+    });
+    return outcome(error);
+  }
+  // R68 too (public.send_sprinkler_feedback).
+  if (input.kind === "sprinkler_reconciliation_item") {
+    const { error } = await db.rpc("send_sprinkler_feedback", {
       p_anchor_id: input.anchorId,
       p_locator: input.locator,
       p_category: input.category,

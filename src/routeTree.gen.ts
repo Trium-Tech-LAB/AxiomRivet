@@ -58,6 +58,7 @@ import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
 import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
+import { Route as AppProjectsProjectIdSprinklerRouteImport } from './routes/_app/projects.$projectId_.sprinkler'
 import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
 import { Route as AppProjectsProjectIdTodayRouteImport } from './routes/_app/projects.$projectId_.today'
@@ -337,6 +338,12 @@ const AppProjectsProjectIdSmokeRoute =
     path: '/projects/$projectId/smoke',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSprinklerRoute =
+  AppProjectsProjectIdSprinklerRouteImport.update({
+    id: '/projects/$projectId_/sprinkler',
+    path: '/projects/$projectId/sprinkler',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdSteeringRoute =
   AppProjectsProjectIdSteeringRouteImport.update({
     id: '/projects/$projectId_/steering',
@@ -405,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
   '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
@@ -458,6 +466,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
   '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
@@ -513,6 +522,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
   '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/_app/projects/$projectId_/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
   '/_app/projects/$projectId_/today': typeof AppProjectsProjectIdTodayRoute
@@ -568,6 +578,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/sprinkler'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
     | '/projects/$projectId/today'
@@ -621,6 +632,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/sprinkler'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
     | '/projects/$projectId/today'
@@ -675,6 +687,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/review'
     | '/_app/projects/$projectId_/search'
     | '/_app/projects/$projectId_/smoke'
+    | '/_app/projects/$projectId_/sprinkler'
     | '/_app/projects/$projectId_/steering'
     | '/_app/projects/$projectId_/tags'
     | '/_app/projects/$projectId_/today'
@@ -1036,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSmokeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/sprinkler': {
+      id: '/_app/projects/$projectId_/sprinkler'
+      path: '/projects/$projectId/sprinkler'
+      fullPath: '/projects/$projectId/sprinkler'
+      preLoaderRoute: typeof AppProjectsProjectIdSprinklerRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/steering': {
       id: '/_app/projects/$projectId_/steering'
       path: '/projects/$projectId/steering'
@@ -1102,6 +1122,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
   AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
+  AppProjectsProjectIdSprinklerRoute: typeof AppProjectsProjectIdSprinklerRoute
   AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
   AppProjectsProjectIdTodayRoute: typeof AppProjectsProjectIdTodayRoute
@@ -1150,6 +1171,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
   AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
+  AppProjectsProjectIdSprinklerRoute: AppProjectsProjectIdSprinklerRoute,
   AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
   AppProjectsProjectIdTodayRoute: AppProjectsProjectIdTodayRoute,

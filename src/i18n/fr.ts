@@ -1606,6 +1606,7 @@ export const fr: Messages = {
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
       lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
       fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
+      sprinkler_reconciliation_item: "Élément du rapprochement des installations sprinkler",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -2947,6 +2948,7 @@ export const fr: Messages = {
       smoke_reconciliation: "Rapprochement du désenfumage",
       lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
       fire_detection_reconciliation: "Rapprochement du SSI",
+      sprinkler_reconciliation: "Rapprochement des installations sprinkler",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },
@@ -3449,6 +3451,105 @@ export const fr: Messages = {
         "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du tableau, saisit des zones de sécurité.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VDF-11), une seule fois ; une zone de sécurité nomme au moins un dispositif ; une zone de détection a au plus 40 caractères.",
+    },
+  },
+  sprinklerInstallations: {
+    open: "Installations sprinkler",
+    title:
+      "Installations sprinkler : têtes et postes de contrôle de la note, du bordereau et des plans",
+    intro:
+      "Les postes de contrôle (installations) d'un lot sprinkler, chacun avec le nombre de têtes qu'un document en donne, tels qu'une personne les a saisis depuis un passage de la note de calcul hydraulique et du bordereau des postes de contrôle, confrontés entre eux, aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans d'un lot sprinkler. Chaque écart possible est listé avec ses deux sources, pour qu'une personne tranche ; l'outil ne tranche rien, et rien sur cet écran n'implique l'approbation d'un assureur ni d'un certificateur.",
+    indicative: "Non validé, résultat indicatif",
+    headsLimit:
+      "Les nombres de têtes ne sont comparés qu'entre la note et le bordereau des postes de contrôle, jamais aux plans : la lecture des repères sur les plans lit des repères d'équipement, et une tête n'en porte pas. Les plans ne sont comparés que pour les postes de contrôle.",
+    earlierRows:
+      "{count} installations ont été saisies sur un indice antérieur d'un document et ne sont pas rapprochées : saisissez-les à nouveau sur l'indice en cours.",
+    external: "Les installations sprinkler ne sont lues que par les comptes de l'entreprise.",
+    noDocument:
+      "Aucun document dans un lot sprinkler : importez la note de calcul hydraulique, ou le bordereau des postes de contrôle, comme document d'exécution d'une entrée du registre d'un lot sprinkler (une note de calcul, ou une entrée de type autre pour le bordereau).",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun poste de contrôle n'est comparé aux bordereaux ni aux plans.",
+    notCompared: {
+      no_row: "Note et bordereau des postes de contrôle non comparés : aucune installation saisie.",
+      no_note:
+        "Note et bordereau des postes de contrôle non comparés : aucune installation saisie depuis une note de calcul.",
+      no_schedule:
+        "Note et bordereau des postes de contrôle non comparés : aucune installation saisie depuis un bordereau des postes de contrôle.",
+    },
+    drawingsOff:
+      "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; les postes de contrôle sont donc comparés aux bordereaux et DPGF seulement. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot sprinkler.",
+    drawingsOn: "Activer les plans pour cette vue",
+    drawingsBack: "Désactiver les plans",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    sources: { note: "Note de calcul", schedule: "Bordereau des postes de contrôle" },
+    rows: {
+      title: "Installations saisies",
+      none: "Aucune installation saisie.",
+      heads: "Têtes indiquées",
+      noHeads: "Aucun nombre de têtes indiqué",
+      withdraw: "Retirer {installation} de {document}",
+    },
+    form: {
+      title: "Saisir une installation",
+      intro:
+        "Saisissez chaque poste de contrôle tel que le document le donne, avec le nombre de têtes que le document en indique, s'il en indique un ; saisir à nouveau un repère identique pour le même document le remplace. Un repère s'écrit avec un préfixe et un numéro (par exemple PA-01).",
+      document: "Document",
+      installation: "Installation (repère du poste de contrôle)",
+      heads: "Têtes indiquées",
+      fragment: "Passage du document",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer",
+    },
+    kinds: { installation: "Installation" },
+    counts: {
+      title: "Décompte",
+      rows: "{rows} installations saisies : {noteRows} depuis des notes de calcul, {scheduleRows} depuis des bordereaux des postes de contrôle",
+      installations:
+        "Installations nommées par les deux : {inBoth} ; dans la note, pas dans le bordereau des postes de contrôle : {inNoteNotInSchedule} (listées) ; dans le bordereau des postes de contrôle, pas dans la note : {inScheduleNotInNote} (listées)",
+      heads:
+        "Nombres de têtes indiqués par les deux et comparés : {compared}, {differ} diffèrent (listés), {found} identiques (non listés : écarts possibles seulement) ; {notStated} lignes n'indiquent aucun nombre de têtes (listées)",
+      tags: "Installations saisies : {items}, dont {notSought} non lues par le motif de repère (listées)",
+      schedules:
+        "Bordereaux et DPGF : {sought} installations recherchées, {missing} manquantes (listées), {extra} en trop (listées), {found} trouvées (non listées : écarts possibles seulement)",
+      drawings:
+        "Plans : {sought} installations recherchées, {missing} manquantes (listées), {extra} en trop (listées), {found} trouvées (non listées : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      inNoteNotInSchedule:
+        "Installations de la note de calcul que le bordereau des postes de contrôle ne nomme pas",
+      inScheduleNotInNote:
+        "Installations du bordereau des postes de contrôle que la note de calcul ne nomme pas",
+      headsDiffer:
+        "Installations dont le nombre de têtes diffère entre la note et le bordereau des postes de contrôle",
+      headsNotStated:
+        "Installations pour lesquelles le document n'indique aucun nombre de têtes (à revoir)",
+      schedulesMissing: "Installations absentes des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, saisies depuis aucun document",
+      drawingsMissing: "Installations absentes des plans",
+      drawingsExtra: "Sur les plans, saisies depuis aucun document",
+      notSought: "Non lues par le motif de repère",
+      notRead: "Plans non lus",
+      unreadable: "Pages de plans non lues",
+      empty: "Rien de listé.",
+    },
+    source: "{source} : {document} « {passage} »",
+    heads: "{heads} têtes",
+    headsDifferItem:
+      "{tag} : {noteHeads} têtes dans la note, {scheduleHeads} dans le bordereau des postes de contrôle",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage du document, ou le document n'est ni une note de calcul ni un bordereau des postes de contrôle (une entrée de type autre) d'un lot sprinkler du registre.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du document, saisit des installations.",
+      invalid:
+        "Refusé : chaque poste de contrôle s'écrit avec un préfixe et un numéro (par exemple PA-01), 40 caractères au plus, une seule fois pour un document ; le nombre de têtes est un nombre entier.",
     },
   },
   lighting: {

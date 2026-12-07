@@ -1579,6 +1579,7 @@ export const en = {
       smoke_reconciliation_item: "Smoke control reconciliation item",
       lighting_reconciliation_item: "Emergency lighting reconciliation item",
       fire_detection_reconciliation_item: "Fire safety system reconciliation item",
+      sprinkler_reconciliation_item: "Sprinkler installations reconciliation item",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -2901,6 +2902,7 @@ export const en = {
       smoke_reconciliation: "Smoke control reconciliation",
       lighting_reconciliation: "Emergency lighting reconciliation",
       fire_detection_reconciliation: "Fire safety system reconciliation",
+      sprinkler_reconciliation: "Sprinkler installations reconciliation",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
     },
@@ -3403,6 +3405,104 @@ export const en = {
         "Only a producer or checker of the contractor, within the table's work packages, enters safety zones.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as VDF-11), once; a safety zone names at least one device; a detection zone has at most 40 characters.",
+    },
+  },
+  sprinklerInstallations: {
+    open: "Sprinkler installations",
+    title:
+      "Sprinkler installations: heads and valve sets of the note, the schedule and the drawings",
+    intro:
+      "The valve sets (installations) of a sprinkler work package, each with the number of heads a document states for it, as a person entered them from a passage of the hydraulic calculation note and of the valve set schedule, set against each other, against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the drawings of a sprinkler work package. Each possible gap is listed with both sources for a person to resolve; the tool resolves nothing, and neither an insurer's nor a certifier's approval is implied by anything on this screen.",
+    indicative: "Not validated, indicative result",
+    headsLimit:
+      "Head counts are compared between the note and the valve set schedule only, never with the drawings: the tag reading of drawings reads equipment tags, and a head carries none. The drawings are compared for the valve sets only.",
+    earlierRows:
+      "{count} installations were entered on an earlier index of a document and are not reconciled: enter them again on the current index.",
+    external: "The sprinkler installations are read by the contractor's own accounts only.",
+    noDocument:
+      "No document in a sprinkler work package: import the hydraulic calculation note, or the valve set schedule, as an execution document of a register entry in a sprinkler work package (a calculation note, or an entry of kind other for the schedule).",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no valve set is compared with the schedules or the drawings.",
+    notCompared: {
+      no_row: "Note and valve set schedule not compared: no installation entered yet.",
+      no_note:
+        "Note and valve set schedule not compared: no installation entered from a calculation note yet.",
+      no_schedule:
+        "Note and valve set schedule not compared: no installation entered from a valve set schedule yet.",
+    },
+    drawingsOff:
+      "Drawings: off. The tag reading of drawings is not measured on real drawings, so the valve sets are compared with the schedules and the bills only. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Drawings: switched on, not compared. The tag reading has read no tag on the drawings of a sprinkler work package.",
+    drawingsOn: "Switch the drawings on for this view",
+    drawingsBack: "Switch the drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    sources: { note: "Calculation note", schedule: "Valve set schedule" },
+    rows: {
+      title: "Installations entered",
+      none: "No installation entered yet.",
+      heads: "Heads stated",
+      noHeads: "No head count stated",
+      withdraw: "Withdraw {installation} of {document}",
+    },
+    form: {
+      title: "Enter an installation",
+      intro:
+        "Enter each valve set as the document gives it, with the number of heads the document states for it, if it states one; entering one of the same tag again for the same document replaces it. A tag is written as a prefix and a number (such as PA-01).",
+      document: "Document",
+      installation: "Installation (valve set tag)",
+      heads: "Heads stated",
+      fragment: "Passage of the document",
+      passage: "Cited text (exact)",
+      save: "Save",
+    },
+    kinds: { installation: "Installation" },
+    counts: {
+      title: "Counts",
+      rows: "{rows} installations entered: {noteRows} from calculation notes, {scheduleRows} from valve set schedules",
+      installations:
+        "Installations named by both: {inBoth}; in the note, not in the valve set schedule: {inNoteNotInSchedule} (listed); in the valve set schedule, not in the note: {inScheduleNotInNote} (listed)",
+      heads:
+        "Head counts stated by both and compared: {compared}, {differ} differ (listed), {found} the same (not listed: possible gaps only); {notStated} rows state no head count (listed)",
+      tags: "Installations entered: {items}, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} installations looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Drawings: {sought} installations looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      inNoteNotInSchedule:
+        "Installations of the calculation note that the valve set schedule does not name",
+      inScheduleNotInNote:
+        "Installations of the valve set schedule that the calculation note does not name",
+      headsDiffer:
+        "Installations whose head count differs between the note and the valve set schedule",
+      headsNotStated: "Installations for which the document states no head count (to review)",
+      schedulesMissing: "Installations missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, entered from no document",
+      drawingsMissing: "Installations missing from the drawings",
+      drawingsExtra: "On the drawings, entered from no document",
+      notSought: "Not read by the tag pattern",
+      notRead: "Drawings not read",
+      unreadable: "Pages of drawings not read",
+      empty: "Nothing listed.",
+    },
+    source: "{source}: {document} « {passage} »",
+    heads: "{heads} heads",
+    headsDifferItem:
+      "{tag}: {noteHeads} heads in the note, {scheduleHeads} in the valve set schedule",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the document, or the document is neither a calculation note nor a valve set schedule (an entry of kind other) of a sprinkler work package of the register.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the document's work packages, enters installations.",
+      invalid:
+        "Refused: each valve set is written as a prefix and a number (such as PA-01), at most 40 characters, once for a document; the head count is a whole number.",
     },
   },
   lighting: {

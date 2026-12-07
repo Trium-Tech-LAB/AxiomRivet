@@ -16,6 +16,7 @@ export const RESULT_KINDS = [
   "remark_sort",
   "lighting_reconciliation_item",
   "fire_detection_reconciliation_item",
+  "sprinkler_reconciliation_item",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [
@@ -23,6 +24,7 @@ export const COMPUTED_KINDS = [
   "smoke_reconciliation_item",
   "lighting_reconciliation_item",
   "fire_detection_reconciliation_item",
+  "sprinkler_reconciliation_item",
 ] as const;
 /**
  * The lists of the smoke control reconciliation (R27) whose items may be reported; the emergency
@@ -46,6 +48,18 @@ export const FIRE_DETECTION_LISTS = [
   "smoke_zone_without_row",
   "smoke_item_not_operated",
   "smoke_item_not_read",
+] as const;
+/**
+ * The lists of the sprinkler installations' reconciliation (R68): R27's schedules and drawings,
+ * then the installations of the note and of the valve set schedule against each other and their
+ * head counts (public.send_sprinkler_feedback).
+ */
+export const SPRINKLER_LISTS = [
+  ...SMOKE_LISTS,
+  "installation_in_note_not_in_schedule",
+  "installation_in_schedule_not_in_note",
+  "heads_differ",
+  "heads_not_stated",
 ] as const;
 export const FEEDBACK_CATEGORIES = ["wrong", "missed", "unclear"] as const;
 export const TRIAGE_DECISIONS = ["confirmed", "rejected", "duplicate"] as const;

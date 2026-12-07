@@ -11,6 +11,7 @@ import {
   type FIRE_DETECTION_LISTS,
   type RESULT_KINDS,
   type SMOKE_LISTS,
+  type SPRINKLER_LISTS,
 } from "@/lib/feedback/values";
 
 type Stored = Exclude<(typeof RESULT_KINDS)[number], (typeof COMPUTED_KINDS)[number]>;
@@ -32,6 +33,15 @@ export type ComputedSubject =
       anchorId: string;
       locator: {
         list: (typeof FIRE_DETECTION_LISTS)[number];
+        tag: string | null;
+        zone_id: string | null;
+      };
+    }
+  | {
+      kind: "sprinkler_reconciliation_item";
+      anchorId: string;
+      locator: {
+        list: (typeof SPRINKLER_LISTS)[number];
         tag: string | null;
         zone_id: string | null;
       };

@@ -15,6 +15,7 @@ import {
   FIRE_DETECTION_LISTS,
   RESULT_KINDS,
   SMOKE_LISTS,
+  SPRINKLER_LISTS,
   TRIAGE_DECISIONS,
 } from "./values";
 
@@ -44,6 +45,7 @@ export const sendItemFeedbackFn = createServerFn({ method: "POST" })
         }),
         z.object({ list: z.enum(SMOKE_LISTS), tag: locatorValue, zone_id: locatorValue }),
         z.object({ list: z.enum(FIRE_DETECTION_LISTS), tag: locatorValue, zone_id: locatorValue }),
+        z.object({ list: z.enum(SPRINKLER_LISTS), tag: locatorValue, zone_id: locatorValue }),
       ]),
       category: z.enum(FEEDBACK_CATEGORIES),
       comment: z.string().trim().max(4000).optional(),

@@ -146,8 +146,8 @@ The most cautious, which a practitioner may revise:
 - The supply pressure is a stated value at the demand flow: no pump curve is interpolated.
 - A bracket of 24 digits is the finest tried: a stated loss that equals the formula's value to
   twenty digits is `too_close_to_decide`.
-- Drawings and datasheets of a sprinkler package (R68, R69) and the measurement (R70) are not
-  built here.
+- Datasheets of a sprinkler package (R69) and the measurement (R70) are not built here; heads
+  and installations against the note, the schedules and the drawings (R68) are described below.
 
 ## Tests
 
@@ -162,3 +162,68 @@ against the engine on random pipes), `tests/db/note-pipeline.test.ts` (each rule
 fabricated note through the simulated model, a person's validation, the engine and Lean, displayed
 as a fire safety rule, and the planted Hazen-Williams case left to a person),
 `tests/unit/dictionary.test.ts`, `tests/unit/calc-note.test.ts`.
+
+## Heads and installations against drawings (R68)
+
+The valve sets (installations) of a sprinkler work package, each with the number of heads a
+document states for it, counted in the hydraulic calculation note, in the valve set schedule, in
+the schedules and bills in force and in the drawings (R21), each possible gap listed. A producer or
+checker of ours enters each installation, citing an exact passage of the document (migrations
+`20270116100300` for the result kind `sprinkler_reconciliation_item` and `20270116100400` for the
+insert-only `sprinkler_installation_row`, `record_sprinkler_installation_row` and
+`send_sprinkler_feedback`; a row of the same installation of the same document replaces the earlier
+one, a withdrawal removes it). Screen `/projects/$projectId/sprinkler`, in the menu of accounts
+that see a sprinkler package.
+
+A row is `note` when its document is a register entry of kind `calculation_note` of a sprinkler
+work package, `schedule` when it is an entry of kind `other` (the valve set schedule). The database
+derives the source from the register entry (a source given to the function is checked against it)
+and refuses any other document: a datasheet, a drawing, a method statement, a document of another
+trade. The installation is the valve set tag, stored with its spaces collapsed (NFKC) and shaped as
+a tag (a letter or a digit, then letters, digits, space, `.`, `_`, `/` or `-`, 40 characters at
+most), so that every possible gap on it can be reported; the head count is a whole number from 0 to
+100000, or none when the document states none.
+
+Reconciled when read (`src/lib/sprinkler/reconcile.ts`), counted, each gap with its sources:
+
+- `installation_in_note_not_in_schedule` and `installation_in_schedule_not_in_note`: an installation
+  one source names and the other does not (compared by tag, case and spaces ignored), only when each
+  source has at least one row; otherwise the screen says which source has none and lists nothing,
+  instead of listing every installation as missing;
+- `heads_differ`: the same installation with a head count stated in both sources and different,
+  both values, both documents and both passages shown (each pair of a note row and a schedule row);
+- `heads_not_stated`: a row whose document states no head count, to review whatever the other
+  source holds;
+- the installations against the schedules and bills in force of a sprinkler package or common to
+  every package, and, only when a person switches the source on for the view, against the drawings
+  read by R21 (R27's `reconcileZones`, one zone per row, the zone being its document, one item, its
+  valve set): missing from the schedules or the drawings, extra in them (under a prefix the rows
+  use), not read by the tag pattern.
+
+Every count is the length of its list; an installation or a head count found is counted and never
+listed. Fire safety: the feature subject `sprinkler_reconciliation` is marked fire safety, so only
+possible gaps are listed, nothing says that an installation or its heads are complete or
+sufficient, the screen carries the fire safety statement, and the insurer's or certifier's approval
+is never implied. Each gap and each list as a whole takes a report (`send_sprinkler_feedback`,
+checked against the current row, listing or drawing that lists it, including the other source for
+the two installation lists and for `heads_differ`).
+
+Choices (the most cautious) and limits:
+
+- **Head counts are never compared with the drawings.** R21 reads equipment tags only and a head
+  carries none; the drawings are compared for the valve sets only. The screen says so.
+- the documents are those of the register (execution documents), the note or the valve set
+  schedule; a schedule imported as a contract piece of the baseline is not an entry of the
+  reconciliation (it is among the schedules and bills in force the installations are set against);
+- two rows of one installation in two documents of one source are both kept and both listed where
+  they are gaps (nothing is dropped); an installation named by a note and a schedule that both miss
+  from the bill shows once per row;
+- a row entered on an earlier index of a document is counted and not reconciled, as R61 does;
+- matching is by tag: a different writing of the same valve set shows as two gaps, listed for a
+  person; a valve set the tag pattern does not read is listed as not read, compared by name between
+  the two documents;
+- the tool does not count heads in a drawing, check that the head count of a valve set is the
+  design's, or find the valve set of a head: a person enters what the documents state;
+- not validated by any practitioner (R5a): the gate is a sprinkler practitioner's review, and R21's
+  measurement on real drawings before the drawings source is relied on, neither done.
+

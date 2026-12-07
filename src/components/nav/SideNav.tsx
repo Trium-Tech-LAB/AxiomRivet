@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Compass,
+  Droplets,
   Fan,
   FilePen,
   FileSearch,
@@ -133,6 +134,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("smoke", "smoke.open", Wind, { trades: ["hvac", "smoke_control"] }),
       p("lighting", "lighting.open", Lightbulb, { trades: ["electrical_power"] }),
       p("fire-detection", "fireDetection.open", Siren, { trades: ["low_current"] }),
+      p("sprinkler", "sprinklerInstallations.open", Droplets, { trades: ["sprinkler"] }),
     ],
   },
   {
