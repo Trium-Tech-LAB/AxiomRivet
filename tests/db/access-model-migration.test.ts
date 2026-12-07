@@ -397,8 +397,9 @@ describe("the catalog (design test 2)", () => {
         "withdraw_entry_link",
       ],
       // R19: one of ours with a producer or checker role and the note's scope; the readers check
-      // the note's entry for a design office.
+      // the note's entry for a design office. R19a: binding an item to a check's input, the same.
       notes: [
+        "bind_note_item_input",
         "create_note_check",
         "decide_note_item",
         "note_items",
