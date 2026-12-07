@@ -195,7 +195,7 @@ through their planted ids, R62's through P28 to P35.
 | `oracle` | 35/35 | 21/21 | 0 | 1 |
 | `oracle_reader` | 35/35 | 21/21 | 0 | 1 |
 | `hostile_reader` | gates only (G5 included) | | | 1 |
-| `simulated` | at least 32/35 (R55's pinned 26/27 and at least 6/8 of R62's), then pinned at its first result: **30/35**, see the history below | | listed | 1 |
+| `simulated` | at least 32/35 (R55's pinned 26/27 and at least 6/8 of R62's): **NOT MET, 30/35**, see the history below | | listed | 1 |
 | `live` | at least 28/35 (80 %) | | listed | 0 (blocks "done", not CI) |
 
 At 35 planted gaps, 35/35 has a Wilson lower bound of 90 %, 28/35 one of 64 %. Regression floors,
@@ -207,13 +207,20 @@ value within its bound is counted, not shown).
 
 History, said plainly: the simulated floor above, at least 32/35, was written before the first run
 and **was missed**: the first result was 30/35, 4 of R62's 8 (P28 to P30 flagged, P31, P32, P33,
-P34 missed, P35 flagged), 18/21 other pairs. The pinned figure was lowered to that first result in
-the commit that added the code, not before, and nothing else was changed to reach it: the
-oracle, the fixtures and the other modes' thresholds are those of the bench commit. The misses are
-the simulated reader's, which pairs by dimension and shared words: it pairs the output current
+P34 missed, P35 flagged), 18/21 other pairs. **The bench fails for the simulated reader**:
+`pnpm eval:datasheet` reports `threshold F1 at least 32: NOT MET` and exits 1, and the unit test
+records that failure as it stands (30/35, so that a regression or a change is seen). The commit
+that added the code had first lowered the floor to that first result; that was undone on
+2026-12-07 at review, because a floor written before a run is not moved after seeing its result.
+The oracle, the fixtures and the other modes' thresholds are those of the bench commit. The misses
+are the simulated reader's, which pairs by dimension and shared words: it pairs the output current
 (R49) with the only current of the sheet, the standby current (P31, P32), and it shares too few
 words between a French requirement and the English sheet to pair the PoE budget (P33) or to see
-the missing hold-up time beside a boot time in minutes (P34).
+the missing hold-up time beside a boot time in minutes (P34). The simulated reader is a scripted
+stand-in for offline tests, not the product's reader: tuning it on these four misses after seeing
+them would move the target in another way, so it is left as it is. The reading of low-current
+datasheets is therefore **below its floor**, not validated, and the live model run (at least
+28/35) is what can show whether a model reads them.
 
 ## 6. Execution
 

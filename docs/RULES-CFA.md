@@ -160,8 +160,9 @@ battery, with the validated requirements of its work package.
   8 planted gaps (4 differing values, two across units; 2 missing characteristics; 2 missing
   requirements), 4 other pairs, decoys for each trap above; thresholds written before the bench
   ran on them (oracle 35/35 and 21/21); the simulated reader scores 30/35, **below the floor
-  written for it (32/35)**, which was lowered to that first result and said so in
-  `evals/DATASHEET.md`; no live model run (no budget).
+  written for it (32/35): the bench fails for it**, the floor stays at 32 and
+  `evals/DATASHEET.md` says why; the reading of low-current datasheets is below its floor and not
+  validated; no live model run (no budget).
 - **Gate.** A low-current practitioner's review of the comparison on real datasheets, and a live
   model run: not done. Until then the comparison ships "not validated, indicative result".
 
