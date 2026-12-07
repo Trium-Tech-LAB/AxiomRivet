@@ -13,6 +13,7 @@ inductive Dim where
   | length | area | volumeFlow | velocity | pressure | power | soundLevel
   | count | volume | ratio | flowPerPerson | flowPerArea | airChangeRate | powerPerArea
   | density | specificHeat | temperature | pressurePerLength | rank
+  | current | voltage | apparentPower | illuminance
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -33,6 +34,7 @@ inductive U where
   | pers | m3 | l | pct | one
   | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
+  | amp | kamp | mamp | volt | kvolt | va | kva | lux
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -55,6 +57,10 @@ def U.dim : U → Dim
   | .kelvin | .degC | .degCNeg => .temperature
   | .pa_m => .pressurePerLength
   | .rank => .rank
+  | .amp | .kamp | .mamp => .current
+  | .volt | .kvolt => .voltage
+  | .va | .kva => .apparentPower
+  | .lux => .illuminance
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -72,6 +78,8 @@ def U.factor : U → Nat × Nat
   | .w_m2 => (1, 1) | .kg_m3 => (1, 1) | .j_kgK => (1, 1) | .kj_kgK => (1000, 1)
   | .kelvin => (1, 1) | .degC => (1, 1) | .degCNeg => (1, 1)
   | .pa_m => (1, 1) | .rank => (1, 1)
+  | .amp => (1, 1) | .kamp => (1000, 1) | .mamp => (1, 1000)
+  | .volt => (1, 1) | .kvolt => (1000, 1) | .va => (1, 1) | .kva => (1000, 1) | .lux => (1, 1)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where

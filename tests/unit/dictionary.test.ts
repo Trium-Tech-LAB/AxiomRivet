@@ -1,4 +1,5 @@
-// R23: the HVAC and smoke control dictionary (docs/ROADMAP.md, trade package 1, "Done when").
+// R23 and R49: the HVAC and smoke control dictionary, and the electrical power dictionary
+// (docs/ROADMAP.md, trade packages 1 and 2, "Done when").
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,15 +10,21 @@ import { buildInventoryPrompt } from "@/lib/calc-note/prompt";
 import { guardItem } from "@/lib/calc-note/propose.server";
 import { TRADES } from "@/lib/contract/contract";
 import { DICTIONARIES, dictionaryOf } from "@/lib/dictionary/dictionary";
-import { foldUnit } from "@/lib/requirements/values";
+import {
+  ELECTRICAL_UNIT_KINDS,
+  ENGINE_UNIT_KINDS,
+  foldUnit,
+  UNIT_KINDS,
+} from "@/lib/requirements/values";
 
-const all = dictionaryOf(["hvac", "smoke_control"]);
+const WITH_DICTIONARY = ["hvac", "smoke_control", "electrical_power"];
+const all = dictionaryOf(["hvac", "smoke_control", "electrical_power"]);
 
 describe("trade dictionary (R23)", () => {
-  it("offers templates, deliverables and hints for hvac and smoke_control, and for no other trade", () => {
+  it("offers templates, deliverables and hints for hvac, smoke_control and electrical_power, and for no other trade", () => {
     for (const trade of TRADES) {
       const d = dictionaryOf([trade]);
-      const offered = ["hvac", "smoke_control"].includes(trade);
+      const offered = WITH_DICTIONARY.includes(trade);
       for (const part of [d.requirements, d.deliverables, d.inventoryHints])
         expect(part.length > 0, trade).toBe(offered);
     }
@@ -29,6 +36,10 @@ describe("trade dictionary (R23)", () => {
     // A trade's dictionary never brings another's: smoke control templates are not HVAC's.
     const hvac = dictionaryOf(["hvac"]).requirements.map((r) => r.id);
     expect(hvac).not.toContain("smoke_extraction_flow");
+    expect(hvac).not.toContain("voltage_drop_max");
+    const electrical = dictionaryOf(["electrical_power"]).requirements.map((r) => r.id);
+    expect(electrical).toContain("voltage_drop_max");
+    expect(electrical).not.toContain("duct_velocity_max");
     // Both trades: each entry once.
     expect(new Set(all.deliverables.map((d) => d.id)).size).toBe(all.deliverables.length);
   });
@@ -73,7 +84,28 @@ describe("trade dictionary (R23)", () => {
     expect(units.has("m3/h")).toBe(true);
     for (const r of all.requirements)
       if (r.unit) expect(units.has(foldUnit(r.unit)), `${r.id} ${r.unit}`).toBe(true);
-    expect(Object.keys(DICTIONARIES).sort()).toEqual(["hvac", "smoke_control"]);
+    expect(Object.keys(DICTIONARIES).sort()).toEqual([...WITH_DICTIONARY].sort());
+  });
+});
+
+describe("electrical units (R49)", () => {
+  it("maps every electrical unit to the kind of the engine's dimension, apart from the HVAC readers", () => {
+    const engine = readFileSync(join(import.meta.dirname, "../../engine/src/units.rs"), "utf8");
+    const dimensionOf = (unit: string) =>
+      new RegExp(`"${unit}"[^=]*=> \\((\\w+),`).exec(engine)?.[1];
+    const expected: Record<string, string> = {
+      current: "Current",
+      voltage: "Voltage",
+      apparent_power: "ApparentPower",
+      illuminance: "Illuminance",
+    };
+    for (const [unit, kind] of Object.entries(ELECTRICAL_UNIT_KINDS))
+      expect(dimensionOf(unit), unit).toBe(expected[kind]);
+    for (const unit of Object.keys(ELECTRICAL_UNIT_KINDS)) {
+      expect(ENGINE_UNIT_KINDS[unit], unit).toBeDefined();
+      // Link suggestions, the assistant and the datasheet comparison read units in any case.
+      expect(UNIT_KINDS[unit], unit).toBeUndefined();
+    }
   });
 });
 

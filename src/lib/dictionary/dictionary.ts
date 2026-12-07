@@ -109,10 +109,48 @@ const SMOKE_CONTROL: Dictionary = {
   ],
 };
 
-/** The trades with a dictionary: HVAC and smoke control (0.9). Others come with R49 onwards. */
+// R49: electrical power (CFO). A power balance is set against the supply in kVA, never in kW (no
+// power factor is assumed); a voltage drop is a share of the nominal voltage. Power factor,
+// uniformity and discrimination have no template: no rule of 1.3 reads them against a bound of
+// the contract (R53 lists discrimination for human review, R54 adds the uniformity ratio).
+const ELECTRICAL_POWER: Dictionary = {
+  requirements: [
+    { id: "supply_power_max", ...at("apparent_power", "le", "kVA") },
+    { id: "board_spare_capacity", ...at("ratio", "ge", "%") },
+    { id: "voltage_drop_max", ...at("ratio", "le", "%") },
+    { id: "cable_section_min", ...at("area", "ge", "mm2") },
+    { id: "breaking_capacity_min", ...at("current", "ge", "kA") },
+    { id: "illuminance_min", ...at("illuminance", "ge", "lx") },
+    { id: "emergency_illuminance_min", ...at("illuminance", "ge", "lx") },
+  ],
+  deliverables: [
+    { id: "power_balance_note", kind: "calculation_note" },
+    { id: "cable_calculation_note", kind: "calculation_note" },
+    { id: "single_line_diagrams", kind: "drawing" },
+    { id: "switchboard_schedules", kind: "drawing" },
+    { id: "lighting_study", kind: "calculation_note" },
+    { id: "emergency_lighting_drawings", kind: "drawing" },
+    { id: "execution_drawings", kind: "drawing" },
+    { id: "test_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "power balance: the loads with their utilisation and simultaneity factors, against the supply or transformer power",
+    "design current of a circuit, from its power, voltage and power factor",
+    "rating of the protective device and permissible current of the cable, with its correction factors",
+    "cross-section and length of a cable",
+    "voltage drop of a circuit, in volts or as a share of the nominal voltage",
+    "short-circuit current at a board or at the end of a circuit, and breaking capacity of the device",
+    "discrimination stated between protective devices",
+    "maintained illuminance and uniformity of a room or an area",
+    "emergency lighting: units of a room or a route, their illuminance and autonomy",
+  ],
+};
+
+/** The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3). */
 export const DICTIONARIES: Partial<Record<Trade, Dictionary>> = {
   hvac: HVAC,
   smoke_control: SMOKE_CONTROL,
+  electrical_power: ELECTRICAL_POWER,
 };
 
 /** The union of the dictionaries of these trades, each entry once, in the trades' order. */

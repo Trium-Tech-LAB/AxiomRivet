@@ -6,8 +6,8 @@ import { file } from "../db/datasheet-setup";
 import { newUser } from "../db/helpers";
 import { passSecondFactor } from "./second-factor";
 
-// R23 (Done when): the HVAC dictionary's templates are offered for an HVAC work package and for
-// no other, fill no value, and are labelled in both languages.
+// R23 and R49 (Done when): a trade's dictionary templates are offered for a work package of that
+// trade and for no other, fill no value, and are labelled in both languages.
 
 async function seed() {
   const { db, email, password, secret } = await newUser();
@@ -22,6 +22,7 @@ async function seed() {
   for (const [code, trade] of [
     ["CVC", "hvac"],
     ["CFO", "electrical_power"],
+    ["PLB", "piping"],
   ] as const) {
     const r = await db.rpc("create_work_package", {
       p_project_id: projectId,
@@ -108,7 +109,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.locator("#req-comparator")).toHaveValue("le");
     await expect(page.locator("#req-threshold")).toHaveValue("");
 
-    // The register: deliverable templates for the HVAC package, none for electrical power.
+    // The register: each package's own deliverable templates, none for a trade without dictionary.
     await page.goto(`/projects/${projectId}/register?panel=add`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("register.title"));
     // Hydrated once the form's button is enabled: a choice made before would be lost.
@@ -133,6 +134,16 @@ for (const locale of ["en", "fr"] as const) {
       .selectOption({ label: t("dictionary.deliverables.acoustic_note") });
     await expect(title).toHaveValue("Fabricated typed title");
     await pkg.selectOption({ label: "CFO" });
+    const cfo = page.getByLabel(t("dictionary.template"));
+    await expect(
+      cfo.locator("option", { hasText: t("dictionary.deliverables.air_flow_note") }),
+    ).toHaveCount(0);
+    await cfo.selectOption({ label: t("dictionary.deliverables.single_line_diagrams") });
+    await expect(page.getByLabel(t("register.columns.kind"), { exact: true })).toHaveValue(
+      "drawing",
+    );
+    await expect(title).toHaveValue("Fabricated typed title");
+    await pkg.selectOption({ label: "PLB" });
     await expect(page.getByLabel(t("dictionary.template"))).toHaveCount(0);
   });
 }

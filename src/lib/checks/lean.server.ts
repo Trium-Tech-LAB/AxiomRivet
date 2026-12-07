@@ -100,7 +100,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "5b6501e9d5b2375194f36f480584e6cdcd4a30cf4d1a2c66ebb56ef2320046a7",
+  "Check/Rules.lean": "d25f4964e887c19a5eb4c9b71bb1b9cf72e335c2bf35086f188d5bda2a188431",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -167,6 +167,16 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "°c": "degC",
   degc: "degC",
   "pa/m": "pa_m",
+  // R49, electrical power.
+  a: "amp",
+  ka: "kamp",
+  ma: "mamp",
+  v: "volt",
+  kv: "kvolt",
+  va: "va",
+  kva: "kva",
+  lx: "lux",
+  lux: "lux",
 };
 
 /** A minus sign before a temperature in degrees Celsius: hyphen-minus or U+2212. */

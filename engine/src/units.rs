@@ -30,6 +30,15 @@ pub enum Dimension {
     /// An absolute temperature, in kelvin; degrees Celsius are converted by adding 273.15.
     Temperature,
     PressurePerLength,
+    /// Electric current (R49): a design current, a rating, a short-circuit current, a breaking
+    /// capacity.
+    Current,
+    /// Electric voltage (R49).
+    Voltage,
+    /// Apparent power (R49), in volt-amperes; never converted to or from an active power.
+    ApparentPower,
+    /// Illuminance (R49), in lux.
+    Illuminance,
 }
 
 impl Dimension {
@@ -54,6 +63,10 @@ impl Dimension {
             Dimension::SpecificHeat => "J/(kg.K)",
             Dimension::Temperature => "K",
             Dimension::PressurePerLength => "Pa/m",
+            Dimension::Current => "A",
+            Dimension::Voltage => "V",
+            Dimension::ApparentPower => "VA",
+            Dimension::Illuminance => "lx",
         }
     }
 
@@ -129,6 +142,16 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // Affine: the reader adds 273.15 after this factor (see `CELSIUS_OFFSET`).
         "°c" | "degc" => (Temperature, 1, 1),
         "pa/m" => (PressurePerLength, 1, 1),
+        // R49. Folding loses case: "ma" is the milliampere (residual current devices), never a
+        // megaampere; no megavolt-ampere or megawatt, whose folded spellings would read as milli.
+        "a" => (Current, 1, 1),
+        "ka" => (Current, 1000, 1),
+        "ma" => (Current, 1, 1000),
+        "v" => (Voltage, 1, 1),
+        "kv" => (Voltage, 1000, 1),
+        "va" => (ApparentPower, 1, 1),
+        "kva" => (ApparentPower, 1000, 1),
+        "lx" | "lux" => (Illuminance, 1, 1),
         _ => return None,
     })
 }

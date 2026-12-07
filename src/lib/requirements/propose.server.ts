@@ -8,7 +8,7 @@ import { isStandardKind } from "../reference/kinds";
 import { mayReachModel } from "../reference/passages";
 import { readReferenceSettings } from "../reference/settings.server";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
-import { foldUnit, THRESHOLD_PATTERN, thresholdWritten, UNIT_KINDS } from "./values";
+import { ENGINE_UNIT_KINDS, foldUnit, THRESHOLD_PATTERN, thresholdWritten } from "./values";
 
 export { thresholdWritten };
 
@@ -55,7 +55,7 @@ export function guardProposal(
   const quantity =
     q &&
     THRESHOLD_PATTERN.test(q.threshold) &&
-    UNIT_KINDS[foldUnit(q.unit)] === q.kind &&
+    ENGINE_UNIT_KINDS[foldUnit(q.unit)] === q.kind &&
     thresholdWritten(passage, q.threshold, q.unit)
       ? q
       : null;

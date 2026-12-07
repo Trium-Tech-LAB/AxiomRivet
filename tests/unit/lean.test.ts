@@ -291,6 +291,47 @@ describe("rule amendments of step 31 in Lean", () => {
       expect((await checkWithLean(await leanInput(request))).status).toBe("proved");
   });
 
+  it("proves electrical thresholds across prefixes, and refutes one below its minimum (R49)", async () => {
+    const proved: EngineRequest[] = [
+      {
+        rule: "threshold",
+        inputs: { value: { value: "10 000", unit: "A" } },
+        requirement: { comparator: "ge", threshold: { value: "10", unit: "kA" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "30", unit: "mA" } },
+        requirement: { comparator: "le", threshold: { value: "0,03", unit: "A" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "630", unit: "kVA" } },
+        requirement: { comparator: "le", threshold: { value: "800 000", unit: "VA" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "0,4", unit: "kV" } },
+        requirement: { comparator: "ge", threshold: { value: "400", unit: "V" } },
+      },
+      {
+        rule: "threshold",
+        inputs: { value: { value: "500", unit: "lux" } },
+        requirement: { comparator: "ge", threshold: { value: "300", unit: "lx" } },
+      },
+    ];
+    for (const request of proved)
+      expect(
+        (await checkWithLean(await leanInput(request))).status,
+        request.inputs.value?.unit,
+      ).toBe("proved");
+    const below: EngineRequest = {
+      rule: "threshold",
+      inputs: { value: { value: "6", unit: "kA" } },
+      requirement: { comparator: "ge", threshold: { value: "10", unit: "kA" } },
+    };
+    expect((await checkWithLean(await leanInput(below))).status).toBe("refuted");
+  });
+
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });

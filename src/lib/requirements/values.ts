@@ -12,6 +12,12 @@ export const PROPOSED_QUANTITY_KINDS = [
   "pressure",
   "power",
   "sound_level",
+  // R49, electrical power: a cross-section is an `area`, a power factor or a uniformity a
+  // `ratio` (validated by a person, never proposed: ratios are not in this list).
+  "current",
+  "voltage",
+  "apparent_power",
+  "illuminance",
 ] as const;
 
 /**
@@ -61,6 +67,30 @@ export const UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]
   w: "power",
   kw: "power",
   "db(a)": "sound_level",
+};
+
+/**
+ * The electrical units of R49, as the engine converts them (engine/src/units.rs). Apart from
+ * `UNIT_KINDS` until the readers that match units in any case (link suggestions, the assistant's
+ * contradictions) and the datasheet comparison, whose database checks list its units, take them
+ * (R55): "a" is also a French word ("le local 12 a une surface").
+ */
+export const ELECTRICAL_UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]> = {
+  a: "current",
+  ka: "current",
+  ma: "current",
+  v: "voltage",
+  kv: "voltage",
+  va: "apparent_power",
+  kva: "apparent_power",
+  lx: "illuminance",
+  lux: "illuminance",
+};
+
+/** Every unit the engine converts with its quantity kind: the requirements and the note reader. */
+export const ENGINE_UNIT_KINDS: Record<string, (typeof PROPOSED_QUANTITY_KINDS)[number]> = {
+  ...UNIT_KINDS,
+  ...ELECTRICAL_UNIT_KINDS,
 };
 
 /**

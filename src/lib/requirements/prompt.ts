@@ -1,19 +1,21 @@
 import type { Prompt } from "../llm";
 import { mayReachModel, PassageWithheld } from "../reference/passages";
 
-export const REQUIREMENT_PROMPT_VERSION = "requirement-3";
+export const REQUIREMENT_PROMPT_VERSION = "requirement-4";
 
 /** Fragment text sent to the model, as for an assessment. */
 export const MAX_FRAGMENT_CHARS = 6000;
 
-const SYSTEM = `You read one fragment of the contract documents of a French HVAC work package; its piece
-kind is given (cctp: technical clauses, ccap: administrative clauses, dpgf: one row of the bill of
-quantities, or another kind).
+const SYSTEM = `You read one fragment of the contract documents of a French building services work
+package (HVAC, smoke control or electrical power); its piece kind is given (cctp: technical
+clauses, ccap: administrative clauses, dpgf: one row of the bill of quantities, or another kind).
 Decide whether it states a requirement on the works. If it does, return:
 - text: the requirement restated in one short sentence, in the language of the fragment;
 - passage: the sentence of the fragment that states it, copied exactly, character for character;
 - quantity: only when the requirement sets a numeric bound on one quantity, give its kind
-  (length, area, volume_flow, velocity, pressure, power, sound_level), the comparator of the
+  (length, area, volume_flow, velocity, pressure, power, sound_level, current, voltage,
+  apparent_power, illuminance; a cable cross-section is an area, a short-circuit current or a
+  breaking capacity a current, a power in kVA an apparent_power), the comparator of the
   value against the bound (le: at most, lt: below, ge: at least, gt: above), the threshold
   exactly as written (digits, with its digit grouping and decimal comma if any) and the unit
   exactly as written. Otherwise null.

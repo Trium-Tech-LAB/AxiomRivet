@@ -23,6 +23,26 @@ describe("simulated requirement proposal", () => {
   });
 });
 
+describe("electrical requirements (R49)", () => {
+  it("proposes a bound in kA or kVA with its kind, and keeps it through the guard", () => {
+    const text = `Le pouvoir de coupure des disjoncteurs est au moins 10 kA.`;
+    const proposal = simulatedRequirement(text);
+    expect(proposal.quantity).toEqual({
+      kind: "current",
+      comparator: "ge",
+      threshold: "10",
+      unit: "kA",
+    });
+    expect(guardProposal(text, proposal)).toMatchObject({ ok: true, quantity: proposal.quantity });
+    // An apparent power is never an active power.
+    const supply = "La puissance du transformateur est limitée à 630 kVA.";
+    const q = { kind: "power" as const, comparator: "le" as const, threshold: "630", unit: "kVA" };
+    expect(
+      guardProposal(supply, { is_requirement: true, text: supply, passage: supply, quantity: q }),
+    ).toMatchObject({ ok: true, quantity: null });
+  });
+});
+
 describe("proposal guard", () => {
   const answer = {
     is_requirement: true,
