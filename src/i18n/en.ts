@@ -2336,6 +2336,7 @@ export const en = {
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
         "This file is identical to a document already imported for another entry or index: ask the design office for the file of this index, or return the index.",
+      noteFileRequired: "A calculation note's index is recorded with its file.",
       noAccount: "Refused.",
       invalid: "Refused.",
       duplicate: "This code is already in the register.",

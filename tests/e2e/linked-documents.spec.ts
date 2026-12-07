@@ -2,8 +2,11 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
+import { importExecutionFile } from "../../src/lib/execution/import.server";
+import { fixtureBytes, settleInventory } from "../db/deposit-setup";
 import { newUser } from "../db/helpers";
 import { event, importReturn, newEntry, TODAY } from "../db/register-setup";
+import { NOTE_PDF } from "../fixtures/calc-notes";
 import { passSecondFactor } from "./second-factor";
 
 // R12a: from the "Linked documents" menu entry, a person confirms a template's proposal and adds a
@@ -88,8 +91,17 @@ for (const [locale, c] of [
     await expect(panel.getByTestId("link-proposal")).toHaveCount(1);
 
     // The note's index A is deposited: the schematic's panel shows the flag until a person clears it.
+    // A calculation note's index is verified once its file is read and inventoried.
+    await ok(event(owner.db, note, "drafted", { index: "A" }));
+    const read = await importExecutionFile(
+      owner.db,
+      projectId,
+      { name: NOTE_PDF.file, type: "", bytes: fixtureBytes(NOTE_PDF.file) },
+      { entryId: note, index: "A" },
+    );
+    if (!read.ok) throw new Error(read.error);
+    await settleInventory(checker.db, read.documentId);
     for (const [db, kind, extra] of [
-      [owner.db, "drafted", { index: "A" }],
       [checker.db, "verified", {}],
       [approver.db, "approved", {}],
       [owner.db, "deposited", { on: TODAY }],

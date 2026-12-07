@@ -80,9 +80,18 @@ beforeAll(async () => {
     must(team.owner.db.rpc("create_party", { p_project_id: team.projectId, p_name: name }));
   const X = await party("BE Exemple A");
   const Y = await party("BE Exemple B");
-  const entry = await newEntry(team.owner.db, team.projectId, "NDC-OF-A", { work_package_id: A });
-  const entryB = await newEntry(team.owner.db, team.projectId, "NDC-OF-B", { work_package_id: B });
-  const ours = await newEntry(team.owner.db, team.projectId, "NDC-US-A", { work_package_id: A });
+  const entry = await newEntry(team.owner.db, team.projectId, "NDC-OF-A", {
+    work_package_id: A,
+    kind: "calculation_note",
+  });
+  const entryB = await newEntry(team.owner.db, team.projectId, "NDC-OF-B", {
+    work_package_id: B,
+    kind: "calculation_note",
+  });
+  const ours = await newEntry(team.owner.db, team.projectId, "NDC-US-A", {
+    work_package_id: A,
+    kind: "calculation_note",
+  });
   await must(team.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: X }));
   await must(team.owner.db.rpc("assign_register_entry", { p_entry_id: entryB, p_party_id: Y }));
   await addExternal(team.owner.db, X, do1.email, [A]);

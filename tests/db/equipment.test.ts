@@ -1,8 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { equipmentOverview } from "@/lib/equipment/equipment.server";
 import { linesForTag, tagKey } from "@/lib/equipment/lines";
+import { importExecutionFile } from "@/lib/execution/import.server";
+import { NOTE_PDF } from "../fixtures/calc-notes";
 import { SCHEMATIC_FIXTURE } from "../fixtures/tags";
 import { piece } from "./access-setup";
+import { fixtureBytes, settleInventory } from "./deposit-setup";
 import { type EquipmentProject, equipmentProject } from "./equipment-setup";
 import { type Db, digest, ownerSql } from "./helpers";
 import { event, must, TODAY } from "./register-setup";
@@ -52,8 +55,21 @@ async function flags(db: Db = t.owner.db) {
 }
 const named = (id: string) => Object.entries(t.equipment).find(([, v]) => v === id)?.[0] ?? id;
 
-/** Takes an index of an entry of ours through verification, approval and deposit. */
+/**
+ * Takes an index of an entry of ours through verification, approval and deposit. A calculation
+ * note is verified only once its file is read and its inventory settled (maintainer, 2026-12-07).
+ */
 async function deposit(entryId: string) {
+  if (entryId === t.entries.note) {
+    const read = await importExecutionFile(
+      t.owner.db,
+      t.projectId,
+      { name: NOTE_PDF.file, type: "application/pdf", bytes: fixtureBytes(NOTE_PDF.file) },
+      { entryId, index: "A" },
+    );
+    if (!read.ok) throw new Error(`note not read: ${read.error}`);
+    await settleInventory(t.checker.db, read.documentId);
+  }
   for (const [db, kind, extra] of [
     [t.checker.db, "verified", {}],
     [t.approver.db, "approved", {}],

@@ -116,12 +116,17 @@ export async function stateOf(db: Db, entryId: string) {
   return must(db.from("register_entry_state").select("*").eq("entry_id", entryId).single());
 }
 
-/** Takes an entry through drafting, verification, approval and deposit of one index. */
+/**
+ * Takes an entry through drafting, verification, approval and deposit of one index. `read` runs
+ * between drafting and verification: a calculation note's index is verified only once its file
+ * is read and its inventory settled (note_verification_guard).
+ */
 export async function deposit(
   t: Awaited<ReturnType<typeof registerTeam>>,
   entryId: string,
   index: string,
   on = TODAY,
+  read?: () => Promise<unknown>,
 ) {
   for (const [db, kind, extra] of [
     [t.owner.db, "drafted", { index }],
@@ -129,6 +134,7 @@ export async function deposit(
     [t.approver.db, "approved", {}],
     [t.owner.db, "deposited", { on }],
   ] as const) {
+    if (kind === "verified" && read) await read();
     const { error } = await event(db, entryId, kind, extra);
     if (error) throw new Error(`${kind}: ${error.message}`);
   }

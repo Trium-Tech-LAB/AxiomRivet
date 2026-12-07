@@ -47,8 +47,8 @@ export async function recurringProjects() {
   );
   await addExternal(team.owner.db, party, office.email, [wp]);
   const t2 = { ...team, projectId: p2.id };
-  const e1 = await newEntry(team.owner.db, team.projectId, "NDC-RC-01");
-  const e2 = await newEntry(team.owner.db, p2.id, "NDC-RC-02");
+  const e1 = await newEntry(team.owner.db, team.projectId, "NDC-RC-01", { kind: "drawing" });
+  const e2 = await newEntry(team.owner.db, p2.id, "NDC-RC-02", { kind: "drawing" });
   await deposit(team, e1, "A");
   await deposit(t2, e2, "A");
   const r1 = await importReturn(team.owner.db, team.projectId, "NDC-RC-01", "A", null, [
@@ -65,7 +65,9 @@ export async function recurringProjects() {
   const [first, other] = (await ids(r1)) as [string, string];
   const [second] = (await ids(r2)) as [string];
   // An entry of the first project at verification, for the checklist.
-  const atVerification = await newEntry(team.owner.db, team.projectId, "NDC-RC-03");
+  const atVerification = await newEntry(team.owner.db, team.projectId, "NDC-RC-03", {
+    kind: "drawing",
+  });
   return {
     ...team,
     solo,

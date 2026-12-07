@@ -54,7 +54,7 @@ for (const [locale, c] of [
     // One note awaiting its verification, one at the client with a remark we answer.
     const note = await newEntry(owner.db, projectId, "NDC-RF-01");
     await ok(event(owner.db, note, "drafted", { index: "A" }));
-    const plan = await newEntry(owner.db, projectId, "PLN-RF-02");
+    const plan = await newEntry(owner.db, projectId, "PLN-RF-02", { kind: "drawing" });
     for (const [db, kind, extra] of [
       [owner.db, "drafted", { index: "B" }],
       [checker.db, "verified", {}],

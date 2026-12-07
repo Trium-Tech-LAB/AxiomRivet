@@ -620,6 +620,8 @@ export function RowAction({
           title={t("register.actions.indexFileHint")}
           className="h-8 w-44 text-xs"
           accept=".pdf,.docx,.xlsx"
+          // A calculation note's index is recorded with its file (maintainer, 2026-12-07).
+          required={row.kind === "calculation_note"}
           onChange={(e) => setIndexFile(e.target.files?.[0] ?? null)}
         />
         <Button size="sm" disabled={busy}>

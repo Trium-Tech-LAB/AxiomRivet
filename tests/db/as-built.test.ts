@@ -7,7 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { translate } from "@/i18n";
 import { archiveAsBuilt, exportAsBuilt, readAsBuilt } from "@/lib/as-built/as-built.server";
 import { importExecutionFile } from "@/lib/execution/import.server";
-import { NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
+import { NOTE_DOCX, NOTE_PDF } from "../fixtures/calc-notes";
+import { settleInventory } from "./deposit-setup";
 import { deposit, importReturn, must, newEntry, registerTeam, TODAY } from "./register-setup";
 
 // R45 (step 64 of docs/PLAN-v3.md): the index of the as-built file lists exactly the latest
@@ -48,29 +49,38 @@ beforeAll(async () => {
       ])
       .select("id"),
   );
-  // E1 (A): index A returned to resubmit, index B accepted; a file for each index.
-  entry.E1 = await newEntry(t.owner.db, t.projectId, "DOE-E1", { work_package_id: wp.A });
-  await deposit(t, entry.E1, "A");
-  const a = await importExecutionFile(t.owner.db, t.projectId, file(NOTE_XLSX.file), {
-    entryId: entry.E1,
-    index: "A",
+  // E1 (A): index A returned to resubmit, index B accepted; a file for each index, read and
+  // inventoried before its verification as any calculation note's.
+  const e1 = await newEntry(t.owner.db, t.projectId, "DOE-E1", {
+    kind: "calculation_note",
+    work_package_id: wp.A,
   });
-  if (!a.ok) throw new Error(a.error);
+  entry.E1 = e1;
+  const readNote = (index: string, name: string) => async () => {
+    const read = await importExecutionFile(t.owner.db, t.projectId, file(name), {
+      entryId: e1,
+      index,
+    });
+    if (!read.ok) throw new Error(read.error);
+    await settleInventory(t.checker.db, read.documentId);
+    stored.E1 = read.documentId;
+  };
+  await deposit(t, e1, "A", TODAY, readNote("A", NOTE_DOCX.file));
   await importReturn(t.owner.db, t.projectId, "DOE-E1", "A", "VAO", []);
-  await deposit(t, entry.E1, "B");
-  const b = await importExecutionFile(t.owner.db, t.projectId, file(NOTE_PDF.file), {
-    entryId: entry.E1,
-    index: "B",
-  });
-  if (!b.ok) throw new Error(b.error);
-  stored.E1 = b.documentId;
+  await deposit(t, e1, "B", TODAY, readNote("B", NOTE_PDF.file));
   await importReturn(t.owner.db, t.projectId, "DOE-E1", "B", "VSO", []);
   // E2 (B): returned to resubmit; E3 (no package): never submitted; E4 (A): accepted, no file.
-  entry.E2 = await newEntry(t.owner.db, t.projectId, "DOE-E2", { work_package_id: wp.B });
+  entry.E2 = await newEntry(t.owner.db, t.projectId, "DOE-E2", {
+    kind: "drawing",
+    work_package_id: wp.B,
+  });
   await deposit(t, entry.E2, "A");
   await importReturn(t.owner.db, t.projectId, "DOE-E2", "A", "VAO", []);
-  entry.E3 = await newEntry(t.owner.db, t.projectId, "DOE-E3");
-  entry.E4 = await newEntry(t.owner.db, t.projectId, "DOE-E4", { work_package_id: wp.A });
+  entry.E3 = await newEntry(t.owner.db, t.projectId, "DOE-E3", { kind: "drawing" });
+  entry.E4 = await newEntry(t.owner.db, t.projectId, "DOE-E4", {
+    kind: "drawing",
+    work_package_id: wp.A,
+  });
   await deposit(t, entry.E4, "A");
   await importReturn(t.owner.db, t.projectId, "DOE-E4", "A", "VSO", []);
 }, 180_000);

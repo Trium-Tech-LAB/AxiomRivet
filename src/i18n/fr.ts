@@ -2373,6 +2373,7 @@ export const fr: Messages = {
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
         "Ce fichier est identique à un document déjà importé pour un autre document ou un autre indice : demandez au BE le fichier de cet indice, ou renvoyez l'indice.",
+      noteFileRequired: "L'indice d'une note de calcul s'enregistre avec son fichier.",
       noAccount: "Refusé.",
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
