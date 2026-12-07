@@ -32,6 +32,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # The production build: the server image runs it, and only it enforces server-only imports.
+      - run: pnpm build
 
   engine:
     runs-on: ubuntu-24.04
