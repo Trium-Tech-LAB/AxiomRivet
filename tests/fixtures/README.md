@@ -129,6 +129,7 @@ des Aulnes", work packages CVC and DES.
 - `suggest-pln-cvc-101.pdf`, `suggest-pln-cvc-102.pdf`, `suggest-pln-des-201.pdf`: one A3 page each, tags on the text layer (none on the second) and a FreeText reviewer's note (the third cites a note's code).
 
 - R28: `datasheet-cta-04.docx` (air handling unit), `datasheet-vex-05.docx` (fan), `datasheet-vds-01.docx` (smoke damper, smoke control package) and `datasheet-grs-01.docx` (grille), French, invented manufacturers and models, classes under invented references `FAB-STD-...`; planted differing values, missing characteristics and characteristics without a requirement, and values within their bound (the smoke damper's is hidden by the fire safety exception).
+- R55: `datasheet-cctp-cfo.docx` (contract piece of the electrical power package, requirements R37 to R43), `datasheet-tgbt-01.docx` (main low-voltage switchboard, French) and `datasheet-baes-01-en.docx` (emergency luminaire, English), invented manufacturers and models; planted differing values (one needs a conversion from A to mA), a missing characteristic and characteristics without a requirement; decoys: the French word "a" in a delivery time, a short-circuit power in MVA, a short-time current beside the breaking capacity.
 
 ## Smoke control (R27)
 

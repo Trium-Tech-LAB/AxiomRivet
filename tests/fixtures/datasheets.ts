@@ -1,5 +1,6 @@
 // Fabricated project of the datasheet comparison bench (R22, evals/DATASHEET.md). Fictional
-// "Collège des Saules", work packages CVC (HVAC) and DES (smoke control). Every manufacturer,
+// "Collège des Saules", work packages CVC (HVAC), DES (smoke control) and, from R55, CFO
+// (electrical power). Every manufacturer,
 // model, reference and value is invented; the values are illustrations, never values validated
 // by a practitioner. Written into files/ by generate.ts. The expected comparisons (the oracle)
 // live in evals/datasheet/cases.ts, never here: this file is what an import would see.
@@ -15,7 +16,10 @@ export type DsPieceKey =
   | "ft-cta-04"
   | "ft-vex-05"
   | "ft-vds-01"
-  | "ft-grs-01";
+  | "ft-grs-01"
+  | "cctp-cfo"
+  | "ft-tgbt-01"
+  | "ft-baes-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
@@ -27,7 +31,7 @@ export type DsPiece = {
   /** Whether a contract piece is in the baseline in force (the old CCTP was taken out of it). */
   inForce?: boolean;
   /** A datasheet's register entry, its work package and the language of its text. */
-  entry?: { code: string; title: string; workPackage: "CVC" | "DES" };
+  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" };
   language: "french" | "english";
   sections: readonly Section[];
 };
@@ -434,10 +438,106 @@ export const DS_PIECES: readonly DsPiece[] = [
       },
     ],
   },
+  // R55: the electrical power package, its contract piece and two datasheets.
+  {
+    key: "cctp-cfo",
+    file: "datasheet-cctp-cfo.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Tableau général basse tension TGBT-01",
+        body: [
+          "Le pouvoir de coupure des disjoncteurs de tête du TGBT-01 est d'au moins 25 kA.",
+          "Le courant assigné du jeu de barres du TGBT-01 est d'au moins 630 A.",
+          "La puissance apparente admissible par le TGBT-01 est d'au moins 400 kVA.",
+          "La réserve d'emplacements disponibles du TGBT-01 est d'au moins 20 %.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Bloc autonome d'éclairage de sécurité BAES-01",
+        body: [
+          "L'éclairement assuré par le bloc BAES-01 à deux mètres est d'au moins 5 lx.",
+          "La tension d'alimentation du bloc BAES-01 ne dépasse pas 250 V.",
+          "Le courant absorbé par le bloc BAES-01 ne dépasse pas 50 mA.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-tgbt-01",
+    file: "datasheet-tgbt-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-CFO-TGBT-01", title: "Fiche technique TGBT-01", workPackage: "CFO" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du tableau Fictif Énergie FE-800, repère du projet TGBT-01.",
+          "Le tableau TGBT-01 comporte 24 départs, il est livré en 3 a 4 semaines après commande.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Caractéristiques électriques",
+        body: [
+          "Pouvoir de coupure des disjoncteurs de tête du tableau : 15 kA.",
+          "Courant assigné du jeu de barres principal : 800 A.",
+          "Puissance apparente admissible du tableau : 400 kVA.",
+          "Puissance de court-circuit du réseau amont retenue par le constructeur : 500 MVA.",
+          "Courant de courte durée admissible du jeu de barres pendant une seconde : 50 kA.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-baes-01",
+    file: "datasheet-baes-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-CFO-BAES-01", title: "Datasheet BAES-01", workPackage: "CFO" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Light EL-10 self-contained emergency luminaire, project tag BAES-01.",
+          "The luminaire is delivered with its mounting plate and a test push button.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Illuminance on the floor at a distance of two metres: 3 lx.",
+          "Rated supply voltage of the luminaire: 230 V.",
+          "Input current drawn by the luminaire in normal mode: 0.08 A.",
+          "Rated power drawn by the luminaire in normal mode: 2 W.",
+        ],
+      },
+    ],
+  },
 ];
 
 export type DsQuantity = {
-  kind: "volume_flow" | "pressure" | "sound_level" | "power" | "length" | "velocity" | "area";
+  kind:
+    | "volume_flow"
+    | "pressure"
+    | "sound_level"
+    | "power"
+    | "length"
+    | "velocity"
+    | "area"
+    | "current"
+    | "voltage"
+    | "apparent_power"
+    | "illuminance"
+    | "ratio";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -452,8 +552,8 @@ export type DsVersion = { status: "proposed" | "validated" | "rejected"; quantit
  */
 export type DsRequirement = {
   key: string;
-  piece: "cctp" | "cctp-old";
-  workPackage: "CVC" | "DES" | null;
+  piece: "cctp" | "cctp-old" | "cctp-cfo";
+  workPackage: "CVC" | "DES" | "CFO" | null;
   passage: string;
   versions: readonly DsVersion[];
 };
@@ -660,6 +760,24 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
     key,
     piece: "cctp" as const,
     workPackage,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R55: the switchboard TGBT-01 and the emergency luminaire BAES-01, electrical power package.
+  ...(
+    [
+      ["R37", "Le pouvoir de coupure des disjoncteurs de tête du TGBT-01 est d'au moins 25 kA.", q("current", "ge", "25", "kA")],
+      ["R38", "Le courant assigné du jeu de barres du TGBT-01 est d'au moins 630 A.", q("current", "ge", "630", "A")],
+      ["R39", "La puissance apparente admissible par le TGBT-01 est d'au moins 400 kVA.", q("apparent_power", "ge", "400", "kVA")],
+      ["R40", "La réserve d'emplacements disponibles du TGBT-01 est d'au moins 20 %.", q("ratio", "ge", "20", "%")],
+      ["R41", "L'éclairement assuré par le bloc BAES-01 à deux mètres est d'au moins 5 lx.", q("illuminance", "ge", "5", "lx")],
+      ["R42", "La tension d'alimentation du bloc BAES-01 ne dépasse pas 250 V.", q("voltage", "le", "250", "V")],
+      ["R43", "Le courant absorbé par le bloc BAES-01 ne dépasse pas 50 mA.", q("current", "le", "50", "mA")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-cfo" as const,
+    workPackage: "CFO" as const,
     passage,
     versions: validated(quantity),
   })),

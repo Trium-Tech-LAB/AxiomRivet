@@ -30,7 +30,7 @@ async function main(argv: string[]): Promise<number> {
     for (const mode of PIPELINE_MODES) runs.push(await pipelineFile(mode, fragments));
   }
 
-  console.log("AxiomRivet datasheet comparison bench (R22, R28), fabricated data only");
+  console.log("AxiomRivet datasheet comparison bench (R22, R28, R55), fabricated data only");
   console.log(`  oracle: sha256 ${digest(readFileSync(join(here, "datasheet/cases.ts")))}`);
   console.log(
     `  corpus definition: sha256 ${digest(readFileSync(join(here, "../tests/fixtures/datasheets.ts")))}`,

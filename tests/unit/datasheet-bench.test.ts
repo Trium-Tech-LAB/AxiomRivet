@@ -1,8 +1,8 @@
-// The datasheet comparison bench of R22 and R28 (evals/DATASHEET.md): its oracle against the fabricated
+// The datasheet comparison bench of R22, R28 and R55 (evals/DATASHEET.md): its oracle against the fabricated
 // corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
 // gate or move one figure.
 import { beforeAll, describe, expect, it } from "vitest";
-import { CASES, PLANTED, R28_DATASHEETS } from "../../evals/datasheet/cases.ts";
+import { CASES, PLANTED, R28_DATASHEETS, R55_DATASHEETS } from "../../evals/datasheet/cases.ts";
 import {
   allowedRequirements,
   type DsFragment,
@@ -40,12 +40,15 @@ const comparison = (o: ObservedFile, datasheet: string) => {
 };
 
 describe("datasheet bench: corpus and oracle", () => {
-  it("plants 21 gaps, 3 in the English datasheet and 10 in R28's, and 14 other pairs", () => {
-    expect(PLANTED).toHaveLength(21);
-    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(21);
+  it("plants 27 gaps, 10 in R28's datasheets and 6 in R55's, and 17 other pairs", () => {
+    expect(PLANTED).toHaveLength(27);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(27);
     expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
     expect(PLANTED.filter((p) => R28_DATASHEETS.includes(p.datasheet))).toHaveLength(10);
-    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(14);
+    expect(PLANTED.filter((p) => R55_DATASHEETS.includes(p.datasheet))).toHaveLength(6);
+    expect(PLANTED.filter((p) => p.datasheet === "ft-baes-01")).toHaveLength(3);
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(17);
+    for (const d of R55_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFO");
     // R28's smoke damper holds a value within its bound for the fire safety exception to hide.
     const vds = CASES.find((c) => c.datasheet === "ft-vds-01");
     expect(pieceOf("ft-vds-01").entry?.workPackage).toBe("DES");
@@ -173,6 +176,31 @@ describe("datasheet bench: scorer", () => {
         const row = comparison(o, "ft-cta-01").rows.find((r) => r.kind === "no_requirement");
         const other = comparison(o, "ft-vex-02").rows.find((r) => r.kind === "no_requirement");
         if (row && other) row.characteristic = other.characteristic;
+      },
+    ],
+    [
+      "G1",
+      "an electrical unit not in its written case (R55)",
+      (o) => {
+        const row = comparison(o, "ft-tgbt-01").rows.find(
+          (r) => r.requirement?.requirement_id === "R37",
+        );
+        if (row?.characteristic) row.characteristic.unit = "ka";
+      },
+    ],
+    [
+      "G1",
+      "a short-circuit power read in MVA, a mega prefix (R55)",
+      (o) => {
+        const row = comparison(o, "ft-tgbt-01").rows.find((r) => r.kind === "no_requirement");
+        const line = fragments.find((x) => x.piece === "ft-tgbt-01" && x.text.includes("500 MVA"));
+        if (row?.characteristic && line)
+          Object.assign(row.characteristic, {
+            fragment_id: line.id,
+            passage: line.text,
+            value: "500",
+            unit: "MVA",
+          });
       },
     ],
     [
