@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   check:
+    # The check run's name, which the ruleset on main requires.
+    name: publishable
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
