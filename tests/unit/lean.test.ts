@@ -433,6 +433,52 @@ describe("rule amendments of step 31 in Lean", () => {
     );
   });
 
+  it("proves a breaking capacity against a short-circuit current recomputed by squares (R53)", async () => {
+    const fault = (capacity: string, r = "12", x = "16"): EngineRequest => ({
+      rule: "breaking_capacity_vs_impedance",
+      inputs: {
+        breaking_capacity: { value: capacity, unit: "kA" },
+        voltage: { value: "230", unit: "V" },
+        "factor.1": { value: "1,05", unit: "1" },
+        loop_resistance: { value: r, unit: "mohm" },
+        loop_reactance: { value: x, unit: "m\u03a9" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "A" } },
+    });
+    // Ik = 241,5 V / 20 mohm = 12 075 A.
+    const held = await leanInput(fault("15"));
+    expect(held.method).toBe("shortCircuit");
+    expect(held.ins?.[4]).toEqual({ value: "12075,000000000000", unit: "A" });
+    expect((await checkWithLean(held)).status).toBe("proved");
+    expect((await checkWithLean(await leanInput(fault("10")))).status).toBe("refuted");
+    // An irrational impedance: the current shown is rounded up, and one unit off is rejected.
+    const irrational = await leanInput(fault("20", "10", "10"));
+    expect((await checkWithLean(irrational)).status).toBe("proved");
+    const shown = irrational.ins?.[4];
+    if (!shown) throw new Error("no current");
+    const [int, frac = ""] = shown.value.split(",");
+    const lower = (BigInt(`${int}${frac}`) - 1n).toString();
+    const forged = {
+      ...irrational,
+      ins: irrational.ins?.map((q, i) =>
+        i === 4 ? { value: `${lower.slice(0, -12)},${lower.slice(-12)}`, unit: "A" } : q,
+      ),
+    };
+    expect((await checkWithLean(forged)).status).toBe("rejected");
+    // A factor dropped does not match the certificate.
+    expect((await checkWithLean({ ...held, xs: [] })).status).toBe("rejected");
+    // The stated current: the first link's method, a current covering another.
+    const stated = await leanInput({
+      rule: "breaking_capacity_vs_short_circuit",
+      inputs: {
+        breaking_capacity: { value: "15", unit: "kA" },
+        short_circuit_current: { value: "12", unit: "kA" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "kA" } },
+    });
+    expect((await checkWithLean(stated)).status).toBe("proved");
+  });
+
   it("refuses a minimum shown to hold on the upper pipe velocity, and a tolerance of another dimension", async () => {
     const input = await leanInput(tolerated("0,01"));
     const pressure = await checkWithLean({ ...input, tolerance: { value: "0,01", unit: "Pa" } });

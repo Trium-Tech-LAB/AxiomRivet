@@ -28,6 +28,7 @@ of NF C 15-100 never enter the repository; tests use invented tables under inven
 | cross-section | `mm2`, `m2` (an area) | `m2` |
 | resistivity (R52) | `ohm.mm2/m`, `Ω·mm²/m`, `ohm.m`, `Ω·m` | `ohm.m` |
 | reactance per length (R52) | `ohm/m`, `mohm/m`, `mΩ/m`, `ohm/km`, `Ω/km` | `ohm/m` |
+| resistance, reactance (R53) | `ohm`, `Ω`, `mohm`, `mΩ` | `ohm` |
 
 The ohm is read from either of its code points (Ω U+03A9, Ω U+2126); as for the ampere, `mΩ`
 is the milliohm, never a megohm. An apparent power is never compared with an active power, nor added to one: the engine and Lean
@@ -42,6 +43,8 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 | `device_rating_vs_design_current` (R51) | balance | `device_rating` (I<sub>n</sub> or I<sub>r</sub>), `design_current` (I<sub>B</sub>) | I<sub>n</sub> | I<sub>B</sub> + threshold, or × (1 + threshold) | any |
 | `permissible_current_vs_device` (R51) | balance | `tabulated_current`, `correction.N` (ratios, none or more), `device_rating`, `device_factor` (ratio > 0, only when the governing text sets one) | I<sub>z</sub> = tabulated × Π corrections | (device factor ×) I<sub>n</sub> + threshold, or × (1 + threshold) | any |
 | `voltage_drop` (R52) | recomputed value | `phase_factor` (b), `current` (I), `length` (L), `cross_section` (S), `resistivity` (ρ), `reactance` (x), `power_factor` (cos φ), `sine` (sin φ, when stated), `voltage` (U, against a ratio only) | ΔU = b I L (ρ cos φ / S + x sin φ), or ΔU / U | threshold | `le` `lt` |
+| `breaking_capacity_vs_short_circuit` (R53) | balance | `breaking_capacity` (I<sub>cu</sub>), `short_circuit_current` (I<sub>k</sub>, as stated) | I<sub>cu</sub> | I<sub>k</sub> + threshold, or × (1 + threshold) | any |
+| `breaking_capacity_vs_impedance` (R53) | recomputed bound | `breaking_capacity`, `voltage` (U), `factor.N` (ratios > 0, none or more), `loop_resistance` (R), `loop_reactance` (X) | I<sub>cu</sub> | F U / √(R² + X²) + threshold, or × (1 + threshold), F = Π factors | `ge` `gt` |
 
 ### Power balance (R50)
 
@@ -121,6 +124,34 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   and satisfied against 1.1 %.
 - **Lean.** Methods `voltageDrop` (sine stated) and `voltageDropDerived`; a sine one unit of the
   twelfth digit too high or too low, or a stated sine passed as derived, is rejected.
+
+### Breaking capacity and short-circuit current (R53)
+
+- **Stated current.** The breaking capacity of the device against the short-circuit current the
+  note states at its point of installation, with a margin as a current or a ratio.
+- **Recomputed current.** I<sub>k</sub> = F · U / √(R² + X²): U the stated voltage, R and X the
+  stated resistance and reactance of the fault loop up to that point, F the product of the
+  factors the governing text sets (voltage factor, load factor), each stated or entered by a
+  person, none assumed; which voltage (phase to neutral or between phases) and which loop the
+  note uses is the person's to validate with the values. With E the capacity less the threshold
+  (or over one plus it), E ≥ I<sub>k</sub> holds exactly when E ≥ 0 and E² (R² + X²) ≥ (F U)²
+  (strictly for `gt`): squares, no root, so the decision is exact. A threshold larger than the
+  capacity is violated (certificate 0 against 1). The current shown, and the bound shown beside
+  the capacity, use I<sub>k</sub> rounded up to 12 digits (in amperes), the recomputed value shown
+  on the checks screen; Lean checks the squared certificate and that rounding.
+- **Discrimination** between devices comes from the manufacturers' tables: the tool never
+  computes it and no rule of the catalog is meant for it. The note inventory lists a stated
+  discrimination as an item (inventory hint of the dictionary) for a person to settle by review
+  (`reviewed`) or as not applicable. Nothing in the database stops a person from binding a
+  generic `threshold` check to such an item's value: that compares a number, it does not verify
+  discrimination.
+- **Worked example** (invented impedances and factor). 230 V, F = 1.05, R = 12 mΩ, X = 16 mΩ:
+  Z = 20 mΩ, I<sub>k</sub> = 241.5 / 0.020 = 12 075 A. A 15 kA device is satisfied, a 10 kA one
+  violated; with a 25 % margin 15 093.75 A, 15 kA is violated; with R = X = 10 mΩ, I<sub>k</sub>
+  ≈ 17 076.6 A, 20 kA satisfied, 17 kA violated.
+- **Lean.** The stated current uses the method of R51's first link (`deviceRating`, a current
+  covering another); the recomputed one `shortCircuit`, with `leastUpperRoot` for the rounding.
+  A current shown one unit of the twelfth digit low, or a factor dropped, is rejected.
 
 ## Tests
 

@@ -41,6 +41,7 @@ export const LEAN_METHODS = [
   "permissibleCurrent",
   "voltageDrop",
   "voltageDropDerived",
+  "shortCircuit",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -109,7 +110,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "4ec6fdfb356c76627d6e1e2899931a2fe737cb0cd2bfe208f3420a8c4aee5eaa",
+  "Check/Rules.lean": "e88cb9366c52d01ae2475ad23a3045fcdd752ec0e8ebb3749adc7c5af868ce66",
   "templates/Holds.lean": "dd914c0cc853e2cd7ca4387711087cc76f6acce23b41006999451f56472bbf44",
   "templates/Refutes.lean": "130288cad1461becc3e0f46d80bab03afe50b006939bd7231e8e0253ae7a9be5",
 };
@@ -202,6 +203,11 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "m\u03c9/m": "mohm_m_len",
   "ohm/km": "ohm_km_len",
   "\u03c9/km": "ohm_km_len",
+  // R53: a resistance or a reactance of the fault loop.
+  ohm: "ohm",
+  "\u03c9": "ohm",
+  mohm: "mohm",
+  "m\u03c9": "mohm",
 };
 
 /** A minus sign before a temperature in degrees Celsius: hyphen-minus or U+2212. */
@@ -246,6 +252,21 @@ export function sineUpper(cos: Written): Written | null {
     value: `${digits.slice(0, -SINE_DIGITS)},${digits.slice(-SINE_DIGITS)}`,
     unit: "1",
   };
+}
+
+/** A fraction num/den whose denominator divides 10^12, written with 12 digits after the point. */
+function twelveDigits(x: { num: string; den: string }): string | null {
+  try {
+    const scale = 10n ** BigInt(SINE_DIGITS);
+    const den = BigInt(x.den);
+    if (den <= 0n || scale % den !== 0n) return null;
+    const n = BigInt(x.num) * (scale / den);
+    if (n < 0n) return null;
+    const digits = n.toString().padStart(SINE_DIGITS + 1, "0");
+    return `${digits.slice(0, -SINE_DIGITS)},${digits.slice(-SINE_DIGITS)}`;
+  } catch {
+    return null;
+  }
 }
 
 export const leanDirectory = () => resolve(process.env.LEAN_DIR ?? "lean");
@@ -393,10 +414,12 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
  * The display the engine gives (value a/b, effective bound c/d) must be the certificate Lean
  * checks: lhs = a*d, rhs = c*b. A voltage drop decided by squaring (R52) is certified on the
  * squared sides and shows the drop itself: Lean checks that display on its own
- * (`Problem.display`, the sine rounded up verified by `Problem.sineRoundedUp`).
+ * (`Problem.display`, the sine rounded up verified by `Problem.sineRoundedUp`); so is the
+ * breaking capacity against a current recomputed from impedances (R53, `currentRoundedUp`).
  */
 export function shownMatchesCertificate(input: LeanInput): boolean {
-  if (!input.shown || input.method === "voltageDropDerived") return true;
+  if (!input.shown || input.method === "voltageDropDerived" || input.method === "shortCircuit")
+    return true;
   const { value, bound } = input.shown;
   try {
     return (
@@ -803,6 +826,26 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         a: null,
         b: null,
         ins: [...(values as Written[]), sine, ...(voltage ? [voltage] : [])],
+      };
+    }
+    case "breaking_capacity_vs_short_circuit": {
+      // A current covering another, plus the threshold: the method of R51's first link.
+      const [capacity, current] = [input("breaking_capacity"), input("short_circuit_current")];
+      if (!capacity || !current) return null;
+      return { ...base, method: "deviceRating", a: null, b: null, ins: [capacity, current] };
+    }
+    case "breaking_capacity_vs_impedance": {
+      const names = ["breaking_capacity", "voltage", "loop_resistance", "loop_reactance"];
+      const values = names.map(input);
+      const current = outcome.computed && twelveDigits(outcome.computed);
+      if (values.some((v) => v === null) || !current) return null;
+      return {
+        ...base,
+        method: "shortCircuit",
+        a: null,
+        b: null,
+        xs: plain("factor"),
+        ins: [...(values as Written[]), { value: current, unit: "A" }],
       };
     }
     case "stated_duct_velocity":

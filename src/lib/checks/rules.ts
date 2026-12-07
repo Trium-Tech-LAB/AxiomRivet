@@ -32,6 +32,8 @@ export const ENGINE_RULES = [
   "device_rating_vs_design_current",
   "permissible_current_vs_device",
   "voltage_drop",
+  "breaking_capacity_vs_short_circuit",
+  "breaking_capacity_vs_impedance",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -79,6 +81,8 @@ export const RULE_GROUPS = {
     "device_rating_vs_design_current",
     "permissible_current_vs_device",
     "voltage_drop",
+    "breaking_capacity_vs_short_circuit",
+    "breaking_capacity_vs_impedance",
   ],
 } as const satisfies Record<string, readonly (EngineRuleId | SmokeRuleId)[]>;
 
@@ -132,6 +136,13 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "sine",
     "voltage",
   ],
+  breaking_capacity_vs_short_circuit: ["breaking_capacity", "short_circuit_current"],
+  breaking_capacity_vs_impedance: [
+    "breaking_capacity",
+    "voltage",
+    "loop_resistance",
+    "loop_reactance",
+  ],
 };
 
 /**
@@ -163,6 +174,7 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["consumer", ["power", "utilisation", "simultaneity"]],
   ],
   permissible_current_vs_device: [["correction", []]],
+  breaking_capacity_vs_impedance: [["factor", []]],
 };
 
 /**
@@ -196,6 +208,13 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
     "resistivity",
     "reactance",
     "power_factor",
+  ],
+  breaking_capacity_vs_short_circuit: ["breaking_capacity", "short_circuit_current"],
+  breaking_capacity_vs_impedance: [
+    "breaking_capacity",
+    "voltage",
+    "loop_resistance",
+    "loop_reactance",
   ],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
@@ -265,6 +284,11 @@ export const INPUT_NAMES = [
   "reactance",
   "sine",
   "voltage",
+  "breaking_capacity",
+  "short_circuit_current",
+  "loop_resistance",
+  "loop_reactance",
+  "factor",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

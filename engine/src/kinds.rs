@@ -40,6 +40,9 @@ pub enum Kind {
     /// A = the voltage drop b I L (rho cos / S + x sin), or that drop over the voltage, B =
     /// threshold (R52). Without a stated sine, decided exactly by squaring.
     VoltageDrop,
+    /// A = the breaking capacity, B = the short-circuit current recomputed from the stated
+    /// impedances, F U / sqrt(R^2 + X^2), plus the threshold (R53); decided by squaring.
+    ShortCircuit,
     /// A = components whose stated rank reaches the required rank, B = components (R20
     /// `classification_match`).
     Classification,
@@ -125,6 +128,18 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "breaking_capacity_vs_short_circuit",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "breaking_capacity_vs_impedance",
+        version: 1,
+        kind: Kind::ShortCircuit,
+        comparators: MIN,
+    },
+    KindDef {
         id: "voltage_drop",
         version: 1,
         kind: Kind::VoltageDrop,
@@ -171,6 +186,10 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "power_balance" => &["power_factor"],
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
+        "breaking_capacity_vs_short_circuit" => &["breaking_capacity", "short_circuit_current"],
+        "breaking_capacity_vs_impedance" => {
+            &["breaking_capacity", "voltage", "loop_resistance", "loop_reactance"]
+        }
         "voltage_drop" => &[
             "phase_factor",
             "current",
@@ -222,6 +241,7 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             ("consumer", &["power", "utilisation", "simultaneity"]),
         ],
         "permissible_current_vs_device" => &[("correction", &[])],
+        "breaking_capacity_vs_impedance" => &[("factor", &[])],
         "fan_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -458,6 +478,7 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::Consistency => consistency(rule, request, &inputs),
         Kind::HeatRecovery => heat_recovery(request, &inputs),
         Kind::VoltageDrop => voltage_drop(request, &inputs),
+        Kind::ShortCircuit => short_circuit(request, &inputs),
         Kind::Classification => classification(request),
     }
 }
@@ -568,6 +589,11 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             Dimension::Current,
         ),
         "permissible_current_vs_device" => permissible_current(inputs)?,
+        "breaking_capacity_vs_short_circuit" => (
+            inputs.read("breaking_capacity", Dimension::Current)?,
+            inputs.read("short_circuit_current", Dimension::Current)?,
+            Dimension::Current,
+        ),
         "fan_pressure_vs_network" => {
             let fan = inputs.read("fan_available", Dimension::Pressure)?;
             let sections = inputs.count("section", true)?;
@@ -637,6 +663,7 @@ fn reference_side(id: &str) -> &'static str {
         "power_balance" => "consumer",
         "device_rating_vs_design_current" => "design_current",
         "permissible_current_vs_device" => "device_rating",
+        "breaking_capacity_vs_short_circuit" => "short_circuit_current",
         _ => "network",
     }
 }
@@ -784,17 +811,69 @@ pub const SINE_DIGITS: u32 = 12;
 /// The sine of the angle whose cosine is `cos` (0 < cos <= 1), rounded up to `SINE_DIGITS`
 /// digits: the least n / 10^12 with (n / 10^12)^2 >= 1 - cos^2.
 pub fn sine_upper(cos: &BigRational) -> BigRational {
+    root_upper(&(one() - cos * cos))
+}
+
+/// The square root of a non-negative rational, rounded up to `SINE_DIGITS` digits: the least
+/// n / 10^12 with (n / 10^12)^2 >= x.
+pub fn root_upper(x: &BigRational) -> BigRational {
     let scale = BigInt::from(10u32).pow(SINE_DIGITS);
-    let (cn, cd) = (cos.numer(), cos.denom());
-    // (1 - cos^2) 10^24 = (cd^2 - cn^2) 10^24 / cd^2; n = ceil(sqrt of that).
-    let num = (cd * cd - cn * cn) * &scale * &scale;
-    let den = cd * cd;
-    let floor = (&num / &den).sqrt();
-    let mut n = floor;
+    let num = x.numer() * &scale * &scale;
+    let den = x.denom().clone();
+    let mut n = (&num / &den).sqrt();
     while &n * &n * &den < num {
         n += 1;
     }
     BigRational::new(n, scale)
+}
+
+/// R53: the breaking capacity of the device (A) against the short-circuit current recomputed from
+/// the stated impedances of the fault loop, Ik = F U / sqrt(R^2 + X^2), F the product of the
+/// stated factors (voltage factor, load factor, as the governing text sets them), U the stated
+/// voltage; plus the threshold, or times one plus it. With E the capacity less the threshold (or
+/// over one plus it), E >= Ik holds iff E >= 0 and E^2 (R^2 + X^2) >= (F U)^2 (strictly for `gt`):
+/// squares, no root. The current shown is Ik rounded up to 12 digits (`root_upper`).
+fn short_circuit(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let capacity = inputs.read("breaking_capacity", Dimension::Current)?;
+    let voltage = inputs.positive("voltage", Dimension::Voltage)?;
+    let factors = inputs.count("factor", true)?;
+    let mut k = voltage;
+    for i in 1..=factors {
+        k *= inputs.positive(&format!("factor.{i}"), Dimension::Ratio)?;
+    }
+    let r = inputs.read("loop_resistance", Dimension::Resistance)?;
+    let x = inputs.read("loop_reactance", Dimension::Resistance)?;
+    let z2 = &r * &r + &x * &x;
+    if z2.is_zero() {
+        return Err("non_positive_input:loop_resistance".into());
+    }
+    let (t, relative) = threshold(request, Dimension::Current)?;
+    let e = if relative {
+        &capacity / (one() + &t)
+    } else {
+        &capacity - &t
+    };
+    let k2 = &k * &k;
+    let (a, b) = if e.is_negative() {
+        // The capacity does not reach the threshold alone: 0 against 1 fails either way.
+        (zero(), one())
+    } else {
+        (&e * &e * &z2, k2.clone())
+    };
+    let current = root_upper(&(k2 / &z2));
+    let bound = if relative {
+        &current * (one() + &t)
+    } else {
+        &current + &t
+    };
+    Ok(Computed {
+        a,
+        b,
+        unit: Dimension::Current.si_unit(),
+        computed: Some((current, Dimension::Current.si_unit())),
+        ranks: None,
+        shown: Some((capacity, bound)),
+    })
 }
 
 /// R52: the voltage drop of a circuit, recomputed from the stated phase factor b (1 three-phase,

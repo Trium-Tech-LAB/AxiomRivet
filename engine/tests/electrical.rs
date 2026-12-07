@@ -5,6 +5,7 @@
 use axiomrivet_engine::{evaluate, Request};
 use num_bigint::BigInt;
 use num_rational::BigRational;
+use num_traits::Zero;
 use serde_json::{json, Value};
 
 fn q(value: &str, unit: &str) -> Value {
@@ -449,5 +450,113 @@ fn squaring_decides_as_the_exact_sine_does() {
                 assert_eq!(a["state"], b["state"], "cos {cos}, {cmp} {t} %");
             }
         }
+    }
+}
+
+// R53: breaking capacity against the short-circuit current. Impedances and factors are invented.
+
+/// A board: breaking capacity in kA, 230 V, one invented factor of 1,05, R = 12 mohm and
+/// X = 16 mohm, so Z = 20 mohm and Ik = 1,05 x 230 / 0,020 = 12 075 A.
+fn board_fault(capacity: &str) -> Value {
+    json!({
+        "breaking_capacity": q(capacity, "kA"),
+        "voltage": q("230", "V"),
+        "factor.1": q("1,05", "1"),
+        "loop_resistance": q("12", "mohm"),
+        "loop_reactance": q("16", "m\u{03a9}"),
+    })
+}
+
+#[test]
+fn breaking_capacity_covers_the_stated_short_circuit_current() {
+    let rule = "breaking_capacity_vs_short_circuit";
+    let inputs =
+        json!({ "breaking_capacity": q("15", "kA"), "short_circuit_current": q("12", "kA") });
+    let out = eval(req(rule, inputs.clone(), "ge", q("0", "kA")));
+    assert_decided(&out, "satisfied", r(15_000, 1), r(12_000, 1));
+    // A 30 % margin: 15,6 kA > 15 kA.
+    let out = eval(req(rule, inputs, "ge", q("30", "%")));
+    assert_decided(&out, "violated", r(15_000, 1), r(15_600, 1));
+}
+
+#[test]
+fn breaking_capacity_against_the_current_recomputed_from_impedances() {
+    let rule = "breaking_capacity_vs_impedance";
+    // 15 kA >= 12 075 A: satisfied. E^2 Z^2 = 15000^2 x 0,0004 = 90 000 >= (241,5)^2 = 58 322,25.
+    let out = eval(req(rule, board_fault("15"), "ge", q("0", "A")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["value"]), r(15_000, 1));
+    assert_eq!(rat(&out["effective_bound"]), r(12_075, 1));
+    assert_eq!(rat(&out["computed"]), r(12_075, 1));
+    // 10 kA < 12 075 A: violated.
+    let out = eval(req(rule, board_fault("10"), "ge", q("0", "A")));
+    assert_eq!(out["state"], "violated", "{out}");
+    // A 25 % margin: 12 075 x 1,25 = 15 093,75 A > 15 kA: violated; a 2 kA margin: 13 000 >= 12 075.
+    let out = eval(req(rule, board_fault("15"), "ge", q("25", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(rat(&out["effective_bound"]), r(1_509_375, 100));
+    let out = eval(req(rule, board_fault("15"), "ge", q("2", "kA")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    // A margin larger than the capacity: violated whatever the impedance, 0 against 1.
+    let out = eval(req(rule, board_fault("1"), "ge", q("2", "kA")));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(
+        (
+            out["certificate"]["lhs"].as_str(),
+            out["certificate"]["rhs"].as_str()
+        ),
+        (Some("0"), Some("1"))
+    );
+    // At equality, ge holds and gt does not: 12,075 kA against 12 075 A.
+    let out = eval(req(rule, board_fault("12,075"), "ge", q("0", "A")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let out = eval(req(rule, board_fault("12,075"), "gt", q("0", "A")));
+    assert_eq!(out["state"], "violated", "{out}");
+    // An irrational impedance: R = X = 10 mohm, Z = 14,142... mohm, Ik = 17 076,6... A.
+    let mut irrational = board_fault("20");
+    irrational["loop_resistance"] = q("10", "mohm");
+    irrational["loop_reactance"] = q("10", "mohm");
+    let out = eval(req(rule, irrational.clone(), "ge", q("0", "A")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let shown = rat(&out["effective_bound"]);
+    assert!(shown > r(17_076, 1) && shown < r(17_077, 1), "{shown}");
+    irrational["breaking_capacity"] = q("17", "kA");
+    let out = eval(req(rule, irrational, "ge", q("0", "A")));
+    assert_eq!(out["state"], "violated", "{out}");
+}
+
+#[test]
+fn breaking_capacity_refuses_what_it_cannot_state() {
+    let rule = "breaking_capacity_vs_impedance";
+    let mut zero = board_fault("15");
+    zero["loop_resistance"] = q("0", "mohm");
+    zero["loop_reactance"] = q("0", "mohm");
+    let out = eval(req(rule, zero, "ge", q("0", "A")));
+    assert_not_verifiable(&out, "non_positive_input:loop_resistance");
+    let mut factor = board_fault("15");
+    factor["factor.1"] = q("0", "1");
+    let out = eval(req(rule, factor, "ge", q("0", "A")));
+    assert_not_verifiable(&out, "non_positive_input:factor.1");
+    let mut length = board_fault("15");
+    length["loop_reactance"] = q("16", "mohm/m");
+    assert_eq!(
+        eval(req(rule, length, "ge", q("0", "A")))["state"],
+        "not_verifiable"
+    );
+    // A breaking capacity is a minimum.
+    let out = eval(req(rule, board_fault("15"), "le", q("0", "A")));
+    assert_not_verifiable(&out, "comparator_not_supported");
+}
+
+#[test]
+fn the_root_rounded_up_is_the_least_twelve_digit_upper_bound() {
+    use axiomrivet_engine::kinds::root_upper;
+    // 2/3 = 0,666...: rounded up to 666 666 666 667 / 10^12.
+    assert_eq!(root_upper(&r(4, 9)), r(666_666_666_667, 1_000_000_000_000));
+    for x in [r(2, 1), r(58_322, 1), r(1, 3), r(0, 1)] {
+        let s = root_upper(&x);
+        assert!(&s * &s >= x);
+        let ulp = r(1, 1_000_000_000_000);
+        assert!(s.is_zero() || (&s - &ulp) * (&s - &ulp) < x, "{x}");
     }
 }

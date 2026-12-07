@@ -44,6 +44,8 @@ pub enum Dimension {
     Resistivity,
     /// Reactance per unit length of a cable (R52), in ohms per metre.
     ReactancePerLength,
+    /// A resistance or a reactance (R53), in ohms.
+    Resistance,
 }
 
 impl Dimension {
@@ -74,6 +76,7 @@ impl Dimension {
             Dimension::Illuminance => "lx",
             Dimension::Resistivity => "ohm.m",
             Dimension::ReactancePerLength => "ohm/m",
+            Dimension::Resistance => "ohm",
         }
     }
 
@@ -170,6 +173,9 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "ohm/m" | "\u{03c9}/m" => (ReactancePerLength, 1, 1),
         "mohm/m" | "m\u{03c9}/m" => (ReactancePerLength, 1, 1000),
         "ohm/km" | "\u{03c9}/km" => (ReactancePerLength, 1, 1000),
+        // R53: a resistance or a reactance of the fault loop.
+        "ohm" | "\u{03c9}" => (Resistance, 1, 1),
+        "mohm" | "m\u{03c9}" => (Resistance, 1, 1000),
         _ => return None,
     })
 }

@@ -333,3 +333,55 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
     expect((await run(checkId)).displayed_state).toBe("satisfied");
   });
 });
+
+/** A board fault: 230 V, an invented factor of 1,05, R = 12 mohm, X = 16 mohm: Ik = 12 075 A. */
+const FAULT: Inputs = {
+  voltage: ["230", "V"],
+  "factor.1": ["1,05", "1"],
+  loop_resistance: ["12", "mohm"],
+  loop_reactance: ["16", "mohm"],
+};
+
+describe("breaking capacity (R53) through the database, the engine and Lean", () => {
+  it("is decided against a stated current and against one recomputed by squares", async () => {
+    const requirementId = await requirement({
+      kind: "current",
+      comparator: "ge",
+      threshold: "0",
+      unit: "kA",
+    });
+    const stated = await check("breaking_capacity_vs_short_circuit", requirementId);
+    await enterAll(stated, {
+      breaking_capacity: ["15", "kA"],
+      short_circuit_current: ["12", "kA"],
+    });
+    const first = await run(stated);
+    expect([first.displayed_state, first.assurance]).toEqual(["satisfied", "formal_proof"]);
+    expect([first.indicative, first.validation_status]).toEqual([true, "not_validated"]);
+    const recomputed = await check("breaking_capacity_vs_impedance", requirementId);
+    await enterAll(recomputed, { ...FAULT, breaking_capacity: ["10", "kA"] });
+    const second = await run(recomputed);
+    expect([second.displayed_state, second.assurance]).toEqual(["violated", "formal_proof"]);
+  });
+
+  it("binds a minimum current or ratio, never a maximum or a voltage", async () => {
+    for (const quantity of [
+      { kind: "current", comparator: "le", threshold: "10", unit: "kA" },
+      { kind: "voltage", comparator: "ge", threshold: "230", unit: "V" },
+    ] as const) {
+      const refused = await db.rpc("create_check", {
+        p_deliverable_id: ok(
+          await db.rpc("create_deliverable", {
+            p_project_id: projectId,
+            p_title: "Fabricated board",
+            p_work_package_id: electricalPackage,
+          }),
+        ),
+        p_requirement_id: await requirement(quantity),
+        p_rule: "breaking_capacity_vs_impedance",
+        p_object_label: "Fabricated board",
+      });
+      expect(refused.error).not.toBeNull();
+    }
+  });
+});

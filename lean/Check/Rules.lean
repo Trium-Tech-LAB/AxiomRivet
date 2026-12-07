@@ -14,6 +14,7 @@ inductive Dim where
   | count | volume | ratio | flowPerPerson | flowPerArea | airChangeRate | powerPerArea
   | density | specificHeat | temperature | pressurePerLength | rank
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
+  | resistance
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -35,7 +36,7 @@ inductive U where
   | m3_s_pers | m3_h_pers | l_s_pers | m3_s_m2 | m3_h_m2 | l_s_m2 | per_s | per_h
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
   | amp | kamp | mamp | volt | kvolt | va | kva | lux
-  | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len
+  | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len | ohm | mohm
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -64,6 +65,7 @@ def U.dim : U → Dim
   | .lux => .illuminance
   | .ohm_mm2_m | .ohm_m => .resistivity
   | .ohm_m_len | .mohm_m_len | .ohm_km_len => .reactancePerLength
+  | .ohm | .mohm => .resistance
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -85,6 +87,7 @@ def U.factor : U → Nat × Nat
   | .volt => (1, 1) | .kvolt => (1000, 1) | .va => (1, 1) | .kva => (1000, 1) | .lux => (1, 1)
   | .ohm_mm2_m => (1, 1000000) | .ohm_m => (1, 1)
   | .ohm_m_len => (1, 1) | .mohm_m_len => (1, 1000) | .ohm_km_len => (1, 1000)
+  | .ohm => (1, 1) | .mohm => (1, 1000)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -199,6 +202,7 @@ inductive Method where
   | duct | pipeUpper | pipeLower | threshold
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
   | powerBalance | deviceRating | permissibleCurrent | voltageDrop | voltageDropDerived
+  | shortCircuit
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -326,6 +330,24 @@ def Problem.dropShown (p : Problem) : Nat × Nat :=
 /-- R52: the cosine, the seventh fixed input. -/
 def Problem.dropCos (p : Problem) : Nat × Nat := (p.ins.getD 6 p.a).si
 
+/-- R53: the stated factors (`xs`) times the stated voltage, the second fixed input. -/
+def Problem.faultSource (p : Problem) : Nat × Nat :=
+  fmul (fprod (p.xs.map (Term.val p.a))) (p.ins.getD 1 p.a).si
+
+/-- R53: R^2 + X^2 of the fault loop, the third and fourth fixed inputs. -/
+def Problem.faultZ2 (p : Problem) : Nat × Nat :=
+  let r := (p.ins.getD 2 p.a).si
+  let x := (p.ins.getD 3 p.a).si
+  fadd (fmul r r) (fmul x x)
+
+/-- R53: the breaking capacity less the threshold, or over one plus it; none when the threshold
+alone exceeds the capacity. -/
+def Problem.capacityLeft (p : Problem) : Option (Nat × Nat) :=
+  let c := (p.ins.getD 0 p.a).si
+  let t := p.bound.si
+  if p.bound.hasDim .ratio then some (fdiv c (fadd (1, 1) t))
+  else if t.1 * c.2 ≤ c.1 * t.2 then some (fdist c t) else none
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -373,6 +395,12 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
       let within := if p.cmp == .lt then pp.1 * d.2 < d.1 * pp.2 else pp.1 * d.2 ≤ d.1 * pp.2
       if within then (fmul (fmul q q) (fdist (1, 1) (fmul c c)), fmul (fdist d pp) (fdist d pp))
       else ((1, 1), (0, 1))
+  | .shortCircuit =>
+    -- R53: E >= F U / sqrt(R^2 + X^2) iff E^2 (R^2 + X^2) >= (F U)^2, E >= 0; when the threshold
+    -- alone exceeds the capacity, 0 against 1 fails either way.
+    match p.capacityLeft with
+    | some e => (fmul (fmul e e) p.faultZ2, fmul p.faultSource p.faultSource)
+    | none => ((0, 1), (1, 1))
 
 /-- The dimensions an input list must have, in order. -/
 def dimsAre (qs : List Qty) (ds : List Dim) : Bool :=
@@ -396,6 +424,17 @@ def Problem.dropInputs (p : Problem) : Bool :=
   | [b, i, l, s, rho, x, c, sn, u] =>
     common b i l s rho x c sn && p.bound.hasDim .ratio && u.hasDim .voltage && u.num > 0
   | _ => false
+
+/-- The least n / 10^12 whose square reaches q: n^2 q.2 >= q.1 10^24 > (n - 1)^2 q.2. -/
+def leastUpperRoot (n : Nat) (q : Nat × Nat) : Bool :=
+  Nat.ble (q.1 * 10 ^ 24) (n * n * q.2) && (n == 0 || (n - 1) * (n - 1) * q.2 < q.1 * 10 ^ 24)
+
+/-- R53: the fifth fixed input is the short-circuit current shown, F U / sqrt(R^2 + X^2) rounded
+up to 12 digits, in amperes. -/
+def Problem.currentRoundedUp (p : Problem) : Bool :=
+  let ik := p.ins.getD 4 p.a
+  let src := p.faultSource
+  ik.unit == .amp && ik.scale == 12 && leastUpperRoot ik.num (fdiv (fmul src src) p.faultZ2)
 
 /-- R52: the eighth fixed input is the least n / 10^12 whose square reaches 1 - cos^2, the sine
 the engine shows. -/
@@ -498,12 +537,20 @@ def Problem.wellFormed (p : Problem) : Bool :=
   | .voltageDropDerived =>
     p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs &&
       p.sineRoundedUp
+  | .shortCircuit =>
+    -- A minimum; factors plain positive ratios; a positive voltage and a loop impedance.
+    p.tol.num == 0 && !p.cmp.isMax && p.ys.isEmpty && p.xs.all Term.isPlain &&
+      termsAre p.xs .ratio && p.xs.all (fun t => (Term.val p.a t).1 > 0) &&
+      dimsAre p.ins [.current, .voltage, .resistance, .resistance, .current] &&
+      (p.ins.getD 1 p.a).num > 0 && p.faultZ2.1 > 0 &&
+      (p.bound.hasDim .ratio || p.bound.hasDim .current) && p.currentRoundedUp
 
 /-- The value and bound the engine displays: the sides, except for the voltage drop decided by
 squaring, which shows the drop with its sine rounded up and the threshold. -/
 def Problem.display (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.method with
   | .voltageDropDerived => (p.dropShown, p.bound.si)
+  | .shortCircuit => ((p.ins.getD 0 p.a).si, p.margin (p.ins.getD 4 p.a).si)
   | _ => p.sides
 
 /-- The cross-multiplied integers of value against the effective bound, both reduced. -/

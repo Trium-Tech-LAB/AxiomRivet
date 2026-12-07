@@ -1179,6 +1179,10 @@ export const en = {
         "Cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
       voltage_drop:
         "Voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor",
+      breaking_capacity_vs_short_circuit:
+        "Breaking capacity of the device against the stated short-circuit current",
+      breaking_capacity_vs_impedance:
+        "Breaking capacity of the device against the short-circuit current recomputed from the stated impedances",
     },
     ruleGroups: {
       general: "General",
@@ -1238,6 +1242,11 @@ export const en = {
       reactance: "Reactance per unit length",
       sine: "Sine of the angle (sin \u03c6), when stated",
       voltage: "Voltage the drop is taken over",
+      breaking_capacity: "Breaking capacity of the device",
+      short_circuit_current: "Short-circuit current",
+      loop_resistance: "Resistance of the fault loop",
+      loop_reactance: "Reactance of the fault loop",
+      factor: "Factor set by the governing text (voltage factor, load factor)",
     },
     item: "{name} {n}",
     optional: "optional",

@@ -1201,6 +1201,10 @@ export const fr: Messages = {
         "Dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
       voltage_drop:
         "Chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance",
+      breaking_capacity_vs_short_circuit:
+        "Pouvoir de coupure de la protection contre le courant de court-circuit indiqué",
+      breaking_capacity_vs_impedance:
+        "Pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
     },
     ruleGroups: {
       general: "Général",
@@ -1260,6 +1264,11 @@ export const fr: Messages = {
       reactance: "Réactance linéique",
       sine: "Sinus de l'angle (sin \u03c6), s'il est indiqué",
       voltage: "Tension de référence de la chute",
+      breaking_capacity: "Pouvoir de coupure de la protection",
+      short_circuit_current: "Courant de court-circuit",
+      loop_resistance: "Résistance de la boucle de défaut",
+      loop_reactance: "Réactance de la boucle de défaut",
+      factor: "Coefficient fixé par le texte applicable (facteur de tension, de charge)",
     },
     item: "{name} {n}",
     optional: "facultatif",
