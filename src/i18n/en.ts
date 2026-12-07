@@ -1244,6 +1244,16 @@ export const en = {
       battery_autonomy:
         "Battery capacity against the charge of its loads (current × duration of each state)",
       loop_capacity: "Devices of a loop against the capacity of its panel",
+      sprinkler_design_flow:
+        "Demand stated for the design area against density × area (plus allowances)",
+      head_discharge:
+        "Discharge of a head (K × √P) against the minimum flow of a head, decided by squaring",
+      sprinkler_pressure_vs_path:
+        "Pressure available against the pressure the most remote path needs (losses, fittings, end pressure, static head, valve set)",
+      hazen_williams_consistency:
+        "Stated loss per metre recomputed with the Hazen-Williams formula (bounded by rationals)",
+      water_supply_vs_demand: "Pressure of the water supply or pump against the pressure demanded",
+      tank_volume: "Tank volume against flow × supply duration",
     },
     ruleGroups: {
       general: "General",
@@ -1251,6 +1261,7 @@ export const en = {
       smoke_control: "Smoke control",
       electrical_power: "Electrical power",
       low_current: "Low-current systems",
+      sprinkler: "Sprinkler systems",
     },
     tooClose: "Too close to decide: review by a person.",
     smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
@@ -1333,6 +1344,16 @@ export const en = {
       count: "Number of devices",
       capacity: "Capacity",
       duration: "Duration",
+      design_flow: "Demand stated for the design area (flow)",
+      design_area: "Design area",
+      allowance: "Allowance added to the demand (hose stream)",
+      k_factor: "K factor of the head (l/min per square root of bar)",
+      pressure: "Pressure at the head",
+      available_pressure: "Pressure available at the start of the path",
+      coefficient: "Coefficient of the formula (Hazen-Williams C), as the note states it",
+      supply_pressure: "Pressure of the supply or pump at the demand flow",
+      demand_pressure: "Pressure demanded at the demand flow",
+      tank_volume: "Volume of the tank",
     },
     item: "{name} {n}",
     optional: "optional",
@@ -1468,6 +1489,8 @@ export const en = {
       device_count: "Number of devices",
       duration: "Duration",
       electric_charge: "Electric charge (battery capacity)",
+      k_factor: "K factor of a sprinkler head",
+      volume: "Volume",
     },
     classTitle: "Required class",
     classHint:
@@ -1828,6 +1851,12 @@ export const en = {
       loop_address_reserve: "Minimum reserve of addresses on a loop",
       devices_per_line_max: "Maximum number of devices on a line or a loop",
       link_length_max: "Maximum length of a link",
+      design_density_min: "Minimum design density of a sprinkler installation",
+      design_area_min: "Minimum design area of a sprinkler installation",
+      head_flow_min: "Minimum flow of a sprinkler head",
+      supply_duration_min: "Minimum duration of the water supply",
+      tank_reserve: "Minimum reserve of a water tank",
+      hazard_class: "Required hazard class of the installation",
     },
     deliverables: {
       air_flow_note: "Air flow and air balance note",
@@ -1858,6 +1887,11 @@ export const en = {
       fire_safety_identity_file: "Identity file of the fire safety system",
       correspondence_table: "Correspondence table of the fire safety system",
       cabling_test_report: "Cabling test report",
+      hydraulic_calculation_note: "Hydraulic calculation note",
+      installation_drawings: "Sprinkler installation drawings",
+      valve_set_schedules: "Valve set schedules",
+      water_supply_note: "Water supply note (mains, pump curve)",
+      tank_note: "Water tank note",
     },
   },
   intake: {

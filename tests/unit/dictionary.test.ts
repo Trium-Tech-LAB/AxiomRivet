@@ -1,5 +1,6 @@
-// R23, R49 and R57: the HVAC and smoke control dictionary, the electrical power dictionary and
-// the low-current dictionary (docs/ROADMAP.md, trade packages 1 to 3, "Done when").
+// R23, R49, R57 and R64: the HVAC and smoke control dictionary, the electrical power dictionary,
+// the low-current dictionary and the sprinkler dictionary (docs/ROADMAP.md, trade packages 1 to 4,
+// "Done when").
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,11 +18,11 @@ import {
   UNIT_KINDS,
 } from "@/lib/requirements/values";
 
-const WITH_DICTIONARY = ["hvac", "smoke_control", "electrical_power", "low_current"];
-const all = dictionaryOf(["hvac", "smoke_control", "electrical_power", "low_current"]);
+const WITH_DICTIONARY = ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler"];
+const all = dictionaryOf(["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler"]);
 
 describe("trade dictionary (R23)", () => {
-  it("offers templates, deliverables and hints for hvac, smoke_control, electrical_power and low_current, and for no other trade", () => {
+  it("offers templates, deliverables and hints for hvac, smoke_control, electrical_power, low_current and sprinkler, and for no other trade", () => {
     for (const trade of TRADES) {
       const d = dictionaryOf([trade]);
       const offered = WITH_DICTIONARY.includes(trade);
@@ -43,6 +44,28 @@ describe("trade dictionary (R23)", () => {
     const lowCurrent = dictionaryOf(["low_current"]).requirements.map((r) => r.id);
     expect(lowCurrent).toContain("battery_coefficient");
     expect(lowCurrent).not.toContain("voltage_drop_max");
+    const sprinkler = dictionaryOf(["sprinkler"]);
+    expect(sprinkler.requirements.map((r) => r.id)).toEqual(
+      expect.arrayContaining([
+        "design_density_min",
+        "head_flow_min",
+        "tank_reserve",
+        "hazard_class",
+      ]),
+    );
+    expect(sprinkler.requirements.map((r) => r.id)).not.toContain("battery_coefficient");
+    // The hazard class is a class: the generic classification rule compares it.
+    expect(sprinkler.requirements.find((r) => r.id === "hazard_class")?.kind).toBe("class");
+    expect(sprinkler.deliverables.map((d) => d.id)).toEqual(
+      expect.arrayContaining([
+        "hydraulic_calculation_note",
+        "installation_drawings",
+        "valve_set_schedules",
+        "water_supply_note",
+        "tank_note",
+        "test_report",
+      ]),
+    );
     // Both trades: each entry once.
     expect(new Set(all.deliverables.map((d) => d.id)).size).toBe(all.deliverables.length);
   });

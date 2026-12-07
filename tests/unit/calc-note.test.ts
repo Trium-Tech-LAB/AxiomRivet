@@ -116,6 +116,26 @@ describe("numbers as a note writes them", () => {
     expect(canonicalUnit("u")).toEqual({ unit: "u", kind: "device_count" });
   });
 
+  it("reads sprinkler flows, densities and K factors (R64)", () => {
+    const text =
+      "débit 1 150 l/min, densité 6 mm/min soit 6 l/min/m², K = 80 l/min/bar^0.5 et 115 L/min/√bar, 5 mm";
+    expect(inlineValues(text).map((m) => m.passage)).toEqual([
+      "1 150 l/min",
+      "6 mm/min",
+      "6 l/min/m²",
+      "80 l/min/bar^0.5",
+      "115 L/min/√bar",
+      "5 mm",
+    ]);
+    expect(canonicalUnit("l/min")).toEqual({ unit: "l/min", kind: "volume_flow" });
+    expect(canonicalUnit("L/min")).toEqual({ unit: "l/min", kind: "volume_flow" });
+    expect(canonicalUnit("mm/min")).toEqual({ unit: "mm/min", kind: "flow_per_area" });
+    expect(canonicalUnit("l/min/m²")).toEqual({ unit: "l/min/m2", kind: "flow_per_area" });
+    // The K factor is written one way or another and read as the one spelling the engine reads.
+    for (const written of ["l/min/bar^0.5", "L/min/bar0.5", "l/min/bar½", "l/min/√bar"])
+      expect(canonicalUnit(written), written).toEqual({ unit: "l/min/bar0.5", kind: "k_factor" });
+  });
+
   it("reads electrical values in capitals, never the French word a (R49)", () => {
     const text =
       "Le local 12 a une surface de 40 m², In = 32 A, Ik = 6 kA, différentiel 30 mA, 400 V, 630 kVA, 500 lx";

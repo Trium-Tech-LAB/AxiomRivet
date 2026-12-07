@@ -182,15 +182,50 @@ const LOW_CURRENT: Dictionary = {
   ],
 };
 
+// R64: sprinkler systems. A design density, a design area, the minimum flow of a head, the supply
+// duration and the reserve of a tank are thresholds the rules of R65 to R67 read; the hazard class
+// is a class the generic `classification_match` compares, its scale validated by a person (R18).
+// Their values come from the contract or from the insurer's rule book the deployer imports (R17),
+// never from here: a template fills a kind, a direction and a usual unit.
+const SPRINKLER: Dictionary = {
+  requirements: [
+    { id: "design_density_min", ...at("flow_per_area", "ge", "mm/min") },
+    { id: "design_area_min", ...at("area", "ge", "m2") },
+    { id: "head_flow_min", ...at("volume_flow", "ge", "l/min") },
+    { id: "supply_duration_min", ...at("duration", "ge", "min") },
+    { id: "tank_reserve", ...at("ratio", "ge", "%") },
+    { id: "hazard_class", ...CLASS },
+  ],
+  deliverables: [
+    { id: "hydraulic_calculation_note", kind: "calculation_note" },
+    { id: "installation_drawings", kind: "drawing" },
+    { id: "valve_set_schedules", kind: "drawing" },
+    { id: "water_supply_note", kind: "calculation_note" },
+    { id: "tank_note", kind: "calculation_note" },
+    { id: "test_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "design density and design area of the hazard, and the demand stated for that area",
+    "hose or other allowances added to the demand of the design area",
+    "K factor of a head and the pressure at the head, against its minimum flow",
+    "pipe sections of the most remote path: internal diameter, flow, coefficient of the formula and loss per metre",
+    "pressure at the most remote head, static head and losses of the valve set along the path",
+    "water supply or pump curve: the pressure available at the demand flow, against the pressure demanded",
+    "tank volume, against the flow and the supply duration of the governing text",
+    "hazard class of the installation",
+  ],
+};
+
 /**
  * The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3), low-current
- * systems (1.4).
+ * systems (1.4), sprinkler systems (1.5).
  */
 export const DICTIONARIES: Partial<Record<Trade, Dictionary>> = {
   hvac: HVAC,
   smoke_control: SMOKE_CONTROL,
   electrical_power: ELECTRICAL_POWER,
   low_current: LOW_CURRENT,
+  sprinkler: SPRINKLER,
 };
 
 /** The union of the dictionaries of these trades, each entry once, in the trades' order. */

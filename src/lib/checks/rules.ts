@@ -42,6 +42,12 @@ export const ENGINE_RULES = [
   "power_budget",
   "battery_autonomy",
   "loop_capacity",
+  "sprinkler_design_flow",
+  "head_discharge",
+  "sprinkler_pressure_vs_path",
+  "hazen_williams_consistency",
+  "water_supply_vs_demand",
+  "tank_volume",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -110,6 +116,14 @@ export const RULE_GROUPS = {
     "emergency_illuminance",
   ],
   low_current: ["power_budget", "battery_autonomy", "loop_capacity"],
+  sprinkler: [
+    "sprinkler_design_flow",
+    "head_discharge",
+    "sprinkler_pressure_vs_path",
+    "hazen_williams_consistency",
+    "water_supply_vs_demand",
+    "tank_volume",
+  ],
 } as const satisfies Record<
   string,
   readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId)[]
@@ -121,6 +135,7 @@ export const RULES = [
   ...RULE_GROUPS.smoke_control,
   ...RULE_GROUPS.electrical_power,
   ...RULE_GROUPS.low_current,
+  ...RULE_GROUPS.sprinkler,
 ] as const;
 export type RuleId = (typeof RULES)[number];
 
@@ -132,9 +147,14 @@ export const isEmergencyLightingRule = (rule: RuleId): rule is EmergencyLighting
  * checks a fire alarm panel's battery or loop, a safety power supply and a PoE switch.
  */
 const LOW_CURRENT_FIRE_SAFETY: ReadonlySet<RuleId> = new Set(RULE_GROUPS.low_current);
+/** Sprinkler rules (R65 to R67) are fire safety subjects too: a sprinkler rule is a fire safety rule. */
+const SPRINKLER_FIRE_SAFETY: ReadonlySet<RuleId> = new Set(RULE_GROUPS.sprinkler);
 /** A fire safety rule: its results show only possible gaps until validated (smoke control, R54). */
 export const isFireSafetyRule = (rule: RuleId) =>
-  isSmokeRule(rule) || isEmergencyLightingRule(rule) || LOW_CURRENT_FIRE_SAFETY.has(rule);
+  isSmokeRule(rule) ||
+  isEmergencyLightingRule(rule) ||
+  LOW_CURRENT_FIRE_SAFETY.has(rule) ||
+  SPRINKLER_FIRE_SAFETY.has(rule);
 export const engineRuleOf = (rule: RuleId): EngineRuleId =>
   isSmokeRule(rule)
     ? SMOKE_RULES[rule]
@@ -207,6 +227,12 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   power_budget: ["budget"],
   battery_autonomy: ["capacity"],
   loop_capacity: ["capacity"],
+  sprinkler_design_flow: ["design_flow"],
+  head_discharge: ["k_factor", "pressure"],
+  sprinkler_pressure_vs_path: ["available_pressure", "density"],
+  hazen_williams_consistency: ["flow", "diameter", "coefficient", "stated"],
+  water_supply_vs_demand: ["supply_pressure", "demand_pressure"],
+  tank_volume: ["tank_volume", "flow", "duration"],
 };
 
 /**
@@ -249,6 +275,15 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
   power_budget: [["device", ["consumption", "count"]]],
   battery_autonomy: [["load", ["current", "duration"]]],
   loop_capacity: [["device", []]],
+  sprinkler_design_flow: [
+    ["design_area", ["density", "area"]],
+    ["allowance", []],
+  ],
+  sprinkler_pressure_vs_path: [
+    ["section", ["loss_per_m", "length"]],
+    ["fitting", ["zeta", "velocity"]],
+    ["component", []],
+  ],
 };
 
 /**
@@ -298,9 +333,16 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   power_budget: ["budget"],
   battery_autonomy: ["capacity"],
   loop_capacity: ["capacity"],
+  sprinkler_design_flow: ["design_flow"],
+  head_discharge: ["k_factor", "pressure"],
+  sprinkler_pressure_vs_path: ["available_pressure"],
+  hazen_williams_consistency: FIXED_INPUTS.hazen_williams_consistency ?? [],
+  water_supply_vs_demand: ["supply_pressure", "demand_pressure"],
+  tank_volume: ["tank_volume", "flow", "duration"],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
+  sprinkler_pressure_vs_path: ["density"],
   power_balance: ["power_factor"],
   permissible_current_vs_device: ["device_factor"],
   voltage_drop: ["voltage"],
@@ -395,6 +437,16 @@ export const INPUT_NAMES = [
   "count",
   "capacity",
   "duration",
+  "design_flow",
+  "design_area",
+  "allowance",
+  "k_factor",
+  "pressure",
+  "available_pressure",
+  "coefficient",
+  "supply_pressure",
+  "demand_pressure",
+  "tank_volume",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

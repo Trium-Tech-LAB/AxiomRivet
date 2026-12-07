@@ -191,7 +191,8 @@ function ChecksPage() {
             className="flex flex-col gap-4 rounded-lg border p-4"
           >
             <h2 className="text-lg font-semibold">{deliverable.title}</h2>
-            {(deliverable.smokeControl || deliverable.checks.some((c) => c.fireSafetyRule)) && (
+            {(deliverable.fireSafetyPackage ||
+              deliverable.checks.some((c) => c.fireSafetyRule)) && (
               <FireSafetyBar checks={deliverable.checks} />
             )}
             <NewCheck

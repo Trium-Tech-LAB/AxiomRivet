@@ -48,6 +48,9 @@ export const LEAN_METHODS = [
   "frictionUpper",
   "frictionLower",
   "heatLoss",
+  "headDischarge",
+  "hazenUpper",
+  "hazenLower",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -119,7 +122,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "69654ce123adc9e70fe25ccf66e64728ea223a0fb9805441d5029dfdf0a98873",
+  "Check/Rules.lean": "bdc77fb81742f562dfb61e7f66087601836aaffaef9046dd40ae24041015594c",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -245,6 +248,22 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   s: "sec",
   ah: "ah",
   mah: "mah",
+  // R64: litres per minute, a density in mm/min or l/min/m2, the K factor of a head. The folded
+  // form is NFKC: one half is written "1\u20442" (a fraction slash) once folded.
+  "l/min": "lmin",
+  "mm/min": "mm_min",
+  "l/min/m2": "l_min_m2",
+  "l/(min.m2)": "l_min_m2",
+  "l/(min\u00b7m2)": "l_min_m2",
+  "l/min/bar0.5": "k_lmin_bar",
+  "l/min/bar0,5": "k_lmin_bar",
+  "l/min/bar^0.5": "k_lmin_bar",
+  "l/min/bar^0,5": "k_lmin_bar",
+  "l/min/bar1\u20442": "k_lmin_bar",
+  "l/min/bar^1\u20442": "k_lmin_bar",
+  "l/min/\u221abar": "k_lmin_bar",
+  "l/(min.bar0.5)": "k_lmin_bar",
+  "l/(min.bar^0.5)": "k_lmin_bar",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -473,6 +492,7 @@ const DISPLAY_CHECKED_BY_LEAN: ReadonlySet<LeanMethod> = new Set([
   "levelSumUpper",
   "levelSumLower",
   "chain",
+  "headDischarge",
 ]);
 
 /**
@@ -855,8 +875,82 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         ys: plain("device"),
       };
     }
-    case "fan_pressure_vs_network": {
-      const fan = input("fan_available");
+    // R65: each design area's density times its area, and the allowances, against the demand.
+    case "sprinkler_design_flow": {
+      const demand = input("design_flow");
+      if (!demand) return null;
+      const areas = listItems<LeanTerm>((i) => {
+        const [r, l] = [input(`design_area.${i}.density`), input(`design_area.${i}.area`)];
+        return r && l ? { kind: "linear", r, l } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: demand }],
+        ys: [...areas, ...plain("allowance")],
+      };
+    }
+    // R67: the supply pressure against the demand pressure.
+    case "water_supply_vs_demand": {
+      const [supply, demand] = [input("supply_pressure"), input("demand_pressure")];
+      if (!supply || !demand) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: supply }],
+        ys: [{ kind: "q", x: demand }],
+      };
+    }
+    // R67: the tank's volume against the flow times its duration (a duration is in hours).
+    case "tank_volume": {
+      const [volume, flow, duration] = [input("tank_volume"), input("flow"), input("duration")];
+      if (!volume || !flow || !duration) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: volume }],
+        ys: [{ kind: "linear", r: flow, l: duration }],
+      };
+    }
+    // R65: K^2 P against the minimum flow squared; the discharge shown, rounded down, is checked.
+    case "head_discharge": {
+      const [k, pressure] = [input("k_factor"), input("pressure")];
+      const discharge = outcome.computed && fixedDigits(outcome.computed);
+      if (!k || !pressure || !discharge || !base.shown) return null;
+      return {
+        ...base,
+        method: "headDischarge",
+        a: null,
+        b: null,
+        ins: [k, pressure, { value: discharge, unit: "m3/s" }],
+      };
+    }
+    // R66 with R25b: the bracket of the loss the engine found, checked with integer powers; the
+    // end that decided: the largest deviation proves a maximum holds, the smallest that it fails.
+    case "hazen_williams_consistency": {
+      const ins = fixed();
+      const wit = outcome.witnesses;
+      if (!ins || !wit) return null;
+      return {
+        ...base,
+        method: satisfied ? "hazenUpper" : "hazenLower",
+        a: null,
+        b: null,
+        ins,
+        wit: wit.map(([num, den]) => ({ num, den })),
+      };
+    }
+    case "fan_pressure_vs_network":
+    case "sprinkler_pressure_vs_path": {
+      const fan = input(
+        request.rule === "fan_pressure_vs_network" ? "fan_available" : "available_pressure",
+      );
       if (!fan) return null;
       const sections = listItems<LeanTerm>((i) => {
         const [r, l] = [input(`section.${i}.loss_per_m`), input(`section.${i}.length`)];

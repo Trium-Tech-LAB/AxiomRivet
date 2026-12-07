@@ -8,6 +8,26 @@ import { ENGINE_UNIT_KINDS, foldUnit, type QuantityKind } from "../requirements/
  * (`ENGINE_UNIT_KINDS`), else null: the value is still listed, a rule cannot read it yet.
  */
 const WRITTEN_UNITS = [
+  // Sprinkler systems (R64), before the units they start with ("l/min" before "l/s" is no matter,
+  // but "l/min/m²" and the K factor must win over "l/min"): the K factor of a head, a density in
+  // litres per minute per square metre or millimetres per minute, a flow in litres per minute.
+  ...(["l", "L"] as const).flatMap((l) => [
+    `${l}/min/bar^0.5`,
+    `${l}/min/bar0.5`,
+    `${l}/min/bar^\u00bd`,
+    `${l}/min/bar\u00bd`,
+    `${l}/min/\u221abar`,
+    `${l}/(min.bar0.5)`,
+    `${l}/(min.bar^0.5)`,
+    `${l}/min/m\u00b2`,
+    `${l}/min/m2`,
+    `${l}/(min.m\u00b2)`,
+    `${l}/(min.m2)`,
+    `${l}/(min\u00b7m\u00b2)`,
+    `${l}/(min\u00b7m2)`,
+    `${l}/min`,
+  ]),
+  "mm/min",
   // Volume flows, also per person or per area (ratios of R20).
   "m³/h/pers",
   "m3/h/pers",
@@ -146,6 +166,14 @@ const ALIASES: Record<string, string> = {
   "m3/(h.pers)": "m3/h/pers",
   "m3/h.pers": "m3/h/pers",
   "m3/h.m2": "m3/h/m2",
+  // The K factor of a head, one way or another (R64); the engine reads the first spelling.
+  "l/min/bar1\u20442": "l/min/bar0.5",
+  "l/min/bar^1\u20442": "l/min/bar0.5",
+  "l/min/bar^0.5": "l/min/bar0.5",
+  "l/min/bar^0,5": "l/min/bar0.5",
+  "l/min/\u221abar": "l/min/bar0.5",
+  "l/(min.bar0.5)": "l/min/bar0.5",
+  "l/(min.bar^0.5)": "l/min/bar0.5",
 };
 
 /**
@@ -166,6 +194,14 @@ const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
   s: "duration",
   ah: "electric_charge",
   mah: "electric_charge",
+  // R64: kept out of `ENGINE_UNIT_KINDS` as R57 did: the requirement proposals and the datasheet
+  // comparison do not read them.
+  "l/min": "volume_flow",
+  "mm/min": "flow_per_area",
+  "l/min/m2": "flow_per_area",
+  "l/(min.m2)": "flow_per_area",
+  "l/(min\u00b7m2)": "flow_per_area",
+  "l/min/bar0.5": "k_factor",
 };
 
 /** A unit as written to its stored form and the engine's quantity kind, if any. */

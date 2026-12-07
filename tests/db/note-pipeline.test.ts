@@ -26,11 +26,13 @@ type Quantity = {
 type Inputs = Record<string, [string, string]>;
 type Case = {
   rule: RuleId;
-  trade: "hvac" | "electrical_power" | "low_current";
+  trade: "hvac" | "electrical_power" | "low_current" | "sprinkler";
   quantity: Quantity;
   inputs: Inputs;
-  /** As displayed: a fire safety rule not validated shows only possible gaps (R58 to R60). */
-  expected: "satisfied" | "violated" | "possible_gap" | "not_shown_fire_safety";
+  /** As displayed: a fire safety rule not validated shows only possible gaps (R58 to R67). */
+  expected: "satisfied" | "violated" | "possible_gap" | "not_shown_fire_safety" | "not_verifiable";
+  /** A result left to a person: the reason, and no proof (R66, a deviation too close). */
+  reason?: string;
 };
 
 const R = (
@@ -369,6 +371,91 @@ const CASES: Case[] = [
     },
     expected: "not_shown_fire_safety",
   },
+  // R65: 6 mm/min x 150 m2 + 250 l/min = 1150 l/min, x 1.05 = 1207.5 l/min against 1200 l/min: a
+  // possible gap (a sprinkler rule is a fire safety rule, shown only as a gap).
+  {
+    rule: "sprinkler_design_flow",
+    trade: "sprinkler",
+    quantity: R("ratio", "ge", "5", "%"),
+    inputs: {
+      design_flow: ["1200", "l/min"],
+      "design_area.1.density": ["6", "mm/min"],
+      "design_area.1.area": ["150", "m²"],
+      "allowance.1": ["250", "l/min"],
+    },
+    expected: "possible_gap",
+  },
+  // R65: K 80 at 0.5 bar discharges 56.57 l/min, at least 56: holds, not shown.
+  {
+    rule: "head_discharge",
+    trade: "sprinkler",
+    quantity: R("volume_flow", "ge", "56", "l/min"),
+    inputs: { k_factor: ["80", "l/min/bar^0.5"], pressure: ["0,5", "bar"] },
+    expected: "not_shown_fire_safety",
+  },
+  // R66: 48000 + 3992 + 50000 + 30000 + 20000 = 151992 Pa, plus 5000 Pa, against 155000 Pa.
+  {
+    rule: "sprinkler_pressure_vs_path",
+    trade: "sprinkler",
+    quantity: R("pressure", "ge", "0,05", "bar"),
+    inputs: {
+      available_pressure: ["1,55", "bar"],
+      density: ["998", "kg/m³"],
+      "section.1.loss_per_m": ["1200", "Pa/m"],
+      "section.1.length": ["40", "m"],
+      "fitting.1.zeta": ["50", "%"],
+      "fitting.1.velocity": ["4", "m/s"],
+      "component.1": ["0,5", "bar"],
+      "component.2": ["0,3", "bar"],
+      "component.3": ["0,2", "bar"],
+    },
+    expected: "possible_gap",
+  },
+  // R66 with R25b: 300 l/min in a 52.5 mm pipe, C = 120: 1382.83 Pa/m, 1400 stated: within 2 %.
+  // The coefficient has no unit: written as a percentage, as the other ratios here.
+  {
+    rule: "hazen_williams_consistency",
+    trade: "sprinkler",
+    quantity: R("ratio", "le", "2", "%"),
+    inputs: {
+      flow: ["300", "l/min"],
+      diameter: ["52,5", "mm"],
+      coefficient: ["12 000", "%"],
+      stated: ["1400", "Pa/m"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // R66: one litre per minute in a one millimetre pipe with C = 1 loses 605000 bar/m exactly: a
+  // stated loss equal to it, against zero, is too close to decide however thin the bracket.
+  {
+    rule: "hazen_williams_consistency",
+    trade: "sprinkler",
+    quantity: R("pressure_per_length", "le", "0", "Pa/m"),
+    inputs: {
+      flow: ["1", "l/min"],
+      diameter: ["1", "mm"],
+      coefficient: ["100", "%"],
+      stated: ["60500000000", "Pa/m"],
+    },
+    expected: "not_verifiable",
+    reason: "too_close_to_decide",
+  },
+  // R67: 7.2 bar against 6.4 bar plus 10 %, 7.04 bar: holds, not shown.
+  {
+    rule: "water_supply_vs_demand",
+    trade: "sprinkler",
+    quantity: R("ratio", "ge", "10", "%"),
+    inputs: { supply_pressure: ["7,2", "bar"], demand_pressure: ["6,4", "bar"] },
+    expected: "not_shown_fire_safety",
+  },
+  // R67: 1200 l/min x 90 min = 108 m3, plus 10 m3, against 120 m3: holds, not shown.
+  {
+    rule: "tank_volume",
+    trade: "sprinkler",
+    quantity: R("volume", "ge", "10", "m3"),
+    inputs: { tank_volume: ["120", "m³"], flow: ["1200", "l/min"], duration: ["90", "min"] },
+    expected: "not_shown_fire_safety",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */
@@ -396,6 +483,7 @@ const packages: Record<Case["trade"], string> = {
   hvac: "",
   electrical_power: "",
   low_current: "",
+  sprinkler: "",
 };
 
 beforeAll(async () => {
@@ -410,6 +498,7 @@ beforeAll(async () => {
     ["hvac", "CVC"],
     ["electrical_power", "CFO"],
     ["low_current", "CFA"],
+    ["sprinkler", "SPK"],
   ] as const)
     packages[trade] = ok(
       await db.rpc("create_work_package", {
@@ -516,13 +605,24 @@ describe("every rule from a calculation note to a proof (R19a)", () => {
           .eq("is_current", true)
           .single(),
       );
-      expect([result.displayed_state, result.assurance]).toEqual([c.expected, "formal_proof"]);
+      if (c.reason) {
+        // Left to a person: the engine decides nothing, so there is nothing to prove.
+        expect([result.displayed_state, result.reason]).toEqual([c.expected, c.reason]);
+        expect(result.assurance).not.toBe("formal_proof");
+      } else {
+        expect([result.displayed_state, result.assurance]).toEqual([c.expected, "formal_proof"]);
+      }
       expect([result.indicative, result.validation_status]).toEqual([true, "not_validated"]);
-      // Every item of the note follows its check: checked, with the input it fills.
+      // Every item of the note follows its check: checked, with the input it fills (not computed
+      // while the engine leaves the result to a person).
       const after = ok(await db.rpc("note_items", { p_document_id: documentId }));
       for (const [name, item] of byInput) {
         const row = after.find((i) => i.item_id === item.item_id);
-        expect([row?.state, row?.check_id, row?.input_name]).toEqual(["checked", checkId, name]);
+        expect([row?.state, row?.check_id, row?.input_name]).toEqual([
+          c.reason ? "not_computed" : "checked",
+          checkId,
+          name,
+        ]);
       }
     },
     180_000,

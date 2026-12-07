@@ -36,6 +36,10 @@ export const QUANTITY_KINDS = [
   "device_count",
   "duration",
   "electric_charge",
+  // R64, sprinkler systems: the K factor of a head and a volume (a tank, its reserve); validated by
+  // a person, not proposed.
+  "k_factor",
+  "volume",
 ] as const;
 export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 

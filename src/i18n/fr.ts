@@ -1266,6 +1266,17 @@ export const fr: Messages = {
       battery_autonomy:
         "Capacité de la batterie face à la charge de ses consommations (courant × durée de chaque état)",
       loop_capacity: "Équipements d'une boucle face à la capacité de sa centrale",
+      sprinkler_design_flow:
+        "Demande indiquée pour la surface de calcul face à densité × surface (et majorations)",
+      head_discharge:
+        "Débit d'une tête (K × √P) face au débit minimal d'une tête, décidé par les carrés",
+      sprinkler_pressure_vs_path:
+        "Pression disponible face à la pression que demande le chemin le plus défavorisé (pertes, singularités, pression en bout, hauteur statique, poste de contrôle)",
+      hazen_williams_consistency:
+        "Perte de charge linéique indiquée, recalculée avec la formule de Hazen-Williams (encadrée par des rationnels)",
+      water_supply_vs_demand:
+        "Pression de l'alimentation en eau ou de la pompe face à la pression demandée",
+      tank_volume: "Volume de la réserve face à débit × durée d'alimentation",
     },
     ruleGroups: {
       general: "Général",
@@ -1273,6 +1284,7 @@ export const fr: Messages = {
       smoke_control: "Désenfumage",
       electrical_power: "Courants forts",
       low_current: "Courants faibles",
+      sprinkler: "Sprinklage",
     },
     tooClose: "Trop proche pour trancher : à revoir par une personne.",
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
@@ -1356,6 +1368,16 @@ export const fr: Messages = {
       count: "Nombre d'équipements",
       capacity: "Capacité",
       duration: "Durée",
+      design_flow: "Demande indiquée pour la surface de calcul (débit)",
+      design_area: "Surface de calcul",
+      allowance: "Majoration ajoutée à la demande (robinets d'incendie armés)",
+      k_factor: "Facteur K de la tête (l/min par racine carrée de bar)",
+      pressure: "Pression à la tête",
+      available_pressure: "Pression disponible à l'origine du chemin",
+      coefficient: "Coefficient de la formule (C de Hazen-Williams), comme l'indique la note",
+      supply_pressure: "Pression de l'alimentation ou de la pompe au débit demandé",
+      demand_pressure: "Pression demandée au débit demandé",
+      tank_volume: "Volume de la réserve",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -1493,6 +1515,8 @@ export const fr: Messages = {
       device_count: "Nombre d'équipements",
       duration: "Durée",
       electric_charge: "Charge électrique (capacité de batterie)",
+      k_factor: "Facteur K d'une tête sprinkler",
+      volume: "Volume",
     },
     classTitle: "Classe exigée",
     classHint:
@@ -1860,6 +1884,12 @@ export const fr: Messages = {
       loop_address_reserve: "Réserve minimale d'adresses sur une boucle",
       devices_per_line_max: "Nombre maximal d'équipements sur une ligne ou une boucle",
       link_length_max: "Longueur maximale d'un lien",
+      design_density_min: "Densité de calcul minimale d'une installation sprinkler",
+      design_area_min: "Surface de calcul minimale d'une installation sprinkler",
+      head_flow_min: "Débit minimal d'une tête sprinkler",
+      supply_duration_min: "Durée minimale de l'alimentation en eau",
+      tank_reserve: "Réserve minimale d'une réserve d'eau",
+      hazard_class: "Classe de risque exigée de l'installation",
     },
     deliverables: {
       air_flow_note: "Note de calcul des débits et bilan aéraulique",
@@ -1890,6 +1920,11 @@ export const fr: Messages = {
       fire_safety_identity_file: "Dossier d'identité du SSI",
       correspondence_table: "Tableau de correspondance du SSI",
       cabling_test_report: "Procès-verbal de recette du câblage",
+      hydraulic_calculation_note: "Note de calcul hydraulique",
+      installation_drawings: "Plans de l'installation sprinkler",
+      valve_set_schedules: "Tableaux des postes de contrôle",
+      water_supply_note: "Note d'alimentation en eau (réseau, courbe de pompe)",
+      tank_note: "Note de la réserve d'eau",
     },
   },
   intake: {

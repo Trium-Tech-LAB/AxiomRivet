@@ -16,7 +16,7 @@ inductive Dim where
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
   | resistance | decibel | kinematicViscosity
   | thermalTransmittance | linearTransmittance | volumetricHeatCapacity | conductance
-  | number | duration | charge
+  | number | duration | charge | kFactor
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -43,6 +43,7 @@ inductive U where
   | amp | kamp | mamp | volt | kvolt | va | kva | lux
   | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len | ohm | mohm
   | unit | hour | minute | sec | ah | mah
+  | lmin | mm_min | l_min_m2 | k_lmin_bar
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -80,6 +81,9 @@ def U.dim : U → Dim
   | .unit => .number
   | .hour | .minute | .sec => .duration
   | .ah | .mah => .charge
+  | .lmin => .volumeFlow
+  | .mm_min | .l_min_m2 => .flowPerArea
+  | .k_lmin_bar => .kFactor
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -108,6 +112,9 @@ def U.factor : U → Nat × Nat
   -- R57: devices in units, durations in hours, charges in ampere-hours.
   | .unit => (1, 1) | .hour => (1, 1) | .minute => (1, 60) | .sec => (1, 3600)
   | .ah => (1, 1) | .mah => (1, 1000)
+  -- R64: litres per minute (also per square metre: a density in mm/min) and the K factor of a
+  -- sprinkler head in litres per minute per square root of bar, in its own unit.
+  | .lmin => (1, 60000) | .mm_min => (1, 60000) | .l_min_m2 => (1, 60000) | .k_lmin_bar => (1, 1)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -243,6 +250,10 @@ def Term.dim : Term → Option Dim
     else if (r.hasDim .power || r.hasDim .current) && l.hasDim .number then some r.unit.dim
     -- R59: a current times a duration, a charge in ampere-hours.
     else if r.hasDim .current && l.hasDim .duration then some .charge
+    -- R65: a density (a flow per square metre) times a design area, a volume flow.
+    else if r.hasDim .flowPerArea && l.hasDim .area then some .volumeFlow
+    -- R67: a flow times the duration the rule book sets (in hours), a volume.
+    else if r.hasDim .volumeFlow && l.hasDim .duration then some .volume
     else none
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
   | .weighted p u s =>
@@ -282,7 +293,10 @@ def Term.valid : Term → Bool
 /-- The value of a term in SI, the density `rho` used by fittings only. -/
 def Term.val (rho : Qty) : Term → Nat × Nat
   | .q x => x.si
-  | .linear r l => fmul r.si l.si
+  | .linear r l =>
+    -- A flow times a duration, the duration being in hours: 3600 seconds in an hour (R67).
+    if r.hasDim .volumeFlow && l.hasDim .duration then fmul (fmul r.si l.si) (3600, 1)
+    else fmul r.si l.si
   | .fitting z v => fmul (fmul z.si (fmul rho.si (fmul v.si v.si))) (1, 2)
   | .weighted p u s => fmul p.si (fmul u.si s.si)
   | .band l _ => l.si
@@ -318,6 +332,7 @@ inductive Method where
   | levelSumUpper | levelSumLower | chain
   | frictionLaminar | frictionUpper | frictionLower
   | heatLoss
+  | headDischarge | hazenUpper | hazenLower
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -595,6 +610,74 @@ def Problem.frictionLowerDev (p : Problem) : Nat × Nat :=
   if fle jLo (p.inSi 5) && fle (p.inSi 5) jHi then (0, 1)
   else fmin (p.deviation jLo) (p.deviation jHi)
 
+/-! R65: the discharge of a sprinkler head, Q = K sqrt(P), K in litres per minute per square
+root of bar and P in bar, against the minimum flow Qmin of a head (litres per minute). All values
+are positive, so Q >= Qmin exactly when K^2 P >= Qmin^2 (strictly for `gt`): the certificate is on
+those squares. The fixed inputs are K, P and the discharge shown, Q rounded down to 12 decimals in
+cubic metres per second: the greatest n / 10^12 whose square is at most (K sqrt(P) / 60000)^2. -/
+
+/-- K^2 P (P in bar) against the minimum flow in litres per minute, squared. -/
+def Problem.dischargeSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  let k := p.inSi 0
+  let pBar := fdiv (p.inSi 1) U.bar.factor
+  let qMin := fdiv p.bound.si U.lmin.factor
+  (fmul (fmul k k) pBar, fmul qMin qMin)
+
+/-- The greatest n / 10^12 whose square is at most q: n^2 q.2 <= q.1 10^24 < (n + 1)^2 q.2. -/
+def greatestLowerRoot (n : Nat) (q : Nat × Nat) : Bool :=
+  Nat.ble (n * n * q.2) (q.1 * 10 ^ 24) && q.1 * 10 ^ 24 < (n + 1) * (n + 1) * q.2
+
+/-- R65: the third fixed input is the discharge shown, rounded down to 12 decimals, in m3/s. -/
+def Problem.dischargeRoundedDown (p : Problem) : Bool :=
+  let d := p.ins.getD 2 p.a
+  let sq := fmul p.dischargeSides.1 (fmul U.lmin.factor U.lmin.factor)
+  d.unit == .m3_s && d.scale == 12 && greatestLowerRoot d.num sq
+
+/-! R66 with R25b: the loss per metre of a sprinkler pipe, Hazen-Williams in its metric form
+J = 605000 Q^1.85 / (C^1.85 d^4.87), J in bar per metre, Q in litres per minute, d in millimetres,
+C the stated coefficient. The constant is the conversion of the formula, not a table of a
+standard. With 1.85 = 185 / 100 and 4.87 = 487 / 100, a rational x is at most J exactly when
+x^100 C^185 d^487 <= 605000^100 Q^185, naturals once the fractions are cross-multiplied, and at
+least J when the inequality is reversed. The witnesses are lo <= J <= hi in bar per metre; the
+fixed inputs are Q, d, C and the stated loss. -/
+
+def hazenConstant : Nat := 605000
+
+def Problem.hwQ (p : Problem) : Nat × Nat := fdiv (p.inSi 0) U.lmin.factor
+def Problem.hwD (p : Problem) : Nat × Nat := fdiv (p.inSi 1) U.mm.factor
+def Problem.hwC (p : Problem) : Nat × Nat := p.inSi 2
+
+/-- C^185 d^487, as a fraction. -/
+def Problem.hwK (p : Problem) : Nat × Nat :=
+  (p.hwC.1 ^ 185 * p.hwD.1 ^ 487, p.hwC.2 ^ 185 * p.hwD.2 ^ 487)
+
+/-- 605000^100 Q^185, as a fraction. -/
+def Problem.hwM (p : Problem) : Nat × Nat :=
+  (hazenConstant ^ 100 * p.hwQ.1 ^ 185, p.hwQ.2 ^ 185)
+
+/-- x <= J, and J <= x, for a positive fraction x in bar per metre. -/
+def Problem.hwBelow (p : Problem) (x : Nat × Nat) : Bool :=
+  fle (fmul (x.1 ^ 100, x.2 ^ 100) p.hwK) p.hwM
+def Problem.hwAbove (p : Problem) (x : Nat × Nat) : Bool :=
+  fle p.hwM (fmul (x.1 ^ 100, x.2 ^ 100) p.hwK)
+
+/-- A loss in bar per metre, in pascals per metre. -/
+def Problem.hwPa (x : Nat × Nat) : Nat × Nat := fmul x U.bar.factor
+
+/-- |S - J|, or |S - J| / J against a relative threshold, J in pascals per metre. -/
+def Problem.hwDeviation (p : Problem) (j : Nat × Nat) : Nat × Nat :=
+  let dv := fdist (p.inSi 3) j
+  if p.bound.hasDim .ratio then fdiv dv j else dv
+
+/-- The largest deviation over the bracket (at an end), and the smallest (zero when S is inside). -/
+def Problem.hazenUpperDev (p : Problem) : Nat × Nat :=
+  fmax (p.hwDeviation (Problem.hwPa p.witLo)) (p.hwDeviation (Problem.hwPa p.witHi))
+def Problem.hazenLowerDev (p : Problem) : Nat × Nat :=
+  let jLo := Problem.hwPa p.witLo
+  let jHi := Problem.hwPa p.witHi
+  if fle jLo (p.inSi 3) && fle (p.inSi 3) jHi then (0, 1)
+  else fmin (p.hwDeviation jLo) (p.hwDeviation jHi)
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -656,6 +739,11 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   | .frictionLaminar => (p.deviation p.laminarLoss, p.bound.si)
   | .frictionUpper => (p.frictionUpperDev, p.bound.si)
   | .frictionLower => (p.frictionLowerDev, p.bound.si)
+  -- R65: K^2 P against the minimum flow squared.
+  | .headDischarge => p.dischargeSides
+  -- R66: the deviation of the stated loss, against the threshold.
+  | .hazenUpper => (p.hazenUpperDev, p.bound.si)
+  | .hazenLower => (p.hazenLowerDev, p.bound.si)
   -- R26: the source level against the attenuations along the path plus the bound.
   | .chain => (fsum (p.xs.map (Term.val p.a)), fadd (fsum (p.ys.map (Term.val p.a))) p.bound.si)
 
@@ -719,6 +807,21 @@ def Problem.frictionWitnesses (p : Problem) : Bool :=
     Nat.ble p.witLo.2 5000 && Nat.ble p.witHi.2 5000 && flt p.witLo p.witHi &&
     p.colebrookBelow p.witLo && p.colebrookAbove p.witHi
 
+/-- Dimensions, a maximum, positive Q, d and C written with at most 12 decimals and 24 digits (the
+engine reads no more), a threshold in Pa/m or a ratio. -/
+def Problem.hazenInputs (p : Problem) : Bool :=
+  p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+    dimsAre p.ins [.volumeFlow, .length, .ratio, .pressurePerLength] &&
+    (p.ins.take 3).all (fun q => q.num > 0 && Nat.ble q.scale 12 && q.num < 10 ^ 24) &&
+    (p.bound.hasDim .ratio || p.bound.hasDim .pressurePerLength)
+
+/-- Two witnesses of at most 40 digits each way, lo below hi, bracketing J. -/
+def Problem.hazenWitnesses (p : Problem) : Bool :=
+  let small (x : Nat × Nat) := x.1 < 10 ^ 40 && x.2 < 10 ^ 40
+  p.wit.length == 2 && p.witLo.1 > 0 && p.witLo.2 > 0 && p.witHi.2 > 0 &&
+    small p.witLo && small p.witHi && flt p.witLo p.witHi &&
+    p.hwBelow p.witLo && p.hwAbove p.witHi
+
 /-- Dimensions and preconditions of each rule, as the engine checks them. The duct and pipe rules
 take a maximum or a minimum velocity; the pipe rule decides each on the matching end of its pi
 bracket (`holds`, `fails`). The methods after `threshold` take no tolerance: their margin is the
@@ -749,7 +852,9 @@ def Problem.wellFormed (p : Problem) : Bool :=
       p.ys.all (fun t => t.dim == d) &&
       (d == some .volumeFlow || d == some .power || d == some .pressure ||
         -- R58 to R60: a budget in amperes, a battery's charge, a loop's devices.
-        d == some .current || d == some .charge || d == some .number) &&
+        d == some .current || d == some .charge || d == some .number ||
+        -- R67: a tank's volume against a flow times a duration.
+        d == some .volume) &&
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
       (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
@@ -842,6 +947,13 @@ def Problem.wellFormed (p : Problem) : Bool :=
       bandsOk p.xs p.bandWit &&
       bracketOk (p.levelWit 0).1 (p.levelWit 0).2 p.bound.sgn &&
       p.levelShownOk
+  | .headDischarge =>
+    -- A minimum, positive K and P, a flow as the threshold; the discharge shown is rounded down.
+    p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+      dimsAre p.ins [.kFactor, .pressure, .volumeFlow] &&
+      (p.ins.getD 0 p.a).num > 0 && (p.ins.getD 1 p.a).num > 0 && p.bound.hasDim .volumeFlow &&
+      p.dischargeRoundedDown
+  | .hazenUpper | .hazenLower => p.hazenInputs && p.hazenWitnesses
   | .frictionLaminar =>
     p.frictionInputs && p.wit.isEmpty && flt p.reynolds (p.inSi 6)
   | .frictionUpper | .frictionLower =>
@@ -861,6 +973,8 @@ def Problem.display (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.method with
   | .voltageDropDerived => (p.dropShown, p.bound.si)
   | .shortCircuit => ((p.ins.getD 0 p.a).si, p.margin (p.ins.getD 4 p.a).si)
+  -- R65: the discharge rounded down, the minimum flow.
+  | .headDischarge => ((p.ins.getD 2 p.a).si, p.bound.si)
   | .levelSumUpper | .levelSumLower => ((p.ins.getD 0 p.a).si, p.bound.si)
   | .chain => (fdist (fsum (p.xs.map (Term.val p.a))) (fsum (p.ys.map (Term.val p.a))), p.bound.si)
   | _ => p.sides
@@ -882,16 +996,16 @@ def Problem.certified (p : Problem) : Bool :=
 the upper velocity against a maximum, the lower velocity against a minimum. -/
 def Problem.decidesHolds (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper | .levelSumUpper | .frictionUpper => p.cmp.isMax
-  | .pipeLower | .levelSumLower | .frictionLower => !p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper | .hazenUpper => p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower | .hazenLower => !p.cmp.isMax
   | _ => true
 
 /-- For the pipe rule, whether this end may show that the requirement fails: the lower velocity
 against a maximum, the upper velocity against a minimum. -/
 def Problem.decidesFails (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper | .levelSumUpper | .frictionUpper => !p.cmp.isMax
-  | .pipeLower | .levelSumLower | .frictionLower => p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper | .hazenUpper => !p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower | .hazenLower => p.cmp.isMax
   | _ => true
 
 /-- The requirement holds on this object: A `cmp` B, decided on the certificate. -/
