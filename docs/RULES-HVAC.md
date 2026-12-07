@@ -162,7 +162,9 @@ bound (one band of 53 dB against at most 53) is always too close.
 **The level shown** is d, the level rounded up to a hundredth of a decibel: Lean checks that the
 sum is at most 10^(d/10) and above 10^((d − 0.01)/10) on brackets too, or that d = L + C exactly
 for one band in no room. With a bound of two decimals, d is then on the same side of the bound as
-the level, except against a strict maximum where d may equal the bound.
+the level, except against a strict maximum where d may equal the bound. A total level below 0 dB is not
+shown and not decided (`level_below_zero`), since its brackets would need negative exponents;
+no building requirement sits there.
 
 **What is not computed.** The level the note states is compared with the recomputed one only by
 entering it as the bound of a check; a stated-against-recomputed rule for levels (two brackets)

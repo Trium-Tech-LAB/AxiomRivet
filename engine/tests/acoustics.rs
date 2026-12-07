@@ -6,7 +6,6 @@
 use axiomrivet_engine::levels::pow10_bracket;
 use axiomrivet_engine::{evaluate, Request};
 use num_bigint::BigInt;
-use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
 use proptest::prelude::*;
@@ -342,7 +341,9 @@ proptest! {
         let level = approx_level(&bands);
         let m = bound as f64 / 100.0;
         let state = out["state"].as_str().unwrap();
-        if state == "not_verifiable" {
+        if state == "not_verifiable" && out["reason"] == "level_below_zero" {
+            prop_assert!(level < 0.01, "{} refused as below zero", level);
+        } else if state == "not_verifiable" {
             prop_assert_eq!(out["reason"].as_str().unwrap(), "too_close_to_decide");
             prop_assert!((level - m).abs() < 1e-3, "{} against {}", level, m);
         } else if (level - m).abs() > 1e-6 {
@@ -354,4 +355,13 @@ proptest! {
             prop_assert!(shown >= level - 1e-9 && shown - 0.01 < level + 1e-9, "{} shown {}", level, shown);
         }
     }
+}
+
+/// A total level below 0 dB(A) is not shown (its brackets would need negative exponents): the
+/// engine refuses it rather than decide. Found by the differential below on CI.
+#[test]
+fn total_below_zero_is_refused() {
+    let out = sum_of(&[("20.00", Some("-20.01"))], "le", "20.00");
+    assert_eq!(out["state"], "not_verifiable");
+    assert_eq!(out["reason"], "level_below_zero");
 }
