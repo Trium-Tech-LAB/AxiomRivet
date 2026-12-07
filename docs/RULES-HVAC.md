@@ -2,7 +2,8 @@
 
 What the rule engine (`engine/`) and the Lean checker (`lean/Check/Rules.lean`) compute for the
 generic rule kinds of R20 and the HVAC and smoke control package of 0.9, chosen by the maintainer
-on 2026-12-04: every rule he listed except acoustics (R26, not built).
+on 2026-12-04: every rule he listed but acoustics, then acoustics (R26) with the certified bounds of
+R25b, approved on 2026-12-07 (section "Acoustics" below).
 
 **Status: usable as checks (0.9).** A check can be set up, filled and run with every rule
 below on the checks screen; a person validates the requirement (a quantity, or a required class
@@ -121,6 +122,46 @@ independently, by the engine (Rust) and by the server (TypeScript) before Lean r
 itself proved by Lean. The tool compares a stated class with a required one: it never verifies a
 test report or a certificate (ROADMAP.md, "Fire safety: what the tool must never claim").
 
+## Acoustics (R26 with R25b, 2026-12-07)
+
+Three rules, all `not_validated`, in the HVAC group of the checks screen:
+
+| Rule | Inputs | Compared | Comparators |
+|---|---|---|---|
+| `sound_level_sum` | `band.N.level` (dB), `band.N.weighting` (dB, optional, may be negative) | 10 log10 Σ 10^((L + C) / 10) against the bound | any |
+| `sound_room_level` | the bands, `directivity` Q (> 0), `distance` r (> 0), `room_constant` R (> 0) | the same level plus 10 log10(Q / (4 π r²) + 4 / R) | any |
+| `sound_attenuation_chain` | `source_level` (dB), `attenuation.N` (dB) | source − Σ attenuations against the bound | any |
+
+The bound is a level in dB(A) or dB with two decimals at most; a relative threshold is refused.
+dB and dB(A) are two units the engine never converts into each other: no other rule compares a
+value in one with a bound in the other (`dimension_mismatch`). In these three rules the levels,
+weightings and attenuations may be written in either, and the result is in the bound's unit: the
+person who validates the inputs decides that the weighting corrections are an A weighting.
+A level, a weighting correction or a bound with more than two decimals is refused
+(`too_many_decimals`), so that each power of ten has an exponent with a denominator of at most
+1000. The attenuations together may not exceed the source level (`out_of_range:attenuation`). No
+attenuation, weighting correction or room constant is written in the code: each comes from the
+note or the imported text through a person.
+
+**How a level is decided (R25b).** 10^(L/10) is not a rational. For each band the engine finds
+rationals lo and hi with lo^q <= 10^p <= hi^q (exponent p / q), with 12 significant digits, then
+16, 20 and 24 while undecided; Lean checks each bracket by raising it to the integer power q.
+Against a maximum, the sum of the upper ends times the room factor at π's lower bracket
+(333/106) at most the lower end of 10^(M/10) proves that the requirement holds, and the sum of
+the lower ends (π at 355/113) above the upper end of 10^(M/10) that it fails; against a minimum,
+the reverse. Otherwise the result is `not_verifiable` with the reason `too_close_to_decide`,
+shown as "too close to decide: review by a person". An exact tie of an irrational level with its
+bound (one band of 53 dB against at most 53) is always too close.
+
+**The level shown** is d, the level rounded up to a hundredth of a decibel: Lean checks that the
+sum is at most 10^(d/10) and above 10^((d − 0.01)/10) on brackets too, or that d = L + C exactly
+for one band in no room. With a bound of two decimals, d is then on the same side of the bound as
+the level, except against a strict maximum where d may equal the bound.
+
+**What is not computed.** The level the note states is compared with the recomputed one only by
+entering it as the bound of a check; a stated-against-recomputed rule for levels (two brackets)
+is not built. Insertion losses and regenerated noise of each element are inputs, never derived.
+
 ## Units added for R23
 
 | Dimension | Units as written | SI |
@@ -156,6 +197,10 @@ stored beside it.
 - `engine/tests/kinds.rs`: one conversion per unit, a worked example satisfied and one violated
   per rule with the expected A and B worked out by hand, every refusal, and properties against an
   independent computation (seeded).
+- `engine/tests/acoustics.rs` and `tests/unit/lean-acoustics.test.ts` (R26): every bracket checked
+  independently by integer powers, the worked examples above proved and refuted, an altered
+  bracket, certificate or level shown rejected, the exact tie left to a person, and differential
+  tests against floating point (engine) and against Lean (seeded).
 - `tests/unit/lean-hvac.test.ts`: the same examples proved and refuted by Lean, a certificate
   altered by one unit rejected, swapped sides and forged ranks rejected, and a differential test
   of the engine against Lean on seeded random inputs with the boundary (A = B) decided both ways.

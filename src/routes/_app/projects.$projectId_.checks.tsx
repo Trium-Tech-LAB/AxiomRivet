@@ -493,7 +493,11 @@ function CheckCard({
                   {t(result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated")}
                 </span>
               )}
-              {result.reason && <span className="ml-2 text-muted-foreground">{result.reason}</span>}
+              {result.reason && (
+                <span data-testid="check-reason" className="ml-2 text-muted-foreground">
+                  {result.reason === "too_close_to_decide" ? t("checks.tooClose") : result.reason}
+                </span>
+              )}
             </dd>
             {result.valueNum && (
               <>

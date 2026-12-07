@@ -41,6 +41,9 @@ export const LEAN_METHODS = [
   "permissibleCurrent",
   "voltageDropDerived",
   "shortCircuit",
+  "levelSumUpper",
+  "levelSumLower",
+  "chain",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -54,7 +57,8 @@ export type LeanTerm =
   | { kind: "q"; x: Written }
   | { kind: "linear"; r: Written; l: Written }
   | { kind: "fitting"; zeta: Written; v: Written }
-  | { kind: "weighted"; p: Written; u: Written; s: Written };
+  | { kind: "weighted"; p: Written; u: Written; s: Written }
+  | { kind: "band"; l: Written; c: Written };
 
 export type LeanInput = {
   method: LeanMethod;
@@ -83,6 +87,8 @@ export type LeanInput = {
   certificate: { lhs: string; rhs: string };
   /** The value and effective bound the engine displays, which must give the certificate. */
   shown?: { value: { num: string; den: string }; bound: { num: string; den: string } };
+  /** R25b: the brackets of powers of ten the engine found, in the order Lean checks them. */
+  wit?: { num: string; den: string }[];
 };
 
 export type LeanResult = {
@@ -109,7 +115,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "19428ae4055e144572d483756786671652b7f2f5af87a6a74ce9705e5f6666a2",
+  "Check/Rules.lean": "cf26e38db5ee81ab4451f46879e96a5cead136a5499610f562de50c703818159",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -143,6 +149,8 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   w: "w",
   kw: "kw",
   "db(a)": "dBA",
+  // R26: an unweighted level, a band's level or correction, an attenuation.
+  db: "dB",
   pers: "pers",
   m3: "m3",
   l: "l",
@@ -209,7 +217,7 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "m\u03c9": "mohm",
 };
 
-/** A minus sign before a temperature in degrees Celsius: hyphen-minus or U+2212. */
+/** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
 const MINUS = /^[-\u2212]/;
 
 const fold = (unit: string) => unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
@@ -253,16 +261,19 @@ export function sineUpper(cos: Written): Written | null {
   };
 }
 
-/** A fraction num/den whose denominator divides 10^12, written with 12 digits after the point. */
-function twelveDigits(x: { num: string; den: string }): string | null {
+/**
+ * A fraction num/den whose denominator divides 10^places, written with that many digits after the
+ * point (12 for a current rounded up, R53; 2 for a level shown, R26).
+ */
+function fixedDigits(x: { num: string; den: string }, places = SINE_DIGITS): string | null {
   try {
-    const scale = 10n ** BigInt(SINE_DIGITS);
+    const scale = 10n ** BigInt(places);
     const den = BigInt(x.den);
     if (den <= 0n || scale % den !== 0n) return null;
     const n = BigInt(x.num) * (scale / den);
     if (n < 0n) return null;
-    const digits = n.toString().padStart(SINE_DIGITS + 1, "0");
-    return `${digits.slice(0, -SINE_DIGITS)},${digits.slice(-SINE_DIGITS)}`;
+    const digits = n.toString().padStart(places + 1, "0");
+    return `${digits.slice(0, -places)},${digits.slice(-places)}`;
   } catch {
     return null;
   }
@@ -298,6 +309,10 @@ function qty(q: Written): string | null {
   if (unit === "degC" && MINUS.test(value)) {
     value = value.replace(MINUS, "");
     unit = "degCNeg";
+  } else if (unit === "dB" && MINUS.test(value)) {
+    // Valid in Lean only as the correction of a band (`Term.band`).
+    value = value.replace(MINUS, "");
+    unit = "dBNeg";
   }
   if (!THRESHOLD_PATTERN.test(value) || !unit) return null;
   const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
@@ -308,7 +323,7 @@ function qty(q: Written): string | null {
 const ZERO = "{ num := 0, scale := 0, unit := .m }";
 const RANK_LIMIT = 1000;
 
-const TERM_KINDS = ["q", "linear", "fitting", "weighted"] as const;
+const TERM_KINDS = ["q", "linear", "fitting", "weighted", "band"] as const;
 
 function term(t: LeanTerm): string | null {
   if (!(TERM_KINDS as readonly string[]).includes(t.kind)) return null;
@@ -319,7 +334,9 @@ function term(t: LeanTerm): string | null {
         ? [t.r, t.l]
         : t.kind === "fitting"
           ? [t.zeta, t.v]
-          : [t.p, t.u, t.s];
+          : t.kind === "band"
+            ? [t.l, t.c]
+            : [t.p, t.u, t.s];
   const written = parts.map(qty);
   if (written.some((w) => w === null)) return null;
   return `.${t.kind} ${written.map((w) => `(${w})`).join(" ")}`;
@@ -362,6 +379,14 @@ export function generateData(input: LeanInput): string | null {
     if (!digits.every((d) => integer.test(d))) return null;
     // Lean checks that the displayed A and B are the reduced values it computes.
     fields.push(`shown := some ((${value.num}, ${value.den}), (${bound.num}, ${bound.den}))`);
+  }
+  if (input.wit) {
+    const pairs: string[] = [];
+    for (const w of input.wit) {
+      if (!integer.test(w.num) || !integer.test(w.den) || /^0+$/.test(w.den)) return null;
+      pairs.push(`(${w.num}, ${w.den})`);
+    }
+    fields.push(`wit := [${pairs.join(", ")}]`);
   }
   for (const [name, list] of [
     ["xs", input.xs],
@@ -411,6 +436,15 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
     list.every((axiom) => (ALLOWED_AXIOMS as readonly string[]).includes(axiom)),
   );
 
+/** Methods whose display differs from the certificate's sides and that Lean checks on its own. */
+const DISPLAY_CHECKED_BY_LEAN: ReadonlySet<LeanMethod> = new Set([
+  "voltageDropDerived",
+  "shortCircuit",
+  "levelSumUpper",
+  "levelSumLower",
+  "chain",
+]);
+
 /**
  * The display the engine gives (value a/b, effective bound c/d) must be the certificate Lean
  * checks: lhs = a*d, rhs = c*b. A voltage drop decided by squaring (R52) is certified on the
@@ -419,8 +453,7 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
  * breaking capacity against a current recomputed from impedances (R53, `currentRoundedUp`).
  */
 export function shownMatchesCertificate(input: LeanInput): boolean {
-  if (!input.shown || input.method === "voltageDropDerived" || input.method === "shortCircuit")
-    return true;
+  if (!input.shown || DISPLAY_CHECKED_BY_LEAN.has(input.method)) return true;
   const { value, bound } = input.shown;
   try {
     return (
@@ -839,7 +872,7 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
     case "breaking_capacity_vs_impedance": {
       const names = ["breaking_capacity", "voltage", "loop_resistance", "loop_reactance"];
       const values = names.map(input);
-      const current = outcome.computed && twelveDigits(outcome.computed);
+      const current = outcome.computed && fixedDigits(outcome.computed);
       if (values.some((v) => v === null) || !current || !base.shown) return null;
       return {
         ...base,
@@ -864,6 +897,39 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
       } as const satisfies Record<string, LeanMethod>;
       const method = methods[request.rule];
       return { ...base, method, a: null, b: null, ins };
+    }
+    case "sound_level_sum":
+    case "sound_room_level": {
+      // R26 with R25b: the level shown (two decimals), then the room, then the brackets.
+      const bands = listItems<LeanTerm>((i) => {
+        const l = input(`band.${i}.level`);
+        if (!l) return null;
+        return { kind: "band", l, c: input(`band.${i}.weighting`) ?? { value: "0", unit: "dB" } };
+      });
+      const shown = outcome.value && fixedDigits(outcome.value, 2);
+      const room = request.rule === "sound_room_level" ? fixed() : [];
+      if (!shown || !room || !outcome.witnesses || !base.shown) return null;
+      return {
+        ...base,
+        method: satisfied === isMax ? "levelSumUpper" : "levelSumLower",
+        a: null,
+        b: null,
+        xs: bands,
+        ins: [{ value: shown, unit: outcome.value?.unit ?? "dB(A)" }, ...room],
+        wit: outcome.witnesses.map(([num, den]) => ({ num, den })),
+      };
+    }
+    case "sound_attenuation_chain": {
+      const source = input("source_level");
+      if (!source) return null;
+      return {
+        ...base,
+        method: "chain",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: source }],
+        ys: plain("attenuation"),
+      };
     }
     case "classification_match": {
       const { required_class, scales } = request.requirement;

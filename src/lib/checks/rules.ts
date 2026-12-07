@@ -34,6 +34,9 @@ export const ENGINE_RULES = [
   "voltage_drop",
   "breaking_capacity_vs_short_circuit",
   "breaking_capacity_vs_impedance",
+  "sound_level_sum",
+  "sound_room_level",
+  "sound_attenuation_chain",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -79,6 +82,9 @@ export const RULE_GROUPS = {
     "installed_power_vs_load",
     "water_flow_consistency",
     "classification_match",
+    "sound_level_sum",
+    "sound_room_level",
+    "sound_attenuation_chain",
   ],
   smoke_control: [
     "smoke_threshold",
@@ -166,6 +172,8 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "loop_resistance",
     "loop_reactance",
   ],
+  sound_room_level: ["directivity", "distance", "room_constant"],
+  sound_attenuation_chain: ["source_level"],
 };
 
 /**
@@ -198,6 +206,9 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
   ],
   permissible_current_vs_device: [["correction", []]],
   breaking_capacity_vs_impedance: [["factor", []]],
+  sound_level_sum: [["band", ["level", "weighting"]]],
+  sound_room_level: [["band", ["level", "weighting"]]],
+  sound_attenuation_chain: [["attenuation", []]],
 };
 
 /**
@@ -239,6 +250,9 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
     "loop_resistance",
     "loop_reactance",
   ],
+  sound_level_sum: [],
+  sound_room_level: ["directivity", "distance", "room_constant"],
+  sound_attenuation_chain: ["source_level"],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
@@ -311,6 +325,14 @@ export const INPUT_NAMES = [
   "loop_resistance",
   "loop_reactance",
   "factor",
+  "band",
+  "level",
+  "weighting",
+  "directivity",
+  "distance",
+  "room_constant",
+  "source_level",
+  "attenuation",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

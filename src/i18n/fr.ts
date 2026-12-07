@@ -1251,6 +1251,12 @@ export const fr: Messages = {
         "Pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
       emergency_illuminance:
         "Éclairage de sécurité : éclairement indiqué contre le minimum (sécurité incendie, écarts possibles seulement)",
+      sound_level_sum:
+        "Acoustique : niveau d'une somme de bandes d'octave ou de sources, pondéré A, 10 log10 Σ 10^(L/10)",
+      sound_room_level:
+        "Acoustique : niveau dans le local à partir de la puissance acoustique, de la directivité, de la distance et de la constante de local",
+      sound_attenuation_chain:
+        "Acoustique : niveau à la source moins les atténuations le long du réseau",
     },
     ruleGroups: {
       general: "Général",
@@ -1258,6 +1264,7 @@ export const fr: Messages = {
       smoke_control: "Désenfumage",
       electrical_power: "Courants forts",
     },
+    tooClose: "Trop proche pour trancher : à revoir par une personne.",
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
     workPackage: "Lot",
     noWorkPackage: "Aucun lot",
@@ -1314,6 +1321,14 @@ export const fr: Messages = {
       loop_resistance: "Résistance de la boucle de défaut",
       loop_reactance: "Réactance de la boucle de défaut",
       factor: "Coefficient fixé par le texte applicable (facteur de tension, de charge)",
+      band: "Bande d'octave ou source",
+      level: "Niveau (dB)",
+      weighting: "Correction de pondération (dB, pondération A)",
+      directivity: "Facteur de directivité Q",
+      distance: "Distance à la source",
+      room_constant: "Constante de local R",
+      source_level: "Niveau de puissance acoustique à la source",
+      attenuation: "Atténuation d'un élément (gaine, coude, silencieux, bouche)",
     },
     item: "{name} {n}",
     optional: "facultatif",

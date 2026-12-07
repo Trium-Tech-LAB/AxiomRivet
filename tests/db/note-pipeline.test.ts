@@ -246,6 +246,48 @@ const CASES: Case[] = [
     },
     expected: "violated",
   },
+  // R26 with R25b: 43.8, 56.4, 60 and 56.2 dB summed, 62.7356 dB(A), against at most 62.
+  {
+    rule: "sound_level_sum",
+    trade: "hvac",
+    quantity: R("sound_level", "le", "62", "dB(A)"),
+    inputs: {
+      "band.1.level": ["70", "dB"],
+      "band.1.weighting": ["-26,2", "dB"],
+      "band.2.level": ["65", "dB"],
+      "band.2.weighting": ["\u22128,6", "dB"],
+      "band.3.level": ["60", "dB"],
+      "band.4.level": ["55", "dB"],
+      "band.4.weighting": ["1,2", "dB"],
+    },
+    expected: "violated",
+  },
+  // 60 + 10 log10(2 / (4 pi 1.5^2) + 4 / 20) = 54.325 dB(A), against at most 55. A directivity
+  // has no unit: written here as a percentage, as the other ratios of this file.
+  {
+    rule: "sound_room_level",
+    trade: "hvac",
+    quantity: R("sound_level", "le", "55", "dB(A)"),
+    inputs: {
+      "band.1.level": ["60", "dB"],
+      directivity: ["200", "%"],
+      distance: ["1,5", "m"],
+      room_constant: ["20", "m²"],
+    },
+    expected: "satisfied",
+  },
+  // 75 - 12 - 20.5 = 42.5 dB, against at most 40 dB(A).
+  {
+    rule: "sound_attenuation_chain",
+    trade: "hvac",
+    quantity: R("sound_level", "le", "40", "dB(A)"),
+    inputs: {
+      source_level: ["75", "dB"],
+      "attenuation.1": ["12", "dB"],
+      "attenuation.2": ["20,5", "dB"],
+    },
+    expected: "violated",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */

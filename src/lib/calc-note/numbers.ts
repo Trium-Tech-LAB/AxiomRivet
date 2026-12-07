@@ -117,11 +117,19 @@ const ALIASES: Record<string, string> = {
   "m3/h.m2": "m3/h/m2",
 };
 
+/**
+ * The units a note's values may carry for a rule: the engine's, and the unweighted decibel of the
+ * acoustic rules (R26: a band's level or correction, an attenuation). The decibel stays out of
+ * `ENGINE_UNIT_KINDS`, which the requirements and the datasheet comparison read: an unweighted
+ * level is never compared with a bound in dB(A) there.
+ */
+const NOTE_UNIT_KINDS: Record<string, QuantityKind> = { ...ENGINE_UNIT_KINDS, db: "sound_level" };
+
 /** A unit as written to its stored form and the engine's quantity kind, if any. */
 export function canonicalUnit(written: string): { unit: string; kind: QuantityKind | null } {
   const folded = foldUnit(written);
   const unit = ALIASES[folded] ?? folded;
-  return { unit, kind: ENGINE_UNIT_KINDS[unit] ?? null };
+  return { unit, kind: NOTE_UNIT_KINDS[unit] ?? null };
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");

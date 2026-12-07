@@ -16,6 +16,10 @@ pub enum Dimension {
     Power,
     /// A-weighted sound level: one unit, no conversion to or from any other unit.
     SoundLevel,
+    /// A level in decibels, not weighted (R26): a band's level or weighting correction, an
+    /// attenuation. Never compared with a level in dB(A) but through the acoustic rules, which
+    /// take the sum's unit from the bound.
+    Decibel,
     /// A number of occupants.
     Count,
     Volume,
@@ -59,6 +63,7 @@ impl Dimension {
             Dimension::Pressure => "Pa",
             Dimension::Power => "W",
             Dimension::SoundLevel => "dB(A)",
+            Dimension::Decibel => "dB",
             Dimension::Count => "pers",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
@@ -91,7 +96,7 @@ impl Dimension {
             (VolumeFlow, Volume) => Some(AirChangeRate),
             (Power, Area) => Some(PowerPerArea),
             (Pressure, Length) => Some(PressurePerLength),
-            (a, b) if a == b && !matches!(a, Temperature | SoundLevel) => Some(Ratio),
+            (a, b) if a == b && !matches!(a, Temperature | SoundLevel | Decibel) => Some(Ratio),
             _ => None,
         }
     }
@@ -142,6 +147,8 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
         "db(a)" => (SoundLevel, 1, 1),
+        // R26: an unweighted level, a band's level or correction, an attenuation.
+        "db" => (Decibel, 1, 1),
         "pers" => (Count, 1, 1),
         "m3" => (Volume, 1, 1),
         "l" => (Volume, 1, 1000),

@@ -1274,8 +1274,9 @@ need becomes a comparison of rationals raised to integer powers:
 The engine decides exactly where it can; where the value lies too close to its bound for the
 bracket or the witnesses found, the result is `not_verifiable` with the reason
 `too_close_to_decide`, shown as "too close to decide: review by a person", never as satisfied or
-violated. The displayed value is rounded and checked by Lean as the sine of R52 is (the least
-twelve-digit decimal at or above it).
+violated. The displayed value is rounded up and checked by Lean as the sine of R52 is: a level
+to the hundredth of a decibel (its brackets cannot reach twelve digits at a reasonable cost), any
+other value to twelve digits.
 
 **Done when**: each bracket is checked by Lean (cargo and Lean tests on its worked examples,
 proved, refuted and too close); an altered witness or bracket is rejected; a differential test of

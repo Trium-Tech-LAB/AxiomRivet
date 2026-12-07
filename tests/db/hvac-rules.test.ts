@@ -789,3 +789,44 @@ describe("smoke control: possible gaps only (R27)", () => {
     expect(refused.error?.code).toBe(PERMISSION_DENIED);
   });
 });
+
+describe("acoustics (R26 with R25b)", () => {
+  it("takes a negative weighting in dB and refuses a negative value in any other unit", async () => {
+    const { requirementId } = await requirement(R("sound_level", "le", "62", "dB(A)"));
+    const checkId = await check("sound_level_sum", requirementId);
+    await enterValidated(db, checkId, "band.1.weighting", "-26,2", "dB");
+    await enterValidated(db, checkId, "band.2.weighting", "−8,6", "dB");
+    const refused = await db.rpc("enter_check_input", {
+      p_check_id: checkId,
+      p_name: "band.1.level",
+      p_value: "-3",
+      p_unit: "Pa",
+      p_source: "manual",
+      p_note: "Fabricated design note",
+    });
+    expect(refused.error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("leaves a level too close to its bound to a person, with no formal proof", async () => {
+    const { requirementId } = await requirement(R("sound_level", "le", "53", "dB(A)"));
+    const checkId = await check("sound_level_sum", requirementId);
+    await enterValidated(db, checkId, "band.1.level", "53", "dB");
+    const result = await run(checkId);
+    expect([result.displayed_state, result.reason]).toEqual([
+      "not_verifiable",
+      "too_close_to_decide",
+    ]);
+    expect(result.assurance).not.toBe("formal_proof");
+  });
+
+  it("binds an acoustic rule to a sound level requirement only", async () => {
+    const { requirementId } = await requirement(R("velocity", "le", "4", "m/s"));
+    const refused = await db.rpc("create_check", {
+      p_deliverable_id: await deliverable(),
+      p_requirement_id: requirementId,
+      p_rule: "sound_attenuation_chain",
+      p_object_label: "Fabricated path",
+    });
+    expect(refused.error).not.toBeNull();
+  });
+});

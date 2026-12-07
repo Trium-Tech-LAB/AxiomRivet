@@ -1229,6 +1229,12 @@ export const en = {
         "Breaking capacity of the device against the short-circuit current recomputed from the stated impedances",
       emergency_illuminance:
         "Emergency lighting: stated illuminance against the minimum (fire safety, possible gaps only)",
+      sound_level_sum:
+        "Acoustics: level of a sum of octave bands or sources, A-weighted, 10 log10 Σ 10^(L/10)",
+      sound_room_level:
+        "Acoustics: level in the room from the sound power, the directivity, the distance and the room constant",
+      sound_attenuation_chain:
+        "Acoustics: level at the source less the attenuations along the duct path",
     },
     ruleGroups: {
       general: "General",
@@ -1236,6 +1242,7 @@ export const en = {
       smoke_control: "Smoke control",
       electrical_power: "Electrical power",
     },
+    tooClose: "Too close to decide: review by a person.",
     smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
     workPackage: "Work package",
     noWorkPackage: "No work package",
@@ -1292,6 +1299,14 @@ export const en = {
       loop_resistance: "Resistance of the fault loop",
       loop_reactance: "Reactance of the fault loop",
       factor: "Factor set by the governing text (voltage factor, load factor)",
+      band: "Octave band or source",
+      level: "Level (dB)",
+      weighting: "Weighting correction (dB, A weighting)",
+      directivity: "Directivity factor Q",
+      distance: "Distance to the source",
+      room_constant: "Room constant R",
+      source_level: "Sound power level at the source",
+      attenuation: "Attenuation of an element (duct, bend, silencer, terminal)",
     },
     item: "{name} {n}",
     optional: "optional",

@@ -46,6 +46,12 @@ pub enum Kind {
     /// A = components whose stated rank reaches the required rank, B = components (R20
     /// `classification_match`).
     Classification,
+    /// R26 with R25b: 10 log10 of the sum of 10^((L + C) / 10) over the bands, times the room
+    /// factor Q / (4 pi r^2) + 4 / R for a room level, against a level in decibels; decided on
+    /// brackets of each power of ten (`levels`).
+    LevelSum,
+    /// R26: the source level less the attenuations along the path, against a level (`levels`).
+    Chain,
 }
 
 pub struct KindDef {
@@ -170,6 +176,24 @@ pub const RULES: &[KindDef] = &[
         comparators: ANY,
     },
     KindDef {
+        id: "sound_level_sum",
+        version: 1,
+        kind: Kind::LevelSum,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "sound_room_level",
+        version: 1,
+        kind: Kind::LevelSum,
+        comparators: ANY,
+    },
+    KindDef {
+        id: "sound_attenuation_chain",
+        version: 1,
+        kind: Kind::Chain,
+        comparators: ANY,
+    },
+    KindDef {
         id: "classification_match",
         version: 1,
         kind: Kind::Classification,
@@ -220,6 +244,8 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "temperature_return",
             "stated",
         ],
+        "sound_room_level" => &["directivity", "distance", "room_constant"],
+        "sound_attenuation_chain" => &["source_level"],
         "heat_recovery_efficiency" => &[
             "temperature_outdoor",
             "temperature_extract",
@@ -244,6 +270,9 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
         ],
         "permissible_current_vs_device" => &[("correction", &[])],
         "breaking_capacity_vs_impedance" => &[("factor", &[])],
+        // R26: a band's correction (A weighting) is optional and may be negative.
+        "sound_level_sum" | "sound_room_level" => &[("band", &["level", "weighting"])],
+        "sound_attenuation_chain" => &[("attenuation", &[])],
         "fan_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -264,11 +293,11 @@ enum Term {
     Fitting(BigRational, BigRational),
 }
 
-fn zero() -> BigRational {
+pub(crate) fn zero() -> BigRational {
     BigRational::zero()
 }
 
-fn one() -> BigRational {
+pub(crate) fn one() -> BigRational {
     BigRational::from_integer(BigInt::from(1))
 }
 
@@ -277,16 +306,18 @@ fn abs_diff(a: &BigRational, b: &BigRational) -> BigRational {
 }
 
 /// What the evaluation of one request gives before it becomes an outcome.
-struct Computed {
-    a: BigRational,
-    b: BigRational,
+pub(crate) struct Computed {
+    pub(crate) a: BigRational,
+    pub(crate) b: BigRational,
     /// SI unit in which A and B are expressed.
-    unit: &'static str,
-    computed: Option<(BigRational, &'static str)>,
-    ranks: Option<Vec<[usize; 2]>>,
+    pub(crate) unit: &'static str,
+    pub(crate) computed: Option<(BigRational, &'static str)>,
+    pub(crate) ranks: Option<Vec<[usize; 2]>>,
     /// The value and bound displayed when they are not A and B themselves: the voltage drop
     /// decided by squaring (R52) shows the drop, not the squared sides of its certificate.
-    shown: Option<(BigRational, BigRational)>,
+    pub(crate) shown: Option<(BigRational, BigRational)>,
+    /// R25b: the brackets Lean checks, in the order `Check.Problem.wit` takes them.
+    pub(crate) witnesses: Option<Vec<BigRational>>,
 }
 
 /// Evaluates one request of a rule of this module. Errors of the request (a missing threshold
@@ -344,29 +375,34 @@ pub fn evaluate(rule: &KindDef, request: &Request) -> Result<Outcome, String> {
                 certificate: Some(cert),
                 computed: c.computed.map(|(v, u)| value_out(&v, u)),
                 ranks: c.ranks,
+                witnesses: c.witnesses.map(|w| {
+                    w.iter()
+                        .map(|x| [x.numer().to_string(), x.denom().to_string()])
+                        .collect()
+                }),
             }
         }
     })
 }
 
 /// The inputs of a request, checked against the names the rule takes.
-struct Inputs<'a> {
-    map: &'a BTreeMap<String, Option<Quantity>>,
+pub(crate) struct Inputs<'a> {
+    pub(crate) map: &'a BTreeMap<String, Option<Quantity>>,
 }
 
 impl<'a> Inputs<'a> {
-    fn get(&self, name: &str) -> Result<&'a Quantity, String> {
+    pub(crate) fn get(&self, name: &str) -> Result<&'a Quantity, String> {
         self.map
             .get(name)
             .and_then(Option::as_ref)
             .ok_or_else(|| format!("missing_input:{name}"))
     }
 
-    fn read(&self, name: &str, dimension: Dimension) -> Result<BigRational, String> {
+    pub(crate) fn read(&self, name: &str, dimension: Dimension) -> Result<BigRational, String> {
         read(self.get(name)?, dimension, name)
     }
 
-    fn positive(&self, name: &str, dimension: Dimension) -> Result<BigRational, String> {
+    pub(crate) fn positive(&self, name: &str, dimension: Dimension) -> Result<BigRational, String> {
         let value = self.read(name, dimension)?;
         if !value.is_positive() {
             return Err(format!("non_positive_input:{name}"));
@@ -375,7 +411,7 @@ impl<'a> Inputs<'a> {
     }
 
     /// Number of items of a list, numbered from 1 without gaps; at least one unless `may_be_empty`.
-    fn count(&self, prefix: &str, may_be_empty: bool) -> Result<usize, String> {
+    pub(crate) fn count(&self, prefix: &str, may_be_empty: bool) -> Result<usize, String> {
         let mut indices = Vec::new();
         for key in self.map.keys() {
             let Some(rest) = key.strip_prefix(prefix).and_then(|r| r.strip_prefix('.')) else {
@@ -439,7 +475,7 @@ fn check_names(rule: &KindDef, map: &BTreeMap<String, Option<Quantity>>) -> Resu
 }
 
 /// The threshold, either of the given dimension or a ratio. Ok(None) for a ratio.
-fn threshold(request: &Request, dimension: Dimension) -> Result<(BigRational, bool), String> {
+pub(crate) fn threshold(request: &Request, dimension: Dimension) -> Result<(BigRational, bool), String> {
     let q = request
         .requirement
         .threshold
@@ -482,6 +518,8 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::VoltageDrop => voltage_drop(request, &inputs),
         Kind::ShortCircuit => short_circuit(request, &inputs),
         Kind::Classification => classification(request),
+        Kind::LevelSum => crate::levels::level_sum(rule, request, &inputs),
+        Kind::Chain => crate::levels::chain(request, &inputs),
     }
 }
 
@@ -509,6 +547,7 @@ fn ratio(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         computed: None,
         ranks: None,
         shown: None,
+        witnesses: None,
     })
 }
 
@@ -534,13 +573,16 @@ fn plain_list(
     Ok((dim.expect("at least one item"), values))
 }
 
-fn sum(values: &[BigRational]) -> BigRational {
+pub(crate) fn sum(values: &[BigRational]) -> BigRational {
     values.iter().fold(zero(), |acc, v| acc + v)
 }
 
 fn sum_balance(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
     let (dimension, total) = read_any(inputs.get("total")?, "total")?;
-    if matches!(dimension, Dimension::Temperature | Dimension::SoundLevel) {
+    if matches!(
+        dimension,
+        Dimension::Temperature | Dimension::SoundLevel | Dimension::Decibel
+    ) {
         return Err("dimension_not_supported:total".into());
     }
     let (_, parts) = plain_list(inputs, "part", Some(dimension))?;
@@ -555,6 +597,7 @@ fn sum_balance(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
         computed: None,
         ranks: None,
         shown: None,
+        witnesses: None,
     })
 }
 
@@ -653,6 +696,7 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
         computed: None,
         ranks: None,
         shown: None,
+        witnesses: None,
     })
 }
 
@@ -779,6 +823,7 @@ fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Com
         computed: Some((computed, unit)),
         ranks: None,
         shown: None,
+        witnesses: None,
     })
 }
 
@@ -803,6 +848,7 @@ fn heat_recovery(request: &Request, inputs: &Inputs) -> Result<Computed, String>
         computed: None,
         ranks: None,
         shown: None,
+        witnesses: None,
     })
 }
 
@@ -875,6 +921,7 @@ fn short_circuit(request: &Request, inputs: &Inputs) -> Result<Computed, String>
         computed: Some((current, Dimension::Current.si_unit())),
         ranks: None,
         shown: Some((capacity, bound)),
+        witnesses: None,
     })
 }
 
@@ -934,6 +981,7 @@ fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> 
         computed: None,
         ranks: None,
         shown: Some((shown, t)),
+        witnesses: None,
     })
 }
 
@@ -1002,5 +1050,6 @@ fn classification(request: &Request) -> Result<Computed, String> {
         computed: None,
         ranks: Some(ranks),
         shown: None,
+        witnesses: None,
     })
 }
