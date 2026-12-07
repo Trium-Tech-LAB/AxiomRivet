@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/i18n";
 import { listWorkPackages, PIECE_KINDS } from "@/lib/contract/contract";
-import { isExternalAccount } from "@/lib/office/office";
 import { getProject } from "@/lib/projects";
 import { PHASES, searchFragmentsFn, searchSchema } from "@/lib/search/screen";
 
@@ -18,15 +17,20 @@ const PASSAGE = 2000;
 export const Route = createFileRoute("/_app/projects/$projectId_/search")({
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps }) => {
+  loader: async ({ params, deps, context }) => {
     const data = { projectId: params.projectId };
-    const [project, workPackages, found, external] = await Promise.all([
+    const [project, workPackages, found] = await Promise.all([
       getProject({ data }),
       listWorkPackages({ data }),
       searchFragmentsFn({ data: { ...data, ...deps } }),
-      isExternalAccount(),
     ]);
-    return { project, workPackages, hits: found.hits, how: found.search, external };
+    return {
+      project,
+      workPackages,
+      hits: found.hits,
+      how: found.search,
+      external: context.external,
+    };
   },
   component: SearchScreen,
 });

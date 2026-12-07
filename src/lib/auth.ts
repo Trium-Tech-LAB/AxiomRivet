@@ -13,8 +13,8 @@ import {
   verifySignInCodeWith,
 } from "./account.server";
 import { mailEnabled, sendFailure, sendReset, sendSignInCode } from "./mail.server";
-import { secondFactorRequired } from "./second-factor.server";
 import { serviceClient } from "./service.server";
+import { currentUser } from "./shell.server";
 import { getSupabase, requireUser } from "./supabase.server";
 
 const credentials = z.object({
@@ -37,18 +37,9 @@ export type SecondFactorErrorCode = "invalidCode" | "codeUsed" | "tooManyAttempt
  * verified in this session (`aal2`), or at once where the operator turned it off;
  * `enrolled` when the account has a verified factor to verify against.
  */
-export const getCurrentUser = createServerFn({ method: "GET" }).handler(async () => {
-  const supabase = getSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  return {
-    id: data.user.id,
-    email: data.user.email ?? "",
-    secondFactorPassed: aal?.currentLevel === "aal2" || !(await secondFactorRequired()),
-    enrolled: aal?.nextLevel === "aal2",
-  };
-});
+export const getCurrentUser = createServerFn({ method: "GET" }).handler(() =>
+  currentUser(getSupabase()),
+);
 
 /** Starts a TOTP enrolment for an account without a verified factor. */
 export const startEnrolment = createServerFn({ method: "POST" }).handler(async () => {

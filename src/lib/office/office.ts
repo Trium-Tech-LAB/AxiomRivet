@@ -5,6 +5,7 @@ import { hoursOffered, readOrders } from "../orders/orders.server";
 import { CAUSES } from "../refusals/list";
 import { nextIndexName } from "../register/rank";
 import { serviceClient } from "../service.server";
+import { isExternalAccount as isExternal } from "../shell.server";
 import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { cleanText } from "../text";
@@ -14,9 +15,7 @@ import { noExchange, readExchanges } from "./office.server";
 /** An account of an external design office, on every project of the deployment (R11, D9). */
 export const isExternalAccount = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("is_external_account");
-  if (error) throw new Error(error.message);
-  return data === true;
+  return isExternal(supabase);
 });
 
 /**

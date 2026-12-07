@@ -64,32 +64,24 @@ import { PARTY_ICON, partyColor } from "@/components/Party";
 import { SourceProvider } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { type MessageKey, useT } from "@/i18n";
-import { getCurrentUser, signOut } from "@/lib/auth";
-import { getGuideProgress } from "@/lib/guide";
-import { isExternalAccount } from "@/lib/office/office";
+import { signOut } from "@/lib/auth";
 import { savePreferences } from "@/lib/preferences";
 import { listProjects } from "@/lib/projects";
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async ({ location, context }) => {
-    const user = await getCurrentUser();
+  beforeLoad: ({ location, context }) => {
+    // The shell (root route) read the person, the design office flag and the guide in one request.
+    const { user, external, guide } = context;
     if (!user) throw redirect({ to: "/login" });
     // The database refuses a session without its second factor where it is required; this only
     // routes to it.
     if (!user.secondFactorPassed) throw redirect({ to: "/second-factor" });
-    const external = await isExternalAccount();
     // R12: a design office works from its own view; our register and imports are not its screens.
     const ours = location.pathname.match(
       /^\/projects\/([0-9a-f-]{36})(\/register|\/links|\/today)?\/?$/,
     );
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
-    // R32: the first review cycle guide, on our side, for a person who has not hidden it.
-    const projectId = location.pathname.match(/^\/projects\/([0-9a-f-]{36})/)?.[1];
-    const guide =
-      projectId && !external && !context.preferences.guideHidden
-        ? await getGuideProgress({ data: { projectId } }).catch(() => null)
-        : null;
     return { user, external, guide };
   },
   loader: () => listProjects(),
