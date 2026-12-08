@@ -31,7 +31,7 @@ export async function currentUser(supabase: Db) {
  * What every screen needs before it loads, in one request to the server instead of one per
  * question (each of which verified the session again): the locale, the person, whether they
  * administer the deployment or work for an external design office, their preferences, and, on a
- * project, its first review cycle guide and the trades the side menu shows. Every read goes through the person's own
+ * project, its first review cycle guide, the trades the side menu shows and whether it shows the tender file. Every read goes through the person's own
  * session and row-level security, as before; nothing here decides access, which the database does.
  */
 export async function readShell(supabase: Db, projectId: string | undefined) {
@@ -43,13 +43,31 @@ export async function readShell(supabase: Db, projectId: string | undefined) {
     ? await Promise.all([isDeploymentAdmin(supabase), isExternalAccount(supabase)])
     : [false, false];
   const ours = past && projectId && !external ? projectId : undefined;
-  const [guide, trades] = await Promise.all([
+  const [guide, trades, tender] = await Promise.all([
     // R32: the first review cycle guide, on our side, for a person who has not hidden it.
     ours && !preferences.guideHidden ? guideProgress(supabase, ours).catch(() => null) : null,
     // The menu only: a failure shows every trade screen, each of which reads under RLS.
     ours ? navTrades(supabase, ours).catch(() => null) : null,
+    // R86: the tender file's line exists only for an account that reads it; a failure hides it.
+    ours ? readsTender(supabase, ours).catch(() => false) : false,
   ]);
-  return { locale, user, deploymentAdmin, external, preferences, guide, navTrades: trades };
+  return {
+    locale,
+    user,
+    deploymentAdmin,
+    external,
+    preferences,
+    guide,
+    navTrades: trades,
+    navTender: tender,
+  };
+}
+
+/** R86: whether the signed-in account reads the tender file of the project. */
+async function readsTender(supabase: Db, projectId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("reads_tender", { p_project_id: projectId });
+  if (error) throw new Error(error.code);
+  return data === true;
 }
 
 /** R12: whether the signed-in account works for an external design office. */

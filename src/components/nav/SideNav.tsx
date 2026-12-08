@@ -15,6 +15,7 @@ import {
   FileSearch,
   FileText,
   Flag,
+  FolderLock,
   FolderUp,
   Gauge,
   Landmark,
@@ -70,6 +71,8 @@ interface ProjectItem {
   holder?: Holder;
   /** Shown only to an account that sees a work package of one of these trades. */
   trades?: readonly Trade[];
+  /** Shown only to an account that reads the tender file (R86): absent for the others. */
+  tender?: boolean;
 }
 
 interface ProjectGroup {
@@ -149,6 +152,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("references", "references.open", Library),
       p("precedence", "precedence.open", Layers),
       p("baseline-review", "baselineReview.open", ScanSearch),
+      p("tender", "tender.open", FolderLock, { tender: true }),
       p("", "nav.project", FolderUp, { exact: true }),
     ],
   },
@@ -282,17 +286,21 @@ export function ProjectNav({
   projectId,
   external,
   trades,
+  tender,
 }: {
   projectId: string;
   external: boolean;
   /** The trades of the work packages the account sees; null when the project has none yet. */
   trades: readonly Trade[] | null;
+  /** Whether the account reads the tender file of the project. */
+  tender: boolean;
 }) {
   const t = useT();
   const { pathname } = useLocation();
   const { isOpen, toggle } = useOpenGroups(projectGroupOf(pathname));
   const shown = (item: ProjectItem) =>
-    !item.trades || trades === null || item.trades.some((x) => trades.includes(x));
+    (!item.tender || tender) &&
+    (!item.trades || trades === null || item.trades.some((x) => trades.includes(x)));
   return (
     <nav aria-label={t("nav.main")}>
       <ul className="flex flex-col gap-0.5">

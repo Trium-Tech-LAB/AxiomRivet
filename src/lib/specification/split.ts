@@ -58,12 +58,14 @@ export async function splitPdf(bytes: Uint8Array): Promise<FragmentDraft[]> {
 }
 
 /**
- * The lines of a native-text PDF, running header and footer dropped, with the number of pages.
- * Refuses a PDF without a text layer.
+ * The lines of a native-text PDF, running header and footer dropped, with the number of pages and
+ * the pages that hold no text at all. Refuses a PDF without a text layer, unless `allowNoText`
+ * (the tender file, R86, keeps a scanned piece and lists its pages as not read).
  */
 export async function readPdfLines(
   bytes: Uint8Array,
-): Promise<{ lines: PdfLine[]; pageCount: number }> {
+  options: { allowNoText?: boolean } = {},
+): Promise<{ lines: PdfLine[]; pageCount: number; pagesWithoutText: number[] }> {
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   const pages: PdfLine[][] = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
@@ -79,8 +81,9 @@ export async function readPdfLines(
   }
   const lines = dropRunningLines(pages);
   const visible = lines.reduce((n, line) => n + line.text.replace(/\s/g, "").length, 0);
-  if (visible < MIN_PDF_TEXT) throw new ImportError("pdfWithoutText");
-  return { lines, pageCount: pdf.numPages };
+  if (visible < MIN_PDF_TEXT && !options.allowNoText) throw new ImportError("pdfWithoutText");
+  const pagesWithoutText = pages.flatMap((page, i) => (page.length === 0 ? [i + 1] : []));
+  return { lines, pageCount: pdf.numPages, pagesWithoutText };
 }
 
 /** The fragments of the lines of a PDF: every line ends in exactly one fragment, in order. */
