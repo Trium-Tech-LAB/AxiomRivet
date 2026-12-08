@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -7,7 +6,7 @@ import { runCheck } from "@/lib/checks/run.server";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { CCAP_DOCX, CHANGE_ORDER_DOCX } from "../fixtures/baseline";
 import { done, ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
-import { type Db, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, serviceClient, storedAt } from "./helpers";
 
 // R35 (step 45 of docs/PLAN-v3.md): change orders, the baseline in force at a date, requirements
 // amended by an accepted change order, checks to revalidate, retroactive change. Fabricated texts.
@@ -28,8 +27,7 @@ async function importOrder(db: Db, projectId: string, number: string, text = AME
     await db.rpc("import_change_order", {
       p_project_id: projectId,
       p_file_name: `${number}.pdf`,
-      p_sha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
-      p_storage_path: `${projectId}/${randomUUID()}`,
+      ...storedAt(projectId),
       p_fragments: [{ ordinal: 0, article: "2.1", page: 1, text }],
       p_number: number,
     }),

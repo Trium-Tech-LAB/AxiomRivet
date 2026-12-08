@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,7 +6,7 @@ import { importCommentFile } from "@/lib/comments/import.server";
 import type { AssessmentModel, CandidateFragment, LlmAssessment, Prompt } from "@/lib/llm";
 import { drawingContext } from "@/lib/ocr/context.server";
 import { DRAWING_FIXTURE } from "../fixtures/drawing";
-import { type Db, digest, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, serviceClient, storedAt } from "./helpers";
 
 const FILES = join(import.meta.dirname, "../fixtures/files");
 
@@ -38,8 +37,7 @@ async function drawingProject(db: Db) {
   const spec = await db.rpc("import_specification", {
     p_project_id: projectId,
     p_file_name: "cctp.pdf",
-    p_sha256: digest(),
-    p_storage_path: `${projectId}/cctp-${randomUUID()}`,
+    ...storedAt(projectId),
     p_fragments: [
       "La CTA 01 assure un debit de soufflage de 4000 m3/h en marche nominale.",
       "Les gaines rectangulaires 400x300 sont en tole galvanisee de classe B.",

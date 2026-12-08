@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { collectionFor, indexDocument } from "@/lib/search/index.server";
 import { Qdrant } from "@/lib/search/qdrant.server";
 import { searchProjectWith } from "@/lib/search/screen.server";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, newUser, storedAt } from "./helpers";
 
 import { hashEmbedder } from "./search-helpers";
 
@@ -31,8 +31,7 @@ async function projectWith(db: Db, pieces: { kind: "cctp" | "dpgf"; texts: strin
     const document = await db.rpc("import_specification", {
       p_project_id: project.data.id,
       p_file_name: `${kind}.pdf`,
-      p_sha256: digest(),
-      p_storage_path: `${project.data.id}/${kind}-${randomUUID()}`,
+      ...storedAt(project.data.id),
       p_piece_kind: kind,
       p_fragments: texts.map((text, ordinal) => ({
         ordinal,
@@ -118,8 +117,7 @@ describe("search screen, hybrid mode", () => {
     const order = await db.rpc("import_change_order", {
       p_project_id: projectId,
       p_file_name: "fm-01.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${projectId}/fm-${randomUUID()}`,
+      ...storedAt(projectId),
       p_fragments: [
         { ordinal: 0, article: "1", page: 1, text: "Les gaines de soufflage sont en inox." },
       ],

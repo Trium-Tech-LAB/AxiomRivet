@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
@@ -11,7 +10,7 @@ import type { Anchor } from "@/lib/comments/types";
 import { buildResponseSheet } from "@/lib/export.server";
 import { SimulatedModel } from "@/lib/llm";
 import { importSpecificationFile } from "@/lib/specification/import.server";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, newUser, storedAt } from "./helpers";
 
 const load = (name: string): Uint8Array =>
   new Uint8Array(
@@ -224,8 +223,7 @@ describe("response sheet export", () => {
       db.rpc("import_specification", {
         p_project_id: project.id,
         p_file_name: "cctp.pdf",
-        p_sha256: digest(),
-        p_storage_path: `${project.id}/cctp-${randomUUID()}`,
+        ...storedAt(project.id),
         p_fragments: [
           { ordinal: 0, article: "3.2.1", page: 4, text: "Premier passage cite par la reponse." },
           { ordinal: 1, article: null, page: null, text: "Second passage cite par la reponse." },
@@ -279,8 +277,7 @@ describe("response sheet export", () => {
       db.rpc("import_specification", {
         p_project_id: project.id,
         p_file_name: "cctp.pdf",
-        p_sha256: digest(),
-        p_storage_path: `${project.id}/cctp-${randomUUID()}`,
+        ...storedAt(project.id),
         p_fragments: [
           { ordinal: 0, article: "3.2.1", page: 4, text: "Les gaines sont en acier galvanise." },
         ],

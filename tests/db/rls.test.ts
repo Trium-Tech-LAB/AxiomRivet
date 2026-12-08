@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { anonClient, type Db, digest, newUser, serviceClient } from "./helpers";
+import { anonClient, type Db, newUser, serviceClient, storedAt } from "./helpers";
 
 type Seed = {
   projectId: string;
@@ -21,8 +21,7 @@ async function seedProject(db: Db): Promise<Seed> {
   const document = await db.rpc("import_specification", {
     p_project_id: projectId,
     p_file_name: "cctp.pdf",
-    p_sha256: digest(),
-    p_storage_path: `${projectId}/cctp`,
+    ...storedAt(projectId),
     p_fragments: [
       {
         ordinal: 0,
@@ -120,8 +119,7 @@ describe("isolation between two users", () => {
     const document = await bob.rpc("import_specification", {
       p_project_id: seed.projectId,
       p_file_name: "intrus.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${seed.projectId}/intrus`,
+      ...storedAt(seed.projectId),
       p_fragments: [],
     });
     expect(document.error?.code).toBe(PERMISSION_DENIED);
@@ -371,8 +369,7 @@ describe("row constraints", () => {
     const { error } = await alice.rpc("import_specification", {
       p_project_id: seed.projectId,
       p_file_name: "cctp.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${other.data?.id}/cctp`,
+      ...storedAt(other.data?.id),
       p_fragments: [],
     });
     expect(error?.code).toBe(CHECK_VIOLATION);
@@ -382,8 +379,7 @@ describe("row constraints", () => {
     const { error } = await alice.rpc("import_specification", {
       p_project_id: seed.projectId,
       p_file_name: "nfd.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${seed.projectId}/nfd`,
+      ...storedAt(seed.projectId),
       p_fragments: [{ ordinal: 0, text: "Réseau" }],
     });
     expect(error?.code).toBe(CHECK_VIOLATION);

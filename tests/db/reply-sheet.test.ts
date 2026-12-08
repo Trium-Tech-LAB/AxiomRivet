@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { translate } from "@/i18n";
@@ -7,7 +6,7 @@ import type { Anchor } from "@/lib/comments/types";
 import { parseReviewSheet } from "@/lib/comments/xlsx";
 import { fillReviewSheet } from "@/lib/reply-sheet/export.server";
 import { buildTemplate, diffWorkbooks, TEMPLATE } from "../fixtures/reply-sheet";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, newUser, storedAt } from "./helpers";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -59,8 +58,7 @@ async function setUp(options: Parameters<typeof buildTemplate>[0] = {}) {
     db.rpc("import_specification", {
       p_project_id: project.id,
       p_file_name: "cctp.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${project.id}/cctp-${randomUUID()}`,
+      ...storedAt(project.id),
       p_fragments: [
         { ordinal: 0, article: "4.2", page: 3, text: "Débit d'air neuf de 1 200 m3/h." },
       ],

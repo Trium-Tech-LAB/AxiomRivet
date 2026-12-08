@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
 import { done, ok } from "./checks-setup";
-import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 
 // R6 tests 3 to 7 of the expert design (tests 1 and 2: schema-trades-migration.test.ts).
 
@@ -27,8 +27,7 @@ async function importPiece(db: Db, projectId: string, kind: PieceKind = "cctp", 
     await db.rpc("import_specification", {
       p_project_id: projectId,
       p_file_name: `${kind}.pdf`,
-      p_sha256: digest(),
-      p_storage_path: `${projectId}/${kind}`,
+      ...storedAt(projectId),
       // A drawing is listed, not read (R8).
       p_fragments:
         kind === "drawing"
@@ -455,8 +454,7 @@ describe("R6 schema: work packages, pieces, baseline on two time axes", () => {
       const other = await alice.db.rpc("import_specification", {
         p_project_id: p,
         p_file_name: "x.pdf",
-        p_sha256: digest(),
-        p_storage_path: `${p}/x`,
+        ...storedAt(p),
         p_fragments: [{ ordinal: 0, section_path: [], page: 1, text: "Pièce fabriquée." }],
         p_piece_kind: "other",
       });

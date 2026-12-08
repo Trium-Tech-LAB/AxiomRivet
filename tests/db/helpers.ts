@@ -55,3 +55,15 @@ export const ownerSql = (query: string) =>
   execFileSync("psql", [DB_URL, "-v", "ON_ERROR_STOP=1", "-Atc", query], {
     encoding: "utf8",
   }).trim();
+
+/** A fabricated digest and the path every stored document has: its project, then its digest. */
+export const storedAt = (projectId: string | undefined, sha = digest()) => ({
+  p_sha256: sha,
+  p_storage_path: `${projectId}/${sha}`,
+});
+
+/** The same for a row inserted by hand. */
+export const storedRow = (projectId: string | undefined, sha = digest()) => ({
+  sha256: sha,
+  storage_path: `${projectId}/${sha}`,
+});

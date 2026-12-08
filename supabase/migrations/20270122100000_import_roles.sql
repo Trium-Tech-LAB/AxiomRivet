@@ -347,39 +347,34 @@ declare
   v_document_id uuid;
   v_work_package_id uuid;
   v_manager boolean;
+  v_deposit text;
   v_state record;
 begin
   perform public.require_aal2();
   perform public.require_importer(p_project_id, 'execution_document', p_entry_id);
-  -- The object is the one of the declared digest: no document aliases another object. Checked
-  -- here because this is the one import an account limited to its work packages can call.
+  -- The object is the one of the declared digest: no document aliases another object. The table
+  -- refuses any other path for every import (document_stored_under_digest); said here first, in
+  -- this function's own words, for the one import a limited account can call.
   if p_storage_path is distinct from p_project_id::text || '/' || p_sha256 then
     raise exception 'a stored file is kept under its digest'
       using errcode = 'invalid_parameter_value';
-  end if;
-  -- The same bytes as a piece the caller does not read: refused as an entry it does not read,
-  -- so the unique key on the digest tells nothing of that piece.
-  if public.access_level(p_project_id) is distinct from 'full' and exists (
-    select 1 from public.document d
-    where d.project_id = p_project_id and d.sha256 = p_sha256
-      and not public.can_read_document(d.id)
-  ) then
-    raise exception 'project % not found', p_project_id using errcode = 'insufficient_privilege';
   end if;
   perform 1 from public.register_entry e where e.id = p_entry_id for no key update;
   select e.work_package_id into v_work_package_id from public.register_entry e
   where e.id = p_entry_id and e.project_id = p_project_id;
   v_manager := public.owns_project(p_project_id) or public.has_role(p_project_id,
     array['change_manager']::public.project_role[]);
-  if exists (select 1 from public.index_file f
-             where f.entry_id = p_entry_id and f.index_label = p_index) then
-    -- A design office deposited this index: only its own bytes are read as that index.
-    if not exists (select 1 from public.index_file f where f.entry_id = p_entry_id
-                   and f.index_label = p_index and f.sha256 = p_sha256) then
-      raise exception 'not the file deposited for index %', p_index using errcode = 'AR005';
-    end if;
-  elsif not v_manager then
-    -- In house: the producer attaches the file while its index awaits verification, not after.
+  -- A design office deposited this index: only the bytes of its last deposit are read as that
+  -- index, never those of a deposit that was returned.
+  select f.sha256 into v_deposit
+  from public.index_file f join public.register_index_event v on v.id = f.event_id
+  where f.entry_id = p_entry_id and f.index_label = p_index
+  order by v.seq desc limit 1;
+  if found and v_deposit is distinct from p_sha256 then
+    raise exception 'not the file deposited last for index %', p_index using errcode = 'AR005';
+  end if;
+  if not v_manager then
+    -- A producer attaches or reads the file while its index awaits verification, not after.
     select s.index_label, s.step into v_state from public.register_entry_state s
     where s.entry_id = p_entry_id;
     if v_state.index_label is distinct from p_index or v_state.step is distinct from 'verification'
@@ -387,6 +382,16 @@ begin
       raise exception 'index % of entry % is not awaiting verification', p_index, p_entry_id
         using errcode = 'AR005';
     end if;
+  end if;
+  -- The same bytes as a piece the caller does not read: refused as an entry it does not read,
+  -- so the unique key on the digest tells nothing of that piece. Checked last: an index that
+  -- takes no file answers the same for any bytes.
+  if public.access_level(p_project_id) is distinct from 'full' and exists (
+    select 1 from public.document d
+    where d.project_id = p_project_id and d.sha256 = p_sha256
+      and not public.can_read_document(d.id)
+  ) then
+    raise exception 'project % not found', p_project_id using errcode = 'insufficient_privilege';
   end if;
   insert into public.document (project_id, type, file_name, sha256, storage_path, phase,
     source_entry_count, skipped_entries, language, register_entry_id, index_label)
@@ -514,37 +519,47 @@ language sql stable security definer set search_path = '' as $$
     where c.id = p_comment_id
       and public.access_level(c.project_id) in ('full', 'limited')
       and public.in_scope(c.project_id, c.work_package_id)
+      and public.can_read_document(c.document_id)
       and (public.owns_project(c.project_id) or public.has_role(c.project_id,
         array['administrator', 'change_manager', 'checker', 'approver', 'producer']
           ::public.project_role[])));
 $$;
 
 -- A row of a reply sheet repeats the remark it answers. An account that reads every work package
--- reads every reply; a limited one reads remark by remark, so it reads a reply only once it is
+-- reads every reply; a limited one reads remark by remark, so it reads a reply only while it is
 -- attached to a remark the account reads (the latest decision on the pair, not a rejected one).
--- Never an external account. A function, not a subquery: the policies of reply and reply_link
+-- Never an external account. Functions, not subqueries: the policies of reply and reply_link
 -- would otherwise name each other.
+create function public.readable_replies() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select distinct l.reply_id
+  from public.reply_link l join public.comment c on c.id = l.comment_id
+  where l.project_id in (select public.limited_projects())
+    and l.decision <> 'rejected'
+    and public.in_scope(c.project_id, c.work_package_id)
+    and public.can_read_document(c.document_id)
+    and not exists (
+      select 1 from public.reply_link n
+      where n.reply_id = l.reply_id and n.comment_id = l.comment_id and n.seq > l.seq);
+$$;
+
 create function public.reads_reply(p_reply_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
   select coalesce((
     select case public.access_level(r.project_id)
       when 'full' then true
-      when 'limited' then exists (
-        select 1 from public.reply_link l join public.comment c on c.id = l.comment_id
-        where l.reply_id = r.id and l.decision <> 'rejected'
-          and public.in_scope(c.project_id, c.work_package_id)
-          and public.can_read_document(c.document_id)
-          and not exists (
-            select 1 from public.reply_link n
-            where n.reply_id = l.reply_id and n.comment_id = l.comment_id and n.seq > l.seq))
+      when 'limited' then r.id in (select public.readable_replies())
       else false
     end
     from public.reply r where r.id = p_reply_id
   ), false);
 $$;
-revoke execute on function public.follows_remark, public.reads_reply from public, anon;
-grant execute on function public.follows_remark, public.reads_reply to authenticated;
+revoke execute on function public.follows_remark, public.readable_replies, public.reads_reply
+  from public, anon;
+grant execute on function public.follows_remark, public.readable_replies, public.reads_reply
+  to authenticated;
 
 -- 7. Links between remarks and replies, and the cache of read drawings ----------------------------
 -- Written by the followers of the remark (role and scope, follows_remark), on remarks they read.
@@ -552,7 +567,10 @@ drop policy reply_link_insert on public.reply_link;
 create policy reply_link_insert on public.reply_link for insert to authenticated
   with check (author_id = (select auth.uid()) and public.follows_remark(comment_id)
     and comment_id in (select c.id from public.comment c)
-    -- A reply the account reads: a link would otherwise open a reply to who wrote the link.
+    -- A reply the account reads: a link would otherwise open a reply to who wrote the link. So
+    -- a limited account decides on the pairs it reads and makes no first attachment; once it
+    -- rejected the only pair it read, the reply is closed to it again and an account that reads
+    -- every work package attaches it anew.
     and public.reads_reply(reply_id));
 drop policy thread_link_insert on public.thread_link;
 create policy thread_link_insert on public.thread_link for insert to authenticated
@@ -561,15 +579,17 @@ create policy thread_link_insert on public.thread_link for insert to authenticat
     and from_comment_id in (select c.id from public.comment c)
     and to_comment_id in (select c.id from public.comment c));
 drop policy comment_ocr_insert on public.comment_ocr;
+-- The cache has one row per remark and engine, never corrected, and its words go to the model:
+-- written only by an account that reads every work package, as the model runs only for one.
 create policy comment_ocr_insert on public.comment_ocr for insert to authenticated
-  with check (public.follows_remark(comment_id)
+  with check (project_id in (select public.full_projects()) and public.follows_remark(comment_id)
     and comment_id in (select c.id from public.comment c));
 
 -- Replies, their links and the cache were read by the owner only: a follower would write a link
 -- it cannot read. Read by the contractor's accounts, never by an external one.
 create policy reply_member_select on public.reply for select to authenticated
   using (project_id in (select public.full_projects())
-    or (project_id in (select public.limited_projects()) and public.reads_reply(id)));
+    or id in (select public.readable_replies()));
 create policy reply_link_member_select on public.reply_link for select to authenticated
   using (project_id in (select public.full_projects())
     or (project_id in (select public.limited_projects())
@@ -579,7 +599,94 @@ create policy comment_ocr_member_select on public.comment_ocr for select to auth
     or (project_id in (select public.limited_projects())
       and comment_id in (select c.id from public.comment c)));
 
--- 8. A scope rule that named a variable that does not exist ---------------------------------------
+-- 8. One object per document, and the file of a return read like its remarks ----------------------
+-- A document row is the right to read its object (can_read_object): a path that names another
+-- object would open that object to who reads the row. Every document written from now on is
+-- stored under its own digest. NOT VALID: rows written before are not checked again (the server
+-- always stored a file under its digest; only hand-written rows differ).
+alter table public.document add constraint document_stored_under_digest
+  check (storage_path is null or storage_path = project_id::text || '/' || sha256) not valid;
+
+-- An account limited to its work packages reads a return remark by remark, and a reply once it is
+-- attached to a remark it reads. The file itself holds every row: it is read by that account only
+-- when none of its rows is hidden from it, as for a design office (external_returns).
+create function public.holds_hidden_row(p_document_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select exists (
+      select 1 from public.comment c
+      where c.document_id = p_document_id
+        and not public.in_scope(c.project_id, c.work_package_id))
+    or exists (
+      select 1 from public.reply r
+      where r.document_id = p_document_id
+        and r.id not in (select public.readable_replies()));
+$$;
+revoke execute on function public.holds_hidden_row from public, anon, authenticated;
+
+create or replace function public.can_read_object(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select coalesce((
+    select case
+      when l.level is null then false
+      when l.level = 'full' then true
+      else exists (
+          select 1 from public.document d
+          where d.project_id = p.id and d.storage_path = p_name and public.can_read_document(d.id)
+            and (l.level <> 'limited' or not public.holds_hidden_row(d.id))
+        )
+        or (l.level = 'limited' and exists (
+          select 1 from public.comment c
+          where c.project_id = p.id and c.snapshot_path = p_name
+            and public.in_scope(p.id, c.work_package_id)
+            and public.can_read_document(c.document_id)
+        ))
+        or (l.level = 'external' and exists (
+          select 1 from public.comment c
+          where c.project_id = p.id and c.snapshot_path = p_name
+            and c.id in (select public.external_remarks())
+        ))
+        or exists (
+          select 1 from public.intake_file i
+          where i.project_id = p.id and p.id::text || '/' || i.sha256 = p_name
+            and public.can_read_intake(p.id, i.work_package_ids)
+        )
+        or exists (
+          select 1 from public.index_file f
+          where f.project_id = p.id and f.storage_path = p_name
+            and f.entry_id in (select public.readable_entries())
+        )
+    end
+    from public.project p
+    cross join lateral (select public.access_level(p.id) as level) l
+    where p.id::text = (storage.foldername(p_name))[1]
+  ), false);
+$$;
+
+-- A staged file nobody confirmed is purged with its bytes. The same bytes may be a design
+-- office's deposit that no document reads yet: they stay.
+create or replace function public.intake_expired_objects(p_older_than interval default '48 hours')
+returns setof text
+language sql stable set search_path = '' as $$
+  select distinct o.name
+  from public.intake_file i
+  join storage.objects o
+    on o.bucket_id = 'documents' and o.name = i.project_id::text || '/' || i.sha256
+  where i.created_at < now() - p_older_than
+    and not exists (
+      select 1 from public.document d
+      where d.project_id = i.project_id and (d.sha256 = i.sha256 or d.storage_path = o.name)
+    )
+    and not exists (select 1 from public.index_file f where f.storage_path = o.name)
+    and not exists (
+      select 1 from public.intake_file y
+      where y.project_id = i.project_id and y.sha256 = i.sha256
+        and y.created_at >= now() - p_older_than
+    );
+$$;
+
+-- 9. A scope rule that named a variable that does not exist ---------------------------------------
 -- require_scope_of('baseline_finding', id) raised "column p_subject_id does not exist": feedback
 -- on a finding of the baseline review failed for everyone. Only that word changes.
 do $$

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { addExternal } from "./access-setup";
 import { settleByHand } from "./deposit-setup";
-import { digest, newUser, serviceClient } from "./helpers";
+import { newUser, serviceClient, storedAt } from "./helpers";
 import { deposit, event, must, newEntry, registerTeam, TODAY } from "./register-setup";
 
 // R37a: fabricated indices A and B of an invented calculation note, with planted remarks, shared
@@ -105,8 +105,7 @@ async function importReturn(t: Team, code: string, index: string, remarks: strin
     t.owner.db.rpc("import_review_return", {
       p_project_id: t.projectId,
       p_file_name: `${code}-${index}.xlsx`,
-      p_sha256: digest(),
-      p_storage_path: `${t.projectId}/${digest()}`,
+      ...storedAt(t.projectId),
       p_source_entry_count: remarks.length,
       p_skipped_entries: [],
       p_comments: remarks.map((text, i) => ({

@@ -15,7 +15,7 @@ import {
   PHASE_TERM,
 } from "../fixtures/phases";
 import { addExternal, ok } from "./access-setup";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, digest, newUser, storedAt } from "./helpers";
 import { deposit, event, importReturn, must, registerTeam, TODAY } from "./register-setup";
 
 // R15 (step 44): execution documents, review returns and site minutes indexed by phase; the guard
@@ -137,8 +137,7 @@ beforeAll(async () => {
     db.rpc("import_reply_sheet", {
       p_review_return_id: ret.id,
       p_file_name: "reponses.xlsx",
-      p_sha256: digest(),
-      p_storage_path: `${t.projectId}/${digest()}`,
+      ...storedAt(t.projectId),
       p_source_entry_count: 1,
       p_skipped_entries: [],
       p_replies: [

@@ -38,6 +38,9 @@ export async function importerOf(
   source: ImportSource,
   entryId?: string,
 ): Promise<Importer | null> {
+  // The object's folder is the project id as the database writes it: any other spelling of the
+  // same id would store bytes where nothing reads or purges them.
+  if (projectId !== projectId.toLowerCase()) return null;
   const allowed = await supabase.rpc("may_import", {
     p_project_id: projectId,
     p_source: source,

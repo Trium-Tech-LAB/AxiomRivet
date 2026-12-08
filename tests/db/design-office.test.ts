@@ -8,7 +8,7 @@ import { NOTE_PDF } from "../fixtures/calc-notes";
 import { totp } from "../totp";
 import { addExternal, ok } from "./access-setup";
 import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
-import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { anonClient, type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 import { event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // R12: the design office deposits the indices of its own entries and nothing else; we return an
@@ -269,8 +269,7 @@ describe("the project manager's remarks to rework", () => {
       t.owner.db.rpc("import_review_return", {
         p_project_id: t.projectId,
         p_file_name: "NDC-OF-A-A.xlsx",
-        p_sha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
-        p_storage_path: `${t.projectId}/${randomUUID()}`,
+        ...storedAt(t.projectId),
         p_source_entry_count: 4,
         p_skipped_entries: [],
         p_comments: [

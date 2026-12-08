@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assessComment } from "@/lib/assessment/assess.server";
 import type {
@@ -8,7 +7,7 @@ import type {
   ModelAnswer,
   Prompt,
 } from "@/lib/llm";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, newUser, storedAt } from "./helpers";
 
 const PASSAGE = "Les gaines rectangulaires sont en tole galvanisee de classe B.";
 
@@ -44,8 +43,7 @@ async function oneComment(db: Db) {
   const spec = await db.rpc("import_specification", {
     p_project_id: projectId,
     p_file_name: "cctp.pdf",
-    p_sha256: digest(),
-    p_storage_path: `${projectId}/cctp-${randomUUID()}`,
+    ...storedAt(projectId),
     p_fragments: [{ ordinal: 0, section_path: ["3 Gaines"], article: "3", page: 1, text: PASSAGE }],
   });
   if (spec.error) throw spec.error;
@@ -53,8 +51,7 @@ async function oneComment(db: Db) {
     p_project_id: projectId,
     p_type: "review_sheet",
     p_file_name: "visa.xlsx",
-    p_sha256: digest(),
-    p_storage_path: `${projectId}/visa-${randomUUID()}`,
+    ...storedAt(projectId),
     p_source_entry_count: 1,
     p_skipped_entries: [],
     p_comments: [

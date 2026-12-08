@@ -7,7 +7,7 @@ import type { AssessmentModel } from "@/lib/llm";
 import { vectorCandidates } from "@/lib/search/hybrid.server";
 import { collectionFor, indexDocument, rebuildIndex } from "@/lib/search/index.server";
 import { type Hit, Qdrant } from "@/lib/search/qdrant.server";
-import { type Db, digest, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, serviceClient, storedAt } from "./helpers";
 import { hashEmbedder } from "./search-helpers";
 
 const E = String.fromCodePoint(0xe9);
@@ -41,8 +41,7 @@ async function addSpecification(db: Db, projectId: string, texts: string[]) {
   const document = await db.rpc("import_specification", {
     p_project_id: projectId,
     p_file_name: "cctp.pdf",
-    p_sha256: digest(),
-    p_storage_path: `${projectId}/cctp-${randomUUID()}`,
+    ...storedAt(projectId),
     p_fragments: texts.map((text, ordinal) => ({
       ordinal,
       section_path: [`Section ${ordinal + 1}`],
@@ -161,8 +160,7 @@ describe("hybrid search", () => {
     const order = await db.rpc("import_change_order", {
       p_project_id: projectId,
       p_file_name: "fm-01.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${projectId}/fm-${randomUUID()}`,
+      ...storedAt(projectId),
       p_fragments: [
         { ordinal: 0, article: "1", page: 1, text: `Les gaines de soufflage sont en inox.` },
       ],

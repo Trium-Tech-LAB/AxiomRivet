@@ -6111,6 +6111,9 @@ isOneToOne: false
 "has_role":
 { Args: { "p_project_id": string,"p_roles": (Database["public"]['Enums']["project_role"])[] }; Returns: boolean
                            },
+"holds_hidden_row":
+{ Args: { "p_document_id": string }; Returns: boolean
+                           },
 "hours_clause_accepted":
 { Args: { "p_entry_id": string }; Returns: boolean
                            },
@@ -6404,6 +6407,12 @@ isOneToOne: false
                            },
 "readable_interface_items":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"readable_replies":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"reads_reply":
+{ Args: { "p_reply_id": string }; Returns: boolean
                            },
 "record_account_action":
 { Args: { "p_action": Database["public"]['Enums']["account_action_kind"],"p_user_id": string }; Returns: string

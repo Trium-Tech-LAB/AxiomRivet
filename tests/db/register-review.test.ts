@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { saveMapping } from "@/lib/comments/mapping.server";
-import { serviceClient } from "./helpers";
+import { serviceClient, storedAt } from "./helpers";
 import {
   deposit,
   event,
@@ -38,8 +38,7 @@ describe("review of the register (R10)", () => {
     const early = await t.owner.db.rpc("import_review_return", {
       p_project_id: t.projectId,
       p_file_name: "early.xlsx",
-      p_sha256: "a".repeat(64),
-      p_storage_path: `${t.projectId}/early`,
+      ...storedAt(t.projectId),
       p_source_entry_count: 0,
       p_skipped_entries: [],
       p_comments: [],

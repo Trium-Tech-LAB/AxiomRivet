@@ -7,7 +7,7 @@ import { SCHEMATIC_FIXTURE } from "../fixtures/tags";
 import { piece } from "./access-setup";
 import { fixtureBytes, settleInventory } from "./deposit-setup";
 import { type EquipmentProject, equipmentProject } from "./equipment-setup";
-import { type Db, digest, ownerSql } from "./helpers";
+import { type Db, ownerSql, storedAt } from "./helpers";
 import { event, must, TODAY } from "./register-setup";
 
 // R22b: lines written by a person only (by hand or confirming a proposal whose source names the
@@ -303,8 +303,7 @@ describe("flags", () => {
       t.owner.db.rpc("import_review_return", {
         p_project_id: t.projectId,
         p_file_name: "NDC-CVC-001-A.xlsx",
-        p_sha256: digest(),
-        p_storage_path: `${t.projectId}/${digest()}`,
+        ...storedAt(t.projectId),
         p_source_entry_count: 2,
         p_skipped_entries: [],
         p_comments: ["Revoir le débit du VEX 02 au niveau 2.", "Reprendre le cartouche."].map(

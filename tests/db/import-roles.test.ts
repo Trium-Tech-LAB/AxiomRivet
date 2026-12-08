@@ -264,6 +264,17 @@ describe("imports by role (audit of 1.7, P1-1)", () => {
     await must(depositFile(t.do1.db, t.projectId, office, "A", "note.pdf", bytes));
     expect(code(await execution(manager.db, office))).toBe("AR005");
     expect((await execution(manager.db, office, "A", { sha: deposit })).error).toBeNull();
+    // Returned at verification and deposited again: the first bytes are no longer that index
+    // (adversarial review), for the manager as for a producer.
+    await must(
+      event(t.checker.db, office, "verification_returned", { index: "A", reason: "A reprendre." }),
+    );
+    const again = new TextEncoder().encode(`fabricated deposit ${digest()}`);
+    const second = createHash("sha256").update(again).digest("hex");
+    await must(depositFile(t.do1.db, t.projectId, office, "A", "note-2.pdf", again));
+    for (const who of [manager, producer])
+      expect(code(await execution(who.db, office, "A", { sha: deposit }))).toBe("AR005");
+    expect((await execution(producer.db, office, "A", { sha: second })).error).toBeNull();
     // In house: once the index is verified, the producer attaches no other file.
     const entry = await newEntry(t.owner.db, t.projectId, "NDC-IH-V", {
       work_package_id: t.wp.A,
@@ -325,6 +336,82 @@ describe("imports by role (audit of 1.7, P1-1)", () => {
         });
       expect(stored.error, who.email).not.toBeNull();
     }
+  });
+
+  it("stores every document under its own digest, so no row opens another file", async () => {
+    // A producer's return whose path names the file of a piece of package B: who reads the row
+    // would read that file (adversarial review).
+    const hidden = await must(
+      t.owner.db.from("document").select("storage_path").eq("id", t.docs.cctpB).single(),
+    );
+    const sha = digest();
+    const aliased = await producer.db.rpc("import_comments", {
+      p_project_id: t.projectId,
+      p_type: "review_sheet",
+      p_file_name: "visa.xlsx",
+      p_sha256: sha,
+      p_storage_path: hidden.storage_path as string,
+      p_source_entry_count: 0,
+      p_skipped_entries: [],
+      p_comments: [],
+    });
+    expect(code(aliased)).toBe("23514");
+    // By hand, as the owner: the table itself refuses.
+    const byHand = await t.owner.db.from("document").insert({
+      project_id: t.projectId,
+      type: "review_sheet",
+      file_name: "visa.xlsx",
+      sha256: sha,
+      storage_path: hidden.storage_path,
+      source_entry_count: 0,
+    });
+    expect(code(byHand)).toBe("23514");
+  });
+
+  it("never lists a design office's deposit among the staged files to purge", async () => {
+    const office = await newEntry(t.owner.db, t.projectId, "NDC-DO-P", { work_package_id: t.wp.A });
+    await must(
+      t.owner.db.rpc("assign_register_entry", { p_entry_id: office, p_party_id: t.parties.X }),
+    );
+    const bytes = new TextEncoder().encode(`fabricated deposit ${digest()}`);
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    await must(depositFile(t.do1.db, t.projectId, office, "A", "note.pdf", bytes));
+    // The same bytes staged in a drop nobody confirms, by a manager who sent no byte.
+    const staged = await manager.db.rpc("stage_intake", {
+      p_project_id: t.projectId,
+      p_batch_id: crypto.randomUUID(),
+      p_files: [
+        {
+          ordinal: 0,
+          path: "note.pdf",
+          file_name: "note.pdf",
+          sha256: sha,
+          byte_size: bytes.length,
+          kind: "technical_note",
+          origin: "rule",
+        },
+      ] as never,
+    });
+    expect(staged.error).toBeNull();
+    expect(
+      ownerSql(`select count(*) from public.intake_expired_objects('0 seconds') o
+        where o = '${t.projectId}/${sha}'`),
+    ).toBe("0");
+  });
+
+  it("uses no other spelling of the project id for the stored object", async () => {
+    await expect(
+      importExecutionFile(
+        t.owner.db,
+        t.projectId.toUpperCase(),
+        {
+          name: "note.docx",
+          type: "",
+          bytes: fixtureBytes("note-calcul-be.docx"),
+        },
+        { entryId: entries.a, index: "A" },
+      ),
+    ).resolves.toMatchObject({ ok: false });
   });
 
   it("imports through the server for an in-house producer, and stores nothing on a refusal", async () => {
@@ -557,6 +644,74 @@ describe("decisions on a remark by its followers (audit of 1.7, P1-1)", () => {
       ).error,
     ).toBeNull();
     expect(await replies(t.limited.db)).toBe(0);
+    // One-way for a limited account: the pair it no longer reads is attached anew by an account
+    // that reads every work package.
+    expect(
+      code(await t.limited.db.from("reply_link").insert({ ...link, author_id: t.limited.userId })),
+    ).toBe("42501");
+  });
+
+  it("reads the file of a return or of a reply sheet only when none of its rows is hidden", async () => {
+    const pathOf = async (documentId: string) =>
+      (await must(t.owner.db.from("document").select("storage_path").eq("id", documentId).single()))
+        .storage_path as string;
+    const reads = async (db: Db, path: string) =>
+      (await db.rpc("can_read_object", { p_name: path })).data;
+    // The fixture's return holds one remark, of package A: its file is read like its remark.
+    const returned = await pathOf(t.returns.own);
+    expect(await reads(t.limited.db, returned)).toBe(true);
+    expect(await reads(inHouse.db, returned)).toBe(true);
+    const packageB = await newUser();
+    await must(
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: t.parties.internal,
+        p_email: packageB.email,
+        p_work_package_ids: [t.wp.B],
+      }),
+    );
+    expect(
+      (await packageB.db.from("document").select("id").eq("id", t.returns.own)).data,
+    ).toHaveLength(1);
+    expect(await reads(packageB.db, returned)).toBe(false);
+    expect(await reads(manager.db, returned)).toBe(true);
+    // A reply sheet with a row attached to no remark the account reads: its file stays closed.
+    const sheets = await must(
+      t.owner.db
+        .from("document")
+        .select("storage_path")
+        .eq("project_id", t.projectId)
+        .eq("type", "reply_sheet"),
+    );
+    expect(sheets.length).toBeGreaterThan(0);
+    for (const sheet of sheets) {
+      expect(await reads(t.limited.db, sheet.storage_path as string)).toBe(false);
+      expect(await reads(manager.db, sheet.storage_path as string)).toBe(true);
+      expect(await reads(t.do1.db, sheet.storage_path as string)).toBe(false);
+    }
+  });
+
+  it("keeps the cache of read drawings to accounts that read every work package", async () => {
+    const row = (who: Account, engine: string) =>
+      who.db.from("comment_ocr").insert({
+        comment_id: t.comment.id,
+        project_id: t.projectId,
+        zone: [0, 0, 1, 1],
+        origin: "callout",
+        words: "texte fabriqué",
+        word_count: 2,
+        engine,
+      });
+    // One row per remark and engine, never corrected, and its words go to the model: a limited
+    // follower writes none (adversarial review).
+    for (const who of [t.limited, inHouse, t.do1, management])
+      expect(code(await row(who, `fab-${who.userId}`))).toBe("42501");
+    expect((await row(manager, "fab-manager")).error).toBeNull();
+    expect(
+      (await t.limited.db.from("comment_ocr").select("engine").eq("comment_id", t.comment.id)).data,
+    ).toEqual([{ engine: "fab-manager" }]);
+    expect(
+      (await t.do1.db.from("comment_ocr").select("engine").eq("comment_id", t.comment.id)).data,
+    ).toEqual([]);
   });
 });
 
