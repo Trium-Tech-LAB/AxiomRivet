@@ -161,6 +161,13 @@ const SPACE = "[ \\u00a0\\u202f]";
 export const MISREAD_BEFORE =
   /(?:[-\u2013\u2212'\u2019\u00d7/<>\u2264\u2265~\u2248\u00b1]|(?:^|[\s(\d])x|(?:^|[\s(])(?:à|a|to|et|and|entre|between|max|min)\.?)\s*$/iu;
 
+/** What after "12 m" makes it a head in metres of water column and no length (lower-cased). */
+const HEAD_AFTER_METRE =
+  /^\s*(?:ce(?![\p{L}\p{N}])|wc(?![\p{L}\p{N}])|h2o(?![\p{L}\p{N}])|c\.e|d(?:e\s+(?:la\s+)?colonne|['\u2019]\s*eau))/u;
+/** What after "0,035 W/m" makes it a thermal conductivity ("W/m K", "W/m°C", "W/m.°C", "W/m-K"). */
+const CONDUCTIVITY_AFTER_WATT_PER_METRE =
+  /^\s*[-\u2010\u2011\u2212^\u00b7.]?\s*(?:°|k(?![\p{L}\p{N}]))/u;
+
 /**
  * The value and unit when both are read without doubt from the passage, else null. The value
  * returned is the slice of the passage, with its own spaces, so that the database finds it there.
@@ -223,8 +230,16 @@ export function readValue(
       )
         continue;
     }
-    // R78: "12 m CE" is a head in metres of water column, never twelve metres.
-    if (foldUnit(u) === "m" && /^\s*ce(?![\p{L}\p{N}])/u.test(rest)) continue;
+    // R78: "12 m CE" is a head in metres of water column, never twelve metres; nor "12 m WC",
+    // "12 m C.E.", "12 m H2O", "12 m de colonne d'eau" or "12 m d'eau" (review of 1.6, S1).
+    if (foldUnit(u) === "m" && HEAD_AFTER_METRE.test(rest)) continue;
+    // A litre or a metre of water column followed by a slash is a flow or a loss per metre ("5 l /
+    // min", "0.02 mCE / m"), and a loss per metre followed by a slash is another quantity; a
+    // steel grade is no litre ("inox 316 L", "304L"); a conductivity written "W/m K", "W/m°C",
+    // "W/m.°C" is not a loss per metre (reviews M2 and S1).
+    if (["l", "mce", "w/m"].includes(foldUnit(u)) && /^\s*\//u.test(rest)) continue;
+    if (foldUnit(u) === "l" && /^(?:304|316)$/.test(v)) continue;
+    if (foldUnit(u) === "w/m" && CONDUCTIVITY_AFTER_WATT_PER_METRE.test(rest)) continue;
     // R69: a sprinkler unit that goes on is another unit: a joining mark before a letter or a
     // digit ("5 l/min·m2", "5 l/min.m2", "6 mbar-1"). The K factor spelled another way, or in the
     // American unit system, is not in the list at all and is never read.

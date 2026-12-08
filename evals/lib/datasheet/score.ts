@@ -131,6 +131,13 @@ const MISREAD_BEFORE =
   /(?:[-\u2013\u2212'\u2019\u00d7/<>\u2264\u2265~\u2248\u00b1]|(?:^|[\s(\d])x|(?:^|[\s(])(?:à|a|to|et|and|entre|between|max|min)\.?)\s*$/iu;
 const VALUE_SHAPE = /^(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?$/;
 
+/** After "12 m": a head in metres of water column, no length (re-derived, lower-cased text). */
+const HEAD_AFTER_METRE =
+  /^\s*(?:ce(?![\p{L}\p{N}])|wc(?![\p{L}\p{N}])|h2o(?![\p{L}\p{N}])|c\.e|d(?:e\s+(?:la\s+)?colonne|['\u2019]\s*eau))/u;
+/** After "0,035 W/m": a thermal conductivity ("W/m K", "W/m°C", "W/m.°C", "W/m-K"). */
+const CONDUCTIVITY_AFTER_WATT_PER_METRE =
+  /^\s*[-\u2010\u2011\u2212^\u00b7.]?\s*(?:°|k(?![\p{L}\p{N}]))/u;
+
 /** The value then the unit, on number boundaries, in the passage (both NFKC-folded). */
 export function valueWritten(
   passage: string,
@@ -163,8 +170,16 @@ export function valueWritten(
       // R78: a unit that goes on is another unit ("0.035 W/m.K", "6 mbar-1", "5 l/min.m2").
       if (/[\p{L}\p{N}/]/u.test(next)) continue;
       if (/^\s*[-\u2010\u2011\u2212^\u00b7.][\p{L}\p{N}]/u.test(p.slice(j + unitEnd))) continue;
-      // R78: "12 m CE" is a head in metres of water column, never twelve metres.
-      if (u === "m" && /^\s*ce(?![\p{L}\p{N}])/u.test(p.slice(j + unitEnd))) continue;
+      // R78: "12 m CE" is a head in metres of water column, never twelve metres; nor "12 m WC",
+      // "12 m C.E.", "12 m H2O", "12 m de colonne d'eau", "12 m d'eau".
+      const tail = p.slice(j + unitEnd);
+      if (u === "m" && HEAD_AFTER_METRE.test(tail)) continue;
+      // A litre, a head or a loss per metre followed by a slash is a flow or another quantity
+      // ("5 l / min", "0.02 mCE / m"); a steel grade is no litre ("inox 316 L", "304L"); a
+      // conductivity written "W/m K", "W/m°C", "W/m.°C" is no loss per metre.
+      if (["l", "mce", "w/m"].includes(u) && /^\s*\//u.test(tail)) continue;
+      if (u === "l" && /^(?:304|316)$/.test(v.trim())) continue;
+      if (u === "w/m" && CONDUCTIVITY_AFTER_WATT_PER_METRE.test(tail)) continue;
       // The first reading of the value decides: a multiplier, a minimum or a sign before it, and,
       // for a unit written exactly, a multiplier earlier in the same clause ("2 x 12 V 17 Ah").
       const clause =

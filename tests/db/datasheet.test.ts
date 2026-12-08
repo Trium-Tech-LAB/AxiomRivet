@@ -1328,11 +1328,17 @@ describe("piping datasheets (R78)", () => {
     const noValue = (rows: typeof pumpRows, passage: RegExp) =>
       rows.filter((r) => passage.test(r.passage ?? "") && r.value !== null);
     expect(noValue(pumpRows, /14 MCE|PN 16, DN 50|barres|2 x 4 l\/s/)).toEqual([]);
+    // The decoys of the review of 1.6: a head in a column of water, a spaced slash, a steel grade
+    // and a conductivity in W/m K are never read, whatever the simulated reader proposes.
+    expect(
+      noValue(pumpRows, /13 m WC|10 m de colonne|0,015 mCE \/ m|inox 316 L|0,035 W\/m K/),
+    ).toEqual([]);
     expect(pumpRows.some((r) => r.value === "1 450" || r.unit === "min")).toBe(false);
     expect(
       pumpRows.filter((r) => (r.passage ?? "").includes("1 450 min-1")).map((r) => r.value),
     ).toEqual(["12"]);
     expect(noValue(vesselRows, /PN 10|barrel|litres/)).toEqual([]);
+    expect(noValue(vesselRows, /0\.036 W\/m K|7 m WC|316L stainless|304 L drain/)).toEqual([]);
     // The thermal conductivity is never read as a loss per metre: only its thickness is.
     expect(
       vesselRows
@@ -1363,6 +1369,16 @@ describe("piping datasheets (R78)", () => {
     const nitrogen = await lineOf(owner.db, vessel, "3 litres");
     const clamps = await lineOf(owner.db, vessel, "6 barrel clamps");
     const range = await lineOf(owner.db, vessel, "-10 to 110 °C");
+    // The decoys of the review of 1.6 (M2, S1).
+    const wcLine = await lineOf(owner.db, pump, "13 m WC");
+    const columnLine = await lineOf(owner.db, pump, "10 m de colonne d'eau");
+    const slashLine = await lineOf(owner.db, pump, "0,015 mCE / m");
+    const steelLine = await lineOf(owner.db, pump, "inox 316 L");
+    const pumpConductivity = await lineOf(owner.db, pump, "0,035 W/m K");
+    const jacket = await lineOf(owner.db, vessel, "0.036 W/m K");
+    const makeUp = await lineOf(owner.db, vessel, "7 m WC");
+    const shell = await lineOf(owner.db, vessel, "316L stainless");
+    const plug = await lineOf(owner.db, vessel, "304 L drain");
     const pair = (line: { fragment_id: string; passage: string }, key: string, over = {}) => ({
       kind: "pair",
       ...line,
@@ -1433,6 +1449,32 @@ describe("piping datasheets (R78)", () => {
       ["a temperature range read as a pressure", vessel, alone(range, "110", "bar")],
       ["a loss per metre with a mega prefix", vessel, alone(lossLine, "12", "MW/m")],
       ["millibars read as kPa", vessel, alone(preLine, "1200", "kPa")],
+      // Review of 1.6, M2: a conductivity written another way is no loss per metre.
+      ["W/m K as a loss per metre", pump, alone(pumpConductivity, "0,035", "W/m")],
+      ["W/m°C as a loss per metre", pump, alone(pumpConductivity, "0,041", "W/m")],
+      ["W/m K as a loss per metre in English", vessel, alone(jacket, "0.036", "W/m")],
+      ["W/m°C as a loss per metre in English", vessel, alone(jacket, "0.041", "W/m")],
+      ["W/m.°C as a loss per metre in English", vessel, alone(jacket, "0.038", "W/m")],
+      ["W/m °C as a loss per metre in English", vessel, alone(jacket, "0.037", "W/m")],
+      // Review of 1.6, S1: a head written as a column of water is no length.
+      ["m WC read as metres", pump, alone(wcLine, "13", "m")],
+      ["m H2O read as metres", pump, alone(wcLine, "11", "m")],
+      ["m C.E. read as metres", pump, alone(wcLine, "16", "m")],
+      ["m de colonne d'eau read as metres", pump, alone(columnLine, "10", "m")],
+      ["m d'eau read as metres", pump, alone(columnLine, "8", "m")],
+      ["m WC read as metres in English", vessel, alone(makeUp, "7", "m")],
+      ["m H2O read as metres in English", vessel, alone(makeUp, "6", "m")],
+      // A unit followed by a spaced slash is another quantity.
+      ["mCE / m read as a head", pump, alone(slashLine, "0,015", "mCE")],
+      ["mCE / m read as a head with a space inside", pump, alone(slashLine, "0,015", "m CE")],
+      ["l / min read as litres", pump, alone(slashLine, "5", "l")],
+      ["mCE / m read as a head in English", vessel, alone(makeUp, "0.02", "mCE")],
+      ["l / min read as litres in English", vessel, alone(makeUp, "5", "l")],
+      // A steel grade is no litre.
+      ["316 L read as litres", pump, alone(steelLine, "316", "l")],
+      ["304L read as litres", pump, alone(steelLine, "304", "L")],
+      ["316L read as litres in English", vessel, alone(shell, "316", "l")],
+      ["304 L read as litres in English", vessel, alone(plug, "304", "l")],
       [
         "a flag across kPa and mCE the bound does not give",
         pump,

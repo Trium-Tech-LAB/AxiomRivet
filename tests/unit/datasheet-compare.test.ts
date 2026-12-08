@@ -612,6 +612,68 @@ describe("readValue on piping units (R78)", () => {
     expect(read("Vitesse : 1 450 min-1.", "1 450", "min")).toBeNull();
   });
 
+  it("refuses a conductivity written another way as a loss per metre (review M2)", () => {
+    for (const [passage, value, language] of [
+      ["Conductivité thermique : 0,035 W/m K.", "0,035", "french"],
+      ["Conductivité thermique : 0,035 W/m°C.", "0,035", "french"],
+      ["Conductivité thermique : 0,035 W/m.°C.", "0,035", "french"],
+      ["Conductivité thermique : 0,035 W/m °C.", "0,035", "french"],
+      ["Conductivité thermique : 0,035 W/m-K.", "0,035", "french"],
+      ["Conductivité thermique : 0,035 W/m · K.", "0,035", "french"],
+      ["Conductivité thermique : 0,035 w/m k", "0,035", "french"],
+      ["Thermal conductivity: 0.035 W/m K, thickness 30 mm.", "0.035", "english"],
+      ["Thermal conductivity: 0.035 W/m°C.", "0.035", "english"],
+      ["Thermal conductivity: 0.035 W/m.°C.", "0.035", "english"],
+      ["Thermal conductivity: 0.035 W/m °C.", "0.035", "english"],
+    ] as const)
+      expect(read(passage, value, "W/m", language), passage).toBeNull();
+    // A loss per metre followed by another word, or by a K that starts a word, is still read.
+    expect(read("Perte linéique : 12 W/m, kit de pose.", "12", "W/m")).toEqual({
+      value: "12",
+      unit: "W/m",
+    });
+    expect(read("Perte linéique : 12 W/m kg.", "12", "W/m")).toEqual({ value: "12", unit: "W/m" });
+  });
+
+  it("refuses a head written in another way as a length, and a unit followed by a slash (review S1)", () => {
+    for (const passage of [
+      "Hauteur manométrique : 12 m WC.",
+      "Hauteur manométrique : 12 m wc.",
+      "Hauteur manométrique : 12 m C.E.",
+      "Hauteur manométrique : 12 m c.e à débit nul.",
+      "Hauteur manométrique : 12 m H2O.",
+      "Hauteur manométrique : 12 m de colonne d'eau.",
+      "Hauteur manométrique : 12 m d’eau.",
+      "Hauteur manométrique : 12 m d'eau.",
+    ])
+      expect(read(passage, "12", "m"), passage).toBeNull();
+    expect(read("Pump head: 12 m WC.", "12", "m", "english")).toBeNull();
+    expect(read("Pump head: 12 m H2O.", "12", "m", "english")).toBeNull();
+    // A length still read: a metre followed by an ordinary word or by "wcm" is not a head.
+    expect(read("Longueur : 12 m wcm.", "12", "m")).toEqual({ value: "12", unit: "m" });
+    // A unit followed by a slash and a unit is another unit, spaced or not.
+    expect(read("Perte de charge : 0.02 mCE / m.", "0.02", "mCE")).toBeNull();
+    expect(read("Perte de charge : 0,02 mCE/m.", "0,02", "mCE")).toBeNull();
+    expect(read("Perte de charge : 0,02 m CE / m.", "0,02", "m CE")).toBeNull();
+    expect(read("Débit de remplissage : 5 l / min.", "5", "l")).toBeNull();
+    expect(read("Débit de remplissage : 5 l /min.", "5", "l")).toBeNull();
+    expect(read("Perte linéique : 12 W/m / K.", "12", "W/m")).toBeNull();
+    expect(read("Perte linéique : 12 W/m /m2.", "12", "W/m")).toBeNull();
+    // A steel grade is not a litre.
+    for (const passage of [
+      "Corps en inox 316 L, volume utile 250 l.",
+      "Corps en inox 316L, volume utile 250 l.",
+      "Corps en inox 304 L.",
+      "Corps en inox 304L.",
+      "Body in 316 l stainless steel.",
+    ])
+      expect(read(passage, passage.includes("304") ? "304" : "316", "l"), passage).toBeNull();
+    expect(read("Corps en inox 316L, volume utile 250 l.", "250", "l")).toEqual({
+      value: "250",
+      unit: "l",
+    });
+  });
+
   it("refuses a pressure class, a nominal diameter, a thread size, a temperature and a multiplier", () => {
     expect(read("Raccordement : brides PN 16, DN 50, taraudage 1/2 po.", "16", "bar")).toBeNull();
     expect(read("Raccordement : brides PN 16, DN 50, taraudage 1/2 po.", "50", "mm")).toBeNull();

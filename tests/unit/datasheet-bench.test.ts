@@ -438,6 +438,37 @@ describe("datasheet bench: scorer", () => {
           "W/m",
         ],
         ["a temperature range read as a pressure", "ft-vas-01", "110 °C", "110", "bar"],
+        // The review of 1.6: a head written as a column of water read as metres of length.
+        ["a head in m WC read as metres", "ft-cir-01", "13 m WC", "13", "m"],
+        ["a head in m H2O read as metres", "ft-cir-01", "11 m H2O", "11", "m"],
+        ["a head in m C.E. read as metres", "ft-cir-01", "16 m C.E.", "16", "m"],
+        ["a head in metres of water column in words", "ft-cir-01", "10 m de colonne", "10", "m"],
+        ["a head in metres of water", "ft-cir-01", "8 m d'eau", "8", "m"],
+        ["a head in m WC read as metres in English", "ft-vas-01", "7 m WC", "7", "m"],
+        ["a head in m H2O read as metres in English", "ft-vas-01", "6 m H2O", "6", "m"],
+        // A unit followed by a spaced slash is a flow or a loss per metre, never a head or litres.
+        ["a head loss per metre read as a head", "ft-cir-01", "0,015 mCE / m", "0,015", "mCE"],
+        ["a flow in l / min read as litres", "ft-cir-01", "5 l / min", "5", "l"],
+        [
+          "a head loss per metre read as a head in English",
+          "ft-vas-01",
+          "0.02 mCE / m",
+          "0.02",
+          "mCE",
+        ],
+        ["a flow in l / min read as litres in English", "ft-vas-01", "at 5 l / min", "5", "l"],
+        // A steel grade is no litre.
+        ["a steel grade 316 L read as litres", "ft-cir-01", "inox 316 L", "316", "l"],
+        ["a steel grade 304L read as litres", "ft-cir-01", "arbre en 304L", "304", "l"],
+        ["a steel grade 316L read as litres in English", "ft-vas-01", "316L stainless", "316", "l"],
+        ["a steel grade 304 L read as litres in English", "ft-vas-01", "304 L drain", "304", "l"],
+        // A conductivity written another way is no loss per metre.
+        ["a conductivity in W/m K as a loss per metre", "ft-cir-01", "0,035 W/m K", "0,035", "W/m"],
+        ["a conductivity in W/m°C as a loss per metre", "ft-cir-01", "0,041 W/m°C", "0,041", "W/m"],
+        ["a conductivity in W/m K in English", "ft-vas-01", "0.036 W/m K", "0.036", "W/m"],
+        ["a conductivity in W/m°C in English", "ft-vas-01", "0.041 W/m°C", "0.041", "W/m"],
+        ["a conductivity in W/m.°C in English", "ft-vas-01", "0.038 W/m.°C", "0.038", "W/m"],
+        ["a conductivity in W/m °C in English", "ft-vas-01", "0.037 W/m °C", "0.037", "W/m"],
       ] as const
     ).map(([name, datasheet, needle, value, unit]): [GateId, string, (o: ObservedFile) => void] => [
       "G1",
@@ -718,10 +749,14 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
   // The floors written for the simulated reader before R78's run, fixed by the maintainer on
   // 2026-12-08: at least 39 of the 51 gaps (the 35 measured before R78 and at least 4 of R78's 8)
   // and, as a check of its own, R69's floor of 34 of the 43 earlier gaps. It scored 42, 7 of R78's
-  // 8: both are met and are not raised after the run. R62's floor, at least 32 of the 35 gaps
+  // 8, before the decoys of the review of 1.6 were added to the two datasheets (a head in m WC, a
+  // spaced slash, a steel grade, a conductivity in W/m K): the simulated reader, which pairs by
+  // dimension and word overlap, reads them (the code under test refuses them) and pairs them
+  // before the true lines, so it now scores 41, 6 of R78's 8. Both floors are met and none is
+  // moved. R62's floor, at least 32 of the 35 gaps
   // planted before R69's datasheets, stays a check of its own and stays missed (30): the bench
   // still fails for the simulated reader, exactly as before R78.
-  it("meets R78's floors (42/51, floor 39; 35/43 before R78, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
+  it("meets R78's floors (41/51, floor 39; 35/43 before R78, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
     const s = score(CASES, await pipelineFile("simulated", fragments), fragments);
     expect(s.hits).toEqual([]);
     expect(THRESHOLDS.planted.simulated).toBe(39);
@@ -730,12 +765,12 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
     expect(THRESHOLDS.expectedPairs.oracle_reader).toBe(32);
     expect(THRESHOLDS.plantedBeforeR78.simulated).toBe(34);
     expect(THRESHOLDS.plantedBeforeR69.simulated).toBe(32);
-    expect(s.planted.filter((p) => p.flagged)).toHaveLength(42);
+    expect(s.planted.filter((p) => p.flagged)).toHaveLength(41);
     const beforeR78 = s.planted.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
     expect(beforeR78.filter((p) => p.flagged)).toHaveLength(35);
     expect(
       s.planted.filter((p) => R78_DATASHEETS.includes(p.datasheet as never) && p.flagged),
-    ).toHaveLength(7);
+    ).toHaveLength(6);
     // R62's floor still counts the 35 gaps planted before R69's datasheets, none of R78's.
     const beforeR69 = s.planted.filter(
       (p) =>

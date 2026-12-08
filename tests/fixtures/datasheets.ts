@@ -800,6 +800,15 @@ export const DS_PIECES: readonly DsPiece[] = [
           "Version double : deux circulateurs en parallèle, 2 x 4 l/s en tout.",
           // Decoy: "MCE" with a capital M is a mega prefix, never a metre of water column.
           "Hauteur maximale de refoulement à l'essai : 14 MCE.",
+          // Decoys of the review of 1.6: a head written as a column of water is never metres of
+          // length ("m WC", "m H2O", "m C.E.", "m de colonne d'eau", "m d'eau"), a unit followed by a
+          // spaced slash is a flow or a loss per metre ("5 l / min", "mCE / m"), a steel grade is
+          // no litre ("316 L", "304L"), a conductivity is no loss per metre ("W/m K", "W/m°C").
+          "Hauteur de remplissage du réseau : 13 m WC, soit 11 m H2O ou 16 m C.E.",
+          "Colonne d'eau statique : 10 m de colonne d'eau, 8 m d'eau au repos.",
+          "Perte de charge du circuit primaire : 0,015 mCE / m, remplissage au débit de 5 l / min.",
+          "Corps du circulateur en fonte, roue en inox 316 L, arbre en 304L.",
+          "Conductivité thermique du calorifuge : 0,035 W/m K, ou 0,041 W/m°C.",
         ],
       },
       {
@@ -840,6 +849,12 @@ export const DS_PIECES: readonly DsPiece[] = [
           "The factory nitrogen fill is 3 litres, and the make-up tank holds 40 litres.",
           // Decoy: a thermal conductivity in W/m.K is another unit (it goes on).
           "Thermal conductivity of the insulation: 0.035 W/m.K, thickness 30 mm.",
+          // Decoys of the review of 1.6: a conductivity written "W/m K", "W/m°C", "W/m.°C" or "W/m °C"
+          // is no loss per metre, a head written "m WC" or "m H2O" is no length, a unit followed by
+          // a spaced slash is another quantity, and "316L" or "304 L" is a steel grade, no litre.
+          "Thermal conductivity of the jacket: 0.036 W/m K, 0.041 W/m°C, 0.038 W/m.°C or 0.037 W/m °C.",
+          "Make-up network: head of 7 m WC or 6 m H2O, loss of 0.02 mCE / m at 5 l / min.",
+          "Shell material: 316L stainless steel, with the 304 L drain plug.",
         ],
       },
       {

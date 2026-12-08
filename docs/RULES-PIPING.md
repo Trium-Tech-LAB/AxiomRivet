@@ -253,6 +253,14 @@ datasheet, in a list of their own (`PIPING_UNIT_KINDS`, `pipingUnit`, `datasheet
   size (`PN 16`, `DN 50`, `1/2 po`) as a value (none of them is next to one of the units), a
   grouping of the other language. The value of a class (`PN 16`) is not read: its pair stays to
   compare.
+- **Refused after the review of 1.6** (M2, S1; compare.ts, the citation trigger of migration
+  `20270117100400` and the scorer of the bench say the same): a thermal conductivity written
+  another way is no loss per metre (`0,035 W/m K`, `W/m°C`, `W/m.°C`, `W/m °C`, `W/m-K`, French or
+  English); a head written as a column of water is no length (`12 m WC`, `12 m C.E.`, `12 m H2O`,
+  `12 m de colonne d'eau`, `12 m d'eau`, but `12 m de long` is still a length); a litre, a head or a
+  loss per metre followed by a slash, with or without spaces, is another quantity (`5 l / min`,
+  `0.02 mCE / m`); `316 L`, `316L`, `304 L` and `304L` are steel grades, never litres (so a vessel
+  of exactly 304 or 316 litres is not read either: a person compares, the safe direction).
 - **Not fire safety.** A datasheet of a piping work package is an ordinary one: the exception of
   R28 does not apply to it, a value within its bound is shown (with the label "not validated,
   indicative result"), only a person's marking can make a datasheet fire safety.
@@ -265,8 +273,9 @@ datasheet, in a list of their own (`PIPING_UNIT_KINDS`, `pipingUnit`, `datasheet
 - **Bench** (`evals/DATASHEET.md`, section 5, thresholds fixed by the maintainer on 2026-12-08 and
   written before the code, commit `R78 bench`): a circulating pump (French) and an expansion vessel
   with its insulated pipe (English), 8 planted gaps (P44 to P51), 7 other pairs, decoys. Oracle and
-  `oracle_reader` 51/51 and 32/32, every gate passes in every mode, the simulated reader 42/51
-  against its floor of 39 (met, 7 of R78's 8) and 35/43 against R69's floor of 34 (met); R62's
+  `oracle_reader` 51/51 and 32/32, every gate passes in every mode, the simulated reader 41/51
+  against its floor of 39 (met, 6 of R78's 8; it was 42/51 and 7 of 8 before the decoys of the review
+  of 1.6 were added, see below) and 35/43 against R69's floor of 34 (met); R62's
   floor of 32 for the earlier 35 gaps (30) is still missed. A live model run has not been done.
 - **Tests**: `tests/unit/datasheet-compare.test.ts` (each unit, each decoy refused, flags across
   units, a head in `m CE`), `tests/unit/piping-datasheet.test.ts` (not fire safety, the dimension of
