@@ -265,6 +265,7 @@ const value = (o: Partial<TableValue> & { value: string }): TableValue => ({
   header: "Débit (m3/h)",
   label: null,
   anchor: { format: "docx", paragraph: 1, cell: { table: 0, row: 1, column: 1, span: 1 } },
+  ambiguous: false,
   ...o,
 });
 
@@ -323,6 +324,55 @@ describe("R82: the arithmetic of a table", () => {
       }),
     ]);
     expect(checks).toEqual([]);
+  });
+
+  it("never computes on a value read with two possible meanings", () => {
+    const checks = tableChecks([
+      value({
+        value: "1.200",
+        label: "Poste 1",
+        unit: "W",
+        kind: "power",
+        ambiguous: true,
+        fragment: 1,
+      }),
+      value({ value: "800", label: "Poste 2", unit: "W", kind: "power", fragment: 2 }),
+      value({ value: "2000", label: "Total", unit: "W", kind: "power", fragment: 3 }),
+    ]);
+    expect(checks).toEqual([]);
+  });
+
+  it("checks subtotals on their rows and the grand total on the subtotals", () => {
+    const v = (value: string, label: string, fragment: number) =>
+      ({ value, label, unit: "W", kind: "power", header: "P (W)", fragment }) as const;
+    const checks = tableChecks([
+      value(v("100", "A1", 1)),
+      value(v("200", "A2", 2)),
+      value(v("300", "Sous-total A", 3)),
+      value(v("400", "B1", 4)),
+      value(v("500", "B2", 5)),
+      value(v("900", "Sous-total B", 6)),
+      value(v("1200", "Total général", 7)),
+    ]);
+    expect(checks.map((c) => c.inputs.map((i) => i.value))).toEqual([
+      ["300", "100", "200"],
+      ["900", "400", "500"],
+      ["1200", "300", "900"],
+    ]);
+  });
+
+  it("leaves a grand total to a person when rows follow the last subtotal", () => {
+    const v = (value: string, label: string, fragment: number) =>
+      ({ value, label, unit: "W", kind: "power", header: "P (W)", fragment }) as const;
+    const checks = tableChecks([
+      value(v("100", "A1", 1)),
+      value(v("200", "A2", 2)),
+      value(v("300", "Sous-total A", 3)),
+      value(v("400", "B1", 4)),
+      value(v("500", "B2", 5)),
+      value(v("1200", "Total", 6)),
+    ]);
+    expect(checks.map((c) => c.inputs[0]?.value)).toEqual(["300"]);
   });
 
   it("finds a .docx table's column by position when its header states no unit", () => {

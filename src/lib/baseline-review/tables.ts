@@ -18,7 +18,16 @@ import type { EngineRuleId } from "../checks/rules";
 
 export type TableValue = Pick<
   StatedValue,
-  "fragment" | "offset" | "passage" | "value" | "unit" | "kind" | "header" | "label" | "anchor"
+  | "fragment"
+  | "offset"
+  | "passage"
+  | "value"
+  | "unit"
+  | "kind"
+  | "header"
+  | "label"
+  | "anchor"
+  | "ambiguous"
 >;
 
 export type TableCheck = {
@@ -37,7 +46,8 @@ export type TableCheck = {
   cites: TableValue[];
 };
 
-const TOTAL = /\b(total|totaux|sous[- ]total|somme|sum|subtotal|grand total)\b/iu;
+const TOTAL = /\b(total|totaux|somme|sum|grand total)\b/iu;
+const SUBTOTAL = /\b(sous[- ]totale?s?|sub[- ]?totals?)\b/iu;
 
 const decimals = (value: string) => value.split(".")[1]?.length ?? 0;
 
@@ -81,59 +91,74 @@ function columnOf(v: TableValue): string | null {
   return `${table}|${a.cell.replace(/[0-9]+$/, "")}`;
 }
 
-const usable = (v: TableValue) => v.unit !== null && v.kind !== null && !v.value.startsWith("-");
+// A value read with two possible meanings ("1,200") waits for a person: never computed on.
+const usable = (v: TableValue) =>
+  v.unit !== null && v.kind !== null && !v.ambiguous && !v.value.startsWith("-");
 
-/** Totals against the values above them in their column, within one table. */
+/**
+ * Totals against the values above them in their column, within one table. A subtotal adds up the
+ * rows since the last total; a grand total after subtotals adds up those subtotals. Whenever the
+ * scope of a total cannot be told (rows left after the last subtotal, a second total, a value the
+ * check cannot take), the total is left to a person, never checked on a partial sum.
+ */
 function totals(values: TableValue[]): TableCheck[] {
   const out: TableCheck[] = [];
-  const parts = new Map<string, TableValue[]>();
-  // A column holding a value the check cannot take (a negative adjustment, a value without unit)
-  // above a total: that total is left to a person, never checked on a partial sum.
-  const tainted = new Set<string>();
+  type Column = { parts: TableValue[]; subtotals: TableValue[]; tainted: boolean; totals: number };
+  const columns = new Map<string, Column>();
+  const check = (total: TableValue, operands: TableValue[]) => {
+    // Operands of the total's own unit only: a column mixing units is left to a person.
+    const same = operands.filter((p) => p.kind === total.kind && p.unit === total.unit);
+    if (same.length < 2 || same.length !== operands.length || same.length > 200) return;
+    out.push({
+      kind: "table_total",
+      object: `${total.header ?? columnOf(total)} | ${total.label}`.slice(0, 200),
+      rule: "sum_balance",
+      inputs: [
+        { name: "total", value: total.value, unit: total.unit as string },
+        ...same.map((p, i) => ({ name: `part.${i + 1}`, value: p.value, unit: p.unit as string })),
+      ],
+      requirement: {
+        comparator: "le",
+        threshold: roundingAllowance([total.value, ...same.map((p) => p.value)]),
+        unit: total.unit as string,
+      },
+      cites: [total, ...same],
+    });
+  };
   for (const v of values) {
-    const column = columnOf(v);
-    if (!column) continue;
-    const isTotal = Boolean(v.label && TOTAL.test(v.label));
-    if (!usable(v)) {
-      if (isTotal) {
-        parts.set(column, []);
-        tainted.delete(column);
-      } else tainted.add(column);
+    const key = columnOf(v);
+    if (!key) continue;
+    const c = columns.get(key) ?? { parts: [], subtotals: [], tainted: false, totals: 0 };
+    columns.set(key, c);
+    const label = v.label ?? "";
+    const isSub = SUBTOTAL.test(label);
+    const isTotal = !isSub && TOTAL.test(label);
+    if (!isSub && !isTotal) {
+      if (usable(v)) c.parts.push(v);
+      else c.tainted = true;
       continue;
     }
-    const above = parts.get(column) ?? [];
-    if (isTotal && tainted.has(column)) {
-      tainted.delete(column);
-      parts.set(column, []);
+    const clean = usable(v) && !c.tainted;
+    if (isSub) {
+      if (clean) check(v, c.parts);
+      c.parts = [];
+      // A subtotal the check cannot take leaves the grand total without its scope.
+      if (usable(v)) {
+        c.subtotals.push(v);
+        c.tainted = false;
+      } else c.tainted = true;
       continue;
     }
-    if (isTotal) {
-      // Parts of the total's own unit only: a column mixing units is left to a person.
-      const same = above.filter((p) => p.kind === v.kind && p.unit === v.unit);
-      if (same.length >= 2 && same.length === above.length && same.length <= 200)
-        out.push({
-          kind: "table_total",
-          object: `${v.header ?? column} | ${v.label}`.slice(0, 200),
-          rule: "sum_balance",
-          inputs: [
-            { name: "total", value: v.value, unit: v.unit as string },
-            ...same.map((p, i) => ({
-              name: `part.${i + 1}`,
-              value: p.value,
-              unit: p.unit as string,
-            })),
-          ],
-          requirement: {
-            comparator: "le",
-            threshold: roundingAllowance([v.value, ...same.map((p) => p.value)]),
-            unit: v.unit as string,
-          },
-          cites: [v, ...same],
-        });
-      parts.set(column, []);
-    } else {
-      parts.set(column, [...above, v]);
+    // A grand total: over its subtotals when there are some and no row is left after them, over
+    // its rows when there is none; a second total in the column has no scope that can be told.
+    c.totals++;
+    if (clean && c.totals === 1) {
+      if (c.subtotals.length === 0) check(v, c.parts);
+      else if (c.parts.length === 0) check(v, c.subtotals);
     }
+    c.parts = [];
+    c.subtotals = [];
+    c.tainted = false;
   }
   return out;
 }
