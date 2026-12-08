@@ -1,10 +1,11 @@
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { EngineUnavailable, runEngine } from "@/lib/checks/engine.server";
 import { checkWithLean } from "@/lib/checks/lean.server";
 import {
+  childPidOf,
   findSandbox,
   runSandboxed,
   SANDBOX,
@@ -60,6 +61,17 @@ describe("choice of the sandbox", () => {
     expect(argv.filter((a) => a === "--bind")).toHaveLength(1);
     expect(argv.slice(-5)).toEqual(["--chdir", "/work", "--", "/bin/x", "a"]);
     expect(argv.join(" ")).toContain("--tmpfs /run");
+    expect(argv.join(" ")).toContain("--info-fd 3");
+    expect(linux?.reportsChildPid).toBe(true);
+  });
+
+  it("reads the pid of the sandbox's init from bubblewrap's report, and nothing else", () => {
+    expect(childPidOf('{\n    "child-pid": 4242,\n    "pid-namespace": 1\n}\n')).toBe(4242);
+    expect(childPidOf("")).toBeNull();
+    expect(childPidOf('{ "child-pid": 42')).toBeNull();
+    expect(childPidOf('{ "child-pid": "42" }')).toBeNull();
+    expect(childPidOf('{ "child-pid": 1 }')).toBeNull();
+    expect(childPidOf('{ "child-pid": -5 }')).toBeNull();
   });
 
   it("puts the command under prlimit when bubblewrap is given limits", () => {
@@ -160,6 +172,29 @@ describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
     expect(run.code).toBe(0);
     expect(run.stdout).toBe("");
   });
+
+  it("stops the whole sandbox when the time limit falls during its setup", async () => {
+    // Killing bubblewrap alone in its first milliseconds left the sandbox running the command,
+    // or waiting forever with the output pipes open. A unique argument finds any survivor.
+    const token = `${process.pid}.${Date.now() % 100_000}`;
+    const survivors = () =>
+      readdirSync("/proc")
+        .filter((entry) => /^\d+$/.test(entry))
+        .filter((pid) => {
+          try {
+            return readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").includes(token);
+          } catch {
+            return false;
+          }
+        });
+    for (const timeoutMs of [0, 1, 1, 2, 2, 3, 3, 5, 8, 13, 20, 50]) {
+      const started = Date.now();
+      const run = await runSandboxed("/bin/sleep", [token], { ...options, timeoutMs });
+      expect(run.timedOut).toBe(true);
+      expect(Date.now() - started).toBeLessThan(3000);
+    }
+    expect(survivors()).toEqual([]);
+  }, 60_000);
 
   it("applies the memory and process limits, and refuses a fork past them", async () => {
     const limited = { ...options, memoryMb: 64, processes: 4 };

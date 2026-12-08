@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import type { Readable } from "node:stream";
 
 export type SandboxResult = {
   code: number | null;
@@ -33,6 +34,11 @@ export type SandboxOptions = {
 export type Sandbox = {
   kind: "sandbox-exec" | "bwrap";
   wrap: (command: string, args: string[], options: SandboxOptions) => [string, string[]];
+  /**
+   * The wrapper writes on file descriptor 3 a JSON object whose `child-pid` is the first process
+   * of the sandbox, seen from outside: the one to kill to stop everything inside it.
+   */
+  reportsChildPid?: boolean;
 };
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -40,6 +46,13 @@ const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 const BWRAP = "/usr/bin/bwrap";
 /** util-linux, essential on Ubuntu; a fixed path for the same reason. */
 const PRLIMIT = "/usr/bin/prlimit";
+/** The file descriptor of the child on which bubblewrap reports the sandbox's init. */
+const INFO_FD = 3;
+/**
+ * How long a kill waits for bubblewrap to report its sandbox before killing bubblewrap alone. The
+ * report comes right after the namespaces are created, in milliseconds.
+ */
+const SETUP_GRACE_MS = 2000;
 /** macOS profile: everything the process needs, no network. */
 const NO_NETWORK_PROFILE = "(version 1)(allow default)(deny network*)";
 
@@ -61,10 +74,12 @@ const sandboxExec: Sandbox = {
  * Linux: bubblewrap. New user, network, PID, IPC, UTS and cgroup namespaces (the network one has
  * only a loopback that is down), the root file system read-only, a private /tmp, an empty /run (no
  * D-Bus or other socket of the host), the writable directories bound back read-write, the child
- * killed with its parent, and prlimit's limits when given.
+ * killed with its parent, and prlimit's limits when given. bubblewrap reports the pid of the
+ * sandbox's init on file descriptor 3, so that a kill reaches the sandbox even while it is set up.
  */
 const bubblewrap: Sandbox = {
   kind: "bwrap",
+  reportsChildPid: true,
   wrap: (command, args, options) => [
     BWRAP,
     [
@@ -87,6 +102,8 @@ const bubblewrap: Sandbox = {
       "--unshare-all",
       "--die-with-parent",
       "--new-session",
+      "--info-fd",
+      String(INFO_FD),
       ...(options.cwd ? ["--chdir", options.cwd] : []),
       "--",
       ...(options.memoryMb || options.processes
@@ -133,7 +150,7 @@ export function sandboxProblem(sandbox: Sandbox | null = SANDBOX): Promise<strin
   if (!sandbox) return Promise.resolve(`no sandbox on ${process.platform}`);
   let probe = probes.get(sandbox);
   if (!probe) {
-    probe = spawnLimited(...sandbox.wrap("/bin/sh", ["-c", "exit 0"], PROBE), PROBE).then(
+    probe = spawnLimited(sandbox, "/bin/sh", ["-c", "exit 0"], PROBE).then(
       (run) =>
         run.code === 0 ? null : `${sandbox.kind} cannot confine a command: ${run.stderr.trim()}`,
       (error: Error) => `${sandbox.kind} cannot start: ${error.message}`,
@@ -147,8 +164,8 @@ const PROBE: SandboxOptions = { timeoutMs: 10_000, maxOutputBytes: 4096, env: {}
 /**
  * Runs a local command with a time limit, a cap on its output, an explicit environment, no
  * network and, when `writable` is given, writes only there. Without a working sandbox the command
- * is not run: it throws SandboxUnavailable rather than run unconfined. The child is killed when
- * the time limit is reached.
+ * is not run: it throws SandboxUnavailable rather than run unconfined. The command and everything
+ * it started are killed when the time limit is reached, even during the sandbox's own setup.
  */
 export async function runSandboxed(
   command: string,
@@ -158,17 +175,74 @@ export async function runSandboxed(
 ): Promise<SandboxResult> {
   const problem = await sandboxProblem(sandbox);
   if (problem || !sandbox) throw new SandboxUnavailable(problem ?? "no sandbox");
-  const [file, argv] = sandbox.wrap(command, args, options);
-  return spawnLimited(file, argv, options);
+  return spawnLimited(sandbox, command, args, options);
 }
 
-function spawnLimited(file: string, argv: string[], options: SandboxOptions) {
+/**
+ * The pid in bubblewrap's report, or null when there is none. bubblewrap writes it before it lets
+ * the sandbox start, and closes the descriptor right after.
+ */
+export function childPidOf(report: string): number | null {
+  try {
+    const pid: unknown = JSON.parse(report)["child-pid"];
+    return typeof pid === "number" && Number.isSafeInteger(pid) && pid > 1 ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+function spawnLimited(sandbox: Sandbox, command: string, args: string[], options: SandboxOptions) {
+  const [file, argv] = sandbox.wrap(command, args, options);
+  const reports = sandbox.reportsChildPid === true;
   return new Promise<SandboxResult>((resolve, reject) => {
     const child = spawn(file, argv, {
       cwd: options.cwd,
       env: options.env,
-      stdio: ["pipe", "pipe", "pipe"],
+      stdio: reports ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"],
     });
+    /*
+     * Killing bubblewrap alone does not stop the sandbox while it is being set up: its first
+     * process binds itself to bubblewrap's life (--die-with-parent) only once the setup is done,
+     * and runs in its own session, so neither that binding nor a process-group kill reaches it.
+     * It then runs the command to its end, or waits forever for a go-ahead that never comes,
+     * holding the output pipes. So a kill goes to that first process, the init of the sandbox's
+     * PID namespace, whose death makes the kernel kill everything left inside; then to bubblewrap.
+     * Its pid is undefined until bubblewrap reports it, null when there is none to kill.
+     */
+    let sandboxInit: number | null | undefined = reports ? undefined : null;
+    let killRequested = false;
+    let exited = false;
+    let setupGrace: NodeJS.Timeout | undefined;
+    const kill = () => {
+      killRequested = true;
+      if (sandboxInit === undefined) {
+        // Killed now, bubblewrap could leave its sandbox behind with no pid to reach it: wait for
+        // the report, which closes the gap, but kill bubblewrap anyway if it never comes.
+        setupGrace ??= setTimeout(() => child.kill("SIGKILL"), SETUP_GRACE_MS);
+        return;
+      }
+      // Once bubblewrap has exited, its sandbox is gone and the pid may name another process.
+      if (sandboxInit !== null && !exited) {
+        try {
+          process.kill(sandboxInit, "SIGKILL");
+        } catch {
+          // Already gone.
+        }
+      }
+      child.kill("SIGKILL");
+    };
+    if (reports) {
+      const info = child.stdio[INFO_FD] as Readable;
+      let report = "";
+      info.on("data", (chunk: Buffer) => {
+        if (report.length < 4096) report += chunk.toString("utf8");
+      });
+      info.on("error", () => {});
+      info.on("close", () => {
+        sandboxInit = childPidOf(report);
+        if (killRequested) kill();
+      });
+    }
     let stdout = "";
     let stderr = "";
     let truncated = false;
@@ -177,7 +251,7 @@ function spawnLimited(file: string, argv: string[], options: SandboxOptions) {
       if (current().length + chunk.length > options.maxOutputBytes) {
         truncated = true;
         append(chunk.toString("utf8").slice(0, options.maxOutputBytes - current().length));
-        child.kill("SIGKILL");
+        kill();
       } else append(chunk.toString("utf8"));
     };
     child.stdout.on(
@@ -200,14 +274,19 @@ function spawnLimited(file: string, argv: string[], options: SandboxOptions) {
     );
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGKILL");
+      kill();
     }, options.timeoutMs);
+    child.on("exit", () => {
+      exited = true;
+    });
     child.on("error", (error) => {
       clearTimeout(timer);
+      clearTimeout(setupGrace);
       reject(error);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
+      clearTimeout(setupGrace);
       resolve({ code, stdout, stderr, timedOut, truncated });
     });
     child.stdin.on("error", () => {});
