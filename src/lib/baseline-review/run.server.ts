@@ -739,11 +739,7 @@ async function runRequirements(ctx: Context) {
       .order("seq")
       .range(from, to),
   )) as RequirementRow[];
-  const latest = new Map<string, RequirementRow>();
-  for (const r of rows) latest.set(r.requirement_id, r);
-  const fragmentIds = [
-    ...new Set([...latest.values()].map((r) => r.fragment_id ?? r.requirement.fragment_id)),
-  ];
+  const fragmentIds = [...new Set(rows.map((r) => r.fragment_id ?? r.requirement.fragment_id))];
   const fragments = await allIn(fragmentIds, (chunk, from, to) =>
     ctx.user
       .from("fragment")
@@ -754,9 +750,17 @@ async function runRequirements(ctx: Context) {
   );
   const fragment = new Map(fragments.map((f) => [f.id, f]));
   const kind = new Map(ctx.documents.map((d) => [d.document_id, d.piece_kind]));
+  // The latest version read on a piece of this run: an amendment by a change order outside the
+  // baseline at the run's date leaves the reading it would amend in force.
+  const inRun = (r: RequirementRow) => {
+    const f = fragment.get(r.fragment_id ?? r.requirement.fragment_id);
+    return f !== undefined && kind.has(f.document_id);
+  };
+  const latest = new Map<string, RequirementRow>();
+  for (const r of rows) if (inRun(r)) latest.set(r.requirement_id, r);
   return [...latest.values()].flatMap((r) => {
     const f = fragment.get(r.fragment_id ?? r.requirement.fragment_id);
-    if (!f || !kind.has(f.document_id)) return [];
+    if (!f) return [];
     if (r.status !== "proposed" && r.status !== "validated") return [];
     if (!r.quantity_kind || !r.comparator || !r.threshold || !r.unit) return [];
     return [{ row: r, fragment: f, pieceKind: kind.get(f.document_id) as string }];

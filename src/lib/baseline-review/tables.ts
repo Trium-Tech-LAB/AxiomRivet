@@ -87,11 +87,27 @@ const usable = (v: TableValue) => v.unit !== null && v.kind !== null && !v.value
 function totals(values: TableValue[]): TableCheck[] {
   const out: TableCheck[] = [];
   const parts = new Map<string, TableValue[]>();
+  // A column holding a value the check cannot take (a negative adjustment, a value without unit)
+  // above a total: that total is left to a person, never checked on a partial sum.
+  const tainted = new Set<string>();
   for (const v of values) {
-    const column = usable(v) ? columnOf(v) : null;
+    const column = columnOf(v);
     if (!column) continue;
+    const isTotal = Boolean(v.label && TOTAL.test(v.label));
+    if (!usable(v)) {
+      if (isTotal) {
+        parts.set(column, []);
+        tainted.delete(column);
+      } else tainted.add(column);
+      continue;
+    }
     const above = parts.get(column) ?? [];
-    if (v.label && TOTAL.test(v.label)) {
+    if (isTotal && tainted.has(column)) {
+      tainted.delete(column);
+      parts.set(column, []);
+      continue;
+    }
+    if (isTotal) {
       // Parts of the total's own unit only: a column mixing units is left to a person.
       const same = above.filter((p) => p.kind === v.kind && p.unit === v.unit);
       if (same.length >= 2 && same.length === above.length && same.length <= 200)

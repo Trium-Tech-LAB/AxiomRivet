@@ -287,6 +287,44 @@ describe("R82: the arithmetic of a table", () => {
     expect(checks[0]?.inputs.map((i) => i.name)).toEqual(["total", "part.1", "part.2"]);
   });
 
+  it("leaves a total to a person when a part above it cannot be taken", () => {
+    const checks = tableChecks([
+      value({
+        value: "500",
+        label: "Poste 1",
+        unit: "W",
+        kind: "power",
+        header: "P (W)",
+        fragment: 1,
+      }),
+      value({
+        value: "500",
+        label: "Poste 2",
+        unit: "W",
+        kind: "power",
+        header: "P (W)",
+        fragment: 2,
+      }),
+      value({
+        value: "-100",
+        label: "Abattement",
+        unit: "W",
+        kind: "power",
+        header: "P (W)",
+        fragment: 3,
+      }),
+      value({
+        value: "900",
+        label: "Total",
+        unit: "W",
+        kind: "power",
+        header: "P (W)",
+        fragment: 4,
+      }),
+    ]);
+    expect(checks).toEqual([]);
+  });
+
   it("finds a .docx table's column by position when its header states no unit", () => {
     const at = (row: number) =>
       ({ format: "docx", paragraph: row, cell: { table: 2, row, column: 1, span: 1 } }) as const;
