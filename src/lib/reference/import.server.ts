@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
 import { startsWith } from "../import-error";
+import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { detectLanguage } from "../specification/language";
 import {
@@ -103,13 +104,10 @@ export async function importReferenceFile(
   const stored = !isStandardKind(reference.kind) || settings.mode === "licensed_text";
   const fragments = stored ? read : [];
   const storagePath = stored ? `${projectId}/${digest}` : null;
-  if (storagePath) {
-    // Only the project's owner stores a file (storage policy documents_insert): anyone else is
-    // refused before a row is written.
-    const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
-    if (owner.error) throw new Error(owner.error.message);
-    if (!owner.data) return { ok: false, error: "forbidden" };
-  }
+  // Who may not import a reference (administrator or change manager reading every work package,
+  // as import_reference_text checks) is refused before a row is written.
+  const importer = await importerOf(supabase, projectId, "reference");
+  if (!importer) return { ok: false, error: "forbidden" };
   const clauses = clausesOf(read);
   const imported = await supabase.rpc("import_reference_text", {
     p_project_id: projectId,
@@ -138,13 +136,8 @@ export async function importReferenceFile(
   if (imported.error) throw new Error(imported.error.message);
   // The file after its row: a refused import leaves no file behind. A failed upload leaves a row
   // without its file, which the viewer reports as unreadable.
-  if (storagePath) {
-    const upload = await supabase.storage
-      .from("documents")
-      .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
-    if (upload.error && !/exists/i.test(upload.error.message))
-      throw new Error(upload.error.message);
-  }
+  if (storagePath)
+    await importer.store(digest, file.bytes, file.type || "application/octet-stream");
   return {
     ok: true,
     documentId: imported.data,

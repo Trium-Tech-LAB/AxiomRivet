@@ -639,6 +639,22 @@ describe("contract baseline review (1.7)", () => {
     expect(direct.error).not.toBeNull();
   });
 
+  it("takes feedback on a finding from an account that reads every work package (audit of 1.7)", async () => {
+    const run = await readRun(owner.db, reviewId);
+    const finding = run?.findings[0];
+    if (!finding) throw new Error("no finding");
+    const report = (db: typeof owner.db) =>
+      db.rpc("send_feedback", {
+        p_subject_kind: "baseline_finding",
+        p_subject_id: finding.id,
+        p_category: "unclear",
+        p_comment: "",
+      });
+    // The scope rule named a variable that did not exist: every report failed (42703).
+    expect((await report(owner.db)).error).toBeNull();
+    expect((await report(limited.db)).error?.code).toBe("42501");
+  });
+
   it("triages each finding: dismissed with a reason, a question exported, a decision only through a validated requirement", async () => {
     const run = await readRun(owner.db, reviewId);
     if (!run) throw new Error("run not readable");

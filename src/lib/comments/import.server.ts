@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
+import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { cleanText } from "../text";
 import { parseBcf } from "./bcf";
@@ -75,6 +76,9 @@ export async function importCommentFile(
     returnedOn: string | null;
   },
 ): Promise<CommentImportResult> {
+  // Owner, administrator, change manager or producer reading every work package (may_import).
+  const importer = await importerOf(supabase, projectId, "client_return");
+  if (!importer) return { ok: false, error: "forbidden" };
   const digest = sha256(file.bytes);
   const existing = await supabase
     .from("document")
@@ -102,14 +106,9 @@ export async function importCommentFile(
     throw error;
   }
 
-  const upload = async (path: string, bytes: Uint8Array, contentType: string) => {
-    const stored = await supabase.storage.from("documents").upload(path, bytes, { contentType });
-    // A leftover of a failed attempt has the same digest, hence the same content.
-    if (stored.error && !/exists/i.test(stored.error.message))
-      throw new Error(stored.error.message);
-  };
+  // A leftover of a failed attempt has the same digest, hence the same content.
   const storagePath = `${projectId}/${digest}`;
-  await upload(storagePath, file.bytes, file.type || "application/octet-stream");
+  await importer.store(digest, file.bytes, file.type || "application/octet-stream");
 
   const comments = [];
   for (const comment of reconciliation.comments) {
@@ -118,8 +117,9 @@ export async function importCommentFile(
     if (snapshot) {
       // The topic identifier comes from the archive: never trust it in a path.
       const extension = snapshot.contentType === "image/png" ? "png" : "jpg";
-      snapshotPath = `${projectId}/${digest}-snapshot-${comment.ordinal}.${extension}`;
-      await upload(snapshotPath, snapshot.bytes, snapshot.contentType);
+      const name = `${digest}-snapshot-${comment.ordinal}.${extension}`;
+      snapshotPath = `${projectId}/${name}`;
+      await importer.store(name, snapshot.bytes, snapshot.contentType);
     }
     comments.push({
       ordinal: comment.ordinal,

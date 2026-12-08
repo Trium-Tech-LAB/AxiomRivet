@@ -4,6 +4,7 @@ import type { SkippedEntry } from "../comments/types";
 import { parseReviewSheet } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
+import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { attachReplies, type Remark } from "./threads";
 
@@ -49,6 +50,8 @@ export async function importReplySheet(
   file: { name: string; type: string; bytes: Uint8Array },
   source: ReplyMapping,
 ): Promise<ReplyImportResult> {
+  const importer = await importerOf(supabase, projectId, "reply_sheet");
+  if (!importer) return { ok: false, error: "forbidden" };
   const digest = sha256(file.bytes);
   const existing = await supabase
     .from("document")
@@ -83,10 +86,7 @@ export async function importReplySheet(
   }
 
   const storagePath = `${projectId}/${digest}`;
-  const stored = await supabase.storage
-    .from("documents")
-    .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
-  if (stored.error && !/exists/i.test(stored.error.message)) throw new Error(stored.error.message);
+  await importer.store(digest, file.bytes, file.type || "application/octet-stream");
 
   const replies = parsed.comments.map((c) => ({
     ordinal: c.ordinal,
@@ -104,6 +104,8 @@ export async function importReplySheet(
     p_skipped_entries: parsed.skipped,
     p_replies: replies,
   });
+  // The return is one of another project than the one the right was checked for.
+  if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
   if (imported.error) throw new Error(imported.error.message);
   const attachedByReference = await attachByReference(supabase, projectId, imported.data);
   return {

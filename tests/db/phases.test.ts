@@ -241,11 +241,12 @@ describe("each source under its phase", () => {
       }),
     ).toEqual({ ok: false, error: "unknownEntry" });
     // Whatever the write path, the database holds the index to the register.
+    const sha = digest();
     const direct = await db.rpc("import_execution_document", {
       p_project_id: t.projectId,
       p_file_name: "x.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${t.projectId}/${digest()}`,
+      p_sha256: sha,
+      p_storage_path: `${t.projectId}/${sha}`,
       p_fragments: [],
       p_entry_id: entry.method,
       p_index: "Z",

@@ -6250,6 +6250,9 @@ isOneToOne: false
 "may_be_negative":
 { Args: { "p_unit": string }; Returns: boolean
                            },
+"may_import":
+{ Args: { "p_entry_id"?: string,"p_project_id": string,"p_source": string }; Returns: boolean
+                           },
 "member_domains":
 { Args: { "p_project_id": string }; Returns: {
               "domains": (Database["public"]['Enums']["trade_domain"])[],"narrowed": boolean,"user_id": string
@@ -6612,6 +6615,9 @@ isOneToOne: false
                            },
 "require_full_access":
 { Args: { "p_project_id": string }; Returns: undefined
+                           },
+"require_importer":
+{ Args: { "p_entry_id"?: string,"p_project_id": string,"p_source": string }; Returns: undefined
                            },
 "require_interface_sides":
 { Args: { "p_a": string,"p_b": string,"p_project_id": string }; Returns: undefined

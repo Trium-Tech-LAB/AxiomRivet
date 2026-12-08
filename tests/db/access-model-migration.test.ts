@@ -286,7 +286,10 @@ describe("the catalog (design test 2)", () => {
         'note_items', 'set_tag_pattern', 'record_tag_reading', 'require_equipment_writer',
         'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
         'record_smoke_zone', 'record_lighting_zone', 'edition_proposal',
-        'record_reference_edition', 'my_access', 'member_domains', 'set_account_domains'])
+        'record_reference_edition', 'my_access', 'member_domains', 'set_account_domains',
+        'may_import', 'require_importer', 'follows_remark', 'reads_reply', 'import_specification',
+        'import_change_order', 'import_site_minutes', 'stage_intake', 'import_comments',
+        'attach_review_return', 'import_reply_sheet', 'import_execution_document'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -315,6 +318,17 @@ describe("the catalog (design test 2)", () => {
         "grant_derogation",
         "grant_role",
         "import_reference_text",
+        // Audit of 1.7 (P1-1): every import checks require_importer, by source and scope.
+        "attach_review_return",
+        "import_change_order",
+        "import_comments",
+        "import_execution_document",
+        "import_reply_sheet",
+        "import_site_minutes",
+        "import_specification",
+        "stage_intake",
+        // The remark's followers, in scope (require_remark_follower).
+        "record_assessment",
         "link_document_work_package",
         "mark_fragment_examined",
         "prepare_check_run",
@@ -501,13 +515,11 @@ describe("the catalog (design test 2)", () => {
         "my_roles",
         "owns_project",
         "project_members",
-        "record_assessment",
         "report_bug",
         "send_feedback",
         "send_fire_detection_feedback",
         "send_item_feedback",
         "send_sprinkler_feedback",
-        "stage_intake",
       ],
       // The caller's own access, called by the policies.
       predicate: [
@@ -518,6 +530,9 @@ describe("the catalog (design test 2)", () => {
         "can_read_object",
         "external_projects",
         "external_remarks",
+        "follows_remark",
+        "may_import",
+        "reads_reply",
         "external_return_entries",
         "external_returns",
         "full_projects",
