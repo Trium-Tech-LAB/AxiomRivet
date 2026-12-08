@@ -24,7 +24,7 @@ import { compareCitedIndices } from "./indices";
 import { comparePieceList, type ListLine, type Piece } from "./piece-list";
 import { pieceReferences } from "./references.server";
 import { MODEL_PASSES, PASS_ORDER, type PieceKind, type ReviewPass } from "./review";
-import { type TableCheck, type TableRequirement, tableChecks } from "./tables";
+import { type TableCheck, tableChecks } from "./tables";
 import { findDifferingValues, type StatedRequirement } from "./values";
 
 type Client = SupabaseClient<Database>;
@@ -39,7 +39,13 @@ export type ModelResolver = (
 ) => Promise<ModelClient>;
 
 export type AdvanceResult =
-  | { ok: true; pass: ReviewPass | null; finished: boolean }
+  | {
+      ok: true;
+      pass: ReviewPass | null;
+      finished: boolean;
+      /** The run waits at this pass for a person: more calls, or skipping what remains. */
+      waiting?: "run_cap";
+    }
   | { ok: false; error: "busy" | "closed" | "forbidden" };
 
 type Run = {
@@ -112,12 +118,20 @@ function lineWith(text: string, needle: string): string {
 }
 
 class Writer {
+  /** Keys written by this advance, so that two objects written alike never collapse into one. */
+  private used = new Map<string, number>();
+
   constructor(
     private service: Client,
     private actor: string,
     private reviewId: string,
     private token: string,
   ) {}
+
+  /** Renews the lease; throws when it was lost, so that no further call is made under it. */
+  async renew() {
+    written(await this.service.rpc("renew_review_lease", this.base));
+  }
 
   private get base() {
     return { p_actor_id: this.actor, p_review_id: this.reviewId, p_token: this.token };
@@ -130,18 +144,26 @@ class Writer {
     detail: Record<string, unknown>,
     sources: { document_id: string; fragment_id?: string; passage?: string }[],
     counterparts: string[] = [],
+    packages: string[] = [],
   ) {
     if (sources.length === 0) return null;
-    // Null: the same kind and object already holds a finding in this run.
+    // The same object written twice in one advance (two tables with the same header and label)
+    // is two findings: the second takes its rank, so that every gap counted is listed.
+    const base = `${kind}|${objectKey.slice(0, 290)}`;
+    const n = (this.used.get(base) ?? 0) + 1;
+    this.used.set(base, n);
+    const key = n === 1 ? objectKey.slice(0, 290) : `${objectKey.slice(0, 290)} #${n}`;
+    // Null only when an advance that stopped before its step is replayed: the finding is there.
     return written(
       await this.service.rpc("record_baseline_finding", {
         ...this.base,
         p_kind: kind,
-        p_object_key: objectKey.slice(0, 300),
+        p_object_key: key,
         p_work_package_id: workPackageId as string,
         p_detail: detail as Json,
         p_sources: sources.slice(0, 50) as Json,
         p_counterparts: counterparts,
+        p_packages: [...new Set(packages)],
       }),
     );
   }
@@ -204,11 +226,45 @@ type Context = {
   documents: RunDocument[];
   steps: Step[];
   resolveModel: ModelResolver;
+  /** A person chose to leave what remains of a pass stopped at the run's cap. */
+  skip: boolean;
 };
+
+/**
+ * The model as the passes see it: every call first renews the run's lease (a lost lease stops the
+ * batch before the call) and is counted here, so that the calls made are recorded even when the
+ * batch ends on an error.
+ */
+export function metered(model: ModelClient, renew: () => Promise<void>) {
+  const meter = { calls: 0, inputTokens: 0, outputTokens: 0 };
+  const proxy = new Proxy(model, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (typeof value !== "function") return value;
+      return async (...args: unknown[]) => {
+        await renew();
+        meter.calls++;
+        const answer = await value.apply(target, args);
+        const usage = (answer as { usage?: { inputTokens?: number; outputTokens?: number } })
+          ?.usage;
+        meter.inputTokens += usage?.inputTokens ?? 0;
+        meter.outputTokens += usage?.outputTokens ?? 0;
+        return answer;
+      };
+    },
+  });
+  return { model: proxy, meter };
+}
+
+/** The last step of a pass, when it stopped at the run's cap and nothing was added since. */
+function waitingAtCap(steps: Step[], pass: ReviewPass) {
+  const last = steps.at(-1);
+  return last?.pass === pass && last.state === "stopped" && last.reason === "run_cap";
+}
 
 type PassOutcome =
   | { done: true; counts?: Record<string, unknown>; reason?: string }
-  | { done: false; counts?: Record<string, unknown> };
+  | { done: false; counts?: Record<string, unknown>; waiting?: "run_cap" };
 
 async function fragmentsOf(user: Client, documentIds: string[]) {
   return allIn(documentIds, (chunk, from, to) =>
@@ -357,12 +413,15 @@ async function pieceListPass(ctx: Context): Promise<PassOutcome> {
     ctx.user,
     ctx.documents.map((d) => d.document_id),
   );
-  const pieces: Piece[] = docs.map((d) => ({
-    documentId: d.id,
-    fileName: d.file_name,
-    pieceKind: d.piece_kind as PieceKind,
-    indexLabel: d.index_label,
-  }));
+  // A change order postdates the list it would amend: never "not listed".
+  const pieces: Piece[] = docs
+    .filter((d) => d.piece_kind !== "change_order")
+    .map((d) => ({
+      documentId: d.id,
+      fileName: d.file_name,
+      pieceKind: d.piece_kind as PieceKind,
+      indexLabel: d.index_label,
+    }));
   const listLines: ListLine[] = must(lines).map((l) => ({
     rank: l.rank,
     title: l.title,
@@ -593,6 +652,7 @@ async function tagsPass(ctx: Context): Promise<PassOutcome> {
         passage: lineWith(w.text, tag),
       })),
       drawingIds,
+      where.flatMap((w) => links.get(w.documentId) ?? []),
     );
   }
   for (const [tag, where] of onDrawings) {
@@ -610,6 +670,7 @@ async function tagsPass(ctx: Context): Promise<PassOutcome> {
       },
       where.map((w) => ({ document_id: w.documentId })),
       listingIds,
+      where.flatMap((w) => links.get(w.documentId) ?? []),
     );
   }
   return { done: true, counts };
@@ -748,11 +809,19 @@ async function modelPass(ctx: Context, pass: "requirements" | "interfaces"): Pro
   if (budget.left === 0) {
     const probe = await runModelPass(ctx, pass, fragmentIds, 0, null);
     if (probe.remaining === 0) return { done: true };
-    await ctx.writer.step(pass, "stopped", {
-      reason: "run_cap",
-      counts: { remaining: probe.remaining },
-    });
-    return { done: true, counts: { remaining: probe.remaining, stopped: "run_cap" } };
+    // At the cap the run waits for a person: more calls (an extension), or leaving the rest.
+    if (ctx.skip)
+      return {
+        done: true,
+        reason: "left_by_person",
+        counts: { remaining: probe.remaining, stopped: "left_by_person" },
+      };
+    if (!waitingAtCap(ctx.steps, pass))
+      await ctx.writer.step(pass, "stopped", {
+        reason: "run_cap",
+        counts: { remaining: probe.remaining },
+      });
+    return { done: false, waiting: "run_cap" };
   }
   let model: ModelClient;
   try {
@@ -764,38 +833,45 @@ async function modelPass(ctx: Context, pass: "requirements" | "interfaces"): Pro
     await ctx.writer.step(pass, "stopped", { reason: "no_provider" });
     return { done: true, counts: { stopped: "no_provider" } };
   }
+  const { model: counted, meter } = metered(model, () => ctx.writer.renew());
+  let result: Awaited<ReturnType<typeof runModelPass>> | null = null;
+  let failure: unknown = null;
   try {
-    const result = await runModelPass(
+    result = await runModelPass(
       ctx,
       pass,
       fragmentIds,
       Math.min(BATCH.calls, budget.left),
-      model,
+      counted,
     );
-    await ctx.writer.step(pass, "progress", {
-      calls: result.calls,
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
-      counts: {
-        proposed: result.proposed,
-        examined: result.examined,
-        refused: result.refused.length,
-      },
-    });
-    if (result.remaining === 0) return { done: true };
-    if (result.calls === 0) {
-      await ctx.writer.step(pass, "stopped", {
-        reason: "run_cap",
-        counts: { remaining: result.remaining },
-      });
-      return { done: true, counts: { remaining: result.remaining, stopped: "run_cap" } };
-    }
-    return { done: false };
   } catch (error) {
-    if (!(error instanceof CallCapError)) throw error;
+    failure = error;
+  }
+  // The calls made are recorded whatever ended the batch.
+  await ctx.writer.step(pass, "progress", {
+    calls: meter.calls,
+    inputTokens: meter.inputTokens,
+    outputTokens: meter.outputTokens,
+    counts: result
+      ? { proposed: result.proposed, examined: result.examined, refused: result.refused.length }
+      : { interrupted: 1 },
+  });
+  if (failure) {
+    if (!(failure instanceof CallCapError)) throw failure;
     await ctx.writer.step(pass, "stopped", { reason: "call_cap" });
     return { done: true, counts: { stopped: "call_cap" } };
   }
+  if (!result || result.remaining === 0) return { done: true };
+  if (meter.calls === 0) {
+    // Calls were allowed and none was made with work left: what remains may not be sent to the
+    // model (a deployment's switch on standards, R17); nothing more will come of this pass.
+    await ctx.writer.step(pass, "stopped", {
+      reason: "not_sent",
+      counts: { remaining: result.remaining },
+    });
+    return { done: true, counts: { remaining: result.remaining, stopped: "not_sent" } };
+  }
+  return { done: false };
 }
 
 async function runModelPass(
@@ -944,6 +1020,12 @@ async function differingPass(ctx: Context): Promise<PassOutcome> {
         fragment_id: s.fragmentId,
         passage: s.passage,
       })),
+      [],
+      stated.flatMap((x) =>
+        x.workPackageId && d.sides.some((s) => s.versionId === x.versionId)
+          ? [x.workPackageId]
+          : [],
+      ),
     );
   return { done: true, counts: { requirements: stated.length, pairs: found.length } };
 }
@@ -991,6 +1073,8 @@ async function interfaceFlags(ctx: Context): Promise<Record<string, unknown>> {
       null,
       { itemId: f.item_id, subject: s.subject, sideA: s.sideA, sideB: s.sideB },
       sources,
+      [],
+      [s.sideA, s.sideB],
     );
     recorded++;
   }
@@ -1025,6 +1109,7 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
     gaps: 0,
     noGap: 0,
     notVerifiable: 0,
+    engineUnavailable: 0,
     uncited: 0,
     unread: 0,
   };
@@ -1045,23 +1130,11 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   const links = await packageLinks(ctx.user, [next.document_id]);
   const wps = links.get(next.document_id) ?? [];
   const wp = wps.length === 1 ? (wps[0] ?? null) : null;
-  const requirements: TableRequirement[] = wp
-    ? (await runRequirements(ctx))
-        .filter(({ row }) => row.requirement.work_package_id === wp)
-        .map(({ row, fragment }) => ({
-          versionId: row.id,
-          fragmentId: fragment.id,
-          documentId: fragment.document_id,
-          passage: row.passage,
-          quantityKind: row.quantity_kind as string,
-          comparator: row.comparator as TableRequirement["comparator"],
-          threshold: row.threshold as string,
-          unit: row.unit as string,
-          tolerance: row.tolerance,
-        }))
-    : [];
+  // The piece by its number where a person recorded one (R43), stable from one index to the next,
+  // so that a rerun on the new index finds the same objects (R84).
+  const piece = doc?.number ?? doc?.file_name ?? next.document_id;
   const stored = await fragmentsOf(ctx.user, [next.document_id]);
-  const checks = tableChecks(reading.values, requirements);
+  const checks = tableChecks(reading.values);
   counts.checks = checks.length;
   for (const check of checks) {
     const cites = check.cites.flatMap((v) => {
@@ -1088,12 +1161,12 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
     const outcome = await evaluate(check);
     if (outcome === "no_gap") counts.noGap++;
     else if (outcome === "not_verifiable") counts.notVerifiable++;
+    else if (outcome === "unavailable") counts.engineUnavailable++;
     else {
       counts.gaps++;
-      const against = check.against;
       await ctx.writer.finding(
         check.kind,
-        check.object,
+        `${piece}|${check.object}`,
         wp,
         {
           rule: check.rule,
@@ -1102,20 +1175,10 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
           assurance: outcome.assurance,
           computed: outcome.computed,
           notValidated: true,
-          ...(against && { requirementVersionId: against.versionId }),
         },
-        [
-          ...dedupe(cites),
-          ...(against && ctx.documents.some((d) => d.document_id === against.documentId)
-            ? [
-                {
-                  document_id: against.documentId,
-                  fragment_id: against.fragmentId,
-                  passage: against.passage,
-                },
-              ]
-            : []),
-        ],
+        dedupe(cites),
+        [],
+        wps,
       );
     }
   }
@@ -1135,7 +1198,9 @@ const dedupe = <T extends { fragment_id: string; passage: string }>(list: T[]) =
  */
 async function evaluate(
   check: TableCheck,
-): Promise<"no_gap" | "not_verifiable" | { assurance: string; computed: string | null }> {
+): Promise<
+  "no_gap" | "not_verifiable" | "unavailable" | { assurance: string; computed: string | null }
+> {
   const snapshot: Snapshot = {
     check_id: "baseline-review",
     rule: check.rule,
@@ -1157,7 +1222,7 @@ async function evaluate(
   try {
     engine = await runEngine(request);
   } catch (error) {
-    if (error instanceof EngineUnavailable) return "not_verifiable";
+    if (error instanceof EngineUnavailable) return "unavailable";
     throw error;
   }
   if (engine.state === "satisfied") return "no_gap";
@@ -1177,6 +1242,7 @@ export async function advanceReview(
   userId: string,
   reviewId: string,
   resolveModel: ModelResolver,
+  options: { skip?: boolean } = {},
 ): Promise<AdvanceResult> {
   const claimed = await user.rpc("claim_review_lease", {
     p_review_id: reviewId,
@@ -1187,6 +1253,11 @@ export async function advanceReview(
   if (claimed.error?.code === "42501") return { ok: false, error: "forbidden" };
   if (claimed.error) throw new Error(claimed.error.message);
   const token = claimed.data;
+  const writer = new Writer(service, userId, reviewId, token);
+  // A heartbeat for the batch's long calls; a lost lease surfaces at the next write or call.
+  const heartbeat = setInterval(() => {
+    writer.renew().catch(() => {});
+  }, 60_000);
   try {
     const [run, documents, steps] = await Promise.all([
       user
@@ -1213,11 +1284,12 @@ export async function advanceReview(
     ]);
     const ctx: Context = {
       user,
-      writer: new Writer(service, userId, reviewId, token),
+      writer,
       run: must(run) as Run,
       documents: documents as RunDocument[],
       steps,
       resolveModel,
+      skip: options.skip === true,
     };
     const pass = currentPass(ctx.run.passes, steps);
     if (!pass) {
@@ -1262,8 +1334,11 @@ export async function advanceReview(
         ...(outcome.reason && { reason: outcome.reason }),
         ...(outcome.counts && { counts: outcome.counts }),
       });
+    if (!outcome.done && outcome.waiting)
+      return { ok: true, pass, finished: false, waiting: outcome.waiting };
     return { ok: true, pass, finished: false };
   } finally {
+    clearInterval(heartbeat);
     await user.rpc("release_review_lease", { p_review_id: reviewId, p_token: token });
   }
 }

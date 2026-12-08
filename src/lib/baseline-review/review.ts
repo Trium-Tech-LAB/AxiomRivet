@@ -44,7 +44,7 @@ export const FINDING_KINDS = [
   "interface_overlap",
   "table_total",
   "table_velocity",
-  "table_threshold",
+  "table_balance",
 ] as const satisfies readonly FindingKind[];
 
 /** Mirrors public.finding_pass. */

@@ -171,7 +171,7 @@ function StartPanel({ data }: { data: Loaded }) {
           if (!outcome.ok) {
             setError(
               t(
-                `baselineReview.start.errors.${outcome.error === "open" || outcome.error === "forbidden" ? outcome.error : "invalid"}`,
+                `baselineReview.start.errors.${outcome.error === "open" || outcome.error === "forbidden" || outcome.error === "over_quote" ? outcome.error : "invalid"}`,
               ),
             );
             return;
@@ -397,6 +397,10 @@ function useDriver(run: RunView) {
         setNotice(null);
         await router.invalidate();
         if (outcome.finished) return;
+        if (outcome.waiting) {
+          setRunning(false);
+          return;
+        }
       }
     })();
     return () => {
@@ -412,6 +416,7 @@ function RunPanel({ run }: { run: RunView }) {
   const router = useRouter();
   const cancel = useServerFn(cancelBaselineReview);
   const extend = useServerFn(extendBaselineReview);
+  const leave = useServerFn(advanceBaselineReview);
   const runExport = useServerFn(exportReviewQuestions);
   const { running, setRunning, notice } = useDriver(run);
   const [extra, setExtra] = useState(20);
@@ -493,6 +498,7 @@ function RunPanel({ run }: { run: RunView }) {
                   e.preventDefault();
                   await extend({ data: { reviewId: run.id, calls: extra } });
                   await router.invalidate();
+                  if (run.waiting) setRunning(true);
                 }}
               >
                 <div className="flex flex-col gap-1">
@@ -511,6 +517,22 @@ function RunPanel({ run }: { run: RunView }) {
                 </Button>
               </form>
             )}
+          </div>
+        )}
+        {run.waiting && (
+          <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="review-waiting">
+            <span>{t("baselineReview.progress.waitingCap")}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                await leave({ data: { reviewId: run.id, skip: true } });
+                await router.invalidate();
+                setRunning(true);
+              }}
+            >
+              {t("baselineReview.progress.leave")}
+            </Button>
           </div>
         )}
         {run.stops.map((s) => (
@@ -554,6 +576,7 @@ const COUNT_KEYS = [
   "gaps",
   "noGap",
   "notVerifiable",
+  "engineUnavailable",
   "unread",
 ] as const;
 
@@ -655,21 +678,35 @@ function ReadingSheet({ run }: { run: RunView }) {
                     </div>
                   )}
                 </td>
-                <td className="px-3 py-3 text-xs">
-                  {d.checks.some((c) => c.done) && (
-                    <div>
-                      {t("baselineReview.sheet.checked", {
-                        passes: names(d.checks.filter((c) => c.done).map((c) => c.pass)),
-                      })}
-                    </div>
-                  )}
-                  {d.checks.some((c) => !c.done) && (
-                    <div className="text-muted-foreground">
-                      {t("baselineReview.sheet.waiting", {
-                        passes: names(d.checks.filter((c) => !c.done).map((c) => c.pass)),
-                      })}
-                    </div>
-                  )}
+                <td className="px-3 py-3 text-xs" data-testid="sheet-checks">
+                  {(
+                    [
+                      ["done", "baselineReview.sheet.checked", ""],
+                      ["stopped", "baselineReview.sheet.stoppedAt", ""],
+                      ["unread", "baselineReview.sheet.unreadChecks", ""],
+                      ["out_of_scope", "baselineReview.sheet.outOfScope", ""],
+                      ["waiting", "baselineReview.sheet.waiting", "text-muted-foreground"],
+                    ] as const
+                  ).map(([state, key, tone]) => {
+                    const list = d.checks.filter(
+                      (c) => c.state === state || (state === "done" && c.state === "partial"),
+                    );
+                    return list.length > 0 ? (
+                      <div key={state} className={tone} data-testid={`sheet-checks-${state}`}>
+                        {t(key, { passes: names(list.map((c) => c.pass)) })}
+                      </div>
+                    ) : null;
+                  })}
+                  {d.checks
+                    .filter((c) => c.state === "partial")
+                    .map((c) => (
+                      <div key={`partial-${c.pass}`} data-testid="sheet-checks-partial">
+                        {t("baselineReview.sheet.engineUnavailable", {
+                          pass: t(`baselineReview.passes.${c.pass}`),
+                          count: c.count ?? 0,
+                        })}
+                      </div>
+                    ))}
                   {d.notChecked.length > 0 && (
                     <div className="text-muted-foreground">
                       {t("baselineReview.sheet.notChecked", { passes: names(d.notChecked) })}

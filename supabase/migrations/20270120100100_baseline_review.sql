@@ -33,7 +33,7 @@ create type public.review_finding_kind as enum (
   'article_without_row', 'row_without_article',
   'tag_gap', 'index_cited_differs',
   'differing_values', 'interface_gap', 'interface_overlap',
-  'table_total', 'table_velocity', 'table_threshold'
+  'table_total', 'table_velocity', 'table_balance'
 );
 
 create type public.review_step_state as enum (
@@ -213,7 +213,7 @@ create table public.baseline_review_step (
   pass public.review_pass,
   state public.review_step_state not null,
   reason text check (reason in ('call_cap', 'run_cap', 'no_provider', 'model_error',
-    'not_allowed', 'nothing_to_do', 'cancelled_by_person')),
+    'not_allowed', 'nothing_to_do', 'not_sent', 'left_by_person', 'cancelled_by_person')),
   calls integer not null default 0 check (calls >= 0),
   input_tokens bigint not null default 0 check (input_tokens >= 0),
   output_tokens bigint not null default 0 check (output_tokens >= 0),
@@ -327,15 +327,17 @@ create index model_price_model_idx on public.model_price (model, seq desc);
 -- 4. Guards ---------------------------------------------------------------------------------------
 
 -- A finding: its pass, its fire safety mark and its key are the database's, never the caller's.
+-- No role may insert a finding; record_baseline_finding, the only writer, sets the mark from every
+-- package the finding concerns, and this guard adds its own package's.
 create function public.baseline_finding_guard()
 returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   new.pass := public.finding_pass(new.kind);
-  new.fire_safety := new.work_package_id is not null and (
+  new.fire_safety := coalesce(new.fire_safety, false) or (new.work_package_id is not null and (
     public.is_fire_safety_package(new.work_package_id)
     or public.is_smoke_package(new.work_package_id)
-  );
+  ));
   return new;
 end;
 $$;
@@ -604,7 +606,7 @@ begin
   select distinct on (b.document_id) v_id, p_project_id, b.document_id, d.sha256, b.piece_kind
   from public.baseline_in_force(p_project_id, coalesce(p_effective_on, current_date)) b
   join public.document d on d.id = b.document_id
-  where d.phase = 'contract';
+  where d.phase in ('contract', 'change_order');
   return v_id;
 end;
 $$;
@@ -727,10 +729,11 @@ begin
   if v_project is null or not public.review_actor(v_project, p_actor_id) then
     raise exception 'review not found for this actor' using errcode = 'insufficient_privilege';
   end if;
-  perform 1 from public.baseline_review_lease l
+  -- Every write under the lease renews it, so that a long batch keeps it; a lapsed one stays lost.
+  update public.baseline_review_lease l
+  set until = greatest(l.until, now() + interval '240 seconds')
   where l.project_id = v_project and l.review_id = p_review_id and l.token = p_token
-    and l.holder = p_actor_id and l.until >= now()
-  for update;
+    and l.holder = p_actor_id and l.until >= now();
   if not found then
     raise exception 'the lease of this review is not held' using errcode = 'AR091';
   end if;
@@ -738,6 +741,15 @@ begin
     raise exception 'the review is closed' using errcode = 'AR092';
   end if;
   return v_project;
+end;
+$$;
+
+-- The heartbeat of a batch that writes nothing for a while (a model call): renews the lease.
+create function public.renew_review_lease(p_actor_id uuid, p_review_id uuid, p_token uuid)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.review_lease_held(p_actor_id, p_review_id, p_token);
 end;
 $$;
 
@@ -791,7 +803,8 @@ $$;
 create function public.record_baseline_finding(
   p_actor_id uuid, p_review_id uuid, p_token uuid,
   p_kind public.review_finding_kind, p_object_key text, p_work_package_id uuid,
-  p_detail jsonb, p_sources jsonb, p_counterparts uuid[] default '{}'
+  p_detail jsonb, p_sources jsonb, p_counterparts uuid[] default '{}',
+  p_packages uuid[] default '{}'
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -801,6 +814,7 @@ declare
   v_ordinal integer := 0;
   v_digests text[];
   v_key text;
+  v_fire boolean;
 begin
   if jsonb_typeof(p_sources) <> 'array' or jsonb_array_length(p_sources) not between 1 and 50 then
     raise exception 'a finding has 1 to 50 sources' using errcode = 'check_violation';
@@ -834,10 +848,24 @@ begin
   end if;
   v_key := encode(sha256(convert_to(
     jsonb_build_array(p_kind::text, p_object_key, to_jsonb(v_digests))::text, 'UTF8')), 'hex');
+  -- Fire safety (R5a): a package the finding names, or one a piece it cites is linked to (not the
+  -- counterparts searched in vain: every drawing would mark every tag).
+  select exists (
+    select 1 from public.work_package w
+    where w.project_id = v_project
+      and (w.id = p_work_package_id or w.id = any (coalesce(p_packages, '{}'))
+        or w.id in (
+          select l.work_package_id from public.document_work_package l
+          where l.document_id in (
+            select (s ->> 'document_id')::uuid from jsonb_array_elements(p_sources) s
+          )
+        ))
+      and (public.is_fire_safety_package(w.id) or public.is_smoke_package(w.id))
+  ) into v_fire;
   insert into public.baseline_finding (review_id, project_id, kind, pass, object_key, finding_key,
     work_package_id, fire_safety, detail, actor_id)
   values (p_review_id, v_project, p_kind, public.finding_pass(p_kind), p_object_key, v_key,
-    p_work_package_id, false, coalesce(p_detail, '{}'), p_actor_id)
+    p_work_package_id, v_fire, coalesce(p_detail, '{}'), p_actor_id)
   on conflict (review_id, kind, object_key) do nothing
   returning id into v_id;
   if v_id is null then
@@ -944,7 +972,7 @@ revoke execute on function public.finding_pass, public.account_full_access, publ
   public.record_piece_list, public.match_piece_list_line, public.start_baseline_review,
   public.cancel_baseline_review, public.extend_baseline_review, public.claim_review_lease,
   public.release_review_lease, public.triage_baseline_finding, public.record_review_reading,
-  public.record_review_step, public.record_baseline_finding
+  public.record_review_step, public.record_baseline_finding, public.renew_review_lease
   from public, anon, authenticated;
 grant execute on function public.finding_pass, public.review_open, public.record_piece_list,
   public.match_piece_list_line, public.start_baseline_review, public.cancel_baseline_review,
@@ -952,4 +980,4 @@ grant execute on function public.finding_pass, public.review_open, public.record
   public.triage_baseline_finding
   to authenticated;
 grant execute on function public.record_review_reading, public.record_review_step,
-  public.record_baseline_finding to service_role;
+  public.record_baseline_finding, public.renew_review_lease to service_role;

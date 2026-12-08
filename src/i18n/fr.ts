@@ -3183,12 +3183,13 @@ export const fr: Messages = {
         "Estimation : longueur des invites à 4 puis 2,5 caractères par jeton, 50 à 1 500 jetons de réponse par appel. Un texte déjà examiné reprend sa réponse sans appel.",
       callCap: "Plafond d'appels de cette revue",
       callCapHint:
-        "Les passes du modèle s'arrêtent à ce nombre d'appels ; vous pourrez en ajouter.",
+        "Les passes du modèle s'arrêtent à ce nombre d'appels, au plus le devis. La revue vous attend alors : ajoutez des appels, ou laissez le reste.",
       submit: "Lancer la revue",
       errors: {
         open: "Une revue est déjà en cours sur ce projet.",
         forbidden: "Vous ne pouvez pas lancer de revue sur ce projet.",
         invalid: "La revue n'a pas pu être lancée.",
+        over_quote: "Le plafond d'appels dépasse le devis : baissez-le, ou refaites le devis.",
       },
     },
     progress: {
@@ -3204,6 +3205,9 @@ export const fr: Messages = {
       extend: "Ajouter des appels",
       extendCalls: "Appels à ajouter",
       failed: "La revue n'a pas pu avancer. Réessayez.",
+      waitingCap:
+        "La revue attend à son plafond d'appels : ajoutez des appels pour continuer, ou laissez le reste de ce contrôle.",
+      leave: "Laisser le reste",
       stops: {
         call_cap: "{pass} : arrêtée, le plafond mensuel d'appels du déploiement est atteint.",
         run_cap: "{pass} : arrêtée au plafond d'appels de cette revue.",
@@ -3212,6 +3216,9 @@ export const fr: Messages = {
         not_allowed: "{pass} : non faite, votre rôle ne permet pas d'enregistrer ces propositions.",
         nothing_to_do: "{pass} : rien à comparer.",
         cancelled_by_person: "Arrêtée par une personne.",
+        not_sent:
+          "{pass} : arrêtée, le reste ne peut pas être envoyé au modèle (réglage du déploiement).",
+        left_by_person: "{pass} : le reste laissé par une personne au plafond d'appels.",
       },
       remaining: {
         one: "{count} fragment reste à examiner.",
@@ -3242,6 +3249,7 @@ export const fr: Messages = {
         "Vérifications sans écart trouvé (seulement comptées, jamais affichées comme résultat) : {count}",
       notVerifiable: "Vérifications trop serrées pour trancher : {count}",
       unread: "Tableaux illisibles : {count}",
+      engineUnavailable: "Contrôles non calculés, moteur de règles indisponible : {count}",
     },
     sheet: {
       title: "Fiche de lecture",
@@ -3266,6 +3274,10 @@ export const fr: Messages = {
       checked: "Faites : {passes}",
       notChecked: "Sans objet : {passes}",
       waiting: "En attente : {passes}",
+      stoppedAt: "Arrêté avant la fin, cette pièce peut n'être lue qu'en partie : {passes}",
+      unreadChecks: "Non lancé, la pièce n'a pas été lue : {passes}",
+      outOfScope: "Non lu par le modèle, son lot n'a pas été choisi : {passes}",
+      engineUnavailable: "{pass} : {count} contrôles non calculés, moteur de règles indisponible",
       findings: "Constats",
       triaged: "{triaged} triés sur {count}",
       pagesList: "Pages sans texte : {pages}",
@@ -3306,7 +3318,7 @@ export const fr: Messages = {
         interface_overlap: "Interface revendiquée des deux côtés",
         table_total: "Total d'un tableau",
         table_velocity: "Vitesse d'un tableau",
-        table_threshold: "Valeur d'un tableau face à une exigence",
+        table_balance: "Soufflage face à reprise sur une ligne de tableau",
       },
       detail: {
         listed: "{title}",

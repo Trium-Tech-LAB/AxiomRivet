@@ -256,14 +256,11 @@ describe("R82: the arithmetic of a table", () => {
   });
 
   it("sums the values above a total, within one table", () => {
-    const checks = tableChecks(
-      [
-        value({ value: "450", label: "Bureau 1", fragment: 1 }),
-        value({ value: "300", label: "Bureau 2", fragment: 2 }),
-        value({ value: "800", label: "Total", fragment: 3 }),
-      ],
-      [],
-    );
+    const checks = tableChecks([
+      value({ value: "450", label: "Bureau 1", fragment: 1 }),
+      value({ value: "300", label: "Bureau 2", fragment: 2 }),
+      value({ value: "800", label: "Total", fragment: 3 }),
+    ]);
     expect(checks).toHaveLength(1);
     expect(checks[0]).toMatchObject({ kind: "table_total", rule: "sum_balance" });
     expect(checks[0]?.inputs.map((i) => i.name)).toEqual(["total", "part.1", "part.2"]);
@@ -272,14 +269,11 @@ describe("R82: the arithmetic of a table", () => {
   it("finds a .docx table's column by position when its header states no unit", () => {
     const at = (row: number) =>
       ({ format: "docx", paragraph: row, cell: { table: 2, row, column: 1, span: 1 } }) as const;
-    const checks = tableChecks(
-      [
-        value({ value: "200", label: "Salle 1", header: null, anchor: at(1) }),
-        value({ value: "150", label: "Salle 2", header: null, anchor: at(2) }),
-        value({ value: "300", label: "Total", header: null, anchor: at(3) }),
-      ],
-      [],
-    );
+    const checks = tableChecks([
+      value({ value: "200", label: "Salle 1", header: null, anchor: at(1) }),
+      value({ value: "150", label: "Salle 2", header: null, anchor: at(2) }),
+      value({ value: "300", label: "Total", header: null, anchor: at(3) }),
+    ]);
     expect(checks.map((c) => c.kind)).toEqual(["table_total"]);
   });
 
@@ -289,32 +283,39 @@ describe("R82: the arithmetic of a table", () => {
       paragraph: 4,
       cell: { table: 1, row: 3, column: 0, span: 1 },
     };
-    const checks = tableChecks(
-      [
-        value({ value: "3600", anchor, header: "Débit" }),
-        value({ value: "0.25", unit: "m2", kind: "area", anchor, header: "Section" }),
-        value({ value: "4", unit: "m/s", kind: "velocity", anchor, header: "Vitesse" }),
-      ],
-      [],
-    );
+    const checks = tableChecks([
+      value({ value: "3600", anchor, header: "Débit" }),
+      value({ value: "0.25", unit: "m2", kind: "area", anchor, header: "Section" }),
+      value({ value: "4", unit: "m/s", kind: "velocity", anchor, header: "Vitesse" }),
+    ]);
     expect(checks.map((c) => c.rule)).toEqual(["stated_duct_velocity"]);
   });
 
-  it("compares with a requirement only when it is the one of its kind", () => {
-    const r = {
-      versionId: "v",
-      fragmentId: "f",
-      documentId: "d",
-      passage: "p",
-      quantityKind: "velocity",
-      comparator: "le" as const,
-      threshold: "5",
-      unit: "m/s",
-      tolerance: null,
-    };
-    const v = value({ value: "6", unit: "m/s", kind: "velocity", header: "Vitesse" });
-    expect(tableChecks([v], [r])).toHaveLength(1);
-    expect(tableChecks([v], [r, { ...r, versionId: "w", threshold: "2" }])).toHaveLength(0);
+  it("sets supply against extract on one row, and never compares a value with a requirement", () => {
+    const at = (row: number, column: number) =>
+      ({ format: "docx", paragraph: row, cell: { table: 1, row, column, span: 1 } }) as const;
+    const checks = tableChecks([
+      value({ value: "500", label: "Salle 1", header: "Soufflage (m3/h)", anchor: at(1, 1) }),
+      value({ value: "450", label: "Salle 1", header: "Reprise (m3/h)", anchor: at(1, 2) }),
+      value({ value: "6", unit: "m/s", kind: "velocity", header: "Vitesse", anchor: at(1, 3) }),
+    ]);
+    expect(checks.map((c) => [c.kind, c.rule])).toEqual([["table_balance", "sum_balance"]]);
+    expect(checks[0]?.inputs.map((i) => [i.name, i.value])).toEqual([
+      ["total", "500"],
+      ["part.1", "450"],
+    ]);
+    expect(checks[0]?.requirement.threshold).toBe("1");
+  });
+
+  it("leaves a row with two supply columns to a person", () => {
+    const at = (column: number) =>
+      ({ format: "docx", paragraph: 1, cell: { table: 1, row: 1, column, span: 1 } }) as const;
+    const checks = tableChecks([
+      value({ value: "500", label: "Salle 1", header: "Soufflage (m3/h)", anchor: at(1) }),
+      value({ value: "100", label: "Salle 1", header: "Air soufflé (m3/h)", anchor: at(2) }),
+      value({ value: "450", label: "Salle 1", header: "Reprise (m3/h)", anchor: at(3) }),
+    ]);
+    expect(checks.filter((c) => c.kind === "table_balance")).toHaveLength(0);
   });
 });
 

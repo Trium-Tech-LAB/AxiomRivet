@@ -1,12 +1,14 @@
 // R82: the arithmetic of the project manager's own tables, on values nobody validated. Pure.
 //
 // The values come from the calculation-note reader of R19 (its deterministic part: value, unit,
-// column header, row label, where it sits). Three kinds of check, each an engine request:
+// column header, row label, where it sits). Three kinds of check, each a generic rule kind of R20
+// that needs no other input (the one exception of R82: the engine on values nobody validated):
 // - a stated total against the values above it in its column (`sum_balance`);
-// - a stated velocity against the flow and the section of its row (`stated_duct_velocity`);
-// - a value against the one requirement of its quantity kind in its work package (`threshold`),
-//   only when exactly one such requirement exists, so that a general value is never applied to a
-//   column it may not concern.
+// - a stated velocity against the flow and the section of its row (`stated_duct_velocity`, a
+//   stated result against its stated inputs);
+// - the supply flow against the extract flow of one row (`sum_balance`).
+// A value is never compared with a requirement of the package: R82 allows that only against a
+// requirement on the same object, which a table row does not name.
 // The tolerance of an arithmetic check is the rounding of what is written: half a unit of the last
 // decimal shown, per value summed. No normative value is used. A run that finds no gap is counted
 // by the caller, never listed (R82).
@@ -19,23 +21,11 @@ export type TableValue = Pick<
   "fragment" | "offset" | "passage" | "value" | "unit" | "kind" | "header" | "label" | "anchor"
 >;
 
-export type TableRequirement = {
-  versionId: string;
-  fragmentId: string;
-  documentId: string;
-  passage: string;
-  quantityKind: string;
-  comparator: "le" | "lt" | "ge" | "gt";
-  threshold: string;
-  unit: string;
-  tolerance: string | null;
-};
-
 export type TableCheck = {
-  kind: "table_total" | "table_velocity" | "table_threshold";
+  kind: "table_total" | "table_velocity" | "table_balance";
   /** Stable within the piece: what the check is about, as written. */
   object: string;
-  rule: Extract<EngineRuleId, "sum_balance" | "stated_duct_velocity" | "threshold">;
+  rule: Extract<EngineRuleId, "sum_balance" | "stated_duct_velocity">;
   inputs: { name: string; value: string; unit: string }[];
   requirement: {
     comparator: "le" | "lt" | "ge" | "gt";
@@ -45,8 +35,6 @@ export type TableCheck = {
   };
   /** The values the check reads, in input order. */
   cites: TableValue[];
-  /** The requirement a `table_threshold` check compares with. */
-  against?: TableRequirement;
 };
 
 const TOTAL = /\b(total|totaux|sous[- ]total|somme|sum|subtotal|grand total)\b/iu;
@@ -165,34 +153,56 @@ function velocities(values: TableValue[]): TableCheck[] {
   return out;
 }
 
-/** A value against the one requirement of its kind in the work package. */
-function thresholds(values: TableValue[], requirements: TableRequirement[]): TableCheck[] {
+// Word edges by letter: \b does not take an accented letter for part of a word.
+const SUPPLY =
+  /(?<![\p{L}\d])(soufflage|souffl[ée]e?s?|insufflation|insuffl[ée]e?s?|air neuf|supply)(?![\p{L}\d])/iu;
+const EXTRACT =
+  /(?<![\p{L}\d])(reprise|extraction|extraite?s?|extract|exhaust|rejet)(?![\p{L}\d])/iu;
+
+/**
+ * Supply against extract on one row (a room or a zone, or the table's total): the flow in a supply
+ * column against the flow in an extract column. A deliberate imbalance (a room kept under
+ * pressure) is a possible gap a person dismisses with its reason, carried to the next run.
+ */
+function balances(values: TableValue[]): TableCheck[] {
+  const rows = new Map<string, TableValue[]>();
+  for (const v of values)
+    if (usable(v) && v.kind === "volume_flow" && v.header)
+      rows.set(placeOf(v).row, [...(rows.get(placeOf(v).row) ?? []), v]);
   const out: TableCheck[] = [];
-  for (const v of values) {
-    if (!usable(v) || (v.label && TOTAL.test(v.label))) continue;
-    const candidates = requirements.filter((r) => r.quantityKind === v.kind);
-    const against = candidates.length === 1 ? candidates[0] : undefined;
-    if (!against) continue;
+  for (const row of rows.values()) {
+    const side = (re: RegExp, other: RegExp) => {
+      const found = row.filter((v) => re.test(v.header ?? "") && !other.test(v.header ?? ""));
+      return found.length === 1 ? found[0] : undefined;
+    };
+    const supply = side(SUPPLY, EXTRACT);
+    const extract = side(EXTRACT, SUPPLY);
+    if (!supply || !extract) continue;
     out.push({
-      kind: "table_threshold",
-      object: `${v.label ?? v.passage} | ${v.header ?? ""}`.slice(0, 200),
-      rule: "threshold",
-      inputs: [{ name: "value", value: v.value, unit: v.unit as string }],
+      kind: "table_balance",
+      object:
+        `${supply.label ?? extract.label ?? supply.passage} | ${supply.header} / ${extract.header}`.slice(
+          0,
+          200,
+        ),
+      rule: "sum_balance",
+      inputs: [
+        { name: "total", value: supply.value, unit: supply.unit as string },
+        { name: "part.1", value: extract.value, unit: extract.unit as string },
+      ],
       requirement: {
-        comparator: against.comparator,
-        threshold: against.threshold,
-        unit: against.unit,
-        ...(against.tolerance && { tolerance: against.tolerance }),
+        comparator: "le",
+        threshold: roundingAllowance([supply.value, extract.value], 2),
+        unit: supply.unit as string,
       },
-      cites: [v],
-      against,
+      cites: [supply, extract],
     });
   }
   return out;
 }
 
 /** Every check the tables of one piece give, in reading order. */
-export function tableChecks(values: TableValue[], requirements: TableRequirement[]): TableCheck[] {
+export function tableChecks(values: TableValue[]): TableCheck[] {
   const ordered = [...values].sort((a, b) => a.fragment - b.fragment || a.offset - b.offset);
-  return [...totals(ordered), ...velocities(ordered), ...thresholds(ordered, requirements)];
+  return [...totals(ordered), ...velocities(ordered), ...balances(ordered)];
 }

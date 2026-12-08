@@ -67,7 +67,10 @@ async function drawingPdf() {
 const cellRow = (cells: string[]) =>
   new TableRow({ children: cells.map((c) => new TableCell({ children: [new Paragraph(c)] })) });
 
-/** Two tables of the project manager: the first adds up, the second does not. */
+/**
+ * Tables of the project manager: the first adds up, the second and third do not and read alike
+ * (same header, same label), and the fourth sets supply against extract, one room out of balance.
+ */
 async function scheduleDocx() {
   const doc = new Document({
     sections: [
@@ -89,6 +92,23 @@ async function scheduleDocx() {
               cellRow(["Salle 1", "200 m3/h"]),
               cellRow(["Salle 2", "150 m3/h"]),
               cellRow(["Total", "300 m3/h"]),
+            ],
+          }),
+          new Paragraph("Tableau des débits, niveau 3"),
+          new Table({
+            rows: [
+              cellRow(["Local", "Débit soufflé"]),
+              cellRow(["Salle 3", "120 m3/h"]),
+              cellRow(["Salle 4", "80 m3/h"]),
+              cellRow(["Total", "210 m3/h"]),
+            ],
+          }),
+          new Paragraph("Équilibre soufflage et reprise"),
+          new Table({
+            rows: [
+              cellRow(["Local", "Soufflage (m3/h)", "Reprise (m3/h)"]),
+              cellRow(["Bureau 3", "400", "400"]),
+              cellRow(["Bureau 4", "300", "250"]),
             ],
           }),
         ],
@@ -170,12 +190,27 @@ let model: CountingModel;
 
 const resolver = () => async () => model;
 
-/** Advances a run until it finishes or `max` units are done. */
-async function advanceAll(db: Db, userId: string, reviewId: string, max = 200) {
+/**
+ * Advances a run until it finishes or `max` units are done. At its call cap the run waits for a
+ * person: by default the test leaves the rest, as the screen's button does; "return" stops there.
+ */
+async function advanceAll(
+  db: Db,
+  userId: string,
+  reviewId: string,
+  max = 200,
+  atCap: "leave" | "return" = "leave",
+) {
+  let skip = false;
   for (let i = 0; i < max; i++) {
-    const r = await advanceReview(db, serviceClient(), userId, reviewId, resolver());
+    const r = await advanceReview(db, serviceClient(), userId, reviewId, resolver(), { skip });
+    skip = false;
     if (!r.ok) return r;
     if (r.finished) return r;
+    if (r.waiting) {
+      if (atCap === "return") return r;
+      skip = true;
+    }
   }
   throw new Error("the run did not finish");
 }
@@ -426,16 +461,40 @@ describe("contract baseline review (1.7)", () => {
     expect(busy).toEqual({ ok: false, error: "busy" });
     await ok(owner.db.rpc("release_review_lease", { p_review_id: reviewId, p_token: token }));
 
+    // At its cap the run waits for a person, with what is left counted; no call past the cap.
+    const waiting = await advanceAll(owner.db, owner.userId, reviewId, 200, "return");
+    expect(waiting).toMatchObject({ ok: true, waiting: "run_cap", pass: "requirements" });
+    const atCap = await readRun(owner.db, reviewId);
+    if (!atCap) throw new Error("run not readable");
+    expect(atCap.waiting).toBe(true);
+    expect(atCap.calls.used).toBe(2);
+    expect(model.calls).toBe(2);
+    const stopped = atCap.stops.find((s) => s.pass === "requirements");
+    expect(stopped?.reason).toBe("run_cap");
+    expect((stopped?.counts as { remaining?: number } | undefined)?.remaining).toBeGreaterThan(0);
+    // Waiting writes nothing more: a second advance at the cap adds no step.
+    await advanceReview(owner.db, serviceClient(), owner.userId, reviewId, resolver());
+    const still = await readRun(owner.db, reviewId);
+    if (!still) throw new Error("run not readable");
+    expect(still.stops.filter((s) => s.pass === "requirements")).toHaveLength(1);
+    expect(model.calls).toBe(2);
+    expect(
+      still.documents
+        .find((d) => d.documentId === docs.cctp)
+        ?.checks.find((c) => c.pass === "requirements"),
+    ).toMatchObject({ state: "stopped", reason: "run_cap" });
+
+    // A person adds one call: the pass goes on with it, then waits again; then leaves the rest.
+    await ok(owner.db.rpc("extend_baseline_review", { p_review_id: reviewId, p_calls: 1 }));
     const end = await advanceAll(owner.db, owner.userId, reviewId);
     expect(end).toMatchObject({ ok: true, finished: true });
     const run = await readRun(owner.db, reviewId);
     if (!run) throw new Error("run not readable");
-    // The cap stopped the requirements pass with fragments left; no call past the cap.
-    const stop = run.stops.find((s) => s.pass === "requirements");
-    expect(stop?.reason).toBe("run_cap");
-    expect((stop?.counts as { remaining: number }).remaining).toBeGreaterThan(0);
-    expect(run.calls.used).toBeLessThanOrEqual(2);
+    expect(run.calls).toMatchObject({ used: 3, cap: 3 });
     expect(model.calls).toBe(run.calls.used);
+    const left = run.ended.find((s) => s.pass === "requirements");
+    expect(left?.reason).toBe("left_by_person");
+    expect(run.waiting).toBe(false);
   }, 180_000);
 
   it("shows a reading sheet of counts per piece, never a score", async () => {
@@ -494,6 +553,12 @@ describe("contract baseline review (1.7)", () => {
     );
     expect(cited.map((c) => c.cited).sort()).toEqual(["A", "B"]);
     expect(cited.every((c) => c.code === "PLN-CVC-101" && c.inForce === "C")).toBe(true);
+    // A finding resting on a piece of the smoke control package is fire safety (R5a).
+    const smoke = run.findings.filter((f) =>
+      f.sources.some((x) => x.documentId === docs.smokeCctp || x.documentId === docs.smokeDpgf),
+    );
+    expect(smoke.length).toBeGreaterThan(0);
+    expect(smoke.every((f) => f.fireSafety)).toBe(true);
     // Every passage cited is an exact substring of its fragment.
     for (const f of run.findings)
       for (const s of f.sources.filter((x) => x.fragmentId)) {
@@ -527,14 +592,23 @@ describe("contract baseline review (1.7)", () => {
   it("computes the project manager's tables on values nobody validated: a possible gap shown, no gap only counted", async () => {
     const run = await readRun(owner.db, reviewId);
     if (!run) throw new Error("run not readable");
+    // Two wrong totals that read alike (same header, same label) are two findings, not one.
     const totals = run.findings.filter((f) => f.kind === "table_total");
-    expect(totals).toHaveLength(1);
-    expect(totals[0]?.sources.some((s) => s.passage?.includes("300 m3/h"))).toBe(true);
-    expect(totals[0]?.sources.some((s) => s.passage?.includes("250 m3/h"))).toBe(false);
-    expect(JSON.stringify(totals[0]?.detail)).not.toMatch(/"state"|satisfied|violated/);
+    expect(totals).toHaveLength(2);
+    expect(new Set(totals.map((f) => f.objectKey)).size).toBe(2);
+    expect(totals.some((f) => f.sources.some((s) => s.passage?.includes("300 m3/h")))).toBe(true);
+    expect(totals.some((f) => f.sources.some((s) => s.passage?.includes("210 m3/h")))).toBe(true);
+    expect(totals.some((f) => f.sources.some((s) => s.passage?.includes("250 m3/h")))).toBe(false);
+    for (const t of totals)
+      expect(JSON.stringify(t.detail)).not.toMatch(/"state"|satisfied|violated/);
+    // Supply against extract: the room out of balance only; the balanced one is counted.
+    const balances = run.findings.filter((f) => f.kind === "table_balance");
+    expect(balances).toHaveLength(1);
+    expect(balances[0]?.objectKey).toContain("Bureau 4");
     const counts = run.ended.find((s) => s.pass === "tables")?.counts as Record<string, number>;
-    expect(counts.noGap).toBeGreaterThanOrEqual(1);
-    expect(counts.gaps).toBe(1);
+    expect(counts.noGap).toBeGreaterThanOrEqual(2);
+    // Every gap counted is a finding listed (R79).
+    expect(counts.gaps).toBe(run.findings.filter((f) => f.pass === "tables").length);
     expect(totals[0]?.indicative).toBe(true);
   });
 
@@ -692,5 +766,42 @@ describe("contract baseline review (1.7)", () => {
     await ok(owner.db.rpc("cancel_baseline_review", { p_review_id: third }));
     const r = await advanceReview(owner.db, serviceClient(), owner.userId, third, resolver());
     expect(r).toEqual({ ok: false, error: "closed" });
+  });
+
+  it("reads a change order in force as a piece of the run, never as a piece the list left out", async () => {
+    const documentId = await must(
+      owner.db.rpc("import_change_order", {
+        p_project_id: projectId,
+        p_file_name: "FM-01.pdf",
+        p_sha256: digest(),
+        p_storage_path: `${projectId}/${digest()}`,
+        p_fragments: [{ ordinal: 0, article: "1", page: 1, text: "FM 01 : ajout d'une VEX-04." }],
+        p_number: "FM-01",
+        p_work_package_ids: [wp.cvc],
+      }),
+    );
+    for (const status of ["submitted", "accepted"] as const)
+      await ok(
+        owner.db.rpc("record_change_order_status", {
+          p_document_id: documentId,
+          p_status: status,
+          p_reason: `Recorded ${status}`,
+          ...(status === "accepted" && {
+            p_effective_on: new Date().toISOString().slice(0, 10),
+          }),
+        }),
+      );
+    const fourth = await start(owner.db, ["reading", "piece_list"], 0, []);
+    await advanceAll(owner.db, owner.userId, fourth);
+    const run = await readRun(owner.db, fourth);
+    if (!run) throw new Error("run not readable");
+    const sheet = run.documents.find((d) => d.documentId === documentId);
+    expect(sheet?.pieceKind).toBe("change_order");
+    expect(sheet?.notChecked).toContain("piece_list");
+    expect(
+      run.findings.some(
+        (f) => f.kind === "piece_not_listed" && f.sources.some((x) => x.documentId === documentId),
+      ),
+    ).toBe(false);
   });
 });

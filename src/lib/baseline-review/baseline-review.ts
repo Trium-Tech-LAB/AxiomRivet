@@ -4,8 +4,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
+import { INTERFACE_PROMPT_VERSION } from "../interfaces/prompt";
 import { NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
+import { REQUIREMENT_PROMPT_VERSION } from "../requirements/prompt";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
 import { allIn } from "../tags/tags.server";
@@ -67,8 +69,9 @@ async function piecesInForce(
       .range(from, to),
   );
   const refs = await pieceReferences(supabase, ids);
+  // The contract pieces and the change orders in force at the date (R79, R84).
   return docs
-    .filter((d) => d.phase === "contract")
+    .filter((d) => d.phase === "contract" || d.phase === "change_order")
     .map((d) => ({
       document_id: d.id,
       file_name: d.file_name,
@@ -186,7 +189,7 @@ export const quoteBaselineReview = createServerFn({ method: "GET" })
     };
   });
 
-export type ReviewError = "forbidden" | "open" | "closed" | "busy" | "invalid";
+export type ReviewError = "forbidden" | "open" | "closed" | "busy" | "invalid" | "over_quote";
 
 const failure = (code: string | undefined): ReviewError =>
   code === "42501"
@@ -211,13 +214,42 @@ export const startBaselineReview = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    // No call beyond the quote (R81): the quote is made again here, from what the caller may
+    // read, and the cap may not exceed it; adding calls later is a person's own decision.
+    let quoted = 0;
+    const modelPasses = (["requirements", "interfaces"] as const).filter((p) =>
+      data.passes.includes(p),
+    );
+    if (data.callCap > 0) {
+      if (modelPasses.length === 0 || data.workPackageIds.length === 0)
+        return { ok: false as const, error: "over_quote" as const };
+      const access = await accessOf(supabase, data.projectId);
+      if (!access.readable) return { ok: false as const, error: "forbidden" as const };
+      const pieces = await piecesInForce(supabase, data.projectId, data.effectiveOn);
+      const ids = new Set(
+        (await modelScope(supabase, pieces, data.workPackageIds)).map((f) => f.id),
+      );
+      for (const pass of modelPasses)
+        if (pass === "requirements" ? access.proposesRequirements : access.proposesInterfaces)
+          quoted += await remainingCalls(supabase, data.projectId, pass, ids);
+      if (data.callCap > quoted) return { ok: false as const, error: "over_quote" as const };
+    }
     const { error, data: id } = await supabase.rpc("start_baseline_review", {
       p_project_id: data.projectId,
       p_effective_on: data.effectiveOn,
       p_passes: data.passes,
       p_work_package_ids: data.workPackageIds,
       p_call_cap: data.callCap,
-      p_versions: { app: process.env.npm_package_version ?? "dev" },
+      // What the run ran with (R79): the application, the prompts, the rules, the quote.
+      p_versions: {
+        app: process.env.npm_package_version ?? "dev",
+        prompts: {
+          requirements: REQUIREMENT_PROMPT_VERSION,
+          interfaces: INTERFACE_PROMPT_VERSION,
+        },
+        rules: { sum_balance: 1, stated_duct_velocity: 1 },
+        quotedCalls: quoted,
+      },
     });
     if (error) return { ok: false as const, error: failure(error.code) };
     return { ok: true as const, reviewId: id };
@@ -225,11 +257,16 @@ export const startBaselineReview = createServerFn({ method: "POST" })
 
 /** One bounded unit of the run; the screen calls it again while it stays open. */
 export const advanceBaselineReview = createServerFn({ method: "POST" })
-  .validator(z.object({ reviewId: z.uuid() }))
+  .validator(z.object({ reviewId: z.uuid(), skip: z.boolean().optional() }))
   .handler(async ({ data }) => {
     const { supabase, user } = await requireUser();
-    return advanceReview(supabase, serviceClient(), user.id, data.reviewId, (task) =>
-      resolveModel(task),
+    return advanceReview(
+      supabase,
+      serviceClient(),
+      user.id,
+      data.reviewId,
+      (task) => resolveModel(task),
+      { skip: data.skip === true },
     );
   });
 

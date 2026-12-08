@@ -3134,12 +3134,14 @@ export const en = {
       estimate:
         "Estimate: prompt length at 4 to 2.5 characters a token, 50 to 1,500 output tokens a call. Text already examined takes its earlier answer without a call.",
       callCap: "Call cap of this review",
-      callCapHint: "The model passes stop at this number of calls; you can add more later.",
+      callCapHint:
+        "The model passes stop at this number of calls, at most the quote. The review then waits for you: add calls, or leave the rest.",
       submit: "Start the review",
       errors: {
         open: "A review is already open on this project.",
         forbidden: "You cannot start a review on this project.",
         invalid: "The review could not be started.",
+        over_quote: "The call cap is above the quote: lower it, or quote again.",
       },
     },
     progress: {
@@ -3155,6 +3157,9 @@ export const en = {
       extend: "Add calls",
       extendCalls: "Calls to add",
       failed: "The review could not advance. Try again.",
+      waitingCap:
+        "The review waits at its call cap: add calls to go on, or leave the rest of this check.",
+      leave: "Leave the rest",
       stops: {
         call_cap: "{pass}: stopped, the deployment's monthly call cap is reached.",
         run_cap: "{pass}: stopped at this review's call cap.",
@@ -3163,6 +3168,9 @@ export const en = {
         not_allowed: "{pass}: not run, your role cannot record these proposals.",
         nothing_to_do: "{pass}: nothing to compare.",
         cancelled_by_person: "Stopped by a person.",
+        not_sent:
+          "{pass}: stopped, what remains may not be sent to the model (deployment setting).",
+        left_by_person: "{pass}: the rest left by a person at the call cap.",
       },
       remaining: {
         one: "{count} fragment left to examine.",
@@ -3192,6 +3200,7 @@ export const en = {
       noGap: "Checks that found no gap (counted only, never shown as a result): {count}",
       notVerifiable: "Checks too close to decide: {count}",
       unread: "Tables that could not be read: {count}",
+      engineUnavailable: "Checks not computed, the rule engine was unavailable: {count}",
     },
     sheet: {
       title: "Reading sheet",
@@ -3216,6 +3225,10 @@ export const en = {
       checked: "Done: {passes}",
       notChecked: "Not applicable: {passes}",
       waiting: "Waiting: {passes}",
+      stoppedAt: "Stopped before its end, this piece may be partly read: {passes}",
+      unreadChecks: "Not run, the piece was not read: {passes}",
+      outOfScope: "Not read by the model, its work package was not chosen: {passes}",
+      engineUnavailable: "{pass}: {count} checks not computed, the rule engine was unavailable",
       findings: "Findings",
       triaged: "{triaged} of {count} triaged",
       pagesList: "Pages without text: {pages}",
@@ -3256,7 +3269,7 @@ export const en = {
         interface_overlap: "Interface claimed by both sides",
         table_total: "Total of a table",
         table_velocity: "Velocity in a table",
-        table_threshold: "Value of a table against a requirement",
+        table_balance: "Supply against extract on one row of a table",
       },
       detail: {
         listed: "{title}",

@@ -39,8 +39,17 @@ export type DocumentSheet = {
     rowsSkipped: number | null;
     unreadable: string | null;
   } | null;
-  /** Passes that apply to this kind of piece, and whether each is done in this run. */
-  checks: { pass: ReviewPass; done: boolean }[];
+  /**
+   * Passes that apply to this kind of piece, and what each did with this piece: done, waiting,
+   * stopped before its end (with why), not run because the piece was not read, not read by the
+   * model because its work package was not chosen, or done with checks the engine could not run.
+   */
+  checks: {
+    pass: ReviewPass;
+    state: "done" | "waiting" | "stopped" | "unread" | "out_of_scope" | "partial";
+    reason?: string;
+    count?: number;
+  }[];
   /** Passes chosen for the run that do not apply to this kind of piece. */
   notChecked: ReviewPass[];
   findings: number;
@@ -107,8 +116,10 @@ export type RunView = {
   lifted: { kind: FindingKind; objectKey: string }[];
   /** The last step of each pass that ended (done or stopped), with its counts. */
   ended: StepView[];
-  /** Stops of the model passes (cap, provider, error): what a person may act on. */
+  /** Stops of the model passes (cap, provider, error) not followed by more work on that pass. */
   stops: StepView[];
+  /** The run waits at its cap for a person: more calls, or leaving what remains. */
+  waiting: boolean;
 };
 
 export type PieceListView = {
@@ -236,7 +247,7 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
     validatedFeatures(user),
   ]);
   const ids = documents.map((d) => d.document_id);
-  const [docs, sources, codes, refs] = await Promise.all([
+  const [docs, sources, codes, refs, links] = await Promise.all([
     allIn(ids, (chunk, from, to) =>
       user
         .from("document")
@@ -265,6 +276,14 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
         .range(from, to),
     ),
     pieceReferences(user, ids),
+    allIn(ids, (chunk, from, to) =>
+      user
+        .from("document_work_package")
+        .select("document_id, work_package_id")
+        .in("document_id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
   ]);
   const keys = [...new Set([...findings, ...(previous ?? [])].map((f) => f.finding_key))];
   const triage = await allIn(keys, (chunk, from, to) =>
@@ -277,17 +296,18 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
       .range(from, to),
   );
   // A changed finding shows the triage of its earlier form: the rows of the same kind and object.
-  const objectRows = await allIn(
-    [...new Set(findings.map((f) => f.object_key))],
-    (chunk, from, to) =>
+  // Matched here, never in a filter: an object key is text read from a piece.
+  const objects = new Set(findings.map((f) => `${f.kind}|${f.object_key}`));
+  const objectRows = (
+    await all((from, to) =>
       user
         .from("baseline_finding")
         .select("finding_key, kind, object_key")
         .eq("project_id", r.project_id)
-        .in("object_key", chunk)
         .order("seq")
         .range(from, to),
-  );
+    )
+  ).filter((o) => objects.has(`${o.kind}|${o.object_key}`));
   const earlierKeys = [...new Set(objectRows.map((o) => o.finding_key))].filter(
     (k) => !keys.includes(k),
   );
@@ -377,6 +397,53 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
   const passes = r.passes as ReviewPass[];
   const donePasses = new Set(steps.filter((s) => s.state === "done").map((s) => s.pass));
   const reading = new Map(readings.map((x) => [x.document_id, x]));
+  // The stop each model pass ended on, when it ended on one.
+  const stopOf = new Map<ReviewPass, string>();
+  for (const p of MODEL_PASSES) {
+    const own = steps.filter((s) => s.pass === p);
+    const lastStop = own.filter((s) => s.state === "stopped").at(-1);
+    if (lastStop && !own.some((s) => s.seq > lastStop.seq && s.state === "progress"))
+      stopOf.set(p, lastStop.reason ?? "model_error");
+  }
+  // The tables pass's own counts for each piece.
+  const tableCounts = new Map<string, Record<string, number>>();
+  for (const s of steps)
+    if (s.pass === "tables" && s.state === "progress") {
+      const c = s.counts as Record<string, unknown>;
+      if (typeof c.documentId === "string")
+        tableCounts.set(c.documentId, c as Record<string, number>);
+    }
+  const chosen = new Set(packages.map((p) => p.work_package_id));
+  const linked = new Map<string, string[]>();
+  for (const l of links)
+    linked.set(l.document_id, [...(linked.get(l.document_id) ?? []), l.work_package_id]);
+  const pieceState = (
+    p: ReviewPass,
+    documentId: string,
+    unreadable: boolean,
+  ): DocumentSheet["checks"][number] => {
+    if (MODEL_PASSES.includes(p)) {
+      const wps = linked.get(documentId) ?? [];
+      if (chosen.size === 0 || (wps.length > 0 && !wps.some((w) => chosen.has(w))))
+        return { pass: p, state: "out_of_scope" };
+    }
+    if (unreadable && p !== "differing_values" && !MODEL_PASSES.includes(p))
+      return { pass: p, state: "unread" };
+    if (p === "tables") {
+      const c = tableCounts.get(documentId);
+      if (c?.unread) return { pass: p, state: "unread" };
+      if (c?.engineUnavailable)
+        return {
+          pass: p,
+          state: "partial",
+          reason: "engine_unavailable",
+          count: c.engineUnavailable,
+        };
+    }
+    const stop = stopOf.get(p);
+    if (stop) return { pass: p, state: "stopped", reason: stop };
+    return { pass: p, state: donePasses.has(p) ? "done" : "waiting" };
+  };
   const sheets: DocumentSheet[] = documents
     .map((d) => {
       const doc = docName.get(d.document_id);
@@ -398,7 +465,7 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
               unreadable: x.unreadable,
             }
           : null,
-        checks: applying.map((p) => ({ pass: p, done: donePasses.has(p) })),
+        checks: applying.map((p) => pieceState(p, d.document_id, Boolean(x?.unreadable))),
         notChecked: passes.filter((p) => p !== "reading" && !passApplies(p, d.piece_kind)),
         findings: own.length,
         triaged: own.filter((f) => f.triage && f.triage.status !== "to_triage").length,
@@ -443,8 +510,17 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
     lifted: comparison.lifted.map((f) => ({ kind: f.kind, objectKey: f.objectKey })),
     ended,
     stops: steps
-      .filter((s) => s.state === "stopped" && MODEL_PASSES.includes(s.pass as ReviewPass))
+      .filter(
+        (s) =>
+          s.state === "stopped" &&
+          MODEL_PASSES.includes(s.pass as ReviewPass) &&
+          !steps.some((o) => o.seq > s.seq && o.pass === s.pass && o.state === "progress"),
+      )
       .map(stepView),
+    waiting: (() => {
+      const last = steps.at(-1);
+      return stateOf(steps) === "open" && last?.state === "stopped" && last.reason === "run_cap";
+    })(),
   };
 }
 

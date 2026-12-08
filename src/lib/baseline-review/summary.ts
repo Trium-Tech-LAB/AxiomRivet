@@ -68,7 +68,7 @@ export function findingSummary(f: { kind: FindingKind; detail: Json }, t: T): st
       return t("baselineReview.findings.detail.interface", { subject: text(d.subject) });
     case "table_total":
     case "table_velocity":
-    case "table_threshold": {
+    case "table_balance": {
       const r = (d.threshold ?? {}) as { comparator?: string; threshold?: string; unit?: string };
       return t("baselineReview.findings.detail.table", {
         rule: t(`checks.rules.${text(d.rule)}` as MessageKey),
