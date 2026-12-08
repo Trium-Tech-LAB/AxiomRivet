@@ -60,7 +60,7 @@ export const en = {
       in: "You give it",
       out: "You get",
       contract: "Contract documents",
-      contractHint: "Specification, schedules, drawings, change orders",
+      contractHint: "Technical clauses, schedules, drawings, change orders",
       deliverables: "Design office deliverables",
       deliverablesHint: "Calculation notes, datasheets, drawings",
       comments: "Client comments",
@@ -88,7 +88,7 @@ export const en = {
       },
       upload: {
         title: "You add the documents",
-        text: "Specification, calculation notes, datasheets, client comments.",
+        text: "Contract documents, calculation notes, datasheets, client comments.",
       },
       read: {
         title: "A language model reads",
@@ -116,7 +116,7 @@ export const en = {
       intro: "Each one does what the other cannot.",
       llm: {
         title: "Language model (LLM)",
-        can: "Reads free text: specifications, comments, notes.",
+        can: "Reads free text: contract documents, comments, notes.",
         cannot: "Can misread or make things up.",
         guard:
           "Safeguard: each quote is looked up word for word in the document, otherwise the proposal is rejected.",
@@ -136,7 +136,7 @@ export const en = {
       requirementText: "“Air velocity in the ducts: 5 m/s at most.”",
       engine: "Rust",
       lean: "Lean 4",
-      requirementSource: "Specification, article 4.2",
+      requirementSource: "Technical clauses, article 4.2",
       values: "2. The values of the note",
       calculation: "3. The calculation",
       formula: "velocity = air flow ÷ duct cross-section",

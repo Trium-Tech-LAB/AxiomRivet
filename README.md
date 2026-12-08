@@ -19,7 +19,7 @@ requests that may fall outside the contract. A human validates every line.
 ```mermaid
 flowchart LR
   subgraph in["You give it"]
-    A["Contract documents<br/>specification, schedules, drawings, change orders"]
+    A["Contract documents<br/>technical clauses, schedules, drawings, change orders"]
     B["Design office deliverables<br/>calculation notes, datasheets, drawings"]
     C["Client comments<br/>review sheet, annotated PDF, BCF"]
   end
@@ -64,11 +64,11 @@ which compute and prove.
 
 | | Language model (LLM) | Rust engine and Lean 4 |
 | --- | --- | --- |
-| Can | Read free text: specifications, comments, notes | Compute exactly and prove the result |
+| Can | Read free text: contract documents, comments, notes | Compute exactly and prove the result |
 | Cannot | Read without error: it can misread or make things up | Read a PDF or understand a sentence |
 | Safeguard | Each quote is looked up word for word in the document, otherwise the proposal is rejected | It only receives values that a person has checked |
 
-**An invented example.** The specification says "air velocity in the ducts: 5 m/s at most". The
+**An invented example.** A contract document says "air velocity in the ducts: 5 m/s at most". The
 calculation note gives duct D-12 at 1,620 m³/h and duct D-14 at 2,160 m³/h, both 400 × 250 mm.
 A person checks those values against the note; the engine computes velocity = air flow ÷ duct
 cross-section and Lean 4 proves each comparison:

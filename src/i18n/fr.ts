@@ -61,7 +61,7 @@ export const fr: Messages = {
       in: "Vous lui donnez",
       out: "Vous obtenez",
       contract: "Pièces du marché",
-      contractHint: "CCTP, annexes, plans, fiches modificatives",
+      contractHint: "Clauses techniques, annexes, plans, fiches modificatives",
       deliverables: "Livrables du bureau d'études",
       deliverablesHint: "Notes de calcul, fiches techniques, plans",
       comments: "Remarques du client",
@@ -89,7 +89,7 @@ export const fr: Messages = {
       },
       upload: {
         title: "Vous déposez les documents",
-        text: "CCTP, notes de calcul, fiches techniques, remarques du client.",
+        text: "Pièces du marché, notes de calcul, fiches techniques, remarques du client.",
       },
       read: {
         title: "Un modèle de langage lit",
@@ -117,7 +117,7 @@ export const fr: Messages = {
       intro: "Chacun fait ce que l'autre ne sait pas faire.",
       llm: {
         title: "Modèle de langage (LLM)",
-        can: "Lit le texte libre : CCTP, remarques, notes.",
+        can: "Lit le texte libre : pièces du marché, remarques, notes.",
         cannot: "Peut mal lire ou inventer.",
         guard:
           "Garde-fou : chaque citation est recherchée mot pour mot dans le document, sinon la proposition est rejetée.",
@@ -137,7 +137,7 @@ export const fr: Messages = {
       requirementText: "« Vitesse de l'air dans les gaines : 5 m/s au plus. »",
       engine: "Rust",
       lean: "Lean 4",
-      requirementSource: "CCTP, article 4.2",
+      requirementSource: "Clauses techniques, article 4.2",
       values: "2. Les valeurs de la note",
       calculation: "3. Le calcul",
       formula: "vitesse = débit d'air ÷ section de la gaine",
