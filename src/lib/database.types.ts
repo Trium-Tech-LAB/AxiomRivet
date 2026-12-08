@@ -5848,6 +5848,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"check_blocks_approval":
+{ Args: { "p_check_id": string }; Returns: boolean
+                           },
 "check_fire_safety":
 { Args: { "p_deliverable_id": string,"p_requirement_id": string,"p_version_id"?: string }; Returns: string
                            },
@@ -6059,6 +6062,11 @@ isOneToOne: false
                            },
 "enter_check_label":
 { Args: { "p_check_id": string,"p_fragment_id"?: string,"p_label": string,"p_name": string,"p_note"?: string,"p_passage"?: string,"p_source": Database["public"]['Enums']["value_source"] }; Returns: string
+                           },
+"entry_check_states":
+{ Args: { "p_project_id": string }; Returns: {
+              "checks": number,"deliverable_id": string,"entry_id": string,"index_label": string,"state": string
+            }[]
                            },
 "entry_checklist":
 { Args: { "p_entry_id": string }; Returns: {
@@ -6352,6 +6360,9 @@ isOneToOne: false
                            },
 "no_gap_hidden":
 { Args: { "p_rule": Database["public"]['Enums']["check_rule"],"p_rule_version": number }; Returns: boolean
+                           },
+"note_blocking_checks":
+{ Args: { "p_entry_id": string,"p_index": string }; Returns: string[]
                            },
 "note_item_states":
 { Args: { "p_document_id": string }; Returns: {

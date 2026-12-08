@@ -473,6 +473,19 @@ describe("calculation note inventory (R19)", () => {
     expect((await counts(owner.db, doc.xlsx))?.pending).toBe(0);
     done(await validate());
     done(await event(checker.db, entry.external, "verified"));
+    // Audit lot 4 (J7): the register does not approve the note while one of its checks shows a
+    // gap; the entry's screen counts the checks of the note by the state they show.
+    expect(code(await event(approver.db, entry.external, "approved"))).toBe("AR114");
+    expect(ok(await approver.db.rpc("entry_check_states", { p_project_id: projectId }))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          entry_id: entry.external,
+          index_label: "A",
+          state: "violated",
+          checks: 1,
+        }),
+      ]),
+    );
     // The approver lets the violated result through with a derogation: ours only.
     done(
       await approver.db.rpc("grant_derogation", {
@@ -481,6 +494,17 @@ describe("calculation note inventory (R19)", () => {
         p_reason: "Accepted by the project manager for this office.",
       }),
     );
+    // The derogation alone opens nothing: the revision that carries it is approved first.
+    expect(code(await event(approver.db, entry.external, "approved"))).toBe("AR114");
+    done(
+      await approver.db.rpc("approve_revision", {
+        p_revision_id: revisionId,
+        p_action: "approve",
+        p_reason: "Approved with the derogation",
+        p_content_digest: content_digest,
+      }),
+    );
+    done(await event(approver.db, entry.external, "approved"));
   });
 
   it("shows the design office its own notes' results, never derogations nor other notes", async () => {

@@ -319,6 +319,17 @@ export async function readEntry(
   );
   // R37b: the checklist before sending, marked at verification for the current drafting round.
   const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
+  // Audit lot 4 (J7): the checks of the note read at the current index, by the state they show.
+  const noteChecks: Record<string, number> = {};
+  if (state.data.kind === "calculation_note" && state.data.index_label) {
+    const states = await supabase.rpc("entry_check_states", {
+      p_project_id: state.data.project_id ?? "",
+    });
+    if (states.error) throw new Error(states.error.message);
+    for (const c of states.data ?? [])
+      if (c.entry_id === entryId && c.index_label === state.data.index_label)
+        noteChecks[c.state] = (noteChecks[c.state] ?? 0) + c.checks;
+  }
   const base = toRow(state.data);
   const steering = await readSteering(supabase, state.data.project_id, base, calibrationRead);
   return {
@@ -328,6 +339,7 @@ export async function readEntry(
     neededBy: steering.neededBy,
     events: events.data ?? [],
     checklist,
+    noteChecks,
     exchange,
     remarks: (remarks?.data ?? []).map((r) => ({
       id: r.id,

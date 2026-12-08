@@ -1406,6 +1406,8 @@ export const en = {
         "The list of fire safety checks to acknowledge changed since you read it: read it again.",
       wrongStage:
         "This revision is not at this stage, or a check has no result on its current values.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       noAccount: "No account has this e-mail.",
@@ -2622,6 +2624,13 @@ export const en = {
     },
   },
   register: {
+    noteChecks: {
+      title: "Checks of the note read at index {index}",
+      count: ": {count}",
+      blocking:
+        "The approval of this index waits while a check shows a gap or is to run again, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+      open: "Open the checks",
+    },
     open: "Deliverables",
     title: "Deliverables",
     empty: "No document yet: add one or import a list.",
@@ -2918,6 +2927,8 @@ export const en = {
       stale: "Refused.",
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
@@ -3139,6 +3150,8 @@ export const en = {
     errors: {
       forbidden: "Your role does not allow this.",
       wrongStage: "This document is not at that step.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       linkRule:

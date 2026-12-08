@@ -1423,6 +1423,8 @@ export const fr: Messages = {
         "La liste des vérifications de sécurité incendie à acquitter a changé depuis votre lecture : relisez-la.",
       wrongStage:
         "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart ou est à relancer. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       noAccount: "Aucun compte n'a cet e-mail.",
@@ -2663,6 +2665,13 @@ export const fr: Messages = {
     },
   },
   register: {
+    noteChecks: {
+      title: "Vérifications de la note lue à l'indice {index}",
+      count: " : {count}",
+      blocking:
+        "L'approbation de cet indice attend tant qu'une vérification montre un écart ou est à relancer, sauf si la dernière révision de la note a été approuvée dans le circuit des vérifications et que rien n'a changé depuis.",
+      open: "Ouvrir les vérifications",
+    },
     open: "Livrables",
     title: "Livrables",
     empty: "Aucun document : ajoutez-en un ou importez une liste.",
@@ -2959,6 +2968,8 @@ export const fr: Messages = {
       stale: "Refusé.",
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart ou est à relancer. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
@@ -3185,6 +3196,8 @@ export const fr: Messages = {
     errors: {
       forbidden: "Votre rôle ne permet pas cette action.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart ou est à relancer. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       linkRule: "Refusé : ces documents sont déjà liés ainsi, ou c'était déjà retiré ou levé.",

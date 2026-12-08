@@ -785,6 +785,68 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
   );
 }
 
+/** Shown first: what stands in the way of the approval, then what a person weighs. */
+const NOTE_CHECK_STATES = [
+  "violated",
+  "possible_gap",
+  "to_revalidate",
+  "not_verifiable",
+  "not_run",
+  "not_shown_fire_safety",
+  "not_applicable",
+  "satisfied",
+] as const;
+const BLOCKING_STATES: readonly string[] = ["violated", "possible_gap", "to_revalidate"];
+
+/**
+ * Audit lot 4 (J7): the checks of the calculation note read at the current index, counted by the
+ * state they show, with what the approval of the index waits for. Counts, never a statement on
+ * the note.
+ */
+function NoteChecks({
+  projectId,
+  index,
+  counts,
+}: {
+  projectId: string;
+  index: string | null;
+  counts: Record<string, number>;
+}) {
+  const t = useT();
+  const shown = NOTE_CHECK_STATES.filter((state) => (counts[state] ?? 0) > 0);
+  if (shown.length === 0 || !index) return null;
+  const blocking = shown.some((state) => BLOCKING_STATES.includes(state));
+  return (
+    <section
+      aria-label={t("register.noteChecks.title", { index })}
+      className="flex flex-col gap-2 rounded-xl border px-5 py-4 text-sm"
+      data-testid="note-checks"
+    >
+      <h3 className="font-semibold">{t("register.noteChecks.title", { index })}</h3>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1">
+        {shown.map((state) => (
+          <li key={state} data-testid={`note-checks-${state}`}>
+            {state === "not_run" ? t("checks.noResult") : t(`checks.states.${state}`)}
+            {t("register.noteChecks.count", { count: counts[state] ?? 0 })}
+          </li>
+        ))}
+      </ul>
+      {blocking && (
+        <p className="text-muted-foreground" data-testid="note-checks-blocking">
+          {t("register.noteChecks.blocking")}
+        </p>
+      )}
+      <Link
+        to="/projects/$projectId/checks"
+        params={{ projectId }}
+        className="self-start underline underline-offset-4"
+      >
+        {t("register.noteChecks.open")}
+      </Link>
+    </section>
+  );
+}
+
 export function EntryDetail({
   projectId,
   entry,
@@ -859,6 +921,7 @@ export function EntryDetail({
         }
       />
       <Refusal error={error} />
+      <NoteChecks projectId={projectId} index={row.index} counts={entry.noteChecks} />
 
       {(row.step === "verification" || row.step === "approval") && entry.checklist.length > 0 && (
         <EntryChecklist
