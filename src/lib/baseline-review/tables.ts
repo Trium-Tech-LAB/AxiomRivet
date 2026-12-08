@@ -80,16 +80,15 @@ function placeOf(v: TableValue): { table: string; row: string } {
 }
 
 /**
- * The column a value sits in: its header as read, else, in a .docx or a sheet, the column's
- * position (a header that states no unit is not kept by the reader). A PDF value needs a header.
+ * The column a value sits in: in a .docx table or a sheet, the column's position, so that two
+ * columns under one header stay apart; elsewhere its header as read (a PDF value needs one).
  */
 function columnOf(v: TableValue): string | null {
   const { table } = placeOf(v);
-  if (v.header) return `${table}|${v.header}`;
   const a = v.anchor;
-  if (a.format === "docx") return a.cell ? `${table}|c${a.cell.column}` : null;
-  if (a.format === "pdf") return null;
-  return `${table}|${a.cell.replace(/[0-9]+$/, "")}`;
+  if (a.format === "docx" && a.cell) return `${table}|c${a.cell.column}`;
+  if (a.format === "xlsx") return `${table}|${a.cell.replace(/[0-9]+$/, "")}`;
+  return v.header ? `${table}|${v.header}` : null;
 }
 
 /**

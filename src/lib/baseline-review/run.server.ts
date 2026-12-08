@@ -872,7 +872,19 @@ async function modelPass(ctx: Context, pass: "requirements" | "interfaces"): Pro
     await ctx.writer.step(pass, "stopped", { reason: "call_cap" });
     return { done: true, counts: { stopped: "call_cap" } };
   }
-  if (!result || result.remaining === 0) return { done: true };
+  if (!result) return { done: true };
+  // A call the model failed is never counted as read: when nothing else remains, or when no call
+  // of the batch got an answer, the pass stops on it, said so on the reading sheet, rather than
+  // finishing as if every fragment had been examined.
+  const failed = result.refused.filter((r) => r.reason === "model_error").length;
+  if (failed > 0 && (result.remaining === 0 || result.examined === 0)) {
+    await ctx.writer.step(pass, "stopped", {
+      reason: "model_error",
+      counts: { failed, remaining: result.remaining },
+    });
+    return { done: true, counts: { failed, remaining: result.remaining, stopped: "model_error" } };
+  }
+  if (result.remaining === 0) return { done: true };
   if (meter.calls === 0) {
     // Calls were allowed and none was made with work left: what remains may not be sent to the
     // model (a deployment's switch on standards, R17); nothing more will come of this pass.

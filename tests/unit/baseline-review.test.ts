@@ -277,6 +277,27 @@ describe("R82: the arithmetic of a table", () => {
     expect(roundingAllowance(["100", "100", "200.5"])).toBe("1.05");
   });
 
+  it("keeps two columns under one header apart", () => {
+    const at = (cell: string) => ({
+      anchor: { format: "xlsx" as const, sheet: "Bilan", cell, formula: null, hidden: false },
+      header: "Puissance (W)",
+      unit: "W",
+      kind: "power" as TableValue["kind"],
+    });
+    const checks = tableChecks([
+      value({ value: "100", label: "Local 1", fragment: 1, ...at("B2") }),
+      value({ value: "200", label: "Local 1", fragment: 1, offset: 10, ...at("C2") }),
+      value({ value: "300", label: "Local 2", fragment: 2, ...at("B3") }),
+      value({ value: "400", label: "Local 2", fragment: 2, offset: 10, ...at("C3") }),
+      value({ value: "400", label: "Total", fragment: 3, ...at("B4") }),
+      value({ value: "600", label: "Total", fragment: 3, offset: 10, ...at("C4") }),
+    ]);
+    expect(checks.map((c) => c.inputs.map((i) => i.value))).toEqual([
+      ["400", "100", "300"],
+      ["600", "200", "400"],
+    ]);
+  });
+
   it("leaves a total to a person when a cell of its column could not be read", () => {
     const at = (cell: string) => ({
       anchor: { format: "xlsx" as const, sheet: "Bilan", cell, formula: null, hidden: false },
@@ -315,7 +336,7 @@ describe("R82: the arithmetic of a table", () => {
         value: "500",
         label: "Poste 1",
         unit: "W",
-        kind: "power",
+        kind: "power" as TableValue["kind"],
         header: "P (W)",
         fragment: 1,
       }),
@@ -323,7 +344,7 @@ describe("R82: the arithmetic of a table", () => {
         value: "500",
         label: "Poste 2",
         unit: "W",
-        kind: "power",
+        kind: "power" as TableValue["kind"],
         header: "P (W)",
         fragment: 2,
       }),
@@ -331,7 +352,7 @@ describe("R82: the arithmetic of a table", () => {
         value: "-100",
         label: "Abattement",
         unit: "W",
-        kind: "power",
+        kind: "power" as TableValue["kind"],
         header: "P (W)",
         fragment: 3,
       }),
@@ -339,7 +360,7 @@ describe("R82: the arithmetic of a table", () => {
         value: "900",
         label: "Total",
         unit: "W",
-        kind: "power",
+        kind: "power" as TableValue["kind"],
         header: "P (W)",
         fragment: 4,
       }),
@@ -353,7 +374,7 @@ describe("R82: the arithmetic of a table", () => {
         value: "1.200",
         label: "Poste 1",
         unit: "W",
-        kind: "power",
+        kind: "power" as TableValue["kind"],
         ambiguous: true,
         fragment: 1,
       }),
