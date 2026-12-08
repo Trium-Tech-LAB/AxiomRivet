@@ -4373,6 +4373,32 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"review_return_code": {
+                  Row: {
+                    "author_id": string,"code": string,"created_at": string,"id": string,"project_id": string,"return_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"code": string,"created_at"?: string,"id"?: string,"project_id": string,"return_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"code"?: string,"created_at"?: string,"id"?: string,"project_id"?: string,"return_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_return_code_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "review_return_code_return_id_fkey"
+      columns: ["return_id"]
+isOneToOne: false
+      referencedRelation: "review_return"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"review_sheet_mapping": {
                   Row: {
                     "code_cell": string | null,"columns": NonNullable<Json>,"created_at": string,"created_by": string,"id": string,"project_id": string,"seq": number,"sheet": string
@@ -6607,6 +6633,9 @@ isOneToOne: false
 "record_remark_status":
 { Args: { "p_comment_id": string,"p_note"?: string,"p_review_code"?: string,"p_source": Database["public"]['Enums']["remark_status_source"],"p_source_document_id"?: string,"p_status": Database["public"]['Enums']["remark_follow_status"] }; Returns: string
                            },
+"record_return_code":
+{ Args: { "p_code": string,"p_entry_id": string }; Returns: string
+                           },
 "record_review_reading":
 { Args: { "p_actor_id": string,"p_document_id": string,"p_fragments": number,"p_pages": number,"p_pages_without_text": (number)[],"p_review_id": string,"p_rows_read": number,"p_rows_skipped": number,"p_tags"?: Json,"p_token": string,"p_unreadable": string }; Returns: undefined
                            },
@@ -6839,6 +6868,9 @@ isOneToOne: false
                            },
 "result_stale":
 { Args: { "p_as_of"?: string,"p_result_id": string }; Returns: boolean
+                           },
+"return_code_of":
+{ Args: { "p_imported": string,"p_return_id": string }; Returns: string
                            },
 "return_index":
 { Args: { "p_cause"?: Database["public"]['Enums']["refusal_cause"],"p_entry_id": string,"p_kind": Database["public"]['Enums']["index_event_kind"],"p_reason": string,"p_remarks"?: (string)[] }; Returns: string

@@ -2718,7 +2718,7 @@ export const fr: Messages = {
       deposit: "À déposer",
       visa: "Visa",
       sort: "Tri",
-      code: "Code à associer",
+      code: "Code de visa à saisir ou à associer",
       done: "Cycle terminé",
     },
     statuses: { to_do: "À faire", in_progress: "En cours", validated: "Validé" },
@@ -2770,6 +2770,8 @@ export const fr: Messages = {
       indexFileHint:
         "Importé comme document d'exécution de cet indice, pour être lu : une note de calcul n'est vérifiée qu'une fois son inventaire réglé.",
       verifyReason: "Motif pour vérifier sans les passages non examinés",
+      returnCode: "Code du visa reçu",
+      recordReturnCode: "Enregistrer le code",
       verify: "Vérifié",
       approve: "Approuver",
       returnIt: "Renvoyer",

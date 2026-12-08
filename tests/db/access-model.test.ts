@@ -109,6 +109,7 @@ function do1Expected(): Record<string, string[]> {
     // Audit lot 4: the passages of its own notes a run examined (note-inventory.test.ts), none
     // in this fixture.
     "note_fragment_examined",
+    "review_return_code",
     // Audit lot 2b: nor a change of owner (ownership-transfer.test.ts).
     "project_owner_change",
     // R12a: an external account reads no link, flag or impact decision; the kept impacts of its

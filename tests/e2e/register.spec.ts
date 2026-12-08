@@ -5,6 +5,7 @@ import { translatePlural } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { newUser } from "../db/helpers";
+import { deposit, importReturn } from "../db/register-setup";
 import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
 import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
@@ -256,6 +257,19 @@ for (const [locale, c] of [
         name: translatePlural(locale, "register.actions.sort", 1),
       }),
     ).toBeVisible();
+
+    // A return imported without its code does not end the cycle: the entry waits for the code,
+    // entered here by a person (audit lot 4).
+    await deposit({ owner, checker, approver }, await entryId("CVC-FT-003"), "A");
+    await importReturn(owner.db, projectId, "CVC-FT-003", "A", null, []);
+    await page.reload();
+    await expectRow("CVC-FT-003", "A", c.register.holders.us, c.register.steps.code);
+    const codeForm = row("CVC-FT-003").getByTestId("return-code");
+    await expect(codeForm.getByRole("button")).toBeEnabled();
+    await codeForm.getByLabel(c.register.actions.returnCode).fill("VSO");
+    await codeForm.getByRole("button", { name: c.register.actions.recordReturnCode }).click();
+    await expect(row("CVC-FT-003").getByTestId("step")).toHaveText(c.register.steps.done);
+    await expect(row("CVC-FT-003").getByTestId("status")).toHaveText(c.register.statuses.validated);
 
     // Export: one sheet, in ranked order.
     const download = page.waitForEvent("download");

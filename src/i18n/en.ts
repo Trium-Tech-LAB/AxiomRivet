@@ -2677,7 +2677,7 @@ export const en = {
       deposit: "To deposit",
       visa: "Visa",
       sort: "Sort",
-      code: "Code to map",
+      code: "Review code to enter or map",
       done: "Cycle over",
     },
     statuses: { to_do: "To do", in_progress: "In progress", validated: "Validated" },
@@ -2729,6 +2729,8 @@ export const en = {
       indexFileHint:
         "Imported as the execution document of this index, so that it is read: a calculation note is verified only once its inventory is settled.",
       verifyReason: "Reason for verifying without the passages not examined",
+      returnCode: "Review code of the return",
+      recordReturnCode: "Record the code",
       verify: "Verified",
       approve: "Approve",
       returnIt: "Return",

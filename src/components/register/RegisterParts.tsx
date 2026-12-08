@@ -34,6 +34,7 @@ import {
   pinEntry,
   recordIndexEvent,
   recordIndexWithFileFn,
+  recordReturnCode,
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
@@ -551,6 +552,8 @@ export function RowAction({
   );
   const [date, setDate] = useState(today);
   const [verifyReason, setVerifyReason] = useState("");
+  const enterCode = useServerFn(recordReturnCode);
+  const [reviewCode, setReviewCode] = useState("");
   // An in-house design office records its index with its file, as an external one deposits it:
   // the file is imported as the execution document of that index, so a note is read (R19).
   const [indexFile, setIndexFile] = useState<File | null>(null);
@@ -669,10 +672,35 @@ export function RowAction({
       </Link>
     );
   else if (row.step === "code")
+    // The return came without a code, or with one the project does not map: a person enters
+    // the code of the visa, or gives the imported one its meaning (audit lot 4).
     action = (
-      <Link to="." search={(s) => ({ ...s, panel: "codes" })} className="underline">
-        {t("register.codes.open")}
-      </Link>
+      <div className="flex flex-col gap-1">
+        <form
+          className="flex gap-1"
+          data-testid="return-code"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => enterCode({ data: { entryId: row.entryId, code: reviewCode } }));
+          }}
+        >
+          <Input
+            aria-label={t("register.actions.returnCode")}
+            placeholder={t("register.actions.returnCode")}
+            className="h-8 w-28"
+            required
+            maxLength={50}
+            value={reviewCode}
+            onChange={(e) => setReviewCode(e.target.value)}
+          />
+          <Button size="sm" disabled={busy}>
+            {t("register.actions.recordReturnCode")}
+          </Button>
+        </form>
+        <Link to="." search={(s) => ({ ...s, panel: "codes" })} className="underline">
+          {t("register.codes.open")}
+        </Link>
+      </div>
     );
   // An action the person's roles do not allow is named, with the role it waits for, rather than
   // left as an empty cell (audit of 1.2).
