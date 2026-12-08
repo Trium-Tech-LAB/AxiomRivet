@@ -13,7 +13,9 @@ specification and a flag on requests that fall outside the contract. A human val
   the ones deferred or left out before included (2026-12-07, section "Every calculation" of
   ROADMAP.md). Build in its order; each step's specification is the step of
   [docs/PLAN-v2.md](docs/PLAN-v2.md) or [docs/PLAN-v3.md](docs/PLAN-v3.md) it maps to, amended
-  by ROADMAP.md, or the new step ROADMAP.md specifies. Nothing beyond 1.6 is approved.
+  by ROADMAP.md, or the new step ROADMAP.md specifies. Version 1.7, the contract baseline
+  review (steps R79 to R85, section "Contract baseline review" of ROADMAP.md), is approved too
+  (2026-12-08), R82 included. Nothing beyond 1.7 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -101,6 +103,18 @@ recomputed (R29a); low-current systems (R57 to R63), sprinkler systems (R64 to R
 series and any other protected text) are imported per deployment (R17) and never enter the
 repository; tests use invented tables under invented references. A sprinkler or fire detection
 rule is a fire safety rule.
+
+Version 1.7 adds exactly steps R79 to R85 of `docs/ROADMAP.md` (maintainer, 2026-12-08): a
+review run over the contract baseline in force at a date, advanced in bounded batches while an
+authorized member keeps its screen open, with a reading sheet of counts per document and never a
+score (R79); checks across pieces without a model (R80); the requirement proposals of step 20 run
+over the baseline after a quote, the values that differ between pieces found by the server, and
+the interface flags of R38 (R81); the generic rule kinds of R20 run by the engine on the values of
+the project manager's own tables that nobody validated, shown as possible gaps only and never as a
+check result, a run that finds no gap stored only as a count (R82, the one exception to the rule
+that the engine computes only on validated values); triage of findings, which reach the studies
+only through a requirement a person validated (R83); the rerun after a change order (R84); and
+the M-baseline measurement (R85).
 
 Rules for building them:
 

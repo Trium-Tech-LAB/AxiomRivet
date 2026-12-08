@@ -4,8 +4,7 @@
 2026-12-04, version 1.3 (steps R49 to R56) on 2026-12-06, and versions 1.4 to 1.6 (steps R57 to
 R78) on 2026-12-07, with every calculation of every trade, including the ones deferred or left
 out before (section "Every calculation" below). Version 1.7 (R79 to R85, section "Contract
-baseline review") is written at the maintainer's request (2026-12-08) and **not approved for
-building**. This document
+baseline review") was approved on 2026-12-08, R82 included. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -187,7 +186,7 @@ gate, if it has one, has run.
 | 1.4 | Every calculation of CVCD, and low-current systems (CFA) | R19a, R25a, R25b, R26, R29a, R57 to R63 | M-CFA |
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
 | 1.6 | Piping | R71 to R78 | M-piping |
-| 1.7 | Contract baseline review (written 2026-12-08, **not approved**) | R79 to R85 | M-baseline |
+| 1.7 | Contract baseline review | R79 to R85 | M-baseline |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -1335,12 +1334,11 @@ and R77 (insulation heat loss, a logarithm of diameters) use R25b instead of the
 61: their results carry the assurance `formal_proof` when Lean proves them, and "too close to
 decide" otherwise. The maintainer chose this over the assurance `calculation` on 2026-12-07.
 
-## Contract baseline review (1.7, written 2026-12-08, not approved for building)
+## Contract baseline review (1.7, maintainer, 2026-12-08)
 
-**Status.** Written at the maintainer's request (2026-12-08, design thread "baseline review");
-**not approved for building**: `CLAUDE.md` names nothing beyond 1.6, and nothing below is built
-until the maintainer approves it and `CLAUDE.md` names it. The scope changes it needs are listed
-at the end of this section.
+**Status.** Written and approved by the maintainer on 2026-12-08, every step, R82 included;
+`CLAUDE.md` names it. The `expert` review of the schema (2026-12-08) amended the steps as written
+below.
 
 **Purpose.** When a job starts, the contractor receives the whole contract baseline (R6, R8): the
 CCAP, the CCTP of each work package, the DPGF, the drawings, the schedules and the project
@@ -1371,7 +1369,7 @@ audit (R5a, R5b); the call log and the monthly call cap (R1a).
 **Cost, stated before any run.** A CVCD work package with its common pieces is of the order of
 2,000 to 4,000 fragments, at most one model call each (an estimate, not a measurement): on the
 provisional default model, cents to a few dollars per run depending on the provider's price, and
-hours if run one bounded batch per click as today. Hence the background run of R79, the quote of
+hours if run one bounded batch per click as today. Hence the bounded batches of R79, the quote of
 R81, and the reuse of every earlier answer whose fragment did not change (R84).
 
 | R | Step | Depends on | Phase |
@@ -1392,11 +1390,18 @@ finding kinds to the same register.
 A review run is an inserted row: the project, the baseline date it reads (the baseline in force
 at that date, R35), the documents it covers with their SHA-256, the versions of the tool, of
 each prompt and of each rule it uses, who started it and when, and the passes chosen (A alone,
-or A with B and C for chosen work packages). One run at a time per project. A run is a
-server-side job in bounded batches, resumable after a restart, cancellable, with its progress on
-screen; it stops cleanly at the monthly call cap (R1a) or at the run's own cap (R81), saying so,
-and what it has done stays. Only the project's owner and administrators, and the internal party's
-change managers, start a run; an external design office never sees the screen (R11).
+or A with B and C for chosen work packages). One run at a time per project. A run advances in
+bounded server-side batches while an authorized member keeps its screen open, each batch with
+that member's own rights; a closed screen pauses it, and any authorized member who opens the
+screen resumes it where it stopped (a background job would need the server's own key or a stored
+user token, which the `expert` review refused). A lease with a token per claim keeps two screens
+from advancing one run at once. A run is cancellable, shows its progress, and stops cleanly at
+the monthly call cap (R1a) or at the run's own cap (R81), saying so; what it has done stays.
+Only a member with full access to the project who is its owner, an administrator or a change
+manager starts, advances and triages a run; a member limited to some work packages or trades,
+and an external design office, never read the screen (R11). Findings, readings and counters are
+written by the server's own client after it computed them, as check results are; a member writes
+only the run's start, cancellation, extension, the piece list and the triage.
 
 For each document of the run, a **reading sheet**: kind, work package, index, date and language
 as confirmed at intake; pages with a text layer and pages without one, which are listed as not
@@ -1435,8 +1440,9 @@ Four passes, deterministic, run on every review:
 4. **Indices.** A piece of the baseline that another piece cites at a different index (an index
    written next to the piece's code or title in a fragment).
 
-Each finding is a row of the review register (R83) with its kind, its sources (fragment and
-exact passage, or sheet and row) and the object it is about (an article number, a tag, a piece).
+Each finding is a row of the review register (R83) with its kind, its sources (a fragment and an
+exact passage of it, a tag read on a drawing, or a piece) and the object it is about (an article
+number, a tag, a piece), one finding per object and kind in a run, every side as a source.
 A finding on a fire safety item (a smoke control, fire detection or sprinkler work package, or a
 fire safety equipment of R27/R61) carries the statements of the section "Fire safety".
 
@@ -1444,13 +1450,14 @@ fire safety equipment of R27/R61) carries the statements of the section "Fire sa
 unlisted piece, an index mismatch, a CCTP article without a DPGF row and the reverse, a tag on a
 drawing missing from the schedule), each planted gap is found with its sources (test); a
 general article ("Généralités") without a number match is counted as unmatched, not reported as
-missing (test); a DPGF price column is never read (test); every finding cites an exact substring
-of a fragment of the baseline in force (database test).
+missing (test); a DPGF price column is never read (test); every passage a finding cites is an
+exact substring of a fragment of a piece of the run, and a drawing side cites a tag read on that
+drawing (database test).
 
 ### R81 — Requirements and differing values across pieces (new)
 
 For the work packages the person chooses, the requirement proposals of step 20 run over the
-baseline's fragments not yet proposed with the same prompt version and model, and land in the
+baseline's fragments not yet examined with the same prompt version, and land in the
 requirement register as `proposed`, as if proposed from the register's own screen: no second
 pipeline, and the spending is not lost, since the studies need those requirements anyway.
 
@@ -1483,16 +1490,17 @@ and no validated item (test, invariant 7).
 ### R82 — Calculations on the project manager's tables, possible gaps only (new)
 
 The schedules and technical notes of the baseline (airflow tables per room, balances, heat
-balances) are read with the calculation-note reader and inventory of R19; their items stay
-proposed. On those proposed values, the engine runs the generic rule kinds that need no other
-input: `sum_balance` (a stated total against its rows, supply against extract per zone),
+balances) are read with the calculation-note reader of R19, its deterministic part only (values
+with their row label, column header and unit; no model call). On those values, which nobody
+validated, the engine runs the generic rule kinds that need no other input: `sum_balance` (a stated total against its rows, supply against extract per zone),
 `stated_result_consistency` (a stated result against its stated inputs, such as a flow against
 velocity and section), and `ratio_min` or `ratio_max` against a requirement of R81 on the same
 object. Because no person validated those values, a run is never a check result (invariant 1):
 a violation is shown as a finding "possible gap, computed on values nobody validated", with the
-rule's status and assurance; a run that finds no gap is shown as nothing and counted as "no gap
-found on values nobody validated: not a result", the display rule fire safety rules already
-follow. When a person validates the values and the requirement, the finding offers to create
+rule's status and assurance; a run that finds no gap is shown as nothing and only counted, as
+"no gap found on values nobody validated: not a result", the display rule fire safety rules
+already follow (no row is kept per object without a gap, so no list of them can be opened: the
+one exception to the rule that every figure opens its list). When a person validates the values and the requirement, the finding offers to create
 the check through the existing path (R19, R19a), which then gives a check result like any other.
 
 **Done when**: on a fabricated airflow table with a planted wrong total and a planted supply and
@@ -1534,7 +1542,8 @@ in the register as validated by that person, and no finding appears on the studi
 After a change order is accepted (R35), or at any time, a new run reads the baseline in force at
 its own date. A document with the same SHA-256 and a fragment with the same text reuse their
 earlier proposals and readings without a model call. Each finding is keyed by its kind, its
-object and the text of its sources; the screen compares the run with the previous one: new,
+object and a digest of the full text of each source fragment (or of the tag reading), computed
+by the database; the screen compares the run with the previous one: new,
 lifted (its source changed or left the baseline), unchanged, changed. An unchanged finding keeps
 its triage; a finding whose source changed comes back to `to_triage`, with its earlier triage
 shown. Earlier runs stay readable.
@@ -1551,17 +1560,16 @@ On one real baseline, run on the deployment that holds it: counts only (`pnpm me
 false-alarm proxy), the time to triage, calls and tokens per run and per rerun, documents and
 pages not read. Gate of 1.7; no figure is invented while it waits.
 
-### What this section needs before any build
+### Decisions recorded for this section
 
-- The maintainer's approval of 1.7, and `CLAUDE.md` naming R79 to R85 in its scope.
-- A scope decision: R82 runs the engine on values nobody validated, shown as possible gaps only;
-  `CLAUDE.md` allows engine results only on validated values today.
-- An `expert` review of the schema (review runs, findings, their statuses, the key of R84) and of
-  the trust boundary of R81 (injected instructions in a baseline fragment), per `CLAUDE.md`.
-- Field input: whether real baselines usually hold the project manager's calculation tables or
-  notes (it decides R82's value), and which inconsistencies proved costly on past jobs (it ranks
-  R80's passes).
-- A real baseline for R85.
+- Approved by the maintainer on 2026-12-08, every step, R82 included (engine runs on values
+  nobody validated, possible gaps only); `CLAUDE.md` names it.
+- `expert` review of the schema done before any code (2026-12-08); its findings are in the steps
+  above (full-access members only, findings written by the server, one finding per object, key on
+  the source fragments' text, no row per object without a gap, a token lease).
+- Still owed by the maintainer: whether real baselines usually hold the project manager's
+  calculation tables or notes (it decides R82's value), which inconsistencies proved costly on
+  past jobs (it ranks R80's passes), and a real baseline for R85.
 
 ## Lean feasibility
 
