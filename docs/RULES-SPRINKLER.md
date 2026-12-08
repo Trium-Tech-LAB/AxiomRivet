@@ -149,7 +149,7 @@ The most cautious, which a practitioner may revise:
   twenty digits is `too_close_to_decide`.
 - Heads and installations against the note, the schedules and the drawings (R68) and the
   datasheets of a sprinkler package (R69) are described below; the measurement (R70) is built
-  as a campaign and a bench, its figures pending real notes and a practitioner.
+  as a sampled audit command, its figures pending real notes and a practitioner (`evals/SPRINKLER.md`).
 
 ## Tests
 

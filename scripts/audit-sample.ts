@@ -10,12 +10,14 @@
 //     evals/CVCD.md (R30, measurement M-CVCD): the results of the HVAC and smoke control work
 //     packages;
 //   --cfo the same for the electrical power work packages, evals/CFO.md (R56, M-CFO);
-//   --cfa the same for the low-current work packages, evals/CFA.md (R63, M-CFA).
+//   --cfa the same for the low-current work packages, evals/CFA.md (R63, M-CFA);
+//   --sprinkler the same for the sprinkler work packages, evals/SPRINKLER.md (R70, M-sprinkler).
 // Verdicts are recorded by a person on the project's audit screen, never here.
 import { parseArgs } from "node:util";
 import { CFA } from "../evals/lib/cfa.ts";
 import { CFO } from "../evals/lib/cfo.ts";
 import { CVCD } from "../evals/lib/cvcd.ts";
+import { SPRINKLER } from "../evals/lib/sprinkler.ts";
 import { tradeReport } from "../evals/lib/trade-sample.ts";
 import { reportMarkdown } from "../src/lib/sampled-audit/estimate.ts";
 import {
@@ -37,11 +39,12 @@ const { values } = parseArgs({
     cvcd: { type: "boolean" },
     cfo: { type: "boolean" },
     cfa: { type: "boolean" },
+    sprinkler: { type: "boolean" },
   },
 });
 
-if ([values.cvcd, values.cfo, values.cfa].filter(Boolean).length > 1) {
-  console.error("--cvcd, --cfo and --cfa: one measurement at a time");
+if ([values.cvcd, values.cfo, values.cfa, values.sprinkler].filter(Boolean).length > 1) {
+  console.error("--cvcd, --cfo, --cfa and --sprinkler: one measurement at a time");
   process.exit(2);
 }
 const db = serviceClient();
@@ -49,7 +52,7 @@ let auditId = values.report;
 if (!auditId) {
   if (!values.project) {
     console.error(
-      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>] [--cvcd | --cfo | --cfa]",
+      "usage: pnpm audit:sample --project <uuid> [--from <date>] [--to <date>] [--sizes <json>] [--cvcd | --cfo | --cfa | --sprinkler]",
     );
     process.exit(2);
   }
@@ -74,7 +77,15 @@ try {
   console.error(`campaign not found: ${(error as Error).message}`);
   process.exit(1);
 }
-const measure = values.cvcd ? CVCD : values.cfo ? CFO : values.cfa ? CFA : null;
+const measure = values.cvcd
+  ? CVCD
+  : values.cfo
+    ? CFO
+    : values.cfa
+      ? CFA
+      : values.sprinkler
+        ? SPRINKLER
+        : null;
 process.stdout.write(
   measure
     ? tradeReport(measure, facts, await auditReportByTrade(db, auditId, measure.trades))

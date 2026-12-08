@@ -319,6 +319,39 @@ rule, the correspondence gaps of R61 listed and confirmed, and the minutes to ch
 and without the tool. A rule or feature moves to `validated` only by the validator's own recorded
 review.
 
+## R70 — Measurement M-sprinkler (built, measurement pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --sprinkler` draws a sampled audit campaign (R5b) and prints
+its sprinkler sample: the lines of a campaign for the results of the sprinkler work packages
+(generic rules, the six sprinkler rules of R65 to R67, datasheet comparison), cut as M-CFA is, each
+stratum judged against the thresholds of [evals/SPRINKLER.md](../evals/SPRINKLER.md), dated
+2026-12-07 and written before any run and before any real note (the figures of M-CVCD, M-CFO and
+M-CFA; no miss on any sprinkler rule, on `threshold` and on the datasheet comparison, which holds
+heads, fire pumps and valve sets). Shown on a fabricated project
+(`tests/db/sampled-audit-sprinkler.test.ts`): `threshold` checks of a sprinkler package and of a
+low-current package fall in M-sprinkler's and M-CFA's samples respectively, never both; a missed
+length is `not met` at any count; the report holds counts only. The heads and installations
+reconciliation of R68 (`sprinkler_reconciliation`) is named among the zero-miss subjects but is
+not a check result or a datasheet row, so the sampled audit draws nothing of it, as R61's table
+had no sample in M-CFA.
+
+### Measurement pending (human)
+
+**No figure on real sprinkler notes exists, and none is invented here.** M-sprinkler is **pending**:
+it needs real sprinkler hydraulic notes (design area and density, head discharge, path pressure
+and Hazen-Williams losses, supply against demand, tank volume) and sprinkler datasheets, with their
+contract baseline imported and requirements validated, on the organisation's own deployment; a
+sprinkler practitioner and a fire safety practitioner named by the maintainer; a campaign drawn by
+the database's seed, every drawn sprinkler item given a verdict, then
+`pnpm audit:sample --report <campaign> --sprinkler` copied here (counts and rates only); by hand,
+the inventory's recall and precision, the items covered by a rule, the reconciliation gaps of R68
+listed and confirmed, and the minutes to check a note with and without the tool. A rule or feature
+moves to `validated` only by the validator's own recorded review, never because a threshold of
+this measurement was met. The licensed rule book (APSAD, NF EN 12845 or the insurer's) is the
+deployer's, imported per deployment (R17), and never enters the repository.
+
 ## R32 — Test with site users on a real cycle (built, gate pending)
 
 ### Built (automatic)
