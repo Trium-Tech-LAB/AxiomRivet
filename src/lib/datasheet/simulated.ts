@@ -22,6 +22,12 @@ const LOW_CURRENT =
 const SPRINKLER =
   /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(l\/min\/bar\^?0\.5|l\/min\/m[²2]|l\/min|mm\/min|mbar\/m|kpa\/m|bar\/m|pa\/m|mbar)(?![\p{L}\p{N}/])/giu;
 
+// R78: the piping units, folded: a metre of water column (a space inside is allowed), a litre and a
+// loss per metre of pipe. "l/s" and "W/m.K" are left to the lists above (a slash or a letter after
+// the unit is never matched here; a joining mark is, and the server refuses the unit that goes on).
+const PIPING =
+  /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(m ?ce|w\/m|l)(?![\p{L}\p{N}/])/giu;
+
 const words = (text: string) =>
   new Set(
     (
@@ -35,18 +41,29 @@ const words = (text: string) =>
 const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w)).length;
 
 function quantities(line: string) {
-  return [
-    ...line.matchAll(QUANTITY),
-    ...line.matchAll(ELECTRICAL),
-    ...line.matchAll(LOW_CURRENT),
-    ...line.matchAll(SPRINKLER),
-  ]
-    .sort((a, b) => a.index - b.index)
-    .flatMap((m) => {
-      // datasheetUnitKind refuses a mega prefix ("5 Mm" is not 5 mm).
-      const dimension = datasheetUnitKind(m[2] ?? "");
-      return dimension ? [{ value: m[1] ?? "", unit: m[2] ?? "", dimension }] : [];
-    });
+  return (
+    [
+      ...line.matchAll(QUANTITY),
+      ...line.matchAll(ELECTRICAL),
+      ...line.matchAll(LOW_CURRENT),
+      ...line.matchAll(SPRINKLER),
+      ...line.matchAll(PIPING),
+    ]
+      .sort((a, b) => a.index - b.index)
+      // "12 m CE" is a head, never 12 metres: the length reading of the same number is dropped.
+      .filter(
+        (m) =>
+          !(
+            /^m$/i.test(m[2] ?? "") &&
+            /^\s*ce(?![\p{L}\p{N}])/iu.test(line.slice(m.index + m[0].length))
+          ),
+      )
+      .flatMap((m) => {
+        // datasheetUnitKind refuses a mega prefix ("5 Mm" is not 5 mm).
+        const dimension = datasheetUnitKind(m[2] ?? "");
+        return dimension ? [{ value: m[1] ?? "", unit: m[2] ?? "", dimension }] : [];
+      })
+  );
 }
 
 /**

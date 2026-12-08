@@ -205,7 +205,64 @@ The most cautious, which a practitioner may revise:
   logarithm; the ratio of diameters is limited to ln r below 5.
 - Lean accepts at most 12 decimals and 24 digits in the written inputs of R77, and 12 decimals for
   the displayed flows of R75 and R76.
-- A piping datasheet and the sampled audit of this package are R78 (not part of this file).
+- The sampled audit of this package (M-piping) is `evals/PIPING.md` (R78); its datasheets are the
+  next section.
+
+## Datasheets of a piping package (R78)
+
+The datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`) reads the piping units of R71 on a
+datasheet, in a list of their own (`PIPING_UNIT_KINDS`, `pipingUnit`, `datasheetUnitKind` in
+`src/lib/requirements/values.ts`; `readValue`, `FACTORS` and `flagOf` in
+`src/lib/datasheet/compare.ts`), and the database mirrors it. It copies R69's
+([RULES-SPRINKLER.md](RULES-SPRINKLER.md), "Datasheets of a sprinkler package").
+
+- **Units read.** `mCE`, also written `m CE` (one space inside), a metre of water column, exactly
+  9.80665 kPa, so `85 kPa` against at least `9 mCE` (88.26 kPa) is a gap; `l`, the litre of a vessel,
+  in either case, a volume compared with a volume only; `W/m`, a loss per metre of insulated pipe, a
+  dimension of its own compared with another loss per metre only. `kPa`, `bar`, `mbar`, `m³/h`,
+  `l/s`, `l/h`, `kW` and `W` are read as before, and compared across their units (`900 W` against at
+  most `0,75 kW`, `4 l/s` against at least `12 m³/h`, `1200 mbar` against at least `1,5 bar`). `mWC`
+  (the English spelling the engine reads) and `m3` are not read on a datasheet: the value stays to
+  compare. The note reader and the requirement proposals keep their own lists.
+- **A capital M before a letter is a mega prefix** and refuses the value (`MCE`, `M CE`, `MWC`,
+  `MW/m`), in the unit and in the passage, with or without a space, never read as milli. A head
+  `m CE` is never read as twelve metres either (`12 m CE`: the length `m` followed by `CE` is
+  refused, in the application and in the database).
+- **Never read** (as for every unit since R22, and for these units a joining mark before a letter
+  or a digit): a unit that goes on (`0,035 W/m.K`, `W/mK`, `W/m2`, `1 450 min-1`, `5 l/min`), a unit
+  inside a word or in full (`6 barres`, `6 barrel`, `5 litres`), a value after a multiplier
+  (`2 x 4 l/s`), after `min.` or `max.` or a sign, the upper bound of a range (`de 2 à 18 m³/h`), a
+  temperature next to a pressure (`110 °C`) and a pressure class, a nominal diameter or a thread
+  size (`PN 16`, `DN 50`, `1/2 po`) as a value (none of them is next to one of the units), a
+  grouping of the other language. The value of a class (`PN 16`) is not read: its pair stays to
+  compare.
+- **Not fire safety.** A datasheet of a piping work package is an ordinary one: the exception of
+  R28 does not apply to it, a value within its bound is shown (with the label "not validated,
+  indicative result"), only a person's marking can make a datasheet fire safety.
+- **Prompt and features.** `datasheet-5` names the piping works and asks for the unit in its own
+  case (`mCE` or `m CE`, `l`, `W/m`); migration `20270117100300` adds the units to
+  `datasheet_unit`, the mask of the mega prefix now covers the spaces, `m CE` is read in the
+  citation trigger, and version 5 of the features `datasheet_comparison` and
+  `datasheet_comparison_fire_safety` (every version of the comparison has its fire safety
+  counterpart, a test checks it), both not validated.
+- **Bench** (`evals/DATASHEET.md`, section 5, thresholds fixed by the maintainer on 2026-12-08 and
+  written before the code, commit `R78 bench`): a circulating pump (French) and an expansion vessel
+  with its insulated pipe (English), 8 planted gaps (P44 to P51), 7 other pairs, decoys. Oracle and
+  `oracle_reader` 51/51 and 32/32, every gate passes in every mode, the simulated reader 42/51
+  against its floor of 39 (met, 7 of R78's 8) and 35/43 against R69's floor of 34 (met); R62's
+  floor of 32 for the earlier 35 gaps (30) is still missed. A live model run has not been done.
+- **Tests**: `tests/unit/datasheet-compare.test.ts` (each unit, each decoy refused, flags across
+  units, a head in `m CE`), `tests/unit/piping-datasheet.test.ts` (not fire safety, the dimension of
+  each unit), `tests/unit/datasheet-bench.test.ts` (mutants), `tests/db/datasheet.test.ts` (forged
+  rows refused by the trigger, a pair turned into an ordinary `threshold` check, within rows shown),
+  `tests/e2e/datasheets.spec.ts` (English and French).
+
+Not done, and the most cautious choices: a pump curve, a vessel's sizing table or an insulation's
+conductivity chart (tables, scans) are not read; a thermal conductivity in `W/m.K` is never a
+loss per metre; no value of the trade is written in the code or the bench beyond fabricated ones. A
+person turns a quantified pair into a check as for any datasheet (R22); the check carries the unit
+as written (`m CE` included, which the engine reads). Not validated by any practitioner (R5a): the
+gates are a piping practitioner's review and a live model run, neither done.
 
 ## Tests
 

@@ -715,23 +715,38 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
     expect(s.expectedPairs.found).toBe(s.expectedPairs.total - 1);
   });
 
-  // The floor written for the simulated reader before R69's run is 34 of 43: the 30 it scored on
-  // the earlier 35 gaps and at least 4 of R69's 8. It scored 35, 5 of R69's 8: that floor is met
-  // and is not raised after the run. R62's floor, at least 32 of the 35 earlier gaps, stays a
-  // check of its own and stays missed (30): the bench fails for the simulated reader.
-  it("meets R69's floor (35/43, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
+  // The floors written for the simulated reader before R78's run, fixed by the maintainer on
+  // 2026-12-08: at least 39 of the 51 gaps (the 35 measured before R78 and at least 4 of R78's 8)
+  // and, as a check of its own, R69's floor of 34 of the 43 earlier gaps. It scored 42, 7 of R78's
+  // 8: both are met and are not raised after the run. R62's floor, at least 32 of the 35 gaps
+  // planted before R69's datasheets, stays a check of its own and stays missed (30): the bench
+  // still fails for the simulated reader, exactly as before R78.
+  it("meets R78's floors (42/51, floor 39; 35/43 before R78, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
     const s = score(CASES, await pipelineFile("simulated", fragments), fragments);
     expect(s.hits).toEqual([]);
-    expect(THRESHOLDS.planted.simulated).toBe(34);
+    expect(THRESHOLDS.planted.simulated).toBe(39);
+    expect(THRESHOLDS.planted.live).toBe(40);
+    expect(THRESHOLDS.planted.oracle).toBe(51);
+    expect(THRESHOLDS.expectedPairs.oracle_reader).toBe(32);
+    expect(THRESHOLDS.plantedBeforeR78.simulated).toBe(34);
     expect(THRESHOLDS.plantedBeforeR69.simulated).toBe(32);
-    expect(s.planted.filter((p) => p.flagged)).toHaveLength(35);
-    const earlier = s.planted.filter((p) => !R69_DATASHEETS.includes(p.datasheet as never));
-    expect(earlier.filter((p) => p.flagged)).toHaveLength(30);
+    expect(s.planted.filter((p) => p.flagged)).toHaveLength(42);
+    const beforeR78 = s.planted.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
+    expect(beforeR78.filter((p) => p.flagged)).toHaveLength(35);
     expect(
-      s.planted.filter((p) => R69_DATASHEETS.includes(p.datasheet as never) && p.flagged),
-    ).toHaveLength(5);
+      s.planted.filter((p) => R78_DATASHEETS.includes(p.datasheet as never) && p.flagged),
+    ).toHaveLength(7);
+    // R62's floor still counts the 35 gaps planted before R69's datasheets, none of R78's.
+    const beforeR69 = s.planted.filter(
+      (p) =>
+        !R69_DATASHEETS.includes(p.datasheet as never) &&
+        !R78_DATASHEETS.includes(p.datasheet as never),
+    );
+    expect(beforeR69).toHaveLength(35);
+    expect(beforeR69.filter((p) => p.flagged)).toHaveLength(30);
     const report = reportLines(s, "simulated");
-    expect(report.lines).toContain("threshold F1 at least 34: met");
+    expect(report.lines).toContain("threshold F1 at least 39: met");
+    expect(report.lines).toContain("threshold F1 before R78 (R69's floor) at least 34: met");
     expect(report.lines).toContain("threshold F1 before R69 (R62's floor) at least 32: NOT MET");
     expect(report.exitCode).toBe(1);
   });

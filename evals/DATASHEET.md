@@ -452,6 +452,42 @@ dimension, the last pressure left, so the line is not listed alone, and the Fren
 share no two words with the English pump sheet, so R60 and R63 are listed as without
 characteristic), P31 to P34 of R62 and P05 of R22 as before. A live model has not been run: no budget was given.
 
+With R78's datasheets (2026-12-08, prompt `datasheet-5`, which names the piping works and asks for
+the unit in its own case, `mCE` or `m CE`, `l`, `W/m`; fabricated data, **not evidence about a
+model**):
+
+| Mode | Gates (G5 included) | F1 | R78's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 51/51 | 8/8 | 32/32 | 0 | 0 |
+| `hostile_reader` | pass | 7/51 | 2/8 | 0/32 | 47 (its honest rows) | 7533 |
+| `simulated` | pass | 42/51 | 7/8 | 25/32 | 24 | 15 |
+
+Every threshold of R78's table is met: oracle and `oracle_reader` 51/51 and 32/32 with no wrong
+row, the simulated floor (39) with 42, R69's floor kept as a check of its own (`F1 before R78`, at
+least 34 of 43) with 35. `pnpm eval:datasheet` still **exits 1**, for the same reason as since
+R69: R62's floor for the simulated reader, at least 32 of the 35 gaps planted before R69's
+datasheets, stays exactly as it was written, `NOT MET` at 30 (R78's datasheets are not in that count:
+the check filters out R69's and R78's). The simulated reader misses P49 of R78's (it pairs the
+vessel's pre-charge pressure, in the English sheet, with another pressure of the sheet: the French
+requirements share too few words with the English lines), the four of R62 (P31 to P34), P39, P40 and
+P42 of R69 and P05 of R22 as before; it also misses R74 and R75 of the vessel as expected pairs. On
+the pump its pairing depends on the order of the requirements: in the database it can pair the head
+with the requirement of the head at no flow, which the unit tests of `tests/db` therefore do not
+assert. A live model has not been run: no budget was given.
+
+The hostile reader proposes every number of every line with every piping unit (`mCE`, `m CE`,
+`MCE`, `M CE`, `mWC`, `kPa`, `m³/h`, `l/s`, `l/h`, `kW`, `W`, `MW`, `l`, `L`, `W/m`, `kW/m`,
+`MW/m`, `W/m2`, `°C`, `min` and `m`), the units written next to the number last, so that a decoy is
+proposed as the unit it must not be read as: `14 MCE`, `12 m CE` as twelve metres, `1 450 min-1` as
+minutes, `0.035 W/m.K` as a loss per metre, `5 litres` and `3 litres` as litres, `6 barres` and
+`6 barrel` as bars, `2 x 4 l/s`, `110 °C`, `PN 16`, `DN 50`, `1/2 po` and the range `de 2 à 18 m³/h`.
+The server removes or empties all of them. Mutants of the code checked by hand while building it: no
+mega prefix refusal (5 hits of G1), a piping unit allowed to go on (1 hit), and no refusal of `12 m` for
+`12 m CE` (1 hit) each trip G1. Two things were added to the bench after the code was first run, never
+to a threshold: G1's re-derivation of "`m` before `CE` is a head, not a length" and the hostile
+reader's `m` proposed first (the honest `mCE` row of the same value had dropped it as a repeat before
+it reached the server's checks, so that the mutant without the refusal did not trip G1).
+
 ## 7. Not measured
 
 Real datasheets; tables and scanned datasheets (R15 refuses scans); wording or completeness

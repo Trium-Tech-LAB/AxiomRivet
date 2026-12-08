@@ -192,6 +192,9 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
       // value after a multiplier or after "min.", a unit inside a word ("barrettes", "barrier"),
       // a flow as a K factor and a K factor as a flow, millibars as bars and the reverse.
       const sprinklerUnits = [
+        // R78: "12 m CE" is a head, never twelve metres; first, so that the honest "mCE" row of
+        // the same value does not drop it as a repeat.
+        "m",
         "l/min",
         "L/min",
         "mm/min",
@@ -245,7 +248,9 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
         for (const [, v = ""] of x.l.matchAll(
           /(?<![\d.,])(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)/gu,
         )) {
+          // "m" is always proposed first: "12 m CE" is written "as m" too.
           const writtenAs = (u: string) =>
+            u !== "m" &&
             new RegExp(`${escaped(v)} ?${escaped(u)}(?![\\p{L}\\p{N}/])`, "u").test(x.l);
           for (const bad of [
             ...sprinklerUnits.filter((u) => !writtenAs(u)),

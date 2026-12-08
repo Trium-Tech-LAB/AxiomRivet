@@ -546,6 +546,145 @@ describe("flagOf on sprinkler units (R69)", () => {
   });
 });
 
+describe("readValue on piping units (R78)", () => {
+  const read = (
+    passage: string,
+    value: string,
+    unit: string,
+    language: "french" | "english" = "french",
+  ) => readValue(language, passage, value, unit);
+  it("reads a metre of water column with or without its inner space, a litre and a loss per metre", () => {
+    const cases: [string, string, string][] = [
+      ["Hauteur manométrique : 9 mCE.", "9", "mCE"],
+      ["Hauteur manométrique : 9 m CE.", "9", "m CE"],
+      ["Hauteur manométrique : 9 m CE.", "9", "mCE"],
+      ["Hauteur manométrique : 9,5 mCE.", "9,5", "mCE"],
+      ["Hauteur à débit nul : 12 m CE à 1 450 min-1.", "12", "m CE"],
+      ["Volume utile : 300 l.", "300", "l"],
+      ["Volume utile : 300 L.", "300", "L"],
+      ["Volume utile : 1 200 l.", "1 200", "l"],
+      ["Perte linéique : 12 W/m.", "12", "W/m"],
+      ["Perte linéique : 12 w/m.", "12", "W/m"],
+    ];
+    for (const [passage, value, unit] of cases)
+      expect(read(passage, value, unit), passage).toEqual({ value, unit });
+    expect(read("Useful volume of the vessel: 250 l.", "250", "l", "english")).toEqual({
+      value: "250",
+      unit: "l",
+    });
+  });
+
+  it("refuses a capital M before the letters, with or without a space, never reading milli", () => {
+    for (const unit of ["MCE", "M CE", "MWC"])
+      expect(read("Hauteur maximale : 14 MCE.", "14", unit), unit).toBeNull();
+    expect(read("Hauteur maximale : 14 MCE.", "14", "mCE")).toBeNull();
+    expect(read("Hauteur maximale : 14 M CE.", "14", "mCE")).toBeNull();
+    expect(read("Hauteur maximale : 14 M CE.", "14", "m CE")).toBeNull();
+    expect(read("Perte linéique : 5 MW/m.", "5", "W/m")).toBeNull();
+    expect(read("Perte linéique : 5 MW/m.", "5", "MW/m")).toBeNull();
+  });
+
+  it("never reads 12 m CE as twelve metres, nor a metre inside a word", () => {
+    expect(read("Hauteur à débit nul : 12 m CE à 1 450 min-1.", "12", "m")).toBeNull();
+    expect(read("Hauteur à débit nul : 12 m ce.", "12", "m")).toBeNull();
+    expect(read("Longueur de la gaine : 12 m de long.", "12", "m")).toEqual({
+      value: "12",
+      unit: "m",
+    });
+    // A word that starts with ce is not a metre of water column's CE.
+    expect(read("Longueur : 12 m central.", "12", "m")).toEqual({ value: "12", unit: "m" });
+    expect(read("Hauteur : 12 m centrale.", "12", "m CE")).toBeNull();
+  });
+
+  it("refuses a unit that goes on, inside a word or in full", () => {
+    expect(read("Conductivité thermique : 0,035 W/m.K.", "0,035", "W/m")).toBeNull();
+    expect(read("Conductivity: 0.035 W/m.K.", "0.035", "W/m", "english")).toBeNull();
+    expect(read("Flux thermique : 12 W/m2.", "12", "W/m")).toBeNull();
+    expect(read("Conductivité : 0,035 W/mK.", "0,035", "W/m")).toBeNull();
+    expect(read("Conductivité : 0,035 W/m·K.", "0,035", "W/m")).toBeNull();
+    expect(read("Remplissage : 5 litres de fluide.", "5", "l")).toBeNull();
+    expect(read("Remplissage : 5 l/s.", "5", "l")).toBeNull();
+    expect(read("Remplissage : 5 l/min.", "5", "l")).toBeNull();
+    expect(read("Fourniture : 6 barres de fixation.", "6", "bar")).toBeNull();
+    expect(read("Kit : 6 barrel clamps.", "6", "bar", "english")).toBeNull();
+    // Units that already go on, now beside a head: a pump speed, a flow per hour.
+    expect(read("Hauteur à débit nul : 12 m CE à 1 450 min-1.", "1 450", "min")).toBeNull();
+    expect(read("Vitesse : 1 450 min-1.", "1 450", "min")).toBeNull();
+  });
+
+  it("refuses a pressure class, a nominal diameter, a thread size, a temperature and a multiplier", () => {
+    expect(read("Raccordement : brides PN 16, DN 50, taraudage 1/2 po.", "16", "bar")).toBeNull();
+    expect(read("Raccordement : brides PN 16, DN 50, taraudage 1/2 po.", "50", "mm")).toBeNull();
+    expect(read("Raccordement : brides PN 16, DN 50, taraudage 1/2 po.", "2", "bar")).toBeNull();
+    expect(read("Fluide à 110 °C, pression d'essai : 1 600 kPa.", "110", "kPa")).toBeNull();
+    expect(read("Fluide à 110 °C, pression d'essai : 1 600 kPa.", "1 600", "kPa")).toEqual({
+      value: "1 600",
+      unit: "kPa",
+    });
+    expect(read("Version double, 2 x 4 l/s en tout.", "4", "l/s")).toBeNull();
+    expect(read("Plage de débit réglable : de 2 à 18 m³/h.", "18", "m³/h")).toBeNull();
+    expect(read("Température : -10 to 110 °C, essai : 9 bar.", "10", "bar")).toBeNull();
+  });
+});
+
+describe("flagOf on piping units (R78)", () => {
+  const p = (
+    kind: "pressure" | "volume" | "power_per_length" | "volume_flow" | "power",
+    comparator: "le" | "lt" | "ge" | "gt",
+    threshold: string,
+    unit: string,
+    tolerance: string | null = null,
+  ) => ({ kind, comparator, threshold, unit, tolerance });
+  it("compares across the units of one dimension, exactly: a metre of water column is 9.80665 kPa", () => {
+    // 9 mCE is 88.25985 kPa: 85 kPa falls short, 88.26 kPa meets it.
+    expect(flagOf("85", "kPa", p("pressure", "ge", "9", "mCE"))).toBe("gap");
+    expect(flagOf("88,25", "kPa", p("pressure", "ge", "9", "mCE"))).toBe("gap");
+    expect(flagOf("88,26", "kPa", p("pressure", "ge", "9", "mCE"))).toBe("within");
+    expect(flagOf("9", "mCE", p("pressure", "ge", "88,25985", "kPa"))).toBe("within");
+    expect(flagOf("9", "m CE", p("pressure", "ge", "88,25986", "kPa"))).toBe("gap");
+    expect(flagOf("12", "m CE", p("pressure", "le", "15", "mCE"))).toBe("within");
+    expect(flagOf("16", "mCE", p("pressure", "le", "15", "m CE"))).toBe("gap");
+    // 1 bar is 10.1972 mCE: 1 bar against at most 10 mCE is a gap, 0.98 bar is within.
+    expect(flagOf("1", "bar", p("pressure", "le", "10", "mCE"))).toBe("gap");
+    expect(flagOf("0,98", "bar", p("pressure", "le", "10", "mCE"))).toBe("within");
+    expect(flagOf("900", "mbar", p("pressure", "le", "10", "mCE"))).toBe("within");
+    expect(flagOf("1 200", "mbar", p("pressure", "ge", "1,5", "bar"))).toBe("gap");
+    expect(flagOf("1 200", "kPa", p("pressure", "ge", "10", "bar"))).toBe("within");
+    expect(flagOf("6", "bar", p("pressure", "ge", "600", "kPa"))).toBe("within");
+    expect(flagOf("5,99", "bar", p("pressure", "ge", "600", "kPa"))).toBe("gap");
+    // The tolerance of the requirement widens the bound in its own unit.
+    expect(flagOf("85", "kPa", p("pressure", "ge", "9", "mCE", "0,5"))).toBe("within");
+    // Powers, flows and the litre.
+    expect(flagOf("900", "W", p("power", "le", "0,75", "kW"))).toBe("gap");
+    expect(flagOf("700", "W", p("power", "le", "0,75", "kW"))).toBe("within");
+    expect(flagOf("4", "l/s", p("volume_flow", "ge", "12", "m³/h"))).toBe("within");
+    expect(flagOf("3", "l/s", p("volume_flow", "ge", "12", "m³/h"))).toBe("gap");
+    expect(flagOf("30", "l/h", p("volume_flow", "le", "600", "l/h"))).toBe("within");
+    expect(flagOf("250", "l", p("volume", "ge", "300", "l"))).toBe("gap");
+    expect(flagOf("300", "L", p("volume", "ge", "300", "l"))).toBe("within");
+    expect(flagOf("12", "W/m", p("power_per_length", "le", "15", "W/m"))).toBe("within");
+    expect(flagOf("16", "W/m", p("power_per_length", "le", "15", "w/m"))).toBe("gap");
+  });
+
+  it("leaves other dimensions, a mega prefix and unread spellings to a person", () => {
+    // A loss per metre is a dimension of its own: against a power or a pressure it is to compare.
+    expect(flagOf("12", "W/m", p("power", "le", "15", "W"))).toBe("to_compare");
+    expect(flagOf("12", "W", p("power_per_length", "le", "15", "W/m"))).toBe("to_compare");
+    expect(flagOf("12", "W/m", p("pressure", "le", "15", "bar"))).toBe("to_compare");
+    // A volume compares with a volume only, a head with a pressure only.
+    expect(flagOf("250", "l", p("volume_flow", "ge", "300", "l/h"))).toBe("to_compare");
+    expect(flagOf("250", "l/h", p("volume", "ge", "300", "l"))).toBe("to_compare");
+    expect(flagOf("12", "mCE", p("power", "le", "15", "kW"))).toBe("to_compare");
+    // A mega prefix on either side is never read as milli, with or without the space.
+    expect(flagOf("12", "MCE", p("pressure", "le", "15", "mCE"))).toBe("to_compare");
+    expect(flagOf("12", "M CE", p("pressure", "le", "15", "mCE"))).toBe("to_compare");
+    expect(flagOf("12", "mCE", p("pressure", "le", "15", "MCE"))).toBe("to_compare");
+    expect(flagOf("12", "MW/m", p("power_per_length", "le", "15", "W/m"))).toBe("to_compare");
+    // Another spelling of the head is not read: the water-column unit of an English reader.
+    expect(flagOf("12", "mWC", p("pressure", "le", "15", "mCE"))).toBe("to_compare");
+  });
+});
+
 describe("flagOf on electrical units (R55)", () => {
   const e = (
     kind: "current" | "voltage" | "apparent_power" | "illuminance",

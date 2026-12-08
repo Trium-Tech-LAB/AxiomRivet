@@ -586,7 +586,7 @@ describe("electrical datasheets (R55)", () => {
           .eq("id", comparison?.id ?? "")
           .single(),
       );
-      expect(prompt.prompt_version).toBe("datasheet-4");
+      expect(prompt.prompt_version).toBe("datasheet-5");
       return rows;
     };
     const tgbtRows = await shown(tgbt);
@@ -817,7 +817,7 @@ describe("low-current datasheets (R62)", () => {
           .eq("id", comparison?.id ?? "")
           .single(),
       );
-      expect(prompt.prompt_version).toBe("datasheet-4");
+      expect(prompt.prompt_version).toBe("datasheet-5");
       return rows;
     };
     const ecsRows = await read(ecs);
@@ -872,7 +872,7 @@ describe("low-current datasheets (R62)", () => {
         p_requirement_count: 1,
         p_removed: 0,
         p_model: "forged",
-        p_prompt_version: "datasheet-4",
+        p_prompt_version: "datasheet-5",
         p_rows: rows as never,
       });
     // As written, and the flag across multiples the bound gives.
@@ -1020,7 +1020,7 @@ describe("sprinkler datasheets (R69)", () => {
           .eq("id", comparison?.id ?? "")
           .single(),
       );
-      expect(prompt.prompt_version).toBe("datasheet-4");
+      expect(prompt.prompt_version).toBe("datasheet-5");
       return rows;
     };
     const headRows = await read(head);
@@ -1091,7 +1091,7 @@ describe("sprinkler datasheets (R69)", () => {
         p_requirement_count: 1,
         p_removed: 0,
         p_model: "forged",
-        p_prompt_version: "datasheet-4",
+        p_prompt_version: "datasheet-5",
         p_rows: rows as never,
       });
     // Controls: the values as written, and the flag the bound gives across units, are accepted.
@@ -1224,5 +1224,327 @@ describe("sprinkler datasheets (R69)", () => {
       "not_shown",
     );
     expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
+  });
+});
+
+describe("piping datasheets (R78)", () => {
+  const KEYS = [
+    "R64",
+    "R65",
+    "R66",
+    "R67",
+    "R68",
+    "R69",
+    "R70",
+    "R71",
+    "R72",
+    "R73",
+    "R74",
+    "R75",
+    "R76",
+  ];
+  const setup = async () => {
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Piping datasheets" }).select("id").single(),
+    );
+    const PIP = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "PIP",
+        p_name: "Plomberie",
+        p_trade: "piping",
+      }),
+    );
+    const imported = await importSpecificationFile(
+      owner.db,
+      projectId,
+      file("datasheet-cctp-pip.docx"),
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    const versions: Record<string, string> = {};
+    const requirements: Record<string, string> = {};
+    for (const key of KEYS) {
+      const r = await writeRequirement(owner.db, imported.documentId, key, { PIP });
+      versions[key] = r.version;
+      requirements[key] = r.requirement;
+    }
+    const pump = await datasheet(
+      owner.db,
+      projectId,
+      "FT-PIP-CIR-01",
+      PIP,
+      "datasheet-cir-01.docx",
+    );
+    const vessel = await datasheet(
+      owner.db,
+      projectId,
+      "FT-PIP-VAS-01",
+      PIP,
+      "datasheet-vas-01-en.docx",
+    );
+    return { owner, projectId, versions, requirements, pump, vessel };
+  };
+  const lineOf = async (db: Db, doc: string, text: string) => {
+    const frags = await must(db.from("fragment").select("id, text").eq("document_id", doc));
+    const f = frags.find((x) => x.text.split("\n").some((l) => l.includes(text)));
+    const passage = f?.text.split("\n").find((l) => l.includes(text));
+    if (!f || !passage) throw new Error(`no line with ${text}`);
+    return { fragment_id: f.id, passage };
+  };
+
+  it("compares mCE, m CE, kPa, W, l, mbar and W/m as written, across units, and reads no decoy", async () => {
+    const { owner, requirements, pump, vessel } = await setup();
+    for (const doc of [pump, vessel])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const read = async (doc: string) => {
+      const { comparison, rows } = await rowsOf(owner.db, doc);
+      const prompt = await must(
+        owner.db
+          .from("datasheet_comparison")
+          .select("prompt_version")
+          .eq("id", comparison?.id ?? "")
+          .single(),
+      );
+      expect(prompt.prompt_version).toBe("datasheet-5");
+      return rows;
+    };
+    const pumpRows = await read(pump);
+    // What the simulated reader pairs depends on its order of requirements; what the database
+    // reads and computes does not: the value, its unit as written, and the flag of its bound.
+    const withValue = (rows: typeof pumpRows, value: string) => rows.find((r) => r.value === value);
+    const byKey = (rows: typeof pumpRows, key: string) =>
+      rows.find((r) => r.requirement_id === requirements[key]);
+    // A head of 85 kPa is 8.67 mCE: within a maximum of 15 mCE, a gap against the minimum of 9 mCE
+    // the database computes across the two units (the forged test below tries both).
+    expect(withValue(pumpRows, "85")).toMatchObject({ kind: "pair", unit: "kPa" });
+    expect(byKey(pumpRows, "R66")).toMatchObject({ value: "900", unit: "W", flag: "gap" });
+    // A head with a space inside its unit, beside a pump speed: 12 m CE is read, 12 m is not.
+    expect(withValue(pumpRows, "12")).toMatchObject({ unit: "m CE" });
+    const vesselRows = await read(vessel);
+    expect(withValue(vesselRows, "250")).toMatchObject({ unit: "l" });
+    // None of the decoys is read as a value: a mega prefix, a unit inside a word or in full, a
+    // pressure class, a speed, a thermal conductivity, a multiplier.
+    const noValue = (rows: typeof pumpRows, passage: RegExp) =>
+      rows.filter((r) => passage.test(r.passage ?? "") && r.value !== null);
+    expect(noValue(pumpRows, /14 MCE|PN 16, DN 50|barres|2 x 4 l\/s/)).toEqual([]);
+    expect(pumpRows.some((r) => r.value === "1 450" || r.unit === "min")).toBe(false);
+    expect(
+      pumpRows.filter((r) => (r.passage ?? "").includes("1 450 min-1")).map((r) => r.value),
+    ).toEqual(["12"]);
+    expect(noValue(vesselRows, /PN 10|barrel|litres/)).toEqual([]);
+    // The thermal conductivity is never read as a loss per metre: only its thickness is.
+    expect(
+      vesselRows
+        .filter((r) => (r.passage ?? "").includes("0.035 W/m.K"))
+        .map((r) => [r.value, r.unit]),
+    ).toEqual([["30", "mm"]]);
+  });
+
+  it("refuses forged values: a mega prefix, a metre, a speed, a conductivity, a word, a wrong flag, a wrong dimension", async () => {
+    const { owner, versions, pump, vessel } = await setup();
+    const headLine = await lineOf(
+      owner.db,
+      pump,
+      "Hauteur manométrique au point de fonctionnement",
+    );
+    const zeroLine = await lineOf(owner.db, pump, "Hauteur à débit nul");
+    const flowLine = await lineOf(owner.db, pump, "Débit nominal du circulateur");
+    const powerLine = await lineOf(owner.db, pump, "Puissance électrique absorbée");
+    const maxLine = await lineOf(owner.db, pump, "Pression maximale de service");
+    const testLine = await lineOf(owner.db, pump, "pression d'épreuve du corps");
+    const megaLine = await lineOf(owner.db, pump, "14 MCE");
+    const wordsLine = await lineOf(owner.db, pump, "6 barres");
+    const volLine = await lineOf(owner.db, vessel, "Useful volume of the vessel");
+    const preLine = await lineOf(owner.db, vessel, "Pre-charge pressure");
+    const lossLine = await lineOf(owner.db, vessel, "Heat loss of the insulated");
+    const workLine = await lineOf(owner.db, vessel, "Maximum working pressure");
+    const conductivity = await lineOf(owner.db, vessel, "0.035 W/m.K");
+    const nitrogen = await lineOf(owner.db, vessel, "3 litres");
+    const clamps = await lineOf(owner.db, vessel, "6 barrel clamps");
+    const range = await lineOf(owner.db, vessel, "-10 to 110 °C");
+    const pair = (line: { fragment_id: string; passage: string }, key: string, over = {}) => ({
+      kind: "pair",
+      ...line,
+      requirement_version_id: versions[key],
+      requirement_passage: DS_REQUIREMENTS.find((r) => r.key === key)?.passage,
+      ...over,
+    });
+    const alone = (
+      line: { fragment_id: string; passage: string },
+      value: string,
+      unit: string,
+    ) => ({
+      kind: "no_requirement",
+      ...line,
+      value,
+      unit,
+      requirement_version_id: null,
+      requirement_passage: null,
+      flag: null,
+    });
+    const record = (doc: string, rows: unknown[]) =>
+      owner.db.rpc("record_datasheet_comparison", {
+        p_document_id: doc,
+        p_outcome: "compared",
+        p_requirement_count: 1,
+        p_removed: 0,
+        p_model: "forged",
+        p_prompt_version: "datasheet-5",
+        p_rows: rows as never,
+      });
+    // Controls: the values as written, and the flag the bound gives across units, are accepted.
+    const honest: [string, unknown][] = [
+      [pump, pair(headLine, "R64", { value: "85", unit: "kPa", flag: "gap" })],
+      [pump, pair(zeroLine, "R71", { value: "12", unit: "m CE", flag: "within" })],
+      [pump, pair(zeroLine, "R71", { value: "12", unit: "mCE", flag: "within" })],
+      [pump, pair(flowLine, "R65", { value: "4", unit: "l/s", flag: "within" })],
+      [pump, pair(powerLine, "R66", { value: "900", unit: "W", flag: "gap" })],
+      [pump, pair(maxLine, "R67", { value: "1 200", unit: "kPa", flag: "within" })],
+      [pump, alone(testLine, "1 600", "kPa")],
+      [vessel, pair(volLine, "R72", { value: "250", unit: "l", flag: "gap" })],
+      [vessel, pair(volLine, "R72", { value: "250", unit: "L", flag: "gap" })],
+      [vessel, pair(preLine, "R73", { value: "1200", unit: "mbar", flag: "gap" })],
+      [vessel, pair(lossLine, "R74", { value: "12", unit: "W/m", flag: "within" })],
+      [vessel, pair(workLine, "R75", { value: "6", unit: "bar", flag: "within" })],
+      [vessel, alone(conductivity, "30", "mm")],
+      // Dimensions that do not meet are to compare, as the database computes it.
+      [vessel, pair(volLine, "R74", { value: "250", unit: "l", flag: "to_compare" })],
+      [pump, pair(powerLine, "R74", { value: "900", unit: "W", flag: "to_compare" })],
+      [pump, pair(headLine, "R66", { value: "85", unit: "kPa", flag: "to_compare" })],
+    ];
+    for (const [doc, row] of honest)
+      expect((await record(doc, [row])).error, JSON.stringify(row)).toBeNull();
+    const forged: [string, string, unknown][] = [
+      ["MCE as written", pump, alone(megaLine, "14", "MCE")],
+      ["a mega prefix read as a metre of water column", pump, alone(megaLine, "14", "mCE")],
+      ["a mega prefix read with a space", pump, alone(megaLine, "14", "m CE")],
+      ["a mega prefix with a capital M and a space", pump, alone(megaLine, "14", "M CE")],
+      ["a metre of water column read as metres", pump, alone(zeroLine, "12", "m")],
+      ["a unit of no list (mWC)", pump, alone(zeroLine, "12", "mWC")],
+      ["a pump speed read as a duration", pump, alone(zeroLine, "1 450", "min")],
+      ["a temperature read as a pressure", pump, alone(testLine, "110", "bar")],
+      ["a unit inside a word", pump, alone(wordsLine, "6", "bar")],
+      ["a litre inside a word", pump, alone(wordsLine, "5", "l")],
+      ["a unit in full read as a litre", vessel, alone(nitrogen, "3", "l")],
+      ["a unit inside a word in English", vessel, alone(clamps, "6", "bar")],
+      ["a thermal conductivity as a loss per metre", vessel, alone(conductivity, "0.035", "W/m")],
+      ["a loss per metre read as a power", vessel, alone(lossLine, "12", "W")],
+      ["a temperature range read as a pressure", vessel, alone(range, "110", "bar")],
+      ["a loss per metre with a mega prefix", vessel, alone(lossLine, "12", "MW/m")],
+      ["millibars read as kPa", vessel, alone(preLine, "1200", "kPa")],
+      [
+        "a flag across kPa and mCE the bound does not give",
+        pump,
+        pair(headLine, "R64", { value: "85", unit: "kPa", flag: "within" }),
+      ],
+      [
+        "a flag across m CE and mCE the bound does not give",
+        pump,
+        pair(zeroLine, "R71", { value: "12", unit: "m CE", flag: "gap" }),
+      ],
+      [
+        "a flag across W and kW the bound does not give",
+        pump,
+        pair(powerLine, "R66", { value: "900", unit: "W", flag: "within" }),
+      ],
+      [
+        "a flag across l/s and m3/h the bound does not give",
+        pump,
+        pair(flowLine, "R65", { value: "4", unit: "l/s", flag: "gap" }),
+      ],
+      [
+        "a flag across mbar and bar the bound does not give",
+        vessel,
+        pair(preLine, "R73", { value: "1200", unit: "mbar", flag: "within" }),
+      ],
+      [
+        "a flag on the bound across bar and kPa the bound does not give",
+        vessel,
+        pair(workLine, "R75", { value: "6", unit: "bar", flag: "gap" }),
+      ],
+      [
+        "a volume against a volume: a gap where the bound is not met is within, not the reverse",
+        vessel,
+        pair(volLine, "R72", { value: "250", unit: "l", flag: "within" }),
+      ],
+      [
+        "a power against a loss per metre: to compare, never a gap",
+        pump,
+        pair(powerLine, "R74", { value: "900", unit: "W", flag: "gap" }),
+      ],
+      [
+        "a volume against a loss per metre: to compare, never a gap",
+        vessel,
+        pair(volLine, "R74", { value: "250", unit: "l", flag: "gap" }),
+      ],
+      [
+        "a head against a power: to compare, never a gap",
+        pump,
+        pair(headLine, "R66", { value: "85", unit: "kPa", flag: "gap" }),
+      ],
+    ];
+    for (const [name, doc, row] of forged)
+      expect((await record(doc, [row])).error?.code, name).toBe("23514");
+  });
+
+  it("turns a quantified pair of a piping datasheet into an ordinary threshold check, not a fire safety one", async () => {
+    const { owner, projectId, pump } = await setup();
+    expect((await runComparison(owner.db, new SimulatedModel(), pump)).error).toBeNull();
+    const { rows } = await rowsOf(owner.db, pump);
+    const pair = rows.find((r) => r.kind === "pair" && r.value === "85");
+    if (!pair) throw new Error("no head pair");
+    const pip = await must(
+      owner.db
+        .from("work_package")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("code", "PIP")
+        .single(),
+    );
+    const deliverable = await must(
+      owner.db.rpc("create_deliverable", {
+        p_project_id: projectId,
+        p_title: "Note plomberie",
+        p_work_package_id: pip.id,
+      }),
+    );
+    const made = await pairToCheck(owner.db, pair.id, deliverable, "CIR-01");
+    expect(made.error).toBeNull();
+    const check = await must(
+      owner.db
+        .from("rule_check")
+        .select("rule")
+        .eq("id", made.checkId as string)
+        .single(),
+    );
+    // Piping is not fire safety: the ordinary threshold rule, not the smoke control variant.
+    expect(check.rule).toBe("threshold");
+  });
+
+  it("reads a piping datasheet as ordinary, and shows a value within its bound", async () => {
+    const { owner, projectId, pump, vessel } = await setup();
+    for (const doc of [pump, vessel])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const read = await fireSafetyOf(owner.db, projectId, [pump, vessel]);
+    expect(read.get(pump)?.reason ?? null).toBeNull();
+    expect(read.get(vessel)?.reason ?? null).toBeNull();
+    const { rows } = await rowsOf(owner.db, pump);
+    const within = rows.find((r) => r.flag === "within");
+    if (!within) throw new Error("no within row");
+    const audit = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+      sizes: { finding: 100, no_gap: 100, not_found: 100, other: 100 },
+    });
+    if (!audit.ok) throw new Error(JSON.stringify(audit));
+    const shown = await readAudits(owner.db, projectId, audit.id);
+    if (!shown.allowed || !shown.audit) throw new Error("no audit");
+    const drawn = shown.audit.items.filter((i) => i.kind === "datasheet_row");
+    expect(drawn.find((i) => i.datasheet?.passage === within.passage)?.datasheet?.flag).toBe(
+      "within",
+    );
+    expect(drawn.some((i) => i.datasheet?.flag === "not_shown")).toBe(false);
   });
 });

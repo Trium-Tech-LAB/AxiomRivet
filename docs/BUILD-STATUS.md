@@ -141,6 +141,18 @@ Tests for R64 to R67: `engine/tests/sprinkler.rs`, `tests/unit/lean-sprinkler.te
 pipeline (each rule from a note to Lean, and the planted `too_close_to_decide`),
 `tests/unit/dictionary.test.ts`, `tests/unit/calc-note.test.ts`.
 
+## Version 1.6, piping (R71 to R78)
+
+Approved by the maintainer on 2026-12-07 ([ROADMAP.md](ROADMAP.md), "Trade package 5"). Described,
+with the units, the formulas, the Lean forms, the choices and the limits, in
+[RULES-PIPING.md](RULES-PIPING.md). Piping is not fire safety: its rules are ordinary
+`not_validated` subjects and its datasheets are ordinary ones. This table holds R78's rows only;
+the rows of R71 to R77 are described in RULES-PIPING.md and are not repeated here.
+
+| R | Step | State | Notes |
+|---|---|---|---|
+| R78 (datasheets) | Piping datasheets | built, gate pending | The datasheet comparison of R22 reads the piping units of R71 (`mCE` or `m CE` exactly 9.80665 kPa, `l`, `W/m`) from a list of its own (`src/lib/requirements/values.ts`: `PIPING_UNIT_KINDS`, `pipingUnit`, `datasheetUnitKind`; `src/lib/datasheet/compare.ts`: `readValue`, `FACTORS`, `flagOf`; `simulated.ts`), with the pressures, flows and powers of the earlier trades compared across their units (`85 kPa` against at least `9 mCE`, `900 W` against at most `0,75 kW`, `1200 mbar` against at least `1,5 bar`): a mega prefix (`MCE`, `M CE`) is refused with or without the space, `12 m CE` is never twelve metres, a unit that goes on (`W/m.K`, `W/m2`, `min-1`), a unit inside a word or in full, a value after a multiplier, a range's upper bound, a temperature, a pressure class, a nominal diameter and a thread are never read; migration `20270117100300` (`datasheet_unit` with the factors, the citation trigger, features `datasheet_comparison` and `datasheet_comparison_fire_safety` version 5). Prompt `datasheet-5` (names the piping works; not validated). Piping is not fire safety: nothing is hidden. Bench first (`evals/DATASHEET.md`, own commit before the code, thresholds fixed by the maintainer on 2026-12-08, never lowered): circulating pump (French) and expansion vessel with its insulated pipe (English), 8 planted gaps (P44 to P51), 7 other pairs, decoys; oracle and `oracle_reader` 51/51 and 32/32 (met), every gate passes in every mode, simulated 42/51 (floor 39 met, 7 of R78's 8; `F1 before R78` 35/43, floor 34 met); R62's check `F1 before R69` stays `NOT MET` (30 of 35), so `pnpm eval:datasheet` still exits 1 for the simulated reader. Tests: unit, bench mutants, db (forged rows refused, a pair turned into a threshold check, within rows shown), e2e en and fr. Described in [RULES-PIPING.md](RULES-PIPING.md). Not done: a live model run (no budget); what comes before a value is not mirrored by the database (as since R22). Gate: a piping practitioner's review and a live model run, not done |
+
 ## Model spend
 
 Hard cap set by the maintainer: 5 EUR prepaid on OpenRouter for real model calls during the build

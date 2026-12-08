@@ -169,6 +169,25 @@ export const SPRINKLER_UNIT_KINDS: Record<string, QuantityKind> = {
 export const sprinklerUnit = (unit: string) => foldUnit(unit) in SPRINKLER_UNIT_KINDS;
 
 /**
+ * The piping units the datasheet comparison reads (R78, docs/RULES-PIPING.md, "Units"): a metre of
+ * water column (`mCE`, also written `m CE`, exactly 9.80665 kPa), the litre of a vessel and a loss
+ * per metre of insulated pipe (a dimension of its own: it compares with another loss per metre and
+ * with nothing else). Folded, so that the capital L is the litre; a capital M before a letter is a
+ * mega prefix (`MCE`, `M CE`) and is refused (`megaPrefix`), never read as milli. A unit that goes
+ * on (`W/m.K`, `W/m2`, `W/mK`) is another unit and is never read. Apart from `ENGINE_UNIT_KINDS`,
+ * which the requirement proposals and the note reader take: the note reader has its own list
+ * (R71) and the proposals do not read these units.
+ */
+export const PIPING_UNIT_KINDS: Record<string, QuantityKind> = {
+  mce: "pressure",
+  l: "volume",
+  "w/m": "power_per_length",
+};
+
+/** Whether a unit is one of the piping units of R78, folded ("m CE" is "mce"). */
+export const pipingUnit = (unit: string) => foldUnit(unit) in PIPING_UNIT_KINDS;
+
+/**
  * The units read only as written, in their case (R55 electrical, R62 low-current), and, of them,
  * those that are never read before a number: "A" (the French range word "3 A 4 SEMAINES"), "h" and
  * "min" (a clock time "14 h 30", the hours of "1 h 30 min").
@@ -193,14 +212,18 @@ export function engineUnitKind(unit: string): (typeof PROPOSED_QUANTITY_KINDS)[n
 
 /**
  * The quantity kind of a unit the datasheet comparison converts: the engine's (`engineUnitKind`),
- * the low-current units of R62 and the sprinkler units of R69, or null (a mega prefix included).
+ * the low-current units of R62, the sprinkler units of R69 and the piping units of R78, or null (a
+ * mega prefix included).
  */
 export function datasheetUnitKind(unit: string): QuantityKind | null {
   return (
     engineUnitKind(unit) ??
     (megaPrefix(unit)
       ? null
-      : (LOW_CURRENT_UNIT_KINDS[foldUnit(unit)] ?? SPRINKLER_UNIT_KINDS[foldUnit(unit)] ?? null))
+      : (LOW_CURRENT_UNIT_KINDS[foldUnit(unit)] ??
+        SPRINKLER_UNIT_KINDS[foldUnit(unit)] ??
+        PIPING_UNIT_KINDS[foldUnit(unit)] ??
+        null))
   );
 }
 
@@ -223,9 +246,11 @@ export const GROUP_SEPARATORS = /[ \u00a0\u202f]/g;
 export function thresholdWritten(passage: string, threshold: string, unit: string): boolean {
   const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
   const folded = passage.normalize("NFKC").toLowerCase();
+  // R78: a metre of water column may carry one space inside ("12 m CE").
+  const written = foldUnit(unit) === "mce" ? "m ?ce" : escapeRegExp(foldUnit(unit));
   return new RegExp(
     // Not the tail of a grouped number ("1 500"), nor a unit that goes on ("m" of "m/s").
-    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold.normalize("NFKC"))}\\s*${escapeRegExp(foldUnit(unit))}(?![\\p{L}\\p{N}/])`,
+    `(?<![\\d.,]|\\d[\\s\\u00a0\\u202f])${escapeRegExp(threshold.normalize("NFKC"))}\\s*${written}(?![\\p{L}\\p{N}/])`,
     "u",
   ).test(folded);
 }

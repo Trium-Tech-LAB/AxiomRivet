@@ -163,6 +163,8 @@ export function valueWritten(
       // R78: a unit that goes on is another unit ("0.035 W/m.K", "6 mbar-1", "5 l/min.m2").
       if (/[\p{L}\p{N}/]/u.test(next)) continue;
       if (/^\s*[-\u2010\u2011\u2212^\u00b7.][\p{L}\p{N}]/u.test(p.slice(j + unitEnd))) continue;
+      // R78: "12 m CE" is a head in metres of water column, never twelve metres.
+      if (u === "m" && /^\s*ce(?![\p{L}\p{N}])/u.test(p.slice(j + unitEnd))) continue;
       // The first reading of the value decides: a multiplier, a minimum or a sign before it, and,
       // for a unit written exactly, a multiplier earlier in the same clause ("2 x 12 V 17 Ah").
       const clause =
