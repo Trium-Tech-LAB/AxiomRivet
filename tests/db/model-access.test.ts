@@ -36,7 +36,9 @@ beforeAll(async () => {
 describe("model calls and the access model", () => {
   it("refuses a design office before any call", async () => {
     const model = new Counting();
-    await expect(assessProject(t.do1.db, model, t.projectId)).rejects.toThrow(/owner/);
+    await expect(assessProject(t.do1.db, model, t.projectId)).rejects.toThrow(
+      /follows every remark/,
+    );
     await expect(proposeRequirements(t.do1.db, model, t.projectId)).rejects.toThrow(/proposes/);
     const staged = await stageIntakeFiles(t.do1.db, model, t.projectId, [
       { path: "piece.txt", bytes: new TextEncoder().encode("Article 1.") },
@@ -47,8 +49,10 @@ describe("model calls and the access model", () => {
 
   it("sends a limited account's proposals only fragments of its work packages", async () => {
     const model = new Counting();
-    // Not the owner: no assessment run, and no call for it.
-    await expect(assessProject(t.limited.db, model, t.projectId)).rejects.toThrow(/owner/);
+    // It does not follow every remark of the project: no assessment run, and no call for it.
+    await expect(assessProject(t.limited.db, model, t.projectId)).rejects.toThrow(
+      /follows every remark/,
+    );
     expect(model.calls).toBe(0);
     // A change manager limited to A proposes from what it reads: A and the common pieces.
     await proposeRequirements(t.limited.db, model, t.projectId);
