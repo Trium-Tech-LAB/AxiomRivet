@@ -361,11 +361,18 @@ function QuoteView({ quote }: { quote: QuoteOk }) {
   );
 }
 
-/** Advances an open run one bounded unit at a time while the screen stays open. */
+/**
+ * Advances an open run one bounded unit at a time while the screen stays open. One advance at a
+ * time from this screen: a loop started again (a refreshed function, a new render) first waits
+ * for the advance still in flight, else the second claim would find the lease held.
+ */
 function useDriver(run: RunView) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const advance = useServerFn(advanceBaselineReview);
+  const advanceFn = useServerFn(advanceBaselineReview);
+  const advance = useRef(advanceFn);
+  advance.current = advanceFn;
+  const inFlight = useRef<Promise<unknown> | null>(null);
   const [running, setRunning] = useState(true);
   const [notice, setNotice] = useState<"busy" | "failed" | null>(null);
   const alive = useRef(true);
@@ -380,13 +387,19 @@ function useDriver(run: RunView) {
     let stop = false;
     (async () => {
       while (!stop && alive.current) {
-        let outcome: Awaited<ReturnType<typeof advance>>;
+        if (inFlight.current) await inFlight.current.catch(() => {});
+        if (stop || !alive.current) return;
+        let outcome: Awaited<ReturnType<typeof advanceFn>>;
+        const call = advance.current({ data: { reviewId: run.id } });
+        inFlight.current = call;
         try {
-          outcome = await advance({ data: { reviewId: run.id } });
+          outcome = await call;
         } catch {
           setNotice("failed");
           setRunning(false);
           return;
+        } finally {
+          if (inFlight.current === call) inFlight.current = null;
         }
         if (!outcome.ok) {
           setNotice(outcome.error === "busy" ? "busy" : null);
@@ -406,7 +419,7 @@ function useDriver(run: RunView) {
     return () => {
       stop = true;
     };
-  }, [hydrated, running, run.id, run.state, advance, router]);
+  }, [hydrated, running, run.id, run.state, router]);
   return { running, setRunning, notice };
 }
 

@@ -420,6 +420,7 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
   const pieceState = (
     p: ReviewPass,
     documentId: string,
+    kind: PieceKind,
     unreadable: boolean,
   ): DocumentSheet["checks"][number] => {
     if (MODEL_PASSES.includes(p)) {
@@ -427,7 +428,8 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
       if (chosen.size === 0 || (wps.length > 0 && !wps.some((w) => chosen.has(w))))
         return { pass: p, state: "out_of_scope" };
     }
-    if (unreadable && p !== "differing_values" && !MODEL_PASSES.includes(p))
+    // Only the passes that read the file itself: the others read the stored fragments.
+    if (unreadable && (p === "tables" || (p === "tags" && kind === "drawing")))
       return { pass: p, state: "unread" };
     if (p === "tables") {
       const c = tableCounts.get(documentId);
@@ -465,7 +467,7 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
               unreadable: x.unreadable,
             }
           : null,
-        checks: applying.map((p) => pieceState(p, d.document_id, Boolean(x?.unreadable))),
+        checks: applying.map((p) => pieceState(p, d.document_id, d.piece_kind, Boolean(x?.unreadable))),
         notChecked: passes.filter((p) => p !== "reading" && !passApplies(p, d.piece_kind)),
         findings: own.length,
         triaged: own.filter((f) => f.triage && f.triage.status !== "to_triage").length,
