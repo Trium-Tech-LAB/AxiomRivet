@@ -212,11 +212,18 @@ begin
       raise exception 'check % has no result on its current inputs: run it before submitting',
         v_check ->> 'check_id' using errcode = 'AR005';
     end if;
-    -- And by the version of its rule the application runs now.
+    -- And by the version of its rule the application runs now. A check set aside as not
+    -- applicable carries no version of its own: the result it rests on does.
     if exists (
       select 1 from public.check_result x
+      left join lateral (
+        select y.rule, y.rule_version from public.check_result y
+        where y.check_id = x.check_id and y.seq < x.seq and y.state <> 'not_applicable'
+        order by y.seq desc limit 1
+      ) k on true
       where x.id = (v_check ->> 'result_id')::uuid
-        and public.rule_superseded(x.rule, x.rule_version)
+        and (public.rule_superseded(x.rule, x.rule_version)
+          or (x.state = 'not_applicable' and public.rule_superseded(k.rule, k.rule_version)))
     ) then
       raise exception
         'check % was computed by an earlier version of its rule: run it again before submitting',
@@ -255,8 +262,10 @@ language sql stable set search_path = '' as $$
         (c ->> 'computed_state') <> 'satisfied'
         or public.no_gap_hidden(coalesce(k.rule, x.rule), k.rule_version)
       ))
-      -- Computed by a version of the rule that has since been revised.
+      -- Computed by a version of the rule that has since been revised, or set aside as not
+      -- applicable on top of such a result.
       or public.rule_superseded(x.rule, x.rule_version)
+      or ((c ->> 'state') = 'not_applicable' and public.rule_superseded(k.rule, k.rule_version))
     )
     and not exists (
       select 1 from public.derogation d

@@ -435,6 +435,37 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
     expect(ok(await db.rpc("blocking_results", { p_revision_id: revisionId }))).toEqual([
       old.resultId,
     ]);
+    // Set aside by a checker on top of that result: the decision carries no version of its own,
+    // the result it rests on does (review of the pull request).
+    const checker = await newUser();
+    ok(
+      await db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: checker.email,
+        p_role: "checker",
+      }),
+    );
+    const aside = ok(
+      await checker.db.rpc("decide_not_applicable", {
+        p_check_id: checkId,
+        p_reason: "Fabricated feeder removed from the design.",
+      }),
+    );
+    const again = await db.rpc("submit_revision", {
+      p_deliverable_id: deliverableId,
+      p_label: "B",
+    });
+    expect([again.error?.code, again.error?.message]).toEqual([
+      "AR005",
+      expect.stringContaining("earlier version of its rule"),
+    ]);
+    const setAside = ownerSql(`select public.deliverable_content('${deliverableId}')`);
+    const second = ownerSql(`insert into public.revision
+      (project_id, deliverable_id, label, content, content_digest, submitted_by)
+      values ('${projectId}', '${deliverableId}', 'B', '${setAside.replaceAll("'", "''")}'::jsonb,
+        public.snapshot_digest('${setAside.replaceAll("'", "''")}'::jsonb), '${userId}')
+      returning id`).split("\n")[0] as string;
+    expect(ok(await db.rpc("blocking_results", { p_revision_id: second }))).toEqual([aside]);
     // Run again by the current version: the state is the result's.
     await run(checkId);
     expect(await stateOf()).toMatchObject({ state: "satisfied", rule_version: 2 });
