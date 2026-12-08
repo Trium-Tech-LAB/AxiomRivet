@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { GapList } from "@/components/fire-safety/GapList";
+import { DrawingsCounts, TagLists } from "@/components/fire-safety/TagReconciliation";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -228,8 +229,6 @@ function Reconciliation({ data }: { data: Data }) {
   const c = r.counts;
   const kind = (k: Kind) => t(`sprinklerInstallations.kinds.${k}`);
   const sourceOfRow = new Map(data.rows.map((x) => [x.id, x.source]));
-  const item = (i: { zone: string; kind: Kind; tag: string }) =>
-    t("sprinklerInstallations.item", { zone: i.zone, kind: kind(i.kind), tag: i.tag });
   const cited = (source: "note" | "schedule", document: string, passage: string) =>
     t("sprinklerInstallations.source", {
       source: t(`sprinklerInstallations.sources.${source}`),
@@ -251,35 +250,18 @@ function Reconciliation({ data }: { data: Data }) {
       }}
     />
   );
-  // Fire safety: a report is offered on each possible gap listed and on each list as a whole
-  // (for what it missed), never on an item found, which is counted and not listed.
-  const missing = (testId: string, title: string, list: SprinklerList, items: ZoneItem<Kind>[]) => (
-    <GapList
-      testId={testId}
-      title={title}
-      count={items.length}
-      empty={empty}
-      feedback={feedback(projectId, list, null, null)}
-    >
-      {items.map((i) => {
-        const source = sourceOfRow.get(i.id) ?? "note";
-        return (
-          <li
-            key={`${i.id}-${i.tag}`}
-            data-testid={`item-${i.tag}-${source}`}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex gap-2">
-              <span>{item(i)}</span>
-              <span className="text-muted-foreground">{cited(source, i.note, i.passage)}</span>
-              <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
-            </span>
-            {feedback(i.documentId, list, i.tag, i.id)}
-          </li>
-        );
-      })}
-    </GapList>
-  );
+  const tags = {
+    ns: "sprinklerInstallations",
+    slug: "sprinkler",
+    projectId,
+    tags: r.tags,
+    kindLabel: kind,
+    feedback,
+    source: (i: ZoneItem<Kind>) => {
+      const source = sourceOfRow.get(i.id) ?? "note";
+      return { cited: cited(source, i.note, i.passage), suffix: `-${source}` };
+    },
+  } as const;
   const rowList = (testId: string, title: string, list: SprinklerList, items: Data["rows"]) => (
     <GapList
       testId={testId}
@@ -337,46 +319,7 @@ function Reconciliation({ data }: { data: Data }) {
           })}
         </p>
         <p>{t("sprinklerInstallations.counts.schedules", c.tags.schedules)}</p>
-        {c.tags.drawings.switchedOn && (
-          <p>
-            {t("sprinklerInstallations.counts.drawingsRead", {
-              read: c.tags.drawings.read,
-              drawings: c.tags.drawings.drawings,
-              occurrences: c.tags.drawings.occurrences,
-              unreadable: c.tags.drawings.pagesUnreadable,
-            })}
-          </p>
-        )}
-        {!c.tags.drawings.switchedOn ? (
-          <p data-testid="sprinkler-drawings-off">{t("sprinklerInstallations.drawingsOff")}</p>
-        ) : c.tags.drawings.on ? (
-          <>
-            <p>
-              {t("sprinklerInstallations.counts.drawings", {
-                sought: c.tags.drawings.sought,
-                missing: c.tags.drawings.missing,
-                extra: c.tags.drawings.extra,
-                found: c.tags.drawings.found,
-              })}
-            </p>
-            <p data-testid="sprinkler-drawings-gate">{t("sprinklerInstallations.drawingsGate")}</p>
-          </>
-        ) : (
-          <p data-testid="sprinkler-drawings-none">{t("sprinklerInstallations.drawingsNone")}</p>
-        )}
-        <Link
-          to="/projects/$projectId/sprinkler"
-          params={{ projectId }}
-          search={{ drawings: c.tags.drawings.switchedOn ? undefined : "on" }}
-          data-testid="sprinkler-drawings-switch"
-          className="underline"
-        >
-          {t(
-            c.tags.drawings.switchedOn
-              ? "sprinklerInstallations.drawingsBack"
-              : "sprinklerInstallations.drawingsOn",
-          )}
-        </Link>
+        <DrawingsCounts {...tags} />
       </section>
       {/* Compared only when each source has a row: otherwise the lists would read as empty. */}
       {!r.notCompared && (
@@ -431,111 +374,7 @@ function Reconciliation({ data }: { data: Data }) {
         "heads_not_stated",
         r.headsNotStated,
       )}
-      {missing(
-        "sprinkler-not-sought",
-        t("sprinklerInstallations.lists.notSought"),
-        "not_sought",
-        r.tags.notSought,
-      )}
-      {missing(
-        "sprinkler-schedules-missing",
-        t("sprinklerInstallations.lists.schedulesMissing"),
-        "schedules_missing",
-        r.tags.schedules.missing,
-      )}
-      <GapList
-        testId="sprinkler-schedules-extra"
-        title={t("sprinklerInstallations.lists.schedulesExtra")}
-        count={r.tags.schedules.extra.length}
-        empty={empty}
-        feedback={feedback(projectId, "schedules_extra", null, null)}
-      >
-        {r.tags.schedules.extra.map((l) => (
-          <li
-            key={`${l.fragmentId}-${l.tag}`}
-            data-testid={`item-${l.tag}`}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex gap-2">
-              <span>
-                {l.kinds.map(kind).join(" / ")} {l.tag}
-              </span>
-              <span className="text-muted-foreground">
-                {l.label}
-                {l.page !== null && ` · ${t("sprinklerInstallations.page", { page: l.page })}`}
-              </span>
-              <SourceButton source={{ fragmentId: l.fragmentId, passage: l.passage }} />
-            </span>
-            {feedback(l.documentId, "schedules_extra", l.tag, null)}
-          </li>
-        ))}
-      </GapList>
-      {c.tags.drawings.on && (
-        <>
-          {missing(
-            "sprinkler-drawings-missing",
-            t("sprinklerInstallations.lists.drawingsMissing"),
-            "drawings_missing",
-            r.tags.drawings.missing,
-          )}
-          <GapList
-            testId="sprinkler-drawings-extra"
-            title={t("sprinklerInstallations.lists.drawingsExtra")}
-            count={r.tags.drawings.extra.length}
-            empty={empty}
-            feedback={feedback(projectId, "drawings_extra", null, null)}
-          >
-            {r.tags.drawings.extra.map((o) => (
-              <li
-                key={`${o.documentId}-${o.page}-${o.rect.join(",")}`}
-                data-testid={`item-${o.tag}`}
-                className="flex flex-col gap-1"
-              >
-                <span className="flex gap-2">
-                  <span>
-                    {o.kinds.map(kind).join(" / ")} {o.tag}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {o.drawing} · {t("sprinklerInstallations.page", { page: o.page })}
-                  </span>
-                  <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
-                </span>
-                {feedback(o.documentId, "drawings_extra", o.tag, null)}
-              </li>
-            ))}
-          </GapList>
-          <GapList
-            testId="sprinkler-drawings-not-read"
-            title={t("sprinklerInstallations.lists.notRead")}
-            count={r.tags.drawings.notRead.length}
-            empty={empty}
-          >
-            {r.tags.drawings.notRead.map((d) => (
-              <li key={d.documentId}>{d.drawing}</li>
-            ))}
-          </GapList>
-          <GapList
-            testId="sprinkler-drawings-unreadable"
-            title={t("sprinklerInstallations.lists.unreadable")}
-            count={r.tags.drawings.unreadable.length}
-            empty={empty}
-          >
-            {r.tags.drawings.unreadable.map((p) => (
-              <li key={`${p.documentId}-${p.page}`} className="flex gap-2">
-                <span>
-                  {p.drawing} · {t("sprinklerInstallations.page", { page: p.page })}
-                </span>
-                {p.reason && (
-                  <span className="text-muted-foreground">
-                    {t(`tags.unreadable.reasons.${p.reason as "no_text"}`)}
-                  </span>
-                )}
-                <SourceButton source={{ documentId: p.documentId, page: p.page }} />
-              </li>
-            ))}
-          </GapList>
-        </>
-      )}
+      <TagLists {...tags} />
     </>
   );
 }

@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { GapList } from "@/components/fire-safety/GapList";
+import { DrawingsCounts, TagLists } from "@/components/fire-safety/TagReconciliation";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,6 @@ import { useAction } from "@/components/use-action";
 import { type MessageKey, useT } from "@/i18n";
 import type { FIRE_DETECTION_LISTS } from "@/lib/feedback/values";
 import { getFireDetection, recordCorrespondenceRow } from "@/lib/fire-detection/fire-detection";
-import type { ZoneItem } from "@/lib/smoke/reconcile";
 import { selectClass } from "@/lib/utils";
 
 type FireList = (typeof FIRE_DETECTION_LISTS)[number];
@@ -229,30 +229,14 @@ function Reconciliation({ data }: { data: Data }) {
       }}
     />
   );
-  // Fire safety: a report is offered on each possible gap listed and on each list as a whole
-  // (for what it missed), never on an item found, which is counted and not listed.
-  const missing = (testId: string, title: string, list: FireList, items: ZoneItem<Kind>[]) => (
-    <GapList
-      testId={testId}
-      title={title}
-      count={items.length}
-      empty={empty}
-      feedback={feedback(projectId, list, null, null)}
-    >
-      {items.map((i) => (
-        <li key={`${i.id}-${i.tag}`} data-testid={`item-${i.tag}`} className="flex flex-col gap-1">
-          <span className="flex gap-2">
-            <span>{item(i)}</span>
-            <span className="text-muted-foreground">
-              {i.note} « {i.passage} »
-            </span>
-            <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
-          </span>
-          {feedback(i.documentId, list, i.tag, i.id)}
-        </li>
-      ))}
-    </GapList>
-  );
+  const tags = {
+    ns: "fireDetection",
+    slug: "fire-detection",
+    projectId,
+    tags: r.tags,
+    kindLabel: kind,
+    feedback,
+  } as const;
   return (
     <>
       {!data.pattern && <p className="text-sm">{t("fireDetection.noPattern")}</p>}
@@ -275,44 +259,7 @@ function Reconciliation({ data }: { data: Data }) {
           {t("fireDetection.counts.tags", { items: c.tags.items, notSought: c.tags.notSought })}
         </p>
         <p>{t("fireDetection.counts.schedules", c.tags.schedules)}</p>
-        {c.tags.drawings.switchedOn && (
-          <p>
-            {t("fireDetection.counts.drawingsRead", {
-              read: c.tags.drawings.read,
-              drawings: c.tags.drawings.drawings,
-              occurrences: c.tags.drawings.occurrences,
-              unreadable: c.tags.drawings.pagesUnreadable,
-            })}
-          </p>
-        )}
-        {!c.tags.drawings.switchedOn ? (
-          <p data-testid="fire-detection-drawings-off">{t("fireDetection.drawingsOff")}</p>
-        ) : c.tags.drawings.on ? (
-          <>
-            <p>
-              {t("fireDetection.counts.drawings", {
-                sought: c.tags.drawings.sought,
-                missing: c.tags.drawings.missing,
-                extra: c.tags.drawings.extra,
-                found: c.tags.drawings.found,
-              })}
-            </p>
-            <p data-testid="fire-detection-drawings-gate">{t("fireDetection.drawingsGate")}</p>
-          </>
-        ) : (
-          <p data-testid="fire-detection-drawings-none">{t("fireDetection.drawingsNone")}</p>
-        )}
-        <Link
-          to="/projects/$projectId/fire-detection"
-          params={{ projectId }}
-          search={{ drawings: c.tags.drawings.switchedOn ? undefined : "on" }}
-          data-testid="fire-detection-drawings-switch"
-          className="underline"
-        >
-          {t(
-            c.tags.drawings.switchedOn ? "fireDetection.drawingsBack" : "fireDetection.drawingsOn",
-          )}
-        </Link>
+        <DrawingsCounts {...tags} />
       </section>
       <GapList
         testId="fire-detection-smoke-zone-without-row"
@@ -438,111 +385,7 @@ function Reconciliation({ data }: { data: Data }) {
           </li>
         ))}
       </GapList>
-      {missing(
-        "fire-detection-not-sought",
-        t("fireDetection.lists.notSought"),
-        "not_sought",
-        r.tags.notSought,
-      )}
-      {missing(
-        "fire-detection-schedules-missing",
-        t("fireDetection.lists.schedulesMissing"),
-        "schedules_missing",
-        r.tags.schedules.missing,
-      )}
-      <GapList
-        testId="fire-detection-schedules-extra"
-        title={t("fireDetection.lists.schedulesExtra")}
-        count={r.tags.schedules.extra.length}
-        empty={empty}
-        feedback={feedback(projectId, "schedules_extra", null, null)}
-      >
-        {r.tags.schedules.extra.map((l) => (
-          <li
-            key={`${l.fragmentId}-${l.tag}`}
-            data-testid={`item-${l.tag}`}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex gap-2">
-              <span>
-                {l.kinds.map(kind).join(" / ")} {l.tag}
-              </span>
-              <span className="text-muted-foreground">
-                {l.label}
-                {l.page !== null && ` · ${t("fireDetection.page", { page: l.page })}`}
-              </span>
-              <SourceButton source={{ fragmentId: l.fragmentId, passage: l.passage }} />
-            </span>
-            {feedback(l.documentId, "schedules_extra", l.tag, null)}
-          </li>
-        ))}
-      </GapList>
-      {c.tags.drawings.on && (
-        <>
-          {missing(
-            "fire-detection-drawings-missing",
-            t("fireDetection.lists.drawingsMissing"),
-            "drawings_missing",
-            r.tags.drawings.missing,
-          )}
-          <GapList
-            testId="fire-detection-drawings-extra"
-            title={t("fireDetection.lists.drawingsExtra")}
-            count={r.tags.drawings.extra.length}
-            empty={empty}
-            feedback={feedback(projectId, "drawings_extra", null, null)}
-          >
-            {r.tags.drawings.extra.map((o) => (
-              <li
-                key={`${o.documentId}-${o.page}-${o.rect.join(",")}`}
-                data-testid={`item-${o.tag}`}
-                className="flex flex-col gap-1"
-              >
-                <span className="flex gap-2">
-                  <span>
-                    {o.kinds.map(kind).join(" / ")} {o.tag}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {o.drawing} · {t("fireDetection.page", { page: o.page })}
-                  </span>
-                  <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
-                </span>
-                {feedback(o.documentId, "drawings_extra", o.tag, null)}
-              </li>
-            ))}
-          </GapList>
-          <GapList
-            testId="fire-detection-drawings-not-read"
-            title={t("fireDetection.lists.notRead")}
-            count={r.tags.drawings.notRead.length}
-            empty={empty}
-          >
-            {r.tags.drawings.notRead.map((d) => (
-              <li key={d.documentId}>{d.drawing}</li>
-            ))}
-          </GapList>
-          <GapList
-            testId="fire-detection-drawings-unreadable"
-            title={t("fireDetection.lists.unreadable")}
-            count={r.tags.drawings.unreadable.length}
-            empty={empty}
-          >
-            {r.tags.drawings.unreadable.map((p) => (
-              <li key={`${p.documentId}-${p.page}`} className="flex gap-2">
-                <span>
-                  {p.drawing} · {t("fireDetection.page", { page: p.page })}
-                </span>
-                {p.reason && (
-                  <span className="text-muted-foreground">
-                    {t(`tags.unreadable.reasons.${p.reason as "no_text"}`)}
-                  </span>
-                )}
-                <SourceButton source={{ documentId: p.documentId, page: p.page }} />
-              </li>
-            ))}
-          </GapList>
-        </>
-      )}
+      <TagLists {...tags} />
     </>
   );
 }
