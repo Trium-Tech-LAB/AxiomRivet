@@ -191,12 +191,14 @@ function ChecksPage() {
             className="flex flex-col gap-4 rounded-lg border p-4"
           >
             <h2 className="text-lg font-semibold">{deliverable.title}</h2>
-            {(deliverable.smokeControl || deliverable.checks.some((c) => c.fireSafetyRule)) && (
+            {(deliverable.fireSafetyPackage ||
+              deliverable.checks.some((c) => c.fireSafetyRule)) && (
               <FireSafetyBar checks={deliverable.checks} />
             )}
             <NewCheck
               deliverableId={deliverable.id}
               smokeControl={deliverable.smokeControl}
+              fireSafetyTrade={deliverable.fireSafetyTrade}
               requirements={checks.requirements}
             />
             {deliverable.checks.map((check) => (
@@ -221,16 +223,22 @@ function ChecksPage() {
 function NewCheck({
   deliverableId,
   smokeControl,
+  fireSafetyTrade,
   requirements,
 }: {
   deliverableId: string;
   smokeControl: boolean;
+  fireSafetyTrade: "sprinkler" | "low_current" | null;
   requirements: Data["requirements"];
 }) {
   const t = useT();
   const { act, pending, errorAlert } = useAction();
-  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter(
-    (g) => !smokeControl || g === "smoke_control",
+  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter((g) =>
+    smokeControl
+      ? g === "smoke_control"
+      : fireSafetyTrade
+        ? g === fireSafetyTrade || g === "fire_safety"
+        : g !== "fire_safety",
   );
   if (requirements.length === 0)
     return <p className="text-sm text-muted-foreground">{t("checks.noRequirement")}</p>;
@@ -279,6 +287,9 @@ function NewCheck({
           ))}
         </select>
         {smokeControl && <p className="text-xs text-muted-foreground">{t("checks.smokeOnly")}</p>}
+        {fireSafetyTrade && (
+          <p className="text-xs text-muted-foreground">{t("checks.fireSafetyOnly")}</p>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`object-${deliverableId}`}>{t("checks.object")}</Label>
@@ -374,7 +385,7 @@ function CheckCard({
                 </span>
                 {input ? (
                   <>
-                    <span>{input.label ?? `${input.value} ${input.unit}`}</span>
+                    <span>{input.label ?? valueWithUnit(input.value, input.unit)}</span>
                     <Badge variant={input.status === "validated" ? "default" : "outline"}>
                       {t(`checks.status.${input.status}`)}
                     </Badge>
@@ -772,4 +783,9 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
       )}
     </section>
   );
+}
+
+/** A value and its unit as entered; a pure number (unit `1`) is shown alone. */
+function valueWithUnit(value: string | null, unit: string | null) {
+  return unit === null || unit === "1" ? (value ?? "") : `${value ?? ""} ${unit}`;
 }

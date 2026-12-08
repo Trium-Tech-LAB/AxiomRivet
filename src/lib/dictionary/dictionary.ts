@@ -148,11 +148,120 @@ const ELECTRICAL_POWER: Dictionary = {
   ],
 };
 
-/** The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3). */
+// R57: low-current systems (CFA). A reserve of a budget, of a battery or of a loop is a ratio the
+// checks of R58 to R60 read as a margin on the demand (a battery coefficient of 1.25 is 25 %); a
+// standby or alarm duration and a number of devices per loop or line are thresholds; a link length
+// a maximum length. Durations and the battery coefficient come from the governing text, imported.
+const LOW_CURRENT: Dictionary = {
+  requirements: [
+    { id: "poe_budget_reserve", ...at("ratio", "ge", "%") },
+    { id: "power_supply_reserve", ...at("ratio", "ge", "%") },
+    { id: "battery_coefficient", ...at("ratio", "ge", "%") },
+    { id: "standby_duration_min", ...at("duration", "ge", "h") },
+    { id: "alarm_duration_min", ...at("duration", "ge", "min") },
+    { id: "loop_address_reserve", ...at("ratio", "ge", "%") },
+    { id: "devices_per_line_max", ...at("device_count", "le", "u") },
+    { id: "link_length_max", ...at("length", "le", "m") },
+  ],
+  deliverables: [
+    { id: "block_diagrams", kind: "drawing" },
+    { id: "device_layouts", kind: "drawing" },
+    { id: "power_budget_note", kind: "calculation_note" },
+    { id: "battery_note", kind: "calculation_note" },
+    { id: "fire_safety_identity_file", kind: "other" },
+    { id: "correspondence_table", kind: "other" },
+    { id: "cabling_test_report", kind: "other" },
+    { id: "acceptance_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "power budget of a PoE switch or a power supply, against the consumptions of the devices it feeds",
+    "battery capacity, against the standby and alarm currents and durations, with the coefficient of the governing text",
+    "number of devices of a loop or a line, against the capacity of the panel",
+    "length of a link or a cable run",
+    "correspondence table: detection zones, safety zones and the operated safety devices of each",
+  ],
+};
+
+// R64: sprinkler systems. A design density, a design area, the minimum flow of a head, the supply
+// duration and the reserve of a tank are thresholds the rules of R65 to R67 read; the hazard class
+// is a class the generic `classification_match` compares, its scale validated by a person (R18).
+// Their values come from the contract or from the insurer's rule book the deployer imports (R17),
+// never from here: a template fills a kind, a direction and a usual unit.
+const SPRINKLER: Dictionary = {
+  requirements: [
+    { id: "design_density_min", ...at("flow_per_area", "ge", "mm/min") },
+    { id: "design_area_min", ...at("area", "ge", "m2") },
+    { id: "head_flow_min", ...at("volume_flow", "ge", "l/min") },
+    { id: "supply_duration_min", ...at("duration", "ge", "min") },
+    { id: "tank_reserve", ...at("ratio", "ge", "%") },
+    { id: "hazard_class", ...CLASS },
+  ],
+  deliverables: [
+    { id: "hydraulic_calculation_note", kind: "calculation_note" },
+    { id: "installation_drawings", kind: "drawing" },
+    { id: "valve_set_schedules", kind: "other" },
+    { id: "water_supply_note", kind: "calculation_note" },
+    { id: "tank_note", kind: "calculation_note" },
+    { id: "test_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "design density and design area of the hazard, and the demand stated for that area",
+    "hose or other allowances added to the demand of the design area",
+    "K factor of a head and the pressure at the head, against its minimum flow",
+    "pipe sections of the most remote path: internal diameter, flow, coefficient of the formula and loss per metre",
+    "pressure at the most remote head, static head and losses of the valve set along the path",
+    "water supply or pump curve: the pressure available at the demand flow, against the pressure demanded",
+    "tank volume, against the flow and the supply duration of the governing text",
+    "hazard class of the installation",
+  ],
+};
+
+// R71: piping. A water flow, a velocity, a pressure, a power, a volume, a diameter, a slope and the
+// thickness of an insulation are the quantities a piping requirement states; a temperature
+// difference has no template (no requirement quantity kind holds one: the engine's temperature is
+// absolute), the note states it as an input. Their values come from the contract or from the
+// deployer's imported texts (R17), never from here.
+const PIPING: Dictionary = {
+  requirements: [
+    { id: "water_flow_min", ...at("volume_flow", "ge", "m3/h") },
+    { id: "pipe_velocity_max", ...at("velocity", "le", "m/s") },
+    { id: "water_pressure_min", ...at("pressure", "ge", "bar") },
+    { id: "network_power_min", ...at("power", "ge", "kW") },
+    { id: "vessel_volume_min", ...at("volume", "ge", "l") },
+    { id: "pipe_diameter_min", ...at("length", "ge", "mm") },
+    { id: "drain_slope_min", ...at("ratio", "ge", "%") },
+    { id: "insulation_thickness_min", ...at("length", "ge", "mm") },
+  ],
+  deliverables: [
+    { id: "hydraulic_note", kind: "calculation_note" },
+    { id: "network_diagrams", kind: "drawing" },
+    { id: "pump_selection", kind: "datasheet" },
+    { id: "vessel_selection", kind: "datasheet" },
+    { id: "insulation_schedule", kind: "other" },
+    { id: "pressure_test_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "water flow, density, heat capacity and temperature difference of a circuit, against the power of the emitters it feeds",
+    "pump duty: pressure at the design flow, against the losses of the sections, fittings and components of the network",
+    "expansion vessel: water volume, expansion coefficient, initial and final pressures, and the vessel volume",
+    "domestic water: number of outlets, base flow of each, simultaneity coefficient and the design flow stated",
+    "gravity drain: Strickler coefficient, wetted area, hydraulic radius, slope, and the flow to carry",
+    "insulated pipe: conductivity, temperature difference, outer and inner diameters, and the stated heat loss per metre",
+    "insulation thickness of the pipes, against the minimum required",
+  ],
+};
+
+/**
+ * The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3), low-current
+ * systems (1.4), sprinkler systems (1.5), piping (1.6).
+ */
 export const DICTIONARIES: Partial<Record<Trade, Dictionary>> = {
   hvac: HVAC,
   smoke_control: SMOKE_CONTROL,
   electrical_power: ELECTRICAL_POWER,
+  low_current: LOW_CURRENT,
+  sprinkler: SPRINKLER,
+  piping: PIPING,
 };
 
 /** The union of the dictionaries of these trades, each entry once, in the trades' order. */

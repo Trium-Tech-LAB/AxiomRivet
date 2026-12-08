@@ -293,6 +293,97 @@ verdicts. What it will need:
 - a rule or feature moved to `validated` only by the validator's own recorded review, never
   because a threshold of this measurement was met.
 
+## R63 — Measurement M-CFA (built, gate pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --cfa` draws a sampled audit campaign (R5b) and prints its
+low-current sample: the lines of a campaign for the results of the low-current work packages
+(generic and low-current rules, datasheet comparison), cut as M-CFO is, each stratum judged
+against the thresholds of [evals/CFA.md](../evals/CFA.md), written on 2026-12-07 before any run.
+Shown on a fabricated project (`tests/db/sampled-audit-cfa.test.ts`): `threshold` checks of a
+low-current package and of an electrical power package fall in M-CFA's and M-CFO's samples
+respectively, never both; a missed loop length is `not met` at any count; the report holds counts
+only.
+
+### Gate, human (not done)
+
+**No figure on real CFA notes exists.** None will be written here until a reviewer has recorded
+verdicts. What it will need: real low-current notes (power budgets of PoE switches and power
+supplies, battery autonomy, loop capacities) and datasheets with their contract baseline imported
+and requirements validated, on the organisation's own deployment; a low-current practitioner and a
+fire safety practitioner named by the maintainer; a campaign drawn by the database's seed, every
+drawn CFA item given a verdict, then `pnpm audit:sample --report <campaign> --cfa` copied here
+(counts and rates only); by hand, the inventory's recall and precision, the items covered by a
+rule, the correspondence gaps of R61 listed and confirmed, and the minutes to check a note with
+and without the tool. A rule or feature moves to `validated` only by the validator's own recorded
+review.
+
+## R70 — Measurement M-sprinkler (built, measurement pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --sprinkler` draws a sampled audit campaign (R5b) and prints
+its sprinkler sample: the lines of a campaign for the results of the sprinkler work packages
+(generic rules, the six sprinkler rules of R65 to R67, datasheet comparison), cut as M-CFA is, each
+stratum judged against the thresholds of [evals/SPRINKLER.md](../evals/SPRINKLER.md), dated
+2026-12-07 and written before any run and before any real note (the figures of M-CVCD, M-CFO and
+M-CFA; no miss on any sprinkler rule, on `threshold` and on the datasheet comparison, which holds
+heads, fire pumps and valve sets). Shown on a fabricated project
+(`tests/db/sampled-audit-sprinkler.test.ts`): `threshold` checks of a sprinkler package and of a
+low-current package fall in M-sprinkler's and M-CFA's samples respectively, never both; a missed
+length is `not met` at any count; the report holds counts only. The heads and installations
+reconciliation of R68 (`sprinkler_reconciliation`) is named among the zero-miss subjects but is
+not a check result or a datasheet row, so the sampled audit draws nothing of it, as R61's table
+had no sample in M-CFA.
+
+### Measurement pending (human)
+
+**No figure on real sprinkler notes exists, and none is invented here.** M-sprinkler is **pending**:
+it needs real sprinkler hydraulic notes (design area and density, head discharge, path pressure
+and Hazen-Williams losses, supply against demand, tank volume) and sprinkler datasheets, with their
+contract baseline imported and requirements validated, on the organisation's own deployment; a
+sprinkler practitioner and a fire safety practitioner named by the maintainer; a campaign drawn by
+the database's seed, every drawn sprinkler item given a verdict, then
+`pnpm audit:sample --report <campaign> --sprinkler` copied here (counts and rates only); by hand,
+the inventory's recall and precision, the items covered by a rule, the reconciliation gaps of R68
+listed and confirmed, and the minutes to check a note with and without the tool. A rule or feature
+moves to `validated` only by the validator's own recorded review, never because a threshold of
+this measurement was met. The licensed rule book (APSAD, NF EN 12845 or the insurer's) is the
+deployer's, imported per deployment (R17), and never enters the repository.
+
+## R78 — Measurement M-piping (built, measurement pending)
+
+### Built (automatic)
+
+`pnpm audit:sample --project <uuid> --piping` draws a sampled audit campaign (R5b) and prints its
+piping sample: the lines of a campaign for the results of the piping work packages (generic
+rules, the water velocity of R72, the friction factor of R25a that R73 reuses, the six piping rules
+of R72 to R77, datasheet comparison), cut as M-sprinkler is, each stratum judged against the
+thresholds of [evals/PIPING.md](../evals/PIPING.md), dated 2026-12-08 and written before any run
+and before any real note (the figures of M-CVCD, M-CFO, M-CFA and M-sprinkler). Piping is not
+fire safety, so the zero-miss list is the six piping rules and the datasheet comparison (pumps and
+vessels), not `threshold`, and no fire safety alias is measured. Shown on a fabricated project
+(`tests/db/sampled-audit-piping.test.ts`): `threshold` checks of a piping package (under their
+own name) and of a sprinkler package (under the fire safety alias) fall in M-piping's and
+M-sprinkler's samples respectively, never both; the report holds counts only. Piping has no
+reconciliation or inventory table, so there is no feature subject besides the datasheet comparison.
+
+### Measurement pending (human)
+
+**No figure on real piping notes exists, and none is invented here.** M-piping is **pending**: it
+needs real piping hydraulic notes (transported power against emitters, pump duty against the
+network, expansion vessel, domestic simultaneity, gravity flow, insulation loss) and piping
+datasheets (circulating pumps, expansion vessels), with their contract baseline imported and
+requirements validated, on the organisation's own deployment; a piping practitioner named by the
+maintainer; a campaign drawn by the database's seed, every drawn piping item given a verdict, then
+`pnpm audit:sample --report <campaign> --piping` copied here (counts and rates only); by hand, the
+inventory's recall and precision, the items covered by a rule, and the minutes to check a note with
+and without the tool. A rule or feature moves to `validated` only by the validator's own recorded
+review, never because a threshold of this measurement was met. The licensed texts for plumbing and
+water networks (NF DTU 60.11 and the others) are the deployer's, imported per deployment (R17),
+and never enter the repository.
+
 ## R32 — Test with site users on a real cycle (built, gate pending)
 
 ### Built (automatic)

@@ -48,6 +48,15 @@ export const LEAN_METHODS = [
   "frictionUpper",
   "frictionLower",
   "heatLoss",
+  "headDischarge",
+  "hazenUpper",
+  "hazenLower",
+  "transportedPower",
+  "expansionVessel",
+  "simultaneity",
+  "gravityFlow",
+  "insulationUpper",
+  "insulationLower",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -119,7 +128,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "7d984340a5242a8173c100e995ab253bb458836a00ebdd9a64ad2cd0200db052",
+  "Check/Rules.lean": "078a31cadb95e1048f492e8fa69bae4554d5861e3366aef02b5e29cfb526106b",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -188,6 +197,10 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "°c": "degC",
   degc: "degC",
   "pa/m": "pa_m",
+  "kpa/m": "kpa_m",
+  "bar/m": "bar_m",
+  "mbar/m": "mbar_m",
+  mbar: "mbar",
   // R49, electrical power.
   a: "amp",
   ka: "kamp",
@@ -238,6 +251,35 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "wh/(m3.k)": "wh_m3K",
   "wh/(m3\u00b7k)": "wh_m3K",
   "wh/m3/k": "wh_m3K",
+  // R57: devices, durations, battery capacities.
+  u: "unit",
+  h: "hour",
+  min: "minute",
+  s: "sec",
+  ah: "ah",
+  mah: "mah",
+  // R64: litres per minute, a density in mm/min or l/min/m2, the K factor of a head. The folded
+  // form is NFKC: one half is written "1\u20442" (a fraction slash) once folded.
+  "l/min": "lmin",
+  "mm/min": "mm_min",
+  "l/min/m2": "l_min_m2",
+  "l/(min.m2)": "l_min_m2",
+  "l/(min\u00b7m2)": "l_min_m2",
+  "l/min/bar0.5": "k_lmin_bar",
+  "l/min/bar0,5": "k_lmin_bar",
+  "l/min/bar^0.5": "k_lmin_bar",
+  "l/min/bar^0,5": "k_lmin_bar",
+  "l/min/bar1\u20442": "k_lmin_bar",
+  "l/min/bar^1\u20442": "k_lmin_bar",
+  "l/min/\u221abar": "k_lmin_bar",
+  "l/(min.bar0.5)": "k_lmin_bar",
+  "l/(min.bar^0.5)": "k_lmin_bar",
+  // R71: a metre of water column (exactly 980665/100 Pa), a slope per metre, a loss per metre.
+  mce: "mce",
+  mwc: "mce",
+  "mm/m": "mm_m",
+  "cm/m": "cm_m",
+  "w/m": "w_m",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -323,6 +365,9 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
  * A value as written to `{ num, scale }`, or null when it is not a plain decimal. Only a
  * temperature in degrees Celsius may be negative: it becomes the constructor `degCNeg`.
  */
+/** The Lean units of a sound level or a decibel correction. */
+const LEVEL_UNITS: ReadonlySet<string> = new Set(["dB", "dBA", "dBNeg"]);
+
 function qty(q: Written): string | null {
   let value = q.value.trim();
   // A capital M before a letter is a mega prefix the engine refuses (`mega_prefix`).
@@ -338,7 +383,11 @@ function qty(q: Written): string | null {
     unit = "dBNeg";
   }
   if (!THRESHOLD_PATTERN.test(value) || !unit) return null;
-  const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  const [int = "", written = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  // A level is checked in Lean to the hundredth of a decibel, as the engine reads it: zeros a
+  // note writes past the second decimal (60.000 dB) carry no precision and are dropped, so the
+  // scale Lean sees is the precision of the value, not of its spelling.
+  const frac = LEVEL_UNITS.has(unit) ? written.replace(/(?<=^\d{2}\d*?)0+$/, "") : written;
   const digits = `${int}${frac}`.replace(/^0+(?=\d)/, "");
   return `{ num := ${digits}, scale := ${frac.length}, unit := .${unit} }`;
 }
@@ -466,6 +515,9 @@ const DISPLAY_CHECKED_BY_LEAN: ReadonlySet<LeanMethod> = new Set([
   "levelSumUpper",
   "levelSumLower",
   "chain",
+  "headDischarge",
+  "simultaneity",
+  "gravityFlow",
 ]);
 
 /**
@@ -802,8 +854,207 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
             : ["installed", "load"];
       return { ...base, method: "covers", a: null, b: null, xs: plain(first), ys: plain(second) };
     }
-    case "fan_pressure_vs_network": {
-      const fan = input("fan_available");
+    // R58 to R60: the capacity against what it feeds, as `covers`.
+    case "power_budget": {
+      const budget = input("budget");
+      if (!budget) return null;
+      const devices = listItems<LeanTerm>((i) => {
+        const [c, n] = [input(`device.${i}.consumption`), input(`device.${i}.count`)];
+        if (!c) return null;
+        return n ? { kind: "linear", r: c, l: n } : { kind: "q", x: c };
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: budget }],
+        ys: devices,
+      };
+    }
+    case "battery_autonomy": {
+      const capacity = input("capacity");
+      if (!capacity) return null;
+      const loads = listItems<LeanTerm>((i) => {
+        const [c, t] = [input(`load.${i}.current`), input(`load.${i}.duration`)];
+        return c && t ? { kind: "linear", r: c, l: t } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: capacity }],
+        ys: loads,
+      };
+    }
+    case "loop_capacity": {
+      const capacity = input("capacity");
+      if (!capacity) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: capacity }],
+        ys: plain("device"),
+      };
+    }
+    // R65: each design area's density times its area, and the allowances, against the demand.
+    case "sprinkler_design_flow": {
+      const demand = input("design_flow");
+      if (!demand) return null;
+      const areas = listItems<LeanTerm>((i) => {
+        const [r, l] = [input(`design_area.${i}.density`), input(`design_area.${i}.area`)];
+        return r && l ? { kind: "linear", r, l } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: demand }],
+        ys: [...areas, ...plain("allowance")],
+      };
+    }
+    // R67: the supply pressure against the demand pressure.
+    case "water_supply_vs_demand": {
+      const [supply, demand] = [input("supply_pressure"), input("demand_pressure")];
+      if (!supply || !demand) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: supply }],
+        ys: [{ kind: "q", x: demand }],
+      };
+    }
+    // R67: the tank's volume against the flow times its duration (a duration is in hours).
+    case "tank_volume": {
+      const [volume, flow, duration] = [input("tank_volume"), input("flow"), input("duration")];
+      if (!volume || !flow || !duration) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: volume }],
+        ys: [{ kind: "linear", r: flow, l: duration }],
+      };
+    }
+    // R65: K^2 P against the minimum flow squared; the discharge shown, rounded down, is checked.
+    case "head_discharge": {
+      const [k, pressure] = [input("k_factor"), input("pressure")];
+      const discharge = outcome.computed && fixedDigits(outcome.computed);
+      if (!k || !pressure || !discharge || !base.shown) return null;
+      return {
+        ...base,
+        method: "headDischarge",
+        a: null,
+        b: null,
+        ins: [k, pressure, { value: discharge, unit: "m3/s" }],
+      };
+    }
+    // R66 with R25b: the bracket of the loss the engine found, checked with integer powers; the
+    // end that decided: the largest deviation proves a maximum holds, the smallest that it fails.
+    case "hazen_williams_consistency": {
+      const ins = fixed();
+      const wit = outcome.witnesses;
+      if (!ins || !wit) return null;
+      return {
+        ...base,
+        method: satisfied ? "hazenUpper" : "hazenLower",
+        a: null,
+        b: null,
+        ins,
+        wit: wit.map(([num, den]) => ({ num, den })),
+      };
+    }
+    // R72: the power the flow carries against the emitters' powers.
+    case "transported_power_vs_emitters": {
+      const ins = fixed();
+      if (!ins) return null;
+      return { ...base, method: "transportedPower", a: null, b: null, ins, ys: plain("emitter") };
+    }
+    // R74: the vessel against the volume required, recomputed in Lean.
+    case "expansion_vessel": {
+      const names = [
+        "vessel_volume",
+        "water_volume",
+        "expansion",
+        "initial_pressure",
+        "final_pressure",
+      ];
+      const values = names.map(input);
+      // The atmospheric pressure is required (an explicit 0 when the pressures are absolute).
+      const atmospheric = input("atmospheric_pressure");
+      if (values.some((v) => v === null) || !atmospheric) return null;
+      return {
+        ...base,
+        method: "expansionVessel",
+        a: null,
+        b: null,
+        ins: [...(values as Written[]), atmospheric],
+      };
+    }
+    // R75: E^2 (n - 1) against (c S)^2; the probable flow shown, rounded up, is checked.
+    case "domestic_simultaneity": {
+      const [design, coefficient, count] = [
+        input("design_flow"),
+        input("coefficient"),
+        input("count"),
+      ];
+      const probable = outcome.computed && fixedDigits(outcome.computed);
+      if (!design || !coefficient || !count || !probable || !base.shown) return null;
+      return {
+        ...base,
+        method: "simultaneity",
+        a: null,
+        b: null,
+        xs: plain("outlet"),
+        ins: [design, coefficient, count, { value: probable, unit: "m3/s" }],
+      };
+    }
+    // R76: K^6 S^6 Rh^4 i^3 against the demand to the sixth power; the capacity shown, rounded
+    // down, is checked.
+    case "gravity_flow": {
+      const ins = fixed();
+      const capacity = outcome.computed && fixedDigits(outcome.computed);
+      if (!ins || !capacity || !base.shown) return null;
+      return {
+        ...base,
+        method: "gravityFlow",
+        a: null,
+        b: null,
+        ins: [...ins, { value: capacity, unit: "m3/s" }],
+      };
+    }
+    // R77 with R25b: the bracket of ln(De / Di) the engine found, checked with integer powers of
+    // e; the largest deviation proves a maximum holds, the smallest that it fails.
+    case "insulation_heat_loss_consistency": {
+      const ins = fixed();
+      const wit = outcome.witnesses;
+      if (!ins || !wit) return null;
+      return {
+        ...base,
+        method: satisfied ? "insulationUpper" : "insulationLower",
+        a: null,
+        b: null,
+        ins,
+        wit: wit.map(([num, den]) => ({ num, den })),
+      };
+    }
+    case "fan_pressure_vs_network":
+    case "pump_pressure_vs_network":
+    case "sprinkler_pressure_vs_path": {
+      const fan = input(
+        request.rule === "fan_pressure_vs_network"
+          ? "fan_available"
+          : request.rule === "pump_pressure_vs_network"
+            ? "pump_available"
+            : "available_pressure",
+      );
       if (!fan) return null;
       const sections = listItems<LeanTerm>((i) => {
         const [r, l] = [input(`section.${i}.loss_per_m`), input(`section.${i}.length`)];

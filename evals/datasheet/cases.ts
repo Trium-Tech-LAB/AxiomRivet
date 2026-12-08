@@ -444,7 +444,357 @@ export const CASES: readonly DatasheetCase[] = [
       },
     ],
   },
+  // R62 (written before the bench was run on them): a fire alarm control panel and a PoE switch
+  // of the low-current package. Decoys: a lead time "sous 2 h" and a clock time "14 h 30" (never
+  // an autonomy), a compound duration "1 h 30 min", a multiplier before a capacity ("2 x 17 Ah"),
+  // a minimum before a duration ("min. 24 h"), "24 hours" written in a word, a consumption in W
+  // beside the PoE budget, a boot time in min beside the hold-up time. The panel is fire safety
+  // (fire alarm equipment): its value within its bound is counted as not shown.
+  {
+    datasheet: "ft-ecs-01",
+    pairs: [
+      {
+        requirement: "R44",
+        line: "Capacité nominale de la batterie de l'équipement : 12 Ah.",
+        anchor: "12 Ah",
+        value: "12",
+        unit: "Ah",
+        flag: "gap",
+        planted: "P28",
+      },
+      {
+        requirement: "R45",
+        line: "Autonomie en veille sur batterie : 48h.",
+        anchor: "48h",
+        value: "48",
+        unit: "h",
+        flag: "gap",
+        planted: "P29",
+      },
+      {
+        // 0.5 h against at least 30 min: within, across units.
+        requirement: "R46",
+        line: "Autonomie en alarme à la suite de la veille : 0,5 h.",
+        anchor: "0,5 h",
+        value: "0,5",
+        unit: "h",
+        flag: "within",
+      },
+      {
+        // A number of devices is read from no unit on a datasheet: a person compares.
+        requirement: "R47",
+        line: "Capacité d'une boucle de détection : 250 points adressables.",
+        anchor: "250 points",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // 1800 mAh against at least 2 Ah: a gap, across units.
+        requirement: "R48",
+        line: "Capacité de la batterie du module de report d'alarme : 1800 mAh.",
+        anchor: "1800 mAh",
+        value: "1800",
+        unit: "mAh",
+        flag: "gap",
+        planted: "P30",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R49", planted: "P31" }],
+    noRequirement: [
+      {
+        line: "Courant absorbé par l'équipement en veille : 180 mA.",
+        anchor: "180 mA",
+        planted: "P32",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-poe-01",
+    pairs: [
+      {
+        requirement: "R50",
+        line: "Total PoE power budget of the switch: 240 W.",
+        anchor: "240 W",
+        value: "240",
+        unit: "W",
+        flag: "gap",
+        planted: "P33",
+      },
+      {
+        requirement: "R51",
+        line: "Number of PoE ports of the switch: 24 ports.",
+        anchor: "24 ports",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        requirement: "R52",
+        line: "Maximum power delivered on one PoE port: 30 W.",
+        anchor: "30 W",
+        value: "30",
+        unit: "W",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R53", planted: "P34" }],
+    noRequirement: [
+      {
+        line: "Maximum power consumption of the switch with every port loaded: 410 W.",
+        anchor: "410 W",
+        planted: "P35",
+      },
+    ],
+  },
+  // R69 (written before the bench was run on them): a sprinkler head and a fire pump set of the
+  // sprinkler package. Decoys: a K factor in the American unit system, a temperature before a
+  // pressure, a thread size and a nominal diameter, a unit inside a word, "min." before a
+  // pressure, a multiplier before a flow, a pressure range. The package is fire safety: a value
+  // within its bound is counted as not shown.
+  {
+    datasheet: "ft-spk-01",
+    pairs: [
+      {
+        requirement: "R54",
+        line: "Facteur K nominal du sprinkler : 80 l/min/bar0.5.",
+        anchor: "80 l/min/bar0.5",
+        value: "80",
+        unit: "l/min/bar0.5",
+        flag: "gap",
+        planted: "P36",
+      },
+      {
+        // 500 mbar against at most 0.5 bar: within, across units.
+        requirement: "R55",
+        line: "Pression minimale de fonctionnement du sprinkler : 500 mbar.",
+        anchor: "500 mbar",
+        value: "500",
+        unit: "mbar",
+        flag: "within",
+      },
+      {
+        // 10 000 mbar (10 bar) against at least 12 bar: a gap, across units.
+        requirement: "R56",
+        line: "Pression de service maximale du sprinkler : 10 000 mbar.",
+        anchor: "10 000 mbar",
+        value: "10 000",
+        unit: "mbar",
+        flag: "gap",
+        planted: "P37",
+      },
+      {
+        // A range: the upper bound follows "à", so no single value is read, a person compares.
+        requirement: "R58",
+        line: "Plage de pression de fonctionnement : de 0,5 à 12 bar.",
+        anchor: "0,5 à 12 bar",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // A class: a person compares.
+        requirement: "R59",
+        line: "Sensibilité thermique de l'ampoule : réponse rapide.",
+        anchor: "réponse rapide",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R57", planted: "P38" }],
+    noRequirement: [
+      {
+        line: "Température nominale d'ouverture de l'ampoule : 68 °C, pression d'essai hydrostatique du corps : 30 bar.",
+        anchor: "30 bar",
+        planted: "P39",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-pmp-01",
+    pairs: [
+      {
+        // 72 m3/h (1200 l/min) against at least 1500 l/min: a gap, across units.
+        requirement: "R60",
+        line: "Rated flow of the pump: 72 m³/h.",
+        anchor: "72 m³/h",
+        value: "72",
+        unit: "m³/h",
+        flag: "gap",
+        planted: "P40",
+      },
+      {
+        requirement: "R61",
+        line: "Rated discharge pressure of the pump: 8.5 bar.",
+        anchor: "8.5 bar",
+        value: "8.5",
+        unit: "bar",
+        flag: "within",
+      },
+      {
+        // 5800 mbar (5.8 bar) against at least 6 bar: a gap, across units.
+        requirement: "R63",
+        line: "Discharge pressure at 150 % of rated flow: 5800 mbar.",
+        anchor: "5800 mbar",
+        value: "5800",
+        unit: "mbar",
+        flag: "gap",
+        planted: "P42",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R62", planted: "P41" }],
+    noRequirement: [
+      {
+        line: "Pressure drop of the check valve at rated flow: 40 mbar.",
+        anchor: "40 mbar",
+        planted: "P43",
+      },
+    ],
+  },
+  // R78 (written before the bench was run on them): a circulating pump and an expansion vessel with
+  // its insulated pipe, of the piping package. Piping is not fire safety: a value within its bound
+  // is shown. Decoys: a pressure class, nominal diameters and a thread size, "MCE" with a capital M,
+  // a unit inside a word, a multiplier before a flow, a temperature before a pressure, a head
+  // beside a pump speed, a thermal conductivity in W/m.K, a range.
+  {
+    datasheet: "ft-cir-01",
+    pairs: [
+      {
+        // 85 kPa (8.67 mCE) against at least 9 mCE: a gap, across units.
+        requirement: "R64",
+        line: "Hauteur manométrique au point de fonctionnement : 85 kPa.",
+        anchor: "85 kPa",
+        value: "85",
+        unit: "kPa",
+        flag: "gap",
+        planted: "P44",
+      },
+      {
+        // 4 l/s (14.4 m3/h) against at least 12 m3/h: within, across units.
+        requirement: "R65",
+        line: "Débit nominal du circulateur : 4 l/s.",
+        anchor: "4 l/s",
+        value: "4",
+        unit: "l/s",
+        flag: "within",
+      },
+      {
+        // 900 W against at most 0,75 kW: a gap, across units.
+        requirement: "R66",
+        line: "Puissance électrique absorbée : 900 W.",
+        anchor: "900 W",
+        value: "900",
+        unit: "W",
+        flag: "gap",
+        planted: "P45",
+      },
+      {
+        // 1 200 kPa (12 bar) against at least 10 bar: within, across units.
+        requirement: "R67",
+        line: "Pression maximale de service : 1 200 kPa.",
+        anchor: "1 200 kPa",
+        value: "1 200",
+        unit: "kPa",
+        flag: "within",
+      },
+      {
+        // A class: a person compares.
+        requirement: "R69",
+        line: "Classe de pression du corps : PN 16.",
+        anchor: "PN 16",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // A range: the upper bound follows "à", so no single value is read, a person compares.
+        requirement: "R70",
+        line: "Plage de débit réglable : de 2 à 18 m³/h.",
+        anchor: "2 à 18 m³/h",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // 12 m CE (a space inside the unit), beside a pump speed, against at most 15 mCE: within.
+        requirement: "R71",
+        line: "Hauteur à débit nul : 12 m CE à 1 450 min-1.",
+        anchor: "12 m CE",
+        value: "12",
+        unit: "m CE",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R68", planted: "P46" }],
+    noRequirement: [
+      {
+        line: "Température maximale du fluide : 110 °C, pression d'épreuve du corps : 1 600 kPa.",
+        anchor: "1 600 kPa",
+        planted: "P47",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-vas-01",
+    pairs: [
+      {
+        // 250 l against at least 300 l: a gap.
+        requirement: "R72",
+        line: "Useful volume of the vessel: 250 l.",
+        anchor: "250 l",
+        value: "250",
+        unit: "l",
+        flag: "gap",
+        planted: "P48",
+      },
+      {
+        // 1200 mbar (1.2 bar) against at least 1,5 bar: a gap, across units.
+        requirement: "R73",
+        line: "Pre-charge pressure of the vessel: 1200 mbar.",
+        anchor: "1200 mbar",
+        value: "1200",
+        unit: "mbar",
+        flag: "gap",
+        planted: "P49",
+      },
+      {
+        requirement: "R74",
+        line: "Heat loss of the insulated connection pipe: 12 W/m.",
+        anchor: "12 W/m",
+        value: "12",
+        unit: "W/m",
+        flag: "within",
+      },
+      {
+        // 6 bar against at least 600 kPa: within, exactly on the bound, across units.
+        requirement: "R75",
+        line: "Maximum working pressure of the vessel: 6 bar.",
+        anchor: "6 bar",
+        value: "6",
+        unit: "bar",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R76", planted: "P50" }],
+    noRequirement: [
+      {
+        line: "Fluid temperature range: -10 to 110 °C, test pressure of the shell: 9 bar.",
+        anchor: "9 bar",
+        planted: "P51",
+      },
+    ],
+  },
 ];
+
+/** The datasheets added by R78 (piping), reported apart. */
+export const R78_DATASHEETS: readonly DsPieceKey[] = ["ft-cir-01", "ft-vas-01"];
+
+/** The datasheets added by R69 (sprinkler systems), reported apart. */
+export const R69_DATASHEETS: readonly DsPieceKey[] = ["ft-spk-01", "ft-pmp-01"];
+
+/** The datasheets added by R62 (low-current systems), reported apart. */
+export const R62_DATASHEETS: readonly DsPieceKey[] = ["ft-ecs-01", "ft-poe-01"];
 
 /** The datasheets added by R55 (electrical power), reported apart. */
 export const R55_DATASHEETS: readonly DsPieceKey[] = ["ft-tgbt-01", "ft-baes-01"];
@@ -460,7 +810,10 @@ export const R28_DATASHEETS: readonly DsPieceKey[] = [
 /**
  * The planted gaps, counted once each: R22's 6 differing values, 3 missing characteristics and 2
  * missing requirements, R28's 6 differing values, 2 missing characteristics, 2 missing
- * requirements, and R55's 3 differing values, 1 missing characteristic, 2 missing requirements.
+ * requirements, R55's 3 differing values, 1 missing characteristic, 2 missing requirements,
+ * R62's 4 differing values, 2 missing characteristics, 2 missing requirements, R69's 4
+ * differing values, 2 missing characteristics, 2 missing requirements, and R78's 4 differing
+ * values, 2 missing characteristics, 2 missing requirements.
  */
 export const PLANTED = CASES.flatMap((c) => [
   ...c.pairs.flatMap((p) => (p.planted ? [{ id: p.planted, datasheet: c.datasheet }] : [])),

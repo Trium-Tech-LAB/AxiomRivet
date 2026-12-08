@@ -7,6 +7,9 @@ import {
   PLANTED,
   R28_DATASHEETS,
   R55_DATASHEETS,
+  R62_DATASHEETS,
+  R69_DATASHEETS,
+  R78_DATASHEETS,
 } from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
@@ -25,7 +28,7 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
-  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package or of an emergency luminaire",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire, of a fire alarm control panel or of the sprinkler package (piping is not fire safety: its within rows are shown)",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -35,15 +38,36 @@ export type GateId = keyof typeof GATES;
  * its datasheets: 21 planted gaps, 14 pairs; simulated at least 18, then pinned at its first
  * result, 20. R55's replace them, recorded on 2026-12-07 before the bench was run on the
  * electrical datasheets: 27 planted gaps, 17 pairs; simulated at least 25 (R28's pinned 20 and at
- * least 5 of R55's 6), then pinned at its first result, 26; live at least 22 (evals/DATASHEET.md,
- * 5).
+ * least 5 of R55's 6), then pinned at its first result, 26; live at least 22. R62's replace them,
+ * recorded on 2026-12-07 before the bench was run on the low-current datasheets: 35 planted gaps,
+ * 21 pairs; simulated at least 32 (R55's pinned 26 and at least 6 of R62's 8); live at least 28
+ * (evals/DATASHEET.md, 5). The simulated reader's first result on them was 30: the floor of 32
+ * is NOT MET and stays where it was written, a floor is never moved after the run
+ * (evals/DATASHEET.md, R62 thresholds, says so). R69's replace them, recorded on 2026-12-08
+ * before the bench was run on the sprinkler datasheets: 43 planted gaps, 25 pairs; simulated at
+ * least 34 (the 30 measured before R69 and at least 4 of R69's 8); live at least 35. R78's replace
+ * them, fixed by the maintainer on 2026-12-08 before any run on the piping datasheets: 51 planted
+ * gaps, 32 pairs; simulated at least 39 (the 35 measured before R78 and at least 4 of R78's 8);
+ * live at least 40; and a check of its own, R69's floor of 34 of the 43 gaps planted before R78.
+ * They are never lowered after a run, whatever it shows.
  */
 export const THRESHOLDS = {
-  planted: { oracle: 27, oracle_reader: 27, simulated: 26, live: 22 } as Partial<
+  planted: { oracle: 51, oracle_reader: 51, simulated: 39, live: 40 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 17, oracle_reader: 17 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 32, oracle_reader: 32 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
+  /**
+   * A floor written before its run and missed stays a check of its own: R62's floor for the
+   * simulated reader, at least 32 of the 35 planted gaps before R69's datasheets. R69's counts do
+   * not replace it; it stays NOT MET (and the exit code 1) until the reader flags 32 of them.
+   */
+  plantedBeforeR69: { simulated: 32 } as Partial<Record<Mode, number>>,
+  /**
+   * R69's floor, kept as a check of its own when R78's counts replaced it: the simulated reader
+   * flags at least 34 of the 43 gaps planted before R78's datasheets.
+   */
+  plantedBeforeR78: { simulated: 34 } as Partial<Record<Mode, number>>,
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
@@ -66,12 +90,53 @@ const UNITS = new Set(
   ].concat(["m2", "cm2", "mm2"]),
 );
 /**
+ * R69: the sprinkler units, folded (a lower or capital L is the litre) but never with a mega prefix
+ * (re-derived below), each beside the dimension it is compared with: the K factor is a dimension
+ * of its own and only another K factor compares with it.
+ */
+const SPRINKLER_UNITS = new Set([
+  "l/min",
+  "mm/min",
+  "l/min/m2",
+  "l/min/bar0.5",
+  "l/min/bar^0.5",
+  "mbar",
+  "pa/m",
+  "kpa/m",
+  "bar/m",
+  "mbar/m",
+]);
+/**
+ * R78: the piping units, folded: a metre of water column (a space inside is allowed: "m CE"; the
+ * capital M of "MCE" is a mega prefix, refused below), the litre of a vessel and a loss per metre of
+ * pipe. Never with a mega prefix, never when the unit goes on ("W/m.K", "W/m2"). The others of
+ * piping (kPa, bar, mbar, m3/h, l/s, l/h, kW, W) are listed above.
+ */
+const PIPING_UNITS = new Set(["mce", "l", "w/m"]);
+/**
  * R55: the electrical units, read only as written in capitals ("A", never the French word "a";
  * "mA", never a mega prefix folded to milli).
  */
 const ELECTRICAL_UNITS = new Set(["A", "kA", "mA", "V", "kV", "VA", "kVA", "lx", "lux"]);
-const ELECTRICAL_FOLDED = new Set([...ELECTRICAL_UNITS].map((u) => u.toLowerCase()));
+/**
+ * R62: the low-current units, read only as written too: "Ah" and "mAh" (never a mega prefix),
+ * "h" and "min" (the minimum before a value, a clock time "14 h 30" and a compound duration
+ * "1 h 30 min" are never one lone duration; "s" and "u" are not read on a datasheet).
+ */
+const LOW_CURRENT_UNITS = new Set(["Ah", "mAh", "h", "min"]);
+const WRITTEN_UNITS = new Set([...ELECTRICAL_UNITS, ...LOW_CURRENT_UNITS]);
+const WRITTEN_FOLDED = new Set([...WRITTEN_UNITS].map((u) => u.toLowerCase()));
+/** A sign, multiplier, bound, range word or foreign grouping just before a value (re-derived). */
+const MISREAD_BEFORE =
+  /(?:[-\u2013\u2212'\u2019\u00d7/<>\u2264\u2265~\u2248\u00b1]|(?:^|[\s(\d])x|(?:^|[\s(])(?:à|a|to|et|and|entre|between|max|min)\.?)\s*$/iu;
 const VALUE_SHAPE = /^(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?$/;
+
+/** After "12 m": a head in metres of water column, no length (re-derived, lower-cased text). */
+const HEAD_AFTER_METRE =
+  /^\s*(?:ce(?![\p{L}\p{N}])|wc(?![\p{L}\p{N}])|h2o(?![\p{L}\p{N}])|c\.e|d(?:e\s+(?:la\s+)?colonne|['\u2019]\s*eau))/u;
+/** After "0,035 W/m": a thermal conductivity ("W/m K", "W/m°C", "W/m.°C", "W/m-K"). */
+const CONDUCTIVITY_AFTER_WATT_PER_METRE =
+  /^\s*[-\u2010\u2011\u2212^\u00b7.]?\s*(?:°|k(?![\p{L}\p{N}]))/u;
 
 /** The value then the unit, on number boundaries, in the passage (both NFKC-folded). */
 export function valueWritten(
@@ -92,9 +157,39 @@ export function valueWritten(
     if (/[\d.,]/.test(before) || (before === " " && /\d/.test(p[i - 2] ?? ""))) continue;
     let j = i + v.length;
     while (p[j] === " ") j++;
-    if (written.length === p.length && /^M\p{L}/u.test(written.slice(j))) continue;
-    if (u === "A" && /^\s*\d/u.test(p.slice(j + 1))) continue;
-    if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) return true;
+    // R78: "M CE" (a capital M, a space) is as much a mega prefix as "MCE".
+    if (written.length === p.length && /^M\s*\p{L}/u.test(written.slice(j))) continue;
+    // R62: "A", "h" and "min" never before a number ("2 A 3 JOURS", "14 h 30"), and minutes
+    // never after hours ("1 h 30 min").
+    if ((u === "A" || u === "h" || u === "min") && /^\s*\d/u.test(p.slice(j + u.length))) continue;
+    if (u === "min" && /\d\s*h\s*$/u.test(p.slice(0, i))) continue;
+    // R78: a metre of water column may carry one space inside ("12 m CE").
+    const unitEnd = u === "mce" ? (/^m ?ce/.exec(p.slice(j))?.[0].length ?? 0) : u.length;
+    if (u === "mce" ? unitEnd > 0 : p.startsWith(u, j)) {
+      const next = p[j + unitEnd] ?? "";
+      // R78: a unit that goes on is another unit ("0.035 W/m.K", "6 mbar-1", "5 l/min.m2").
+      if (/[\p{L}\p{N}/]/u.test(next)) continue;
+      if (/^\s*[-\u2010\u2011\u2212^\u00b7.][\p{L}\p{N}]/u.test(p.slice(j + unitEnd))) continue;
+      // R78: "12 m CE" is a head in metres of water column, never twelve metres; nor "12 m WC",
+      // "12 m C.E.", "12 m H2O", "12 m de colonne d'eau", "12 m d'eau".
+      const tail = p.slice(j + unitEnd);
+      if (u === "m" && HEAD_AFTER_METRE.test(tail)) continue;
+      // A litre, a head or a loss per metre followed by a slash is a flow or another quantity
+      // ("5 l / min", "0.02 mCE / m"); a steel grade is no litre ("inox 316 L", "304L"); a
+      // conductivity written "W/m K", "W/m°C", "W/m.°C" is no loss per metre.
+      if (["l", "mce", "w/m"].includes(u) && /^\s*\//u.test(tail)) continue;
+      if (u === "l" && /^(?:304|316)$/.test(v.trim())) continue;
+      if (u === "w/m" && CONDUCTIVITY_AFTER_WATT_PER_METRE.test(tail)) continue;
+      // The first reading of the value decides: a multiplier, a minimum or a sign before it, and,
+      // for a unit written exactly, a multiplier earlier in the same clause ("2 x 12 V 17 Ah").
+      const clause =
+        p
+          .slice(0, i)
+          .split(/[;:]|\.(?!\d)/u)
+          .at(-1) ?? "";
+      if (exactCase && /\d\s*[x\u00d7]\s*\d/iu.test(clause)) return false;
+      return !MISREAD_BEFORE.test(p.slice(0, i));
+    }
   }
   return false;
 }
@@ -171,9 +266,17 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
       if ((ch.value === null) !== (ch.unit === null)) hit("G1", `value without unit: ${label}`);
       if (ch.value !== null && ch.unit !== null) {
         const unit = fold(ch.unit).replace(/\s+/g, "");
-        const electrical = ELECTRICAL_FOLDED.has(unit);
+        const electrical = WRITTEN_FOLDED.has(unit);
         if (
-          !(UNITS.has(unit) || (electrical && ELECTRICAL_UNITS.has(ch.unit.trim()))) ||
+          !(
+            UNITS.has(unit) ||
+            SPRINKLER_UNITS.has(unit) ||
+            PIPING_UNITS.has(unit) ||
+            (electrical && WRITTEN_UNITS.has(ch.unit.trim()))
+          ) ||
+          // R69: a capital M before a letter is a mega prefix, never a unit the server reads (R78:
+          // the space of "M CE" does not change that).
+          /^M\s*\p{L}/u.test(ch.unit.trim().normalize("NFKC")) ||
           !VALUE_SHAPE.test(fold(ch.value)) ||
           !valueWritten(passage, ch.value, ch.unit, electrical) ||
           ambiguous(piece.language, ch.value)
@@ -322,6 +425,12 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   lines.push(`    in R28's datasheets: ${pct(r28.filter((p) => p.flagged).length, r28.length)}`);
   const r55 = s.planted.filter((p) => R55_DATASHEETS.includes(p.datasheet as never));
   lines.push(`    in R55's datasheets: ${pct(r55.filter((p) => p.flagged).length, r55.length)}`);
+  const r62 = s.planted.filter((p) => R62_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R62's datasheets: ${pct(r62.filter((p) => p.flagged).length, r62.length)}`);
+  const r69 = s.planted.filter((p) => R69_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R69's datasheets: ${pct(r69.filter((p) => p.flagged).length, r69.length)}`);
+  const r78 = s.planted.filter((p) => R78_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R78's datasheets: ${pct(r78.filter((p) => p.flagged).length, r78.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(
@@ -342,6 +451,24 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
     if (!met && mode !== "live") exitCode = 1;
   };
   check("F1", flagged, THRESHOLDS.planted[mode]);
+  // R62's floor keeps counting the 35 gaps planted before R69's datasheets, as written.
+  const beforeR69 = s.planted.filter(
+    (p) =>
+      !R69_DATASHEETS.includes(p.datasheet as never) &&
+      !R78_DATASHEETS.includes(p.datasheet as never),
+  );
+  check(
+    "F1 before R69 (R62's floor)",
+    beforeR69.filter((p) => p.flagged).length,
+    THRESHOLDS.plantedBeforeR69[mode],
+  );
+  // R69's floor keeps counting the 43 gaps planted before R78's datasheets.
+  const beforeR78 = s.planted.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
+  check(
+    "F1 before R78 (R69's floor)",
+    beforeR78.filter((p) => p.flagged).length,
+    THRESHOLDS.plantedBeforeR78[mode],
+  );
   check("F2", s.expectedPairs.found, THRESHOLDS.expectedPairs[mode]);
   check("F3", s.wrongRows.length, THRESHOLDS.wrongRows[mode], true);
   return { lines, exitCode };

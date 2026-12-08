@@ -39,6 +39,21 @@ export const ENGINE_RULES = [
   "sound_attenuation_chain",
   "friction_loss_consistency",
   "heat_loss_consistency",
+  "power_budget",
+  "battery_autonomy",
+  "loop_capacity",
+  "sprinkler_design_flow",
+  "head_discharge",
+  "sprinkler_pressure_vs_path",
+  "hazen_williams_consistency",
+  "water_supply_vs_demand",
+  "tank_volume",
+  "transported_power_vs_emitters",
+  "pump_pressure_vs_network",
+  "expansion_vessel",
+  "domestic_simultaneity",
+  "gravity_flow",
+  "insulation_heat_loss_consistency",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -67,6 +82,23 @@ export const EMERGENCY_LIGHTING_RULES = {
   emergency_illuminance: "threshold",
 } as const satisfies Record<string, EngineRuleId>;
 export type EmergencyLightingRuleId = keyof typeof EMERGENCY_LIGHTING_RULES;
+
+/**
+ * A sprinkler or low-current work package is fire safety as a whole (review of 1.5, 2026-12-08):
+ * its checks run the generic rules under fire safety subjects of their own, so that a design
+ * density, a design area or a duration checked there shows only possible gaps until validated.
+ * The database rewrites a generic rule into its alias there and refuses any other rule that is
+ * not a fire safety one (public.fire_safety_alias, migration 20270116100700).
+ */
+export const FIRE_SAFETY_ALIASES = {
+  fire_safety_threshold: "threshold",
+  fire_safety_ratio_min: "ratio_min",
+  fire_safety_ratio_max: "ratio_max",
+  fire_safety_sum_balance: "sum_balance",
+  fire_safety_class_match: "classification_match",
+  fire_safety_pipe_velocity: "pipe_water_velocity_max",
+} as const satisfies Record<string, EngineRuleId>;
+export type FireSafetyAliasId = keyof typeof FIRE_SAFETY_ALIASES;
 
 /** The rules a check can be set up with, as the screen groups them (by trade). */
 export const RULE_GROUPS = {
@@ -106,9 +138,36 @@ export const RULE_GROUPS = {
     "breaking_capacity_vs_impedance",
     "emergency_illuminance",
   ],
+  low_current: ["power_budget", "battery_autonomy", "loop_capacity"],
+  sprinkler: [
+    "sprinkler_design_flow",
+    "head_discharge",
+    "sprinkler_pressure_vs_path",
+    "hazen_williams_consistency",
+    "water_supply_vs_demand",
+    "tank_volume",
+  ],
+  // R72 to R77 (docs/RULES-PIPING.md): piping is not fire safety. The water velocity, the water
+  // friction of R25a and the generic rules serve it from their own groups.
+  piping: [
+    "transported_power_vs_emitters",
+    "pump_pressure_vs_network",
+    "expansion_vessel",
+    "domestic_simultaneity",
+    "gravity_flow",
+    "insulation_heat_loss_consistency",
+  ],
+  fire_safety: [
+    "fire_safety_threshold",
+    "fire_safety_ratio_min",
+    "fire_safety_ratio_max",
+    "fire_safety_sum_balance",
+    "fire_safety_class_match",
+    "fire_safety_pipe_velocity",
+  ],
 } as const satisfies Record<
   string,
-  readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId)[]
+  readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId | FireSafetyAliasId)[]
 >;
 
 export const RULES = [
@@ -116,21 +175,40 @@ export const RULES = [
   ...RULE_GROUPS.hvac,
   ...RULE_GROUPS.smoke_control,
   ...RULE_GROUPS.electrical_power,
+  ...RULE_GROUPS.low_current,
+  ...RULE_GROUPS.sprinkler,
+  ...RULE_GROUPS.piping,
+  ...RULE_GROUPS.fire_safety,
 ] as const;
 export type RuleId = (typeof RULES)[number];
 
 export const isSmokeRule = (rule: RuleId): rule is SmokeRuleId => rule in SMOKE_RULES;
 export const isEmergencyLightingRule = (rule: RuleId): rule is EmergencyLightingRuleId =>
   rule in EMERGENCY_LIGHTING_RULES;
+export const isFireSafetyAlias = (rule: RuleId): rule is FireSafetyAliasId =>
+  rule in FIRE_SAFETY_ALIASES;
+/**
+ * Low-current rules (R58 to R60) are fire safety subjects, the most cautious choice: the same rule
+ * checks a fire alarm panel's battery or loop, a safety power supply and a PoE switch.
+ */
+const LOW_CURRENT_FIRE_SAFETY: ReadonlySet<RuleId> = new Set(RULE_GROUPS.low_current);
+/** Sprinkler rules (R65 to R67) are fire safety subjects too: a sprinkler rule is a fire safety rule. */
+const SPRINKLER_FIRE_SAFETY: ReadonlySet<RuleId> = new Set(RULE_GROUPS.sprinkler);
 /** A fire safety rule: its results show only possible gaps until validated (smoke control, R54). */
 export const isFireSafetyRule = (rule: RuleId) =>
-  isSmokeRule(rule) || isEmergencyLightingRule(rule);
+  isSmokeRule(rule) ||
+  isEmergencyLightingRule(rule) ||
+  isFireSafetyAlias(rule) ||
+  LOW_CURRENT_FIRE_SAFETY.has(rule) ||
+  SPRINKLER_FIRE_SAFETY.has(rule);
 export const engineRuleOf = (rule: RuleId): EngineRuleId =>
   isSmokeRule(rule)
     ? SMOKE_RULES[rule]
     : isEmergencyLightingRule(rule)
       ? EMERGENCY_LIGHTING_RULES[rule]
-      : rule;
+      : isFireSafetyAlias(rule)
+        ? FIRE_SAFETY_ALIASES[rule]
+        : rule;
 
 /** Fixed inputs of the rules of R20 to R29, in the order Lean receives them. */
 export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
@@ -194,6 +272,34 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "stated",
     "laminar_limit",
   ],
+  power_budget: ["budget"],
+  battery_autonomy: ["capacity"],
+  loop_capacity: ["capacity"],
+  sprinkler_design_flow: ["design_flow"],
+  head_discharge: ["k_factor", "pressure"],
+  sprinkler_pressure_vs_path: ["available_pressure", "density"],
+  hazen_williams_consistency: ["flow", "diameter", "coefficient", "stated"],
+  water_supply_vs_demand: ["supply_pressure", "demand_pressure"],
+  tank_volume: ["tank_volume", "flow", "duration"],
+  transported_power_vs_emitters: ["flow", "density", "heat_capacity", "temperature_difference"],
+  pump_pressure_vs_network: ["pump_available", "density"],
+  expansion_vessel: [
+    "vessel_volume",
+    "water_volume",
+    "expansion",
+    "initial_pressure",
+    "final_pressure",
+    "atmospheric_pressure",
+  ],
+  domestic_simultaneity: ["design_flow", "coefficient", "count"],
+  gravity_flow: ["flow", "strickler", "wetted_area", "hydraulic_radius", "slope"],
+  insulation_heat_loss_consistency: [
+    "conductivity",
+    "temperature_difference",
+    "outer_diameter",
+    "inner_diameter",
+    "stated",
+  ],
 };
 
 /**
@@ -233,6 +339,25 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["wall", ["transmittance", "area"]],
     ["bridge", ["transmittance", "length"]],
   ],
+  power_budget: [["device", ["consumption", "count"]]],
+  battery_autonomy: [["load", ["current", "duration"]]],
+  loop_capacity: [["device", []]],
+  sprinkler_design_flow: [
+    ["design_area", ["density", "area"]],
+    ["allowance", []],
+  ],
+  sprinkler_pressure_vs_path: [
+    ["section", ["loss_per_m", "length"]],
+    ["fitting", ["zeta", "velocity"]],
+    ["component", []],
+  ],
+  pump_pressure_vs_network: [
+    ["section", ["loss_per_m", "length"]],
+    ["fitting", ["zeta", "velocity"]],
+    ["component", []],
+  ],
+  transported_power_vs_emitters: [["emitter", []]],
+  domestic_simultaneity: [["outlet", []]],
 };
 
 /**
@@ -279,13 +404,30 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   sound_attenuation_chain: ["source_level"],
   friction_loss_consistency: FIXED_INPUTS.friction_loss_consistency ?? [],
   heat_loss_consistency: ["temperature_inside", "temperature_outside", "stated"],
+  power_budget: ["budget"],
+  battery_autonomy: ["capacity"],
+  loop_capacity: ["capacity"],
+  sprinkler_design_flow: ["design_flow"],
+  head_discharge: ["k_factor", "pressure"],
+  sprinkler_pressure_vs_path: ["available_pressure"],
+  hazen_williams_consistency: FIXED_INPUTS.hazen_williams_consistency ?? [],
+  water_supply_vs_demand: ["supply_pressure", "demand_pressure"],
+  tank_volume: ["tank_volume", "flow", "duration"],
+  transported_power_vs_emitters: FIXED_INPUTS.transported_power_vs_emitters ?? [],
+  pump_pressure_vs_network: ["pump_available"],
+  expansion_vessel: FIXED_INPUTS.expansion_vessel ?? [],
+  domestic_simultaneity: FIXED_INPUTS.domestic_simultaneity ?? [],
+  gravity_flow: FIXED_INPUTS.gravity_flow ?? [],
+  insulation_heat_loss_consistency: FIXED_INPUTS.insulation_heat_loss_consistency ?? [],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
+  sprinkler_pressure_vs_path: ["density"],
   power_balance: ["power_factor"],
   permissible_current_vs_device: ["device_factor"],
   voltage_drop: ["voltage"],
   heat_loss_consistency: ["air_flow", "air_heat_capacity"],
+  pump_pressure_vs_network: ["density"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -370,6 +512,39 @@ export const INPUT_NAMES = [
   "wall",
   "bridge",
   "transmittance",
+  "budget",
+  "device",
+  "consumption",
+  "count",
+  "capacity",
+  "duration",
+  "design_flow",
+  "design_area",
+  "allowance",
+  "k_factor",
+  "pressure",
+  "available_pressure",
+  "coefficient",
+  "supply_pressure",
+  "demand_pressure",
+  "tank_volume",
+  "pump_available",
+  "temperature_difference",
+  "emitter",
+  "vessel_volume",
+  "water_volume",
+  "expansion",
+  "initial_pressure",
+  "final_pressure",
+  "atmospheric_pressure",
+  "outlet",
+  "strickler",
+  "wetted_area",
+  "hydraulic_radius",
+  "slope",
+  "conductivity",
+  "outer_diameter",
+  "inner_diameter",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 
@@ -454,3 +629,12 @@ export function resultView(result: ResultRow) {
     createdAt: result.created_at,
   };
 }
+
+/**
+ * The inputs the engine reads as a pure number (`Dimension::Ratio`), which a value written
+ * without a unit in a calculation note may fill, entered with the unit `1`. The same pattern as
+ * `public.pure_number_input_pattern()` (migration 20270116100200); a unit test compares both with
+ * the engine's sources.
+ */
+export const PURE_NUMBER_INPUT =
+  /^(coefficient|power_factor|phase_factor|device_factor|laminar_limit|directivity|expansion|strickler|fitting\.[1-9][0-9]*\.zeta|consumer\.[1-9][0-9]*\.(utilisation|simultaneity)|correction\.[1-9][0-9]*|factor\.[1-9][0-9]*)$/;

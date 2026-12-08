@@ -22,14 +22,17 @@ type Quantity = {
   threshold: string;
   unit: string;
 };
-/** Input name to [value as written, unit as written]. */
+/** Input name to [value as written, unit as written]; "" for a pure number written bare. */
 type Inputs = Record<string, [string, string]>;
 type Case = {
   rule: RuleId;
-  trade: "hvac" | "electrical_power";
+  trade: "hvac" | "electrical_power" | "low_current" | "sprinkler" | "piping";
   quantity: Quantity;
   inputs: Inputs;
-  expected: "satisfied" | "violated";
+  /** As displayed: a fire safety rule not validated shows only possible gaps (R58 to R67). */
+  expected: "satisfied" | "violated" | "possible_gap" | "not_shown_fire_safety" | "not_verifiable";
+  /** A result left to a person: the reason, and no proof (R66, a deviation too close). */
+  reason?: string;
 };
 
 const R = (
@@ -325,6 +328,326 @@ const CASES: Case[] = [
     },
     expected: "satisfied",
   },
+  // R58: 12 x 15.4 + 4 x 25.5 + 30 = 316.8 W, x 1.15 = 364.32 W against 370 W: holds, not shown
+  // (fire safety subject, not validated).
+  {
+    rule: "power_budget",
+    trade: "low_current",
+    quantity: R("ratio", "ge", "15", "%"),
+    inputs: {
+      budget: ["370", "W"],
+      "device.1.consumption": ["15,4", "W"],
+      "device.1.count": ["12", "u"],
+      "device.2.consumption": ["25,5", "W"],
+      "device.2.count": ["4", "u"],
+      "device.3.consumption": ["30", "W"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // R59: 0.35 A x 72 h + 1.8 A x 0.5 h = 26.1 Ah, x 1.25 = 32.625 Ah against 26 Ah: a possible gap.
+  {
+    rule: "battery_autonomy",
+    trade: "low_current",
+    quantity: R("ratio", "ge", "25", "%"),
+    inputs: {
+      capacity: ["26", "Ah"],
+      "load.1.current": ["350", "mA"],
+      "load.1.duration": ["72", "h"],
+      "load.2.current": ["1,8", "A"],
+      "load.2.duration": ["30", "min"],
+    },
+    expected: "possible_gap",
+  },
+  // R60: 38 + 42 + 45 = 125 devices, plus a reserve of 3, against 128 addresses: holds.
+  {
+    rule: "loop_capacity",
+    trade: "low_current",
+    quantity: R("device_count", "ge", "3", "u"),
+    inputs: {
+      capacity: ["128", "u"],
+      "device.1": ["38", "u"],
+      "device.2": ["42", "u"],
+      "device.3": ["45", "u"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // R65: 6 mm/min x 150 m2 + 250 l/min = 1150 l/min, x 1.05 = 1207.5 l/min against 1200 l/min: a
+  // possible gap (a sprinkler rule is a fire safety rule, shown only as a gap).
+  {
+    rule: "sprinkler_design_flow",
+    trade: "sprinkler",
+    quantity: R("ratio", "ge", "5", "%"),
+    inputs: {
+      design_flow: ["1200", "l/min"],
+      "design_area.1.density": ["6", "mm/min"],
+      "design_area.1.area": ["150", "m²"],
+      "allowance.1": ["250", "l/min"],
+    },
+    expected: "possible_gap",
+  },
+  // R65: K 80 at 0.5 bar discharges 56.57 l/min, at least 56: holds, not shown.
+  {
+    rule: "head_discharge",
+    trade: "sprinkler",
+    quantity: R("volume_flow", "ge", "56", "l/min"),
+    inputs: { k_factor: ["80", "l/min/bar^0.5"], pressure: ["0,5", "bar"] },
+    expected: "not_shown_fire_safety",
+  },
+  // R66: 48000 + 3992 + 50000 + 30000 + 20000 = 151992 Pa, plus 5000 Pa, against 155000 Pa.
+  {
+    rule: "sprinkler_pressure_vs_path",
+    trade: "sprinkler",
+    quantity: R("pressure", "ge", "0,05", "bar"),
+    inputs: {
+      available_pressure: ["1,55", "bar"],
+      density: ["998", "kg/m³"],
+      "section.1.loss_per_m": ["1200", "Pa/m"],
+      "section.1.length": ["40", "m"],
+      "fitting.1.zeta": ["50", "%"],
+      "fitting.1.velocity": ["4", "m/s"],
+      "component.1": ["0,5", "bar"],
+      "component.2": ["0,3", "bar"],
+      "component.3": ["0,2", "bar"],
+    },
+    expected: "possible_gap",
+  },
+  // R66 with R25b: 300 l/min in a 52.5 mm pipe, C = 120: 1382.83 Pa/m, 1400 stated: within 2 %.
+  // The coefficient is a pure number, written as a note writes it, without a unit.
+  {
+    rule: "hazen_williams_consistency",
+    trade: "sprinkler",
+    quantity: R("ratio", "le", "2", "%"),
+    inputs: {
+      flow: ["300", "l/min"],
+      diameter: ["52,5", "mm"],
+      coefficient: ["120", ""],
+      stated: ["1400", "Pa/m"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // The same pipe, the stated loss written as a water network note writes it: 14 mbar/m.
+  {
+    rule: "hazen_williams_consistency",
+    trade: "sprinkler",
+    quantity: R("ratio", "le", "2", "%"),
+    inputs: {
+      flow: ["300", "l/min"],
+      diameter: ["52,5", "mm"],
+      coefficient: ["120", ""],
+      stated: ["14", "mbar/m"],
+    },
+    expected: "not_shown_fire_safety",
+  },
+  // R66: one litre per minute in a one millimetre pipe with C = 1 loses 605000 bar/m exactly: a
+  // stated loss equal to it, against zero, is too close to decide however thin the bracket.
+  {
+    rule: "hazen_williams_consistency",
+    trade: "sprinkler",
+    quantity: R("pressure_per_length", "le", "0", "Pa/m"),
+    inputs: {
+      flow: ["1", "l/min"],
+      diameter: ["1", "mm"],
+      coefficient: ["1", ""],
+      stated: ["60500000000", "Pa/m"],
+    },
+    expected: "not_verifiable",
+    reason: "too_close_to_decide",
+  },
+  // R67: 7.2 bar against 6.4 bar plus 10 %, 7.04 bar: holds, not shown.
+  {
+    rule: "water_supply_vs_demand",
+    trade: "sprinkler",
+    quantity: R("ratio", "ge", "10", "%"),
+    inputs: { supply_pressure: ["7,2", "bar"], demand_pressure: ["6,4", "bar"] },
+    expected: "not_shown_fire_safety",
+  },
+  // R67: 1200 l/min x 90 min = 108 m3, plus 10 m3, against 120 m3: holds, not shown.
+  {
+    rule: "tank_volume",
+    trade: "sprinkler",
+    quantity: R("volume", "ge", "10", "m3"),
+    inputs: { tank_volume: ["120", "m³"], flow: ["1200", "l/min"], duration: ["90", "min"] },
+    expected: "not_shown_fire_safety",
+  },
+  // R72: 2.4 l/s x 983 kg/m3 x 4.18 kJ/(kg.K) x 17 K = 167 644.752 W carried, against the three
+  // emitters (151 500 W) plus a reserve of 10 kW (161 500 W): holds. The delta is in K.
+  {
+    rule: "transported_power_vs_emitters",
+    trade: "piping",
+    quantity: R("power", "ge", "10", "kW"),
+    inputs: {
+      flow: ["2,4", "l/s"],
+      density: ["983", "kg/m³"],
+      heat_capacity: ["4,18", "kJ/(kg.K)"],
+      temperature_difference: ["17", "K"],
+      "emitter.1": ["52000", "W"],
+      "emitter.2": ["61", "kW"],
+      "emitter.3": ["38500", "W"],
+    },
+    expected: "satisfied",
+  },
+  // R73: 180 m x 220 Pa/m = 39 600 Pa, a fitting 2.5 x 998 x 1.2^2 / 2 = 1 796.4 Pa and a component
+  // of 25 kPa: 66 396.4 Pa. 8 mCE = 78 453.2 Pa against 66 396.4 + 10 000 Pa: holds. The zeta of a
+  // fitting is a pure number, written without a unit.
+  {
+    rule: "pump_pressure_vs_network",
+    trade: "piping",
+    quantity: R("pressure", "ge", "10", "kPa"),
+    inputs: {
+      pump_available: ["8", "mCE"],
+      density: ["998", "kg/m³"],
+      "section.1.loss_per_m": ["220", "Pa/m"],
+      "section.1.length": ["180", "m"],
+      "fitting.1.zeta": ["2,5", ""],
+      "fitting.1.velocity": ["1,2", "m/s"],
+      "component.1": ["25", "kPa"],
+    },
+    expected: "satisfied",
+  },
+  // R73: the same network against 6 mCE = 58 839.9 Pa, below 66 396.4 Pa.
+  {
+    rule: "pump_pressure_vs_network",
+    trade: "piping",
+    quantity: R("pressure", "ge", "0", "Pa"),
+    inputs: {
+      pump_available: ["6", "mCE"],
+      density: ["998", "kg/m³"],
+      "section.1.loss_per_m": ["220", "Pa/m"],
+      "section.1.length": ["180", "m"],
+      "fitting.1.zeta": ["2,5", ""],
+      "fitting.1.velocity": ["1,2", "m/s"],
+      "component.1": ["25", "kPa"],
+    },
+    expected: "violated",
+  },
+  // R74: 850 l x 0.0312 x (3.7 + 1.0133) / (3.7 - 1.3) = 52.081965 l required (gauge pressures,
+  // atmospheric pressure given), against a vessel of 52.1 l: holds. The expansion coefficient is a
+  // pure number, written without a unit.
+  {
+    rule: "expansion_vessel",
+    trade: "piping",
+    quantity: R("volume", "ge", "0", "l"),
+    inputs: {
+      vessel_volume: ["52,1", "l"],
+      water_volume: ["850", "l"],
+      expansion: ["0,0312", ""],
+      initial_pressure: ["1,3", "bar"],
+      final_pressure: ["3,7", "bar"],
+      atmospheric_pressure: ["1,0133", "bar"],
+    },
+    expected: "satisfied",
+  },
+  // R74: absolute pressures (2.3 and 4.7 bar), an atmospheric pressure of 0 stated (the input is
+  // required): 0.85 x 0.0312 x 4.7 / 2.4 = 51.935 l required, against a vessel of 51.9 l: fails.
+  {
+    rule: "expansion_vessel",
+    trade: "piping",
+    quantity: R("volume", "ge", "0", "l"),
+    inputs: {
+      vessel_volume: ["51,9", "l"],
+      water_volume: ["850", "l"],
+      expansion: ["0,0312", ""],
+      initial_pressure: ["2,3", "bar"],
+      final_pressure: ["4,7", "bar"],
+      atmospheric_pressure: ["0", "bar"],
+    },
+    expected: "violated",
+  },
+  // R75: six outlets, 1.1 l/s in all, c = 0.7: 0.7 x 1.1 / sqrt(5) = 0.344354 l/s against a design
+  // flow of 0.35 l/s: holds. The coefficient is a pure number, the count is a number of outlets.
+  {
+    rule: "domestic_simultaneity",
+    trade: "piping",
+    quantity: R("volume_flow", "ge", "0", "l/s"),
+    inputs: {
+      design_flow: ["0,35", "l/s"],
+      coefficient: ["0,7", ""],
+      count: ["6", "u"],
+      "outlet.1": ["0,21", "l/s"],
+      "outlet.2": ["0,21", "l/s"],
+      "outlet.3": ["0,15", "l/s"],
+      "outlet.4": ["0,1", "l/s"],
+      "outlet.5": ["0,1", "l/s"],
+      "outlet.6": ["0,33", "l/s"],
+    },
+    expected: "satisfied",
+  },
+  // R75: the same outlets with a reserve of 2 %: 0.35 / 1.02 = 0.343137 l/s < 0.344354 l/s: fails.
+  {
+    rule: "domestic_simultaneity",
+    trade: "piping",
+    quantity: R("ratio", "ge", "2", "%"),
+    inputs: {
+      design_flow: ["0,35", "l/s"],
+      coefficient: ["0,7", ""],
+      count: ["6", "u"],
+      "outlet.1": ["0,21", "l/s"],
+      "outlet.2": ["0,21", "l/s"],
+      "outlet.3": ["0,15", "l/s"],
+      "outlet.4": ["0,1", "l/s"],
+      "outlet.5": ["0,1", "l/s"],
+      "outlet.6": ["0,33", "l/s"],
+    },
+    expected: "violated",
+  },
+  // R76: 71 x 0.0314 m2 x 0.0393 m^(2/3) x 0.012^(1/2) = 28.2297 l/s capacity (slope 12 mm/m, K a
+  // pure number) against 28 l/s plus a reserve of 0.2 l/s: holds.
+  {
+    rule: "gravity_flow",
+    trade: "piping",
+    quantity: R("volume_flow", "ge", "0,2", "l/s"),
+    inputs: {
+      flow: ["28", "l/s"],
+      strickler: ["71", ""],
+      wetted_area: ["0,0314", "m²"],
+      hydraulic_radius: ["0,0393", "m"],
+      slope: ["12", "mm/m"],
+    },
+    expected: "satisfied",
+  },
+  // R76: the same pipe carrying 28 l/s with a reserve of 13 %: 28 x 1.13 = 31.64 l/s > 28.2297 l/s.
+  {
+    rule: "gravity_flow",
+    trade: "piping",
+    quantity: R("ratio", "ge", "13", "%"),
+    inputs: {
+      flow: ["28", "l/s"],
+      strickler: ["71", ""],
+      wetted_area: ["0,0314", "m²"],
+      hydraulic_radius: ["0,0393", "m"],
+      slope: ["1,2", "cm/m"],
+    },
+    expected: "violated",
+  },
+  // R77: 2 pi x 0.037 x 48 / ln(114 / 60.3) = 17.5216 W/m against 17.5 W/m stated: 0.0216 W/m
+  // off, within 0.1 W/m.
+  {
+    rule: "insulation_heat_loss_consistency",
+    trade: "piping",
+    quantity: R("power_per_length", "le", "0,1", "W/m"),
+    inputs: {
+      conductivity: ["0,037", "W/(m.K)"],
+      temperature_difference: ["48", "K"],
+      outer_diameter: ["114", "mm"],
+      inner_diameter: ["60,3", "mm"],
+      stated: ["17,5", "W/m"],
+    },
+    expected: "satisfied",
+  },
+  // R77: the same pipe stated at 22 W/m: 25.6 % off 17.5216 W/m, beyond 1 %.
+  {
+    rule: "insulation_heat_loss_consistency",
+    trade: "piping",
+    quantity: R("ratio", "le", "1", "%"),
+    inputs: {
+      conductivity: ["0,037", "W/(m.K)"],
+      temperature_difference: ["48", "K"],
+      outer_diameter: ["114", "mm"],
+      inner_diameter: ["60,3", "mm"],
+      stated: ["22", "W/m"],
+    },
+    expected: "violated",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */
@@ -338,7 +661,9 @@ const label = (name: string) =>
 async function noteDocx(title: string, inputs: Inputs) {
   const lines = [
     title,
-    ...Object.entries(inputs).map(([name, [value, unit]]) => `${label(name)} : ${value} ${unit}`),
+    ...Object.entries(inputs).map(
+      ([name, [value, unit]]) => `${label(name)} : ${value}${unit ? ` ${unit}` : ""}`,
+    ),
   ];
   return docx(lines);
 }
@@ -348,7 +673,13 @@ let userId: string;
 let projectId: string;
 let fragmentId: string;
 let passage: string;
-const packages: Record<Case["trade"], string> = { hvac: "", electrical_power: "" };
+const packages: Record<Case["trade"], string> = {
+  hvac: "",
+  electrical_power: "",
+  low_current: "",
+  sprinkler: "",
+  piping: "",
+};
 
 beforeAll(async () => {
   ({ db, userId } = await newUser());
@@ -361,6 +692,9 @@ beforeAll(async () => {
   for (const [trade, code] of [
     ["hvac", "CVC"],
     ["electrical_power", "CFO"],
+    ["low_current", "CFA"],
+    ["sprinkler", "SPK"],
+    ["piping", "PIP"],
   ] as const)
     packages[trade] = ok(
       await db.rpc("create_work_package", {
@@ -467,13 +801,24 @@ describe("every rule from a calculation note to a proof (R19a)", () => {
           .eq("is_current", true)
           .single(),
       );
-      expect([result.displayed_state, result.assurance]).toEqual([c.expected, "formal_proof"]);
+      if (c.reason) {
+        // Left to a person: the engine decides nothing, so there is nothing to prove.
+        expect([result.displayed_state, result.reason]).toEqual([c.expected, c.reason]);
+        expect(result.assurance).not.toBe("formal_proof");
+      } else {
+        expect([result.displayed_state, result.assurance]).toEqual([c.expected, "formal_proof"]);
+      }
       expect([result.indicative, result.validation_status]).toEqual([true, "not_validated"]);
-      // Every item of the note follows its check: checked, with the input it fills.
+      // Every item of the note follows its check: checked, with the input it fills (not computed
+      // while the engine leaves the result to a person).
       const after = ok(await db.rpc("note_items", { p_document_id: documentId }));
       for (const [name, item] of byInput) {
         const row = after.find((i) => i.item_id === item.item_id);
-        expect([row?.state, row?.check_id, row?.input_name]).toEqual(["checked", checkId, name]);
+        expect([row?.state, row?.check_id, row?.input_name]).toEqual([
+          c.reason ? "not_computed" : "checked",
+          checkId,
+          name,
+        ]);
       }
     },
     180_000,
@@ -545,5 +890,66 @@ describe("filling a check's input from a note (R19a): what is refused", () => {
     expect((await bind(foreign.item_id, checkId, "area")).error?.code).toBe("AR005");
     // An item without an outcome of this note, on an input already filled.
     expect((await bind(other.item_id, checkId, "area")).error?.code).toBe("AR005");
+  });
+  it("enters a pure number written without a unit only into an input read as a pure number", async () => {
+    const requirementId = await requirement(R("ratio", "le", "2", "%"));
+    const entryId = await newEntry(db, projectId, "NDC-PIPE-PURE", {
+      work_package_id: packages.sprinkler,
+      kind: "calculation_note",
+    });
+    await must(event(db, entryId, "drafted", { index: "A" }));
+    const imported = await importExecutionFile(
+      db,
+      projectId,
+      {
+        name: "NDC-PIPE-PURE.docx",
+        type: "",
+        bytes: await noteDocx("Note de calcul fictive", {
+          flow: ["300", "l/min"],
+          coefficient: ["120", ""],
+          "fitting.1.zeta": ["0,5", ""],
+        }),
+      },
+      { entryId, index: "A" },
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    await proposeNoteInventory(db, new SimulatedModel(), imported.documentId);
+    const items = ok(await db.rpc("note_items", { p_document_id: imported.documentId }));
+    for (const item of items)
+      ok(await db.rpc("decide_note_item", { p_revises_id: item.row_id, p_status: "validated" }));
+    const find = (name: string) => {
+      const item = items.find((i) => i.quantity.includes(label(name)));
+      if (!item) throw new Error(`${name} not proposed`);
+      return item;
+    };
+    const [flow, coefficient, zeta] = ["flow", "coefficient", "fitting.1.zeta"].map(find) as [
+      (typeof items)[number],
+      (typeof items)[number],
+      (typeof items)[number],
+    ];
+    expect([coefficient.value, coefficient.unit]).toEqual(["120", null]);
+    const checkId = ok(
+      await db.rpc("create_note_check", {
+        p_item_id: flow.item_id,
+        p_requirement_id: requirementId,
+        p_rule: "hazen_williams_consistency",
+        p_object_label: "Fabricated pipe",
+        p_input_name: "flow",
+      }),
+    );
+    const bind = (itemId: string, name: string) =>
+      db.rpc("bind_note_item_input", {
+        p_item_id: itemId,
+        p_check_id: checkId,
+        p_input_name: name,
+      });
+    // A number without a unit is no diameter, nor a stated loss.
+    for (const name of ["diameter", "stated"])
+      expect((await bind(coefficient.item_id, name)).error?.code, name).toBe("22023");
+    // Nor a coefficient by a near name.
+    expect((await bind(zeta.item_id, "fitting.0.zeta")).error?.code).toBe("22023");
+    const input = ok(await bind(coefficient.item_id, "coefficient"));
+    const row = ok(await db.from("check_input").select("value, unit").eq("id", input).single());
+    expect([row.value, row.unit]).toEqual(["120", "1"]);
   });
 });

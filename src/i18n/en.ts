@@ -1239,14 +1239,53 @@ export const en = {
         "Stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
       heat_loss_consistency:
         "Stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+      power_budget:
+        "Power budget of a PoE switch or a power supply against the consumptions of its devices",
+      battery_autonomy:
+        "Battery capacity against the charge of its loads (current × duration of each state)",
+      loop_capacity: "Devices of a loop against the capacity of its panel",
+      sprinkler_design_flow:
+        "Demand stated for the design area against density × area (plus allowances)",
+      head_discharge:
+        "Discharge of a head (K × √P) against the minimum flow of a head, decided by squaring",
+      sprinkler_pressure_vs_path:
+        "Pressure available against the pressure the most remote path needs (losses, fittings, end pressure, static head, valve set)",
+      hazen_williams_consistency:
+        "Stated loss per metre recomputed with the Hazen-Williams formula (bounded by rationals)",
+      water_supply_vs_demand: "Pressure of the water supply or pump against the pressure demanded",
+      tank_volume: "Tank volume against flow × supply duration",
+      transported_power_vs_emitters:
+        "Power carried by the water flow (ρ × c × Q × Δt) against the power of the emitters it feeds",
+      pump_pressure_vs_network:
+        "Pump pressure against the pressure the network needs (losses, fittings, components)",
+      expansion_vessel:
+        "Expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
+      domestic_simultaneity:
+        "Design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+      gravity_flow:
+        "Flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
+      insulation_heat_loss_consistency:
+        "Stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
+      fire_safety_threshold: "Fire safety: value against the threshold",
+      fire_safety_ratio_min: "Fire safety: ratio at least a minimum",
+      fire_safety_ratio_max: "Fire safety: ratio at most a maximum",
+      fire_safety_sum_balance: "Fire safety: sum of the parts against the total",
+      fire_safety_class_match: "Fire safety: class against the required class",
+      fire_safety_pipe_velocity: "Fire safety: water velocity in a pipe",
     },
     ruleGroups: {
       general: "General",
       hvac: "Ventilation, heating and cooling",
       smoke_control: "Smoke control",
       electrical_power: "Electrical power",
+      low_current: "Low-current systems",
+      sprinkler: "Sprinkler systems",
+      piping: "Piping (water networks)",
+      fire_safety: "Fire safety (sprinkler and low-current work packages)",
     },
     tooClose: "Too close to decide: review by a person.",
+    fireSafetyOnly:
+      "On a sprinkler or low-current work package, a check uses a fire safety rule: a general rule runs as its fire safety version, which shows only possible gaps until validated.",
     smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
     workPackage: "Work package",
     noWorkPackage: "No work package",
@@ -1321,6 +1360,42 @@ export const en = {
       wall: "Wall, window or floor",
       bridge: "Thermal bridge",
       transmittance: "Thermal transmittance (U or ψ)",
+      budget: "Budget of the switch or power supply (W or A)",
+      device: "Device",
+      consumption: "Consumption of one device",
+      count: "Number of devices",
+      capacity: "Capacity",
+      duration: "Duration",
+      design_flow: "Demand stated for the design area (flow)",
+      design_area: "Design area",
+      allowance: "Allowance added to the demand (hose stream)",
+      k_factor: "K factor of the head (l/min per square root of bar)",
+      pressure: "Pressure at the head",
+      available_pressure: "Pressure available at the start of the path",
+      coefficient: "Coefficient of the formula (Hazen-Williams C), as the note states it",
+      supply_pressure: "Pressure of the supply or pump at the demand flow",
+      demand_pressure: "Pressure demanded at the demand flow",
+      tank_volume: "Volume of the tank",
+      pump_available: "Pressure of the pump at the design flow (Pa, bar, mCE)",
+      temperature_difference:
+        "Temperature difference of the water between supply and return (K), as the note states it",
+      emitter: "Emitter or unit fed",
+      vessel_volume: "Volume of the expansion vessel",
+      water_volume: "Water volume of the installation",
+      expansion: "Expansion coefficient of the water, as the note states it",
+      initial_pressure:
+        "Initial (filling) pressure (gauge, or absolute with an atmospheric pressure of 0)",
+      final_pressure:
+        "Final (maximum) pressure (gauge, or absolute with an atmospheric pressure of 0)",
+      atmospheric_pressure: "Atmospheric pressure (0 if the pressures are absolute)",
+      outlet: "Outlet (base flow)",
+      strickler: "Strickler coefficient K (m^(1/3)/s), as the note states it",
+      wetted_area: "Wetted area",
+      hydraulic_radius: "Hydraulic radius",
+      slope: "Slope (with its unit: %, mm/m, cm/m)",
+      conductivity: "Thermal conductivity of the insulation (W/(m.K))",
+      outer_diameter: "Outer diameter, insulation included",
+      inner_diameter: "Inner diameter of the insulation (outside of the pipe)",
     },
     item: "{name} {n}",
     optional: "optional",
@@ -1453,6 +1528,12 @@ export const en = {
       voltage: "Voltage",
       apparent_power: "Apparent power",
       illuminance: "Illuminance",
+      device_count: "Number of devices",
+      duration: "Duration",
+      electric_charge: "Electric charge (battery capacity)",
+      k_factor: "K factor of a sprinkler head",
+      volume: "Volume",
+      power_per_length: "Power per length (loss per metre of pipe)",
     },
     classTitle: "Required class",
     classHint:
@@ -1540,6 +1621,8 @@ export const en = {
       duration_value: "Calibrated duration",
       smoke_reconciliation_item: "Smoke control reconciliation item",
       lighting_reconciliation_item: "Emergency lighting reconciliation item",
+      fire_detection_reconciliation_item: "Fire safety system reconciliation item",
+      sprinkler_reconciliation_item: "Sprinkler installations reconciliation item",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -1803,6 +1886,28 @@ export const en = {
       illuminance_min: "Minimum maintained illuminance of a room or area",
       emergency_illuminance_min: "Minimum illuminance of emergency lighting",
       illuminance_uniformity_min: "Minimum uniformity of illuminance (minimum over average)",
+      poe_budget_reserve: "Minimum reserve of a PoE switch's power budget",
+      power_supply_reserve: "Minimum reserve of a power supply",
+      battery_coefficient:
+        "Battery coefficient of the governing text, entered as a margin over one",
+      standby_duration_min: "Minimum standby duration on battery",
+      alarm_duration_min: "Minimum alarm duration on battery",
+      loop_address_reserve: "Minimum reserve of addresses on a loop",
+      devices_per_line_max: "Maximum number of devices on a line or a loop",
+      link_length_max: "Maximum length of a link",
+      design_density_min: "Minimum design density of a sprinkler installation",
+      design_area_min: "Minimum design area of a sprinkler installation",
+      head_flow_min: "Minimum flow of a sprinkler head",
+      supply_duration_min: "Minimum duration of the water supply",
+      tank_reserve: "Minimum reserve of a water tank",
+      hazard_class: "Required hazard class of the installation",
+      water_flow_min: "Minimum water flow",
+      water_pressure_min: "Minimum water pressure",
+      network_power_min: "Minimum power carried by a water network",
+      vessel_volume_min: "Minimum volume of an expansion vessel",
+      pipe_diameter_min: "Minimum diameter of a pipe",
+      drain_slope_min: "Minimum slope of a drain",
+      insulation_thickness_min: "Minimum thickness of the insulation of a pipe",
     },
     deliverables: {
       air_flow_note: "Air flow and air balance note",
@@ -1826,6 +1931,24 @@ export const en = {
       lighting_study: "Lighting study",
       emergency_lighting_drawings: "Emergency lighting drawings",
       test_report: "Test report",
+      block_diagrams: "Block diagrams",
+      device_layouts: "Device layout drawings",
+      power_budget_note: "Power budget note (PoE switches, power supplies)",
+      battery_note: "Battery calculation note",
+      fire_safety_identity_file: "Identity file of the fire safety system",
+      correspondence_table: "Correspondence table of the fire safety system",
+      cabling_test_report: "Cabling test report",
+      hydraulic_calculation_note: "Hydraulic calculation note",
+      installation_drawings: "Sprinkler installation drawings",
+      valve_set_schedules: "Valve set schedules",
+      water_supply_note: "Water supply note (mains, pump curve)",
+      tank_note: "Water tank note",
+      hydraulic_note: "Hydraulic note (flows, velocities, pressure drops, pump duty)",
+      network_diagrams: "Network diagrams",
+      pump_selection: "Pump selection",
+      vessel_selection: "Expansion vessel selection",
+      insulation_schedule: "Insulation schedule",
+      pressure_test_report: "Pressure test report",
     },
   },
   intake: {
@@ -2736,7 +2859,7 @@ export const en = {
     fireSafety: {
       reasons: {
         package:
-          "Fire safety: this datasheet belongs to the smoke control work package. Only possible gaps are shown until the comparison is validated.",
+          "Fire safety: this datasheet belongs to the smoke control or sprinkler work package. Only possible gaps are shown until the comparison is validated.",
         person:
           "Fire safety equipment, as marked by a person: only possible gaps are shown until the comparison is validated.",
         term: "Fire safety equipment: the datasheet names a fire or smoke damper. Only possible gaps are shown until the comparison is validated. A person can mark it otherwise.",
@@ -2834,6 +2957,8 @@ export const en = {
       requirement_proposal: "Proposed requirements",
       smoke_reconciliation: "Smoke control reconciliation",
       lighting_reconciliation: "Emergency lighting reconciliation",
+      fire_detection_reconciliation: "Fire safety system reconciliation",
+      sprinkler_reconciliation: "Sprinkler installations reconciliation",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
     },
@@ -3236,7 +3361,7 @@ export const en = {
       notSought: "Not read by the tag pattern",
       notRead: "Zone drawings not read",
       unreadable: "Pages of zone drawings not read",
-      empty: "Nothing listed.",
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
     },
     item: "{zone} · {kind} {tag}",
     page: "page {page}",
@@ -3247,6 +3372,193 @@ export const en = {
         "Only a producer or checker of the contractor, within the note's work packages, enters zones.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as VED-11), once, a zone names at least one item, and no tag is both a fan and a device.",
+    },
+  },
+  fireDetection: {
+    open: "Fire safety system",
+    title: "Fire safety system: correspondence table against smoke control",
+    intro:
+      "Each safety zone of the correspondence table of the fire safety system, with the detection zones that trigger it and the operated safety devices it acts on, as a person entered it from a passage of the table, set against the smoke zones of the smoke control notes, the schedules and bills (DPGF) in force and, when the tag reading has read tags, the drawings of a low-current work package. Each possible gap is listed with both sources for a person to resolve; the tool resolves nothing and never takes the role of the fire safety system coordinator.",
+    indicative: "Not validated, indicative result",
+    earlierRows:
+      "{count} safety zones were entered on an earlier index of a table and are not reconciled: enter them again on the current index.",
+    external: "The fire safety system is read by the contractor's own accounts only.",
+    noTable:
+      "No document in a low-current work package: import the correspondence table as an execution document of a register entry in a low-current work package.",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no device is compared, only the zone names.",
+    noSmokeZone:
+      "No smoke zone you can read: enter the smoke zones on the smoke control screen, or ask for access to the smoke control package. Until then every safety zone shows as no smoke zone.",
+    drawingsOff:
+      "Drawings: off. The tag reading of drawings is not measured on real drawings, so the operated devices are compared with the schedules and the bills only. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Drawings: switched on, not compared. The tag reading has read no tag on the drawings of a low-current work package.",
+    drawingsOn: "Switch the drawings on for this view",
+    drawingsBack: "Switch the drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    rows: {
+      title: "Safety zones of the tables",
+      none: "No safety zone entered yet.",
+      detection: "Detection zones",
+      devices: "Operated safety devices",
+      withdraw: "Withdraw {zone}",
+    },
+    form: {
+      title: "Enter a safety zone",
+      intro:
+        "Enter each safety zone as the correspondence table gives it; entering one of the same name again replaces it. Name it as the smoke control note names its smoke zone when they are the same zone. Items are separated by commas.",
+      table: "Table",
+      zone: "Safety zone",
+      detection: "Detection zones that trigger it",
+      devices: "Operated safety devices (tags)",
+      fragment: "Passage of the table",
+      passage: "Cited text (exact)",
+      save: "Save",
+    },
+    kinds: { fan: "Fan", device: "Operated safety device" },
+    counts: {
+      title: "Counts",
+      zones:
+        "{rows} safety zones, {smokeZones} smoke zones read, {matched} matched by name; {smokeZoneWithoutRow} smoke zones without a safety zone (listed), {rowZoneNotSmoke} safety zones that are no smoke zone (listed)",
+      devices:
+        "Smoke control items compared: {compared}, {smokeItemNotOperated} not operated by their safety zone (listed), {operatedItemNotInZone} smoke control items operated in another zone (listed), {smokeItemNotRead} not read by the tag pattern, so not compared (listed), {found} operated (not listed: possible gaps only)",
+      tags: "Operated devices: {items}, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} devices looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Drawings: {sought} devices looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      smokeZoneWithoutRow: "Smoke zones that no safety zone of the table names",
+      rowZoneNotSmoke:
+        "Safety zones that are no smoke zone (a compartment, a door group: to review)",
+      smokeItemNotOperated:
+        "Smoke control items the safety zone of their smoke zone does not operate",
+      operatedItemNotInZone:
+        "Smoke control items operated by a safety zone whose smoke zone does not list them",
+      smokeItemNotRead:
+        "Smoke control items of a matched zone that the tag pattern does not read, not compared",
+      schedulesMissing: "Operated devices missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, operated by no safety zone",
+      drawingsMissing: "Operated devices missing from the drawings",
+      drawingsExtra: "On the drawings, operated by no safety zone",
+      notSought: "Not read by the tag pattern",
+      notRead: "Drawings not read",
+      unreadable: "Pages of drawings not read",
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
+    },
+    smokeSource: "Smoke control: {note} « {passage} »",
+    tableSource: "Table: {table} « {passage} »",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the table, or the document is not a low-current document of the register.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the table's work packages, enters safety zones.",
+      invalid:
+        "Refused: each tag is written as a prefix and a number (such as VDF-11), once; a safety zone names at least one device; a detection zone has at most 40 characters.",
+    },
+  },
+  sprinklerInstallations: {
+    open: "Sprinkler installations",
+    title:
+      "Sprinkler installations: heads and valve sets of the note, the schedule and the drawings",
+    intro:
+      "The valve sets (installations) of a sprinkler work package, each with the number of heads a document states for it, as a person entered them from a passage of the hydraulic calculation note and of the valve set schedule, set against each other, against the schedules and bills (DPGF) in force and, when the tag reading has read tags, against the drawings of a sprinkler work package. Each possible gap is listed with both sources for a person to resolve; the tool resolves nothing, and neither an insurer's nor a certifier's approval is implied by anything on this screen.",
+    indicative: "Not validated, indicative result",
+    headsLimit:
+      "Head counts are compared between the note and the valve set schedule only, never with the drawings: the tag reading of drawings reads equipment tags, and a head carries none. The drawings are compared for the valve sets only.",
+    earlierRows:
+      "{count} installations were entered on an earlier index of a document and are not reconciled: enter them again on the current index.",
+    external: "The sprinkler installations are read by the contractor's own accounts only.",
+    noDocument:
+      "No document in a sprinkler work package: import the hydraulic calculation note, or the valve set schedule, as an execution document of a register entry in a sprinkler work package (a calculation note, or an entry of kind other for the schedule).",
+    noPattern:
+      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no valve set is compared with the schedules or the drawings.",
+    notCompared: {
+      no_row: "Note and valve set schedule not compared: no installation entered yet.",
+      no_note:
+        "Note and valve set schedule not compared: no installation entered from a calculation note yet.",
+      no_schedule:
+        "Note and valve set schedule not compared: no installation entered from a valve set schedule yet.",
+    },
+    drawingsOff:
+      "Drawings: off. The tag reading of drawings is not measured on real drawings, so the valve sets are compared with the schedules and the bills only. You can switch the drawings on for this view.",
+    drawingsNone:
+      "Drawings: switched on, not compared. The tag reading has read no tag on the drawings of a sprinkler work package.",
+    drawingsOn: "Switch the drawings on for this view",
+    drawingsBack: "Switch the drawings off",
+    drawingsGate:
+      "The tag reading of drawings has not been measured on real drawings: what it reports is indicative, and a tag it did not read shows as missing.",
+    sources: { note: "Calculation note", schedule: "Valve set schedule" },
+    rows: {
+      title: "Installations entered",
+      none: "No installation entered yet.",
+      heads: "Heads stated",
+      noHeads: "No head count stated",
+      withdraw: "Withdraw {installation} of {document}",
+    },
+    form: {
+      title: "Enter an installation",
+      intro:
+        "Enter each valve set as the document gives it, with the number of heads the document states for it, if it states one; entering one of the same tag again for the same document replaces it. A tag is written as a prefix and a number (such as PA-01).",
+      document: "Document",
+      installation: "Installation (valve set tag)",
+      heads: "Heads stated",
+      fragment: "Passage of the document",
+      passage: "Cited text (exact)",
+      save: "Save",
+    },
+    kinds: { installation: "Installation" },
+    counts: {
+      title: "Counts",
+      rows: "{rows} installations entered: {noteRows} from calculation notes, {scheduleRows} from valve set schedules",
+      installations:
+        "Installations named by both: {inBoth}; in the note, not in the valve set schedule: {inNoteNotInSchedule} (listed); in the valve set schedule, not in the note: {inScheduleNotInNote} (listed)",
+      heads:
+        "Head counts stated by both and compared: {compared}, {differ} differ (listed), {found} the same (not listed: possible gaps only); {notStated} rows state no head count (listed)",
+      tags: "Installations entered: {items}, of which {notSought} not read by the tag pattern (listed)",
+      schedules:
+        "Schedules and bills: {sought} installations looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawings:
+        "Drawings: {sought} installations looked for, {missing} missing (listed), {extra} extra (listed), {found} found (not listed: possible gaps only)",
+      drawingsRead:
+        "{read} of {drawings} drawings read, {occurrences} tags read, {unreadable} pages unreadable",
+    },
+    lists: {
+      inNoteNotInSchedule:
+        "Installations of the calculation note that the valve set schedule does not name",
+      inScheduleNotInNote:
+        "Installations of the valve set schedule that the calculation note does not name",
+      headsDiffer:
+        "Installations whose head count differs between the note and the valve set schedule",
+      headsNotStated: "Installations for which the document states no head count (to review)",
+      schedulesMissing: "Installations missing from the schedules and bills",
+      schedulesExtra: "In the schedules and bills, entered from no document",
+      drawingsMissing: "Installations missing from the drawings",
+      drawingsExtra: "On the drawings, entered from no document",
+      notSought: "Not read by the tag pattern",
+      notRead: "Drawings not read",
+      unreadable: "Pages of drawings not read",
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
+    },
+    source: "{source}: {document} « {passage} »",
+    heads: "{heads} heads",
+    headsDifferItem:
+      "{tag}: {noteHeads} heads in the note, {scheduleHeads} in the valve set schedule",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "The cited text is not found word for word in that passage of the document, or the document is neither a calculation note nor a valve set schedule (an entry of kind other) of a sprinkler work package of the register.",
+      forbidden:
+        "Only a producer or checker of the contractor, within the document's work packages, enters installations.",
+      invalid:
+        "Refused: each valve set is written as a prefix and a number (such as PA-01), at most 40 characters, once for a document; the head count is a whole number.",
     },
   },
   lighting: {
@@ -3307,7 +3619,7 @@ export const en = {
       notSought: "Not read by the tag pattern",
       notRead: "Drawings not read",
       unreadable: "Pages of drawings not read",
-      empty: "Nothing listed.",
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
     },
     item: "{zone} · {kind} {tag}",
     page: "page {page}",

@@ -1,7 +1,9 @@
 // R28: which datasheets follow the fire safety exception. A datasheet of a smoke control package,
 // or of no package in a project that has one; and, by the maintainer's prudent default
-// (2026-12-05), a fire or smoke damper datasheet in any package: marked so by a person, or, when
-// no person decided, naming a damper term. A false positive only hides "within" rows.
+// (2026-12-05), a fire or smoke damper datasheet in any package, emergency lighting (R54) and
+// fire alarm equipment (R62): marked so by a person, or, when no person decided, naming one of
+// their terms. A datasheet of a sprinkler work package is fire safety like a smoke control one
+// (R69: a sprinkler rule is a fire safety rule). A false positive only hides "within" rows.
 
 export type FireSafetyReason = "package" | "person" | "term";
 
@@ -70,6 +72,62 @@ export function namesEmergencyLighting(text: string): boolean {
   );
 }
 
+// Fire detection and alarm equipment (R62; fire detection is a fire safety rule, CLAUDE.md): a fire
+// alarm control panel, its detectors, call points, sounders and power supply, the fire safety
+// system (SSI) and its centralised smoke control unit (CMSI), folded as fold() writes them. In
+// French a detector, detection, panel, alarm, trigger or sounder up to three words before fire,
+// smoke, heat or flame; in English "fire" or "smoke" up to two words before alarm, detection,
+// detector or panel, and the call points, sounders and heat detectors. The bare "ECS" is read only
+// on a datasheet of a low-current package: elsewhere it is also the French domestic hot water (eau
+// chaude sanitaire) of HVAC datasheets. A false positive only hides "within" rows, and a person
+// may mark a datasheet either way (adversarial review of R62: the first list was too narrow).
+const FIRE_ALARM_TERMS = [
+  "equipement de controle et de signalisation",
+  "systeme de securite incendie",
+  "ssi",
+  "cmsi",
+  "centralisateur de mise en securite incendie",
+  "declencheur manuel",
+  "diffuseur sonore",
+  "diffuseur lumineux",
+  "dispositif sonore d alarme",
+  "alimentation electrique de securite",
+  "aes",
+  "uga",
+  "unite de gestion d alarme",
+  "en 54",
+];
+const FRENCH_FIRE_ALARM =
+  / (?:detecteur|detection|centrale|tableau|alarme|declencheur|diffuseur|systeme|equipement)(?: [a-z0-9]+){0,3} (?:incendie|fumee|chaleur|flamme) /;
+const ENGLISH_FIRE_ALARM =
+  / (?:(?:fire|smoke)(?: [a-z0-9]+){0,2} (?:alarm|detection|detector|panel)|manual call point|call point|sounder|heat detector|beam detector) /;
+
+/**
+ * Whether a text names fire detection or fire alarm equipment, in French or English; with
+ * `lowCurrent`, a datasheet of a low-current package, the bare "ECS" too.
+ */
+export function namesFireAlarm(text: string, lowCurrent = false): boolean {
+  const folded = fold(text);
+  return (
+    FIRE_ALARM_TERMS.some((term) => folded.includes(` ${fold(term).trim()} `)) ||
+    FRENCH_FIRE_ALARM.test(folded) ||
+    ENGLISH_FIRE_ALARM.test(folded) ||
+    (lowCurrent && folded.includes(" ecs "))
+  );
+}
+
+// Sprinkler equipment, in French or English (expert review of 1.5): a head, a valve set or a fire
+// pump outside a sprinkler package (an HVAC or a plumbing lot, or a project without one) follows
+// the exception by its terms, as a damper or a fire alarm panel does. The terms lean towards fire
+// safety: "poste de controle" alone is read as a valve set.
+const SPRINKLER =
+  / (?:sprinkl[a-z]*|tete d extinction|extinction automatique a eau|poste de controle|poste d alarme|soupape d alarme|(?:moto)?pompes? (?:[a-z0-9]+ ){0,2}incendie|groupe (?:[a-z0-9]+ ){0,2}incendie|fire pumps?|jockey pump|alarm valves?|valve sets?|deluge valves?|wet pipe valves?|dry pipe valves?|automatic fire suppression) /;
+
+/** Whether a text names sprinkler equipment (a head, a valve set, a fire pump). */
+export function namesSprinkler(text: string): boolean {
+  return SPRINKLER.test(fold(text));
+}
+
 // The database's reading of an emergency lighting requirement
 // (is_emergency_lighting_version, migration 20270111101400), term for term.
 const EMERGENCY_REQUIREMENT =
@@ -96,13 +154,28 @@ export function emergencyLightingVersion(v: {
 export function fireSafetyReason(datasheet: {
   workPackageId: string | null;
   smokePackages: ReadonlySet<string>;
+  /** Sprinkler packages (R69): a fire safety trade like smoke control. */
+  sprinklerPackages?: ReadonlySet<string>;
+  /** Low-current packages (R62): there the bare "ECS" names a fire alarm panel. */
+  lowCurrentPackages?: ReadonlySet<string>;
   /** A person's choice; null when nobody decided. */
   marked: boolean | null;
   /** Title, file name and extracted text. */
   text: string;
 }): FireSafetyReason | null {
   const { workPackageId, smokePackages, marked, text } = datasheet;
-  if (workPackageId ? smokePackages.has(workPackageId) : smokePackages.size > 0) return "package";
+  const lowCurrent =
+    workPackageId !== null && (datasheet.lowCurrentPackages?.has(workPackageId) ?? false);
+  // The fire safety trades: smoke control and sprinkler. A datasheet with no work package in a
+  // project that has one of them follows the exception too.
+  const fireSafetyPackages = new Set([...smokePackages, ...(datasheet.sprinklerPackages ?? [])]);
+  if (workPackageId ? fireSafetyPackages.has(workPackageId) : fireSafetyPackages.size > 0)
+    return "package";
   if (marked !== null) return marked ? "person" : null;
-  return namesDamper(text) || namesEmergencyLighting(text) ? "term" : null;
+  return namesDamper(text) ||
+    namesEmergencyLighting(text) ||
+    namesFireAlarm(text, lowCurrent) ||
+    namesSprinkler(text)
+    ? "term"
+    : null;
 }

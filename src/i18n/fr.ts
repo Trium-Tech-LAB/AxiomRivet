@@ -1261,14 +1261,54 @@ export const fr: Messages = {
         "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       heat_loss_consistency:
         "Déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+      power_budget:
+        "Budget de puissance d'un switch PoE ou d'une alimentation face aux consommations de ses équipements",
+      battery_autonomy:
+        "Capacité de la batterie face à la charge de ses consommations (courant × durée de chaque état)",
+      loop_capacity: "Équipements d'une boucle face à la capacité de sa centrale",
+      sprinkler_design_flow:
+        "Demande indiquée pour la surface de calcul face à densité × surface (et majorations)",
+      head_discharge:
+        "Débit d'une tête (K × √P) face au débit minimal d'une tête, décidé par les carrés",
+      sprinkler_pressure_vs_path:
+        "Pression disponible face à la pression que demande le chemin le plus défavorisé (pertes, singularités, pression en bout, hauteur statique, poste de contrôle)",
+      hazen_williams_consistency:
+        "Perte de charge linéique indiquée, recalculée avec la formule de Hazen-Williams (encadrée par des rationnels)",
+      water_supply_vs_demand:
+        "Pression de l'alimentation en eau ou de la pompe face à la pression demandée",
+      tank_volume: "Volume de la réserve face à débit × durée d'alimentation",
+      transported_power_vs_emitters:
+        "Puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
+      pump_pressure_vs_network:
+        "Pression de la pompe face à la pression qu'exige le réseau (pertes, singularités, composants)",
+      expansion_vessel:
+        "Volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
+      domestic_simultaneity:
+        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+      gravity_flow:
+        "Débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
+      insulation_heat_loss_consistency:
+        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+      fire_safety_threshold: "Sécurité incendie : valeur face au seuil",
+      fire_safety_ratio_min: "Sécurité incendie : rapport au moins égal à un minimum",
+      fire_safety_ratio_max: "Sécurité incendie : rapport au plus égal à un maximum",
+      fire_safety_sum_balance: "Sécurité incendie : somme des parties face au total",
+      fire_safety_class_match: "Sécurité incendie : classe face à la classe exigée",
+      fire_safety_pipe_velocity: "Sécurité incendie : vitesse de l'eau dans une canalisation",
     },
     ruleGroups: {
       general: "Général",
       hvac: "Ventilation, chauffage et rafraîchissement",
       smoke_control: "Désenfumage",
       electrical_power: "Courants forts",
+      low_current: "Courants faibles",
+      sprinkler: "Sprinklage",
+      piping: "Plomberie et réseaux d'eau",
+      fire_safety: "Sécurité incendie (lots sprinklage et courants faibles)",
     },
     tooClose: "Trop proche pour trancher : à revoir par une personne.",
+    fireSafetyOnly:
+      "Sur un lot sprinklage ou courants faibles, une vérification utilise une règle de sécurité incendie : une règle générale s'exécute dans sa version sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
     smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
     workPackage: "Lot",
     noWorkPackage: "Aucun lot",
@@ -1344,6 +1384,42 @@ export const fr: Messages = {
       wall: "Paroi, baie ou plancher",
       bridge: "Pont thermique",
       transmittance: "Coefficient de transmission (U ou ψ)",
+      budget: "Budget du switch ou de l'alimentation (W ou A)",
+      device: "Équipement",
+      consumption: "Consommation d'un équipement",
+      count: "Nombre d'équipements",
+      capacity: "Capacité",
+      duration: "Durée",
+      design_flow: "Demande indiquée pour la surface de calcul (débit)",
+      design_area: "Surface de calcul",
+      allowance: "Majoration ajoutée à la demande (robinets d'incendie armés)",
+      k_factor: "Facteur K de la tête (l/min par racine carrée de bar)",
+      pressure: "Pression à la tête",
+      available_pressure: "Pression disponible à l'origine du chemin",
+      coefficient: "Coefficient de la formule (C de Hazen-Williams), comme l'indique la note",
+      supply_pressure: "Pression de l'alimentation ou de la pompe au débit demandé",
+      demand_pressure: "Pression demandée au débit demandé",
+      tank_volume: "Volume de la réserve",
+      pump_available: "Pression de la pompe au débit de calcul (Pa, bar, mCE)",
+      temperature_difference:
+        "Écart de température de l'eau entre départ et retour (K), comme l'indique la note",
+      emitter: "Émetteur ou unité alimentée",
+      vessel_volume: "Volume du vase d'expansion",
+      water_volume: "Volume d'eau de l'installation",
+      expansion: "Coefficient de dilatation de l'eau, comme l'indique la note",
+      initial_pressure:
+        "Pression initiale (de remplissage), relative, ou absolue avec une pression atmosphérique de 0",
+      final_pressure:
+        "Pression finale (maximale), relative, ou absolue avec une pression atmosphérique de 0",
+      atmospheric_pressure: "Pression atmosphérique (0 si les pressions sont absolues)",
+      outlet: "Point de puisage (débit de base)",
+      strickler: "Coefficient de Strickler K (m^(1/3)/s), comme l'indique la note",
+      wetted_area: "Section mouillée",
+      hydraulic_radius: "Rayon hydraulique",
+      slope: "Pente (avec son unité : %, mm/m, cm/m)",
+      conductivity: "Conductivité thermique du calorifuge (W/(m.K))",
+      outer_diameter: "Diamètre extérieur, calorifuge compris",
+      inner_diameter: "Diamètre intérieur du calorifuge (extérieur de la canalisation)",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -1478,6 +1554,12 @@ export const fr: Messages = {
       voltage: "Tension",
       apparent_power: "Puissance apparente",
       illuminance: "Éclairement",
+      device_count: "Nombre d'équipements",
+      duration: "Durée",
+      electric_charge: "Charge électrique (capacité de batterie)",
+      k_factor: "Facteur K d'une tête sprinkler",
+      volume: "Volume",
+      power_per_length: "Puissance linéique (déperdition par mètre de canalisation)",
     },
     classTitle: "Classe exigée",
     classHint:
@@ -1566,6 +1648,8 @@ export const fr: Messages = {
       duration_value: "Durée calibrée",
       smoke_reconciliation_item: "Élément du rapprochement désenfumage",
       lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
+      fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
+      sprinkler_reconciliation_item: "Élément du rapprochement des installations sprinkler",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -1835,6 +1919,28 @@ export const fr: Messages = {
       illuminance_min: "Éclairement moyen à maintenir minimal d'un local ou d'une zone",
       emergency_illuminance_min: "Éclairement minimal de l'éclairage de sécurité",
       illuminance_uniformity_min: "Uniformité minimale de l'éclairement (minimum sur moyenne)",
+      poe_budget_reserve: "Réserve minimale du budget de puissance d'un switch PoE",
+      power_supply_reserve: "Réserve minimale d'une alimentation",
+      battery_coefficient:
+        "Coefficient de batterie du texte applicable, saisi comme une marge au-delà de un",
+      standby_duration_min: "Durée minimale de veille sur batterie",
+      alarm_duration_min: "Durée minimale d'alarme sur batterie",
+      loop_address_reserve: "Réserve minimale d'adresses sur une boucle",
+      devices_per_line_max: "Nombre maximal d'équipements sur une ligne ou une boucle",
+      link_length_max: "Longueur maximale d'un lien",
+      design_density_min: "Densité de calcul minimale d'une installation sprinkler",
+      design_area_min: "Surface de calcul minimale d'une installation sprinkler",
+      head_flow_min: "Débit minimal d'une tête sprinkler",
+      supply_duration_min: "Durée minimale de l'alimentation en eau",
+      tank_reserve: "Réserve minimale d'une réserve d'eau",
+      hazard_class: "Classe de risque exigée de l'installation",
+      water_flow_min: "Débit d'eau minimal",
+      water_pressure_min: "Pression d'eau minimale",
+      network_power_min: "Puissance minimale transportée par un réseau d'eau",
+      vessel_volume_min: "Volume minimal d'un vase d'expansion",
+      pipe_diameter_min: "Diamètre minimal d'une canalisation",
+      drain_slope_min: "Pente minimale d'une évacuation",
+      insulation_thickness_min: "Épaisseur minimale du calorifuge d'une canalisation",
     },
     deliverables: {
       air_flow_note: "Note de calcul des débits et bilan aéraulique",
@@ -1858,6 +1964,24 @@ export const fr: Messages = {
       lighting_study: "Étude d'éclairage",
       emergency_lighting_drawings: "Plans d'éclairage de sécurité",
       test_report: "Procès-verbal d'essais",
+      block_diagrams: "Synoptiques",
+      device_layouts: "Plans d'implantation des équipements",
+      power_budget_note: "Note de bilan de puissance (switchs PoE, alimentations)",
+      battery_note: "Note de calcul des batteries",
+      fire_safety_identity_file: "Dossier d'identité du SSI",
+      correspondence_table: "Tableau de correspondance du SSI",
+      cabling_test_report: "Procès-verbal de recette du câblage",
+      hydraulic_calculation_note: "Note de calcul hydraulique",
+      installation_drawings: "Plans de l'installation sprinkler",
+      valve_set_schedules: "Tableaux des postes de contrôle",
+      water_supply_note: "Note d'alimentation en eau (réseau, courbe de pompe)",
+      tank_note: "Note de la réserve d'eau",
+      hydraulic_note: "Note hydraulique (débits, vitesses, pertes de charge, pompe)",
+      network_diagrams: "Schémas de principe des réseaux",
+      pump_selection: "Sélection des pompes",
+      vessel_selection: "Sélection des vases d'expansion",
+      insulation_schedule: "Tableau des calorifuges",
+      pressure_test_report: "Procès-verbal d'épreuve en pression",
     },
   },
   intake: {
@@ -2780,7 +2904,7 @@ export const fr: Messages = {
     fireSafety: {
       reasons: {
         package:
-          "Sécurité incendie : cette fiche appartient au lot désenfumage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
+          "Sécurité incendie : cette fiche appartient au lot désenfumage ou au lot sprinklage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
         person:
           "Équipement de sécurité incendie, marqué ainsi par une personne : seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
         term: "Équipement de sécurité incendie : la fiche nomme un clapet coupe-feu ou de désenfumage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée. Une personne peut la marquer autrement.",
@@ -2879,6 +3003,8 @@ export const fr: Messages = {
       requirement_proposal: "Exigences proposées",
       smoke_reconciliation: "Rapprochement du désenfumage",
       lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
+      fire_detection_reconciliation: "Rapprochement du SSI",
+      sprinkler_reconciliation: "Rapprochement des installations sprinkler",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },
@@ -3281,7 +3407,7 @@ export const fr: Messages = {
       notSought: "Non lus par le motif de repère",
       notRead: "Plans de zone non lus",
       unreadable: "Pages de plans de zone non lues",
-      empty: "Rien de listé.",
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
     },
     item: "{zone} · {kind} {tag}",
     page: "page {page}",
@@ -3292,6 +3418,194 @@ export const fr: Messages = {
         "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
+    },
+  },
+  fireDetection: {
+    open: "SSI",
+    title: "SSI : tableau de correspondance face au désenfumage",
+    intro:
+      "Chaque zone de sécurité du tableau de correspondance du SSI, avec les zones de détection qui la déclenchent et les dispositifs actionnés de sécurité qu'elle commande, tel qu'une personne l'a saisie depuis un passage du tableau, confrontée aux zones de désenfumage des notes de désenfumage, aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans d'un lot courants faibles. Chaque écart possible est listé avec ses deux sources, pour qu'une personne tranche ; l'outil ne tranche rien et ne tient jamais le rôle du coordinateur SSI.",
+    indicative: "Non validé, résultat indicatif",
+    earlierRows:
+      "{count} zones de sécurité ont été saisies sur un indice antérieur d'un tableau et ne sont pas rapprochées : saisissez-les à nouveau sur l'indice en cours.",
+    external: "Le SSI n'est lu que par les comptes de l'entreprise.",
+    noTable:
+      "Aucun document dans un lot courants faibles : importez le tableau de correspondance comme document d'exécution d'une entrée du registre d'un lot courants faibles.",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun dispositif n'est comparé, seulement les noms de zones.",
+    noSmokeZone:
+      "Aucune zone de désenfumage que vous pouvez lire : saisissez les zones sur l'écran du désenfumage, ou demandez l'accès au lot désenfumage. D'ici là, chaque zone de sécurité apparaît sans zone de désenfumage.",
+    drawingsOff:
+      "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; les dispositifs actionnés sont donc comparés aux bordereaux et DPGF seulement. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot courants faibles.",
+    drawingsOn: "Activer les plans pour cette vue",
+    drawingsBack: "Désactiver les plans",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    rows: {
+      title: "Zones de sécurité des tableaux",
+      none: "Aucune zone de sécurité saisie.",
+      detection: "Zones de détection",
+      devices: "Dispositifs actionnés de sécurité",
+      withdraw: "Retirer {zone}",
+    },
+    form: {
+      title: "Saisir une zone de sécurité",
+      intro:
+        "Saisissez chaque zone de sécurité telle que le tableau de correspondance la donne ; saisir à nouveau une zone du même nom la remplace. Nommez-la comme la note de désenfumage nomme sa zone lorsqu'il s'agit de la même zone. Les éléments sont séparés par des virgules.",
+      table: "Tableau",
+      zone: "Zone de sécurité",
+      detection: "Zones de détection qui la déclenchent",
+      devices: "Dispositifs actionnés de sécurité (repères)",
+      fragment: "Passage du tableau",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer",
+    },
+    kinds: { fan: "Ventilateur", device: "Dispositif actionné de sécurité" },
+    counts: {
+      title: "Décompte",
+      zones:
+        "{rows} zones de sécurité, {smokeZones} zones de désenfumage lues, {matched} rapprochées par leur nom ; {smokeZoneWithoutRow} zones de désenfumage sans zone de sécurité (listées), {rowZoneNotSmoke} zones de sécurité sans zone de désenfumage (listées)",
+      devices:
+        "Éléments de désenfumage comparés : {compared}, {smokeItemNotOperated} non commandés par leur zone de sécurité (listés), {operatedItemNotInZone} éléments de désenfumage commandés dans une autre zone (listés), {smokeItemNotRead} non lus par le modèle de repères, donc non comparés (listés), {found} commandés (non listés : écarts possibles seulement)",
+      tags: "Dispositifs actionnés : {items}, dont {notSought} non lus par le motif de repère (listés)",
+      schedules:
+        "Bordereaux et DPGF : {sought} dispositifs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawings:
+        "Plans : {sought} dispositifs recherchés, {missing} manquants (listés), {extra} en trop (listés), {found} trouvés (non listés : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      smokeZoneWithoutRow: "Zones de désenfumage qu'aucune zone de sécurité du tableau ne nomme",
+      rowZoneNotSmoke:
+        "Zones de sécurité sans zone de désenfumage (un compartiment, un groupe de portes : à revoir)",
+      smokeItemNotOperated:
+        "Éléments de désenfumage que la zone de sécurité de leur zone ne commande pas",
+      operatedItemNotInZone:
+        "Éléments de désenfumage commandés par une zone de sécurité dont la zone de désenfumage ne les liste pas",
+      smokeItemNotRead:
+        "Éléments de désenfumage d'une zone rapprochée que le modèle de repères ne lit pas, non comparés",
+      schedulesMissing: "Dispositifs actionnés absents des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, commandés par aucune zone de sécurité",
+      drawingsMissing: "Dispositifs actionnés absents des plans",
+      drawingsExtra: "Sur les plans, commandés par aucune zone de sécurité",
+      notSought: "Non lus par le motif de repère",
+      notRead: "Plans non lus",
+      unreadable: "Pages de plans non lues",
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
+    },
+    smokeSource: "Désenfumage : {note} « {passage} »",
+    tableSource: "Tableau : {table} « {passage} »",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage du tableau, ou le document n'est pas un document courants faibles du registre.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du tableau, saisit des zones de sécurité.",
+      invalid:
+        "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VDF-11), une seule fois ; une zone de sécurité nomme au moins un dispositif ; une zone de détection a au plus 40 caractères.",
+    },
+  },
+  sprinklerInstallations: {
+    open: "Installations sprinkler",
+    title:
+      "Installations sprinkler : têtes et postes de contrôle de la note, du bordereau et des plans",
+    intro:
+      "Les postes de contrôle (installations) d'un lot sprinkler, chacun avec le nombre de têtes qu'un document en donne, tels qu'une personne les a saisis depuis un passage de la note de calcul hydraulique et du bordereau des postes de contrôle, confrontés entre eux, aux bordereaux et DPGF en vigueur et, lorsque la lecture des repères a lu des repères, aux plans d'un lot sprinkler. Chaque écart possible est listé avec ses deux sources, pour qu'une personne tranche ; l'outil ne tranche rien, et rien sur cet écran n'implique l'approbation d'un assureur ni d'un certificateur.",
+    indicative: "Non validé, résultat indicatif",
+    headsLimit:
+      "Les nombres de têtes ne sont comparés qu'entre la note et le bordereau des postes de contrôle, jamais aux plans : la lecture des repères sur les plans lit des repères d'équipement, et une tête n'en porte pas. Les plans ne sont comparés que pour les postes de contrôle.",
+    earlierRows:
+      "{count} installations ont été saisies sur un indice antérieur d'un document et ne sont pas rapprochées : saisissez-les à nouveau sur l'indice en cours.",
+    external: "Les installations sprinkler ne sont lues que par les comptes de l'entreprise.",
+    noDocument:
+      "Aucun document dans un lot sprinkler : importez la note de calcul hydraulique, ou le bordereau des postes de contrôle, comme document d'exécution d'une entrée du registre d'un lot sprinkler (une note de calcul, ou une entrée de type autre pour le bordereau).",
+    noPattern:
+      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun poste de contrôle n'est comparé aux bordereaux ni aux plans.",
+    notCompared: {
+      no_row: "Note et bordereau des postes de contrôle non comparés : aucune installation saisie.",
+      no_note:
+        "Note et bordereau des postes de contrôle non comparés : aucune installation saisie depuis une note de calcul.",
+      no_schedule:
+        "Note et bordereau des postes de contrôle non comparés : aucune installation saisie depuis un bordereau des postes de contrôle.",
+    },
+    drawingsOff:
+      "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; les postes de contrôle sont donc comparés aux bordereaux et DPGF seulement. Vous pouvez activer les plans pour cette vue.",
+    drawingsNone:
+      "Plans : activés, non comparés. La lecture des repères n'a lu aucun repère sur les plans d'un lot sprinkler.",
+    drawingsOn: "Activer les plans pour cette vue",
+    drawingsBack: "Désactiver les plans",
+    drawingsGate:
+      "La lecture des repères sur les plans n'a pas été mesurée sur de vrais plans : ce qu'elle rapporte est indicatif, et un repère qu'elle n'a pas lu apparaît manquant.",
+    sources: { note: "Note de calcul", schedule: "Bordereau des postes de contrôle" },
+    rows: {
+      title: "Installations saisies",
+      none: "Aucune installation saisie.",
+      heads: "Têtes indiquées",
+      noHeads: "Aucun nombre de têtes indiqué",
+      withdraw: "Retirer {installation} de {document}",
+    },
+    form: {
+      title: "Saisir une installation",
+      intro:
+        "Saisissez chaque poste de contrôle tel que le document le donne, avec le nombre de têtes que le document en indique, s'il en indique un ; saisir à nouveau un repère identique pour le même document le remplace. Un repère s'écrit avec un préfixe et un numéro (par exemple PA-01).",
+      document: "Document",
+      installation: "Installation (repère du poste de contrôle)",
+      heads: "Têtes indiquées",
+      fragment: "Passage du document",
+      passage: "Texte cité (exact)",
+      save: "Enregistrer",
+    },
+    kinds: { installation: "Installation" },
+    counts: {
+      title: "Décompte",
+      rows: "{rows} installations saisies : {noteRows} depuis des notes de calcul, {scheduleRows} depuis des bordereaux des postes de contrôle",
+      installations:
+        "Installations nommées par les deux : {inBoth} ; dans la note, pas dans le bordereau des postes de contrôle : {inNoteNotInSchedule} (listées) ; dans le bordereau des postes de contrôle, pas dans la note : {inScheduleNotInNote} (listées)",
+      heads:
+        "Nombres de têtes indiqués par les deux et comparés : {compared}, {differ} diffèrent (listés), {found} identiques (non listés : écarts possibles seulement) ; {notStated} lignes n'indiquent aucun nombre de têtes (listées)",
+      tags: "Installations saisies : {items}, dont {notSought} non lues par le motif de repère (listées)",
+      schedules:
+        "Bordereaux et DPGF : {sought} installations recherchées, {missing} manquantes (listées), {extra} en trop (listées), {found} trouvées (non listées : écarts possibles seulement)",
+      drawings:
+        "Plans : {sought} installations recherchées, {missing} manquantes (listées), {extra} en trop (listées), {found} trouvées (non listées : écarts possibles seulement)",
+      drawingsRead:
+        "{read} plans lus sur {drawings}, {occurrences} repères lus, {unreadable} pages illisibles",
+    },
+    lists: {
+      inNoteNotInSchedule:
+        "Installations de la note de calcul que le bordereau des postes de contrôle ne nomme pas",
+      inScheduleNotInNote:
+        "Installations du bordereau des postes de contrôle que la note de calcul ne nomme pas",
+      headsDiffer:
+        "Installations dont le nombre de têtes diffère entre la note et le bordereau des postes de contrôle",
+      headsNotStated:
+        "Installations pour lesquelles le document n'indique aucun nombre de têtes (à revoir)",
+      schedulesMissing: "Installations absentes des bordereaux et DPGF",
+      schedulesExtra: "Dans les bordereaux et DPGF, saisies depuis aucun document",
+      drawingsMissing: "Installations absentes des plans",
+      drawingsExtra: "Sur les plans, saisies depuis aucun document",
+      notSought: "Non lues par le motif de repère",
+      notRead: "Plans non lus",
+      unreadable: "Pages de plans non lues",
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
+    },
+    source: "{source} : {document} « {passage} »",
+    heads: "{heads} têtes",
+    headsDifferItem:
+      "{tag} : {noteHeads} têtes dans la note, {scheduleHeads} dans le bordereau des postes de contrôle",
+    item: "{zone} · {kind} {tag}",
+    page: "page {page}",
+    errors: {
+      citation:
+        "Le texte cité ne figure pas mot pour mot dans ce passage du document, ou le document n'est ni une note de calcul ni un bordereau des postes de contrôle (une entrée de type autre) d'un lot sprinkler du registre.",
+      forbidden:
+        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du document, saisit des installations.",
+      invalid:
+        "Refusé : chaque poste de contrôle s'écrit avec un préfixe et un numéro (par exemple PA-01), 40 caractères au plus, une seule fois pour un document ; le nombre de têtes est un nombre entier.",
     },
   },
   lighting: {
@@ -3352,7 +3666,7 @@ export const fr: Messages = {
       notSought: "Non lus par le motif de repère",
       notRead: "Plans non lus",
       unreadable: "Pages de plans non lues",
-      empty: "Rien de listé.",
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
     },
     item: "{zone} · {kind} {tag}",
     page: "page {page}",
