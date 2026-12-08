@@ -1425,6 +1425,8 @@ export const fr: Messages = {
         "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
       noteChecksBlocking:
         "Une vérification de cette note de calcul montre un écart ou est à relancer. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       noAccount: "Aucun compte n'a cet e-mail.",
@@ -2767,6 +2769,7 @@ export const fr: Messages = {
       indexFile: "Fichier de l'indice (facultatif)",
       indexFileHint:
         "Importé comme document d'exécution de cet indice, pour être lu : une note de calcul n'est vérifiée qu'une fois son inventaire réglé.",
+      verifyReason: "Motif pour vérifier sans les passages non examinés",
       verify: "Vérifié",
       approve: "Approuver",
       returnIt: "Renvoyer",
@@ -2970,6 +2973,8 @@ export const fr: Messages = {
       wrongStage: "Ce document n'est pas à cette étape.",
       noteChecksBlocking:
         "Une vérification de cette note de calcul montre un écart ou est à relancer. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
@@ -3198,6 +3203,8 @@ export const fr: Messages = {
       wrongStage: "Ce document n'est pas à cette étape.",
       noteChecksBlocking:
         "Une vérification de cette note de calcul montre un écart ou est à relancer. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       linkRule: "Refusé : ces documents sont déjà liés ainsi, ou c'était déjà retiré ou levé.",
@@ -4391,6 +4398,9 @@ export const fr: Messages = {
     counts:
       "{checked} vérifiés par le moteur \u00b7 {reviewed} revus par une personne \u00b7 {notApplicable} sans objet \u00b7 {pending} en attente \u00b7 {rejected} rejetés",
     noVerdict: "Des décomptes seulement, jamais un verdict unique sur la note.",
+    coverageLeft:
+      "{examined} passages chiffrés examinés sur {total}. La vérification de l'indice attend le reste, ou le motif du vérificateur pour le laisser de côté.",
+    coverageDone: "{total} passages chiffrés, tous examinés.",
     pendingBlock:
       "Tant qu'un élément est en attente, la note ne sort pas de la vérification interne.",
     noInventory:

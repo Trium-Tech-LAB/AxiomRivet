@@ -573,4 +573,80 @@ describe("calculation note inventory (R19)", () => {
     ).toBe("AR005");
     expect(code(await event(checker.db, entry.internal, "verified"))).toBe("AR070");
   });
+
+  it("holds the verification while passages with a number are unexamined, unless the checker says why (audit lot 4)", async () => {
+    const coverage = async (documentId: string) =>
+      ok(await owner.db.rpc("note_coverage", { p_project_id: projectId })).find(
+        (c) => c.document_id === documentId,
+      );
+    // The runs examined every passage with a number of the first note, items or not.
+    const read = await coverage(doc.pdf);
+    expect(read?.with_number).toBeGreaterThan(0);
+    expect(read?.examined).toBe(read?.with_number);
+    const unread = await coverage(doc.revised);
+    expect(unread?.examined).toBe(0);
+    expect(unread?.with_number).toBeGreaterThan(1);
+    // A design office reads the coverage of its own note only, and records nothing.
+    expect(
+      ok(await do1.db.rpc("note_coverage", { p_project_id: projectId })).map((c) => c.document_id),
+    ).toEqual([doc.xlsx]);
+    expect(
+      code(
+        await do1.db.rpc("record_note_examined", { p_document_id: doc.xlsx, p_fragment_ids: [] }),
+      ),
+    ).toBe("42501");
+
+    // One item typed by a person and rejected: the inventory is settled, the note is not read.
+    const fragments = ok(
+      await owner.db
+        .from("fragment")
+        .select("id, text")
+        .eq("document_id", doc.revised)
+        .order("ordinal"),
+    );
+    const numbered = fragments.find((f) => /\d/.test(f.text));
+    if (!numbered) throw new Error("no passage with a number");
+    const rowId = ok(
+      await checker.db.rpc("propose_note_item", {
+        p_document_id: doc.revised,
+        p_quantity: "Valeur relevée",
+        p_value: numbered.text.match(/\d+/)?.[0] ?? "",
+        p_unit: "",
+        p_inputs: [],
+        p_fragment_id: numbered.id,
+        p_passage: numbered.text,
+      }),
+    );
+    ok(await checker.db.rpc("decide_note_item", { p_revises_id: rowId, p_status: "rejected" }));
+    expect((await coverage(doc.revised))?.examined).toBe(1);
+    expect(code(await event(checker.db, entry.internal, "verified"))).toBe("AR115");
+    // A passage of another note is not recorded for this one.
+    const other = ok(
+      await owner.db.from("fragment").select("id").eq("document_id", doc.pdf).limit(1).single(),
+    );
+    expect(
+      ok(
+        await checker.db.rpc("record_note_examined", {
+          p_document_id: doc.revised,
+          p_fragment_ids: [other.id],
+        }),
+      ),
+    ).toBe(0);
+    // With the checker's reason, kept with the act.
+    done(
+      await event(checker.db, entry.internal, "verified", {
+        reason: "Appendix of catalogue pages left out",
+      }),
+    );
+    const act = ok(
+      await owner.db
+        .from("register_index_event")
+        .select("reason")
+        .eq("entry_id", entry.internal)
+        .eq("kind", "verified")
+        .eq("index_label", "B")
+        .single(),
+    );
+    expect(act.reason).toBe("Appendix of catalogue pages left out");
+  });
 });

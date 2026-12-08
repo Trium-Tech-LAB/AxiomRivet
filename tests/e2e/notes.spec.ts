@@ -66,6 +66,8 @@ for (const locale of ["en", "fr"] as const) {
     await expect(note.getByTestId("inventory-run")).toBeVisible();
     await expect(note.getByTestId("item-proposed").first()).toBeVisible();
     await expect(note.getByText(t("notes.pendingBlock"))).toBeVisible();
+    // Audit lot 4 (J8): the passages with a number, and those the run examined.
+    await expect(note.getByTestId("note-coverage")).toContainText(/\d+/);
 
     const item = note.getByRole("listitem", { name: VELOCITY });
     await item.getByRole("button", { name: t("notes.validate"), exact: true }).click();

@@ -34,6 +34,8 @@ function refusal(code: string | undefined) {
       return "listChanged" as const;
     case "AR114":
       return "noteChecksBlocking" as const;
+    case "AR115":
+      return "noteNotExamined" as const;
     case "P0002":
       return "noAccount" as const;
     default:

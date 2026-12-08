@@ -2485,6 +2485,38 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"note_fragment_examined": {
+                  Row: {
+                    "author_id": string,"created_at": string,"document_id": string,"fragment_id": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"document_id": string,"fragment_id": string,"project_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"fragment_id"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_fragment_examined_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_fragment_examined_fragment_id_fkey"
+      columns: ["fragment_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "note_fragment_examined_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"note_item": {
                   Row: {
                     "anchor": Json | null,"author_id": string,"created_at": string,"document_id": string,"fragment_id": string,"id": string,"inputs": (string)[],"item_id": string,"model": string | null,"origin": string,"passage": string,"project_id": string,"prompt_version": string | null,"quantity": string,"revises_id": string | null,"seq": number,"status": Database["public"]['Enums']["requirement_status"],"unit": string | null,"value": string
@@ -6364,6 +6396,11 @@ isOneToOne: false
 "note_blocking_checks":
 { Args: { "p_entry_id": string,"p_index": string }; Returns: string[]
                            },
+"note_coverage":
+{ Args: { "p_project_id": string }; Returns: {
+              "document_id": string,"examined": number,"with_number": number
+            }[]
+                           },
 "note_item_states":
 { Args: { "p_document_id": string }; Returns: {
               "check_id": string,"item_id": string,"outcome_id": string,"result_id": string,"row_id": string,"state": string
@@ -6377,6 +6414,11 @@ isOneToOne: false
 "note_list":
 { Args: { "p_project_id": string }; Returns: {
               "checked": number,"code": string,"document_id": string,"entry_id": string,"file_name": string,"imported_at": string,"index_label": string,"items": number,"not_applicable": number,"pending": number,"producer": string,"rejected": number,"reviewed": number,"title": string
+            }[]
+                           },
+"note_passages":
+{ Args: { "p_document_id": string }; Returns: {
+              "examined": number,"with_number": number
             }[]
                            },
 "note_superseded":
@@ -6537,6 +6579,9 @@ isOneToOne: false
                            },
 "record_model_price":
 { Args: { "p_currency"?: string,"p_input_price_per_million": string,"p_model": string,"p_output_price_per_million": string }; Returns: string
+                           },
+"record_note_examined":
+{ Args: { "p_document_id": string,"p_fragment_ids": (string)[] }; Returns: number
                            },
 "record_note_item_outcome":
 { Args: { "p_item_id": string,"p_kind": Database["public"]['Enums']["note_item_outcome_kind"],"p_reason"?: string }; Returns: string

@@ -550,6 +550,7 @@ export function RowAction({
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
   const [date, setDate] = useState(today);
+  const [verifyReason, setVerifyReason] = useState("");
   // An in-house design office records its index with its file, as an external one deposits it:
   // the file is imported as the execution document of that index, so a note is read (R19).
   const [indexFile, setIndexFile] = useState<File | null>(null);
@@ -609,9 +610,26 @@ export function RowAction({
     );
   else if (row.step === "verification" && has(roles, "checker"))
     action = (
-      <Button size="sm" disabled={busy} onClick={() => act("verified")}>
-        {t("register.actions.verify")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-1">
+        {/* Asked once the note's passages left unexamined stopped the verification (lot 4). */}
+        {error === "noteNotExamined" && (
+          <Input
+            aria-label={t("register.actions.verifyReason")}
+            placeholder={t("register.actions.verifyReason")}
+            className="h-8 w-72"
+            maxLength={2000}
+            value={verifyReason}
+            onChange={(e) => setVerifyReason(e.target.value)}
+          />
+        )}
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => act("verified", verifyReason.trim() ? { reason: verifyReason } : {})}
+        >
+          {t("register.actions.verify")}
+        </Button>
+      </div>
     );
   else if (row.step === "approval" && has(roles, "approver"))
     action = (

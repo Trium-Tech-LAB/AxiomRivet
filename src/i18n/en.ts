@@ -1408,6 +1408,8 @@ export const en = {
         "This revision is not at this stage, or a check has no result on its current values.",
       noteChecksBlocking:
         "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       noAccount: "No account has this e-mail.",
@@ -2726,6 +2728,7 @@ export const en = {
       indexFile: "File of the index (optional)",
       indexFileHint:
         "Imported as the execution document of this index, so that it is read: a calculation note is verified only once its inventory is settled.",
+      verifyReason: "Reason for verifying without the passages not examined",
       verify: "Verified",
       approve: "Approve",
       returnIt: "Return",
@@ -2929,6 +2932,8 @@ export const en = {
       wrongStage: "This document is not at that step.",
       noteChecksBlocking:
         "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
@@ -3152,6 +3157,8 @@ export const en = {
       wrongStage: "This document is not at that step.",
       noteChecksBlocking:
         "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       linkRule:
@@ -4338,6 +4345,9 @@ export const en = {
     counts:
       "{checked} checked by the engine \u00b7 {reviewed} reviewed by a person \u00b7 {notApplicable} not applicable \u00b7 {pending} pending \u00b7 {rejected} rejected",
     noVerdict: "Counts only, never a single verdict on the note.",
+    coverageLeft:
+      "{examined} of {total} passages with a number examined. The verification of the index waits for the rest, or for the checker's reason for leaving it out.",
+    coverageDone: "{total} passages with a number, all examined.",
     pendingBlock: "While an item is pending, the note does not leave internal checking.",
     noInventory: "No inventory yet: the note does not leave internal checking until it has one.",
     propose: "Propose the inventory",

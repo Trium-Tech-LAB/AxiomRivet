@@ -119,21 +119,23 @@ export async function proposeNoteInventory(
   if (roles.error) throw new Error(roles.error.message);
   if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
     throw new Error("only a producer or a checker proposes an inventory");
-  const [fragments, items] = await Promise.all([
+  const [fragments, items, examined] = await Promise.all([
     supabase
       .from("fragment")
       .select("id, ordinal, text, sheet, cell")
       .eq("document_id", documentId)
       .order("ordinal"),
     supabase.from("note_item").select("fragment_id").eq("document_id", documentId),
+    // The passages an earlier run examined, whether they gave an item or not (audit lot 4).
+    supabase.from("note_fragment_examined").select("fragment_id").eq("document_id", documentId),
   ]);
-  for (const r of [fragments, items]) if (r.error) throw new Error(r.error.message);
+  for (const r of [fragments, items, examined]) if (r.error) throw new Error(r.error.message);
   const language: NoteLanguage = document.data.language === "english" ? "en" : "fr";
   // R23: the calculations a note of its package's trade usually states; none without a package.
   const hints = dictionaryOf([
     document.data.register_entry?.work_package?.trade ?? null,
   ]).inventoryHints;
-  const done = new Set((items.data ?? []).map((i) => i.fragment_id));
+  const done = new Set([...(items.data ?? []), ...(examined.data ?? [])].map((i) => i.fragment_id));
   const todo = (fragments.data ?? []).filter(
     (f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id),
   );
@@ -156,7 +158,6 @@ export async function proposeNoteInventory(
   const reading = await readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
     language,
   });
-
   for (const fragment of batch) {
     const candidates = reading.values
       .filter((v) => v.fragment === fragment.ordinal)
@@ -223,6 +224,13 @@ export async function proposeNoteInventory(
       if (error) run.refused.push({ fragmentId: fragment.id, reason: "citation" });
       else run.proposed++;
     }
+    // Recorded as examined once the model answered and its items are in, with or without an
+    // item. A passage the model failed on stays to examine (audit lot 4).
+    const recorded = await supabase.rpc("record_note_examined", {
+      p_document_id: documentId,
+      p_fragment_ids: [fragment.id],
+    });
+    if (recorded.error) throw new Error(recorded.error.message);
   }
   return run;
 }
