@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ExcelJS from "exceljs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { assessProject } from "@/lib/assessment/assess.server";
+import { type CandidateFragment, type Prompt, SimulatedModel } from "@/lib/llm";
+import { proposeRequirements } from "@/lib/requirements/propose.server";
 import { importSpecificationFile, sha256 } from "@/lib/specification/import.server";
 import {
   examineTenderDrop,
@@ -581,7 +584,45 @@ describe("the first separation: the offer and the contract", () => {
     expect(await reads(t.do1.db)).toEqual(NOTHING);
   });
 
+  it("sends the model no word of a tender piece when the features of the contract run", async () => {
+    /** The deterministic stand-in, keeping everything each call was given. */
+    class Recording extends SimulatedModel {
+      sent: string[] = [];
+      override async assess(prompt: Prompt, candidates: CandidateFragment[]) {
+        this.sent.push(JSON.stringify([prompt, candidates]));
+        return super.assess(prompt, candidates);
+      }
+      override async proposeRequirement(prompt: Prompt, fragment: CandidateFragment) {
+        this.sent.push(JSON.stringify([prompt, fragment]));
+        return super.proposeRequirement(prompt, fragment);
+      }
+    }
+    const model = new Recording();
+    // Run by the owner, who reads the tender file and everything else of the project.
+    await assessProject(t.owner.db, model, t.projectId);
+    await proposeRequirements(t.owner.db, model, t.projectId);
+    expect(model.sent.length).toBeGreaterThan(1);
+    const sent = model.sent.join("\n");
+    expect(sent).not.toContain(TENDER_CANARY);
+    for (const amount of PLANTED_AMOUNTS) expect(sent).not.toMatch(amount);
+    // What these runs recorded holds none of it either.
+    expect(tablesHolding("like", `%${TENDER_CANARY}%`)).toBe("tender_fragment");
+  });
+
   it("is referenced by no table outside its own, and no function outside its own reads it", () => {
+    // Every column of another table that names a fragment is a foreign key to the fragments of
+    // the contract and of the studies: a tender fragment, which is not one, cannot be cited by
+    // an assessment, a requirement version, a check input or any later table.
+    expect(
+      ownerSql(`select coalesce(string_agg(c.relname || '.' || a.attname, ' '), '')
+        from pg_attribute a join pg_class c on c.oid = a.attrelid
+        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+          and c.relname not like 'tender\\_%' and a.attnum > 0 and not a.attisdropped
+          and a.attname like '%fragment\\_id'
+          and not exists (select 1 from pg_constraint k
+            where k.contype = 'f' and k.conrelid = c.oid and a.attnum = any(k.conkey)
+              and k.confrelid = 'public.fragment'::regclass)`),
+    ).toBe("");
     // No foreign key of a table of the contract or of the studies points at a tender table.
     expect(
       count(`pg_constraint where contype = 'f' and confrelid::regclass::text like 'tender\\_%'
