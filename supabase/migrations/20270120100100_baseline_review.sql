@@ -850,8 +850,13 @@ begin
   if exists (select 1 from unnest(v_digests) g where g is null) then
     raise exception 'a source is of this project' using errcode = 'check_violation';
   end if;
+  -- An index comparison also rests on the index a person recorded on a piece (R43), which no
+  -- source's digest holds: its detail (the indices compared) is part of the key, so a corrected
+  -- index brings the finding back to triage.
   v_key := encode(sha256(convert_to(
-    jsonb_build_array(p_kind::text, p_object_key, to_jsonb(v_digests))::text, 'UTF8')), 'hex');
+    jsonb_build_array(p_kind::text, p_object_key, to_jsonb(v_digests),
+      case when p_kind in ('index_cited_differs', 'piece_index_differs') then p_detail end
+    )::text, 'UTF8')), 'hex');
   -- Fire safety (R5a): a package the finding names, or one a piece it cites is linked to (not the
   -- counterparts searched in vain: every drawing would mark every tag).
   select exists (
