@@ -130,6 +130,10 @@ const WRITTEN_UNITS = [
   "mm",
   "cm",
   "m",
+  // A volume in litres (R74: the vessel and the water volume of an installation), after every unit
+  // that starts with it ("l/s", "l/min", "l/h"), the engine reading both cases as the litre.
+  "l",
+  "L",
   // Battery capacities (R59), before the ampere they start with.
   "mAh",
   "Ah",
@@ -216,7 +220,8 @@ const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
   "l/(min.m2)": "flow_per_area",
   "l/(min\u00b7m2)": "flow_per_area",
   "l/min/bar0.5": "k_factor",
-  // R71: piping.
+  // R71 to R77: piping.
+  l: "volume",
   mce: "pressure",
   mwc: "pressure",
   "mm/m": "ratio",

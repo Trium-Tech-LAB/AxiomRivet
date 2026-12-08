@@ -117,6 +117,18 @@ describe("numbers as a note writes them", () => {
     expect(canonicalUnit("u")).toEqual({ unit: "u", kind: "device_count" });
   });
 
+  it("reads a volume in litres after the units that start with it (R74)", () => {
+    const text = "vase de 52,1 l, eau 850 L, débit 2,4 l/s, 300 l/min, 12 l/h";
+    expect(inlineValues(text).map((m) => m.passage)).toEqual([
+      "52,1 l",
+      "850 L",
+      "2,4 l/s",
+      "300 l/min",
+      "12 l/h",
+    ]);
+    expect(canonicalUnit("L")).toEqual({ unit: "l", kind: "volume" });
+  });
+
   it("reads sprinkler flows, densities and K factors (R64)", () => {
     const text =
       "débit 1 150 l/min, densité 6 mm/min soit 6 l/min/m², K = 80 l/min/bar^0.5 et 115 L/min/√bar, 5 mm";
