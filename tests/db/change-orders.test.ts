@@ -79,7 +79,9 @@ const inForce = async (db: Db, projectId: string, on: string, at?: string) =>
     }),
   ).map((r) => r.piece_kind);
 
-describe("change orders (R35)", () => {
+// The amendment test runs a check twice through the engine and Lean (about 26 s on a CI runner,
+// near the default 30 s): the block allows 120 s like the other Lean-backed tests.
+describe("change orders (R35)", { timeout: 120_000 }, () => {
   it("amends a requirement once accepted, flags the check, and leaves the earlier reading as it was", async () => {
     const owner = await newUser();
     const s = await projectWithAirVelocity(owner.db);
