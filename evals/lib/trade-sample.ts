@@ -1,4 +1,4 @@
-// The sample of one trade's measurement (M-CVCD of R30, M-CFO of R56, M-CFA of R63, M-sprinkler of R70): the lines of a sampled
+// The sample of one trade's measurement (M-CVCD of R30, M-CFO of R56, M-CFA of R63, M-sprinkler of R70, M-piping of R78): the lines of a sampled
 // audit campaign (R5b) for the results of the trade's work packages, judged against thresholds
 // written in evals/ before any run. Counts only, as the audit report.
 import {
@@ -8,7 +8,13 @@ import {
   reportMarkdown,
 } from "../../src/lib/sampled-audit/estimate.ts";
 
-export type Trade = "hvac" | "smoke_control" | "electrical_power" | "low_current" | "sprinkler";
+export type Trade =
+  | "hvac"
+  | "smoke_control"
+  | "electrical_power"
+  | "low_current"
+  | "sprinkler"
+  | "piping";
 
 export type TradeThresholds = {
   /** Highest miss rate on `no_gap` (missed / reviewed). */
