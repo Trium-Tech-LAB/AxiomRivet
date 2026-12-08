@@ -84,3 +84,17 @@ describe("chain and follow-up screens: no verdict word", () => {
     },
   );
 });
+
+// The public landing page explains the tool before sign-in: it states limits, never a verdict.
+describe("landing page: no verdict word", () => {
+  const leaves = (node: unknown): string[] =>
+    Object.values(node as Record<string, unknown>).flatMap((v) =>
+      typeof v === "string" ? [v] : leaves(v),
+    );
+
+  it.each(Object.entries(catalogs))("has none in the home section of %s", (_locale, catalog) => {
+    const texts = leaves(catalog.home);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(findBannedWords(text)).toEqual([]);
+  });
+});
