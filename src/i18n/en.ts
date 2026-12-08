@@ -1234,6 +1234,8 @@ export const en = {
       callCap:
         "The monthly cap on model calls is reached: no further call is made this month. A deployment administrator can raise it in the model settings.",
       actionFailed: "The action failed. Nothing was recorded; try again.",
+      verdictWord:
+        "Not validated: the reply states a verdict (found: {words}). The tool flags gaps and certifies nothing, so it writes no such word in a reply. Reword it (say what was checked and against which passage), then validate.",
     },
     progress: "{done} of {total} assessed",
     searchFallback: {

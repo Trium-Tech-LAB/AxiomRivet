@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Locale, translate } from "../../i18n";
-import { findBannedWords } from "../../i18n/banned-words";
+import { verdictWordsOf } from "../assessment/verdict-words";
 import type { Anchor } from "../comments/types";
 import { loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
@@ -102,7 +102,7 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
     supabase
       .from("comment")
       .select(
-        "anchor, current_assessment(status, proposed_reply, technical_merit, contract_status, created_at, citation(ordinal, fragment(article, page)))",
+        "anchor, current_assessment(status, proposed_reply, technical_merit, contract_status, created_at, citation(ordinal, passage, fragment(article, page)))",
       )
       .eq("document_id", documentId)
       .order("ordinal"),
@@ -153,7 +153,13 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
         });
       continue;
     }
-    if (own || findBannedWords(reply).length > 0) {
+    // A reply validated before the validation refused verdict words, or recorded around the
+    // screen: still never written, and listed as such.
+    const verdict = verdictWordsOf(
+      reply,
+      assessment.citation.map((c) => c.passage),
+    );
+    if (own || verdict.length > 0) {
       notWritten.push(at(template.columns.reply.column));
       continue;
     }

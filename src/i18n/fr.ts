@@ -1248,6 +1248,8 @@ export const fr: Messages = {
       callCap:
         "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
+      verdictWord:
+        "Non validée : la réponse énonce un verdict (relevé : {words}). L'outil signale des écarts et ne certifie rien, il n'écrit donc pas ce mot dans une réponse. Reformulez-la (dites ce qui a été vérifié et sur quel passage), puis validez.",
     },
     progress: "{done} sur {total} remarques qualifiées",
     searchFallback: {
