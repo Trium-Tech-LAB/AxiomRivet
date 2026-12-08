@@ -285,6 +285,19 @@ describe("R81: values that differ between pieces", () => {
     expect(namesPlace("localisation en toiture")).toBe(false);
   });
 
+  it("keeps the differing value among the sides it lists", () => {
+    const sides = Array.from({ length: 51 }, (_, i) =>
+      req({
+        documentId: `piece-${i}`,
+        passage: "La CTA-01 assure 1 000 m3/h",
+        threshold: i === 50 ? "2000" : "1000",
+      }),
+    );
+    const [found] = findDifferingValues(sides);
+    expect(found?.sides).toHaveLength(50);
+    expect(found?.sides.map((s) => s.threshold)).toContain("2000");
+  });
+
   it("pairs a CCTP article with the DPGF row of the same number", () => {
     const found = findDifferingValues([
       req({ documentId: "cctp", article: "2.1", passage: "débit de 5 000 m3/h" }),

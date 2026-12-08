@@ -464,27 +464,48 @@ export const decisionCandidates = createServerFn({ method: "GET" })
     if (sources.error) throw new Error(sources.error.message);
     const fragmentIds = [...new Set((sources.data ?? []).map((s) => s.fragment_id as string))];
     if (fragmentIds.length === 0) return { candidates: [], fragmentIds };
-    const requirements = await allIn(fragmentIds, (chunk, from, to) =>
+    // A requirement by its original fragment, or by an amendment's (a change order's fragment):
+    // the current version's citation decides below.
+    const [requirements, amended] = await Promise.all([
+      allIn(fragmentIds, (chunk, from, to) =>
+        supabase
+          .from("requirement")
+          .select("id, fragment_id")
+          .in("fragment_id", chunk)
+          .order("id")
+          .range(from, to),
+      ),
+      allIn(fragmentIds, (chunk, from, to) =>
+        supabase
+          .from("requirement_version")
+          .select("requirement_id")
+          .in("fragment_id", chunk)
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
+    const requirementIds = [
+      ...new Set([...requirements.map((r) => r.id), ...amended.map((v) => v.requirement_id)]),
+    ];
+    const originals = await allIn(requirementIds, (chunk, from, to) =>
       supabase
         .from("requirement")
         .select("id, fragment_id")
-        .in("fragment_id", chunk)
+        .in("id", chunk)
         .order("id")
         .range(from, to),
     );
-    const versions = await allIn(
-      requirements.map((r) => r.id),
-      (chunk, from, to) =>
-        supabase
-          .from("requirement_version")
-          .select("id, requirement_id, seq, status, author_id, text, fragment_id")
-          .in("requirement_id", chunk)
-          .order("seq")
-          .range(from, to),
+    const versions = await allIn(requirementIds, (chunk, from, to) =>
+      supabase
+        .from("requirement_version")
+        .select("id, requirement_id, seq, status, author_id, text, fragment_id")
+        .in("requirement_id", chunk)
+        .order("seq")
+        .range(from, to),
     );
     const latest = new Map<string, (typeof versions)[number]>();
     for (const v of versions) latest.set(v.requirement_id, v);
-    const fragmentOf = new Map(requirements.map((r) => [r.id, r.fragment_id]));
+    const fragmentOf = new Map(originals.map((r) => [r.id, r.fragment_id]));
     return {
       fragmentIds,
       candidates: [...latest.values()]

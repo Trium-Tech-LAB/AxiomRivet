@@ -98,6 +98,23 @@ export const namesPlace = (passage: string) => PLACE.test(passage);
 
 const same = (a: [bigint, bigint], b: [bigint, bigint]) => a[0] * b[1] === b[0] * a[1];
 
+/**
+ * At most 50 sides, the limit of a finding's sources: one side of every distinct value first, so
+ * that the values that differ are always shown and in the finding's digest, then the others in
+ * order.
+ */
+function keptSides(sides: StatedRequirement[], values: [bigint, bigint][]) {
+  const first: number[] = [];
+  values.forEach((v, i) => {
+    if (!first.some((j) => same(values[j] as [bigint, bigint], v))) first.push(i);
+  });
+  const rest = sides.map((_, i) => i).filter((i) => !first.includes(i));
+  return [...first, ...rest]
+    .slice(0, 50)
+    .sort((a, b) => a - b)
+    .map((i) => sides[i] as StatedRequirement);
+}
+
 /** One finding per object, quantity kind and comparator whose sides state more than one value. */
 export function findDifferingValues(requirements: StatedRequirement[]): DifferingValues[] {
   const groups = new Map<string, { object: string; sides: StatedRequirement[] }>();
@@ -126,7 +143,7 @@ export function findDifferingValues(requirements: StatedRequirement[]): Differin
       quantityKind,
       comparator,
       workPackageId: packages.size === 1 ? (sides[0]?.workPackageId ?? null) : null,
-      sides: sides.slice(0, 50),
+      sides: keptSides(sides, values),
     });
   }
   return out;
