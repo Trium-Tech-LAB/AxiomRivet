@@ -52,7 +52,8 @@ The K factor is a dimension of its own, `KFactor` in the engine and `.kFactor` i
 calculation-note reader reads them in either case of the L and folds every spelling of the K
 factor to `l/min/bar0.5`, the one the engine reads (NFKC turns `½` into a fraction slash, which
 the aliases of `numbers.ts` also fold). They are kept out of `ENGINE_UNIT_KINDS`, as R57 did for
-the low-current units: the requirement proposals and the datasheet comparison do not read them.
+the low-current units: the requirement proposals do not read them; the datasheet comparison reads
+them from a list of its own (R69, below).
 New quantity kinds (migration `20270116100000`): `k_factor` and `volume`, entered by a person;
 densities, flows, pressures and durations reuse `flow_per_area`, `volume_flow`, `pressure` and
 `duration`.
@@ -146,8 +147,9 @@ The most cautious, which a practitioner may revise:
 - The supply pressure is a stated value at the demand flow: no pump curve is interpolated.
 - A bracket of 24 digits is the finest tried: a stated loss that equals the formula's value to
   twenty digits is `too_close_to_decide`.
-- Datasheets of a sprinkler package (R69) and the measurement (R70) are not built here; heads
-  and installations against the note, the schedules and the drawings (R68) are described below.
+- Heads and installations against the note, the schedules and the drawings (R68) and the
+  datasheets of a sprinkler package (R69) are described below; the measurement (R70) is built
+  as a campaign and a bench, its figures pending real notes and a practitioner.
 
 ## Tests
 
@@ -227,3 +229,63 @@ Choices (the most cautious) and limits:
 - not validated by any practitioner (R5a): the gate is a sprinkler practitioner's review, and R21's
   measurement on real drawings before the drawings source is relied on, neither done.
 
+
+## Datasheets of a sprinkler package (R69)
+
+The datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`) reads the sprinkler units of R64 on a
+datasheet, in a list of their own (`SPRINKLER_UNIT_KINDS`, `datasheetUnitKind` in
+`src/lib/requirements/values.ts`; `readValue`, `FACTORS` and `flagOf` in
+`src/lib/datasheet/compare.ts`), and the database mirrors it.
+
+- **Units read.** `l/min` (a volume flow, 0.06 m3/h: `72 m³/h` against at least `1 500 l/min` is a
+  gap), `mm/min` and `l/min/m2` (`m²` too; flow per area, a millimetre per minute is a litre per
+  minute per square metre), the K factor `l/min/bar0.5` or `l/min/bar^0.5`, `mbar` (100 Pa) and
+  `Pa/m`, `kPa/m`, `bar/m`, `mbar/m` (pressure per length). `bar`, `kPa` and `Pa` are read as
+  before. The lower-case and the capital L are both the litre; every unit is read folded and the
+  database folds it too.
+- **A capital M before a letter is a mega prefix** and refuses the value (`Mbar`, `MBAR`, `Mbar/m`,
+  `MPa/m`), in the unit and in the passage, never read as milli.
+- **The K factor is a dimension of its own.** It is compared with another K factor, in either
+  spelling, and with nothing else: a K factor against a requirement in `l/min`, or a pressure
+  against a K factor requirement, is `to_compare`, never a gap or within (`flagOf`, and
+  `datasheet_flag_of` in the database, which refuses a stored flag that disagrees). A K factor in
+  another unit system (`gpm/psi^0.5`) or spelled another way (`l/min/bar½`, `l/min/√bar`) is in no
+  list: it is never read, the pair stays to compare. A K factor is never converted.
+- **Never read** (as for every unit since R22): a unit that goes on (`l/min` before `/m2` or
+  `/bar0.5`, `bar` before `/m`, `mm` before `/min`; and, for these units, a joining mark before a
+  letter or a digit: `5 l/min·m2`, `6 mbar-1`), a unit inside a word (`12 barrettes`, `4 barrier`),
+  a value after a multiplier (`2 x 1500 l/min`), after `min.` or `max.` or a sign, the upper bound
+  of a range (`de 0,5 à 12 bar`), a temperature next to a pressure (`68 °C`) and a thread size or a
+  nominal diameter (`1/2 po`, `DN 15`) as a value, a grouping of the other language
+  (`1,200 l/min` in English, `1.200` in French). What comes before a value is the application's
+  rule (`readValue`); the database checks the unit, its case and mega prefix, the unit that goes
+  on, the number boundaries and the flag, as since R22.
+- **Fire safety.** A datasheet of a sprinkler work package follows the exception of R28 like a
+  smoke control one (`sprinklerPackages` of `fireSafetyReason`, `packagesOf` of
+  `compare.server.ts`; a datasheet with no work package in a project that has a sprinkler package
+  too): a value within its bound is counted and not shown while the feature
+  `datasheet_comparison_fire_safety` is not validated, only possible gaps are listed, the screen's
+  reason says so (`datasheets.fireSafety.reasons.package`, en and fr). A person's marking does not
+  lift the exception of a sprinkler package, as for smoke control.
+- **Prompt and features.** `datasheet-4` names the sprinkler works and asks for the unit in its own
+  case (`l/min`, `mbar`, `l/min/bar0.5`); migration `20270116100500` adds version 4 of the features
+  `datasheet_comparison` and `datasheet_comparison_fire_safety`, both not validated.
+- **Bench** (`evals/DATASHEET.md`, section 5, written before the code, commit `R69 bench`): a
+  sprinkler head (French) and a fire pump set (English), 8 planted gaps (P36 to P43), 4 other pairs,
+  decoys. Oracle and `oracle_reader` 43/43 and 25/25, every gate passes in every mode, the
+  simulated reader 35/43 against its floor of 34 (met); on the earlier 35 gaps it still flags 30,
+  R62's floor of 32 for them is still missed. A live model run has not been done (no budget).
+- **Tests**: `tests/unit/datasheet-compare.test.ts` (each unit, each decoy refused, flags across
+  units, the K factor beside other dimensions), `tests/unit/sprinkler-datasheet.test.ts` (fire
+  safety by package, the dimension of each unit), `tests/unit/datasheet-bench.test.ts` (mutants),
+  `tests/db/datasheet.test.ts` (forged rows refused by the trigger), `tests/e2e/datasheets.spec.ts`
+  (English and French).
+
+Not done, and the most cautious choices: a person turns a quantified pair of a sprinkler datasheet
+into a check as for any datasheet (R22): the rule is the fire safety variant of the threshold,
+`smoke_threshold`, as for a smoke control or a fire alarm datasheet (its name says smoke, nothing
+else was decided); a pump curve, a head's hydraulic table or a valve set's loss
+chart (tables, scans) are not read (R15 refuses scans, tables are not extracted); no value of the
+trade is written in the code or the bench beyond fabricated ones. Not validated by any
+practitioner (R5a): the gates are a sprinkler practitioner's review and a live model run, neither
+done.

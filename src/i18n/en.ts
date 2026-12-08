@@ -2803,7 +2803,7 @@ export const en = {
     fireSafety: {
       reasons: {
         package:
-          "Fire safety: this datasheet belongs to the smoke control work package. Only possible gaps are shown until the comparison is validated.",
+          "Fire safety: this datasheet belongs to the smoke control or sprinkler work package. Only possible gaps are shown until the comparison is validated.",
         person:
           "Fire safety equipment, as marked by a person: only possible gaps are shown until the comparison is validated.",
         term: "Fire safety equipment: the datasheet names a fire or smoke damper. Only possible gaps are shown until the comparison is validated. A person can mark it otherwise.",

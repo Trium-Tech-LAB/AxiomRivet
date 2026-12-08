@@ -2,7 +2,8 @@
 // or of no package in a project that has one; and, by the maintainer's prudent default
 // (2026-12-05), a fire or smoke damper datasheet in any package, emergency lighting (R54) and
 // fire alarm equipment (R62): marked so by a person, or, when no person decided, naming one of
-// their terms. A false positive only hides "within" rows.
+// their terms. A datasheet of a sprinkler work package is fire safety like a smoke control one
+// (R69: a sprinkler rule is a fire safety rule). A false positive only hides "within" rows.
 
 export type FireSafetyReason = "package" | "person" | "term";
 
@@ -141,6 +142,8 @@ export function emergencyLightingVersion(v: {
 export function fireSafetyReason(datasheet: {
   workPackageId: string | null;
   smokePackages: ReadonlySet<string>;
+  /** Sprinkler packages (R69): a fire safety trade like smoke control. */
+  sprinklerPackages?: ReadonlySet<string>;
   /** Low-current packages (R62): there the bare "ECS" names a fire alarm panel. */
   lowCurrentPackages?: ReadonlySet<string>;
   /** A person's choice; null when nobody decided. */
@@ -151,7 +154,11 @@ export function fireSafetyReason(datasheet: {
   const { workPackageId, smokePackages, marked, text } = datasheet;
   const lowCurrent =
     workPackageId !== null && (datasheet.lowCurrentPackages?.has(workPackageId) ?? false);
-  if (workPackageId ? smokePackages.has(workPackageId) : smokePackages.size > 0) return "package";
+  // The fire safety trades: smoke control and sprinkler. A datasheet with no work package in a
+  // project that has one of them follows the exception too.
+  const fireSafetyPackages = new Set([...smokePackages, ...(datasheet.sprinklerPackages ?? [])]);
+  if (workPackageId ? fireSafetyPackages.has(workPackageId) : fireSafetyPackages.size > 0)
+    return "package";
   if (marked !== null) return marked ? "person" : null;
   return namesDamper(text) || namesEmergencyLighting(text) || namesFireAlarm(text, lowCurrent)
     ? "term"

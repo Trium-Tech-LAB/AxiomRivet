@@ -586,7 +586,7 @@ describe("electrical datasheets (R55)", () => {
           .eq("id", comparison?.id ?? "")
           .single(),
       );
-      expect(prompt.prompt_version).toBe("datasheet-3");
+      expect(prompt.prompt_version).toBe("datasheet-4");
       return rows;
     };
     const tgbtRows = await shown(tgbt);
@@ -817,7 +817,7 @@ describe("low-current datasheets (R62)", () => {
           .eq("id", comparison?.id ?? "")
           .single(),
       );
-      expect(prompt.prompt_version).toBe("datasheet-3");
+      expect(prompt.prompt_version).toBe("datasheet-4");
       return rows;
     };
     const ecsRows = await read(ecs);
@@ -872,7 +872,7 @@ describe("low-current datasheets (R62)", () => {
         p_requirement_count: 1,
         p_removed: 0,
         p_model: "forged",
-        p_prompt_version: "datasheet-3",
+        p_prompt_version: "datasheet-4",
         p_rows: rows as never,
       });
     // As written, and the flag across multiples the bound gives.
@@ -937,6 +937,277 @@ describe("low-current datasheets (R62)", () => {
     expect(read.get(ecs)?.reason).toBe("term");
     expect(read.get(poe)?.reason).toBeNull();
     const { rows } = await rowsOf(owner.db, ecs);
+    const within = rows.find((r) => r.flag === "within");
+    if (!within) throw new Error("no within row");
+    const audit = await createAudit(owner.db, {
+      projectId,
+      periodStart: new Date(Date.now() - 3_600_000).toISOString(),
+      periodEnd: new Date(Date.now() + 60_000).toISOString(),
+      sizes: { finding: 100, no_gap: 100, not_found: 100, other: 100 },
+    });
+    if (!audit.ok) throw new Error(JSON.stringify(audit));
+    const shown = await readAudits(owner.db, projectId, audit.id);
+    if (!shown.allowed || !shown.audit) throw new Error("no audit");
+    const drawn = shown.audit.items.filter((i) => i.kind === "datasheet_row");
+    expect(drawn.find((i) => i.datasheet?.passage === within.passage)?.datasheet?.flag).toBe(
+      "not_shown",
+    );
+    expect(drawn.some((i) => i.datasheet?.flag === "within")).toBe(false);
+  });
+});
+
+describe("sprinkler datasheets (R69)", () => {
+  const setup = async () => {
+    const owner = t.owner;
+    const { id: projectId } = await must(
+      owner.db.from("project").insert({ name: "Sprinkler datasheets" }).select("id").single(),
+    );
+    const SPK = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "SPK",
+        p_name: "Sprinkler",
+        p_trade: "sprinkler",
+      }),
+    );
+    const imported = await importSpecificationFile(
+      owner.db,
+      projectId,
+      file("datasheet-cctp-spk.docx"),
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    const versions: Record<string, string> = {};
+    const requirements: Record<string, string> = {};
+    for (const key of ["R54", "R55", "R56", "R57", "R58", "R59", "R60", "R61", "R62", "R63"]) {
+      const r = await writeRequirement(owner.db, imported.documentId, key, { SPK });
+      versions[key] = r.version;
+      requirements[key] = r.requirement;
+    }
+    const head = await datasheet(
+      owner.db,
+      projectId,
+      "FT-SPK-SPK-01",
+      SPK,
+      "datasheet-spk-01.docx",
+    );
+    const pump = await datasheet(
+      owner.db,
+      projectId,
+      "FT-SPK-PMP-01",
+      SPK,
+      "datasheet-pmp-01-en.docx",
+    );
+    return { owner, projectId, versions, requirements, head, pump };
+  };
+  const lineOf = async (db: Db, doc: string, text: string) => {
+    const frags = await must(db.from("fragment").select("id, text").eq("document_id", doc));
+    const f = frags.find((x) => x.text.split("\n").some((l) => l.includes(text)));
+    const passage = f?.text.split("\n").find((l) => l.includes(text));
+    if (!f || !passage) throw new Error(`no line with ${text}`);
+    return { fragment_id: f.id, passage };
+  };
+
+  it("compares l/min, mbar and the K factor as written, across units, and reads no decoy", async () => {
+    const { owner, requirements, head, pump } = await setup();
+    for (const doc of [head, pump])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const read = async (doc: string) => {
+      const { comparison, rows } = await rowsOf(owner.db, doc);
+      const prompt = await must(
+        owner.db
+          .from("datasheet_comparison")
+          .select("prompt_version")
+          .eq("id", comparison?.id ?? "")
+          .single(),
+      );
+      expect(prompt.prompt_version).toBe("datasheet-4");
+      return rows;
+    };
+    const headRows = await read(head);
+    const by = (key: string) => headRows.find((r) => r.requirement_id === requirements[key]);
+    // The K factor against a K factor, in its own unit.
+    expect(by("R54")).toMatchObject({
+      kind: "pair",
+      value: "80",
+      unit: "l/min/bar0.5",
+      flag: "gap",
+    });
+    // 10 000 mbar (10 bar) against at least 12 bar: the database computes the flag across units.
+    expect(by("R56")).toMatchObject({ value: "10 000", unit: "mbar", flag: "gap" });
+    // None of the decoys is read as a value: a K factor of the American unit system, a range, a
+    // minimum, a unit inside a word, a multiplier, a thread size.
+    const decoys =
+      /gpm\/psi|0,5 à 12 bar|min\. 0,35 bar|barrettes|2 x 1500 l\/min|barrier|min\. 0\.5 bar|filetage/;
+    for (const doc of [head, pump])
+      expect(
+        (await read(doc)).filter(
+          (r) =>
+            decoys.test(r.passage ?? "") &&
+            r.value !== null &&
+            // The temperature line states a pressure that no decoy hides: only 30 bar is read.
+            !(r.value === "30" && r.unit === "bar"),
+        ),
+      ).toEqual([]);
+    const ranged = (await read(head)).find((r) => (r.passage ?? "").includes("0,5 à 12 bar"));
+    if (ranged) expect(ranged.value).toBeNull();
+  });
+
+  it("refuses forged values: another unit system, a mega prefix, a unit inside a word, a wrong flag, a K factor against a flow", async () => {
+    const { owner, versions, head, pump } = await setup();
+    const kLine = await lineOf(owner.db, head, "Facteur K nominal du sprinkler");
+    const minLine = await lineOf(owner.db, head, "Pression minimale de fonctionnement");
+    const maxLine = await lineOf(owner.db, head, "Pression de service maximale");
+    const american = await lineOf(owner.db, head, "gpm/psi^0.5");
+    const temperature = await lineOf(owner.db, head, "68 °C");
+    const barrettes = await lineOf(owner.db, head, "12 barrettes");
+    const flow = await lineOf(owner.db, pump, "Rated flow of the pump");
+    const high = await lineOf(owner.db, pump, "Discharge pressure at 150 %");
+    const drop = await lineOf(owner.db, pump, "Pressure drop of the check valve");
+    const barrier = await lineOf(owner.db, pump, "4 barrier rails");
+    const pair = (line: { fragment_id: string; passage: string }, key: string, over = {}) => ({
+      kind: "pair",
+      ...line,
+      requirement_version_id: versions[key],
+      requirement_passage: DS_REQUIREMENTS.find((r) => r.key === key)?.passage,
+      ...over,
+    });
+    const alone = (
+      line: { fragment_id: string; passage: string },
+      value: string,
+      unit: string,
+    ) => ({
+      kind: "no_requirement",
+      ...line,
+      value,
+      unit,
+      requirement_version_id: null,
+      requirement_passage: null,
+      flag: null,
+    });
+    const record = (doc: string, rows: unknown[]) =>
+      owner.db.rpc("record_datasheet_comparison", {
+        p_document_id: doc,
+        p_outcome: "compared",
+        p_requirement_count: 1,
+        p_removed: 0,
+        p_model: "forged",
+        p_prompt_version: "datasheet-4",
+        p_rows: rows as never,
+      });
+    // Controls: the values as written, and the flag the bound gives across units, are accepted.
+    const honest: [string, unknown][] = [
+      [head, pair(kLine, "R54", { value: "80", unit: "l/min/bar0.5", flag: "gap" })],
+      [head, pair(kLine, "R54", { value: "80", unit: "L/min/bar0.5", flag: "gap" })],
+      [head, pair(minLine, "R55", { value: "500", unit: "mbar", flag: "within" })],
+      [head, pair(maxLine, "R56", { value: "10 000", unit: "mbar", flag: "gap" })],
+      [head, alone(temperature, "30", "bar")],
+      [pump, pair(flow, "R60", { value: "72", unit: "m³/h", flag: "gap" })],
+      [pump, pair(high, "R63", { value: "5800", unit: "mbar", flag: "gap" })],
+      [pump, alone(drop, "40", "mbar")],
+    ];
+    for (const [doc, row] of honest)
+      expect((await record(doc, [row])).error, JSON.stringify(row)).toBeNull();
+    const forged: [string, string, unknown][] = [
+      [
+        "a K factor of the American unit system as metric",
+        head,
+        alone(american, "5,6", "l/min/bar0.5"),
+      ],
+      ["the American unit itself", head, alone(american, "5,6", "gpm/psi^0.5")],
+      ["a temperature as a pressure", head, alone(temperature, "68", "bar")],
+      ["a unit inside a word", head, alone(barrettes, "12", "bar")],
+      ["a unit inside a word in English", pump, alone(barrier, "4", "bar")],
+      ["a mega prefix as written", head, alone(minLine, "500", "Mbar")],
+      ["a mega prefix on a linear loss", head, alone(minLine, "500", "Mbar/m")],
+      ["a K factor read as a flow", head, alone(kLine, "80", "l/min")],
+      ["a K factor read as a density", head, alone(kLine, "80", "l/min/m2")],
+      ["millibars read as bars", head, alone(maxLine, "10 000", "bar")],
+      [
+        "the K factor in the other spelling, not written",
+        head,
+        alone(kLine, "80", "l/min/bar^0.5"),
+      ],
+      ["a unit of no list", head, alone(maxLine, "10 000", "psi")],
+      [
+        "a flag across mbar and bar the bound does not give",
+        head,
+        pair(maxLine, "R56", { value: "10 000", unit: "mbar", flag: "within" }),
+      ],
+      [
+        "a flag across m3/h and l/min the bound does not give",
+        pump,
+        pair(flow, "R60", { value: "72", unit: "m³/h", flag: "within" }),
+      ],
+      [
+        "a flag across mbar and bar the bound does not give, in English",
+        pump,
+        pair(high, "R63", { value: "5800", unit: "mbar", flag: "within" }),
+      ],
+      [
+        "a K factor against a requirement in l/min: to compare, never a gap",
+        head,
+        pair(kLine, "R57", { value: "80", unit: "l/min/bar0.5", flag: "gap" }),
+      ],
+      [
+        "a pressure against a requirement on the K factor: to compare, never a gap",
+        head,
+        pair(minLine, "R54", { value: "500", unit: "mbar", flag: "gap" }),
+      ],
+    ];
+    for (const [name, doc, row] of forged)
+      expect((await record(doc, [row])).error?.code, name).toBe("23514");
+    // A K factor beside a flow requirement is to compare, as the database computes it.
+    expect(
+      (
+        await record(head, [
+          pair(kLine, "R57", { value: "80", unit: "l/min/bar0.5", flag: "to_compare" }),
+        ])
+      ).error,
+    ).toBeNull();
+  });
+
+  it("turns a quantified pair of a sprinkler datasheet into a check with the fire safety rule", async () => {
+    const { owner, projectId, head } = await setup();
+    expect((await runComparison(owner.db, new SimulatedModel(), head)).error).toBeNull();
+    const { rows } = await rowsOf(owner.db, head);
+    const pair = rows.find((r) => r.kind === "pair" && r.value === "80");
+    if (!pair) throw new Error("no K factor pair");
+    const spk = await must(
+      owner.db
+        .from("work_package")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("code", "SPK")
+        .single(),
+    );
+    const deliverable = await must(
+      owner.db.rpc("create_deliverable", {
+        p_project_id: projectId,
+        p_title: "Note sprinkler",
+        p_work_package_id: spk.id,
+      }),
+    );
+    const made = await pairToCheck(owner.db, pair.id, deliverable, "SPK-01");
+    expect(made.error).toBeNull();
+    const check = await must(
+      owner.db
+        .from("rule_check")
+        .select("rule")
+        .eq("id", made.checkId as string)
+        .single(),
+    );
+    // The fire safety variant of the threshold, as for a smoke control or a fire alarm datasheet.
+    expect(check.rule).toBe("smoke_threshold");
+  });
+
+  it("reads a sprinkler datasheet as fire safety by its package, and hides a value within its bound", async () => {
+    const { owner, projectId, head, pump } = await setup();
+    for (const doc of [head, pump])
+      expect((await runComparison(owner.db, new SimulatedModel(), doc)).error).toBeNull();
+    const read = await fireSafetyOf(owner.db, projectId, [head, pump]);
+    expect(read.get(head)?.reason).toBe("package");
+    expect(read.get(pump)?.reason).toBe("package");
+    const { rows } = await rowsOf(owner.db, head);
     const within = rows.find((r) => r.flag === "within");
     if (!within) throw new Error("no within row");
     const audit = await createAudit(owner.db, {

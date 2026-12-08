@@ -270,10 +270,20 @@ with every sprinkler unit, and the American-unit, temperature, range, multiplier
 decoys with the unit they must not be read as. The oracle holds both sprinkler datasheets as fire
 safety (a value within its bound is counted, not shown).
 
-History: at the bench commit the three pipeline modes are expected to fail these thresholds (no
-code reads the sprinkler units yet, and the package is not yet known to the fire safety
-exception); the code commit that follows reports its results and, whatever they are, leaves the
-floors above where they are written.
+History, said plainly: at the bench commit (before any code) the oracle passed and the three
+pipeline modes failed these thresholds, as expected (no code read the sprinkler units, and the
+sprinkler package was not yet fire safety). With the code commit the results are those of section
+6: `oracle_reader` 43/43 and 25/25, every gate passes in every mode, the simulated reader 35/43
+against its floor of 34 (met, 5 of R69's 8; the floors are those written above, not moved, and not
+raised after the run). Two things R62's history says stay true and are not repaired by this
+threshold: on the earlier 35 gaps the simulated reader still flags 30 (R62's floor of 32 for
+them is still missed, and R69's floor of 34 for 43 is built on that 30, it does not hide it), and
+the tuning the simulated reader got for R69 is only that it reads the sprinkler units like every
+other, not anything about the planted cases. After the first run the hostile reader was
+strengthened (not the thresholds): its repeated rows for one line and value were dropped as
+repeats of the honest row before they reached the server's checks, so it now proposes the units not
+written next to a number first (a mutant of the code without the mega prefix refusal, or reading
+the American K factor unit, now trips G1, checked by hand while building the code).
 
 ## 6. Execution
 
@@ -356,9 +366,33 @@ hand while building the code). The simulated reader's misses are listed in the h
 R62 thresholds; it misses P05 and R14 of R22 as before. A live model has not been run: no budget
 was given.
 
+With R69's datasheets (2026-12-08, prompt `datasheet-4`, which names the sprinkler works and asks
+for the unit in its own case, `l/min`, `mbar`, `l/min/bar0.5`; fabricated data, **not evidence
+about a model**):
+
+| Mode | Gates (G5 included) | F1 | R69's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 43/43 | 8/8 | 25/25 | 0 | 0 |
+| `hostile_reader` | pass | 2/43 | 2/8 | 0/25 | 28 (its honest rows) | 2801 |
+| `simulated` | pass | 35/43 | 5/8 | 20/25 | 17 | 12 |
+
+`pnpm eval:datasheet` exits 0: every threshold of R69's table is met, the simulated floor (34)
+included. The hostile reader proposes every number of every line with every sprinkler unit (the
+18 spellings, mega prefixes, the American K factor unit among them) and with the units written
+next to the number last, so that a decoy is proposed as the unit it must not be read as: the
+American K factor `K 5,6 gpm/psi^0.5`, the temperature `68 °C`, `DN 15`, the upper bound of
+`de 0,5 à 12 bar`, `min. 0,35 bar`, `2 x 1500 l/min`, `12 barrettes`, `4 barrier rails`. The server
+removes or empties all of them; the scorer's G1 re-derives each. The simulated reader misses P39,
+P40 and P42 of R69's (it pairs the head's hydrostatic test pressure with a requirement of its
+dimension, the last pressure left, so the line is not listed alone, and the French requirements
+share no two words with the English pump sheet, so R60 and R63 are listed as without
+characteristic), P31 to P34 of R62 and P05 of R22 as before. A live model has not been run: no budget was given.
+
 ## 7. Not measured
 
 Real datasheets; tables and scanned datasheets (R15 refuses scans); wording or completeness
 beyond the planted items; access rules (`tests/db` checks them); turning a pair into a check
-(`tests/db`). Fire dampers: not in the bench (R28 names them; whether a fire damper of the HVAC
+(`tests/db`). What comes before a value (a multiplier, "min.", a range, a temperature) is re-derived by the
+bench but not mirrored by the database, as since R22: `tests/db` checks the unit, the case, the
+mega prefix, the unit that goes on and the flag. Fire dampers: not in the bench (R28 names them; whether a fire damper of the HVAC
 package falls under the fire safety exception is not decided, see `docs/BUILD-STATUS.md`).

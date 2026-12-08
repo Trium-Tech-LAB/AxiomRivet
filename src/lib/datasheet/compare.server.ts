@@ -173,15 +173,19 @@ export async function runComparison(db: Db, model: ModelClient, documentId: stri
 }
 
 /**
- * The smoke control packages, a fire safety trade (R28), and the low-current ones, where the bare
- * "ECS" names a fire alarm panel (R62).
+ * The smoke control packages, a fire safety trade (R28), the sprinkler ones, another (R69), and the
+ * low-current ones, where the bare "ECS" names a fire alarm panel (R62).
  */
 async function packagesOf(db: Db, projectId: string) {
   const packages = must(
     await db.from("work_package").select("id, trade").eq("project_id", projectId),
   );
   const of = (trade: string) => new Set(packages.filter((p) => p.trade === trade).map((p) => p.id));
-  return { smoke: of("smoke_control"), lowCurrent: of("low_current") };
+  return {
+    smoke: of("smoke_control"),
+    sprinkler: of("sprinkler"),
+    lowCurrent: of("low_current"),
+  };
 }
 
 export type FireSafety = {
@@ -200,7 +204,7 @@ export async function fireSafetyOf(
   documentIds: string[],
 ): Promise<Map<string, FireSafety>> {
   if (documentIds.length === 0) return new Map();
-  const [{ smoke, lowCurrent }, documents, fragments, markings] = await Promise.all([
+  const [{ smoke, sprinkler, lowCurrent }, documents, fragments, markings] = await Promise.all([
     packagesOf(db, projectId),
     db.from("document").select("id, file_name, register_entry_id").in("id", documentIds),
     readAll((from, to) =>
@@ -238,6 +242,7 @@ export async function fireSafetyOf(
       const reason = fireSafetyReason({
         workPackageId: entry?.work_package_id ?? null,
         smokePackages: smoke,
+        sprinklerPackages: sprinkler,
         lowCurrentPackages: lowCurrent,
         marked: marking?.equipment ?? null,
         text: [entry?.title ?? "", d.file_name, ...(textOf.get(d.id) ?? [])].join("\n"),

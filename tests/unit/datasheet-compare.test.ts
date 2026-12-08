@@ -7,6 +7,7 @@ import {
   flagOf,
   MAX_REQUIREMENTS,
   type RegisterRequirement,
+  readValue,
   selectRequirements,
 } from "../../src/lib/datasheet/compare";
 import type { DatasheetModel, DatasheetProposal } from "../../src/lib/llm";
@@ -402,6 +403,146 @@ describe("flagOf on low-current units (R62)", () => {
     expect(flagOf("250", "u", q("device_count", "ge", "200", "u"))).toBe("to_compare");
     expect(flagOf("10", "s", q("duration", "ge", "1", "h"))).toBe("to_compare");
     expect(flagOf(null, null, q("device_count", "ge", "200", "u"))).toBe("to_compare");
+  });
+});
+
+describe("readValue on sprinkler units (R69)", () => {
+  const read = (
+    passage: string,
+    value: string,
+    unit: string,
+    language: "french" | "english" = "french",
+  ) => readValue(language, passage, value, unit);
+  it("reads each sprinkler unit, the L in either case, and nothing that goes on", () => {
+    const cases: [string, string, string][] = [
+      ["Débit de décharge : 75 l/min.", "75", "l/min"],
+      ["Débit de décharge : 75 L/min.", "75", "L/min"],
+      ["Densité de décharge : 5 mm/min.", "5", "mm/min"],
+      ["Densité de décharge : 5 l/min/m2.", "5", "l/min/m2"],
+      ["Densité de décharge : 5 l/min/m².", "5", "l/min/m2"],
+      ["Densité de décharge : 5 L/min/m².", "5", "l/min/m2"],
+      ["Facteur K : 80 l/min/bar0.5.", "80", "l/min/bar0.5"],
+      ["Facteur K : 80 L/min/bar0.5.", "80", "l/min/bar0.5"],
+      ["Facteur K : 80 l/min/bar^0.5.", "80", "l/min/bar^0.5"],
+      ["Pression : 500 mbar.", "500", "mbar"],
+      ["Perte de charge : 12 mbar/m.", "12", "mbar/m"],
+      ["Perte de charge : 0,5 bar/m.", "0,5", "bar/m"],
+      ["Perte de charge : 20 kPa/m.", "20", "kPa/m"],
+      ["Perte de charge : 20 000 Pa/m.", "20 000", "Pa/m"],
+    ];
+    for (const [passage, value, unit] of cases)
+      expect(read(passage, value, unit), passage).toEqual({ value, unit });
+    expect(read("Pressure drop: 40 mbar.", "40", "mbar", "english")).toEqual({
+      value: "40",
+      unit: "mbar",
+    });
+  });
+
+  it("refuses a mega prefix, a unit inside a word, another unit and a unit that goes on", () => {
+    expect(read("Pression : 5 Mbar.", "5", "mbar")).toBeNull();
+    expect(read("Pression : 5 Mbar.", "5", "Mbar")).toBeNull();
+    expect(read("Pression : 5 MBAR.", "5", "mbar")).toBeNull();
+    expect(read("Perte de charge : 5 Mbar/m.", "5", "mbar/m")).toBeNull();
+    expect(read("Perte de charge : 5 MPa/m.", "5", "Pa/m")).toBeNull();
+    // A unit inside a word.
+    expect(read("Conditionnement : 12 barrettes de montage.", "12", "bar")).toBeNull();
+    expect(read("The skid is delivered with 4 barrier rails.", "4", "bar", "english")).toBeNull();
+    // A flow is not read where the unit goes on ("l/min/m2", "l/min/bar0.5"), a millimetre not
+    // before "/min", a pressure not where it is a linear loss.
+    expect(read("Densité : 5 l/min/m2.", "5", "l/min")).toBeNull();
+    expect(read("Facteur K : 80 l/min/bar0.5.", "80", "l/min")).toBeNull();
+    expect(read("Densité : 5 mm/min.", "5", "mm")).toBeNull();
+    expect(read("Perte de charge : 12 mbar/m.", "12", "mbar")).toBeNull();
+    expect(read("Perte de charge : 0,5 bar/m.", "0,5", "bar")).toBeNull();
+    expect(read("Perte de charge : 20 kPa/m.", "20", "kPa")).toBeNull();
+    // A unit that goes on after a joining mark.
+    expect(read("Densité : 5 l/min·m2.", "5", "l/min")).toBeNull();
+    expect(read("Densité : 5 l/min.m2.", "5", "l/min")).toBeNull();
+    expect(read("Pression : 6 mbar-1.", "6", "mbar")).toBeNull();
+    // The K factor in another spelling or in the American unit system is never read.
+    expect(read("Équivalent américain : K 5,6 gpm/psi^0.5.", "5,6", "l/min/bar0.5")).toBeNull();
+    expect(read("Équivalent américain : K 5,6 gpm/psi^0.5.", "5,6", "gpm/psi^0.5")).toBeNull();
+    expect(read("Facteur K : 80 l/min/bar½.", "80", "l/min/bar½")).toBeNull();
+    expect(read("Facteur K : 80 l/min/√bar.", "80", "l/min/√bar")).toBeNull();
+    expect(read("Facteur K : 80 l/min/bar0.55.", "80", "l/min/bar0.5")).toBeNull();
+  });
+
+  it("refuses a value the sentence around it changes", () => {
+    // A temperature before a pressure, a thread, a nominal diameter, a range's upper bound.
+    const line = "Ampoule à 68 °C, pression d'essai du corps : 30 bar.";
+    expect(read(line, "68", "bar")).toBeNull();
+    expect(read(line, "30", "bar")).toEqual({ value: "30", unit: "bar" });
+    expect(read("Raccordement : filetage 1/2 po, DN 15.", "15", "mm")).toBeNull();
+    expect(read("Plage de pression : de 0,5 à 12 bar.", "12", "bar")).toBeNull();
+    expect(read("Plage de pression : de 0,5 à 12 bar.", "0,5", "bar")).toBeNull();
+    // A multiplier or a minimum before the value.
+    expect(read("Deux pompes, 2 x 1500 l/min en tout.", "1500", "l/min", "english")).toBeNull();
+    expect(read("Required inlet pressure: min. 0.5 bar.", "0.5", "bar", "english")).toBeNull();
+    expect(read("Pression d'alimentation : min. 0,35 bar.", "0,35", "bar")).toBeNull();
+    expect(read("Pression d'alimentation : max. 6 bar.", "6", "bar")).toBeNull();
+    // Another grouping than the document's.
+    expect(read("Rated flow: 1,200 l/min.", "1,200", "l/min", "english")).toBeNull();
+    expect(read("Rated flow: 1.200 l/min.", "1.200", "l/min")).toBeNull();
+  });
+});
+
+describe("flagOf on sprinkler units (R69)", () => {
+  const s = (
+    kind: "volume_flow" | "pressure" | "flow_per_area" | "k_factor" | "pressure_per_length",
+    comparator: "le" | "ge",
+    threshold: string,
+    unit: string,
+    tolerance: string | null = null,
+  ) => ({ kind, comparator, threshold, unit, tolerance });
+  it("compares across the units of one dimension, exactly", () => {
+    // Flows: 1 l/min is 0.06 m3/h and 1 l/s is 60 l/min.
+    expect(flagOf("72", "m³/h", s("volume_flow", "ge", "1 500", "l/min"))).toBe("gap");
+    expect(flagOf("90", "m³/h", s("volume_flow", "ge", "1 500", "l/min"))).toBe("within");
+    expect(flagOf("25", "l/s", s("volume_flow", "ge", "1 500", "l/min"))).toBe("within");
+    expect(flagOf("1 499", "l/min", s("volume_flow", "ge", "25", "l/s"))).toBe("gap");
+    expect(flagOf("75", "L/min", s("volume_flow", "ge", "75", "l/min"))).toBe("within");
+    // Pressures: 1 bar is 1000 mbar, 100 kPa.
+    expect(flagOf("500", "mbar", s("pressure", "le", "0,5", "bar"))).toBe("within");
+    expect(flagOf("501", "mbar", s("pressure", "le", "0,5", "bar"))).toBe("gap");
+    expect(flagOf("10 000", "mbar", s("pressure", "ge", "12", "bar"))).toBe("gap");
+    expect(flagOf("5800", "mbar", s("pressure", "ge", "6", "bar"))).toBe("gap");
+    expect(flagOf("600", "kPa", s("pressure", "ge", "6 000", "mbar"))).toBe("within");
+    expect(flagOf("8.5", "bar", s("pressure", "ge", "8", "bar"))).toBe("within");
+    expect(flagOf("90", "mbar", s("pressure", "ge", "100", "mbar", "10"))).toBe("within");
+    // Densities: a millimetre per minute is a litre per minute per square metre.
+    expect(flagOf("5", "mm/min", s("flow_per_area", "ge", "5", "l/min/m²"))).toBe("within");
+    expect(flagOf("4,9", "l/min/m2", s("flow_per_area", "ge", "5", "mm/min"))).toBe("gap");
+    // Linear losses: 1 bar/m is 100 kPa/m, 1000 mbar/m, 100 000 Pa/m.
+    expect(flagOf("0,5", "bar/m", s("pressure_per_length", "le", "50", "kPa/m"))).toBe("within");
+    expect(flagOf("500", "mbar/m", s("pressure_per_length", "le", "50", "kPa/m"))).toBe("within");
+    expect(flagOf("501", "mbar/m", s("pressure_per_length", "le", "50", "kPa/m"))).toBe("gap");
+    expect(flagOf("51 000", "Pa/m", s("pressure_per_length", "le", "50", "kPa/m"))).toBe("gap");
+    // The K factor compares with a K factor only, in either spelling.
+    expect(flagOf("80", "l/min/bar0.5", s("k_factor", "ge", "115", "l/min/bar0.5"))).toBe("gap");
+    expect(flagOf("115", "l/min/bar0.5", s("k_factor", "ge", "115", "l/min/bar^0.5"))).toBe(
+      "within",
+    );
+  });
+
+  it("leaves other dimensions, a mega prefix and the K factor beside a flow to a person", () => {
+    // The K factor is a dimension of its own.
+    expect(flagOf("80", "l/min/bar0.5", s("volume_flow", "ge", "75", "l/min"))).toBe("to_compare");
+    expect(flagOf("80", "l/min", s("k_factor", "ge", "75", "l/min/bar0.5"))).toBe("to_compare");
+    expect(flagOf("80", "l/min/bar0.5", s("pressure", "ge", "75", "bar"))).toBe("to_compare");
+    expect(flagOf("80", "bar", s("k_factor", "ge", "75", "l/min/bar0.5"))).toBe("to_compare");
+    // A pressure against a linear loss, a flow against a density, a density against a flow.
+    expect(flagOf("5", "bar", s("pressure_per_length", "le", "50", "kPa/m"))).toBe("to_compare");
+    expect(flagOf("5", "l/min", s("flow_per_area", "ge", "5", "mm/min"))).toBe("to_compare");
+    expect(flagOf("5", "mm/min", s("volume_flow", "ge", "5", "l/min"))).toBe("to_compare");
+    // A mega prefix on either side, the American K factor, an unread spelling.
+    expect(flagOf("5", "Mbar", s("pressure", "ge", "1", "bar"))).toBe("to_compare");
+    expect(flagOf("5", "bar", s("pressure", "ge", "1", "Mbar"))).toBe("to_compare");
+    expect(flagOf("5,6", "gpm/psi^0.5", s("k_factor", "ge", "80", "l/min/bar0.5"))).toBe(
+      "to_compare",
+    );
+    expect(flagOf("80", "l/min/bar½", s("k_factor", "ge", "75", "l/min/bar0.5"))).toBe(
+      "to_compare",
+    );
   });
 });
 

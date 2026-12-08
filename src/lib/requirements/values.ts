@@ -139,6 +139,33 @@ export const LOW_CURRENT_UNIT_KINDS: Record<string, QuantityKind> = {
 export const LOW_CURRENT_UNITS_WRITTEN: ReadonlySet<string> = new Set(["Ah", "mAh", "h", "min"]);
 
 /**
+ * The sprinkler units the datasheet comparison reads (R69, docs/RULES-SPRINKLER.md, "Units"): a
+ * flow in litres per minute, a density in millimetres per minute or litres per minute per square
+ * metre, the K factor of a head (a dimension of its own: it compares with another K factor and
+ * with nothing else), a pressure in millibars and a linear loss per metre. Folded, so that the
+ * lower-case and the capital L are both the litre; a capital M before a letter is a mega prefix and
+ * is refused (`megaPrefix`), never read as milli. Only the spellings of the K factor listed here
+ * are read (`l/min/bar0.5`, `l/min/bar^0.5`); another one (`l/min/bar½`, `l/min/√bar`, the
+ * American `gpm/psi^0.5`) leaves the value to a person. Apart from `ENGINE_UNIT_KINDS`, which the
+ * requirement proposals and the note reader take.
+ */
+export const SPRINKLER_UNIT_KINDS: Record<string, QuantityKind> = {
+  "l/min": "volume_flow",
+  "mm/min": "flow_per_area",
+  "l/min/m2": "flow_per_area",
+  "l/min/bar0.5": "k_factor",
+  "l/min/bar^0.5": "k_factor",
+  mbar: "pressure",
+  "pa/m": "pressure_per_length",
+  "kpa/m": "pressure_per_length",
+  "bar/m": "pressure_per_length",
+  "mbar/m": "pressure_per_length",
+};
+
+/** Whether a unit is one of the sprinkler units of R69, folded. */
+export const sprinklerUnit = (unit: string) => foldUnit(unit) in SPRINKLER_UNIT_KINDS;
+
+/**
  * The units read only as written, in their case (R55 electrical, R62 low-current), and, of them,
  * those that are never read before a number: "A" (the French range word "3 A 4 SEMAINES"), "h" and
  * "min" (a clock time "14 h 30", the hours of "1 h 30 min").
@@ -162,13 +189,15 @@ export function engineUnitKind(unit: string): (typeof PROPOSED_QUANTITY_KINDS)[n
 }
 
 /**
- * The quantity kind of a unit the datasheet comparison converts: the engine's (`engineUnitKind`)
- * and the low-current units of R62, or null (a mega prefix included).
+ * The quantity kind of a unit the datasheet comparison converts: the engine's (`engineUnitKind`),
+ * the low-current units of R62 and the sprinkler units of R69, or null (a mega prefix included).
  */
 export function datasheetUnitKind(unit: string): QuantityKind | null {
   return (
     engineUnitKind(unit) ??
-    (megaPrefix(unit) ? null : (LOW_CURRENT_UNIT_KINDS[foldUnit(unit)] ?? null))
+    (megaPrefix(unit)
+      ? null
+      : (LOW_CURRENT_UNIT_KINDS[foldUnit(unit)] ?? SPRINKLER_UNIT_KINDS[foldUnit(unit)] ?? null))
   );
 }
 

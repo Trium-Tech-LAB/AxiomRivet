@@ -9,6 +9,7 @@ import {
   GROUP_SEPARATORS,
   megaPrefix,
   neverBeforeANumber,
+  sprinklerUnit,
   THRESHOLD_PATTERN,
   thresholdWritten,
   UNIT_KINDS,
@@ -162,8 +163,10 @@ export const MISREAD_BEFORE =
 /**
  * The value and unit when both are read without doubt from the passage, else null. The value
  * returned is the slice of the passage, with its own spaces, so that the database finds it there.
- * An electrical unit (R55) or a low-current one (R62: Ah, mAh, h, min) is read only as written, in
- * its case ("15 kA", never "3 a 4 semaines"; "72h", never "72 hours"), and "A", "h" and "min"
+ * A sprinkler unit (R69: l/min, mm/min, l/min/m2, mbar, bar/m, mbar/m, kPa/m, Pa/m, the K factor
+ * l/min/bar0.5 or l/min/bar^0.5) is read in either case of the L and never with a mega prefix,
+ * nor when it goes on ("5 l/min.m2"). An electrical unit (R55) or a low-current one (R62: Ah, mAh,
+ * h, min) is read only as written, in its case ("15 kA", never "3 a 4 semaines"; "72h", never "72 hours"), and "A", "h" and "min"
  * never before a number ("3 A 4 SEMAINES", the clock time "14 h 30"), nor "min" after hours
  * ("1 h 30 min"); a unit written with a mega prefix ("500 MVA", "2 MW", "3 MAh") is never read.
  */
@@ -177,7 +180,7 @@ export function readValue(
   const u = unit.trim();
   const exact = unitWrittenExactly(u);
   if (!v || !u || megaPrefix(u)) return null;
-  if (exact ? !unitWrittenAsRead(u) : !(foldUnit(u) in UNIT_KINDS)) return null;
+  if (exact ? !unitWrittenAsRead(u) : !(foldUnit(u) in UNIT_KINDS || sprinklerUnit(u))) return null;
   if (!THRESHOLD_PATTERN.test(v) || ambiguousValue(language, v)) return null;
   if (!thresholdWritten(passage, v, u)) return null;
   const digits = v.replace(/\./g, "\\.").replace(GROUP_SEPARATORS, SPACE);
@@ -210,6 +213,10 @@ export function readValue(
       )
         continue;
     }
+    // R69: a sprinkler unit that goes on is another unit: a joining mark before a letter or a
+    // digit ("5 l/min·m2", "5 l/min.m2", "6 mbar-1"). The K factor spelled another way, or in the
+    // American unit system, is not in the list at all and is never read.
+    if (sprinklerUnit(u) && /^\s*[-\u2010\u2011\u2212^\u00b7.][\p{L}\p{N}]/u.test(rest)) continue;
     // The value next to its unit is read only when nothing before it changes its meaning. For a
     // unit written exactly, a multiplier earlier in the same clause counts too ("2 x 12 V 17
     // Ah": two batteries in series or in parallel, never the capacity of the whole).
@@ -258,6 +265,20 @@ export const FACTORS: Record<string, [bigint, bigint]> = {
   mah: [1n, 1000n],
   h: [1n, 1n],
   min: [1n, 60n],
+  // R69: the sprinkler units of R64. A flow in litres per minute is 0.06 m3/h; the densities are
+  // in litres per minute per square metre (a millimetre per minute is one of them), the K factors
+  // each in their own unit, the pressure in pascals (a millibar is 100 Pa) and the linear losses
+  // in pascals per metre.
+  "l/min": [3n, 50n],
+  "mm/min": [1n, 1n],
+  "l/min/m2": [1n, 1n],
+  "l/min/bar0.5": [1n, 1n],
+  "l/min/bar^0.5": [1n, 1n],
+  mbar: [100n, 1n],
+  "pa/m": [1n, 1n],
+  "kpa/m": [1000n, 1n],
+  "bar/m": [100_000n, 1n],
+  "mbar/m": [100n, 1n],
 };
 
 /** A written value in the base unit, as numerator and denominator. */

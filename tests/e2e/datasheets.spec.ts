@@ -362,3 +362,70 @@ for (const locale of ["en", "fr"] as const) {
       await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
   });
 }
+
+// R69: a sprinkler head's datasheet of the sprinkler package, compared on its screen: the K factor
+// and the maximum service pressure in millibars flagged against the contract's minimums, the
+// minimum operating pressure within its bound (500 mbar against at most 0,5 bar) counted and not
+// shown (a sprinkler package is fire safety), and no decoy read as a value.
+async function seedSprinkler() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const r = await db.rpc("create_work_package", {
+    p_project_id: projectId,
+    p_code: "SPK",
+    p_name: "SPK",
+    p_trade: "sprinkler",
+  });
+  if (r.error) throw r.error;
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp-spk.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R54", "R55", "R56", "R57"])
+    await writeRequirement(db, cctp.documentId, key, { SPK: r.data });
+  await datasheet(db, projectId, "FT-SPK-SPK-01", r.data, "datasheet-spk-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`sprinkler head datasheet compared in l/min/bar0.5 and mbar (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedSprinkler();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.package"),
+    );
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    const rows = comparison.getByTestId("datasheet-row");
+    const gap = (text: string) =>
+      expect(
+        rows.filter({ hasText: text }).getByText(t("datasheets.flags.gap"), { exact: true }),
+      ).toBeVisible();
+    await gap("Facteur K nominal du sprinkler : 80 l/min/bar0.5.");
+    await gap("Pression de service maximale du sprinkler : 10 000 mbar.");
+    // The minimum operating pressure within its bound, 500 mbar against at most 0,5 bar, is
+    // counted, not shown.
+    await expect(comparison.getByRole("note")).toBeVisible();
+    await expect(rows.filter({ hasText: "Pression minimale de fonctionnement" })).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+    // The decoys are never read as values.
+    for (const decoy of ["gpm/psi^0.5", "barrettes", "min. 0,35 bar"])
+      await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
+  });
+}

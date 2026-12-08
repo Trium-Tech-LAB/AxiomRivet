@@ -17,6 +17,10 @@ const ELECTRICAL =
 // R62: the low-current units only as written ("h" and "min" are also letters of words).
 const LOW_CURRENT =
   /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(mAh|Ah|min|h)(?![\p{L}\p{N}/])/gu;
+// R69: the sprinkler units, folded (a capital L is the litre; a mega prefix is refused afterwards by
+// datasheetUnitKind), longest first so that "l/min/bar0.5" is not read as "l/min".
+const SPRINKLER =
+  /(?<![\d.,]|\d[   ])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[   ]?(l\/min\/bar\^?0\.5|l\/min\/m[²2]|l\/min|mm\/min|mbar\/m|kpa\/m|bar\/m|pa\/m|mbar)(?![\p{L}\p{N}/])/giu;
 
 const words = (text: string) =>
   new Set(
@@ -31,7 +35,12 @@ const words = (text: string) =>
 const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w)).length;
 
 function quantities(line: string) {
-  return [...line.matchAll(QUANTITY), ...line.matchAll(ELECTRICAL), ...line.matchAll(LOW_CURRENT)]
+  return [
+    ...line.matchAll(QUANTITY),
+    ...line.matchAll(ELECTRICAL),
+    ...line.matchAll(LOW_CURRENT),
+    ...line.matchAll(SPRINKLER),
+  ]
     .sort((a, b) => a.index - b.index)
     .flatMap((m) => {
       // datasheetUnitKind refuses a mega prefix ("5 Mm" is not 5 mm).

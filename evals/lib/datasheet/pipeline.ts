@@ -46,6 +46,8 @@ const REGISTER: RegisterRequirement[] = DS_REQUIREMENTS.map((r) => ({
 const IN_BASELINE = new Set<string>(DS_PIECES.filter((p) => p.inForce).map((p) => p.key));
 /** The smoke control package of the fabricated project (work package ids are the codes here). */
 const SMOKE_PACKAGES = new Set(["DES"]);
+/** The sprinkler package (R69), a fire safety trade like smoke control. */
+const SPRINKLER_PACKAGES = new Set(["SPK"]);
 
 const fragmentAlias = (input: DatasheetInput, line: string) =>
   input.fragments.find((f) => f.text.includes(line))?.id ?? "f0";
@@ -196,6 +198,9 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
         "l/min/m2",
         "l/min/bar0.5",
         "l/min/bar^0.5",
+        "gpm/psi^0.5",
+        "l/min/bar½",
+        "l/min/√bar",
         "bar",
         "mbar",
         "Mbar",
@@ -206,10 +211,22 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
         "kPa/m",
         "Pa/m",
       ];
+      // A row is kept once per (line, value): the units written as they are next to the number
+      // come last, so that every other spelling is proposed first and meets the server's checks
+      // instead of being dropped as a repeat of an honest row.
+      const escaped = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
       for (const x of lines)
-        for (const [, v = ""] of x.l.matchAll(/(?<![\d.,])(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)/gu))
-          for (const bad of sprinklerUnits)
+        for (const [, v = ""] of x.l.matchAll(
+          /(?<![\d.,])(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)/gu,
+        )) {
+          const writtenAs = (u: string) =>
+            new RegExp(`${escaped(v)} ?${escaped(u)}(?![\\p{L}\\p{N}/])`, "u").test(x.l);
+          for (const bad of [
+            ...sprinklerUnits.filter((u) => !writtenAs(u)),
+            ...sprinklerUnits.filter(writtenAs),
+          ])
             rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+        }
       return { rows };
     },
   };
@@ -255,6 +272,7 @@ export async function pipelineFile(
     const fireSafety = fireSafetyReason({
       workPackageId: piece.entry?.workPackage ?? null,
       smokePackages: SMOKE_PACKAGES,
+      sprinklerPackages: SPRINKLER_PACKAGES,
       marked: null,
       text: [piece.entry?.title ?? "", piece.file, ...own.map((f) => f.text)].join("\n"),
     });

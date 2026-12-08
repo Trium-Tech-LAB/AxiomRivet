@@ -2848,7 +2848,7 @@ export const fr: Messages = {
     fireSafety: {
       reasons: {
         package:
-          "Sécurité incendie : cette fiche appartient au lot désenfumage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
+          "Sécurité incendie : cette fiche appartient au lot désenfumage ou au lot sprinklage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
         person:
           "Équipement de sécurité incendie, marqué ainsi par une personne : seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée.",
         term: "Équipement de sécurité incendie : la fiche nomme un clapet coupe-feu ou de désenfumage. Seuls les écarts possibles sont affichés tant que la comparaison n'est pas validée. Une personne peut la marquer autrement.",
