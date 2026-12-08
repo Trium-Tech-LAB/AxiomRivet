@@ -27,13 +27,17 @@ smoke control rule shows only possible gaps.
   a person's mark, or, when no person decided, by the terms of its validated text and passage:
   everything a datasheet of R28 is read by (a fire or smoke damper, emergency lighting, fire
   detection and alarm, sprinkler equipment) and the words of fire and smoke themselves, in French
-  and English (`public.names_fire_safety`). The reading leans towards finding one: a false
-  positive only hides a result that finds no gap. A person marks a requirement either way from
-  the checks screen (`set_requirement_fire_safety`, insert-only, audited): saying it is one is
-  open to the producer, the change manager, the checker and the approver; lifting it, or giving
-  it back to the reading of its terms, is not left to the producer alone; the mark of a fire
-  safety work package is never lifted. A check is a fire safety one when its requirement is, or
-  when its deliverable belongs to such a package.
+  and English (`public.names_fire_safety`). The terms are read on the validated version in
+  force and on the version a result was computed on: either makes it one. The reading leans
+  towards finding one: a false positive only hides a result that finds no gap. Heat names fire
+  beside a detector only, so that a heat pump or a heat recovery is left alone. A person marks a
+  requirement either way from the checks screen (`set_requirement_fire_safety`, insert-only,
+  audited): saying it is one is open to the producer, the change manager, the checker and the
+  approver. Lifting it (saying it is not one, or taking back a person's "yes") may show results
+  that find no gap: it takes a reason, the change manager's, checker's or approver's role, and
+  an account that neither set up nor ran a check of the requirement, the separation a
+  derogation asks for. The mark of a fire safety work package is never lifted. A check is a
+  fire safety one when its requirement is, or when its deliverable belongs to such a package.
 - **No rule is refused.** Every rule of the engine has a fire safety alias (`fire_safety_` and
   the engine rule; the six of 1.5 keep their names), a validation subject of its own at the
   version of the engine rule it runs. A check of a fire safety requirement is set up under it,
@@ -41,15 +45,34 @@ smoke control rule shows only possible gaps.
   package, or on a requirement a smoke control rule already checks, the five generic rules that
   smoke control has run as their smoke control rule and every other one as its alias: the fan
   pressure rule there, the voltage drop of a control line in a low-current package. Validating
-  the generic rule never validates its alias.
+  the generic rule never validates its alias. The rule is read again at each result: asked for
+  by its alias on a smoke control check, a rule that smoke control has still runs as the smoke
+  control rule, and a check whose requirement is no longer a fire safety one records its next
+  result under the general rule (the result recorded before stays as it was).
 - **Results recorded before.** A result recorded under a rule that is not a fire safety one, on
-  a requirement that is one now (marked since, moved since, or recorded before the migration),
+  a requirement that is one now (marked, moved or reworded since, or recorded before the
+  migration),
   is displayed as a fire safety result nobody validated on every reading (checks, dashboard,
   workflow, sampled audit, note inventory, export) and is marked to revalidate; a revision is not
   submitted on it. Run again, the check records under the fire safety rule. Two refusals remain:
   in a project with a smoke control package, a deliverable without a package takes no rule that
   is not a fire safety one (`AR040`), and a requirement already checked by another rule takes no
   smoke control rule nor the emergency illuminance one.
+- **A result is read as displayed** (migration `20270123100200`). The stored state, values,
+  snapshot, certificate, proof and assurance level of a result, and the frozen content of a
+  revision, are granted to no account: `shown_result` and `revision_checks` serve them within
+  the caller's scope, masked where the screen masks them, and no assurance level stands beside
+  a result that is not shown. The digest of a revision covers its content without the states
+  and assurance levels (`content_digest`): a member could otherwise rebuild the content with
+  each candidate and compare. A revision submitted before keeps the digest it was signed with.
+- **At approval** (migration `20270123100300`, maintainer, 2026-12-08). A fire safety check on
+  which the tool states nothing blocked the approval until a reasoned derogation, check by
+  check, on a result the screen does not show. The approver or the regulatory officer, who
+  neither produced nor checked the revision, now signs once the list of these checks
+  (`acknowledge_fire_safety`, insert-only, audited); the signature covers the list read, and a
+  list that changed since is refused. It says that the tool states nothing on them, and nothing
+  else. A possible gap, a result to run again and a result of a revised rule still take a
+  reasoned derogation each.
 - **Lists.** Items `prefix.N` or `prefix.N.field`, N from 1 to 100. A proposed item blocks the run
   until it is decided; a rejected item is left out of the run (a gap it leaves is refused by the
   engine, a last item simply drops). The screen shows rejected items with their status. An item

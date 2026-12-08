@@ -4163,14 +4163,14 @@ isOneToOne: false
                   ]
                 },"requirement_fire_safety": {
                   Row: {
-                    "author_id": string,"created_at": string,"fire_safety": boolean | null,"id": string,"project_id": string,"requirement_id": string,"seq": number
+                    "author_id": string,"created_at": string,"fire_safety": boolean | null,"id": string,"project_id": string,"reason": string | null,"requirement_id": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"created_at"?: string,"fire_safety"?: boolean | null,"id"?: string,"project_id": string,"requirement_id": string,"seq"?: never
+                    "author_id"?: string,"created_at"?: string,"fire_safety"?: boolean | null,"id"?: string,"project_id": string,"reason"?: string | null,"requirement_id": string,"seq"?: never
                   }
                   Update: {
-                    "author_id"?: string,"created_at"?: string,"fire_safety"?: boolean | null,"id"?: string,"project_id"?: string,"requirement_id"?: string,"seq"?: never
+                    "author_id"?: string,"created_at"?: string,"fire_safety"?: boolean | null,"id"?: string,"project_id"?: string,"reason"?: string | null,"requirement_id"?: string,"seq"?: never
                   }
                   Relationships: [
                     {
@@ -4343,9 +4343,9 @@ isOneToOne: false
                   ]
                 },"revision": {
                   Row: {
-                    "content": NonNullable<Json>,"content_digest": string,"created_at": string,"deliverable_id": string,"id": string,"label": string,"project_id": string,"seq": number,"submitted_by": string
+                    "content": NonNullable<Json>,"content_digest": string,"created_at": string,"deliverable_id": string,"id": string,"label": string,"project_id": string,"seq": number,"submitted_by": string,"revision_fresh": boolean | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "revision_fresh"
                   Insert: {
                     "content": NonNullable<Json>,"content_digest": string,"created_at"?: string,"deliverable_id": string,"id"?: string,"label": string,"project_id": string,"seq"?: never,"submitted_by": string
                   }
@@ -5866,6 +5866,12 @@ isOneToOne: false
 "confirm_remark_due":
 { Args: { "p_comment_id": string }; Returns: string
                            },
+"content_digest":
+{ Args: { "p_content": Json }; Returns: string
+                           },
+"content_for_digest":
+{ Args: { "p_content": Json }; Returns: Json
+                           },
 "create_check":
 { Args: { "p_deliverable_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
                            },
@@ -6120,6 +6126,9 @@ isOneToOne: false
                            },
 "full_projects":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"general_rule":
+{ Args: { "p_rule": Database["public"]['Enums']["check_rule"] }; Returns: Database["public"]['Enums']["check_rule"]
                            },
 "grant_derogation":
 { Args: { "p_check_id": string,"p_reason": string,"p_revision_id": string }; Returns: string
@@ -6773,6 +6782,9 @@ isOneToOne: false
               "acknowledged": boolean,"assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"computed_assurance": Database["public"]['Enums']["assurance_level"],"computed_indicative": boolean,"computed_state": string,"indicative": boolean,"object": string,"ordinal": number,"result_id": string,"revision_id": string,"state": string,"unstated": boolean
             }[]
                            },
+"revision_fresh":
+{ Args: { "p_revision": Omit<Database["public"]['Tables']["revision"]['Row'], Database["public"]['Tables']["revision"]['ComputedFields']> }; Returns: boolean
+                           },
 "revision_unstated":
 { Args: { "p_revision_id": string }; Returns: {
               "check_id": string,"result_id": string
@@ -6909,7 +6921,7 @@ isOneToOne: false
 { Args: { "p_kinds": (Database["public"]['Enums']["register_kind"])[],"p_requirement_id": string }; Returns: string
                            },
 "set_requirement_fire_safety":
-{ Args: { "p_fire_safety": boolean,"p_requirement_id": string }; Returns: string
+{ Args: { "p_fire_safety": boolean,"p_reason"?: string,"p_requirement_id": string }; Returns: string
                            },
 "set_steering_setting":
 { Args: { "p_due_soon_days": number,"p_out_of_scope_days": number,"p_project_id": string }; Returns: string
@@ -6977,6 +6989,9 @@ isOneToOne: false
       } },
 "stage_intake":
 { Args: { "p_batch_id": string,"p_files": Json,"p_project_id": string }; Returns: undefined
+                           },
+"stale_revisions":
+{ Args: { "p_project_id": string }; Returns: string[]
                            },
 "start_baseline_review":
 { Args: { "p_call_cap": number,"p_effective_on": string,"p_passes": (Database["public"]['Enums']["review_pass"])[],"p_project_id": string,"p_versions": Json,"p_work_package_ids": (string)[] }; Returns: string

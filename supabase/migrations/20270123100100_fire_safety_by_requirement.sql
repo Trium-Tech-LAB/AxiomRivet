@@ -143,7 +143,7 @@ declare
         'EN 54', 'manual call point', 'call point', 'sounder', 'heat detector', 'beam detector',
         -- sprinkler equipment
         'tête d''extinction', 'poste de contrôle', 'poste d''alarme', 'soupape d''alarme',
-        'jockey pump', 'alarm valve', 'valve set', 'deluge valve', 'wet pipe valve',
+        'jockey pump', 'alarm valve', 'alarm valve set', 'deluge valve', 'wet pipe valve',
         'dry pipe valve'
       ];
   v_folded text[];
@@ -155,7 +155,9 @@ begin
       select exists (select 1 from unnest(%L::text[]) term where strpos(f.folded, term) > 0)
         or f.folded ~ (' (desenfum[a-z]*|sprinkl[a-z]*'
           || '|(detecteur|detection|centrale|tableau|alarme|declencheur|diffuseur|systeme|equipement)'
-          || '( [a-z0-9]+){0,3} (incendie|fumee|chaleur|flamme)'
+          || '( [a-z0-9]+){0,3} (incendie|fumee|flamme)'
+          -- Heat beside a detector only: a heat pump or a heat recovery is no fire safety.
+          || '|(detecteur|detection|declencheur)( [a-z0-9]+){0,3} chaleur'
           || '|(emergency|escape|exit|safety)( [a-z0-9]+){0,2} (light|lighting|luminaire|sign)'
           || ') ')
       -- `offset 0`: folded once, not once for each term.

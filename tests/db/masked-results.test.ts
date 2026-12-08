@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
 import { type AccessProject, type Account, accessProject } from "./access-setup";
 import { done, enterValidated, ok } from "./checks-setup";
-import { type Db, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
 
 const FORBIDDEN = "42501";
@@ -260,6 +260,58 @@ describe("a result is read as displayed, and not around the screen", () => {
       expect(ok(await db.rpc("revision_checks", { p_project_id: t.projectId })).length).toBe(0);
     }
   });
+});
+
+describe("the digest of a revision says nothing of its results", () => {
+  it("is the same whatever the state and the assurance level, and still follows the content", async () => {
+    const made = await note(SMOKE, t.wp.A, ["12000"]);
+    const { revisionId, digest } = await submit(made.deliverableId);
+    // Every other field of the content is read by a member: a digest that covered the state and
+    // the assurance level let a member try each candidate (adversarial review).
+    const [covers, legacy] = ownerSql(
+      `select content_digest = public.content_digest(content),
+         content_digest = public.snapshot_digest(content)
+       from public.revision where id = '${revisionId}'`,
+    ).split("|");
+    expect([covers, legacy]).toEqual(["t", "f"]);
+    expect(
+      ownerSql(
+        `select public.content_digest(content) = public.content_digest((
+           select jsonb_agg(e || '{"state":"violated","assurance":"calculation",
+             "computed_state":"violated","computed_assurance":"calculation"}'::jsonb)
+           from jsonb_array_elements(content) e))
+         from public.revision where id = '${revisionId}'`,
+      ),
+    ).toBe("t");
+    expect(
+      ok(await t.owner.db.rpc("deliverable_digest", { p_deliverable_id: made.deliverableId })),
+    ).toBe(digest);
+    const stale = async (db: Db = t.owner.db) =>
+      ok(await db.rpc("stale_revisions", { p_project_id: t.projectId }));
+    expect(await stale()).not.toContain(revisionId);
+    // A revision submitted before the digest left the states out is still read as fresh.
+    expect(
+      ownerSql(
+        `select public.revision_fresh(jsonb_populate_record(r, jsonb_build_object(
+           'content_digest', public.snapshot_digest(r.content))))
+         from public.revision r where r.id = '${revisionId}'`,
+      ),
+    ).toBe("t");
+    // A new result changes the content: the revision is stale, for the accounts that read it.
+    const outcome = await runCheck(
+      t.owner.db,
+      serviceClient(),
+      t.owner.userId,
+      made.checks[0]?.checkId as string,
+    );
+    expect(outcome.ok).toBe(true);
+    expect(await stale()).toContain(revisionId);
+    expect(await stale(t.limited.db)).toContain(revisionId);
+    expect(await stale(t.do2.db)).toEqual([]);
+    expect(
+      (await decide(t.checker.db, "check_revision", revisionId, "validate", digest)).error?.code,
+    ).toBe("AR003");
+  }, 180_000);
 });
 
 describe("one signed acknowledgement per revision for the fire safety checks nothing is stated on", () => {

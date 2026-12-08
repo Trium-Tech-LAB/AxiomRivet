@@ -458,6 +458,8 @@ describe("the catalog (design test 2)", () => {
         "revision_checks",
         "revisions_of_requirement",
         "shown_result",
+        // The revisions the caller reads whose deliverable changed since they were submitted.
+        "stale_revisions",
       ],
       // R35: an administrator or change manager of ours with every work package; a remark link,
       // one of ours with the remark and the change order in scope.

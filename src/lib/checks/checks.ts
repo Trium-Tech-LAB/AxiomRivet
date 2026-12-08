@@ -10,6 +10,7 @@ import { runCheck } from "./run.server";
 /** Maps a database refusal to a code the screen translates. */
 function refusal(code: string | undefined) {
   if (code === "AR001") return "notValidated" as const;
+  if (code === "AR002") return "markSeparation" as const;
   if (code === "AR003") return "stale" as const;
   if (code === "23514") return "invalid" as const;
   if (code === "42501") return "forbidden" as const;
@@ -376,13 +377,21 @@ export const decideNotApplicable = createServerFn({ method: "POST" })
  * it back to the reading of its terms (null).
  */
 export const markRequirementFireSafety = createServerFn({ method: "POST" })
-  .validator(z.object({ requirementId: z.uuid(), fireSafety: z.boolean().nullable() }))
+  .validator(
+    z.object({
+      requirementId: z.uuid(),
+      fireSafety: z.boolean().nullable(),
+      // Asked for a lift: saying it is not one, or taking back a person's "yes".
+      reason: z.string().trim().max(2000).optional(),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("set_requirement_fire_safety", {
       p_requirement_id: data.requirementId,
       // The generated type leaves out null, which the function takes: back to the terms.
       p_fire_safety: data.fireSafety as boolean,
+      p_reason: data.reason || undefined,
     });
     return error
       ? { ok: false as const, error: refusal(error.code) ?? "invalid" }

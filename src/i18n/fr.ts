@@ -1573,7 +1573,7 @@ export const fr: Messages = {
         person:
           "Exigence de sécurité incendie, marquée ainsi par une personne : ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
         term: "Exigence de sécurité incendie : son texte nomme la sécurité incendie. Ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée. Une personne peut la marquer autrement.",
-        none: "Pas une exigence de sécurité incendie, marquée ainsi par une personne.",
+        none: "Pas une exigence de sécurité incendie, marquée ainsi par une personne. Relancez ses vérifications : un résultat déjà enregistré reste tel quel.",
       },
       marking: "Exigence de sécurité incendie ?",
       choices: {
@@ -1582,6 +1582,10 @@ export const fr: Messages = {
         no: "Non",
       },
       option: "sécurité incendie",
+      liftReason: "Motif",
+      lift: "Enregistrer",
+      liftHint:
+        "Cela peut faire apparaître des résultats qui ne trouvent aucun écart. Il faut un motif, et un compte qui n'a ni créé ni lancé une vérification de cette exigence.",
     },
     workPackage: "Lot",
     noWorkPackage: "Aucun lot",
@@ -1781,6 +1785,8 @@ export const fr: Messages = {
         "Ce projet a un lot de désenfumage : indiquez le lot du livrable avant d'y ajouter une vérification avec une autre règle.",
       emergencyLighting:
         "Cette exigence porte sur l'éclairement de sécurité : vérifiez-la avec la règle d'éclairage de sécurité, qui ne montre que des écarts possibles. Une exigence vérifiée avec cette règle n'en prend pas d'autre.",
+      markSeparation:
+        "Un compte qui a créé ou lancé une vérification de cette exigence ne dit pas qu'elle n'est pas de sécurité incendie : un autre compte ayant le rôle de responsable des modifications, de vérificateur ou d'approbateur le fait.",
     },
   },
   requirements: {

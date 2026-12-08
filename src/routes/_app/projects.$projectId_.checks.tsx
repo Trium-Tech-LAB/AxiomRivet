@@ -57,6 +57,7 @@ type Outcome =
       ok: false;
       error:
         | "notValidated"
+        | "markSeparation"
         | "stale"
         | "invalid"
         | "forbidden"
@@ -301,6 +302,19 @@ function RequirementFireSafety({
   const { act, pending, errorAlert } = useAction(refusalKey);
   const { reason, marked } = requirement.fireSafety;
   const value = marked === true ? "yes" : marked === false ? "no" : "auto";
+  // A lift may show results that find no gap: it waits for a reason before it is recorded.
+  const [lift, setLift] = useState<"auto" | "no" | null>(null);
+  const [why, setWhy] = useState("");
+  const record = (next: string, liftReason?: string) =>
+    act(() =>
+      markRequirementFireSafety({
+        data: {
+          requirementId: requirement.id,
+          fireSafety: next === "auto" ? null : next === "yes",
+          reason: liftReason,
+        },
+      }),
+    );
   return (
     <div className="mt-2 flex flex-wrap items-center gap-3" data-testid="requirement-fire-safety">
       {(reason !== null || marked === false) && (
@@ -316,18 +330,16 @@ function RequirementFireSafety({
           {t("checks.requirementFireSafety.marking")}
           <select
             className={selectClass}
-            value={value}
+            value={lift ?? value}
             disabled={pending}
             onChange={(event) => {
               const next = event.target.value;
-              void act(() =>
-                markRequirementFireSafety({
-                  data: {
-                    requirementId: requirement.id,
-                    fireSafety: next === "auto" ? null : next === "yes",
-                  },
-                }),
-              );
+              if (next === value) setLift(null);
+              else if (next === "no" || (next === "auto" && marked === true)) setLift(next);
+              else {
+                setLift(null);
+                void record(next);
+              }
             }}
           >
             <option value="auto">{t("checks.requirementFireSafety.choices.auto")}</option>
@@ -335,6 +347,38 @@ function RequirementFireSafety({
             <option value="no">{t("checks.requirementFireSafety.choices.no")}</option>
           </select>
         </label>
+      )}
+      {lift && (
+        <form
+          className="flex basis-full flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void record(lift, why).then(() => {
+              setLift(null);
+              setWhy("");
+            });
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`lift-${requirement.id}`}>
+              {t("checks.requirementFireSafety.liftReason")}
+            </Label>
+            <Input
+              id={`lift-${requirement.id}`}
+              value={why}
+              onChange={(event) => setWhy(event.target.value)}
+              maxLength={2000}
+              required
+              className="w-80"
+            />
+          </div>
+          <Button type="submit" size="sm" variant="outline" disabled={pending || !why.trim()}>
+            {t("checks.requirementFireSafety.lift")}
+          </Button>
+          <p className="basis-full text-xs text-muted-foreground">
+            {t("checks.requirementFireSafety.liftHint")}
+          </p>
+        </form>
       )}
       {errorAlert}
     </div>

@@ -1549,7 +1549,7 @@ export const en = {
         person:
           "Fire safety requirement, as marked by a person: its checks run the fire safety version of their rule, which shows only possible gaps until validated.",
         term: "Fire safety requirement: its text names fire safety. Its checks run the fire safety version of their rule, which shows only possible gaps until validated. A person can mark it otherwise.",
-        none: "Not a fire safety requirement, as marked by a person.",
+        none: "Not a fire safety requirement, as marked by a person. Run its checks again: a result recorded before stays as it was.",
       },
       marking: "Fire safety requirement?",
       choices: {
@@ -1558,6 +1558,10 @@ export const en = {
         no: "No",
       },
       option: "fire safety",
+      liftReason: "Reason",
+      lift: "Record",
+      liftHint:
+        "This may show results that find no gap. It takes a reason, and an account that neither set up nor ran a check of this requirement.",
     },
     workPackage: "Work package",
     noWorkPackage: "No work package",
@@ -1754,6 +1758,8 @@ export const en = {
         "This project has a smoke control work package: give the deliverable its work package before adding a check with any other rule.",
       emergencyLighting:
         "This requirement is an emergency lighting illuminance: check it with the emergency lighting rule, which shows possible gaps only. A requirement checked with that rule takes no other rule.",
+      markSeparation:
+        "An account that set up or ran a check of this requirement does not say it is not a fire safety one: another account with the change manager, checker or approver role does.",
     },
   },
   requirements: {

@@ -122,11 +122,13 @@ const today = async (checkId: string) =>
     (c) => c.check_id === checkId,
   );
 
-const mark = (db: Db, requirementId: string, fireSafety: boolean | null) =>
+const mark = (db: Db, requirementId: string, fireSafety: boolean | null, reason?: string) =>
   db.rpc("set_requirement_fire_safety", {
     p_requirement_id: requirementId,
     p_fire_safety: fireSafety as boolean,
+    p_reason: reason,
   });
+const REASON = "Fabricated reason: a kitchen hood, outside the smoke control study.";
 
 const listed = async (requirementId: string, db: Db = t.owner.db) =>
   ok(await db.rpc("fire_safety_requirements", { p_project_id: t.projectId })).find(
@@ -288,6 +290,79 @@ describe("a fire safety requirement in a work package of another trade (audit of
     );
   }, 180_000);
 
+  it("masks a result recorded before its requirement was reworded into a fire safety one", async () => {
+    const requirementId = await requirement("Débit du ventilateur de la centrale 8", FLOW, t.wp.B);
+    const deliverableId = await deliverable(t.wp.B);
+    const checkId = await check(deliverableId, requirementId, "threshold");
+    await enterValidated(t.owner.db, checkId, "value", "12000", "m3/h");
+    await run(checkId);
+    const revision = ok(
+      await t.owner.db.rpc("submit_revision", { p_deliverable_id: deliverableId, p_label: "A" }),
+    );
+    expect(await shown(checkId)).toMatchObject({ rule: "threshold", displayed_state: "satisfied" });
+    // A second version, validated, names smoke extraction; the result stays on the first.
+    const current = ok(
+      await t.owner.db
+        .from("current_requirement")
+        .select("id, passage")
+        .eq("requirement_id", requirementId)
+        .single(),
+    );
+    ok(
+      await t.owner.db.rpc("decide_requirement", {
+        p_revises_id: current.id as string,
+        p_status: "validated",
+        p_text: "Débit d'extraction de désenfumage du local 8",
+        p_passage: current.passage as string,
+        p_quantity_kind: FLOW.kind,
+        p_comparator: FLOW.comparator,
+        p_threshold: FLOW.threshold,
+        p_unit: FLOW.unit,
+      }),
+    );
+    expect((await listed(requirementId))?.reason).toBe("term");
+    // On every reading: the view, the list as of now, the frozen revision, what blocks it.
+    expect(await shown(checkId)).toEqual({
+      rule: "threshold",
+      displayed_state: "not_shown_fire_safety",
+      value_num: null,
+      certificate: null,
+    });
+    expect(await today(checkId)).toMatchObject({ state: "to_revalidate", value_num: null });
+    const frozen = ok(await t.owner.db.rpc("revision_checks", { p_project_id: t.projectId })).find(
+      (c) => c.revision_id === revision,
+    );
+    expect(frozen).toMatchObject({ state: "not_shown_fire_safety", assurance: null });
+    expect(ok(await t.owner.db.rpc("blocking_results", { p_revision_id: revision }))).toHaveLength(
+      1,
+    );
+    await run(checkId);
+    expect((await shown(checkId)).rule).toBe("fire_safety_threshold");
+  }, 180_000);
+
+  it("runs a smoke control check under its smoke control rule, whatever the rule asked for", async () => {
+    const requirementId = await requirement("Débit d'extraction du local 9", FLOW, smokePackage);
+    const deliverableId = await deliverable(smokePackage);
+    // The general fire safety version is validated by another practitioner than smoke control.
+    expect(await ruleOf(await check(deliverableId, requirementId, "fire_safety_threshold"))).toBe(
+      "smoke_threshold",
+    );
+    // Where smoke control has no rule of its own, the fire safety version stays.
+    const pressure = await requirement(
+      "Pression du ventilateur d'extraction 9",
+      { kind: "pressure", comparator: "ge", threshold: "300", unit: "Pa" },
+      smokePackage,
+    );
+    expect(
+      await ruleOf(await check(deliverableId, pressure, "fire_safety_fan_pressure_vs_network")),
+    ).toBe("fire_safety_fan_pressure_vs_network");
+    // And asked on a requirement that is not a fire safety one, it is the general rule.
+    const plain = await requirement("Débit du ventilateur de la centrale 9", FLOW, t.wp.C);
+    expect(
+      await ruleOf(await check(await deliverable(t.wp.C), plain, "fire_safety_threshold")),
+    ).toBe("threshold");
+  }, 120_000);
+
   it("lets a person say a requirement its terms caught is not a fire safety one, and take it back", async () => {
     const requirementId = await requirement(
       "Débit de la hotte, hors désenfumage de la cuisine",
@@ -295,7 +370,10 @@ describe("a fire safety requirement in a work package of another trade (audit of
       t.wp.A,
     );
     expect((await listed(requirementId))?.reason).toBe("term");
-    expect((await mark(t.checker.db, requirementId, false)).error).toBeNull();
+    // Saying it is not one may show results that find no gap: it takes a reason.
+    expect((await mark(t.checker.db, requirementId, false)).error?.code).toBe("23514");
+    expect((await mark(t.checker.db, requirementId, false, "  ")).error?.code).toBe("23514");
+    expect((await mark(t.checker.db, requirementId, false, REASON)).error).toBeNull();
     expect(await listed(requirementId)).toMatchObject({ reason: null, marked: false });
     const checkId = await check(await deliverable(t.wp.A), requirementId, "threshold");
     expect(await ruleOf(checkId)).toBe("threshold");
@@ -343,20 +421,22 @@ describe("who marks a requirement", () => {
 
   it("lets a producer say a requirement is a fire safety one, not lift it", async () => {
     expect((await mark(producer.db, requirementId, true)).error).toBeNull();
-    expect((await mark(producer.db, requirementId, false)).error?.code).toBe(FORBIDDEN);
-    expect((await mark(producer.db, requirementId, null)).error?.code).toBe(FORBIDDEN);
-    expect((await mark(t.checker.db, requirementId, null)).error).toBeNull();
+    expect((await mark(producer.db, requirementId, false, REASON)).error?.code).toBe(FORBIDDEN);
+    expect((await mark(producer.db, requirementId, null, REASON)).error?.code).toBe(FORBIDDEN);
+    // Taking back a person's "yes" is a lift too: a reason, and not the producer.
+    expect((await mark(t.checker.db, requirementId, null)).error?.code).toBe("23514");
+    expect((await mark(t.checker.db, requirementId, null, REASON)).error).toBeNull();
     // Every mark stays, in order, with its author.
     const rows = ok(
       await t.owner.db
         .from("requirement_fire_safety")
-        .select("fire_safety, author_id")
+        .select("fire_safety, author_id, reason")
         .eq("requirement_id", requirementId)
         .order("seq"),
     );
     expect(rows).toEqual([
-      { fire_safety: true, author_id: producer.userId },
-      { fire_safety: null, author_id: t.checker.userId },
+      { fire_safety: true, author_id: producer.userId, reason: null },
+      { fire_safety: null, author_id: t.checker.userId, reason: REASON },
     ]);
   });
 
@@ -405,10 +485,37 @@ describe("who marks a requirement", () => {
     });
     expect(forged.error?.code).toBe(FORBIDDEN);
     const smoke = await requirement("Débit d'extraction", FLOW, smokePackage);
-    expect((await mark(t.checker.db, smoke, false)).error?.code).toBe("23514");
+    expect((await mark(t.checker.db, smoke, false, REASON)).error?.code).toBe("23514");
     expect((await mark(t.checker.db, smoke, null)).error?.code).toBe("23514");
     expect((await listed(smoke))?.reason).toBe("package");
   });
+
+  it("keeps the lift from the account that set up or ran a check of the requirement", async () => {
+    const marked = await requirement("Débit de la centrale CTA 6", FLOW, t.wp.A);
+    const deliverableId = await deliverable(t.wp.A);
+    await must(mark(t.checker.db, marked, true));
+    // The owner holds the change manager's role, which lifts a mark, and the producer's: it sets
+    // up and runs the check, and does not lift the mark afterwards.
+    const checkId = await check(deliverableId, marked, "threshold");
+    expect(await ruleOf(checkId)).toBe("fire_safety_threshold");
+    await enterValidated(t.owner.db, checkId, "value", "12000", "m3/h");
+    await run(checkId);
+    expect((await mark(t.owner.db, marked, false, REASON)).error?.code).toBe("AR002");
+    expect((await mark(t.owner.db, marked, null, REASON)).error?.code).toBe("AR002");
+    expect((await shown(checkId)).displayed_state).toBe("not_shown_fire_safety");
+    // The checker touched no check of it.
+    expect((await mark(t.checker.db, marked, false, REASON)).error).toBeNull();
+    expect(await listed(marked)).toMatchObject({ reason: null, marked: false });
+    // The result recorded as a fire safety one stays as it was; the next run is recorded under
+    // the general rule again, by the same check.
+    expect(await shown(checkId)).toMatchObject({
+      rule: "fire_safety_threshold",
+      displayed_state: "not_shown_fire_safety",
+    });
+    await run(checkId);
+    expect(await shown(checkId)).toMatchObject({ rule: "threshold", displayed_state: "satisfied" });
+    expect(await ruleOf(checkId)).toBe("fire_safety_threshold");
+  }, 120_000);
 });
 
 describe("the terms and the rules behind it", () => {
@@ -474,6 +581,12 @@ describe("the terms and the rules behind it", () => {
       "Eau chaude sanitaire à 55 °C",
       "Chute de tension du départ éclairage",
       "Supply air temperature",
+      // Heat names fire beside a detector only, and a valve set beside an alarm or a pipe system.
+      "Le système de pompe à chaleur assure une puissance minimale de 45 kW",
+      "Le système de récupération de chaleur a une efficacité minimale de 75 %",
+      "Equipement de production de chaleur",
+      "La centrale de production de chaleur couvre les besoins",
+      "Safety valve set pressure 3 bar",
     ])
       expect(sql(phrase), phrase).toBe(false);
   });

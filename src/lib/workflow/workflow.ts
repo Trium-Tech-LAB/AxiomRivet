@@ -45,35 +45,29 @@ export const getWorkflow = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase, user } = await requireUser();
-    const [roles, members, revisions, stages, deliverables, derogations, frozen] =
-      await Promise.all([
-        supabase.rpc("my_roles", { p_project_id: data.projectId }),
-        supabase.rpc("project_members", { p_project_id: data.projectId }),
-        supabase
-          .from("revision")
-          .select("id, deliverable_id, label, content_digest, submitted_by, created_at")
-          .eq("project_id", data.projectId)
-          .order("seq"),
-        supabase.from("revision_stage").select("*").eq("project_id", data.projectId),
-        supabase.from("deliverable").select("id").eq("project_id", data.projectId),
-        supabase
-          .from("derogation")
-          .select("revision_id, check_id, reason, author_id")
-          .eq("project_id", data.projectId),
-        // The checks each revision froze, with their results as displayed (fire safety masking,
-        // rule status): the stored content itself is not served to an account (audit lot 3).
-        supabase.rpc("revision_checks", { p_project_id: data.projectId }),
-      ]);
-    for (const r of [roles, members, revisions, stages, deliverables, derogations, frozen])
+    const [roles, members, revisions, stages, stale, derogations, frozen] = await Promise.all([
+      supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      supabase.rpc("project_members", { p_project_id: data.projectId }),
+      supabase
+        .from("revision")
+        .select("id, deliverable_id, label, content_digest, submitted_by, created_at")
+        .eq("project_id", data.projectId)
+        .order("seq"),
+      supabase.from("revision_stage").select("*").eq("project_id", data.projectId),
+      // The revisions whose deliverable changed since: read by the server, since the digest of
+      // a revision has two forms (audit lot 3).
+      supabase.rpc("stale_revisions", { p_project_id: data.projectId }),
+      supabase
+        .from("derogation")
+        .select("revision_id, check_id, reason, author_id")
+        .eq("project_id", data.projectId),
+      // The checks each revision froze, with their results as displayed (fire safety masking,
+      // rule status): the stored content itself is not served to an account (audit lot 3).
+      supabase.rpc("revision_checks", { p_project_id: data.projectId }),
+    ]);
+    for (const r of [roles, members, revisions, stages, stale, derogations, frozen])
       if (r.error) throw new Error(r.error.message);
-    const digests = Object.fromEntries(
-      await Promise.all(
-        (deliverables.data ?? []).map(async (d) => {
-          const digest = await supabase.rpc("deliverable_digest", { p_deliverable_id: d.id });
-          return [d.id, digest.data ?? null] as const;
-        }),
-      ),
-    );
+    const changed = new Set(stale.data ?? []);
     return {
       userId: user.id,
       roles: (roles.data ?? []) as ProjectRole[],
@@ -87,7 +81,7 @@ export const getWorkflow = createServerFn({ method: "GET" })
           digest: r.content_digest,
           submittedBy: r.submitted_by,
           stage: stage?.stage ?? null,
-          stale: digests[r.deliverable_id] !== r.content_digest,
+          stale: changed.has(r.id),
           checks: (frozen.data ?? [])
             .filter((c) => c.revision_id === r.id)
             .sort((a, b) => a.ordinal - b.ordinal)
