@@ -5,6 +5,7 @@ pub mod kinds;
 pub mod friction;
 pub mod hazen;
 pub mod levels;
+pub mod piping;
 pub mod sprinkler;
 pub mod units;
 

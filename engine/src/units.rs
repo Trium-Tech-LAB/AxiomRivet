@@ -69,6 +69,10 @@ pub enum Dimension {
     /// The K factor of a sprinkler head (R65), in litres per minute per square root of bar. Only
     /// `head_discharge` reads it; it converts to no other dimension.
     KFactor,
+    /// A power per metre of pipe (R77): the loss per metre of an insulated pipe, in watts per
+    /// metre. It converts to no other dimension (a power over a length is no derived quantity of
+    /// the closed table of `quotient`).
+    PowerPerLength,
 }
 
 impl Dimension {
@@ -92,6 +96,7 @@ impl Dimension {
             Dimension::Duration => "h",
             Dimension::Charge => "Ah",
             Dimension::KFactor => "l/min/bar^0.5",
+            Dimension::PowerPerLength => "W/m",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
             Dimension::FlowPerPerson => "m3/s/pers",
@@ -258,6 +263,15 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         | "l/min/\u{221a}bar"
         | "l/(min.bar0.5)"
         | "l/(min.bar^0.5)" => (KFactor, 1, 1),
+        // R71, piping. A metre of water column is a pressure, exactly 9.80665 kilopascals
+        // (980665 / 100 pascals): "mCE", "m CE" and "mWC" fold to these two. A capital M before the
+        // letter is the refused mega prefix, never read as milli ("MCE" is not read). A slope is a
+        // ratio, however it is written; the loss per metre of an insulated pipe has its own
+        // dimension.
+        "mce" | "mwc" => (Pressure, 980_665, 100),
+        "mm/m" => (Ratio, 1, 1000),
+        "cm/m" => (Ratio, 1, 100),
+        "w/m" => (PowerPerLength, 1, 1),
         _ => return None,
     })
 }

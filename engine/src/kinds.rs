@@ -61,6 +61,16 @@ pub enum Kind {
     /// R66 with R25b: the stated loss per metre against the Hazen-Williams loss, bracketed by
     /// rationals Lean checks by integer powers (`hazen`).
     HazenWilliams,
+    /// R75: the probable flow of the outlets of a domestic water network, c S / sqrt(n - 1)
+    /// against the stated design flow, decided by squaring; the flow shown is rounded up
+    /// (`piping`).
+    Simultaneity,
+    /// R76: the flow of a gravity pipe, K S Rh^(2/3) i^(1/2) (Manning-Strickler), against the
+    /// flow it must carry, decided by sixth powers; the flow shown is rounded down (`piping`).
+    GravityFlow,
+    /// R77: the stated loss per metre of an insulated pipe against 2 pi lambda dT / ln(De / Di),
+    /// the logarithm bracketed by witnesses Lean checks with integer powers (`piping`).
+    Insulation,
 }
 
 pub struct KindDef {
@@ -271,6 +281,44 @@ pub const RULES: &[KindDef] = &[
         kind: Kind::Covers,
         comparators: MIN,
     },
+    // R72 to R77, piping: a capacity against what it feeds, a stated result against the one
+    // recomputed.
+    KindDef {
+        id: "transported_power_vs_emitters",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "pump_pressure_vs_network",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "expansion_vessel",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "domestic_simultaneity",
+        version: 1,
+        kind: Kind::Simultaneity,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "gravity_flow",
+        version: 1,
+        kind: Kind::GravityFlow,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "insulation_heat_loss_consistency",
+        version: 1,
+        kind: Kind::Insulation,
+        comparators: MAX,
+    },
     KindDef {
         id: "classification_match",
         version: 1,
@@ -294,6 +342,30 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
         "hazen_williams_consistency" => &["flow", "diameter", "coefficient", "stated"],
         "water_supply_vs_demand" => &["supply_pressure", "demand_pressure"],
         "tank_volume" => &["tank_volume", "flow", "duration"],
+        "pump_pressure_vs_network" => &["pump_available", "density"],
+        "transported_power_vs_emitters" => &[
+            "flow",
+            "density",
+            "heat_capacity",
+            "temperature_difference",
+        ],
+        "expansion_vessel" => &[
+            "vessel_volume",
+            "water_volume",
+            "expansion",
+            "initial_pressure",
+            "final_pressure",
+            "atmospheric_pressure",
+        ],
+        "domestic_simultaneity" => &["design_flow", "coefficient", "count"],
+        "gravity_flow" => &["flow", "strickler", "wetted_area", "hydraulic_radius", "slope"],
+        "insulation_heat_loss_consistency" => &[
+            "conductivity",
+            "temperature_difference",
+            "outer_diameter",
+            "inner_diameter",
+            "stated",
+        ],
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
         "breaking_capacity_vs_short_circuit" => &["breaking_capacity", "short_circuit_current"],
@@ -391,7 +463,11 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
             ("design_area", &["density", "area"]),
             ("allowance", &[]),
         ],
-        "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" => &[
+        // R72: the power of each emitter or unit the flow feeds.
+        "transported_power_vs_emitters" => &[("emitter", &[])],
+        // R75: the base flow of each outlet.
+        "domestic_simultaneity" => &[("outlet", &[])],
+        "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" | "pump_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
             ("component", &[]),
@@ -645,6 +721,9 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::Friction => crate::friction::friction(request, &inputs),
         Kind::HeadDischarge => crate::sprinkler::head_discharge(request, &inputs),
         Kind::HazenWilliams => crate::hazen::hazen_williams(request, &inputs),
+        Kind::Simultaneity => crate::piping::simultaneity(request, &inputs),
+        Kind::GravityFlow => crate::piping::gravity_flow(request, &inputs),
+        Kind::Insulation => crate::piping::insulation(request, &inputs),
     }
 }
 
@@ -678,7 +757,7 @@ fn ratio(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
 }
 
 /// Reads every item of a one-field list, all of one dimension (the first item's).
-fn plain_list(
+pub(crate) fn plain_list(
     inputs: &Inputs,
     prefix: &str,
     dimension: Option<Dimension>,
@@ -793,13 +872,16 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             inputs.read("short_circuit_current", Dimension::Current)?,
             Dimension::Current,
         ),
-        "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" => {
-            // The same network, against the fan's available pressure or the pressure available
-            // to the sprinkler path (R66): the capacity input is the only difference.
-            let capacity = if rule.id == "fan_pressure_vs_network" {
-                "fan_available"
-            } else {
-                "available_pressure"
+        "transported_power_vs_emitters" => crate::piping::transported_power(inputs)?,
+        "expansion_vessel" => crate::piping::expansion_vessel(inputs)?,
+        "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" | "pump_pressure_vs_network" => {
+            // The same network, against the fan's available pressure, the pressure available to
+            // the sprinkler path (R66) or the pump's (R73): the capacity input is the only
+            // difference.
+            let capacity = match rule.id {
+                "fan_pressure_vs_network" => "fan_available",
+                "pump_pressure_vs_network" => "pump_available",
+                _ => "available_pressure",
             };
             let fan = inputs.read(capacity, Dimension::Pressure)?;
             let sections = inputs.count("section", true)?;
@@ -874,6 +956,8 @@ fn reference_side(id: &str) -> &'static str {
         "sprinkler_design_flow" => "design_area",
         "water_supply_vs_demand" => "demand_pressure",
         "tank_volume" => "flow",
+        "transported_power_vs_emitters" => "emitter",
+        "expansion_vessel" => "water_volume",
         "device_rating_vs_design_current" => "design_current",
         "permissible_current_vs_device" => "device_rating",
         "breaking_capacity_vs_short_circuit" => "short_circuit_current",
@@ -945,7 +1029,7 @@ fn sprinkler_design_flow(inputs: &Inputs) -> Result<(BigRational, BigRational, D
 }
 
 /// A number of devices is a whole number.
-fn whole(value: &BigRational, name: &str) -> Result<(), String> {
+pub(crate) fn whole(value: &BigRational, name: &str) -> Result<(), String> {
     if value.is_integer() && !value.is_negative() {
         Ok(())
     } else {
