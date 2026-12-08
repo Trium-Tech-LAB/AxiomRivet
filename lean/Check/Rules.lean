@@ -705,11 +705,10 @@ def Problem.carried (p : Problem) : Nat × Nat :=
   | _ => (0, 1)
 
 /-- R74: the volume required, V e (Pf + Pa) / (Pf - Pi) (fixed inputs: the vessel, V, e, Pi, Pf,
-then Pa when the note states an atmospheric pressure). The difference is natural subtraction, which
-`wellFormed` keeps positive. -/
+then Pa, the atmospheric pressure the note states, zero when the pressures are absolute). The
+difference is natural subtraction, which `wellFormed` keeps positive. -/
 def Problem.vesselRequired (p : Problem) : Nat × Nat :=
   match p.ins with
-  | [_, v, e, pi, pf] => fdiv (fmul (fmul v.si e.si) pf.si) (fdist pf.si pi.si)
   | [_, v, e, pi, pf, pa] => fdiv (fmul (fmul v.si e.si) (fadd pf.si pa.si)) (fdist pf.si pi.si)
   | _ => (0, 1)
 
@@ -1123,15 +1122,14 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (p.ins.getD 3 p.a).num > 0 && (p.ins.getD 3 p.a).unit != .degCNeg &&
       boundOf p.bound .power && (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
   | .expansionVessel =>
-    -- A minimum; the vessel, the water volume, the expansion coefficient and the pressures; the
-    -- atmospheric pressure (sixth input) when given; the final pressure above the initial one.
-    let pa := p.ins.getD 5 p.a
-    let pressures := dimsAre (p.ins.take 5) [.volume, .volume, .ratio, .pressure, .pressure] &&
-      (p.ins.length == 5 || (p.ins.length == 6 && pa.hasDim .pressure && pa.num > 0))
-    p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && pressures &&
+    -- A minimum; the vessel, the water volume, the expansion coefficient, the pressures and the
+    -- atmospheric pressure (sixth input, required, zero when the pressures are absolute); the
+    -- final pressure above the initial one, the initial one absolute positive.
+    dimsAre p.ins [.volume, .volume, .ratio, .pressure, .pressure, .pressure] &&
+      p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
       (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 2 p.a).num > 0 &&
       flt (p.ins.getD 3 p.a).si (p.ins.getD 4 p.a).si &&
-      (fadd (p.ins.getD 3 p.a).si (if p.ins.length == 6 then pa.si else (0, 1))).1 > 0 &&
+      (fadd (p.ins.getD 3 p.a).si (p.ins.getD 5 p.a).si).1 > 0 &&
       boundOf p.bound .volume
   | .simultaneity =>
     -- A minimum; the outlets' flows positive, as many as the count, two at least; a positive

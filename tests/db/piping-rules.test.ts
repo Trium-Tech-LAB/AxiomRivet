@@ -288,11 +288,11 @@ describe("piping rules through the database, the engine and Lean", () => {
     }
   });
 
-  it("reads the vessel with absolute pressures and no atmospheric pressure", async () => {
+  it("reads the vessel with absolute pressures and an atmospheric pressure of zero", async () => {
     // 0.85 x 0.0312 x 4.7 / 2.4 = 51.935 l exactly: a minimum holds on it and a strict one fails.
-    const { atmospheric_pressure: _, ...rest } = VESSEL;
     const absolute: Inputs = {
-      ...rest,
+      ...VESSEL,
+      atmospheric_pressure: ["0", "bar"],
       vessel_volume: ["51,935", "l"],
       initial_pressure: ["2,3", "bar"],
       final_pressure: ["4,7", "bar"],
@@ -394,8 +394,9 @@ describe("what each piping rule binds, and the inputs it reads", () => {
         lists: "section.loss_per_m,section.length,fitting.zeta,fitting.velocity,component",
       },
       expansion_vessel: {
-        required: "vessel_volume,water_volume,expansion,initial_pressure,final_pressure",
-        optional: "atmospheric_pressure",
+        required:
+          "vessel_volume,water_volume,expansion,initial_pressure,final_pressure,atmospheric_pressure",
+        optional: "",
         lists: "",
       },
       domestic_simultaneity: {
@@ -535,6 +536,19 @@ describe("what the piping rules refuse: no result", () => {
     const result = await run(id);
     expect(refused(result)).toEqual(["not_verifiable", "too_close_to_decide"]);
     expect(result.assurance).not.toBe("formal_proof");
+  });
+
+  it("does not run gauge pressures without the atmospheric pressure (review M1)", async () => {
+    // Gauge pressures with no atmospheric pressure were silently taken as absolute: 40.89 l read
+    // against a vessel of 45 l satisfied, where 1.0133 bar makes the vessel short (52.08 l).
+    const { atmospheric_pressure: _, ...gauge } = VESSEL;
+    const id = await check("expansion_vessel", await requirement(R("volume", "ge", "0", "l")));
+    await enterAll(id, { ...gauge, vessel_volume: ["45", "l"], final_pressure: ["3,7", "bar"] });
+    expect((await runCheck(db, serviceClient(), userId, id)).ok).toBe(false);
+    expect(ok(await db.from("check_result").select("id").eq("check_id", id))).toEqual([]);
+    // With the atmospheric pressure it runs and the vessel is short.
+    await enterValidated(db, id, "atmospheric_pressure", "1,0133", "bar");
+    expect((await run(id)).displayed_state).toBe("violated");
   });
 
   it("does not run with a required input missing", async () => {

@@ -72,11 +72,9 @@ pub(crate) fn expansion_vessel(
     let expansion = inputs.positive("expansion", Dimension::Ratio)?;
     let initial = inputs.read("initial_pressure", Dimension::Pressure)?;
     let fin = inputs.read("final_pressure", Dimension::Pressure)?;
-    let atmospheric = if inputs.map.contains_key("atmospheric_pressure") {
-        inputs.positive("atmospheric_pressure", Dimension::Pressure)?
-    } else {
-        zero()
-    };
+    // Required: an absent value would silently take gauge pressures as absolute. An explicit 0
+    // states that the pressures are already absolute (a negative value does not parse).
+    let atmospheric = inputs.read("atmospheric_pressure", Dimension::Pressure)?;
     let (initial_abs, final_abs) = (&initial + &atmospheric, &fin + &atmospheric);
     if !initial_abs.is_positive() {
         return Err("non_positive_input:initial_pressure".into());

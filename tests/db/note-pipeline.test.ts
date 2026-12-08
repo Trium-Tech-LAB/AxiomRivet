@@ -537,8 +537,8 @@ const CASES: Case[] = [
     },
     expected: "satisfied",
   },
-  // R74: absolute pressures (2.3 and 4.7 bar), no atmospheric pressure: 0.85 x 0.0312 x 4.7 / 2.4 =
-  // 51.935 l required, against a vessel of 51.9 l: fails.
+  // R74: absolute pressures (2.3 and 4.7 bar), an atmospheric pressure of 0 stated (the input is
+  // required): 0.85 x 0.0312 x 4.7 / 2.4 = 51.935 l required, against a vessel of 51.9 l: fails.
   {
     rule: "expansion_vessel",
     trade: "piping",
@@ -549,6 +549,7 @@ const CASES: Case[] = [
       expansion: ["0,0312", ""],
       initial_pressure: ["2,3", "bar"],
       final_pressure: ["4,7", "bar"],
+      atmospheric_pressure: ["0", "bar"],
     },
     expected: "violated",
   },

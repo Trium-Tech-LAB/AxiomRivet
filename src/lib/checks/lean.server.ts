@@ -128,7 +128,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "93411e74f401000cf14893aa613ebaad868e27edb5e75db9ca28a07c8752fa26",
+  "Check/Rules.lean": "078a31cadb95e1048f492e8fa69bae4554d5861e3366aef02b5e29cfb526106b",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -980,14 +980,15 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         "final_pressure",
       ];
       const values = names.map(input);
+      // The atmospheric pressure is required (an explicit 0 when the pressures are absolute).
       const atmospheric = input("atmospheric_pressure");
-      if (values.some((v) => v === null)) return null;
+      if (values.some((v) => v === null) || !atmospheric) return null;
       return {
         ...base,
         method: "expansionVessel",
         a: null,
         b: null,
-        ins: [...(values as Written[]), ...(atmospheric ? [atmospheric] : [])],
+        ins: [...(values as Written[]), atmospheric],
       };
     }
     // R75: E^2 (n - 1) against (c S)^2; the probable flow shown, rounded up, is checked.

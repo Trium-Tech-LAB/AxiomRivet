@@ -88,10 +88,15 @@ whose margin is its threshold.
 - **`expansion_vessel` (R74)**: the stated volume of the vessel (A) against the volume required,
   V · e · Pf / (Pf − Pi), V the water volume of the installation, e its expansion coefficient (a
   pure number), Pi and Pf the initial and final pressures in absolute terms (B). Fixed inputs
-  `vessel_volume`, `water_volume`, `expansion`, `initial_pressure`, `final_pressure`; optional
-  `atmospheric_pressure`. A note that states gauge pressures gives the atmospheric pressure it
-  assumes, which is added to both; without it, the pressures are taken as absolute. The final
-  pressure must exceed the initial one. Exact rationals; a relative reserve multiplies the volume
+  `vessel_volume`, `water_volume`, `expansion`, `initial_pressure`, `final_pressure` and
+  `atmospheric_pressure`, **all required** (review of 1.6, M1). A note that states gauge pressures
+  gives the atmospheric pressure it assumes, which is added to both; a note that states absolute
+  pressures enters an atmospheric pressure of **0**, explicitly. Without the input the check does
+  not run (the engine says `missing_input:atmospheric_pressure`): omitting it used to take gauge
+  pressures as absolute and understated the volume required by about a quarter (850 l, e = 0,0312,
+  1,3 and 3,7 bar gauge: 40,89 l instead of 52,08 l with 1,0133 bar). The initial pressure with the
+  atmospheric pressure added must be positive, the atmospheric pressure is never negative. The
+  final pressure must exceed the initial one. Exact rationals; a relative reserve multiplies the volume
   required. Lean method `expansionVessel`. Requirement kinds: `volume` or `ratio`.
 - **`domestic_simultaneity` (R75)**: the probable flow of the outlets of a domestic water
   network, Qp = c · S / √(n − 1), c the simultaneity coefficient the note states (a pure number),
@@ -169,7 +174,9 @@ formal proof:
   rule).
 - `too_close_to_decide`: a deviation of R77 inside the second bracket (or a ratio of diameters so
   close to one that the logarithm has no lower witness).
-- A required input missing: the check does not run and no result is recorded.
+- `missing_input:atmospheric_pressure` from the engine when a request reaches it without the
+  atmospheric pressure of R74; at entry a required input missing means the check does not run and
+  no result is recorded.
 
 ## Choices
 
@@ -180,8 +187,8 @@ The most cautious, which a practitioner may revise:
   properties of water and the atmospheric pressure are inputs. A note with a coefficient the tool
   does not read stays "not checked by the engine" with a human review (R19);
 - the slope must carry a unit; a bare number is refused rather than guessed;
-- the atmospheric pressure is optional and its absence means that the pressures are absolute: the
-  tool never adds a standard atmosphere of its own;
+- the atmospheric pressure of R74 is required, 0 meaning that the pressures are absolute: the tool
+  never adds a standard atmosphere of its own and never assumes that a pressure is absolute;
 - the count of R75 must equal the number of outlets listed, so that the sum and the count describe
   one network, and is two at least;
 - the demand shown is rounded up and the capacity shown is rounded down, so that a displayed value
@@ -204,7 +211,17 @@ The most cautious, which a practitioner may revise:
   than about that share of the loss is `too_close_to_decide` however thin the bracket of the
   logarithm; the ratio of diameters is limited to ln r below 5.
 - Lean accepts at most 12 decimals and 24 digits in the written inputs of R77, and 12 decimals for
-  the displayed flows of R75 and R76.
+  the displayed flows of R75 and R76. A flow shown in l/h may therefore sit within 1e-12 m3/s of
+  the bound it is compared with (the display rounds, the certificate does not: the certificate and
+  the state stay right).
+- A metre of water column is exactly 9806,65 Pa; the head of a pump in metres of hot water or of a
+  glycol mixture is not (about 3 % less pressure at 80 °C than the same head of cold water). A note
+  must state the head as a pressure, or the person converts it with the density of the fluid; the
+  tool does not.
+- A bare expansion coefficient meant as a percentage ("3,12" for 3,12 %) is read as 3,12, that is
+  312 %: the volume required is overstated, so a vessel that is large enough shows a false
+  `violated`, the safe direction. The pure number is read as written, and the note should write
+  0,0312.
 - The sampled audit of this package (M-piping) is `evals/PIPING.md` (R78); its datasheets are the
   next section.
 

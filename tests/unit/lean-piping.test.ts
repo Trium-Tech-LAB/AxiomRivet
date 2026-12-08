@@ -40,13 +40,14 @@ const pump = (available: Q): Record<string, Q> => ({
   "component.1": q("25", "kPa"),
 });
 
-/** V = 0.85 x 0.0312 x 4.7 / 2.4 m3 = 51.935 l, absolute pressures. */
+/** V = 0.85 x 0.0312 x 4.7 / 2.4 m3 = 51.935 l, absolute pressures (an atmospheric pressure of 0). */
 const vessel = (volume: string, extra: Record<string, Q> = {}): Record<string, Q> => ({
   vessel_volume: q(volume, "l"),
   water_volume: q("850", "l"),
   expansion: q("0,0312", "1"),
   initial_pressure: q("2,3", "bar"),
   final_pressure: q("4,7", "bar"),
+  atmospheric_pressure: q("0", "bar"),
   ...extra,
 });
 
@@ -374,19 +375,23 @@ describe("piping rules in Lean (R72 to R77)", () => {
     const { input } = await leanInput(v);
     const ins = input.ins as Q[];
     // The final pressure at the initial one, below it.
-    expect(await check(v, { ins: [ins[0], ins[1], ins[2], ins[3], ins[3]] as Q[] })).toEqual(
-      rejected,
-    );
-    expect(await check(v, { ins: [ins[0], ins[1], ins[2], ins[4], ins[3]] as Q[] })).toEqual(
-      rejected,
-    );
-    // An atmospheric pressure of zero, a seventh input.
+    expect(
+      await check(v, { ins: [ins[0], ins[1], ins[2], ins[3], ins[3], ins[5]] as Q[] }),
+    ).toEqual(rejected);
+    expect(
+      await check(v, { ins: [ins[0], ins[1], ins[2], ins[4], ins[3], ins[5]] as Q[] }),
+    ).toEqual(rejected);
+    // The atmospheric pressure is required: five inputs are refused, an explicit zero is proved.
+    expect(await check(v, { ins: ins.slice(0, 5) })).toEqual(rejected);
+    expect((await check(v, { ins }))[0]).not.toEqual(rejected[0]);
+    // The atmospheric pressure in another dimension, a seventh input.
+    expect(await check(v, { ins: [...ins.slice(0, 5), q("1", "l")] as Q[] })).toEqual(rejected);
     expect(await check(v, { ins: [...ins, q("0", "bar")] })).toEqual(rejected);
     expect(await check(v, { ins: [...ins, q("1", "bar"), q("1", "bar")] })).toEqual(rejected);
     // A zero expansion coefficient.
-    expect(await check(v, { ins: [ins[0], ins[1], q("0", "1"), ins[3], ins[4]] as Q[] })).toEqual(
-      rejected,
-    );
+    expect(
+      await check(v, { ins: [ins[0], ins[1], q("0", "1"), ins[3], ins[4], ins[5]] as Q[] }),
+    ).toEqual(rejected);
     const p = request("transported_power_vs_emitters", network("52000", "61000"), q("0", "W"));
     const power = await leanInput(p);
     const pins = power.input.ins as Q[];

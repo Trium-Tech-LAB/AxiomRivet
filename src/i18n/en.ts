@@ -1383,9 +1383,11 @@ export const en = {
       vessel_volume: "Volume of the expansion vessel",
       water_volume: "Water volume of the installation",
       expansion: "Expansion coefficient of the water, as the note states it",
-      initial_pressure: "Initial (filling) pressure",
-      final_pressure: "Final (maximum) pressure",
-      atmospheric_pressure: "Atmospheric pressure the note adds to gauge pressures",
+      initial_pressure:
+        "Initial (filling) pressure (gauge, or absolute with an atmospheric pressure of 0)",
+      final_pressure:
+        "Final (maximum) pressure (gauge, or absolute with an atmospheric pressure of 0)",
+      atmospheric_pressure: "Atmospheric pressure (0 if the pressures are absolute)",
       outlet: "Outlet (base flow)",
       strickler: "Strickler coefficient K (m^(1/3)/s), as the note states it",
       wetted_area: "Wetted area",

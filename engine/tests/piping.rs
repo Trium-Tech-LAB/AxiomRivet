@@ -289,7 +289,8 @@ fn vessel(volume: &str) -> Value {
     })
 }
 
-/// The same vessel with absolute pressures (2.3 and 4.7 bar), no atmospheric pressure: 51.935 l.
+/// The same vessel with absolute pressures (2.3 and 4.7 bar), an atmospheric pressure of 0 stated
+/// (the input is required, 0 meaning that the pressures are already absolute): 51.935 l.
 fn absolute(volume: &str) -> Value {
     json!({
         "vessel_volume": q(volume, "l"),
@@ -297,6 +298,7 @@ fn absolute(volume: &str) -> Value {
         "expansion": q("0,0312", "1"),
         "initial_pressure": q("2,3", "bar"),
         "final_pressure": q("4,7", "bar"),
+        "atmospheric_pressure": q("0", "bar"),
     })
 }
 
@@ -343,18 +345,31 @@ fn expansion_vessel_refusals() {
     assert_eq!(reason(&with("expansion", q("0", "1"))), "non_positive_input:expansion");
     assert_eq!(reason(&with("water_volume", q("0", "l"))), "non_positive_input:water_volume");
     assert_eq!(reason(&with("initial_pressure", q("0", "bar"))), "non_positive_input:initial_pressure");
-    assert_eq!(reason(&with("atmospheric_pressure", q("0", "bar"))), "non_positive_input:atmospheric_pressure");
+    // An atmospheric pressure of zero is the explicit "absolute" and is allowed; a negative one,
+    // a missing one and a wrong dimension are not.
+    assert_eq!(with("atmospheric_pressure", q("0", "bar"))["state"], "satisfied");
+    assert_eq!(reason(&with("atmospheric_pressure", q("-1", "bar"))), "invalid_value:atmospheric_pressure");
+    assert_eq!(reason(&with("atmospheric_pressure", q("1", "l"))), "dimension_mismatch:atmospheric_pressure");
     assert_eq!(reason(&with("expansion", q("3", "bar"))), "dimension_mismatch:expansion");
     assert_eq!(reason(&with("vessel_volume", q("60", "m3/s"))), "dimension_mismatch:vessel_volume");
     assert_eq!(
         reason(&eval(req(rule, "le", absolute("60"), q("0", "l")))),
         "comparator_not_supported"
     );
+    // The atmospheric pressure is required: a note that states gauge pressures and none is never
+    // silently taken as absolute (850 l, gauge 1.3 and 3.7 bar, a vessel of 45 l).
+    let mut gauge_only = vessel("45");
+    gauge_only.as_object_mut().unwrap().remove("atmospheric_pressure");
+    assert_eq!(reason(&eval(min(rule, gauge_only, q("0", "l")))), "missing_input:atmospheric_pressure");
     // A gauge initial pressure of zero is allowed once the atmospheric pressure is stated.
     let mut gauge = absolute("60");
     gauge["initial_pressure"] = q("0", "bar");
     gauge["atmospheric_pressure"] = q("1", "bar");
     assert_eq!(eval(min(rule, gauge, q("0", "l")))["state"], "satisfied");
+    // An initial pressure of zero with an atmospheric pressure of zero is not positive.
+    let mut zero = absolute("60");
+    zero["initial_pressure"] = q("0", "bar");
+    assert_eq!(reason(&eval(min(rule, zero, q("0", "l")))), "non_positive_input:initial_pressure");
 }
 
 // ---- R75: domestic water simultaneity ---------------------------------------------------------

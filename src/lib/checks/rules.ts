@@ -415,13 +415,7 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   tank_volume: ["tank_volume", "flow", "duration"],
   transported_power_vs_emitters: FIXED_INPUTS.transported_power_vs_emitters ?? [],
   pump_pressure_vs_network: ["pump_available"],
-  expansion_vessel: [
-    "vessel_volume",
-    "water_volume",
-    "expansion",
-    "initial_pressure",
-    "final_pressure",
-  ],
+  expansion_vessel: FIXED_INPUTS.expansion_vessel ?? [],
   domestic_simultaneity: FIXED_INPUTS.domestic_simultaneity ?? [],
   gravity_flow: FIXED_INPUTS.gravity_flow ?? [],
   insulation_heat_loss_consistency: FIXED_INPUTS.insulation_heat_loss_consistency ?? [],
@@ -434,7 +428,6 @@ const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   voltage_drop: ["voltage"],
   heat_loss_consistency: ["air_flow", "air_heat_capacity"],
   pump_pressure_vs_network: ["density"],
-  expansion_vessel: ["atmospheric_pressure"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */

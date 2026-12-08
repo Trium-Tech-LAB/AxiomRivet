@@ -1407,9 +1407,11 @@ export const fr: Messages = {
       vessel_volume: "Volume du vase d'expansion",
       water_volume: "Volume d'eau de l'installation",
       expansion: "Coefficient de dilatation de l'eau, comme l'indique la note",
-      initial_pressure: "Pression initiale (de remplissage)",
-      final_pressure: "Pression finale (maximale)",
-      atmospheric_pressure: "Pression atmosphérique que la note ajoute aux pressions relatives",
+      initial_pressure:
+        "Pression initiale (de remplissage), relative, ou absolue avec une pression atmosphérique de 0",
+      final_pressure:
+        "Pression finale (maximale), relative, ou absolue avec une pression atmosphérique de 0",
+      atmospheric_pressure: "Pression atmosphérique (0 si les pressions sont absolues)",
       outlet: "Point de puisage (débit de base)",
       strickler: "Coefficient de Strickler K (m^(1/3)/s), comme l'indique la note",
       wetted_area: "Section mouillée",
