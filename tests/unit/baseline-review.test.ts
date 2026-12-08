@@ -229,11 +229,30 @@ describe("R81: values that differ between pieces", () => {
       req({
         documentId: "dpgf",
         pieceKind: "dpgf",
-        passage: "2.1 CTA 4 000 m3/h",
+        passage: "2.1 Centrale de traitement d'air 4 000 m3/h",
         threshold: "4000",
       }),
     ]);
     expect(found.map((f) => f.object)).toEqual(["art:wp:2.1"]);
+  });
+
+  it("pairs equipment named in one article by its tag, never by the article", () => {
+    const side = (doc: string, kind: string, tag: string, threshold: string) =>
+      req({
+        documentId: doc,
+        pieceKind: kind,
+        article: "2.1",
+        passage: `2.1 ${tag} ${threshold} m3/h`,
+        threshold,
+        versionId: `${doc}-${tag}`,
+      });
+    const found = findDifferingValues([
+      side("cctp", "cctp", "CTA-01", "5000"),
+      side("cctp", "cctp", "CTA-02", "4000"),
+      side("dpgf", "dpgf", "CTA-01", "5000"),
+      side("dpgf", "dpgf", "CTA-02", "4000"),
+    ]);
+    expect(found).toEqual([]);
   });
 });
 
@@ -251,8 +270,10 @@ const value = (o: Partial<TableValue> & { value: string }): TableValue => ({
 
 describe("R82: the arithmetic of a table", () => {
   it("states the rounding allowance exactly", () => {
-    expect(roundingAllowance(["450", "300"], 3)).toBe("1.5");
-    expect(roundingAllowance(["0.25"], 1)).toBe("0.005");
+    expect(roundingAllowance(["450", "300", "750"])).toBe("1.5");
+    expect(roundingAllowance(["0.25"])).toBe("0.005");
+    // Each value at its own precision: 100 and 100 against 200.5 allow 0.5 + 0.5 + 0.05.
+    expect(roundingAllowance(["100", "100", "200.5"])).toBe("1.05");
   });
 
   it("sums the values above a total, within one table", () => {

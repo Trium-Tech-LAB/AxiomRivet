@@ -327,11 +327,13 @@ async function download(user: Client, path: string | null): Promise<Uint8Array |
 
 // R79: what was read of each piece; a drawing's tags on its text layer, never the OCR.
 async function readingPass(ctx: Context): Promise<PassOutcome> {
-  const read = must(
-    await ctx.user
+  const read = await all((from, to) =>
+    ctx.user
       .from("baseline_review_reading")
       .select("document_id")
-      .eq("review_id", ctx.run.id),
+      .eq("review_id", ctx.run.id)
+      .order("document_id")
+      .range(from, to),
   );
   const done = new Set(read.map((r) => r.document_id));
   const todo = ctx.documents.filter((d) => !done.has(d.document_id)).slice(0, BATCH.readings);

@@ -41,11 +41,14 @@ const TOTAL = /\b(total|totaux|sous[- ]total|somme|sum|subtotal|grand total)\b/i
 
 const decimals = (value: string) => value.split(".")[1]?.length ?? 0;
 
-/** Half a unit of the last decimal shown, times `count`, written as a decimal. */
-export function roundingAllowance(values: string[], count: number): string {
+/**
+ * The rounding of what is written: half a unit of each value's own last decimal, summed, written
+ * as a decimal. The values are in one unit (the callers compare only values of one unit).
+ */
+export function roundingAllowance(values: string[]): string {
   const d = Math.max(0, ...values.map(decimals));
-  // 0.5 × 10^-d × count, exactly, as a decimal string.
-  const numerator = BigInt(5 * count);
+  // Σ 0.5 × 10^-dᵢ, exactly: Σ 5 × 10^(d - dᵢ) over 10^(d + 1).
+  const numerator = values.reduce((n, v) => n + 5n * 10n ** BigInt(d - decimals(v)), 0n);
   const scale = d + 1;
   const text = numerator.toString().padStart(scale + 1, "0");
   const whole = text.slice(0, text.length - scale);
@@ -89,7 +92,8 @@ function totals(values: TableValue[]): TableCheck[] {
     if (!column) continue;
     const above = parts.get(column) ?? [];
     if (v.label && TOTAL.test(v.label)) {
-      const same = above.filter((p) => p.kind === v.kind);
+      // Parts of the total's own unit only: a column mixing units is left to a person.
+      const same = above.filter((p) => p.kind === v.kind && p.unit === v.unit);
       if (same.length >= 2 && same.length === above.length && same.length <= 200)
         out.push({
           kind: "table_total",
@@ -105,7 +109,7 @@ function totals(values: TableValue[]): TableCheck[] {
           ],
           requirement: {
             comparator: "le",
-            threshold: roundingAllowance([v.value, ...same.map((p) => p.value)], same.length + 1),
+            threshold: roundingAllowance([v.value, ...same.map((p) => p.value)]),
             unit: v.unit as string,
           },
           cites: [v, ...same],
@@ -144,7 +148,7 @@ function velocities(values: TableValue[]): TableCheck[] {
       ],
       requirement: {
         comparator: "le",
-        threshold: roundingAllowance([stated.value], 1),
+        threshold: roundingAllowance([stated.value]),
         unit: stated.unit as string,
       },
       cites: [flow, area, stated],
@@ -177,7 +181,7 @@ function balances(values: TableValue[]): TableCheck[] {
     };
     const supply = side(SUPPLY, EXTRACT);
     const extract = side(EXTRACT, SUPPLY);
-    if (!supply || !extract) continue;
+    if (!supply || !extract || supply.unit !== extract.unit) continue;
     out.push({
       kind: "table_balance",
       object:
@@ -192,7 +196,7 @@ function balances(values: TableValue[]): TableCheck[] {
       ],
       requirement: {
         comparator: "le",
-        threshold: roundingAllowance([supply.value, extract.value], 2),
+        threshold: roundingAllowance([supply.value, extract.value]),
         unit: supply.unit as string,
       },
       cites: [supply, extract],

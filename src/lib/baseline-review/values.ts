@@ -1,7 +1,8 @@
 // R81: values that differ between pieces, found by the server, never by the model. Pure.
 //
 // Two requirements (proposed or validated) are paired only when they name the same object: the
-// same equipment tag, or the same article number on a CCTP and a DPGF row of one work package.
+// same equipment tag, or, when neither names equipment, the same article number on a CCTP and a
+// DPGF row of one work package.
 // A general value and a value for one room or one piece of equipment are different objects and
 // are never paired. Values are compared exactly, in the base unit of their dimension, with the
 // same quantity kind and the same comparator; a unit the server cannot convert is never compared.
@@ -46,7 +47,10 @@ export function objectsOf(r: StatedRequirement): string[] {
       : r.pieceKind === "cctp" && r.article
         ? normalArticle(r.article)
         : null;
-  if (article) objects.push(`art:${r.workPackageId ?? "common"}:${article}`);
+  // An article covering several pieces of equipment is no single object: a requirement that names
+  // its equipment is paired by that tag only, never by its article.
+  if (article && objects.length === 0)
+    objects.push(`art:${r.workPackageId ?? "common"}:${article}`);
   return objects;
 }
 

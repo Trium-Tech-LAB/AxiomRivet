@@ -14,6 +14,7 @@ import {
   PASS_ORDER,
   type PieceKind,
   passApplies,
+  passOf,
   type ReviewPass,
   type TriageStatus,
 } from "./review";
@@ -396,6 +397,10 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
   });
   const passes = r.passes as ReviewPass[];
   const donePasses = new Set(steps.filter((s) => s.state === "done").map((s) => s.pass));
+  // Passes that compared again: done with no reason (not "nothing to compare", not a stop).
+  const comparedAgain = new Set(
+    steps.filter((s) => s.state === "done" && !s.reason).map((s) => s.pass),
+  );
   const reading = new Map(readings.map((x) => [x.document_id, x]));
   // The stop each model pass ended on, when it ended on one.
   const stopOf = new Map<ReviewPass, string>();
@@ -511,7 +516,11 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
     pieceListId: r.piece_list_id,
     documents: sheets,
     findings: findingViews,
-    lifted: comparison.lifted.map((f) => ({ kind: f.kind, objectKey: f.objectKey })),
+    // Lifted only where this run's pass went to its end: a pass not chosen, not reached or stopped
+    // checked nothing again.
+    lifted: comparison.lifted
+      .filter((f) => comparedAgain.has(passOf(f.kind)))
+      .map((f) => ({ kind: f.kind, objectKey: f.objectKey })),
     ended,
     stops: steps
       .filter(
