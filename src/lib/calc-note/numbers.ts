@@ -78,6 +78,25 @@ const WRITTEN_UNITS = [
   "W/(m.K)",
   "W/(m·K)",
   "W/m/K",
+  // The same conductivity written another way (review of 1.6, S2), before "W/m" which would cut
+  // it short and read it as a loss per metre of pipe: folded to the engine's "w/(m.k)" below. A
+  // difference in degrees Celsius is a number of kelvin.
+  "W/(m.°C)",
+  "W/(m·°C)",
+  "W/(m°C)",
+  "W/m.K",
+  "W/m·K",
+  "W/m K",
+  "W/m\u00a0K",
+  "W/m\u202fK",
+  "W/mK",
+  "W/m-K",
+  "W/m.°C",
+  "W/m·°C",
+  "W/m °C",
+  "W/m\u00a0°C",
+  "W/m\u202f°C",
+  "W/m°C",
   "Wh/(m³.K)",
   "Wh/(m³·K)",
   "Wh/(m3.K)",
@@ -98,10 +117,24 @@ const WRITTEN_UNITS = [
   "Pa",
   // A metre of water column (R71), before the metre it starts with. Only the lower-case m: a
   // capital M before a letter is a mega prefix, never read (the engine refuses it too).
+  // A head per metre of pipe is listed as written, with no kind: the engine does not convert it,
+  // so no rule reads it, and it is never read as a head (review of 1.6, S2).
+  "mCE/m",
+  "m CE/m",
+  "m\u00a0CE/m",
+  "m\u202fCE/m",
+  "mWC/m",
+  "m WC/m",
+  "m\u00a0WC/m",
+  "m\u202fWC/m",
   "mCE",
   "m CE",
+  "m\u00a0CE",
+  "m\u202fCE",
   "mWC",
   "m WC",
+  "m\u00a0WC",
+  "m\u202fWC",
   // Power, power per area, per length, energy. "W/m" after "W/m/K" and "W/(m.K)" above, which it
   // would otherwise cut short.
   "W/m²",
@@ -192,6 +225,17 @@ const ALIASES: Record<string, string> = {
   "l/min/\u221abar": "l/min/bar0.5",
   "l/(min.bar0.5)": "l/min/bar0.5",
   "l/(min.bar^0.5)": "l/min/bar0.5",
+  // A thermal conductivity, one way or another: the engine reads "w/(m.k)" (review of 1.6, S2).
+  "w/m.k": "w/(m.k)",
+  "w/m\u00b7k": "w/(m.k)",
+  "w/mk": "w/(m.k)",
+  "w/m-k": "w/(m.k)",
+  "w/m.\u00b0c": "w/(m.k)",
+  "w/m\u00b7\u00b0c": "w/(m.k)",
+  "w/m\u00b0c": "w/(m.k)",
+  "w/(m.\u00b0c)": "w/(m.k)",
+  "w/(m\u00b7\u00b0c)": "w/(m.k)",
+  "w/(m\u00b0c)": "w/(m.k)",
 };
 
 /**
@@ -237,9 +281,23 @@ export function canonicalUnit(written: string): { unit: string; kind: QuantityKi
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-const UNIT_ALTERNATION = WRITTEN_UNITS.map(escapeRegExp).join("|");
-/** A unit ends where no letter, digit or superscript follows ("m" must not read "mois"). */
-const UNIT_END = "(?![\\p{L}\\p{N}²³])";
+/**
+ * What after a bare metre makes it a head in metres of water column and no length: "12 m C.E.",
+ * "12 m ce", "12 m wc", "12 m H2O", "12 m de colonne d'eau", "12 m d'eau" (the spellings "m CE",
+ * "m WC" are units of their own, listed before; review of 1.6, S2). Case as written, so that
+ * "central" and "de long" stay lengths.
+ */
+const HEAD_AFTER_METRE =
+  "[ \\u00a0\\u202f]*(?:[cC]\\.?[eE](?![\\p{L}\\p{N}])|[wW][cC](?![\\p{L}\\p{N}])|[hH]2[oO](?![\\p{L}\\p{N}])|[dD](?:[eE][ \\u00a0\\u202f]+(?:[lL][aA][ \\u00a0\\u202f]+)?[cC][oO][lL][oO][nN][nN][eE]|['\\u2019][ \\u00a0\\u202f]*[eE][aA][uU]))";
+const UNIT_ALTERNATION = WRITTEN_UNITS.map((u) =>
+  u === "m" ? `m(?!${HEAD_AFTER_METRE})` : escapeRegExp(u),
+).join("|");
+/**
+ * A unit ends where no letter, digit or superscript follows ("m" must not read "mois"), and where
+ * no slash, point or middle dot followed by a letter or a degree sign goes on ("0,012 m/m",
+ * "100 W/K", "5 Pa.s": another unit; review of 1.6, S2).
+ */
+const UNIT_END = "(?![\\p{L}\\p{N}²³]|[/.·][\\p{L}°])";
 
 /** A whole cell or text that is only a unit, optionally in brackets: "m³/h", "(Pa)", "[kW]". */
 const UNIT_ONLY = new RegExp(`^[([]?\\s*(${UNIT_ALTERNATION})\\s*[)\\]]?$`, "u");
@@ -249,8 +307,15 @@ const UNIT_IN_LABEL = new RegExp(
   "u",
 );
 
-export function unitOnly(text: string): string | null {
-  return UNIT_ONLY.exec(text.trim())?.[1] ?? null;
+/**
+ * The unit a cell holds alone, or null. A lone "l" or "L" is a litre only in brackets ("(l)",
+ * "[L]"), or where the caller says it is a unit (a number format): the one letter is as often the
+ * symbol of a length or a row label ("L | h" is a header of symbols, review of 1.6, S2).
+ */
+export function unitOnly(text: string, { bareLitre = false } = {}): string | null {
+  const unit = UNIT_ONLY.exec(text.trim())?.[1] ?? null;
+  if ((unit === "l" || unit === "L") && !bareLitre && !/[()[\]]/.test(text)) return null;
+  return unit;
 }
 
 export function unitInLabel(text: string): string | null {
@@ -380,11 +445,20 @@ export type InlineMatch = {
   unitSource: "inline" | "label";
 };
 
+/**
+ * A litre that is none (review of 1.6, S2): a steel grade ("inox 316 L", "304L"), a symbol before
+ * an equals sign ("Tronçon 3 L = 12 m") and the article before an apostrophe ("2 l'emporte").
+ */
+const misreadLitre = (unit: string, number: string, after: string) =>
+  (unit === "l" || unit === "L") &&
+  (number === "304" || number === "316" || /^\s*=/.test(after) || /^['\u2019]/.test(after));
+
 /** Every number with a unit in a text, in order, overlapping matches dropped. */
 export function inlineValues(text: string, language: NoteLanguage = "fr"): InlineMatch[] {
   const found: InlineMatch[] = [];
   for (const m of text.matchAll(PATTERNS[language].valueWithUnit)) {
     const [passage, number = "", unitWritten = ""] = m;
+    if (misreadLitre(unitWritten, number, text.slice(m.index + passage.length))) continue;
     found.push({ offset: m.index, passage, number, unitWritten, unitSource: "inline" });
   }
   for (const m of text.matchAll(PATTERNS[language].labelThenValue)) {

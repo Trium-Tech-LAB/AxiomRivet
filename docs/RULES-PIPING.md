@@ -47,6 +47,22 @@ and the formulas themselves.
   litre in either case, placed after every unit that starts with it (`l/s`, `l/min`, `l/h` win);
   they are kept out of `ENGINE_UNIT_KINDS` as R57 and R64 did for theirs (`NOTE_UNIT_KINDS` of
   `src/lib/calc-note/numbers.ts`).
+- **What the note reader refuses or reads otherwise (review of 1.6, S2).** A thermal conductivity
+  written `0,035 W/m.K`, `W/m K`, `W/m·K`, `W/mK`, `W/m-K`, `W/m°C`, `W/m.°C`, `W/m °C`,
+  `W/(m.°C)` is folded to the engine's `w/(m.k)` (the unit R77's conductivity input is read in, no
+  quantity kind as for `W/(m.K)`), never read as `W/m`, the loss per metre of pipe. A head per
+  metre `0,015 mCE/m` (also `m CE/m`, `mWC/m`) is listed as written, unit `mce/m`, with no kind:
+  the engine does not convert it, so no rule reads it and it is never taken for a head. `m CE` and
+  `m WC` accept a no-break or narrow no-break space inside. A bare `m` followed by `C.E.`, `ce`,
+  `wc`, `H2O`, `de colonne d'eau` or `d'eau` is no length (`12 m de long` is still one). A unit
+  followed by a slash, a point or a middle dot and a letter or a degree sign is another unit and
+  is not read (`0,012 m/m`, `100 W/K`, `5 Pa.s`, `5 kW·h`; `24 h/24` still reads `24 h`). `316 L`,
+  `316L`, `304 L`, `304L` (steel grades), an `L` before an equals sign (`Tronçon 3 L = 12 m`) and
+  an `l` before an apostrophe (`2 l'emporte`) are no litres. **A lone `l` or `L` in a cell is a
+  unit only in brackets (`(l)`, `[L]`) or in a number format**: unbracketed, it is as often the
+  symbol of a length (`L | h` is a header of symbols, not a row of units), so a litre column
+  whose units sit unbracketed in a row of their own keeps its values without a unit, for a person
+  to give. Narrowest safe rule chosen: only the one-letter litre, no other single letter.
 
 **Pure numbers.** The expansion coefficient of water (`expansion`) and the Strickler coefficient
 (`strickler`) are written without a unit in a note (`Coefficient de dilatation : 0,0312`,

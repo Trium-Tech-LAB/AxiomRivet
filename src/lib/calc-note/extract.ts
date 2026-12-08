@@ -139,7 +139,7 @@ function formatUnit(
 ): { written: string; percent: boolean } | null {
   if (!numFmt) return null;
   const literal = /"([^"]+)"/.exec(numFmt)?.[1];
-  const unit = literal ? unitOnly(literal) : null;
+  const unit = literal ? unitOnly(literal, { bareLitre: true }) : null;
   if (unit) return { written: unit, percent: false };
   if (numFmt.replace(/"[^"]*"/g, "").includes("%")) return { written: "%", percent: true };
   return null;

@@ -129,6 +129,121 @@ describe("numbers as a note writes them", () => {
     expect(canonicalUnit("L")).toEqual({ unit: "l", kind: "volume" });
   });
 
+  describe("misreadings of the review of 1.6 (S2)", () => {
+    const passages = (text: string, language: "fr" | "en" = "fr") =>
+      inlineValues(text, language).map((m) => m.passage);
+    const units = (text: string) => inlineValues(text).map((m) => canonicalUnit(m.unitWritten));
+
+    it("reads a conductivity as the conductivity, never as a loss per metre", () => {
+      for (const written of [
+        "W/m.K",
+        "W/m K",
+        "W/m\u00a0K",
+        "W/m·K",
+        "W/mK",
+        "W/m-K",
+        "W/m°C",
+        "W/m.°C",
+        "W/m °C",
+        "W/(m.°C)",
+        "W/(m°C)",
+      ])
+        expect(units(`Conductivité du calorifuge : 0,035 ${written}.`), written).toEqual([
+          { unit: "w/(m.k)", kind: null },
+        ]);
+      expect(units("Conductivité : 0,035 W/(m.K).")).toEqual([{ unit: "w/(m.k)", kind: null }]);
+      // A loss per metre is still one, also before another word or a K that starts a word.
+      expect(units("Perte linéique : 12 W/m, kit.")).toEqual([
+        { unit: "w/m", kind: "power_per_length" },
+      ]);
+      expect(units("Perte linéique : 12 W/m kg.")).toEqual([
+        { unit: "w/m", kind: "power_per_length" },
+      ]);
+    });
+
+    it("lists a head per metre of pipe as written, never as a head", () => {
+      for (const [written, unit] of [
+        ["mCE/m", "mce/m"],
+        ["m CE/m", "mce/m"],
+        ["m\u00a0CE/m", "mce/m"],
+        ["mWC/m", "mwc/m"],
+      ])
+        expect(units(`Perte de charge : 0,015 ${written}.`), written).toEqual([
+          { unit, kind: null },
+        ]);
+      expect(passages("Perte de charge : 0,015 mCE/m.")).toEqual(["0,015 mCE/m"]);
+      expect(canonicalUnit("mCE/m")).toEqual({ unit: "mce/m", kind: null });
+    });
+
+    it("reads a head with a no-break space inside, never as metres", () => {
+      expect(units("Hauteur : 12 m\u00a0CE.")).toEqual([{ unit: "mce", kind: "pressure" }]);
+      expect(units("Hauteur : 12 m\u202fWC.")).toEqual([{ unit: "mwc", kind: "pressure" }]);
+      expect(passages("Hauteur : 12 m\u00a0CE.")).toEqual(["12 m\u00a0CE"]);
+    });
+
+    it("never reads another spelling of a head as metres", () => {
+      for (const text of [
+        "Hauteur : 12 m C.E.",
+        "Hauteur : 12 m c.e",
+        "Hauteur : 12 m ce.",
+        "Hauteur : 12 m wc.",
+        "Hauteur : 12 m H2O.",
+        "Hauteur : 12 m de colonne d'eau.",
+        "Hauteur : 12 m d'eau.",
+        "Hauteur : 12 m d\u2019eau.",
+      ])
+        expect(passages(text), text).toEqual([]);
+      // A length is still one.
+      expect(passages("Longueur : 12 m de long.")).toEqual(["12 m"]);
+      expect(passages("Longueur : 12 m central.")).toEqual(["12 m"]);
+      expect(passages("Longueur : 12 m.")).toEqual(["12 m"]);
+    });
+
+    it("never reads a ratio of lengths as metres, nor a unit followed by a letter after a mark", () => {
+      expect(passages("Pente : 0,012 m/m.")).toEqual([]);
+      expect(passages("Conductance : 100 W/K.")).toEqual([]);
+      expect(passages("Viscosité : 0,001 Pa.s.")).toEqual([]);
+      expect(passages("Énergie : 5 kW·h.")).toEqual([]);
+      // Marks followed by a digit or by nothing stay readable.
+      expect(passages("Régime : 24 h/24.")).toEqual(["24 h"]);
+      expect(passages("Débit : 450 m³/h.")).toEqual(["450 m³/h"]);
+      expect(passages("Débit : 4 l/s.")).toEqual(["4 l/s"]);
+    });
+
+    it("never reads a steel grade, a symbol or a word as litres", () => {
+      for (const text of [
+        "Corps en inox 316 L.",
+        "Corps en inox 316L.",
+        "Corps en inox 304 L.",
+        "Corps en inox 304L.",
+        "Tronçon 3 L = 12 m",
+        "Tronçon 3 l = 12 m",
+        "Tronçon 3 L= 12 m",
+        "le niveau 2 l'emporte",
+        "le niveau 2 l\u2019emporte",
+      ])
+        expect(
+          passages(text).filter((p) => /[lL]$/.test(p)),
+          text,
+        ).toEqual([]);
+      // The second value of "Tronçon 3 L = 12 m" is still a length.
+      expect(passages("Tronçon 3 L = 12 m")).toEqual(["12 m"]);
+      // A litre is still one.
+      expect(passages("vase de 317 l d'eau, 52,1 L, 850 l.")).toEqual(["317 l", "52,1 L", "850 l"]);
+      expect(passages("Volume : 2 l d'eau.")).toEqual(["2 l"]);
+    });
+
+    it("does not read a lone l or L as a unit-only cell, a bracketed one still is", () => {
+      expect(unitOnly("L")).toBeNull();
+      expect(unitOnly("l")).toBeNull();
+      expect(unitOnly("(L)")).toBe("L");
+      expect(unitOnly("[l]")).toBe("l");
+      expect(unitOnly("h")).toBe("h");
+      expect(unitOnly("l/s")).toBe("l/s");
+      expect(unitInLabel("Volume (l)")).toBe("l");
+    });
+  });
+
   it("reads sprinkler flows, densities and K factors (R64)", () => {
     const text =
       "débit 1 150 l/min, densité 6 mm/min soit 6 l/min/m², K = 80 l/min/bar^0.5 et 115 L/min/√bar, 5 mm";
