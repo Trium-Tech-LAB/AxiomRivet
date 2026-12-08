@@ -475,6 +475,17 @@ the pump its pairing depends on the order of the requirements: in the database i
 with the requirement of the head at no flow, which the unit tests of `tests/db` therefore do not
 assert. A live model has not been run: no budget was given.
 
+Re-run after the review of 1.6 (2026-12-08), which added decoys to R78's two datasheets (a
+conductivity written `W/m K` or `W/m°C`, a head written `m WC`, `m H2O` or `m de colonne d'eau`, a
+spaced slash after `l` or `mCE`, a steel grade `316 L`) and the refusals the server, the trigger
+and G1 now share. No threshold was changed. Oracle and `oracle_reader` 51/51 and 32/32, no wrong
+row; `hostile_reader` 7/51, the server removed 8453 rows (7533 before); `simulated` **41/51** (R78's
+6/8, was 7/8), 25/32, F3 26, F4 36: the floor of 39 and R69's floor (34) are still met, R62's floor
+(32) is still `NOT MET` at 30, exit 1. The simulated reader pairs by dimension and shared words, so
+it now pairs a decoy line ahead of the true line and misses P48 as well; the code under test
+refuses the decoys and every gate passes. The figures of the table above are those of the first
+run, kept as they were.
+
 The hostile reader proposes every number of every line with every piping unit (`mCE`, `m CE`,
 `MCE`, `M CE`, `mWC`, `kPa`, `m³/h`, `l/s`, `l/h`, `kW`, `W`, `MW`, `l`, `L`, `W/m`, `kW/m`,
 `MW/m`, `W/m2`, `°C`, `min` and `m`), the units written next to the number last, so that a decoy is
