@@ -5,12 +5,117 @@
 > shows possible gaps only, and the time the tool saves on a real project has not been measured
 > (see [Status](#status)).
 
-Response assistant for client review comments, for HVAC contractors and design offices.
+Every requirement, its source. AxiomRivet helps building services contractors and their design
+offices (HVAC and smoke control, electrical power, low-current, sprinkler, piping) work through a
+job's documents: it reads the contract documents, the design office's deliverables and the
+client's comments, proposes replies that quote their sources, redoes the calculations, and leaves
+every decision to a person.
 
 From the technical specification of a work package (French *CCTP*) and the comments sent back by
 the client (Excel review sheet, annotated PDFs, BCF 2.1 topics), AxiomRivet produces a pre-filled
 response sheet. Each proposed reply cites the specification passages it relies on and flags
 requests that may fall outside the contract. A human validates every line.
+
+```mermaid
+flowchart LR
+  subgraph in["You give it"]
+    A["Contract documents<br/>specification, schedules, drawings, change orders"]
+    B["Design office deliverables<br/>calculation notes, datasheets, drawings"]
+    C["Client comments<br/>review sheet, annotated PDF, BCF"]
+  end
+  AR(["AxiomRivet"])
+  subgraph out["You get"]
+    D["Replies with sources<br/>each one quotes its passage"]
+    E["Possible gaps<br/>calculations redone, requests outside the contract"]
+    F["Follow-up<br/>who holds what, what is late"]
+  end
+  A --> AR
+  B --> AR
+  C --> AR
+  AR --> D
+  AR --> E
+  AR --> F
+  classDef tool fill:#111827,stroke:#38bdf8,stroke-width:2px,color:#f1f5f9
+  class AR tool
+```
+
+## How it works
+
+Three roles, never mixed: a language model reads, exact programs compute and prove, a person
+decides.
+
+```mermaid
+flowchart LR
+  S1["1. You add<br/>the documents"] --> S2["2. A language model reads<br/>and quotes the exact passage"]
+  S2 --> S3["3. A person checks<br/>each value beside its source"]
+  S3 --> S4["4. The Rust engine computes<br/>exact arithmetic"]
+  S4 --> S5["5. Lean 4 proves the result<br/>or says it cannot"]
+  S5 --> S6["6. A person decides<br/>accept, correct, reply"]
+  classDef person fill:#ecfdf5,stroke:#047857,stroke-width:2px,color:#064e3b
+  classDef model fill:#fffbeb,stroke:#d97706,stroke-width:2px,stroke-dasharray:6 4,color:#78350f
+  classDef machine fill:#eef2ff,stroke:#4f46e5,stroke-width:2px,color:#312e81
+  class S1,S3,S6 person
+  class S2 model
+  class S4,S5 machine
+```
+
+Green: a person. Dashed amber: the model, which proposes and can be wrong. Indigo: the programs,
+which compute and prove.
+
+| | Language model (LLM) | Rust engine and Lean 4 |
+| --- | --- | --- |
+| Can | Read free text: specifications, comments, notes | Compute exactly and prove the result |
+| Cannot | Read without error: it can misread or make things up | Read a PDF or understand a sentence |
+| Safeguard | Each quote is looked up word for word in the document, otherwise the proposal is rejected | It only receives values that a person has checked |
+
+**An invented example.** The specification says "air velocity in the ducts: 5 m/s at most". The
+calculation note gives duct D-12 at 1,620 m³/h and duct D-14 at 2,160 m³/h, both 400 × 250 mm.
+A person checks those values against the note; the engine computes velocity = air flow ÷ duct
+cross-section and Lean 4 proves each comparison:
+
+| Duct | Velocity | Against 5 m/s |
+| --- | --- | --- |
+| D-12 | 4.5 m/s | below the limit |
+| D-14 | 6.0 m/s | above the limit: possible gap |
+
+Each result shows its assurance level (here a formal proof) and the rule's status ("not
+validated, indicative result"). A person reads the gap and decides: reply, ask the design
+office, or record a justified exception.
+
+## What it covers
+
+A deliverable's whole cycle, over the contract baseline (signed documents and change orders, the
+reference of every check):
+
+```mermaid
+flowchart LR
+  BE1["Design office<br/>drafts"] --> U1["Us<br/>check calculations and principles"]
+  U1 --> U2["Us<br/>approve"]
+  U2 --> PM["Project manager<br/>reviews and comments"]
+  PM --> U3["Us<br/>sort the comments, reply"]
+  U3 --> BE2["Design office<br/>takes the accepted comments"]
+  BE2 -. next index .-> BE1
+  classDef office fill:#ede9fe,stroke:#7c3aed,color:#5b21b6
+  classDef us fill:#e0f2fe,stroke:#0284c7,color:#075985
+  classDef pm fill:#fce7f3,stroke:#be185d,color:#9d174d
+  class BE1,BE2 office
+  class U1,U2,U3 us
+  class PM pm
+```
+
+Calculations redone, trade by trade (🔥 fire safety: possible gaps only):
+
+| Trade | Checks |
+| --- | --- |
+| HVAC and smoke control 🔥 | air flows and balances, velocities and pressure drops, powers and heat losses, acoustics, smoke extraction per zone |
+| Electrical power | power balance, cable sizing, voltage drop, short-circuit current, emergency lighting |
+| Low-current systems 🔥 | PoE and power supply budgets, battery autonomy, link lengths and loops, fire detection reconciled with smoke control |
+| Sprinkler systems 🔥 | design area and density, hydraulic losses, water supply and storage, heads and valve sets |
+| Piping | velocities and power carried, pumps and pressure drops, expansion vessels, simultaneity and gravity drainage, insulation thickness |
+
+And around it: a review of the contract baseline at the start of the job, late documents,
+deadlines and alerts per work package, interfaces between work packages, the contract as it
+stood on any date, and questions to the project answered with their source.
 
 ## What it is not
 
