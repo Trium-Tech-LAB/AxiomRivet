@@ -287,7 +287,8 @@ describe("the catalog (design test 2)", () => {
         'record_equipment_line', 'place_equipment_tag', 'clear_equipment_flag', 'reject_link_suggestion',
         'record_smoke_zone', 'record_lighting_zone', 'edition_proposal',
         'record_reference_edition', 'my_access', 'member_domains', 'set_account_domains',
-        'may_import', 'require_importer', 'follows_remark', 'reads_reply', 'import_specification',
+        'may_import', 'require_importer', 'follows_remark', 'reads_reply',
+        'readable_replies', 'holds_hidden_row', 'import_specification',
         'import_change_order', 'import_site_minutes', 'stage_intake', 'import_comments',
         'attach_review_return', 'import_reply_sheet', 'import_execution_document'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
@@ -532,6 +533,7 @@ describe("the catalog (design test 2)", () => {
         "external_remarks",
         "follows_remark",
         "may_import",
+        "readable_replies",
         "reads_reply",
         "external_return_entries",
         "external_returns",
