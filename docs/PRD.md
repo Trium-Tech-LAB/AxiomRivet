@@ -37,6 +37,12 @@ The domain is French construction practice. Use the English term in code and doc
 | steering | pilotage | Following documents to produce, remarks, deadlines, change orders and interfaces per work package (v3, proposed) |
 | as-built file | DOE (dossier des ouvrages exécutés) | The documents handed over at the end of the works, in their latest validated revision (v3, proposed) |
 | document register (`document_register`) | liste des documents | The documents a work package must produce, each with its planned date and status (v3, proposed) |
+| tender file (`tender`) | dossier d'offre, dossier de chiffrage | The file the offer was priced from, imported apart from the contract baseline and never a contract source (1.8) |
+| pricing study (`pricing_study`) | étude de prix, déboursé | The contractor's own priced breakdown of the works; its amounts are never read into a field (1.8) |
+| take-off (`takeoff`) | métré | Quantities measured by the contractor for its offer (1.8) |
+| supplier quote (`supplier_quote`) | devis fournisseur | A supplier's or a subcontractor's (`subcontractor_quote`) offer for equipment or works (1.8) |
+| offer assumption (`offer_assumption`) | hypothèse de l'offre | What the offer assumed, excluded, reserved, or proposed as a variant or an option (1.8) |
+| handover sheet | fiche de transfert | Per work package, what the works must know of the offer: counts and lists, no score (1.8) |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
 | assessment (`assessment`) | qualification | The two axes, citations and proposed reply for one comment |
