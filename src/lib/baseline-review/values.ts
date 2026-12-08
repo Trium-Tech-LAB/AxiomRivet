@@ -2,7 +2,8 @@
 //
 // Two requirements (proposed or validated) are paired only when they name the same object: the
 // same equipment tag, or, when neither names equipment, the same article number on a CCTP and a
-// DPGF row of one work package.
+// DPGF row of one work package, when neither names a room, a zone or a level: an article is the
+// identity of what it covers only while no narrower place is named.
 // A general value and a value for one room or one piece of equipment are different objects and
 // are never paired. Values are compared exactly, in the base unit of their dimension, with the
 // same quantity kind and the same comparator; a unit the server cannot convert is never compared.
@@ -49,10 +50,51 @@ export function objectsOf(r: StatedRequirement): string[] {
         : null;
   // An article covering several pieces of equipment is no single object: a requirement that names
   // its equipment is paired by that tag only, never by its article.
-  if (article && objects.length === 0)
+  if (article && objects.length === 0 && !namesPlace(r.passage))
     objects.push(`art:${r.workPackageId ?? "common"}:${article}`);
   return objects;
 }
+
+/**
+ * A room, a zone or a level named in the passage (French or English words, whole words only):
+ * such a value is for that place, not for the whole article.
+ */
+const PLACE = new RegExp(
+  `(?<![\\p{L}\\d])(${[
+    "bureaux?",
+    "salles?",
+    "loca(?:l|ux)",
+    "chambres?",
+    "logements?",
+    "pi[eè]ces?",
+    "zones?",
+    "niveaux?",
+    "[eé]tages?",
+    "couloirs?",
+    "circulations?",
+    "halls?",
+    "cuisines?",
+    "sanitaires?",
+    "wc",
+    "vestiaires?",
+    "ateliers?",
+    "appartements?",
+    "rooms?",
+    "offices?",
+    "floors?",
+    "levels?",
+    "storeys?",
+    "corridors?",
+    "kitchens?",
+    "toilets?",
+    "lobby",
+    "apartments?",
+    "flats?",
+  ].join("|")})(?![\\p{L}\\d])`,
+  "iu",
+);
+
+export const namesPlace = (passage: string) => PLACE.test(passage);
 
 const same = (a: [bigint, bigint], b: [bigint, bigint]) => a[0] * b[1] === b[0] * a[1];
 

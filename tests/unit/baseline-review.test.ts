@@ -9,7 +9,11 @@ import { compareRuns, triageOf } from "@/lib/baseline-review/compare";
 import { codeOf, compareCitedIndices } from "@/lib/baseline-review/indices";
 import { comparePieceList, type Piece, proposeLines } from "@/lib/baseline-review/piece-list";
 import { roundingAllowance, type TableValue, tableChecks } from "@/lib/baseline-review/tables";
-import { findDifferingValues, type StatedRequirement } from "@/lib/baseline-review/values";
+import {
+  findDifferingValues,
+  namesPlace,
+  type StatedRequirement,
+} from "@/lib/baseline-review/values";
 
 // R80 to R84 on fabricated values: the pure passes of the contract baseline review.
 
@@ -221,6 +225,28 @@ describe("R81: values that differ between pieces", () => {
       req({ documentId: "note", passage: "Bureau B12 : 30 m3/h", threshold: "30" }),
     ]);
     expect(found).toEqual([]);
+  });
+
+  it("never pairs an article's general value with a room's value under the same number", () => {
+    const found = findDifferingValues([
+      req({
+        documentId: "cctp",
+        article: "2.1",
+        passage: "débit minimal de 25 m3/h",
+        threshold: "25",
+      }),
+      req({
+        documentId: "dpgf",
+        pieceKind: "dpgf",
+        passage: "2.1 Bouche de soufflage Bureau B12 30 m3/h",
+        threshold: "30",
+      }),
+    ]);
+    expect(found).toEqual([]);
+    expect(namesPlace("Salle de réunion : 40 m3/h")).toBe(true);
+    expect(namesPlace("Centrale de traitement d'air 4 000 m3/h")).toBe(false);
+    // Whole words only: "localisation" names no room.
+    expect(namesPlace("localisation en toiture")).toBe(false);
   });
 
   it("pairs a CCTP article with the DPGF row of the same number", () => {

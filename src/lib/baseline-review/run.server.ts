@@ -391,26 +391,34 @@ async function readingPass(ctx: Context): Promise<PassOutcome> {
 // R80, pass 1.
 async function pieceListPass(ctx: Context): Promise<PassOutcome> {
   if (!ctx.run.piece_list_id) return { done: true, reason: "nothing_to_do", counts: { noList: 1 } };
+  const listId = ctx.run.piece_list_id;
   const [list, lines, matches] = await Promise.all([
     ctx.user
       .from("piece_list")
       .select("citation_fragment_id, citation_passage")
-      .eq("id", ctx.run.piece_list_id)
+      .eq("id", listId)
       .single(),
-    ctx.user
-      .from("piece_list_line")
-      .select("rank, title, piece_kind, index_label, dated_on")
-      .eq("list_id", ctx.run.piece_list_id)
-      .order("rank"),
-    ctx.user
-      .from("piece_list_match")
-      .select("rank, document_id, seq")
-      .eq("list_id", ctx.run.piece_list_id)
-      .order("seq"),
+    all((from, to) =>
+      ctx.user
+        .from("piece_list_line")
+        .select("rank, title, piece_kind, index_label, dated_on")
+        .eq("list_id", listId)
+        .order("rank")
+        .range(from, to),
+    ),
+    // Append-only: every correction counts, so the whole history, in order, page by page.
+    all((from, to) =>
+      ctx.user
+        .from("piece_list_match")
+        .select("rank, document_id, seq")
+        .eq("list_id", listId)
+        .order("seq")
+        .range(from, to),
+    ),
   ]);
   const { citation_fragment_id: citationId, citation_passage: citation } = must(list);
   const latest = new Map<number, string | null>();
-  for (const m of must(matches)) latest.set(m.rank, m.document_id);
+  for (const m of matches) latest.set(m.rank, m.document_id);
   const docs = await documentsOf(
     ctx.user,
     ctx.documents.map((d) => d.document_id),
@@ -424,7 +432,7 @@ async function pieceListPass(ctx: Context): Promise<PassOutcome> {
       pieceKind: d.piece_kind as PieceKind,
       indexLabel: d.index_label,
     }));
-  const listLines: ListLine[] = must(lines).map((l) => ({
+  const listLines: ListLine[] = lines.map((l) => ({
     rank: l.rank,
     title: l.title,
     pieceKind: l.piece_kind,
