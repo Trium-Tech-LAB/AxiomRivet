@@ -5745,6 +5745,9 @@ isOneToOne: false
 "is_celsius":
 { Args: { "p_unit": string }; Returns: boolean
                            },
+"is_current_register_document":
+{ Args: { "p_document": string }; Returns: boolean
+                           },
 "is_deployment_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },

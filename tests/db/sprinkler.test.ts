@@ -5,7 +5,9 @@
 // guarded (a document of a sprinkler package, an exact passage, a tag), insert-only; a design
 // office reads and enters nothing; a possible gap is reported through send_sprinkler_feedback,
 // checked against what lists it, never through send_feedback.
+import { Document, Packer, Paragraph } from "docx";
 import { beforeAll, describe, expect, it } from "vitest";
+import { importExecutionFile } from "@/lib/execution/import.server";
 import { sprinklerOverview } from "@/lib/sprinkler/sprinkler.server";
 import { ok } from "./checks-setup";
 import { type Db, ownerSql, serviceClient } from "./helpers";
@@ -14,6 +16,7 @@ import {
   enterRows,
   ROWS,
   recordRow,
+  SCHEDULE,
   type SprinklerProject,
   sprinklerProject,
 } from "./sprinkler-setup";
@@ -342,4 +345,66 @@ describe("heads and installations against the note, the schedules and the drawin
     await enterRows(sprinkler.db, t, ["schedule:PA-01"]);
     expect((await sprinklerOverview(db, t.projectId)).reconciliation?.notCompared).toBeNull();
   });
+});
+
+describe("a revised valve set schedule (R68 review)", () => {
+  it("checks a report against the current index of each document, as the screen lists it", async () => {
+    // A project of its own: schedule index A lists PA-01, index B no longer does.
+    const p = await sprinklerProject();
+    await enterRows(p.sprinkler.db, p);
+    const entry = ok(
+      await p.owner.db.from("document").select("register_entry_id").eq("id", p.schedule).single(),
+    ).register_entry_id;
+    if (!entry) throw new Error("no register entry");
+    // Index B drafted (the workflow before it, deposit and return, is not what this test is
+    // about: the event is written directly, triggers off).
+    ownerSql(`set session_replication_role = replica;
+      insert into public.register_index_event (project_id, entry_id, index_label, kind, author_id)
+      select project_id, entry_id, 'B', 'drafted', author_id from public.register_index_event
+      where entry_id = '${entry}' limit 1;`);
+    const lines = SCHEDULE.filter((l) => !l.startsWith("PA-01"));
+    const doc = new Document({ sections: [{ children: lines.map((l) => new Paragraph(l)) }] });
+    const imported = await importExecutionFile(
+      p.owner.db,
+      p.projectId,
+      {
+        name: "BPC-SPK-001-B.docx",
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        bytes: new Uint8Array(await Packer.toBuffer(doc)),
+      },
+      { entryId: entry, index: "B" },
+    );
+    if (!imported.ok) throw new Error(`import refused: ${imported.error}`);
+    for (const r of ROWS.filter((x) => x.source === "schedule" && x.installation !== "PA-01")) {
+      const line = lines.find((l) => l.startsWith(r.installation)) ?? "";
+      const { fragmentId, passage } = await cite(
+        p.sprinkler.db,
+        imported.documentId,
+        line.slice(0, 16),
+      );
+      ok(
+        await recordRow(p.sprinkler.db, imported.documentId, {
+          p_installation: r.installation,
+          p_heads: r.heads,
+          p_fragment_id: fragmentId,
+          p_passage: passage,
+        }),
+      );
+    }
+    const o = await sprinklerOverview(p.owner.db, p.projectId);
+    const listed = o.reconciliation?.inNoteNotInSchedule.map((x) => x.installation) ?? [];
+    expect(listed).toEqual(expect.arrayContaining(["PA-01", "PA-03"]));
+    const pa01 = o.rows.find((x) => x.source === "note" && x.installation === "PA-01");
+    // Listed on the screen, so a report on it is taken (the row of index A no longer counts).
+    const sent = await p.owner.db.rpc("send_sprinkler_feedback", {
+      p_anchor_id: p.note,
+      p_locator: {
+        list: "installation_in_note_not_in_schedule",
+        tag: "PA-01",
+        zone_id: pa01?.id ?? null,
+      },
+      p_category: "wrong",
+    });
+    expect(sent.error).toBeNull();
+  }, 300_000);
 });
