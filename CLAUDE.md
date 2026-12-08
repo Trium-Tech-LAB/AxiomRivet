@@ -118,16 +118,17 @@ only through a requirement a person validated (R83); the rerun after a change or
 the M-baseline measurement (R85).
 
 Version 1.8 adds exactly steps R86 to R93 of `docs/ROADMAP.md` (maintainer, 2026-12-08): the
-tender file the offer was priced from, imported apart from the contract baseline under its own
-phase and read only by the owner, an administrator and the members they name, never by an
-external design office (R86); the tender documents as priced set against the signed baseline
+tender file the offer was priced from, imported apart from the contract baseline into tables
+and a storage bucket of its own and read only by the owner, an administrator and the members
+they name, never by an external design office (R86); the tender documents as priced set against the signed baseline
 (R87); the pricing coverage, by article number (R88); the triage of those findings and the
 handover sheet (R89); the offer assumptions register, proposed by the model only behind a
 deployment setting that is off by default, validated by a person (R90); the priced equipment
 set against the validated requirements through the datasheet comparison (R91); the offer shown
 beside a remark, a change order and in the assistant as internal and not contractual (R92); and
 the M-tender measurement (R93). A tender piece is never a contract source and is never cited to
-the client. No amount is read into a field, computed, shown or exported: prices, margins,
+the client; quantities nobody validated are compared by the server as written, never by the
+rule engine. No amount is read into a field, computed, shown or exported: prices, margins,
 budgets, the pricing of a change order and the comparison of suppliers' prices stay excluded.
 
 Rules for building them:
