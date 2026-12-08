@@ -2805,6 +2805,12 @@ export const fr: Messages = {
       drop: "Écarter",
       kept: "gardé",
       dropped: "écarté",
+      contract: "Statut contractuel : {status} ({basis})",
+      contractValidated: "validé par une personne",
+      contractProposed: "proposé, non validé",
+      contractRework:
+        "Envoyée en reprise : vérifiez qui la supporte avant que le bureau d'études ne reprenne le document.",
+      contractBeforeRework: "À trancher avant toute reprise demandée au bureau d'études.",
     },
     add: {
       open: "Ajouter un document",

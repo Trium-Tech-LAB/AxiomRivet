@@ -1098,6 +1098,33 @@ export function EntryDetail({
                   </td>
                   <td className="py-2 pr-3">
                     {remark.text}
+                    {remark.contract && (
+                      <div className="mt-1 text-xs" data-testid="remark-contract">
+                        <span className="text-muted-foreground">
+                          {t("register.sort.contract", {
+                            status: t(`assessment.contractStatus.${remark.contract.status}`),
+                            basis: t(
+                              remark.contract.validated
+                                ? "register.sort.contractValidated"
+                                : "register.sort.contractProposed",
+                            ),
+                          })}
+                        </span>
+                        {remark.contract.status !== "in_scope" &&
+                          remark.action !== "reply_only" && (
+                            <span
+                              className="ml-1 font-semibold"
+                              data-testid="remark-contract-alert"
+                            >
+                              {t(
+                                remark.action === "rework"
+                                  ? "register.sort.contractRework"
+                                  : "register.sort.contractBeforeRework",
+                              )}
+                            </span>
+                          )}
+                      </div>
+                    )}
                     {remark.action === "rework" && remark.impacts.length > 0 && (
                       <ul
                         className="mt-1 flex flex-col gap-1 text-xs"

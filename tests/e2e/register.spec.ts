@@ -4,8 +4,9 @@ import ExcelJS from "exceljs";
 import { translatePlural } from "../../src/i18n";
 import { en, type Messages } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
+import { piece } from "../db/access-setup";
 import { newUser } from "../db/helpers";
-import { deposit, importReturn } from "../db/register-setup";
+import { deposit, importReturn, must } from "../db/register-setup";
 import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
 import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
@@ -193,6 +194,50 @@ for (const [locale, c] of [
       detail.getByTestId("remark").filter({ hasText: "Justifier" }).getByTestId("sort-proposal"),
     ).toHaveCount(0);
 
+    // The assessment of a remark reads it as possibly outside the contract: its contract status
+    // stands beside the sort, with a warning before and after it is sent for rework (audit lot 4).
+    const contractText = "Le present lot comprend les reseaux aerauliques du batiment A.";
+    const pieceId = await piece(owner.db, projectId, "cctp", [], contractText);
+    const fragment = await must(
+      owner.db.from("fragment").select("id").eq("document_id", pieceId).limit(1).single(),
+    );
+    const assessed = await must(
+      owner.db
+        .from("comment")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("original_text", "Reprendre la note.")
+        .single(),
+    );
+    await must(
+      owner.db.rpc("record_assessment", {
+        p_comment_id: assessed.id,
+        p_technical_merit: "justified",
+        p_contract_status: "potentially_out_of_scope",
+        p_proposed_reply: "Proposition du modele.",
+        p_origin: "llm",
+        p_model: "simulated",
+        p_prompt_version: "e2e",
+        p_status: "proposed",
+        p_citations: [{ fragment_id: fragment.id, passage: contractText }],
+      }),
+    );
+    await page.reload();
+    // A click before hydration would be lost.
+    await expect(page.getByLabel(c.language.label)).toBeEnabled();
+    const contract = detail
+      .getByTestId("remark")
+      .filter({ hasText: "Reprendre la note." })
+      .getByTestId("remark-contract");
+    await expect(contract).toContainText(c.assessment.contractStatus.potentially_out_of_scope);
+    await expect(contract).toContainText(c.register.sort.contractProposed);
+    await expect(contract.getByTestId("remark-contract-alert")).toHaveText(
+      c.register.sort.contractBeforeRework,
+    );
+    await expect(
+      detail.getByTestId("remark").filter({ hasText: "Justifier" }).getByTestId("remark-contract"),
+    ).toHaveCount(0);
+
     // The sort at intake: one reply, one rework (a selection).
     await detail
       .getByTestId("remark")
@@ -207,6 +252,9 @@ for (const [locale, c] of [
       c.register.sort.reply_only,
       c.register.sort.rework,
     ]);
+    await expect(contract.getByTestId("remark-contract-alert")).toHaveText(
+      c.register.sort.contractRework,
+    );
     await expectRow(
       "CVC-NDC-002",
       "A",

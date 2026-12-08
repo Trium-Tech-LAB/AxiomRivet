@@ -235,6 +235,17 @@ async function sortReader(supabase: Client, projectId: string) {
   return level.data === "full" || level.data === "limited";
 }
 
+/** The contract axis of an assessment, when it states one and was not rejected. */
+function contractOf(
+  assessment: { status: string; contract_status: string } | undefined,
+): { status: "in_scope" | "potentially_out_of_scope" | "disputed"; validated: boolean } | null {
+  if (!assessment || assessment.status === "rejected") return null;
+  const status = assessment.contract_status;
+  if (status !== "in_scope" && status !== "potentially_out_of_scope" && status !== "disputed")
+    return null;
+  return { status, validated: assessment.status === "validated" };
+}
+
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
 export async function readEntry(
   supabase: Client,
@@ -258,7 +269,9 @@ export async function readEntry(
     documentId
       ? supabase
           .from("comment")
-          .select("id, ordinal, original_text, reviewed_document, work_package_id")
+          .select(
+            "id, ordinal, original_text, reviewed_document, work_package_id, current_assessment(status, contract_status)",
+          )
           .eq("document_id", documentId)
           .order("ordinal")
       : null,
@@ -361,6 +374,10 @@ export async function readEntry(
             }
           : null,
       notAccepted: refusedOf.get(r.id) ?? null,
+      // The contract status of the remark's assessment in force, beside the sort (audit lot 4):
+      // a remark read as possibly outside the contract is not sent for rework unseen. Its own
+      // axis, never merged with the sort; `validated` says whether a person decided it.
+      contract: contractOf(r.current_assessment[0]),
       // Only a remark that can travel to the design office (send_rework_package's filter) has
       // possible impacts through this entry's links.
       impacts:

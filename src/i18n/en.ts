@@ -2764,6 +2764,12 @@ export const en = {
       drop: "Drop",
       kept: "kept",
       dropped: "dropped",
+      contract: "Contract status: {status} ({basis})",
+      contractValidated: "validated by a person",
+      contractProposed: "proposed, not validated",
+      contractRework:
+        "Sent for rework: check who bears it before the design office reworks the document.",
+      contractBeforeRework: "To settle before any rework is asked of the design office.",
     },
     add: {
       open: "Add a document",
