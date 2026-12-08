@@ -63,6 +63,9 @@ describe("trade dictionary (R23)", () => {
     expect(sprinkler.requirements.map((r) => r.id)).not.toContain("battery_coefficient");
     // The hazard class is a class: the generic classification rule compares it.
     expect(sprinkler.requirements.find((r) => r.id === "hazard_class")?.kind).toBe("class");
+    // The valve set schedule is a register entry of kind `other`: the only kind the sprinkler
+    // reconciliation (R68) and its database guard take as the schedule side.
+    expect(sprinkler.deliverables.find((d) => d.id === "valve_set_schedules")?.kind).toBe("other");
     expect(sprinkler.deliverables.map((d) => d.id)).toEqual(
       expect.arrayContaining([
         "hydraulic_calculation_note",

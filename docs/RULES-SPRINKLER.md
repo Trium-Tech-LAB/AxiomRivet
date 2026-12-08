@@ -243,6 +243,11 @@ Choices (the most cautious) and limits:
   they are gaps (nothing is dropped); an installation named by a note and a schedule that both miss
   from the bill shows once per row;
 - a row entered on an earlier index of a document is counted and not reconciled, as R61 does;
+  the database checks a person's report against the same current index of each document
+  (`is_current_register_document`, migration 20270117100500), so a valve set a revision removed is
+  reported as the screen lists it;
+- the valve set schedule template of the register is an entry of kind `other`, the kind the
+  reconciliation reads as the schedule side;
 - matching is by tag: a different writing of the same valve set shows as two gaps, listed for a
   person; a valve set the tag pattern does not read is listed as not read, compared by name between
   the two documents;

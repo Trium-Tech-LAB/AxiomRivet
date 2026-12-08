@@ -233,7 +233,9 @@ const CASES: Case[] = [
   },
 ];
 
-describe("piping rules through the database, the engine and Lean", () => {
+// Each test below runs the engine and Lean two or three times: about 25 s on a CI runner, near the
+// default 30 s, so the block allows 120 s like the other Lean-backed rule tests.
+describe("piping rules through the database, the engine and Lean", { timeout: 120_000 }, () => {
   it.each(CASES)(
     "$rule: satisfied, then violated one value past its bound, both proved by Lean",
     async (c) => {

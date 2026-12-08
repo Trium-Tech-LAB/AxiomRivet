@@ -199,7 +199,7 @@ const SPRINKLER: Dictionary = {
   deliverables: [
     { id: "hydraulic_calculation_note", kind: "calculation_note" },
     { id: "installation_drawings", kind: "drawing" },
-    { id: "valve_set_schedules", kind: "drawing" },
+    { id: "valve_set_schedules", kind: "other" },
     { id: "water_supply_note", kind: "calculation_note" },
     { id: "tank_note", kind: "calculation_note" },
     { id: "test_report", kind: "other" },

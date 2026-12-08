@@ -513,6 +513,9 @@ function ReviewScreen() {
                   ref={replyRef}
                   rows={7}
                   value={draft.reply}
+                  // Whether the draft was rebuilt for the assessment shown: it lags one render
+                  // behind a change of selection, so a test types only once it holds.
+                  data-draft-ready={draft.assessmentId === (assessment?.id ?? "")}
                   onChange={(event) => setDraft({ ...draft, reply: event.target.value })}
                 />
               </div>

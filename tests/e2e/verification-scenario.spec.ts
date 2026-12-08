@@ -319,11 +319,17 @@ for (const [locale, c] of [
       [OUT_OF_SCOPE, REPLY_OUT, "potentially_out_of_scope"],
     ] as const) {
       await list.getByRole("listitem").filter({ hasText: remark }).click();
+      // The remark shown, and the draft rebuilt for it (it lags one render behind the
+      // selection): typed earlier, the reply would be replaced by the proposal.
+      await expect(page.locator("blockquote").filter({ hasText: remark })).toBeVisible();
+      const replyField = proposal.getByLabel(c.review.reply, { exact: true });
+      await expect(replyField).toHaveAttribute("data-draft-ready", "true");
       if (status)
         await proposal
           .getByRole("combobox", { name: c.review.contractStatus })
           .selectOption(status);
-      await proposal.getByLabel(c.review.reply, { exact: true }).fill(reply);
+      await replyField.fill(reply);
+      await expect(replyField).toHaveValue(reply);
       await proposal
         .getByRole("button", { name: c.review.correctAndValidate, exact: true })
         .click();
