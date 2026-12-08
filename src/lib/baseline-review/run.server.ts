@@ -604,11 +604,15 @@ async function tagsPass(ctx: Context): Promise<PassOutcome> {
     .map((d) => d.document_id);
   const [fragments, readings, links, codes] = await Promise.all([
     fragmentsOf(ctx.user, listingIds),
-    ctx.user
-      .from("baseline_review_reading")
-      .select("document_id, tags")
-      .eq("review_id", ctx.run.id)
-      .in("document_id", drawingIds.length ? drawingIds : ["00000000-0000-0000-0000-000000000000"]),
+    allIn(drawingIds, (chunk, from, to) =>
+      ctx.user
+        .from("baseline_review_reading")
+        .select("document_id, tags")
+        .eq("review_id", ctx.run.id)
+        .in("document_id", chunk)
+        .order("document_id")
+        .range(from, to),
+    ),
     packageLinks(ctx.user, [...listingIds, ...drawingIds]),
     packageCodes(ctx.user, ctx.run.project_id),
   ]);
@@ -621,7 +625,7 @@ async function tagsPass(ctx: Context): Promise<PassOutcome> {
           { documentId: f.document_id, fragmentId: f.id, text: f.text },
         ]);
   const onDrawings = new Map<string, { documentId: string; pages: number[] }[]>();
-  for (const r of must(readings))
+  for (const r of readings)
     for (const t of (r.tags as { tag: string; page: number }[] | null) ?? []) {
       const list = onDrawings.get(t.tag) ?? [];
       const at = list.find((x) => x.documentId === r.document_id);
@@ -632,7 +636,7 @@ async function tagsPass(ctx: Context): Promise<PassOutcome> {
   const counts = {
     listed: listed.size,
     onDrawings: onDrawings.size,
-    drawingsRead: must(readings).filter((r) => r.tags !== null).length,
+    drawingsRead: readings.filter((r) => r.tags !== null).length,
   };
   // Without listings, every tag on a drawing would be "extra": nothing to compare.
   if (listed.size === 0 || counts.drawingsRead === 0)
@@ -791,12 +795,13 @@ export async function remainingCalls(
   projectId: string,
   pass: "requirements" | "interfaces",
   fragmentIds: Set<string>,
+  documentIds: ReadonlySet<string>,
 ) {
   const stand = { model: "none" } as unknown as ModelClient;
   const run =
     pass === "requirements"
       ? await proposeRequirements(user, stand, projectId, { fragmentIds, limit: 0 })
-      : await proposeInterfaces(user, stand, projectId, { fragmentIds, limit: 0 });
+      : await proposeInterfaces(user, stand, projectId, { fragmentIds, limit: 0, documentIds });
   return run.remaining;
 }
 
@@ -891,7 +896,11 @@ async function runModelPass(
   const stand = model ?? ({ model: "none" } as unknown as ModelClient);
   return pass === "requirements"
     ? proposeRequirements(ctx.user, stand, ctx.run.project_id, { fragmentIds, limit })
-    : proposeInterfaces(ctx.user, stand, ctx.run.project_id, { fragmentIds, limit });
+    : proposeInterfaces(ctx.user, stand, ctx.run.project_id, {
+        fragmentIds,
+        limit,
+        documentIds: new Set(ctx.documents.map((d) => d.document_id)),
+      });
 }
 
 /**
@@ -1038,9 +1047,12 @@ async function differingPass(ctx: Context): Promise<PassOutcome> {
 
 // R81: the interface flags of R38, from items a person validated, on pieces of the run.
 async function interfaceFlags(ctx: Context): Promise<Record<string, unknown>> {
-  const flags = must(
-    await ctx.user.rpc("interface_flags", { p_project_id: ctx.run.project_id }),
-  ) as unknown as {
+  const documents = ctx.documents.map((d) => d.document_id);
+  const flags = (await all((from, to) =>
+    ctx.user
+      .rpc("interface_flags", { p_project_id: ctx.run.project_id, p_documents: documents })
+      .range(from, to),
+  )) as unknown as {
     item_id: string;
     flag: string;
     citations: { documentId: string; fragmentId: string; passage: string }[];

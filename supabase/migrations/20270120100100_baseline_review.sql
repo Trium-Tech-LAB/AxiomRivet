@@ -970,6 +970,82 @@ $$;
 revoke execute on function public.record_model_price from public, anon, authenticated;
 grant execute on function public.record_model_price to authenticated;
 
+-- 8b. Interface flags on a run's pieces (R81) ---------------------------------------------------
+-- A review run at another date than today reads the flags of R38 on its own pieces: the caller
+-- passes the documents the run captured; without them the flags read the baseline in force today.
+
+drop function public.interface_flags(uuid);
+create function public.interface_flags(p_project_id uuid, p_documents uuid[] default null)
+returns table (
+  item_id uuid, flag text, assigned uuid[], uncited_sides text[], citations jsonb, hidden integer,
+  stale integer
+)
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  with items as (
+    select v.* from (
+      select distinct on (x.item_id) x.* from public.interface_item_version x
+      where x.project_id = p_project_id
+      order by x.item_id, x.seq desc
+    ) v
+    where v.review = 'validated'
+      and v.item_id in (select public.readable_interface_items())
+  ),
+  in_force as (
+    select u.document_id from unnest(coalesce(p_documents,
+      array(select b.document_id from public.baseline_in_force(p_project_id) b))) as u(document_id)
+  ),
+  all_cited as (
+    select i.item_id, i.side_a_work_package_id as a, i.side_b_work_package_id as b, c.id,
+      c.document_id, c.fragment_id, c.passage, c.assigns_work_package_id as assigns,
+      public.can_read_document(c.document_id) as readable,
+      c.document_id in (select document_id from in_force) as in_force,
+      coalesce(array(select l.work_package_id from public.document_work_package l
+        where l.document_id = c.document_id), '{}') as packages
+    from items i
+    join public.interface_citation c on c.version_id = i.id
+  ),
+  cited as (
+    select * from all_cited where in_force
+  ),
+  per_item as (
+    select i.item_id,
+      coalesce(array(select distinct c.assigns from cited c
+        where c.item_id = i.item_id and c.assigns is not null), '{}') as assigned,
+      array_remove(array[
+        case when not exists (select 1 from cited c where c.item_id = i.item_id
+          and i.side_a_work_package_id = any (c.packages)) then 'a' end,
+        case when not exists (select 1 from cited c where c.item_id = i.item_id
+          and i.side_b_work_package_id = any (c.packages)) then 'b' end
+      ], null) as uncited_sides,
+      coalesce((select jsonb_agg(jsonb_build_object(
+          'id', c.id, 'documentId', c.document_id, 'fragmentId', c.fragment_id,
+          'passage', c.passage, 'assigns', c.assigns,
+          'side', case when c.a = any (c.packages) then 'a'
+            when c.b = any (c.packages) then 'b'
+            when cardinality(c.packages) = 0 then 'common' else 'other' end)
+          order by c.id)
+        from cited c where c.item_id = i.item_id and c.readable), '[]'::jsonb) as citations,
+      (select count(*)::integer from cited c where c.item_id = i.item_id and not c.readable)
+        as hidden,
+      (select count(*)::integer from all_cited c where c.item_id = i.item_id and not c.in_force)
+        as stale,
+      exists (select 1 from cited c where c.item_id = i.item_id) as any_in_force
+    from items i
+  )
+  -- An item whose every cited piece left the baseline says nothing on who holds the work: it is
+  -- flagged 'stale' (cite again), never 'gap'.
+  select p.item_id,
+    case when not p.any_in_force then 'stale'
+      when cardinality(p.assigned) = 0 then 'gap' else 'overlap' end,
+    p.assigned, p.uncited_sides, p.citations, p.hidden, p.stale
+  from per_item p
+  where not p.any_in_force or cardinality(p.assigned) <> 1
+  order by p.item_id;
+$$;
+revoke execute on function public.interface_flags from public, anon;
+grant execute on function public.interface_flags to authenticated;
+
 -- 9. Grants ----------------------------------------------------------------------------------------
 
 revoke execute on function public.finding_pass, public.account_full_access, public.review_actor,

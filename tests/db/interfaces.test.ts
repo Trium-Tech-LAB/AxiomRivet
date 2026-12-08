@@ -273,6 +273,12 @@ describe("R38 interface register", () => {
     const gapFlag = flags.find((f) => f.item_id === gap.item_id);
     expect(gapFlag).toMatchObject({ flag: "gap", uncited_sides: ["b"] });
     expect(flags.find((f) => f.item_id === single.item_id)).toBeUndefined();
+    // A review run at another date names its own pieces: none of them here, so every cited piece
+    // is outside it and the item is stale there, never a gap (R81).
+    const outside = await must(
+      owner.db.rpc("interface_flags", { p_project_id: projectId, p_documents: [] }),
+    );
+    expect(outside.find((f) => f.item_id === o7.item_id)).toMatchObject({ flag: "stale" });
     expect(merged).toBeTruthy();
     // The screen's read: the merged item carries both citations and the overlap.
     const read = await readInterfaces(owner.db, projectId);

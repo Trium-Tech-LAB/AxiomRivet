@@ -6154,7 +6154,7 @@ isOneToOne: false
 { Args: { "p_older_than"?: string }; Returns: string[]
                            },
 "interface_flags":
-{ Args: { "p_project_id": string }; Returns: {
+{ Args: { "p_documents"?: (string)[],"p_project_id": string }; Returns: {
               "assigned": (string)[],"citations": Json,"flag": string,"hidden": number,"item_id": string,"stale": number,"uncited_sides": (string)[]
             }[]
                            },

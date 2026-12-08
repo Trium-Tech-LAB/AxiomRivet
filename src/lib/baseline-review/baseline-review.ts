@@ -130,6 +130,7 @@ export const quoteBaselineReview = createServerFn({ method: "GET" })
     const fragments = await modelScope(supabase, pieces, data.workPackageIds);
     const ids = new Set(fragments.map((f) => f.id));
     const kinds = new Map(pieces.map((p) => [p.document_id, p.piece_kind]));
+    const documentIds = new Set(pieces.map((p) => p.document_id));
     const lines = [];
     for (const pass of ["requirements", "interfaces"] as const) {
       if (!data.passes.includes(pass)) continue;
@@ -142,7 +143,7 @@ export const quoteBaselineReview = createServerFn({ method: "GET" })
       const calls =
         data.workPackageIds.length === 0
           ? 0
-          : await remainingCalls(supabase, data.projectId, pass, ids);
+          : await remainingCalls(supabase, data.projectId, pass, ids, documentIds);
       let model: string | null = null;
       try {
         model = (
@@ -231,7 +232,13 @@ export const startBaselineReview = createServerFn({ method: "POST" })
       );
       for (const pass of modelPasses)
         if (pass === "requirements" ? access.proposesRequirements : access.proposesInterfaces)
-          quoted += await remainingCalls(supabase, data.projectId, pass, ids);
+          quoted += await remainingCalls(
+            supabase,
+            data.projectId,
+            pass,
+            ids,
+            new Set(pieces.map((p) => p.document_id)),
+          );
       if (data.callCap > quoted) return { ok: false as const, error: "over_quote" as const };
     }
     const { error, data: id } = await supabase.rpc("start_baseline_review", {

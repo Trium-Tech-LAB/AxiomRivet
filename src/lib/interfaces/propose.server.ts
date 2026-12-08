@@ -159,8 +159,15 @@ export async function proposeInterfaces(
   supabase: Client,
   model: InterfaceModel,
   projectId: string,
-  /** R81: only these fragments, at most `limit` calls (the review run's remaining cap). */
-  batchScope: { fragmentIds?: ReadonlySet<string>; limit?: number } = {},
+  /**
+   * R81: only these fragments, at most `limit` calls (the review run's remaining cap), and the
+   * run's own documents in place of the baseline in force today (a run may be at another date).
+   */
+  batchScope: {
+    fragmentIds?: ReadonlySet<string>;
+    limit?: number;
+    documentIds?: ReadonlySet<string>;
+  } = {},
 ): Promise<InterfaceRun> {
   const roles = await supabase.rpc("my_roles", { p_project_id: projectId });
   if (roles.error) throw new Error(roles.error.message);
@@ -182,13 +189,15 @@ export async function proposeInterfaces(
   );
   const [settings, inForce, fragments, scanned] = await Promise.all([
     readReferenceSettings(supabase),
-    all((from, to) =>
-      supabase
-        .rpc("baseline_in_force", { p_project_id: projectId })
-        .order("document_id")
-        .order("entry_id")
-        .range(from, to),
-    ),
+    batchScope.documentIds
+      ? [...batchScope.documentIds].map((document_id) => ({ document_id }))
+      : all((from, to) =>
+          supabase
+            .rpc("baseline_in_force", { p_project_id: projectId })
+            .order("document_id")
+            .order("entry_id")
+            .range(from, to),
+        ),
     all((from, to) =>
       supabase
         .from("fragment")
