@@ -16,6 +16,7 @@ import {
   recordPrecedence,
 } from "@/lib/precedence/precedence";
 import { getProject } from "@/lib/projects";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/precedence")({
   loader: async ({ params }) => {
@@ -395,11 +396,7 @@ function Record({ group, rule }: { group: Group; rule: boolean }) {
         <>
           <div className="flex flex-col gap-1">
             <Label htmlFor={id("applies")}>{t("precedence.choose")}</Label>
-            <select
-              id={id("applies")}
-              name="applies"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
-            >
+            <select id={id("applies")} name="applies" className={selectClass}>
               {applicable.map((m) => (
                 <option key={m.requirementId} value={m.requirementId}>
                   {m.source.reference ?? (m.source.kind ? t(`pieceKinds.${m.source.kind}`) : "")}

@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import {
   acceptDueProposalFn,
   assignRemarkFn,
@@ -25,6 +26,7 @@ import {
   setRemarkDueFn,
   setRemarkWorkPackageFn,
 } from "@/lib/follow-up/follow-up";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/follow-up")({
   loader: ({ params }) => getFollowUp({ data: { projectId: params.projectId } }),
@@ -34,35 +36,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/follow-up")({
 type Data = Awaited<ReturnType<typeof getFollowUp>>;
 type Remark = Data["remarks"][number];
 type Refusal = "forbidden" | "refused" | "stale" | "invalid";
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
 
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A choice before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome.ok;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`followUp.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `followUp.errors.${error}`;
 
 function FollowUpPage() {
   const t = useT();
@@ -101,7 +76,7 @@ function FollowUpPage() {
               <Label htmlFor={`${id}-status`}>{t("followUp.filters.status")}</Label>
               <select
                 id={`${id}-status`}
-                className={select}
+                className={selectClass}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as FollowStatus | "all")}
               >
@@ -117,7 +92,7 @@ function FollowUpPage() {
               <Label htmlFor={`${id}-wp`}>{t("followUp.filters.workPackage")}</Label>
               <select
                 id={`${id}-wp`}
-                className={select}
+                className={selectClass}
                 value={workPackage}
                 onChange={(e) => setWorkPackage(e.target.value)}
               >
@@ -134,7 +109,7 @@ function FollowUpPage() {
               <Label htmlFor={`${id}-assignee`}>{t("followUp.filters.assignee")}</Label>
               <select
                 id={`${id}-assignee`}
-                className={select}
+                className={selectClass}
                 value={assignee}
                 onChange={(e) => setAssignee(e.target.value)}
               >
@@ -173,7 +148,7 @@ function FollowUpPage() {
 function DueRule({ projectId, rule }: { projectId: string; rule: Data["rule"] }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [basis, setBasis] = useState<"sheet" | "delay" | "calibrated">(rule.basis);
   const [days, setDays] = useState(String(rule.delayDays ?? 14));
   return (
@@ -247,7 +222,7 @@ function DueRule({ projectId, rule }: { projectId: string; rule: Data["rule"] })
 function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [due, setDue] = useState(remark.dueSource === "manual" ? (remark.dueOn ?? "") : "");
   const late = isLate(remark.dueOn, remark.status, data.today);
   const minutesLabel = (documentId: string | null) => {
@@ -309,7 +284,7 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
           {data.canSetWorkPackage ? (
             <select
               id={`${id}-wp`}
-              className={select}
+              className={selectClass}
               value={remark.workPackageId ?? ""}
               disabled={busy}
               onChange={(e) =>
@@ -347,7 +322,7 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
           {data.canFollow ? (
             <select
               id={`${id}-assignee`}
-              className={select}
+              className={selectClass}
               value={remark.assigneeId ?? ""}
               disabled={busy}
               onChange={(e) =>
@@ -527,7 +502,7 @@ function StatusForm({
         <Label htmlFor={`${id}-status`}>{t("followUp.newStatus")}</Label>
         <select
           id={`${id}-status`}
-          className={select}
+          className={selectClass}
           value={chosen}
           onChange={(e) => setStatus(e.target.value as FollowStatus)}
         >
@@ -542,7 +517,7 @@ function StatusForm({
         <Label htmlFor={`${id}-source`}>{t("followUp.source")}</Label>
         <select
           id={`${id}-source`}
-          className={select}
+          className={selectClass}
           value={source}
           onChange={(e) => setSource(e.target.value as StatusSource)}
         >
@@ -569,7 +544,7 @@ function StatusForm({
           <Label htmlFor={`${id}-minutes`}>{t("followUp.minutes")}</Label>
           <select
             id={`${id}-minutes`}
-            className={select}
+            className={selectClass}
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
           >
@@ -593,7 +568,7 @@ function StatusForm({
         size="sm"
         disabled={busy || !ready}
         onClick={async () => {
-          const ok = await act(() =>
+          const { ok } = await act(() =>
             recordRemarkStatusFn({
               data: {
                 commentId: remark.id,

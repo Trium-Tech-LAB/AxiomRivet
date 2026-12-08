@@ -2,10 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
-import { Refusal, useAction } from "@/components/register/RegisterParts";
+import { Refusal } from "@/components/register/RegisterParts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAction } from "@/components/use-action";
 import { type MessageKey, useT } from "@/i18n";
 import {
   type Applied,
@@ -27,6 +28,7 @@ import {
   setDurationOverride,
   setProjectDuration,
 } from "@/lib/register/steering";
+import { selectClass } from "@/lib/utils";
 
 // R40: the durations calibrated from the project's history (decision D8), with their basis, the
 // observations behind them, the values people entered or overrode, and the window K and minimum M.
@@ -35,7 +37,6 @@ type Register = Awaited<ReturnType<typeof getRegister>>;
 type Entry = NonNullable<Register["entry"]>;
 type Translate = ReturnType<typeof useT>;
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 const NO_PACKAGE = "none";
 
 /** "14 d" or "2 cycles", or "none". */

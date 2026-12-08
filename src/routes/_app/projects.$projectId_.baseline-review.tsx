@@ -38,6 +38,7 @@ import {
 } from "@/lib/baseline-review/review";
 import { findingSummary } from "@/lib/baseline-review/summary";
 import type { FindingView, RunView } from "@/lib/baseline-review/view.server";
+import { selectClass } from "@/lib/utils";
 
 // R79 to R85: the contract baseline review, on its own page, apart from the studies.
 
@@ -55,7 +56,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/baseline-review
   component: BaselineReviewScreen,
 });
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const today = () => new Date().toISOString().slice(0, 10);
 

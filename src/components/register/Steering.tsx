@@ -1,14 +1,16 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { EntryDurations } from "@/components/register/Calibration";
-import { Refusal, useAction } from "@/components/register/RegisterParts";
+import { Refusal } from "@/components/register/RegisterParts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAction } from "@/components/use-action";
 import { useT } from "@/i18n";
 import { NEEDS, type RegisterRow } from "@/lib/register/rank";
 import type { getRegister } from "@/lib/register/register";
 import { addPrerequisite, setNeededBy, withdrawPrerequisite } from "@/lib/register/steering";
+import { selectClass } from "@/lib/utils";
 
 // R39: the needed-by date of a document, what waits on it, and the project's delays (decision
 // D7, criteria 2 and 3).
@@ -16,8 +18,6 @@ import { addPrerequisite, setNeededBy, withdrawPrerequisite } from "@/lib/regist
 type Register = Awaited<ReturnType<typeof getRegister>>;
 type Entry = NonNullable<Register["entry"]>;
 type End = Entry["prerequisites"]["waitsOn"][number];
-
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 export function SteeringPanel({
   projectId,

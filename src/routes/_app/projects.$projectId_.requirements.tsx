@@ -32,7 +32,7 @@ import {
   QUANTITY_KINDS,
   type QuantityKind,
 } from "@/lib/requirements/values";
-import { cn } from "@/lib/utils";
+import { cn, selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/requirements")({
   validateSearch: (search: Record<string, unknown>): { asOf?: string } =>
@@ -364,7 +364,7 @@ function RequirementsPage() {
                     id="req-template"
                     key={selected.versionId}
                     disabled={!hydrated}
-                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                    className={selectClass}
                     defaultValue=""
                     aria-describedby="req-template-hint"
                     onChange={(e) => {
@@ -402,7 +402,7 @@ function RequirementsPage() {
                   <Label htmlFor="req-kind">{t("requirements.fields.kind")}</Label>
                   <select
                     id="req-kind"
-                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                    className={selectClass}
                     value={draft.kind}
                     onChange={(e) =>
                       setDraft({ ...draft, kind: e.target.value as QuantityKind | "" })
@@ -421,7 +421,7 @@ function RequirementsPage() {
                   <select
                     id="req-comparator"
                     disabled={!draft.kind}
-                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                    className={selectClass}
                     value={draft.comparator}
                     onChange={(e) =>
                       setDraft({ ...draft, comparator: e.target.value as Comparator })

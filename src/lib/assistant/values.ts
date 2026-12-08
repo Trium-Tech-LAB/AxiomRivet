@@ -4,8 +4,6 @@
 export const MAX_PASSAGES = 8;
 /** The pipeline's release: its prompt, its guards and its search. */
 export const ASSISTANT_VERSION = "assistant-1";
-/** The deterministic preset question's release. */
-export const PRESET_VERSION = "preset-1";
 /** The longest question the screen takes. */
 export const MAX_QUESTION_CHARS = 2000;
 

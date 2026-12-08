@@ -16,12 +16,12 @@ import {
 import type { Anchor, SkippedEntry } from "@/lib/comments/types";
 import type { SheetPreview } from "@/lib/comments/xlsx";
 import type { UploadErrorCode } from "@/lib/specification/import";
+import { selectClass } from "@/lib/utils";
 
 type Sources = Awaited<ReturnType<typeof listCommentSources>>;
 type FileKind = CommentSource["type"];
 
 const COMMENT_HEADER = /remarque|comment|observation|avis/i;
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function kindOf(name: string): FileKind | null {
   const extension = name.toLowerCase().split(".").pop();

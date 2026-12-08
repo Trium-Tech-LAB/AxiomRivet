@@ -158,5 +158,3 @@ export function reconcileFireDetection(
     tags,
   };
 }
-
-export type FireDetectionReconciliation = ReturnType<typeof reconcileFireDetection>;

@@ -25,6 +25,7 @@ import {
 } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
 import { DOCUMENT_LANGUAGES, type DocumentLanguage } from "@/lib/specification/language";
+import { selectClass } from "@/lib/utils";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -54,7 +55,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/contract")({
 
 type Contract = Awaited<ReturnType<typeof getContract>>;
 type Outcome = Awaited<ReturnType<typeof createWorkPackageFn>>;
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function ContractPage() {
   const t = useT();
@@ -301,7 +301,7 @@ function WorkPackages({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="wp-trade">{t("contract.trade")}</Label>
-            <select id="wp-trade" name="trade" className={select} defaultValue="hvac">
+            <select id="wp-trade" name="trade" className={selectClass} defaultValue="hvac">
               {TRADES.map((trade) => (
                 <option key={trade} value={trade}>
                   {t(`trades.${trade}`)}
@@ -463,7 +463,7 @@ function PieceRow({
           >
             <select
               aria-label={t("contract.languageOf", { file: piece.fileName })}
-              className={select}
+              className={selectClass}
               value={language}
               onChange={(event) => setLanguageDraft(event.target.value as DocumentLanguage)}
             >
@@ -525,7 +525,7 @@ function PieceRow({
           {contract.canEdit && unlinked.length > 0 && (
             <select
               aria-label={`${t("contract.link")} ${piece.fileName}`}
-              className={select}
+              className={selectClass}
               value={chosen}
               onChange={(event) => setChosen(event.target.value)}
             >

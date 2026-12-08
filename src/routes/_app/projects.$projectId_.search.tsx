@@ -8,6 +8,7 @@ import { useLocale, useT } from "@/i18n";
 import { listWorkPackages, PIECE_KINDS } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
 import { PHASES, searchFragmentsFn, searchSchema } from "@/lib/search/screen";
+import { selectClass } from "@/lib/utils";
 
 // The database returns at most this many hits by default (search_project_fragments).
 const LIMIT = 50;
@@ -36,7 +37,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
 });
 
 type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>["hits"][number];
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function SearchScreen() {
   const t = useT();

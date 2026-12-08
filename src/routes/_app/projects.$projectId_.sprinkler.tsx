@@ -1,17 +1,20 @@
-import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { GapList } from "@/components/fire-safety/GapList";
+import { DrawingsCounts, TagLists } from "@/components/fire-safety/TagReconciliation";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import type { SPRINKLER_LISTS } from "@/lib/feedback/values";
 import type { ZoneItem } from "@/lib/smoke/reconcile";
 import { getSprinkler, recordSprinklerRow } from "@/lib/sprinkler/sprinkler";
+import { selectClass } from "@/lib/utils";
 
 type SprinklerList = (typeof SPRINKLER_LISTS)[number];
 type Kind = "installation";
@@ -28,35 +31,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/sprinkler")({
 type Data = Awaited<ReturnType<typeof getSprinkler>>;
 type Refusal = "citation" | "forbidden" | "invalid";
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`sprinklerInstallations.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `sprinklerInstallations.errors.${error}`;
 
 function SprinklerPage() {
   const t = useT();
@@ -94,7 +69,7 @@ function SprinklerPage() {
 
 function Rows({ data }: { data: Data }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   return (
     <section aria-label={t("sprinklerInstallations.rows.title")} className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("sprinklerInstallations.rows.title")}</h2>
@@ -155,7 +130,7 @@ function Rows({ data }: { data: Data }) {
 function RowForm({ data }: { data: Data }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [documentId, setDocumentId] = useState(data.documents[0]?.id ?? "");
   const document = data.documents.find((n) => n.id === documentId);
   return (
@@ -254,14 +229,13 @@ function Reconciliation({ data }: { data: Data }) {
   const c = r.counts;
   const kind = (k: Kind) => t(`sprinklerInstallations.kinds.${k}`);
   const sourceOfRow = new Map(data.rows.map((x) => [x.id, x.source]));
-  const item = (i: { zone: string; kind: Kind; tag: string }) =>
-    t("sprinklerInstallations.item", { zone: i.zone, kind: kind(i.kind), tag: i.tag });
   const cited = (source: "note" | "schedule", document: string, passage: string) =>
     t("sprinklerInstallations.source", {
       source: t(`sprinklerInstallations.sources.${source}`),
       document,
       passage,
     });
+  const empty = t("sprinklerInstallations.lists.empty");
   const feedback = (
     anchorId: string,
     list: SprinklerList,
@@ -276,31 +250,26 @@ function Reconciliation({ data }: { data: Data }) {
       }}
     />
   );
-  // Fire safety: a report is offered on each possible gap listed and on each list as a whole
-  // (for what it missed), never on an item found, which is counted and not listed.
-  const missing = (testId: string, title: string, list: SprinklerList, items: ZoneItem<Kind>[]) => (
-    <List testId={testId} title={title} count={items.length} list={list} projectId={projectId}>
-      {items.map((i) => {
-        const source = sourceOfRow.get(i.id) ?? "note";
-        return (
-          <li
-            key={`${i.id}-${i.tag}`}
-            data-testid={`item-${i.tag}-${source}`}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex gap-2">
-              <span>{item(i)}</span>
-              <span className="text-muted-foreground">{cited(source, i.note, i.passage)}</span>
-              <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
-            </span>
-            {feedback(i.documentId, list, i.tag, i.id)}
-          </li>
-        );
-      })}
-    </List>
-  );
+  const tags = {
+    ns: "sprinklerInstallations",
+    slug: "sprinkler",
+    projectId,
+    tags: r.tags,
+    kindLabel: kind,
+    feedback,
+    source: (i: ZoneItem<Kind>) => {
+      const source = sourceOfRow.get(i.id) ?? "note";
+      return { cited: cited(source, i.note, i.passage), suffix: `-${source}` };
+    },
+  } as const;
   const rowList = (testId: string, title: string, list: SprinklerList, items: Data["rows"]) => (
-    <List testId={testId} title={title} count={items.length} list={list} projectId={projectId}>
+    <GapList
+      testId={testId}
+      title={title}
+      count={items.length}
+      empty={empty}
+      feedback={feedback(projectId, list, null, null)}
+    >
       {items.map((x) => (
         <li
           key={x.id}
@@ -315,7 +284,7 @@ function Reconciliation({ data }: { data: Data }) {
           {feedback(x.documentId, list, x.installation, x.id)}
         </li>
       ))}
-    </List>
+    </GapList>
   );
   return (
     <>
@@ -350,46 +319,7 @@ function Reconciliation({ data }: { data: Data }) {
           })}
         </p>
         <p>{t("sprinklerInstallations.counts.schedules", c.tags.schedules)}</p>
-        {c.tags.drawings.switchedOn && (
-          <p>
-            {t("sprinklerInstallations.counts.drawingsRead", {
-              read: c.tags.drawings.read,
-              drawings: c.tags.drawings.drawings,
-              occurrences: c.tags.drawings.occurrences,
-              unreadable: c.tags.drawings.pagesUnreadable,
-            })}
-          </p>
-        )}
-        {!c.tags.drawings.switchedOn ? (
-          <p data-testid="sprinkler-drawings-off">{t("sprinklerInstallations.drawingsOff")}</p>
-        ) : c.tags.drawings.on ? (
-          <>
-            <p>
-              {t("sprinklerInstallations.counts.drawings", {
-                sought: c.tags.drawings.sought,
-                missing: c.tags.drawings.missing,
-                extra: c.tags.drawings.extra,
-                found: c.tags.drawings.found,
-              })}
-            </p>
-            <p data-testid="sprinkler-drawings-gate">{t("sprinklerInstallations.drawingsGate")}</p>
-          </>
-        ) : (
-          <p data-testid="sprinkler-drawings-none">{t("sprinklerInstallations.drawingsNone")}</p>
-        )}
-        <Link
-          to="/projects/$projectId/sprinkler"
-          params={{ projectId }}
-          search={{ drawings: c.tags.drawings.switchedOn ? undefined : "on" }}
-          data-testid="sprinkler-drawings-switch"
-          className="underline"
-        >
-          {t(
-            c.tags.drawings.switchedOn
-              ? "sprinklerInstallations.drawingsBack"
-              : "sprinklerInstallations.drawingsOn",
-          )}
-        </Link>
+        <DrawingsCounts {...tags} />
       </section>
       {/* Compared only when each source has a row: otherwise the lists would read as empty. */}
       {!r.notCompared && (
@@ -406,12 +336,12 @@ function Reconciliation({ data }: { data: Data }) {
             "installation_in_schedule_not_in_note",
             r.inScheduleNotInNote,
           )}
-          <List
+          <GapList
             testId="sprinkler-heads-differ"
             title={t("sprinklerInstallations.lists.headsDiffer")}
             count={r.headsDiffer.length}
-            list="heads_differ"
-            projectId={projectId}
+            empty={empty}
+            feedback={feedback(projectId, "heads_differ", null, null)}
           >
             {r.headsDiffer.map((p) => (
               <li
@@ -435,7 +365,7 @@ function Reconciliation({ data }: { data: Data }) {
                 {feedback(p.note.documentId, "heads_differ", p.tag, p.note.id)}
               </li>
             ))}
-          </List>
+          </GapList>
         </>
       )}
       {rowList(
@@ -444,151 +374,7 @@ function Reconciliation({ data }: { data: Data }) {
         "heads_not_stated",
         r.headsNotStated,
       )}
-      {missing(
-        "sprinkler-not-sought",
-        t("sprinklerInstallations.lists.notSought"),
-        "not_sought",
-        r.tags.notSought,
-      )}
-      {missing(
-        "sprinkler-schedules-missing",
-        t("sprinklerInstallations.lists.schedulesMissing"),
-        "schedules_missing",
-        r.tags.schedules.missing,
-      )}
-      <List
-        testId="sprinkler-schedules-extra"
-        title={t("sprinklerInstallations.lists.schedulesExtra")}
-        count={r.tags.schedules.extra.length}
-        list="schedules_extra"
-        projectId={projectId}
-      >
-        {r.tags.schedules.extra.map((l) => (
-          <li
-            key={`${l.fragmentId}-${l.tag}`}
-            data-testid={`item-${l.tag}`}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex gap-2">
-              <span>
-                {l.kinds.map(kind).join(" / ")} {l.tag}
-              </span>
-              <span className="text-muted-foreground">
-                {l.label}
-                {l.page !== null && ` · ${t("sprinklerInstallations.page", { page: l.page })}`}
-              </span>
-              <SourceButton source={{ fragmentId: l.fragmentId, passage: l.passage }} />
-            </span>
-            {feedback(l.documentId, "schedules_extra", l.tag, null)}
-          </li>
-        ))}
-      </List>
-      {c.tags.drawings.on && (
-        <>
-          {missing(
-            "sprinkler-drawings-missing",
-            t("sprinklerInstallations.lists.drawingsMissing"),
-            "drawings_missing",
-            r.tags.drawings.missing,
-          )}
-          <List
-            testId="sprinkler-drawings-extra"
-            title={t("sprinklerInstallations.lists.drawingsExtra")}
-            count={r.tags.drawings.extra.length}
-            list="drawings_extra"
-            projectId={projectId}
-          >
-            {r.tags.drawings.extra.map((o) => (
-              <li
-                key={`${o.documentId}-${o.page}-${o.rect.join(",")}`}
-                data-testid={`item-${o.tag}`}
-                className="flex flex-col gap-1"
-              >
-                <span className="flex gap-2">
-                  <span>
-                    {o.kinds.map(kind).join(" / ")} {o.tag}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {o.drawing} · {t("sprinklerInstallations.page", { page: o.page })}
-                  </span>
-                  <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
-                </span>
-                {feedback(o.documentId, "drawings_extra", o.tag, null)}
-              </li>
-            ))}
-          </List>
-          <List
-            testId="sprinkler-drawings-not-read"
-            title={t("sprinklerInstallations.lists.notRead")}
-            count={r.tags.drawings.notRead.length}
-          >
-            {r.tags.drawings.notRead.map((d) => (
-              <li key={d.documentId}>{d.drawing}</li>
-            ))}
-          </List>
-          <List
-            testId="sprinkler-drawings-unreadable"
-            title={t("sprinklerInstallations.lists.unreadable")}
-            count={r.tags.drawings.unreadable.length}
-          >
-            {r.tags.drawings.unreadable.map((p) => (
-              <li key={`${p.documentId}-${p.page}`} className="flex gap-2">
-                <span>
-                  {p.drawing} · {t("sprinklerInstallations.page", { page: p.page })}
-                </span>
-                {p.reason && (
-                  <span className="text-muted-foreground">
-                    {t(`tags.unreadable.reasons.${p.reason as "no_text"}`)}
-                  </span>
-                )}
-                <SourceButton source={{ documentId: p.documentId, page: p.page }} />
-              </li>
-            ))}
-          </List>
-        </>
-      )}
+      <TagLists {...tags} />
     </>
-  );
-}
-
-function List({
-  testId,
-  title,
-  count,
-  list,
-  projectId,
-  children,
-}: {
-  testId: string;
-  title: string;
-  count: number;
-  /** A list of possible gaps: reported as a whole (what it missed) on the project. */
-  list?: SprinklerList;
-  projectId?: string;
-  children: React.ReactNode;
-}) {
-  const t = useT();
-  return (
-    <section aria-label={title} data-testid={testId} className="flex flex-col gap-1 text-sm">
-      <h3 className="font-medium">
-        {title} ({count})
-      </h3>
-      {list && projectId && (
-        <div data-testid={`${testId}-feedback`}>
-          <FeedbackButton
-            computed={{
-              kind: "sprinkler_reconciliation_item",
-              anchorId: projectId,
-              locator: { list, tag: null, zone_id: null },
-            }}
-          />
-        </div>
-      )}
-      {count === 0 ? (
-        <p className="text-muted-foreground">{t("sprinklerInstallations.lists.empty")}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">{children}</ul>
-      )}
-    </section>
   );
 }

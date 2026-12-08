@@ -134,5 +134,3 @@ export async function lightingOverview(db: Client, projectId: string, withDrawin
     ),
   };
 }
-
-export type LightingOverview = Awaited<ReturnType<typeof lightingOverview>>;

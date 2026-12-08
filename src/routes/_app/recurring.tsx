@@ -1,11 +1,11 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import {
   assignThemeFn,
   createChecklistItemFn,
@@ -15,6 +15,7 @@ import {
   setProjectManagerFn,
   unassignThemeFn,
 } from "@/lib/recurring/recurring";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/recurring")({
   loader: () => getRecurring({ data: {} }),
@@ -23,34 +24,8 @@ export const Route = createFileRoute("/_app/recurring")({
 
 type Loaded = Extract<Awaited<ReturnType<typeof getRecurring>>, { internal: true }>;
 type Refusal = "forbidden" | "refused" | "invalid" | "wrongStep";
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
 
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome.ok;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`recurring.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `recurring.errors.${error}`;
 
 function RecurringPage() {
   const t = useT();
@@ -101,7 +76,7 @@ function Themes({ data }: { data: Loaded }) {
 function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [name, setName] = useState(theme.name);
   const [item, setItem] = useState("");
   const [trade, setTrade] = useState<"" | "hvac" | "smoke_control">("");
@@ -194,14 +169,12 @@ function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
         className="flex flex-wrap items-end gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (
-            await act(() =>
-              createChecklistItemFn({
-                data: { themeId: theme.id, text: item, trade: trade || null, entryKind: null },
-              }),
-            )
-          )
-            setItem("");
+          const { ok } = await act(() =>
+            createChecklistItemFn({
+              data: { themeId: theme.id, text: item, trade: trade || null, entryKind: null },
+            }),
+          );
+          if (ok) setItem("");
         }}
       >
         <div className="flex min-w-72 flex-1 flex-col gap-1">
@@ -217,7 +190,7 @@ function ThemeRow({ theme }: { theme: Loaded["themes"][number] }) {
           <Label htmlFor={`${id}-trade`}>{t("recurring.checklist.trade")}</Label>
           <select
             id={`${id}-trade`}
-            className={select}
+            className={selectClass}
             value={trade}
             onChange={(e) => setTrade(e.target.value as typeof trade)}
           >
@@ -257,7 +230,7 @@ function Proposals({ data }: { data: Loaded }) {
 function ProposalRow({ proposal }: { proposal: Loaded["proposals"][number] }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [name, setName] = useState("");
   const [left, setLeft] = useState<Set<string>>(new Set());
   const kept = proposal.units.filter((u) => !left.has(u.id));
@@ -345,7 +318,7 @@ function Additions({ data }: { data: Loaded }) {
 
 function AdditionRow({ addition }: { addition: Loaded["additions"][number] }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   return (
     <li className="flex flex-col gap-1 rounded-md border p-2 text-sm" data-testid="addition">
       <span className="whitespace-pre-wrap">{addition.unit.text}</span>
@@ -396,7 +369,7 @@ function Checklist({ data }: { data: Loaded }) {
 
 function ChecklistRow({ item }: { item: Loaded["checklist"][number] }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   return (
     <li className="flex flex-col gap-1 rounded-md border p-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +419,7 @@ function Managers({ data }: { data: Loaded }) {
 function ManagerRow({ row }: { row: Loaded["projectManagers"][number] }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [label, setLabel] = useState(row.label ?? "");
   return (
     <li className="flex flex-col gap-1 text-sm">

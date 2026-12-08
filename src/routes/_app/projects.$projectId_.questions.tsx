@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { SourceButton } from "@/components/source/SourceViewer";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAction } from "@/components/use-action";
 import { useLocale, useT } from "@/i18n";
 import { getProject } from "@/lib/projects";
 import {
@@ -20,6 +21,7 @@ import {
 } from "@/lib/questions/questions";
 import type { Question } from "@/lib/questions/questions.server";
 import { filterQuestions, QUESTION_FILTERS, type QuestionSide } from "@/lib/questions/state";
+import { selectClass } from "@/lib/utils";
 
 // R14: the question register between us and the design offices, the same screen on both sides.
 // Its filters are the lists the counts of each party link to.
@@ -38,32 +40,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/questions")({
 });
 
 type Loaded = Awaited<ReturnType<typeof getQuestions>>;
-type Outcome = { ok: true } | { ok: false; error: QuestionRefusal };
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-
-function useAction() {
-  const router = useRouter();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<QuestionRefusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const run = async (action: () => Promise<Outcome>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error);
-        return false;
-      }
-      await router.invalidate();
-      return true;
-    } finally {
-      setPending(false);
-    }
-  };
-  return { run, error, busy: pending || !hydrated };
-}
 
 function Refusal({ error }: { error: QuestionRefusal | null }) {
   const t = useT();
@@ -161,7 +137,7 @@ function NewQuestion({ loaded, onDone }: { loaded: Loaded; onDone: () => void })
   const t = useT();
   const id = useId();
   const ask = useServerFn(askQuestionFn);
-  const { run, error, busy } = useAction();
+  const { run, error, busy } = useAction<QuestionRefusal>();
   const { parties, orders, entries, fragment } = loaded;
   const [partyId, setPartyId] = useState(parties[0]?.id ?? "");
   const [kind, setKind] = useState<"order" | "entry" | "passage">(fragment ? "passage" : "order");
@@ -297,7 +273,7 @@ function QuestionCard({ question: q, side }: { question: Question; side: Questio
   const day = (iso: string) => date.format(new Date(`${iso}T12:00:00`));
   const answer = useServerFn(answerQuestionFn);
   const close = useServerFn(closeQuestionFn);
-  const { run, error, busy } = useAction();
+  const { run, error, busy } = useAction<QuestionRefusal>();
   const [reply, setReply] = useState("");
   const title = `${t("questions.number", { number: q.number })} · ${q.partyName}`;
   const about =

@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
@@ -36,6 +37,7 @@ import {
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
+import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
 type Register = Awaited<ReturnType<typeof getRegister>>;
@@ -43,32 +45,8 @@ type Entry = NonNullable<Register["entry"]>;
 type Office = Register["offices"][string];
 type Outcome = { ok: true } | { ok: false; error: string };
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 const KINDS = ["drawing", "calculation_note", "datasheet", "method_statement", "other"] as const;
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-/** Runs an action, shows its refusal, and reloads the register when it went through. */
-export function useAction() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const run = async (action: () => Promise<Outcome>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error);
-        return false;
-      }
-      await router.invalidate();
-      return true;
-    } finally {
-      setPending(false);
-    }
-  };
-  return { run, error, pending };
-}
 
 export function Refusal({ error }: { error: string | null }) {
   const t = useT();

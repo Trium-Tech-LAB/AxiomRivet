@@ -13,7 +13,6 @@ export const REPLY_FIELDS = [
   "date",
   "author",
 ] as const;
-export type ReplyField = (typeof REPLY_FIELDS)[number];
 
 const mapped = z.object({
   column: z.string().regex(/^[A-Z]{1,3}$/),

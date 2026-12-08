@@ -419,5 +419,3 @@ export function suggestLinks(input: SuggestInput) {
   );
   return { suggestions, tagSource };
 }
-
-export type SuggestResult = ReturnType<typeof suggestLinks>;

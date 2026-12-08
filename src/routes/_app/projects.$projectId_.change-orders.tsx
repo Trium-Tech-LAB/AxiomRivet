@@ -22,6 +22,7 @@ import {
 } from "@/lib/change-orders/change-orders";
 import { listPendingLinks } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/change-orders")({
   loader: async ({ params }) => {
@@ -40,7 +41,6 @@ type Data = Awaited<ReturnType<typeof getChangeOrders>>;
 type ChangeOrder = Data["changeOrders"][number];
 type Notice = { kind: "error" | "done"; key: MessageKey } | null;
 
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
 const utc = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
 /** Maps a server outcome to the notice shown at the top of the page. */
@@ -323,7 +323,7 @@ function StatusForm({ order, onNotice }: { order: ChangeOrder; onNotice: (n: Not
         <Label htmlFor={`${id}-status`}>{t("changeOrders.newStatus")}</Label>
         <select
           id={`${id}-status`}
-          className={select}
+          className={selectClass}
           value={status}
           required
           onChange={(event) => setStatus(event.target.value as ChangeOrderStatus | "")}
@@ -443,7 +443,7 @@ function AmendForm({
           <Label htmlFor={`${id}-req`}>{t("changeOrders.requirement")}</Label>
           <select
             id={`${id}-req`}
-            className={`${select} max-w-md`}
+            className={`${selectClass} max-w-md`}
             value={versionId}
             required
             onChange={(event) => setVersionId(event.target.value)}
@@ -460,7 +460,7 @@ function AmendForm({
           <Label htmlFor={`${id}-fragment`}>{t("changeOrders.fragment")}</Label>
           <select
             id={`${id}-fragment`}
-            className={`${select} max-w-md`}
+            className={`${selectClass} max-w-md`}
             value={fragmentId}
             onChange={(event) => setFragmentId(event.target.value)}
           >
@@ -581,7 +581,7 @@ function Remarks({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void
                     <>
                       <select
                         aria-label={`${t("changeOrders.linkTo")} ${label}`}
-                        className={select}
+                        className={selectClass}
                         value={chosen[r.commentId] ?? ""}
                         onChange={(event) =>
                           setChosen({ ...chosen, [r.commentId]: event.target.value })

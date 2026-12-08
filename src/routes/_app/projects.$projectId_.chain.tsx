@@ -19,6 +19,7 @@ import {
 } from "@/lib/chains/chain";
 import { previewReviewSheet } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/chain")({
   // Without a document code (an address typed by hand), the screen says where chains are opened.
@@ -32,7 +33,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/chain")({
 });
 
 type View = ChainView & { urls: Record<string, string | null> };
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 function Signal({ id }: { id: ViewRemark["threadSignal"] | ViewRemark["replySignal"] }) {
   const t = useT();

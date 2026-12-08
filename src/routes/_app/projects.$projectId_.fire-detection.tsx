@@ -1,17 +1,19 @@
-import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { GapList } from "@/components/fire-safety/GapList";
+import { DrawingsCounts, TagLists } from "@/components/fire-safety/TagReconciliation";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import type { FIRE_DETECTION_LISTS } from "@/lib/feedback/values";
 import { getFireDetection, recordCorrespondenceRow } from "@/lib/fire-detection/fire-detection";
-import type { ZoneItem } from "@/lib/smoke/reconcile";
+import { selectClass } from "@/lib/utils";
 
 type FireList = (typeof FIRE_DETECTION_LISTS)[number];
 type Kind = "device";
@@ -28,35 +30,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/fire-detection"
 type Data = Awaited<ReturnType<typeof getFireDetection>>;
 type Refusal = "citation" | "forbidden" | "invalid";
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`fireDetection.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `fireDetection.errors.${error}`;
 
 function FireDetectionPage() {
   const t = useT();
@@ -91,7 +65,7 @@ function FireDetectionPage() {
 
 function Rows({ data }: { data: Data }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   return (
     <section aria-label={t("fireDetection.rows.title")} className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("fireDetection.rows.title")}</h2>
@@ -150,7 +124,7 @@ function Rows({ data }: { data: Data }) {
 function RowForm({ data }: { data: Data }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [tableId, setTableId] = useState(data.tables[0]?.id ?? "");
   const table = data.tables.find((n) => n.id === tableId);
   return (
@@ -240,6 +214,7 @@ function Reconciliation({ data }: { data: Data }) {
   const kind = (k: Kind | "fan") => t(`fireDetection.kinds.${k}`);
   const item = (i: { zone: string; kind: Kind | "fan"; tag: string }) =>
     t("fireDetection.item", { zone: i.zone, kind: kind(i.kind), tag: i.tag });
+  const empty = t("fireDetection.lists.empty");
   const feedback = (
     anchorId: string,
     list: FireList,
@@ -254,24 +229,14 @@ function Reconciliation({ data }: { data: Data }) {
       }}
     />
   );
-  // Fire safety: a report is offered on each possible gap listed and on each list as a whole
-  // (for what it missed), never on an item found, which is counted and not listed.
-  const missing = (testId: string, title: string, list: FireList, items: ZoneItem<Kind>[]) => (
-    <List testId={testId} title={title} count={items.length} list={list} projectId={projectId}>
-      {items.map((i) => (
-        <li key={`${i.id}-${i.tag}`} data-testid={`item-${i.tag}`} className="flex flex-col gap-1">
-          <span className="flex gap-2">
-            <span>{item(i)}</span>
-            <span className="text-muted-foreground">
-              {i.note} « {i.passage} »
-            </span>
-            <SourceButton source={{ fragmentId: i.fragmentId, passage: i.passage }} />
-          </span>
-          {feedback(i.documentId, list, i.tag, i.id)}
-        </li>
-      ))}
-    </List>
-  );
+  const tags = {
+    ns: "fireDetection",
+    slug: "fire-detection",
+    projectId,
+    tags: r.tags,
+    kindLabel: kind,
+    feedback,
+  } as const;
   return (
     <>
       {!data.pattern && <p className="text-sm">{t("fireDetection.noPattern")}</p>}
@@ -294,51 +259,14 @@ function Reconciliation({ data }: { data: Data }) {
           {t("fireDetection.counts.tags", { items: c.tags.items, notSought: c.tags.notSought })}
         </p>
         <p>{t("fireDetection.counts.schedules", c.tags.schedules)}</p>
-        {c.tags.drawings.switchedOn && (
-          <p>
-            {t("fireDetection.counts.drawingsRead", {
-              read: c.tags.drawings.read,
-              drawings: c.tags.drawings.drawings,
-              occurrences: c.tags.drawings.occurrences,
-              unreadable: c.tags.drawings.pagesUnreadable,
-            })}
-          </p>
-        )}
-        {!c.tags.drawings.switchedOn ? (
-          <p data-testid="fire-detection-drawings-off">{t("fireDetection.drawingsOff")}</p>
-        ) : c.tags.drawings.on ? (
-          <>
-            <p>
-              {t("fireDetection.counts.drawings", {
-                sought: c.tags.drawings.sought,
-                missing: c.tags.drawings.missing,
-                extra: c.tags.drawings.extra,
-                found: c.tags.drawings.found,
-              })}
-            </p>
-            <p data-testid="fire-detection-drawings-gate">{t("fireDetection.drawingsGate")}</p>
-          </>
-        ) : (
-          <p data-testid="fire-detection-drawings-none">{t("fireDetection.drawingsNone")}</p>
-        )}
-        <Link
-          to="/projects/$projectId/fire-detection"
-          params={{ projectId }}
-          search={{ drawings: c.tags.drawings.switchedOn ? undefined : "on" }}
-          data-testid="fire-detection-drawings-switch"
-          className="underline"
-        >
-          {t(
-            c.tags.drawings.switchedOn ? "fireDetection.drawingsBack" : "fireDetection.drawingsOn",
-          )}
-        </Link>
+        <DrawingsCounts {...tags} />
       </section>
-      <List
+      <GapList
         testId="fire-detection-smoke-zone-without-row"
         title={t("fireDetection.lists.smokeZoneWithoutRow")}
         count={r.smokeZoneWithoutRow.length}
-        list="smoke_zone_without_row"
-        projectId={projectId}
+        empty={empty}
+        feedback={feedback(projectId, "smoke_zone_without_row", null, null)}
       >
         {r.smokeZoneWithoutRow.map((z) => (
           <li key={z.id} data-testid={`zone-${z.zone}`} className="flex flex-col gap-1">
@@ -352,13 +280,13 @@ function Reconciliation({ data }: { data: Data }) {
             {feedback(z.documentId, "smoke_zone_without_row", null, z.id)}
           </li>
         ))}
-      </List>
-      <List
+      </GapList>
+      <GapList
         testId="fire-detection-row-zone-not-smoke"
         title={t("fireDetection.lists.rowZoneNotSmoke")}
         count={r.rowZoneNotSmoke.length}
-        list="row_zone_not_smoke"
-        projectId={projectId}
+        empty={empty}
+        feedback={feedback(projectId, "row_zone_not_smoke", null, null)}
       >
         {r.rowZoneNotSmoke.map((x) => (
           <li key={x.id} data-testid={`zone-${x.safetyZone}`} className="flex flex-col gap-1">
@@ -372,13 +300,13 @@ function Reconciliation({ data }: { data: Data }) {
             {feedback(x.documentId, "row_zone_not_smoke", null, x.id)}
           </li>
         ))}
-      </List>
-      <List
+      </GapList>
+      <GapList
         testId="fire-detection-smoke-item-not-operated"
         title={t("fireDetection.lists.smokeItemNotOperated")}
         count={r.smokeItemNotOperated.length}
-        list="smoke_item_not_operated"
-        projectId={projectId}
+        empty={empty}
+        feedback={feedback(projectId, "smoke_item_not_operated", null, null)}
       >
         {r.smokeItemNotOperated.map((i) => (
           <li
@@ -400,13 +328,13 @@ function Reconciliation({ data }: { data: Data }) {
             {feedback(i.documentId, "smoke_item_not_operated", i.tag, i.id)}
           </li>
         ))}
-      </List>
-      <List
+      </GapList>
+      <GapList
         testId="fire-detection-smoke-item-not-read"
         title={t("fireDetection.lists.smokeItemNotRead")}
         count={r.smokeItemNotRead.length}
-        list="smoke_item_not_read"
-        projectId={projectId}
+        empty={empty}
+        feedback={feedback(projectId, "smoke_item_not_read", null, null)}
       >
         {r.smokeItemNotRead.map((i) => (
           <li
@@ -428,13 +356,13 @@ function Reconciliation({ data }: { data: Data }) {
             {feedback(i.documentId, "smoke_item_not_read", i.tag, i.id)}
           </li>
         ))}
-      </List>
-      <List
+      </GapList>
+      <GapList
         testId="fire-detection-operated-item-not-in-zone"
         title={t("fireDetection.lists.operatedItemNotInZone")}
         count={r.operatedItemNotInZone.length}
-        list="operated_item_not_in_zone"
-        projectId={projectId}
+        empty={empty}
+        feedback={feedback(projectId, "operated_item_not_in_zone", null, null)}
       >
         {r.operatedItemNotInZone.map((i) => (
           <li
@@ -456,152 +384,8 @@ function Reconciliation({ data }: { data: Data }) {
             {feedback(i.documentId, "operated_item_not_in_zone", i.tag, i.id)}
           </li>
         ))}
-      </List>
-      {missing(
-        "fire-detection-not-sought",
-        t("fireDetection.lists.notSought"),
-        "not_sought",
-        r.tags.notSought,
-      )}
-      {missing(
-        "fire-detection-schedules-missing",
-        t("fireDetection.lists.schedulesMissing"),
-        "schedules_missing",
-        r.tags.schedules.missing,
-      )}
-      <List
-        testId="fire-detection-schedules-extra"
-        title={t("fireDetection.lists.schedulesExtra")}
-        count={r.tags.schedules.extra.length}
-        list="schedules_extra"
-        projectId={projectId}
-      >
-        {r.tags.schedules.extra.map((l) => (
-          <li
-            key={`${l.fragmentId}-${l.tag}`}
-            data-testid={`item-${l.tag}`}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex gap-2">
-              <span>
-                {l.kinds.map(kind).join(" / ")} {l.tag}
-              </span>
-              <span className="text-muted-foreground">
-                {l.label}
-                {l.page !== null && ` · ${t("fireDetection.page", { page: l.page })}`}
-              </span>
-              <SourceButton source={{ fragmentId: l.fragmentId, passage: l.passage }} />
-            </span>
-            {feedback(l.documentId, "schedules_extra", l.tag, null)}
-          </li>
-        ))}
-      </List>
-      {c.tags.drawings.on && (
-        <>
-          {missing(
-            "fire-detection-drawings-missing",
-            t("fireDetection.lists.drawingsMissing"),
-            "drawings_missing",
-            r.tags.drawings.missing,
-          )}
-          <List
-            testId="fire-detection-drawings-extra"
-            title={t("fireDetection.lists.drawingsExtra")}
-            count={r.tags.drawings.extra.length}
-            list="drawings_extra"
-            projectId={projectId}
-          >
-            {r.tags.drawings.extra.map((o) => (
-              <li
-                key={`${o.documentId}-${o.page}-${o.rect.join(",")}`}
-                data-testid={`item-${o.tag}`}
-                className="flex flex-col gap-1"
-              >
-                <span className="flex gap-2">
-                  <span>
-                    {o.kinds.map(kind).join(" / ")} {o.tag}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {o.drawing} · {t("fireDetection.page", { page: o.page })}
-                  </span>
-                  <SourceButton source={{ documentId: o.documentId, page: o.page, rect: o.rect }} />
-                </span>
-                {feedback(o.documentId, "drawings_extra", o.tag, null)}
-              </li>
-            ))}
-          </List>
-          <List
-            testId="fire-detection-drawings-not-read"
-            title={t("fireDetection.lists.notRead")}
-            count={r.tags.drawings.notRead.length}
-          >
-            {r.tags.drawings.notRead.map((d) => (
-              <li key={d.documentId}>{d.drawing}</li>
-            ))}
-          </List>
-          <List
-            testId="fire-detection-drawings-unreadable"
-            title={t("fireDetection.lists.unreadable")}
-            count={r.tags.drawings.unreadable.length}
-          >
-            {r.tags.drawings.unreadable.map((p) => (
-              <li key={`${p.documentId}-${p.page}`} className="flex gap-2">
-                <span>
-                  {p.drawing} · {t("fireDetection.page", { page: p.page })}
-                </span>
-                {p.reason && (
-                  <span className="text-muted-foreground">
-                    {t(`tags.unreadable.reasons.${p.reason as "no_text"}`)}
-                  </span>
-                )}
-                <SourceButton source={{ documentId: p.documentId, page: p.page }} />
-              </li>
-            ))}
-          </List>
-        </>
-      )}
+      </GapList>
+      <TagLists {...tags} />
     </>
-  );
-}
-
-function List({
-  testId,
-  title,
-  count,
-  list,
-  projectId,
-  children,
-}: {
-  testId: string;
-  title: string;
-  count: number;
-  /** A list of possible gaps: reported as a whole (what it missed) on the project. */
-  list?: FireList;
-  projectId?: string;
-  children: React.ReactNode;
-}) {
-  const t = useT();
-  return (
-    <section aria-label={title} data-testid={testId} className="flex flex-col gap-1 text-sm">
-      <h3 className="font-medium">
-        {title} ({count})
-      </h3>
-      {list && projectId && (
-        <div data-testid={`${testId}-feedback`}>
-          <FeedbackButton
-            computed={{
-              kind: "fire_detection_reconciliation_item",
-              anchorId: projectId,
-              locator: { list, tag: null, zone_id: null },
-            }}
-          />
-        </div>
-      )}
-      {count === 0 ? (
-        <p className="text-muted-foreground">{t("fireDetection.lists.empty")}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">{children}</ul>
-      )}
-    </section>
   );
 }

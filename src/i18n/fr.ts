@@ -382,7 +382,6 @@ export const fr: Messages = {
       settings: "Réglages",
     },
     projects: "Projets",
-    parties: "Intervenants et accès",
     modelSettings: "Réglages du modèle",
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
@@ -990,7 +989,6 @@ export const fr: Messages = {
       takeOut: "Retirer du thème",
       rename: "Renommer",
       name: "Nom du thème",
-      save: "Enregistrer",
       toChecklist: "En faire un point de la liste de contrôle",
     },
     proposals: {
@@ -1016,9 +1014,7 @@ export const fr: Messages = {
       none: "Aucun point dans la liste de contrôle.",
       text: "Texte du point",
       trade: "Corps d'état",
-      entryKind: "Type de livrable",
       all: "Tous",
-      create: "Ajouter à la liste de contrôle",
       retired: "Retiré",
       retire: "Retirer",
       restore: "Rétablir",
@@ -1050,7 +1046,6 @@ export const fr: Messages = {
       cleared: "Non coché",
     },
     markedBy: "{mark} par {who}",
-    note: "Note (facultative)",
   },
   followUp: {
     open: "Suivi des remarques",
@@ -1614,10 +1609,8 @@ export const fr: Messages = {
     },
     item: "{name} {n}",
     optional: "facultatif",
-    lists: "Listes",
     listHint:
       "Les éléments sont numérotés à partir de 1 sans trou. Un élément rejeté est écarté du calcul ; un élément proposé le bloque tant qu'il n'est pas décidé.",
-    addItem: "Ajouter l'élément {n}",
     label: "Libellé",
     enterLabel: "Saisir le libellé",
     classHint:
@@ -1635,7 +1628,6 @@ export const fr: Messages = {
     notShown: "{count} non affichés",
     notShownHint:
       "Règle de sécurité incendie non validée : un résultat sans écart n'est jamais montré.",
-    citation: "Passage cité",
     version: "Version {version}",
     values: "Valeurs d'entrée",
     value: "Valeur",
@@ -2504,7 +2496,6 @@ export const fr: Messages = {
     save: "Enregistrer",
     saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
     useEnvironment: "Utiliser les variables d'environnement",
-    calls: "Appels ce mois-ci",
     callsTotal: "Appels ce mois-ci : {count}",
     callLine: "{task} : {count}",
     capLine: "Plafond : {cap} appels au total",
@@ -2635,7 +2626,6 @@ export const fr: Messages = {
       reviewCode: "Code de visa",
       import: "Importer",
       sort: { one: "Trier {count} remarque", other: "Trier {count} remarques" },
-      open: "Ouvrir",
     },
     sort: {
       to_sort: "À trier",
@@ -2872,7 +2862,6 @@ export const fr: Messages = {
     depositAgain: "Redéposer l'indice {index} repris",
     index: "Indice",
     file: "Fichier",
-    submit: "Déposer",
     holders: {
       us: "Chez l'entreprise",
       design_office: "À faire",
@@ -3765,7 +3754,6 @@ export const fr: Messages = {
         auto: "couche texte, OCR local pour les pages qui n'en ont pas",
         ocr: "OCR local sur toutes les pages",
       },
-      done: "Lu : {pages} pages, {occurrences} repères.",
     },
     counts: {
       title: "Comptes",
@@ -4059,7 +4047,6 @@ export const fr: Messages = {
       empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
     },
     source: "{source} : {document} « {passage} »",
-    heads: "{heads} têtes",
     headsDifferItem:
       "{tag} : {noteHeads} têtes dans la note, {scheduleHeads} dans le bordereau des postes de contrôle",
     item: "{zone} · {kind} {tag}",
@@ -4271,7 +4258,6 @@ export const fr: Messages = {
     more: "Continuer",
     value: "Valeur",
     unit: "Unité",
-    quantity: "Calcul",
     inputs: "Entrées nommées : {inputs}",
     cell: "Feuille {sheet}, cellule {cell}",
     hidden: "masquée",
@@ -4299,7 +4285,6 @@ export const fr: Messages = {
       "Vérifier cette valeur par une règle demande le rôle producteur ; avec le vôtre, revoyez-la ou marquez-la non vérifiée.",
     checkNeedsRequirement:
       "Aucune exigence validée portant sur une grandeur pour la vérifier : validez-en une sur l'écran Exigences.",
-    checkWith: "Vérifier par une règle",
     requirement: "Exigence validée",
     rule: "Règle",
     object: "Objet",

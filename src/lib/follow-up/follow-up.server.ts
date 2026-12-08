@@ -145,5 +145,3 @@ export async function readFollowUp(supabase: SupabaseClient<Database>, projectId
     }),
   };
 }
-
-export type FollowUp = Awaited<ReturnType<typeof readFollowUp>>;
