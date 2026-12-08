@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { RuleId } from "@/lib/checks/rules";
 import { evaluateSnapshot, runCheck } from "@/lib/checks/run.server";
 import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { type Db, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 type Quantity = {
   kind: "power" | "apparent_power" | "ratio" | "current" | "voltage" | "illuminance";
@@ -394,7 +394,7 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
       const outcome = await evaluateSnapshot(snapshot);
       return { ...outcome, engine: outcome.engine && { ...outcome.engine, rule_version: 1 } };
     });
-    expect(old.ok).toBe(true);
+    if (!old.ok) throw new Error("the run recorded no result");
     const stateOf = async () =>
       ok(await db.rpc("checks_as_of", { p_project_id: projectId })).find(
         (c) => c.check_id === checkId,
@@ -410,6 +410,31 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
     expect(ok(await db.rpc("rule_superseded", { p_rule: "voltage_drop", p_version: 2 }))).toBe(
       false,
     );
+    // The workflow takes no result of a revised rule: not at submission, and a revision that
+    // holds one (submitted before the rule changed) cannot be validated.
+    const { data: row } = await db
+      .from("rule_check")
+      .select("deliverable_id")
+      .eq("id", checkId)
+      .single();
+    const deliverableId = row?.deliverable_id ?? "";
+    const refused = await db.rpc("submit_revision", {
+      p_deliverable_id: deliverableId,
+      p_label: "A",
+    });
+    expect([refused.error?.code, refused.error?.message]).toEqual([
+      "AR005",
+      expect.stringContaining("earlier version of its rule"),
+    ]);
+    const content = ownerSql(`select public.deliverable_content('${deliverableId}')`);
+    const revisionId = ownerSql(`insert into public.revision
+      (project_id, deliverable_id, label, content, content_digest, submitted_by)
+      values ('${projectId}', '${deliverableId}', 'A', '${content.replaceAll("'", "''")}'::jsonb,
+        public.snapshot_digest('${content.replaceAll("'", "''")}'::jsonb), '${userId}')
+      returning id`).split("\n")[0] as string;
+    expect(ok(await db.rpc("blocking_results", { p_revision_id: revisionId }))).toEqual([
+      old.resultId,
+    ]);
     // Run again by the current version: the state is the result's.
     await run(checkId);
     expect(await stateOf()).toMatchObject({ state: "satisfied", rule_version: 2 });

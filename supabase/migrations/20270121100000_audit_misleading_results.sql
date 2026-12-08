@@ -178,3 +178,88 @@ begin
   return v_id;
 end;
 $$;
+
+-- 4. The revision workflow takes no result of a revised rule (adversarial review of this lot).
+--    The digest of a check's snapshot carries no rule version, so a result computed by an
+--    earlier version still read as "computed on the current inputs": a deliverable could be
+--    submitted, checked and approved on it while the checks screen said "to revalidate".
+--    Submission now asks for a new run, and a revision that already holds such a result (it was
+--    submitted before the rule changed) is blocked until a derogation is recorded on it.
+create or replace function public.submit_revision(p_deliverable_id uuid, p_label text)
+returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_project_id uuid;
+  v_content jsonb;
+  v_digest text;
+  v_check jsonb;
+  v_id uuid;
+begin
+  perform public.require_aal2();
+  perform public.require_scope_of('deliverable', p_deliverable_id);
+  select d.project_id into v_project_id from public.deliverable d where d.id = p_deliverable_id;
+  perform public.require_role(v_project_id, array['producer']::public.project_role[]);
+  perform 1 from public.deliverable d where d.id = p_deliverable_id for update;
+  v_content := public.deliverable_content(p_deliverable_id);
+  if jsonb_array_length(v_content) = 0 then
+    raise exception 'deliverable % has no check to submit', p_deliverable_id using errcode = 'AR005';
+  end if;
+  -- The automatic controls: every check has a result computed on its current inputs.
+  for v_check in select value from jsonb_array_elements(v_content) loop
+    if v_check ->> 'result_id' is null or (v_check ->> 'state') not in ('not_applicable')
+       and (v_check ->> 'result_snapshot') is distinct from public.snapshot_digest(
+         public.check_snapshot((v_check ->> 'check_id')::uuid)) then
+      raise exception 'check % has no result on its current inputs: run it before submitting',
+        v_check ->> 'check_id' using errcode = 'AR005';
+    end if;
+    -- And by the version of its rule the application runs now.
+    if exists (
+      select 1 from public.check_result x
+      where x.id = (v_check ->> 'result_id')::uuid
+        and public.rule_superseded(x.rule, x.rule_version)
+    ) then
+      raise exception
+        'check % was computed by an earlier version of its rule: run it again before submitting',
+        v_check ->> 'check_id' using errcode = 'AR005';
+    end if;
+  end loop;
+  v_digest := public.snapshot_digest(v_content);
+  insert into public.revision (project_id, deliverable_id, label, content, content_digest,
+    submitted_by)
+  values (v_project_id, p_deliverable_id, p_label, v_content, v_digest, auth.uid())
+  returning id into v_id;
+  insert into public.revision_transition (project_id, revision_id, action, stage, author_id,
+    content_digest)
+  values (v_project_id, v_id, 'submit', 'checking', auth.uid(), v_digest);
+  return v_id;
+end;
+$$;
+
+create or replace function public.blocking_results(p_revision_id uuid) returns setof uuid
+language sql stable set search_path = '' as $$
+  select (c ->> 'result_id')::uuid
+  from public.revision r
+  cross join lateral jsonb_array_elements(r.content) c
+  left join public.check_result x on x.id = (c ->> 'result_id')::uuid
+  left join lateral (
+    select y.rule, y.rule_version from public.check_result y
+    where y.check_id = x.check_id and y.seq < x.seq and y.state <> 'not_applicable'
+    order by y.seq desc limit 1
+  ) k on true
+  where r.id = p_revision_id
+    and (
+      c ->> 'result_id' is null
+      or public.displayed_check_state(c ->> 'state', x.rule, x.rule_version)
+        not in ('satisfied', 'not_applicable')
+      or ((c ->> 'state') = 'not_applicable' and (
+        (c ->> 'computed_state') <> 'satisfied'
+        or public.no_gap_hidden(coalesce(k.rule, x.rule), k.rule_version)
+      ))
+      -- Computed by a version of the rule that has since been revised.
+      or public.rule_superseded(x.rule, x.rule_version)
+    )
+    and not exists (
+      select 1 from public.derogation d
+      where d.revision_id = r.id and d.result_id = (c ->> 'result_id')::uuid
+    );
+$$;

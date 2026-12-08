@@ -1661,6 +1661,10 @@ export const fr: Messages = {
       not_shown_fire_safety: "Non affiché : règle de sécurité incendie non validée",
       possible_gap: "Écart possible, règle non validée",
     },
+    reasons: {
+      ruleRevised: "La règle a été révisée depuis ce résultat : relancez la vérification",
+      requirementVersionChanged: "La version de l'exigence en vigueur a changé",
+    },
     assurance: {
       label: "Assurance",
       calculation: "Calcul",

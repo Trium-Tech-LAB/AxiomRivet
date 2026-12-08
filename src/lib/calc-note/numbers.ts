@@ -351,10 +351,11 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
  * What after a bare metre makes it a head in metres of water column and no length: "12 m C.E.",
  * "12 m ce", "12 m wc", "12 m H2O", "12 m de colonne d'eau", "12 m d'eau" (the spellings "m CE",
  * "m WC" are units of their own, listed before; review of 1.6, S2). Case as written, so that
- * "central" and "de long" stay lengths.
+ * "central" and "de long" stay lengths; a lower-case "ce" before a lower-case word is the French
+ * demonstrative ("30 mm ce qui donne"), no water column.
  */
 const HEAD_AFTER_METRE =
-  "[ \\u00a0\\u202f]*(?:[cC]\\.?[eE](?![\\p{L}\\p{N}])|[wW][cC](?![\\p{L}\\p{N}])|[hH]2[oO](?![\\p{L}\\p{N}])|[dD](?:[eE][ \\u00a0\\u202f]+(?:[lL][aA][ \\u00a0\\u202f]+)?[cC][oO][lL][oO][nN][nN][eE]|['\\u2019][ \\u00a0\\u202f]*[eE][aA][uU]))";
+  "[ \\u00a0\\u202f]*(?:(?!ce[ \\u00a0\\u202f]+\\p{Ll})[cC]\\.?[eE](?![\\p{L}\\p{N}])|[wW][cC](?![\\p{L}\\p{N}])|[hH]2[oO](?![\\p{L}\\p{N}])|[dD](?:[eE][ \\u00a0\\u202f]+(?:[lL][aA][ \\u00a0\\u202f]+)?[cC][oO][lL][oO][nN][nN][eE]|['\\u2019][ \\u00a0\\u202f]*[eE][aA][uU]))";
 const UNIT_ALTERNATION = WRITTEN_UNITS.map((u) =>
   u === "m" || u === "mm" ? `${u}(?!${HEAD_AFTER_METRE})` : escapeRegExp(u),
 ).join("|");
@@ -393,11 +394,15 @@ export function unitInLabel(text: string): string | null {
 /**
  * A number as written: an optional sign, digits ungrouped or grouped by three with a space, a
  * no-break space or a narrow no-break space ("12 500"), then an optional decimal part. In English,
- * a comma also groups ("12,500") and only a point is decimal. Not preceded by a letter, a digit or
- * a separator, so the "400" of "F400" or the "01" of "CTA01" is no number.
+ * a comma also groups ("12,500") and a point is decimal; a comma right after a lone zero ("0,045")
+ * can only be a decimal mark and is read as one, never as a group (it gave 45). Not preceded by a
+ * letter, a digit or a separator, so the "400" of "F400" or the "01" of "CTA01" is no number, nor
+ * by a digit and a space when it starts with three digits: the "000" of "10 000-12 000" is the
+ * tail of a number the reader refused, not a number.
  */
 const NUMBER_FR = "(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)?";
-const NUMBER_EN = "(?:\\d{1,3}(?:[ \\u00a0\\u202f,]\\d{3})+|\\d+)(?:\\.\\d+)?";
+const NUMBER_EN =
+  "(?:0,\\d+(?![.,\\d])|[1-9]\\d{0,2}(?:[ \\u00a0\\u202f,]\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
 /**
  * A minus sign as a note writes it: the hyphen, the minus sign, and the dashes a word processor
  * puts in its place (hyphen U+2010, non-breaking hyphen, figure dash, en dash U+2013). The audit of
@@ -405,7 +410,7 @@ const NUMBER_EN = "(?:\\d{1,3}(?:[ \\u00a0\\u202f,]\\d{3})+|\\d+)(?:\\.\\d+)?";
  */
 const SIGN_CHARS = "\\-\\u2212\\u2010-\\u2013";
 const SIGN = `[${SIGN_CHARS}]?`;
-const NOT_AFTER = `(?<![\\p{L}\\p{N}.,_/${SIGN_CHARS}])`;
+const NOT_AFTER = `(?<![\\p{L}\\p{N}.,_/${SIGN_CHARS}])(?<!\\d[ \\u00a0\\u202f](?=\\d{3}(?!\\d)))`;
 const LEADING_SIGN = new RegExp(`^[${SIGN_CHARS}]`, "u");
 
 export type NoteLanguage = "fr" | "en";
@@ -472,7 +477,8 @@ const MAX_DIGITS = 12;
 export function readNumber(written: string, language: NoteLanguage = "fr"): NumberReading | null {
   const negative = LEADING_SIGN.test(written);
   let body = written.replace(LEADING_SIGN, "").replace(/[   ]/g, "");
-  if (language === "en") body = body.replace(/,(?=\d{3}(?!\d))/g, "");
+  // In English a comma groups digits, except right after a lone zero ("0,045"): a decimal mark.
+  if (language === "en" && !/^0,\d+$/.test(body)) body = body.replace(/,(?=\d{3}(?!\d))/g, "");
   const ambiguous = /^[1-9]\d{0,2}[.,]\d{3}$/.test(written.replace(LEADING_SIGN, ""));
   const [integer = "", fraction] = body.replace(",", ".").split(".");
   if (!/^\d+$/.test(integer) || (fraction !== undefined && !/^\d+$/.test(fraction))) return null;
@@ -566,24 +572,41 @@ export function otherReading(value: string): string | null {
   return null;
 }
 
-/** A number right before a unit, wherever it stands: what `unreadWritings` starts from. */
+/**
+ * A number right before a unit, wherever it stands: what `unreadWritings` starts from. It starts
+ * a run of digits and separators, so that a long run is scanned once.
+ */
 const buildLooseValue = (language: NoteLanguage) =>
   new RegExp(
-    `(${numberSource(language)})[ \\u00a0\\u202f]?(${UNIT_ALTERNATION})(?![\\p{L}\\p{N}²³])`,
+    `(?<![\\d.,])(${numberSource(language)})[ \\u00a0\\u202f]?(${UNIT_ALTERNATION})(?![\\p{L}\\p{N}²³])`,
     "gu",
   );
 const LOOSE_VALUE = { fr: buildLooseValue("fr"), en: buildLooseValue("en") };
-/** What stands before a number the reader leaves: a range, a product, a power of ten. */
+/** A number before a bare metre or millimetre that a water-column word follows. */
+const buildLooseHead = (language: NoteLanguage) =>
+  new RegExp(
+    `(?<![\\d.,])(${numberSource(language)})[ \\u00a0\\u202f]?mm?${HEAD_AFTER_METRE}`,
+    "gu",
+  );
+const LOOSE_HEAD = { fr: buildLooseHead("fr"), en: buildLooseHead("en") };
+/**
+ * What stands right before a number the reader leaves: the number of a range, a product or a
+ * power of ten with what joins them, or a dash alone ("CTA-12 kW", "12 kW\u201315 kW").
+ */
 const JOINED_BEFORE = new RegExp(
-  `(\\d[\\d.,]*)(?:[${SIGN_CHARS}x\u00d7*]|[eE][+${SIGN_CHARS}]?)$`,
+  `(?:(?<![\\d.,])(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)*(?:[${SIGN_CHARS}x\u00d7*]|[eE][+${SIGN_CHARS}]?)|[${SIGN_CHARS}])$`,
   "u",
 );
+/** How far back `JOINED_BEFORE` looks: a number as long as the reader takes, and what joins it. */
+const JOINED_WINDOW = 48;
 
 /**
  * Numbers with a unit that `inlineValues` leaves unread, each with its passage: a range written
- * without spaces ("10-20 Pa"), a product ("2x16 A"), a power of ten ("1e3 Pa") and a compound unit
- * that goes on in brackets ("0,45 W/(m³/h)"). They are counted as not read (invariant 5), never
- * read in part. `read` holds the spans `inlineValues` did read.
+ * with a dash ("10-20 Pa", "10 000\u201312 000 m\u00b3/h"), a product ("2x16 A"), a power of ten
+ * ("1e3 Pa"), a number stuck to a dash after something else ("CTA-12 kW"), a compound unit that
+ * goes on in brackets ("0,45 W/(m\u00b3/h)") and a head in metres or millimetres of water column
+ * spelt in words ("12 m d'eau"). They are counted as not read (invariant 5), never read in part.
+ * `read` holds the spans `inlineValues` did read.
  */
 export function unreadWritings(
   text: string,
@@ -591,17 +614,26 @@ export function unreadWritings(
   language: NoteLanguage = "fr",
 ): { offset: number; passage: string }[] {
   const found: { offset: number; passage: string }[] = [];
+  const wasRead = (start: number, end: number) =>
+    read.some((r) => start < r.offset + r.passage.length && r.offset < end);
+  const add = (offset: number, end: number) => {
+    if (found.some((f) => offset < f.offset + f.passage.length && f.offset < end)) return;
+    found.push({ offset, passage: text.slice(offset, end) });
+  };
   for (const m of text.matchAll(LOOSE_VALUE[language])) {
     const end = m.index + m[0].length;
-    if (read.some((r) => m.index < r.offset + r.passage.length && r.offset < end)) continue;
-    const joined = JOINED_BEFORE.exec(text.slice(0, m.index));
-    const compound = /^[/.\u00b7]\([^)]{0,20}\)?/u.exec(text.slice(end));
+    if (wasRead(m.index, end)) continue;
+    const window = Math.max(0, m.index - JOINED_WINDOW);
+    const joined = JOINED_BEFORE.exec(text.slice(window, m.index));
+    const compound = /^[/.\u00b7]\([^)]{0,20}\)?/u.exec(text.slice(end, end + 24));
     if (!joined && !compound) continue;
-    const offset = joined ? joined.index : m.index;
-    if (found.some((f) => offset < f.offset + f.passage.length)) continue;
-    found.push({ offset, passage: text.slice(offset, end + (compound?.[0].length ?? 0)) });
+    add(joined ? window + joined.index : m.index, end + (compound?.[0].length ?? 0));
   }
-  return found;
+  for (const m of text.matchAll(LOOSE_HEAD[language])) {
+    const end = m.index + m[0].length;
+    if (!wasRead(m.index, end)) add(m.index, end);
+  }
+  return found.sort((a, b) => a.offset - b.offset);
 }
 
 /**

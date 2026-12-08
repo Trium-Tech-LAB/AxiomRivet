@@ -201,3 +201,70 @@ describe("a number that starts with zero has one reading", () => {
     expect(readNumber("012,500")?.ambiguous).toBe(false);
   });
 });
+
+// Adversarial review of the first lot.
+const unread = (text: string, language: "fr" | "en" = "fr") =>
+  unreadWritings(text, inlineValues(text, language), language).map((u) => u.passage);
+
+describe("ranges, dashes and what is left unread (review of the first lot)", () => {
+  it("never reads the tail of a grouped number after a dash as a value", () => {
+    for (const dash of ["-", "–"]) {
+      for (const [text, passage] of [
+        [`Débit : 10 000${dash}12 000 m³/h`, `10 000${dash}12 000 m³/h`],
+        [`Pression : 1 200${dash}1 500 Pa`, `1 200${dash}1 500 Pa`],
+      ] as const) {
+        expect(read(text), text).toEqual([]);
+        expect(unread(text), text).toEqual([passage]);
+      }
+    }
+    // A grouped number on its own is still one number.
+    expect(read("Débit 12 500 m³/h")).toEqual([["12500", "m3/h", "volume_flow", "12 500 m³/h"]]);
+    expect(read("Tronçon 3 12 m")).toEqual([["12", "m", "length", "12 m"]]);
+  });
+
+  it("counts a value stuck to a dash as not read, whatever stands before the dash", () => {
+    expect(read("Puissance 12 kW–15 kW")).toEqual([["12", "kw", "power", "12 kW"]]);
+    expect(unread("Puissance 12 kW–15 kW")).toEqual(["–15 kW"]);
+    for (const text of ["CTA–12 kW", "Débit–450 m³/h", "CTA-12 kW"]) {
+      expect(read(text), text).toEqual([]);
+      expect(unread(text), text).toHaveLength(1);
+    }
+  });
+
+  it("counts a head in metres or millimetres of water column it does not read", () => {
+    for (const text of ["Perte 12 mm C.E.", "Perte 12 mm de colonne d'eau", "HMT 12 m d'eau"]) {
+      expect(read(text), text).toEqual([]);
+      expect(unread(text), text).toHaveLength(1);
+    }
+    // The French word "ce" after a length is no water column.
+    expect(read("isolant de 30 mm ce qui donne")).toEqual([["30", "mm", "length", "30 mm"]]);
+    expect(read("sur 12 m ce tronçon")).toEqual([["12", "m", "length", "12 m"]]);
+    expect(read("HMT 12 m ce")).toEqual([]);
+  });
+
+  it("reads a decimal comma after a leading zero in an English document", () => {
+    const en = (text: string) =>
+      inlineValues(text, "en").map((m) => [readNumber(m.number, "en"), m.passage]);
+    expect(en("Conductivity 0,045 W/m.K")).toEqual([
+      [{ value: "0.045", ambiguous: false }, "0,045 W/m.K"],
+    ]);
+    expect(en("Leakage 0,200 m³/h")).toEqual([
+      [{ value: "0.200", ambiguous: false }, "0,200 m³/h"],
+    ]);
+    expect(en("Velocity 0,5 m/s")).toEqual([[{ value: "0.5", ambiguous: false }, "0,5 m/s"]]);
+    // A comma that groups digits is still one (and "12,500" alone still reads two ways).
+    expect(en("Flow 1,250,000 m³/h")).toEqual([
+      [{ value: "1250000", ambiguous: false }, "1,250,000 m³/h"],
+    ]);
+    expect(en("Flow 12,500 m³/h")).toEqual([[{ value: "12500", ambiguous: true }, "12,500 m³/h"]]);
+    expect(readNumber("1,250", "en")).toEqual({ value: "1250", ambiguous: true });
+  });
+
+  it("stays fast on a long cell of digits and separators", () => {
+    const hostile = `${"1,1.".repeat(2000)}${" 2x3 Pa".repeat(1000)}${"7".repeat(20_000)}`;
+    const started = performance.now();
+    unreadWritings(hostile, []);
+    inlineValues(hostile);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+});

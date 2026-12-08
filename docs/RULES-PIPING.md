@@ -54,7 +54,12 @@ and the formulas themselves.
   written as a hyphen, a minus sign (U+2212), or a dash (U+2010 to U+2013) is read: "–7 °C" is
   −7 °C, no longer 7 °C. A unit that goes on in brackets (`0,45 W/(m³/h)`, `0,5 l/(s.m²)`) is not
   read in part: the number is counted as not read, as are a range written without spaces
-  (`10-20 Pa`), a product (`2x16 A`) and a power of ten (`1e3 Pa`). A number alone, with no unit,
+  (`10-20 Pa`, and `10 000–12 000 m³/h`, whose last three digits were read as a value of 0), a
+  product (`2x16 A`), a power of ten (`1e3 Pa`), a number stuck to a dash after something else
+  (`CTA-12 kW`, the second value of `12 kW–15 kW`) and a head spelt in words (`12 m d'eau`,
+  `12 mm de colonne d'eau`). A lower-case `ce` before a lower-case word is the French
+  demonstrative, no water column (`30 mm ce qui donne` is 30 mm). In a document in English a
+  comma right after a lone zero is a decimal mark (`0,045` is 0.045, it was read as 45). A number alone, with no unit,
   is still not listed (page and article numbers would flood the list). A number that reads two
   ways (`1,200`, `1.200`; never one that starts with zero) keeps its mark up to the screen, which
   offers both readings, and the database refuses a validation that states no value (`AR112`). The

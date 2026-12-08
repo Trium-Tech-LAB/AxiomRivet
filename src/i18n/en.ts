@@ -1636,6 +1636,10 @@ export const en = {
       not_shown_fire_safety: "Not shown: fire safety rule not validated",
       possible_gap: "Possible gap, rule not validated",
     },
+    reasons: {
+      ruleRevised: "The rule was revised since this result: run the check again",
+      requirementVersionChanged: "The requirement version in force has changed",
+    },
     assurance: {
       label: "Assurance",
       calculation: "Calculation",

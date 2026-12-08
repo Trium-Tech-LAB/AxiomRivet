@@ -115,7 +115,10 @@ Version 2 of the rule (audit of 1.7, migration `20270121100000`). Version 1 read
 factor and one voltage of unstated nature: a factor of 1 beside the voltage between phases gave
 the drop of one phase over the voltage between phases, a percentage 1.73 times too low, with
 nothing on the screen to tell. A result of version 1 is marked to revalidate ("the rule was
-revised since this result") and a check set up before waits for its reference voltage.
+revised since this result") and a check set up before waits for its reference voltage. The
+workflow follows: a deliverable is not submitted on a result of an earlier version of its rule
+(`AR005`, run the check again), and a revision that already holds one, submitted before the rule
+changed, is blocked at checking and approval until a derogation is recorded on it.
 
 - **Formula.** ΔU = b · I · L · (ρ · cos φ / S + x · sin φ): the design current, the length, the
   section, the resistivity and the reactance per length of the conductor (from the note or the

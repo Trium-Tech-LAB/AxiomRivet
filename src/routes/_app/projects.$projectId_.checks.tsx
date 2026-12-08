@@ -23,6 +23,7 @@ import {
   readAsOf,
   runCheckFn,
 } from "@/lib/checks/checks";
+import { revalidationReason } from "@/lib/checks/revalidation";
 import { inputLabel, parseInputName, RULE_GROUPS, type RuleId } from "@/lib/checks/rules";
 import { getProject } from "@/lib/projects";
 import { selectClass } from "@/lib/utils";
@@ -190,7 +191,7 @@ function ChecksPage() {
                 fragments={checks.fragments}
                 revalidation={
                   stateNow.get(check.id)?.state === "to_revalidate"
-                    ? (stateNow.get(check.id)?.revalidation_reason ?? "")
+                    ? revalidationReason(t, stateNow.get(check.id)?.revalidation_reason)
                     : null
                 }
               />

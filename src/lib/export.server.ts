@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
+import { revalidationReason } from "./checks/revalidation";
 import { inputLabel, isFireSafetyRule, resultView } from "./checks/rules";
 import type { Anchor } from "./comments/types";
 import type { Database } from "./database.types";
@@ -454,7 +455,7 @@ async function addChecksSheet(
             ),
       revalidation: stale
         ? [
-            now?.revalidation_reason,
+            revalidationReason((key) => translate(locale, key), now?.revalidation_reason),
             translate(locale, "export.resultBeforeChange", { state: resultState }),
           ]
             .filter(Boolean)
