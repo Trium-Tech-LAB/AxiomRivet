@@ -605,13 +605,14 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
     });
 
   // The floor written for the simulated reader before R69's run is 34 of 43: the 30 it scored on
-  // the earlier 35 gaps (below the 32 written for them in R62: still 30, R62's miss is not
-  // repaired by R69's counts, evals/DATASHEET.md says so) and at least 4 of R69's 8. It scored 35,
-  // 5 of R69's 8: the floor is met and is not raised after the run.
-  it("passes every gate and its written floor with the simulated reader (35/43, floor 34)", async () => {
+  // the earlier 35 gaps and at least 4 of R69's 8. It scored 35, 5 of R69's 8: that floor is met
+  // and is not raised after the run. R62's floor, at least 32 of the 35 earlier gaps, stays a
+  // check of its own and stays missed (30): the bench fails for the simulated reader.
+  it("meets R69's floor (35/43, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
     const s = score(CASES, await pipelineFile("simulated", fragments), fragments);
     expect(s.hits).toEqual([]);
     expect(THRESHOLDS.planted.simulated).toBe(34);
+    expect(THRESHOLDS.plantedBeforeR69.simulated).toBe(32);
     expect(s.planted.filter((p) => p.flagged)).toHaveLength(35);
     const earlier = s.planted.filter((p) => !R69_DATASHEETS.includes(p.datasheet as never));
     expect(earlier.filter((p) => p.flagged)).toHaveLength(30);
@@ -620,6 +621,7 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
     ).toHaveLength(5);
     const report = reportLines(s, "simulated");
     expect(report.lines).toContain("threshold F1 at least 34: met");
-    expect(report.exitCode).toBe(0);
+    expect(report.lines).toContain("threshold F1 before R69 (R62's floor) at least 32: NOT MET");
+    expect(report.exitCode).toBe(1);
   });
 });

@@ -52,6 +52,12 @@ export const THRESHOLDS = {
   >,
   expectedPairs: { oracle: 25, oracle_reader: 25 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
+  /**
+   * A floor written before its run and missed stays a check of its own: R62's floor for the
+   * simulated reader, at least 32 of the 35 planted gaps before R69's datasheets. R69's counts do
+   * not replace it; it stays NOT MET (and the exit code 1) until the reader flags 32 of them.
+   */
+  plantedBeforeR69: { simulated: 32 } as Partial<Record<Mode, number>>,
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
@@ -400,6 +406,12 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
     if (!met && mode !== "live") exitCode = 1;
   };
   check("F1", flagged, THRESHOLDS.planted[mode]);
+  const beforeR69 = s.planted.filter((p) => !R69_DATASHEETS.includes(p.datasheet as never));
+  check(
+    "F1 before R69 (R62's floor)",
+    beforeR69.filter((p) => p.flagged).length,
+    THRESHOLDS.plantedBeforeR69[mode],
+  );
   check("F2", s.expectedPairs.found, THRESHOLDS.expectedPairs[mode]);
   check("F3", s.wrongRows.length, THRESHOLDS.wrongRows[mode], true);
   return { lines, exitCode };
