@@ -15,7 +15,8 @@ specification and a flag on requests that fall outside the contract. A human val
   [docs/PLAN-v2.md](docs/PLAN-v2.md) or [docs/PLAN-v3.md](docs/PLAN-v3.md) it maps to, amended
   by ROADMAP.md, or the new step ROADMAP.md specifies. Version 1.7, the contract baseline
   review (steps R79 to R85, section "Contract baseline review" of ROADMAP.md), is approved too
-  (2026-12-08), R82 included. Nothing beyond 1.7 is approved.
+  (2026-12-08), R82 included, and so is version 1.8, the tender file without amounts (steps R86
+  to R93, section "Tender file" of ROADMAP.md, 2026-12-08). Nothing beyond 1.8 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -115,6 +116,19 @@ check result, a run that finds no gap stored only as a count (R82, the one excep
 that the engine computes only on validated values); triage of findings, which reach the studies
 only through a requirement a person validated (R83); the rerun after a change order (R84); and
 the M-baseline measurement (R85).
+
+Version 1.8 adds exactly steps R86 to R93 of `docs/ROADMAP.md` (maintainer, 2026-12-08): the
+tender file the offer was priced from, imported apart from the contract baseline under its own
+phase and read only by the owner, an administrator and the members they name, never by an
+external design office (R86); the tender documents as priced set against the signed baseline
+(R87); the pricing coverage, by article number (R88); the triage of those findings and the
+handover sheet (R89); the offer assumptions register, proposed by the model only behind a
+deployment setting that is off by default, validated by a person (R90); the priced equipment
+set against the validated requirements through the datasheet comparison (R91); the offer shown
+beside a remark, a change order and in the assistant as internal and not contractual (R92); and
+the M-tender measurement (R93). A tender piece is never a contract source and is never cited to
+the client. No amount is read into a field, computed, shown or exported: prices, margins,
+budgets, the pricing of a change order and the comparison of suppliers' prices stay excluded.
 
 Rules for building them:
 
