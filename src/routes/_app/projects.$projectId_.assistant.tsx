@@ -24,6 +24,7 @@ import {
   MAX_QUESTION_CHARS,
   type StoredCitation,
 } from "@/lib/assistant/values";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/assistant")({
   loader: ({ params }) => assistantScreen({ data: { projectId: params.projectId } }),
@@ -31,7 +32,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/assistant")({
 });
 
 type Screen = Awaited<ReturnType<typeof assistantScreen>>;
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 /** Today in Paris: the default date a question is asked at. */
 const today = () =>

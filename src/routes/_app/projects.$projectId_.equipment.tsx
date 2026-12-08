@@ -1,12 +1,12 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import type { PageTarget } from "@/components/review/PdfPage";
 import { SourceButton, SourceViewer } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useDateFormat, useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useDateFormat, useT } from "@/i18n";
 import {
   clearEquipmentFlag,
   type EquipmentDrawing,
@@ -17,6 +17,7 @@ import {
   recordLine,
 } from "@/lib/equipment/equipment";
 import { linesForTag } from "@/lib/equipment/lines";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/equipment")({
   loader: ({ params }) => getEquipment({ data: { projectId: params.projectId } }),
@@ -24,35 +25,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/equipment")({
 });
 
 type Data = Awaited<ReturnType<typeof getEquipment>>;
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome.ok;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`equipment.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `equipment.errors.${error}`;
 
 function EquipmentPage() {
   const t = useT();
@@ -94,7 +68,7 @@ function Datasheet({ line }: { line: EquipmentLine }) {
 
 function Flags({ line, canWrite }: { line: EquipmentLine; canWrite: boolean }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   if (line.flags.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1" data-testid="equipment-flags">
@@ -229,7 +203,7 @@ function LineForm({
 }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [workPackageId, setWorkPackageId] = useState(
     line?.workPackageId ?? data.workPackages[0]?.id ?? "",
   );
@@ -251,7 +225,7 @@ function LineForm({
               sourceId: null,
             },
           }),
-        ).then((ok) => ok && onDone?.());
+        ).then((done) => done.ok && onDone?.());
       }}
     >
       {!line && (
@@ -353,7 +327,7 @@ function Proposals({ data }: { data: Data }) {
 function Proposal({ data, proposal: p }: { data: Data; proposal: Data["proposals"][number] }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [workPackageId, setWorkPackageId] = useState(
     p.workPackageId ?? data.workPackages[0]?.id ?? "",
   );
@@ -450,7 +424,7 @@ function Drawings({
   const page = reported && reported.documentId === documentId ? reported : null;
   // The line being placed: placing stops when another line is shown.
   const [placing, setPlacing] = useState<string | null>(null);
-  const { act, errorAlert } = useAction();
+  const { act, errorAlert } = useAction(refusalKey);
   // A choice before hydration would be lost.
   const hydrated = useHydrated();
   const line = data.lines.find((l) => l.id === selected);

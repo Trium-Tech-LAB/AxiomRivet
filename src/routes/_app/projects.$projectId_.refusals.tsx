@@ -18,6 +18,7 @@ import {
   refusalFilterSchema,
 } from "@/lib/refusals/list";
 import { exportRefusalSheet, getRefusals, withdrawRefusal } from "@/lib/refusals/refusals";
+import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
 // R12b: both kinds of refusal in one list, filtered by kind, cause, party, work package, document
@@ -29,7 +30,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/refusals")({
   component: RefusalsScreen,
 });
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function RefusalsScreen() {

@@ -125,5 +125,3 @@ export async function smokeOverview(db: Client, projectId: string, withDrawings 
     reconciliation: reconcileSmoke(zones, pattern, schedules, zoneDrawings),
   };
 }
-
-export type SmokeOverview = Awaited<ReturnType<typeof smokeOverview>>;

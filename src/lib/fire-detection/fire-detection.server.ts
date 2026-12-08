@@ -134,5 +134,3 @@ export async function fireDetectionOverview(db: Client, projectId: string, withD
     reconciliation: reconcileFireDetection(rows, smoke.zones, pattern, schedules, zoneDrawings),
   };
 }
-
-export type FireDetectionOverview = Awaited<ReturnType<typeof fireDetectionOverview>>;

@@ -148,5 +148,3 @@ export async function sprinklerOverview(db: Client, projectId: string, withDrawi
     reconciliation: reconcileSprinkler(rows, pattern, schedules, zoneDrawings),
   };
 }
-
-export type SprinklerOverview = Awaited<ReturnType<typeof sprinklerOverview>>;

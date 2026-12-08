@@ -23,6 +23,7 @@ import {
 } from "@/lib/parties/parties";
 import { getProject } from "@/lib/projects";
 import { getQuestionCounts } from "@/lib/questions/questions";
+import { selectClass } from "@/lib/utils";
 import { PROJECT_ROLES, type ProjectRole } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/parties")({
@@ -616,7 +617,7 @@ function AccessForm({
             <Label htmlFor={`${id}-role`}>{t("parties.role")}</Label>
             <select
               id={`${id}-role`}
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className={selectClass}
               value={role ?? ""}
               onChange={(event) => setRole((event.target.value || null) as ProjectRole | null)}
             >
@@ -634,7 +635,7 @@ function AccessForm({
             <Label htmlFor={`${id}-locale`}>{t("parties.mailLanguage")}</Label>
             <select
               id={`${id}-locale`}
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className={selectClass}
               value={mailLocale}
               onChange={(event) => setMailLocale(event.target.value as Locale)}
             >

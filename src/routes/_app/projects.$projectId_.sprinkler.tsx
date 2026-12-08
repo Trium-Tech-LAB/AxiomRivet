@@ -1,17 +1,18 @@
-import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import type { SPRINKLER_LISTS } from "@/lib/feedback/values";
 import type { ZoneItem } from "@/lib/smoke/reconcile";
 import { getSprinkler, recordSprinklerRow } from "@/lib/sprinkler/sprinkler";
+import { selectClass } from "@/lib/utils";
 
 type SprinklerList = (typeof SPRINKLER_LISTS)[number];
 type Kind = "installation";
@@ -28,35 +29,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/sprinkler")({
 type Data = Awaited<ReturnType<typeof getSprinkler>>;
 type Refusal = "citation" | "forbidden" | "invalid";
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`sprinklerInstallations.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `sprinklerInstallations.errors.${error}`;
 
 function SprinklerPage() {
   const t = useT();
@@ -94,7 +67,7 @@ function SprinklerPage() {
 
 function Rows({ data }: { data: Data }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   return (
     <section aria-label={t("sprinklerInstallations.rows.title")} className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("sprinklerInstallations.rows.title")}</h2>
@@ -155,7 +128,7 @@ function Rows({ data }: { data: Data }) {
 function RowForm({ data }: { data: Data }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [documentId, setDocumentId] = useState(data.documents[0]?.id ?? "");
   const document = data.documents.find((n) => n.id === documentId);
   return (

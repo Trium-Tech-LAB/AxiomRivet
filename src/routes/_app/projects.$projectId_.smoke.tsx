@@ -1,17 +1,18 @@
-import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import type { SMOKE_LISTS } from "@/lib/feedback/values";
 import type { Kind, ZoneItem } from "@/lib/smoke/reconcile";
 import { getSmoke, recordSmokeZone } from "@/lib/smoke/smoke";
+import { selectClass } from "@/lib/utils";
 
 type SmokeList = (typeof SMOKE_LISTS)[number];
 
@@ -27,35 +28,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/smoke")({
 type Data = Awaited<ReturnType<typeof getSmoke>>;
 type Refusal = "citation" | "forbidden" | "invalid";
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`smoke.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `smoke.errors.${error}`;
 
 function SmokePage() {
   const t = useT();
@@ -90,7 +63,7 @@ function SmokePage() {
 
 function Zones({ data }: { data: Data }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   return (
     <section aria-label={t("smoke.zones.title")} className="flex flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("smoke.zones.title")}</h2>
@@ -143,7 +116,7 @@ function Zones({ data }: { data: Data }) {
 function ZoneForm({ data }: { data: Data }) {
   const t = useT();
   const id = useId();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [noteId, setNoteId] = useState(data.notes[0]?.id ?? "");
   const note = data.notes.find((n) => n.id === noteId);
   return (

@@ -1,14 +1,14 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
 import {
   addNoteItem,
   bindNoteItemInput,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/calc-note/notes";
 import { runCheckFn } from "@/lib/checks/checks";
 import { inputLabel, RULES, type RuleId, ruleInputs } from "@/lib/checks/rules";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/notes")({
   loader: ({ params }) => getNotes({ data: { projectId: params.projectId } }),
@@ -41,37 +42,8 @@ type Refusal =
   | "invalid"
   | "noProvider"
   | "callCap";
-type Outcome = { ok: true } | { ok: false; error: Refusal };
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
-
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async <T extends Outcome>(call: () => Promise<T>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`notes.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `notes.errors.${error}`;
 
 function NotesPage() {
   const t = useT();
@@ -102,7 +74,7 @@ function NotesPage() {
 
 function NoteCard({ note, data }: { note: Note; data: Data }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [run, setRun] = useState<{
     proposed: number;
     examined: number;
@@ -202,7 +174,7 @@ type NoteCheck = { id: string; rule: RuleId; object: string };
 
 function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: NoteCheck[] }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const pending = (PENDING_STATES as readonly string[]).includes(item.state);
   const anchor = item.anchor;
   return (
@@ -533,7 +505,7 @@ function ItemActions({
 /** A calculation the model missed, added by hand from a passage of the note. */
 function AddItemForm({ documentId }: { documentId: string }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [open, setOpen] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [value, setValue] = useState("");

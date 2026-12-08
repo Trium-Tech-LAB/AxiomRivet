@@ -11,6 +11,7 @@ import type { SheetPreview } from "@/lib/comments/xlsx";
 import { type PieceKind as Kind, PIECE_KINDS } from "@/lib/contract/kinds";
 import type { getIntake } from "@/lib/intake/intake";
 import { importSpecification, type listSpecifications } from "@/lib/specification/import";
+import { selectClass } from "@/lib/utils";
 import { AnchorLabel } from "./CommentsPanel";
 import { IntakePanel } from "./IntakePanel";
 import { PendingLinks, type PendingPiece } from "./PendingLinks";
@@ -19,7 +20,6 @@ import { FragmentLocation, PieceKind } from "./piece";
 type Specifications = Awaited<ReturnType<typeof listSpecifications>>;
 type Outcome = Awaited<ReturnType<typeof importSpecification>>;
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 export const COLUMNS = {
   designation: /d[ée]signation|libell[ée]/i,
   unit: /^unit[ée]?$|^u$/i,

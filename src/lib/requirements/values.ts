@@ -49,9 +49,6 @@ export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 export const COMPARATORS = ["le", "lt", "ge", "gt"] as const;
 export type Comparator = (typeof COMPARATORS)[number];
 
-export const REQUIREMENT_STATUSES = ["proposed", "validated", "rejected"] as const;
-export type RequirementStatus = (typeof REQUIREMENT_STATUSES)[number];
-
 /** Units as written in a specification, folded (lower case, superscripts as digits). */
 export const foldUnit = (unit: string) =>
   unit.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replace(/²/g, "2").replace(/³/g, "3");

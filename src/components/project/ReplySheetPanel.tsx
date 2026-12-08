@@ -15,9 +15,9 @@ import {
 } from "@/lib/reply-sheet/functions";
 import type { TemplateSheet } from "@/lib/reply-sheet/template";
 import type { UploadErrorCode } from "@/lib/specification/import";
+import { selectClass } from "@/lib/utils";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 type Outcome = { written: number; unvalidated: number; notWritten: string[] };
 

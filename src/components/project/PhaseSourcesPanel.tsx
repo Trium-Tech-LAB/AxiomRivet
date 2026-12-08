@@ -12,9 +12,9 @@ import {
   importMinutes,
   type PhaseImportResult,
 } from "@/lib/execution/execution";
+import { selectClass } from "@/lib/utils";
 
 type Sources = Awaited<ReturnType<typeof getPhaseSources>>;
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 /** R15: execution documents of the register and site meeting minutes, imported under their phase. */
 export function PhaseSourcesPanel({ projectId, sources }: { projectId: string; sources: Sources }) {

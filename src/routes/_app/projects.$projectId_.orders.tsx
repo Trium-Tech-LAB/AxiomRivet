@@ -1,10 +1,11 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { OrderCard, OrderRefusal } from "@/components/orders/OrderCard";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAction } from "@/components/use-action";
 import { useT } from "@/i18n";
 import {
   getOrders,
@@ -29,28 +30,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/orders")({
 });
 
 type Loaded = Awaited<ReturnType<typeof getOrders>>;
-
-function useAction() {
-  const router = useRouter();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error);
-        return false;
-      }
-      await router.invalidate();
-      return true;
-    } finally {
-      setPending(false);
-    }
-  };
-  return { run, error, pending };
-}
 
 function OrdersPage() {
   const t = useT();
@@ -97,7 +76,7 @@ function NewRevision({
 }) {
   const t = useT();
   const record = useServerFn(recordRevisionFn);
-  const { run, error, pending } = useAction();
+  const { run, error, pending } = useAction<Refusal>();
   const [chosen, setChosen] = useState("");
   const candidates = latestPieces.filter((d) => d.kind === piece.kind && d.id !== piece.documentId);
   // Still the latest revision of its kind, or nothing to choose: no control.
@@ -138,7 +117,7 @@ function NewOrder({ choices, onDone }: { choices: Loaded["choices"]; onDone: () 
   const t = useT();
   const id = useId();
   const send = useServerFn(sendOrderFn);
-  const { run, error, pending } = useAction();
+  const { run, error, pending } = useAction<Refusal>();
   const [partyId, setPartyId] = useState(choices[0]?.partyId ?? "");
   const [due, setDue] = useState<Record<string, string>>({});
   const [entries, setEntries] = useState<string[]>([]);

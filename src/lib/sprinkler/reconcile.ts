@@ -132,5 +132,3 @@ export function reconcileSprinkler(
     tags,
   };
 }
-
-export type SprinklerReconciliation = ReturnType<typeof reconcileSprinkler>;

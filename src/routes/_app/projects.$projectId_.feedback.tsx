@@ -11,6 +11,7 @@ import { type MessageKey, useT } from "@/i18n";
 import { exportFeedbackFn, getFeedback, triageFeedbackFn } from "@/lib/feedback/feedback";
 import { TRIAGE_DECISIONS } from "@/lib/feedback/values";
 import { getProject } from "@/lib/projects";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/feedback")({
   loader: async ({ params }) => {
@@ -205,7 +206,7 @@ function ReportCard({ report }: { report: Report }) {
             id={`${id}-decision`}
             name="decision"
             defaultValue={report.triage?.decision ?? "confirmed"}
-            className="h-9 rounded-md border bg-background px-2 text-sm"
+            className={selectClass}
           >
             {TRIAGE_DECISIONS.map((d) => (
               <option key={d} value={d}>

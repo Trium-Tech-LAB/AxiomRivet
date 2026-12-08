@@ -344,5 +344,3 @@ export async function tagOverview(db: Client, projectId: string) {
   const listed = pattern ? await listings(db, projectId, pattern) : [];
   return { ...base, drawings: read, reconciliation: reconcile(read, listed) };
 }
-
-export type TagOverview = Awaited<ReturnType<typeof tagOverview>>;

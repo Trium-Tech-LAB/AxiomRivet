@@ -21,6 +21,7 @@ import {
   typeReferenceRequirement,
 } from "@/lib/reference/references";
 import { COMPARATORS, type Comparator, QUANTITY_KINDS } from "@/lib/requirements/values";
+import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/references")({
   loader: async ({ params }) => {
@@ -36,7 +37,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/references")({
 });
 
 type Texts = Awaited<ReturnType<typeof listReferences>>["texts"];
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
 
 /** R17: the regulations and standards a deployment imports, and requirements typed from them. */
 function ReferencesPage() {
@@ -193,7 +193,7 @@ function EditionRow({ projectId, edition }: { projectId: string; edition: Editio
         )}
         <select
           aria-label={t("references.editions.other", { reference: edition.reference })}
-          className={select}
+          className={selectClass}
           value={other}
           onChange={(event) => setOther(event.target.value)}
         >
@@ -391,7 +391,7 @@ function ImportForm({ projectId }: { projectId: string }) {
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="reference-kind">{t("references.kind")}</Label>
-          <select id="reference-kind" name="kind" className={select} defaultValue="regulation">
+          <select id="reference-kind" name="kind" className={selectClass} defaultValue="regulation">
             {REFERENCE_KINDS.map((kind) => (
               <option key={kind} value={kind}>
                 {t(`pieceKinds.${kind}`)}
@@ -538,7 +538,7 @@ function TypeRequirement({ text }: { text: Texts[number] }) {
       <form className="mt-3 flex flex-col gap-3" onSubmit={onSubmit}>
         <div className="flex flex-col gap-1">
           <Label htmlFor={id("clause")}>{t("references.clause")}</Label>
-          <select id={id("clause")} name="clause" className={`${select} w-40`}>
+          <select id={id("clause")} name="clause" className={`${selectClass} w-40`}>
             {text.clauses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.clause}
@@ -563,7 +563,7 @@ function TypeRequirement({ text }: { text: Texts[number] }) {
             <Label htmlFor={id("kind")}>{t("requirements.fields.kind")}</Label>
             <select
               id={id("kind")}
-              className={select}
+              className={selectClass}
               value={kind}
               onChange={(event) => setKind(event.target.value)}
             >
@@ -577,7 +577,12 @@ function TypeRequirement({ text }: { text: Texts[number] }) {
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={id("comparator")}>{t("requirements.fields.comparator")}</Label>
-            <select id={id("comparator")} name="comparator" className={select} disabled={!kind}>
+            <select
+              id={id("comparator")}
+              name="comparator"
+              className={selectClass}
+              disabled={!kind}
+            >
               {COMPARATORS.map((c) => (
                 <option key={c} value={c}>
                   {t(`requirements.comparators.${c}`)}

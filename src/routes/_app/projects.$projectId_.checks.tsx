@@ -1,16 +1,16 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ElectricalStatement } from "@/components/electrical/ElectricalStatement";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAction } from "@/components/use-action";
 import { WorkflowPanel } from "@/components/workflow/WorkflowPanel";
-import { useT } from "@/i18n";
+import { type MessageKey, useT } from "@/i18n";
 import { articleBefore } from "@/lib/article";
 import {
   createCheck,
@@ -25,6 +25,7 @@ import {
 } from "@/lib/checks/checks";
 import { inputLabel, parseInputName, RULE_GROUPS, type RuleId } from "@/lib/checks/rules";
 import { getProject } from "@/lib/projects";
+import { selectClass } from "@/lib/utils";
 import { getWorkflow } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/checks")({
@@ -60,8 +61,6 @@ type Outcome =
         | "workPackage"
         | "emergencyLighting";
     };
-
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 
 /**
  * The input names a check shows: required and optional single inputs, then each list with its
@@ -110,36 +109,14 @@ function FireSafetyBar({ checks }: { checks: Check[] }) {
   );
 }
 
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<Outcome>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(t(`checks.errors.${outcome.error}`));
-      else await router.invalidate();
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{error}</AlertDescription>
-    </Alert>
-  );
-  return { act, pending, errorAlert };
-}
+const refusalKey = (error: Extract<Outcome, { ok: false }>["error"]): MessageKey =>
+  `checks.errors.${error}`;
 
 function ChecksPage() {
   const t = useT();
   const { project, checks, workflow, asOf, reading } = Route.useLoaderData();
   const stateNow = new Map(asOf.checks.map((c) => [c.check_id, c]));
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
       <div>
@@ -232,7 +209,7 @@ function NewCheck({
   requirements: Data["requirements"];
 }) {
   const t = useT();
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter((g) =>
     smokeControl
       ? g === "smoke_control"
@@ -313,7 +290,7 @@ function CheckCard({
   revalidation: string | null;
 }) {
   const t = useT();
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   const result = check.result;
   return (
     <article
@@ -605,7 +582,7 @@ function InputForm({
   fragments: Data["fragments"];
 }) {
   const t = useT();
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   const [source, setSource] = useState<"manual" | "passage">("manual");
   const label = inputLabel(t, name);
   const id = `${checkId}-${name}`;

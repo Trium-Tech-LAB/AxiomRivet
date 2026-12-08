@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { depositIndex, getOfficeWork, replyRemark } from "@/lib/office/office";
 import {
@@ -36,28 +37,6 @@ export const Route = createFileRoute("/_app/projects/$projectId_/office")({
 });
 
 type Work = Awaited<ReturnType<typeof getOfficeWork>>["entries"][number];
-
-function useAction() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error);
-        return false;
-      }
-      await router.invalidate();
-      return true;
-    } finally {
-      setPending(false);
-    }
-  };
-  return { run, error, pending };
-}
 
 function Refusal({ error }: { error: string | null }) {
   const t = useT();

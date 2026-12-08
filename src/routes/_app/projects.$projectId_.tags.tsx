@@ -1,12 +1,12 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { SourceButton } from "@/components/source/SourceViewer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAction } from "@/components/use-action";
 import { type MessageKey, useDateFormat, useT } from "@/i18n";
 import { SEPARATORS } from "@/lib/tags/pattern";
 import type { Listing, Placed } from "@/lib/tags/reconcile";
@@ -38,35 +38,7 @@ const SEPARATOR_NAME: Record<(typeof SEPARATORS)[number], string> = {
 const separatorLabel = (s: string) =>
   `tags.pattern.names.${SEPARATOR_NAME[s as "-"] ?? "none"}` as MessageKey;
 
-/** Runs a server action, shows its refusal, reloads the page data on success. */
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  // A click before hydration would be lost.
-  const hydrated = useHydrated();
-  const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async <T extends { ok: true } | { ok: false; error: Refusal }>(
-    call: () => Promise<T>,
-  ) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
-      return outcome;
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{t(`tags.errors.${error}`)}</AlertDescription>
-    </Alert>
-  );
-  return { act, busy: pending || !hydrated, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `tags.errors.${error}`;
 
 function TagsPage() {
   const t = useT();
@@ -243,7 +215,7 @@ function ListingLine({ listing: l, data }: { listing: Listing; data: Data }) {
 
 function PatternCard({ data }: { data: Data }) {
   const t = useT();
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const { projectId } = Route.useParams();
   const p = data.pattern;
   const [saved, setSaved] = useState(false);
@@ -371,7 +343,7 @@ function DrawingsCard({ data }: { data: Data }) {
 function DrawingLine({ drawing: d, data }: { drawing: Data["drawings"][number]; data: Data }) {
   const t = useT();
   const dateTime = useDateFormat({ dateStyle: "short", timeStyle: "short" });
-  const { act, busy, errorAlert } = useAction();
+  const { act, busy, errorAlert } = useAction(refusalKey);
   const [ocrAll, setOcrAll] = useState(false);
   const reading = d.reading;
   return (

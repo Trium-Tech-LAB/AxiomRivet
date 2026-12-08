@@ -171,6 +171,3 @@ export function reconcileZones<K extends string>(
     drawings: { missing: drawingsMissing, extra: drawingsExtra, notRead, unreadable },
   };
 }
-
-export type SmokeReconciliation = ReturnType<typeof reconcileSmoke>;
-export type ZoneReconciliation<K extends string> = ReturnType<typeof reconcileZones<K>>;

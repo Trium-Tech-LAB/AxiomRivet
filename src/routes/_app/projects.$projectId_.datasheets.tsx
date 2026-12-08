@@ -18,6 +18,7 @@ import {
   runDatasheetComparison,
   WRITERS,
 } from "@/lib/datasheet/datasheet";
+import { selectClass } from "@/lib/utils";
 
 // R22: a datasheet of the register next to the requirements of the contract baseline in force.
 // The model proposes the rows, the server checks their citations and computes the flags; a
@@ -282,7 +283,7 @@ function RowCard({
               <Label htmlFor={`${id}-deliverable`}>{t("datasheets.check.deliverable")}</Label>
               <select
                 id={`${id}-deliverable`}
-                className="h-9 rounded-md border bg-background px-2 text-sm"
+                className={selectClass}
                 value={deliverable}
                 onChange={(e) => setDeliverable(e.target.value)}
               >
@@ -357,7 +358,7 @@ function FireSafetyMarking({
           <Label htmlFor={`${id}-marking`}>{t("datasheets.fireSafety.marking")}</Label>
           <select
             id={`${id}-marking`}
-            className="h-9 rounded-md border bg-background px-2 text-sm"
+            className={selectClass}
             value={value}
             disabled={!hydrated || pending}
             onChange={async (event) => {

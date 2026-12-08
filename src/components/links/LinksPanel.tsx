@@ -1,42 +1,21 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { clearFlag, createLink, type EntryLinks, withdrawLink } from "@/lib/links/links";
 import { LINK_KINDS, type LinkKind } from "@/lib/links/templates";
+import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
 // R12a: the links in force of one register entry, its open flags and the links its template
 // proposes. Every write is a person's act; the panel changes nothing of a linked document.
 
-const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
 const WRITERS: ProjectRole[] = ["producer", "change_manager", "checker", "approver"];
-
-function useAction() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const run = async (action: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error);
-        return false;
-      }
-      await router.invalidate();
-      return true;
-    } finally {
-      setPending(false);
-    }
-  };
-  return { run, error, pending };
-}
 
 export function LinksPanel({
   projectId,

@@ -1,11 +1,12 @@
-import { useHydrated, useRouter } from "@tanstack/react-router";
+import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { type MessageKey, useT } from "@/i18n";
+import { selectClass } from "@/lib/utils";
 import {
   decideRevision,
   type getWorkflow,
@@ -20,29 +21,7 @@ import {
 type Workflow = Awaited<ReturnType<typeof getWorkflow>>;
 type Refusal = Exclude<Awaited<ReturnType<typeof submitRevision>>, { ok: true }>["error"];
 
-function useAction() {
-  const router = useRouter();
-  const t = useT();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const act = async (call: () => Promise<{ ok: true } | { ok: false; error: Refusal }>) => {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await call();
-      if (!outcome.ok) setError(t(`workflow.errors.${outcome.error}`));
-      else await router.invalidate();
-    } finally {
-      setPending(false);
-    }
-  };
-  const errorAlert = error && (
-    <Alert variant="destructive">
-      <AlertDescription>{error}</AlertDescription>
-    </Alert>
-  );
-  return { act, pending, errorAlert };
-}
+const refusalKey = (error: Refusal): MessageKey => `workflow.errors.${error}`;
 
 const has = (workflow: Workflow, ...roles: ProjectRole[]) =>
   roles.some((role) => workflow.roles.includes(role));
@@ -57,7 +36,7 @@ export function WorkflowPanel({
   workflow: Workflow;
 }) {
   const t = useT();
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   const revisions = workflow.revisions.filter((r) => r.deliverableId === deliverableId);
   return (
     <section
@@ -132,7 +111,7 @@ function Decision({
   workflow: Workflow;
 }) {
   const t = useT();
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   const [reason, setReason] = useState("");
   const checking = revision.stage === "checking" && has(workflow, "checker", "compliance_officer");
   const approving =
@@ -201,7 +180,7 @@ function Decision({
 /** Members and roles; administrators grant roles. */
 export function MembersPanel({ projectId, workflow }: { projectId: string; workflow: Workflow }) {
   const t = useT();
-  const { act, pending, errorAlert } = useAction();
+  const { act, pending, errorAlert } = useAction(refusalKey);
   // A click before hydration would be lost.
   const hydrated = useHydrated();
   return (
@@ -262,11 +241,7 @@ export function MembersPanel({ projectId, workflow }: { projectId: string; workf
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="member-role">{t("workflow.role")}</Label>
-            <select
-              id="member-role"
-              name="role"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
-            >
+            <select id="member-role" name="role" className={selectClass}>
               {PROJECT_ROLES.map((role) => (
                 <option key={role} value={role}>
                   {t(`workflow.roles.${role}`)}

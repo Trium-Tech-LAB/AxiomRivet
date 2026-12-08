@@ -176,7 +176,6 @@ export const en = {
     recurring: "Recurring remarks",
     main: "Project",
     projects: "Projects",
-    parties: "Parties and access",
     modelSettings: "Model settings",
     accounts: "Accounts",
     referenceSettings: "Standards settings",
@@ -786,7 +785,6 @@ export const en = {
       takeOut: "Take out of the theme",
       rename: "Rename",
       name: "Name of the theme",
-      save: "Save",
       toChecklist: "Turn into a checklist item",
     },
     proposals: {
@@ -812,9 +810,7 @@ export const en = {
       none: "No checklist item.",
       text: "Text of the item",
       trade: "Trade",
-      entryKind: "Kind of deliverable",
       all: "All",
-      create: "Add to the checklist",
       retired: "Retired",
       retire: "Retire",
       restore: "Restore",
@@ -846,7 +842,6 @@ export const en = {
       cleared: "Not marked",
     },
     markedBy: "{mark} by {who}",
-    note: "Note (optional)",
   },
   followUp: {
     open: "Remark follow-up",
@@ -1399,10 +1394,8 @@ export const en = {
     },
     item: "{name} {n}",
     optional: "optional",
-    lists: "Lists",
     listHint:
       "Items are numbered from 1 without gaps. A rejected item is left out of the run; a proposed one stops it until it is decided.",
-    addItem: "Add item {n}",
     label: "Label",
     enterLabel: "Enter label",
     classHint:
@@ -1419,7 +1412,6 @@ export const en = {
     possibleGaps: "{count} possible gaps",
     notShown: "{count} not shown",
     notShownHint: "Fire safety rule not validated: a result that finds no gap is never shown.",
-    citation: "Cited passage",
     version: "Version {version}",
     values: "Input values",
     value: "Value",
@@ -2273,7 +2265,6 @@ export const en = {
     save: "Save",
     saved: "Settings saved. The next model call uses them.",
     useEnvironment: "Use the environment variables",
-    calls: "Calls this month",
     callsTotal: "Calls this month: {count}",
     callLine: "{task}: {count}",
     capLine: "Cap: {cap} calls in all",
@@ -2404,7 +2395,6 @@ export const en = {
       reviewCode: "Review code",
       import: "Import",
       sort: { one: "Sort {count} remark", other: "Sort {count} remarks" },
-      open: "Open",
     },
     sort: {
       to_sort: "To sort",
@@ -2641,7 +2631,6 @@ export const en = {
     depositAgain: "Deposit index {index} again, as returned",
     index: "Index",
     file: "File",
-    submit: "Deposit",
     holders: {
       us: "With the contractor",
       design_office: "To do",
@@ -3524,7 +3513,6 @@ export const en = {
         auto: "text layer, local OCR for pages without one",
         ocr: "local OCR on every page",
       },
-      done: "Read: {pages} pages, {occurrences} tags.",
     },
     counts: {
       title: "Counts",
@@ -3817,7 +3805,6 @@ export const en = {
       empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
     },
     source: "{source}: {document} « {passage} »",
-    heads: "{heads} heads",
     headsDifferItem:
       "{tag}: {noteHeads} heads in the note, {scheduleHeads} in the valve set schedule",
     item: "{zone} · {kind} {tag}",
@@ -4026,7 +4013,6 @@ export const en = {
     more: "Continue",
     value: "Value",
     unit: "Unit",
-    quantity: "Calculation",
     inputs: "Inputs named: {inputs}",
     cell: "Sheet {sheet}, cell {cell}",
     hidden: "hidden",
@@ -4054,7 +4040,6 @@ export const en = {
       "Checking this value by a rule needs the producer role; with yours, review it or mark it not checked.",
     checkNeedsRequirement:
       "No validated requirement with a quantity to check it against: validate one on the Requirements screen.",
-    checkWith: "Check with a rule",
     requirement: "Validated requirement",
     rule: "Rule",
     object: "Object",
