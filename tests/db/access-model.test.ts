@@ -74,6 +74,17 @@ function do1Expected(): Record<string, string[]> {
     "assistant_exchange",
     "audit_event",
     "baseline_entry",
+    // 1.7: a baseline review reads the whole baseline, so only a full-access member reads a run,
+    // its findings, its triage and the CCAP's list; no external account.
+    "baseline_finding",
+    "baseline_finding_source",
+    "baseline_finding_triage",
+    "baseline_review",
+    "baseline_review_document",
+    "baseline_review_lease",
+    "baseline_review_package",
+    "baseline_review_reading",
+    "baseline_review_step",
     "bug_report",
     // R35: an external account reads no change order, status or remark link.
     "change_order",
@@ -153,6 +164,8 @@ function do1Expected(): Record<string, string[]> {
     // R22a: rejected suggestions, read as R12a's links (link-suggestions.test.ts).
     "link_suggestion_rejection",
     "model_call",
+    // The price a deployment administrator recorded for a model, for the review's quote.
+    "model_price",
     "model_settings",
     "model_settings_secret",
     // R19: a note's inventory; a design office reads its own notes' items through note_items only.
@@ -167,6 +180,9 @@ function do1Expected(): Record<string, string[]> {
     "party_order_piece",
     // R32: each person reads their own preferences only; DO1 has saved none.
     "person_preference",
+    "piece_list",
+    "piece_list_line",
+    "piece_list_match",
     "piece_revision",
     "precedence_order",
     "precedence_rank",

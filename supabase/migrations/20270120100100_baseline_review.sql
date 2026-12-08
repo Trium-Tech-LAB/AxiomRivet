@@ -455,6 +455,10 @@ end;
 $$;
 
 alter table public.baseline_review_lease enable row level security;
+-- No policy grants a row and no role holds a privilege: only the definer functions touch it. The
+-- second-factor policy is there all the same, as on every table (deny by default).
+create policy second_factor on public.baseline_review_lease as restrictive for all to authenticated
+  using ((select public.require_aal2())) with check ((select public.require_aal2()));
 revoke all on public.baseline_review_lease from anon, authenticated, service_role;
 
 revoke all on sequence public.piece_list_seq_seq, public.piece_list_match_seq_seq,
@@ -934,8 +938,10 @@ for each row execute function public.audit_row();
 alter table public.model_price enable row level security;
 create policy second_factor on public.model_price as restrictive for all to authenticated
   using ((select public.require_aal2())) with check ((select public.require_aal2()));
--- A provider's list price is no secret: every signed-in account reads it for a quote.
-create policy model_price_select on public.model_price for select to authenticated using (true);
+-- A provider's list price is no secret: every internal account reads it for a quote; an external
+-- account starts no review and reads none.
+create policy model_price_select on public.model_price for select to authenticated
+  using (not public.is_external_account());
 revoke all on public.model_price from anon, authenticated;
 grant select on public.model_price to authenticated;
 revoke insert, update, delete, truncate on public.model_price from service_role;
@@ -974,7 +980,7 @@ revoke execute on function public.finding_pass, public.account_full_access, publ
   public.release_review_lease, public.triage_baseline_finding, public.record_review_reading,
   public.record_review_step, public.record_baseline_finding, public.renew_review_lease
   from public, anon, authenticated;
-grant execute on function public.finding_pass, public.review_open, public.record_piece_list,
+grant execute on function public.finding_pass, public.record_piece_list,
   public.match_piece_list_line, public.start_baseline_review, public.cancel_baseline_review,
   public.extend_baseline_review, public.claim_review_lease, public.release_review_lease,
   public.triage_baseline_finding

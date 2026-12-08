@@ -467,7 +467,9 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
               unreadable: x.unreadable,
             }
           : null,
-        checks: applying.map((p) => pieceState(p, d.document_id, d.piece_kind, Boolean(x?.unreadable))),
+        checks: applying.map((p) =>
+          pieceState(p, d.document_id, d.piece_kind, Boolean(x?.unreadable)),
+        ),
         notChecked: passes.filter((p) => p !== "reading" && !passApplies(p, d.piece_kind)),
         findings: own.length,
         triaged: own.filter((f) => f.triage && f.triage.status !== "to_triage").length,

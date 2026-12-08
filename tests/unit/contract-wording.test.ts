@@ -8,6 +8,16 @@ import { buildRequirementPrompt } from "@/lib/requirements/prompt";
 // place the CCTP is named.
 const ONLY_CCTP = /\bCCTP\b|specification|cahier des clauses techniques/i;
 
+// R80: the check that sets the CCTP's articles against the DPGF's rows names both piece kinds, one
+// beside the other, never the CCTP as the contract. Only these keys, by name.
+const PIECE_KIND_PAIRS = new Set([
+  "baselineReview.passes.cctp_dpgf",
+  "baselineReview.counts.leafArticles",
+  "baselineReview.counts.articlesWithoutNumber",
+  "baselineReview.findings.kinds.article_without_row",
+  "baselineReview.findings.kinds.row_without_article",
+]);
+
 function leaves(node: unknown, prefix = ""): [string, string][] {
   return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) =>
     typeof v === "string"
@@ -21,7 +31,7 @@ describe("contract wording", () => {
     "no %s catalog string says the contract is the CCTP",
     (_, c) => {
       const offending = leaves(c)
-        .filter(([key]) => !key.startsWith("pieceKinds."))
+        .filter(([key]) => !key.startsWith("pieceKinds.") && !PIECE_KIND_PAIRS.has(key))
         .filter(([, text]) => ONLY_CCTP.test(text));
       expect(offending).toEqual([]);
     },
