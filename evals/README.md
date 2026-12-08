@@ -240,6 +240,7 @@ pnpm measure <project id> [--rows current|legacy|<run id>]               # repor
 pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]   # run, then report
 pnpm measure <project id> --search-compare                                # step 28, 0 LLM call
 pnpm measure <project id> --contract-counts                               # R34, 0 LLM call
+pnpm measure <project id> --baseline-review                               # R85, 0 LLM call
 ```
 
 - **Row sets.** `current`: the LLM rows of `current_assessment`. `legacy`: the untagged LLM rows
@@ -301,6 +302,17 @@ assessment cites at least one fragment, and of these the ones that cite no fragm
 piece). From R48, the interface items (R38) too: all of them, those whose first version the model
 proposed, and where each stands now (validated, rejected, undecided). Pure counting
 in `lib/contract-counts.ts`, tested in `tests/unit/contract-counts.test.ts`.
+
+### Contract baseline review (`--baseline-review`, R85)
+
+A report of its own (no `--rows`, no `--repeat`, no model call), M-baseline of version 1.7. Counts
+only, never a file name, a passage, a tag or an article number: for each review run in order,
+whether it is a rerun, its state, the documents it covers, read and not read, pages and pages
+without a text layer, model calls and tokens, findings per kind; for each kind, over every finding
+key of the project, how many are triaged, dismissed (the false-alarm proxy, with its share of the
+triaged ones), sent as questions and decided; the median hours from a finding's first appearance
+to its first triage. Pure counting in `lib/baseline-counts.ts`, tested in
+`tests/unit/baseline-counts.test.ts`.
 
 ### Full text against hybrid (`--search-compare`, step 28)
 
