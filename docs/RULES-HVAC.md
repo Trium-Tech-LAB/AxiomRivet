@@ -21,12 +21,35 @@ smoke control rule shows only possible gaps.
   validation catalog (R5a): a result that finds no gap is "not shown" and a gap is a "possible
   gap" until a validator granted fire safety validates that rule; validating the generic rule for
   ventilation never validates it for smoke control.
-- **Which checks are smoke control.** A check whose deliverable or requirement belongs to a work
-  package of trade `smoke_control` must use a smoke control rule, and so must a check on a
-  requirement already checked by one. In a project that has a smoke control package, a
-  deliverable without a package takes no other rule. The tool knows smoke control only from these
-  facts: smoke control inside a package of trade `hvac` or `other` (a combined lot) is not
-  detected, the person declares the trade.
+- **Which checks are fire safety** (audit of 1.7, migration `20270123100100`). Fire safety is a
+  matter of the requirement, no longer of the single trade of its work package. A requirement is
+  a fire safety one by its work package (trade `smoke_control`, `sprinkler` or `low_current`), by
+  a person's mark, or, when no person decided, by the terms of its validated text and passage:
+  everything a datasheet of R28 is read by (a fire or smoke damper, emergency lighting, fire
+  detection and alarm, sprinkler equipment) and the words of fire and smoke themselves, in French
+  and English (`public.names_fire_safety`). The reading leans towards finding one: a false
+  positive only hides a result that finds no gap. A person marks a requirement either way from
+  the checks screen (`set_requirement_fire_safety`, insert-only, audited): saying it is one is
+  open to the producer, the change manager, the checker and the approver; lifting it, or giving
+  it back to the reading of its terms, is not left to the producer alone; the mark of a fire
+  safety work package is never lifted. A check is a fire safety one when its requirement is, or
+  when its deliverable belongs to such a package.
+- **No rule is refused.** Every rule of the engine has a fire safety alias (`fire_safety_` and
+  the engine rule; the six of 1.5 keep their names), a validation subject of its own at the
+  version of the engine rule it runs. A check of a fire safety requirement is set up under it,
+  whatever rule the person picks, and each result is recorded under it. In a smoke control
+  package, or on a requirement a smoke control rule already checks, the five generic rules that
+  smoke control has run as their smoke control rule and every other one as its alias: the fan
+  pressure rule there, the voltage drop of a control line in a low-current package. Validating
+  the generic rule never validates its alias.
+- **Results recorded before.** A result recorded under a rule that is not a fire safety one, on
+  a requirement that is one now (marked since, moved since, or recorded before the migration),
+  is displayed as a fire safety result nobody validated on every reading (checks, dashboard,
+  workflow, sampled audit, note inventory, export) and is marked to revalidate; a revision is not
+  submitted on it. Run again, the check records under the fire safety rule. Two refusals remain:
+  in a project with a smoke control package, a deliverable without a package takes no rule that
+  is not a fire safety one (`AR040`), and a requirement already checked by another rule takes no
+  smoke control rule nor the emergency illuminance one.
 - **Lists.** Items `prefix.N` or `prefix.N.field`, N from 1 to 100. A proposed item blocks the run
   until it is decided; a rejected item is left out of the run (a gap it leaves is refused by the
   engine, a last item simply drops). The screen shows rejected items with their status. An item

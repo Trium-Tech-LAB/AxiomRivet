@@ -1333,6 +1333,17 @@ export const en = {
     return: "Return",
     derogation: "Derogation",
     grantDerogation: "Grant a derogation for {object}",
+    acknowledged: "acknowledged",
+    acknowledgement: {
+      intro: {
+        one: "{count} fire safety check follows a rule that no practitioner validated: the tool states no result on it.",
+        other:
+          "{count} fire safety checks follow a rule that no practitioner validated: the tool states no result on them.",
+      },
+      scope:
+        "Your signature acknowledges this for the whole list, once, and says nothing else on these checks. A possible gap still takes a reasoned derogation.",
+      sign: "Sign the acknowledgement",
+    },
     members: "Members and roles",
     email: "E-mail of the account",
     role: "Role",
@@ -1356,7 +1367,10 @@ export const en = {
       notValidated: "A requirement or a value is not validated.",
       separation: "Producer, checker and approver of a revision must be three different accounts.",
       stale: "The content changed since this revision was submitted: it cannot be decided.",
-      blocking: "A result blocks the approval: grant a reasoned derogation or return the revision.",
+      blocking:
+        "A result blocks the approval: grant a reasoned derogation, sign the acknowledgement of the fire safety checks, or return the revision.",
+      listChanged:
+        "The list of fire safety checks to acknowledge changed since you read it: read it again.",
       wrongStage:
         "This revision is not at this stage, or a check has no result on its current values.",
       noteNotSettled:
@@ -1463,6 +1477,55 @@ export const en = {
       fire_safety_sum_balance: "Fire safety: sum of the parts against the total",
       fire_safety_class_match: "Fire safety: class against the required class",
       fire_safety_pipe_velocity: "Fire safety: water velocity in a pipe",
+      fire_safety_duct_air_velocity_max: "Fire safety: air velocity in a duct (flow / section)",
+      fire_safety_supply_extract_overpressure:
+        "Fire safety: supply against extract: overpressure of a zone",
+      fire_safety_supply_extract_underpressure:
+        "Fire safety: extract against supply: underpressure of a zone",
+      fire_safety_fan_pressure_vs_network:
+        "Fire safety: fan available pressure against the losses of the circuit",
+      fire_safety_installed_power_vs_load: "Fire safety: installed power against losses or loads",
+      fire_safety_stated_duct_velocity:
+        "Fire safety: stated duct velocity, recomputed (flow / section)",
+      fire_safety_coil_power_consistency: "Fire safety: stated coil power, recomputed (ρ cp Q Δt)",
+      fire_safety_water_flow_consistency:
+        "Fire safety: stated water flow, recomputed (P / (ρ cp Δt))",
+      fire_safety_heat_recovery_efficiency:
+        "Fire safety: heat recovery efficiency (ratio of temperature differences)",
+      fire_safety_power_balance:
+        "Fire safety: power balance: sources against the loads times their utilisation and simultaneity factors",
+      fire_safety_device_rating_vs_design_current:
+        "Fire safety: cable sizing (1): rated or set current of the protective device against the design current",
+      fire_safety_permissible_current_vs_device:
+        "Fire safety: cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
+      fire_safety_voltage_drop:
+        "Fire safety: voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor, over the voltage between phase and neutral or between phases as stated (the root of three is applied by the tool)",
+      fire_safety_breaking_capacity_vs_short_circuit:
+        "Fire safety: breaking capacity of the device against the stated short-circuit current",
+      fire_safety_breaking_capacity_vs_impedance:
+        "Fire safety: breaking capacity of the device against the short-circuit current recomputed from the stated impedances",
+      fire_safety_sound_level_sum:
+        "Fire safety: acoustics: level of a sum of octave bands or sources, A-weighted, 10 log10 Σ 10^(L/10)",
+      fire_safety_sound_room_level:
+        "Fire safety: acoustics: level in the room from the sound power, the directivity, the distance and the room constant",
+      fire_safety_sound_attenuation_chain:
+        "Fire safety: acoustics: level at the source less the attenuations along the duct path",
+      fire_safety_friction_loss_consistency:
+        "Fire safety: stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
+      fire_safety_heat_loss_consistency:
+        "Fire safety: stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+      fire_safety_transported_power_vs_emitters:
+        "Fire safety: power carried by the water flow (ρ × c × Q × Δt) against the power of the emitters it feeds",
+      fire_safety_pump_pressure_vs_network:
+        "Fire safety: pump pressure against the pressure the network needs (losses, fittings, components)",
+      fire_safety_expansion_vessel:
+        "Fire safety: expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
+      fire_safety_domestic_simultaneity:
+        "Fire safety: design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+      fire_safety_gravity_flow:
+        "Fire safety: flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
+      fire_safety_insulation_heat_loss_consistency:
+        "Fire safety: stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
     },
     ruleGroups: {
       general: "General",
@@ -1472,12 +1535,30 @@ export const en = {
       low_current: "Low-current systems",
       sprinkler: "Sprinkler systems",
       piping: "Piping (water networks)",
-      fire_safety: "Fire safety (sprinkler and low-current work packages)",
+      fire_safety: "Fire safety versions of the general rules",
     },
     tooClose: "Too close to decide: review by a person.",
     fireSafetyOnly:
-      "On a sprinkler or low-current work package, a check uses a fire safety rule: a general rule runs as its fire safety version, which shows only possible gaps until validated.",
-    smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
+      "On a sprinkler or low-current work package, every check is a fire safety one: a general rule runs as its fire safety version, which shows only possible gaps until validated.",
+    smokeOnly:
+      "On a smoke control work package, every check is a fire safety one: a general rule runs as its smoke control or fire safety version, which shows only possible gaps until validated.",
+    requirementFireSafety: {
+      reasons: {
+        package:
+          "Fire safety requirement: its work package is smoke control, sprinkler or low current. Its checks run the fire safety version of their rule, which shows only possible gaps until validated.",
+        person:
+          "Fire safety requirement, as marked by a person: its checks run the fire safety version of their rule, which shows only possible gaps until validated.",
+        term: "Fire safety requirement: its text names fire safety. Its checks run the fire safety version of their rule, which shows only possible gaps until validated. A person can mark it otherwise.",
+        none: "Not a fire safety requirement, as marked by a person.",
+      },
+      marking: "Fire safety requirement?",
+      choices: {
+        auto: "Read from its text",
+        yes: "Yes, fire safety",
+        no: "No",
+      },
+      option: "fire safety",
+    },
     workPackage: "Work package",
     noWorkPackage: "No work package",
     inputs: {
@@ -1641,6 +1722,8 @@ export const en = {
     },
     reasons: {
       ruleRevised: "The rule was revised since this result: run the check again",
+      fireSafetySince:
+        "The requirement is a fire safety one since this result: run the check again",
       requirementVersionChanged: "The requirement version in force has changed",
     },
     assurance: {

@@ -8,6 +8,7 @@ import { useAction } from "@/components/use-action";
 import { type MessageKey, useT } from "@/i18n";
 import { selectClass } from "@/lib/utils";
 import {
+  acknowledgeFireSafety,
   decideRevision,
   type getWorkflow,
   grantDerogation,
@@ -92,6 +93,7 @@ export function WorkflowPanel({
                     c.computedState &&
                     ` \u2014 ${t(`checks.states.${c.computedState as "satisfied"}`)}${c.computedAssurance ? ` (${t(`checks.assurance.${c.computedAssurance}`)})` : ""}${c.computedIndicative ? ` \u00b7 ${t("validation.ruleIndicative")}` : ""}`}
                   {c.derogation && ` — ${t("workflow.derogation")}: ${c.derogation}`}
+                  {c.acknowledged && ` — ${t("workflow.acknowledged")}`}
                 </li>
               ))}
             </ul>
@@ -124,9 +126,15 @@ function Decision({
         data: { revisionId: revision.id, stage, action, reason, digest: revision.digest },
       }),
     );
+  // One signature covers every fire safety check on which the tool states nothing; the other
+  // results that block take a reasoned derogation each.
+  const toAcknowledge = revision.checks.filter(
+    (c) => c.unstated && !c.acknowledged && !c.derogation,
+  );
   const blocking = revision.checks.filter(
     (c) =>
       !c.derogation &&
+      !c.unstated &&
       c.state !== "satisfied" &&
       !(c.state === "not_applicable" && (c.computedState ?? "satisfied") === "satisfied"),
   );
@@ -156,6 +164,39 @@ function Decision({
           {t("workflow.return")}
         </Button>
       </div>
+      {approving && toAcknowledge.length > 0 && (
+        <div
+          data-testid="fire-safety-acknowledgement"
+          className="flex flex-col gap-2 rounded-md border p-3"
+        >
+          <p>{t.plural("workflow.acknowledgement.intro", toAcknowledge.length)}</p>
+          <ul className="pl-4 text-muted-foreground">
+            {toAcknowledge.map((c) => (
+              <li key={c.checkId}>{c.object}</li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground">{t("workflow.acknowledgement.scope")}</p>
+          <div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() =>
+                void act(() =>
+                  acknowledgeFireSafety({
+                    data: {
+                      revisionId: revision.id,
+                      resultIds: toAcknowledge.flatMap((c) => (c.resultId ? [c.resultId] : [])),
+                    },
+                  }),
+                )
+              }
+            >
+              {t("workflow.acknowledgement.sign")}
+            </Button>
+          </div>
+        </div>
+      )}
       {approving &&
         blocking.map((c) => (
           <Button

@@ -149,10 +149,12 @@ package becomes its fire safety alias (`fire_safety_threshold`, `fire_safety_rat
 `fire_safety_ratio_max`, `fire_safety_sum_balance`, `fire_safety_class_match`,
 `fire_safety_pipe_velocity`): the same engine rule, version and Lean template, under a fire safety
 subject of its own, so that its results show only possible gaps until a fire safety validator
-validates it. Any other rule that is not a fire safety one is refused there (`AR041`). A check
-set up before its deliverable or requirement moved into such a package records its next result
-under the alias, or is refused. The checks screen offers the trade's own rules and the aliases
-there. Tests: `tests/db/fire-safety-packages.test.ts`.
+validates it. Since the audit of 1.7 (migration `20270123100100`) every rule of the engine has
+such an alias and none is refused there; fire safety follows the requirement in any work package
+(docs/RULES-HVAC.md, "Which checks are fire safety"). A check set up before its deliverable or
+requirement moved into such a package records its next result under the alias, and its earlier
+results are displayed as fire safety ones. The checks screen offers every rule there. Tests:
+`tests/db/fire-safety-packages.test.ts`, `tests/db/fire-safety-requirement.test.ts`.
 
 The decimal shown beside an exact fraction (`≈`) keeps four significant digits below one (at most
 twelve decimals), so that a head's 0.0016 m3/s is no longer shown as its bound, 0.00175 m3/s,

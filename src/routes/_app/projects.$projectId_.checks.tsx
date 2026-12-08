@@ -20,6 +20,7 @@ import {
   enterInput,
   enterLabel,
   listChecks,
+  markRequirementFireSafety,
   readAsOf,
   runCheckFn,
 } from "@/lib/checks/checks";
@@ -216,13 +217,13 @@ function NewCheck({
 }) {
   const t = useT();
   const { act, pending, errorAlert } = useAction(refusalKey);
-  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter((g) =>
-    smokeControl
-      ? g === "smoke_control"
-      : fireSafetyTrade
-        ? g === fireSafetyTrade || g === "fire_safety"
-        : g !== "fire_safety",
-  );
+  // Audit lot 3: no rule is refused. The database runs a general rule under its fire safety
+  // version wherever the check is a fire safety one, so the versions themselves are not offered.
+  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[])
+    .filter((g) => g !== "fire_safety" && (fireSafetyTrade ? g !== "smoke_control" : true))
+    .sort((a, b) =>
+      smokeControl ? Number(b === "smoke_control") - Number(a === "smoke_control") : 0,
+    );
   if (requirements.length === 0)
     return <p className="text-sm text-muted-foreground">{t("checks.noRequirement")}</p>;
   return (
@@ -252,6 +253,7 @@ function NewCheck({
               {r.requiredClass
                 ? ` (${r.requiredClass.required.join(" ")})`
                 : r.threshold && ` (${r.comparator} ${r.threshold} ${r.unit})`}
+              {r.fireSafety.reason && ` \u2014 ${t("checks.requirementFireSafety.option")}`}
             </option>
           ))}
         </select>
@@ -283,6 +285,59 @@ function NewCheck({
       </Button>
       {errorAlert}
     </form>
+  );
+}
+
+/**
+ * Audit lot 3: why the requirement of a check is a fire safety one, or not, and a person's mark.
+ * Its work package decides alone; otherwise a person's mark, else the terms of its text.
+ */
+function RequirementFireSafety({
+  requirement,
+}: {
+  requirement: NonNullable<Check["requirement"]>;
+}) {
+  const t = useT();
+  const { act, pending, errorAlert } = useAction(refusalKey);
+  const { reason, marked } = requirement.fireSafety;
+  const value = marked === true ? "yes" : marked === false ? "no" : "auto";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-3" data-testid="requirement-fire-safety">
+      {(reason !== null || marked === false) && (
+        <p
+          className="basis-full text-muted-foreground"
+          data-testid="requirement-fire-safety-reason"
+        >
+          {t(`checks.requirementFireSafety.reasons.${reason ?? "none"}`)}
+        </p>
+      )}
+      {reason !== "package" && (
+        <label className="flex items-center gap-2 text-muted-foreground">
+          {t("checks.requirementFireSafety.marking")}
+          <select
+            className={selectClass}
+            value={value}
+            disabled={pending}
+            onChange={(event) => {
+              const next = event.target.value;
+              void act(() =>
+                markRequirementFireSafety({
+                  data: {
+                    requirementId: requirement.id,
+                    fireSafety: next === "auto" ? null : next === "yes",
+                  },
+                }),
+              );
+            }}
+          >
+            <option value="auto">{t("checks.requirementFireSafety.choices.auto")}</option>
+            <option value="yes">{t("checks.requirementFireSafety.choices.yes")}</option>
+            <option value="no">{t("checks.requirementFireSafety.choices.no")}</option>
+          </select>
+        </label>
+      )}
+      {errorAlert}
+    </div>
   );
 }
 
@@ -338,6 +393,7 @@ function CheckCard({
               />
             )}
           </div>
+          <RequirementFireSafety requirement={check.requirement} />
         </div>
       )}
       <h4 className="text-sm font-semibold">{t("checks.values")}</h4>

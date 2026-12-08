@@ -1,6 +1,6 @@
 // Review of 1.5 (2026-12-08): a sprinkler or low-current work package is fire safety as a whole.
 // A general rule set up there runs under its fire safety alias (same engine rule and version), so
-// that a value it finds within its bound is never shown; a rule with no alias is refused (AR041).
+// that a value it finds within its bound is never shown; every rule has an alias (audit lot 3).
 // Elsewhere the general rules are unchanged. Fabricated values only.
 import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
@@ -132,14 +132,19 @@ describe("checks of a sprinkler or low-current work package", () => {
     expect(shown.displayed_state).toBe("possible_gap");
   });
 
-  it("refuses a rule with no fire safety alias there, and leaves other packages alone", async () => {
-    const refused = await db.rpc("create_check", {
-      p_deliverable_id: await deliverable(packages.sprinkler),
-      p_requirement_id: velocityRequirement,
-      p_rule: "duct_air_velocity_max",
-      p_object_label: "Fabricated duct",
-    });
-    expect(refused.error?.code).toBe("AR041");
+  it("runs every rule under its fire safety alias there, and leaves other packages alone", async () => {
+    // Audit lot 3: every rule of the engine has an alias, none is refused (AR041 before).
+    const aliased = ok(
+      await db.rpc("create_check", {
+        p_deliverable_id: await deliverable(packages.sprinkler),
+        p_requirement_id: velocityRequirement,
+        p_rule: "duct_air_velocity_max",
+        p_object_label: "Fabricated duct",
+      }),
+    );
+    expect(ok(await db.from("rule_check").select("rule").eq("id", aliased).single()).rule).toBe(
+      "fire_safety_duct_air_velocity_max",
+    );
     const hvac = ok(
       await db.rpc("create_check", {
         p_deliverable_id: await deliverable(packages.hvac),

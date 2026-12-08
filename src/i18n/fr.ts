@@ -1348,6 +1348,17 @@ export const fr: Messages = {
     return: "Retourner",
     derogation: "Dérogation",
     grantDerogation: "Accorder une dérogation pour {object}",
+    acknowledged: "accusé signé",
+    acknowledgement: {
+      intro: {
+        one: "{count} vérification de sécurité incendie suit une règle qu'aucun praticien n'a validée : l'outil n'énonce aucun résultat sur elle.",
+        other:
+          "{count} vérifications de sécurité incendie suivent une règle qu'aucun praticien n'a validée : l'outil n'énonce aucun résultat sur elles.",
+      },
+      scope:
+        "Votre signature en prend acte pour toute la liste, une seule fois, et ne dit rien d'autre sur ces vérifications. Un écart possible demande toujours une dérogation motivée.",
+      sign: "Signer l'accusé",
+    },
     members: "Membres et rôles",
     email: "E-mail du compte",
     role: "Rôle",
@@ -1374,7 +1385,9 @@ export const fr: Messages = {
       stale:
         "Le contenu a changé depuis la soumission de cette révision : elle ne peut pas être décidée.",
       blocking:
-        "Un résultat bloque l'approbation : accordez une dérogation motivée ou retournez la révision.",
+        "Un résultat bloque l'approbation : accordez une dérogation motivée, signez l'accusé des vérifications de sécurité incendie ou retournez la révision.",
+      listChanged:
+        "La liste des vérifications de sécurité incendie à acquitter a changé depuis votre lecture : relisez-la.",
       wrongStage:
         "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
       noteNotSettled:
@@ -1485,6 +1498,58 @@ export const fr: Messages = {
       fire_safety_sum_balance: "Sécurité incendie : somme des parties face au total",
       fire_safety_class_match: "Sécurité incendie : classe face à la classe exigée",
       fire_safety_pipe_velocity: "Sécurité incendie : vitesse de l'eau dans une canalisation",
+      fire_safety_duct_air_velocity_max:
+        "Sécurité incendie : vitesse de l'air dans une gaine (débit / section)",
+      fire_safety_supply_extract_overpressure:
+        "Sécurité incendie : soufflage rapporté à l'extraction : surpression d'une zone",
+      fire_safety_supply_extract_underpressure:
+        "Sécurité incendie : extraction rapportée au soufflage : dépression d'une zone",
+      fire_safety_fan_pressure_vs_network:
+        "Sécurité incendie : pression disponible du ventilateur rapportée aux pertes du circuit",
+      fire_safety_installed_power_vs_load:
+        "Sécurité incendie : puissance installée rapportée aux déperditions ou aux apports",
+      fire_safety_stated_duct_velocity:
+        "Sécurité incendie : vitesse annoncée en gaine, recalculée (débit / section)",
+      fire_safety_coil_power_consistency:
+        "Sécurité incendie : puissance de batterie annoncée, recalculée (ρ cp Q Δt)",
+      fire_safety_water_flow_consistency:
+        "Sécurité incendie : débit d'eau annoncé, recalculé (P / (ρ cp Δt))",
+      fire_safety_heat_recovery_efficiency:
+        "Sécurité incendie : efficacité de récupération (rapport des écarts de température)",
+      fire_safety_power_balance:
+        "Sécurité incendie : bilan de puissance : sources contre les charges multipliées par leurs coefficients d'utilisation et de simultanéité",
+      fire_safety_device_rating_vs_design_current:
+        "Sécurité incendie : dimensionnement des câbles (1) : courant assigné ou de réglage de la protection contre le courant d'emploi",
+      fire_safety_permissible_current_vs_device:
+        "Sécurité incendie : dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
+      fire_safety_voltage_drop:
+        "Sécurité incendie : chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance, rapportée à la tension entre phase et neutre ou entre phases telle qu'indiquée (l'outil applique lui-même √3)",
+      fire_safety_breaking_capacity_vs_short_circuit:
+        "Sécurité incendie : pouvoir de coupure de la protection contre le courant de court-circuit indiqué",
+      fire_safety_breaking_capacity_vs_impedance:
+        "Sécurité incendie : pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
+      fire_safety_sound_level_sum:
+        "Sécurité incendie : acoustique : niveau d'une somme de bandes d'octave ou de sources, pondéré A, 10 log10 Σ 10^(L/10)",
+      fire_safety_sound_room_level:
+        "Sécurité incendie : acoustique : niveau dans le local à partir de la puissance acoustique, de la directivité, de la distance et de la constante de local",
+      fire_safety_sound_attenuation_chain:
+        "Sécurité incendie : acoustique : niveau à la source moins les atténuations le long du réseau",
+      fire_safety_friction_loss_consistency:
+        "Sécurité incendie : perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
+      fire_safety_heat_loss_consistency:
+        "Sécurité incendie : déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+      fire_safety_transported_power_vs_emitters:
+        "Sécurité incendie : puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
+      fire_safety_pump_pressure_vs_network:
+        "Sécurité incendie : pression de la pompe face à la pression qu'exige le réseau (pertes, singularités, composants)",
+      fire_safety_expansion_vessel:
+        "Sécurité incendie : volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
+      fire_safety_domestic_simultaneity:
+        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+      fire_safety_gravity_flow:
+        "Sécurité incendie : débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
+      fire_safety_insulation_heat_loss_consistency:
+        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
     },
     ruleGroups: {
       general: "Général",
@@ -1494,12 +1559,30 @@ export const fr: Messages = {
       low_current: "Courants faibles",
       sprinkler: "Sprinklage",
       piping: "Plomberie et réseaux d'eau",
-      fire_safety: "Sécurité incendie (lots sprinklage et courants faibles)",
+      fire_safety: "Versions sécurité incendie des règles générales",
     },
     tooClose: "Trop proche pour trancher : à revoir par une personne.",
     fireSafetyOnly:
-      "Sur un lot sprinklage ou courants faibles, une vérification utilise une règle de sécurité incendie : une règle générale s'exécute dans sa version sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
-    smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
+      "Sur un lot sprinklage ou courants faibles, toute vérification relève de la sécurité incendie : une règle générale s'exécute dans sa version sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+    smokeOnly:
+      "Sur un lot de désenfumage, toute vérification relève de la sécurité incendie : une règle générale s'exécute dans sa version désenfumage ou sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+    requirementFireSafety: {
+      reasons: {
+        package:
+          "Exigence de sécurité incendie : son lot est un lot désenfumage, sprinklage ou courants faibles. Ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+        person:
+          "Exigence de sécurité incendie, marquée ainsi par une personne : ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+        term: "Exigence de sécurité incendie : son texte nomme la sécurité incendie. Ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée. Une personne peut la marquer autrement.",
+        none: "Pas une exigence de sécurité incendie, marquée ainsi par une personne.",
+      },
+      marking: "Exigence de sécurité incendie ?",
+      choices: {
+        auto: "Lu dans son texte",
+        yes: "Oui, sécurité incendie",
+        no: "Non",
+      },
+      option: "sécurité incendie",
+    },
     workPackage: "Lot",
     noWorkPackage: "Aucun lot",
     inputs: {
@@ -1665,6 +1748,8 @@ export const fr: Messages = {
     },
     reasons: {
       ruleRevised: "La règle a été révisée depuis ce résultat : relancez la vérification",
+      fireSafetySince:
+        "L'exigence relève de la sécurité incendie depuis ce résultat : relancez la vérification",
       requirementVersionChanged: "La version de l'exigence en vigueur a changé",
     },
     assurance: {

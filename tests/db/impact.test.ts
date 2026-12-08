@@ -81,7 +81,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
     expect(flagged?.revalidation_reason).toBe("requirement version 2 validated");
     // The earlier result stays readable as it was.
     const results = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("state, assurance")
         .eq("check_id", checkId)
@@ -147,7 +147,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
 
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
     const results = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("state, rule_version, snapshot, engine_output")
         .eq("check_id", checkId)
