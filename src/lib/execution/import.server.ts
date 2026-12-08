@@ -9,6 +9,7 @@ import { readCalculationNote } from "../calc-note/read";
 import { parseAnnotatedPdf } from "../comments/pdf";
 import type { Reconciliation } from "../comments/types";
 import type { Database } from "../database.types";
+import { type Importer, importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { detectLanguage } from "../specification/language";
 import {
@@ -44,7 +45,7 @@ export type PhaseImportResult =
       sourceEntries: number | null;
       notRead: number;
     }
-  | { ok: false; error: UploadErrorCode | "unknownEntry" };
+  | { ok: false; error: UploadErrorCode | "unknownEntry" | "indexClosed" };
 
 type Reading = {
   fragments: FragmentDraft[];
@@ -94,6 +95,7 @@ const fragmentRows = (fragments: FragmentDraft[]) =>
 /** Reads, stores the bytes and calls `insert`; an earlier import of the same bytes is returned. */
 async function importFile(
   supabase: Client,
+  importer: Importer,
   projectId: string,
   file: { name: string; type: string; bytes: Uint8Array },
   read: () => Promise<Reading>,
@@ -129,18 +131,18 @@ async function importFile(
     throw error;
   }
   const path = `${projectId}/${digest}`;
-  const stored = await supabase.storage
-    .from("documents")
-    .upload(path, file.bytes, { contentType: file.type || "application/octet-stream" });
-  if (stored.error && !/exists/i.test(stored.error.message)) throw new Error(stored.error.message);
+  await importer.store(digest, file.bytes, file.type || "application/octet-stream");
   const imported = await insert({
     fileName: cleanText(file.name).slice(0, 255),
     digest,
     path,
     reading,
   });
-  // Linking the entry's work package needs the administrator or change manager role.
+  // The database checks the right again (require_importer).
   if (imported.error?.code === "42501") return { ok: false, error: "forbidden" };
+  // An index a design office deposited takes its own bytes only, and an in-house index takes a
+  // producer's file only while it awaits verification.
+  if (imported.error?.code === "AR005") return { ok: false, error: "indexClosed" };
   if (imported.error) throw new Error(imported.error.message);
   return {
     ok: true,
@@ -170,9 +172,13 @@ export async function importExecutionFile(
   if (entry.error) throw new Error(entry.error.message);
   if (!entry.data || entry.data.register_index_event.length === 0)
     return { ok: false, error: "unknownEntry" };
+  // Owner, change manager or producer, within the entry's work package for a limited account.
+  const importer = await importerOf(supabase, projectId, "execution_document", entryId);
+  if (!importer) return { ok: false, error: "forbidden" };
   const kind = entry.data.kind;
   return importFile(
     supabase,
+    importer,
     projectId,
     file,
     () => readExecution(file.bytes, kind),
@@ -251,10 +257,9 @@ export async function recordIndexWithFile(
     .maybeSingle();
   if (entry.error) throw new Error(entry.error.message);
   if (!entry.data) return { ok: false, error: "forbidden" };
-  // Imports are the project owner's (document_insert): refused before anything is recorded.
-  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
-  if (owner.error) throw new Error(owner.error.message);
-  if (owner.data !== true) return { ok: false, error: "forbidden" };
+  // Who may not import this entry's file is refused before anything is recorded.
+  const importer = await importerOf(supabase, projectId, "execution_document", entryId);
+  if (!importer) return { ok: false, error: "forbidden" };
   const existing = await supabase
     .from("document")
     .select("id")
@@ -275,6 +280,7 @@ export async function recordIndexWithFile(
   if (!recorded.ok) return recorded;
   const imported = await importFile(
     supabase,
+    importer,
     projectId,
     file,
     async () => reading,
@@ -291,8 +297,11 @@ export async function importMinutesFile(
   options: z.input<typeof minutesSchema>,
 ): Promise<PhaseImportResult> {
   const minutes = minutesSchema.parse(options);
+  const importer = await importerOf(supabase, projectId, "site_minutes");
+  if (!importer) return { ok: false, error: "forbidden" };
   return importFile(
     supabase,
+    importer,
     projectId,
     file,
     async () => ({
@@ -339,10 +348,9 @@ export async function readDepositFile(
     .maybeSingle();
   if (row.error) throw new Error(row.error.message);
   if (!row.data) return { ok: false, error: "forbidden" };
-  // Imports are the project owner's (document_insert): refused before anything is read.
-  const owner = await supabase.rpc("owns_project", { p_project_id: row.data.project_id });
-  if (owner.error) throw new Error(owner.error.message);
-  if (owner.data !== true) return { ok: false, error: "forbidden" };
+  // Who may not import this entry's file is refused before anything is read.
+  if (!(await importerOf(supabase, row.data.project_id, "execution_document", row.data.entry_id)))
+    return { ok: false, error: "forbidden" };
   const stored = await supabase.storage.from("documents").download(row.data.storage_path);
   if (stored.error) return { ok: false, error: "forbidden" };
   const bytes = new Uint8Array(await stored.data.arrayBuffer());

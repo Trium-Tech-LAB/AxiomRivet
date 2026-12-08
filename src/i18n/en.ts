@@ -443,6 +443,8 @@ export const en = {
     entries: "{count} annotations",
     notRead: "{count} not read",
     unknownEntry: "Choose a deliverable and one of its recorded indices.",
+    indexClosed:
+      "This index does not take this file: the design office deposited another file for it, or it is no longer awaiting verification.",
   },
   projects: {
     title: "Projects",
@@ -579,7 +581,8 @@ export const en = {
       archiveTooDeep: "This archive was refused: its folders are nested too deep.",
       dropTooLarge: "Refused: at most 300 files and 250 MB in one drop.",
       missingFile: "Choose a file to import.",
-      forbidden: "Only an administrator or a change manager may link a work package.",
+      forbidden:
+        "Your account may not import this here. An administrator or a change manager imports contract pieces, change orders and site minutes; a producer also imports the client's returns; a change manager or a producer imports execution documents, within their work packages.",
     },
   },
   comments: {
@@ -3097,7 +3100,7 @@ export const en = {
     validated: "{done} of {total} register entries finished.",
     emptyRegister: "The register is empty: add the expected documents.",
     designOfficeHint:
-      "Design office: your in-house one or an external one, same circuit (order, deposit, check, return).",
+      "Design office: an external one works by order, deposit, check and return. Your in-house one records each index with its file in the register, then the same check and return: no order and no deposit receipt.",
     todo: "To act on first",
     index: "index {index}",
     due: "planned {date}",
@@ -3597,6 +3600,8 @@ export const en = {
       "Our own accounts read every work package or a list of them. An external design office reads the technical pieces of its work packages, what is shared with it, and the deliverables it produces with the client's returns on them.",
     externalReads:
       "Never read by a design office: the CCAP, the DPGF, our assessments and replies, and the other work packages.",
+    inHouse:
+      "An in-house design office is one of these accounts, with the producer role and its work packages: it records each index with its file in the register and imports the execution documents of its work packages. Orders, declared hours, deposit receipts and rework packages exist only for an external design office.",
     kinds: { internal: "Our company", external_design_office: "External design office" },
     remarks: "Client's remarks on its deliverables",
     returnKinds: {

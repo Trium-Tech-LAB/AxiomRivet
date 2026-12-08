@@ -1,4 +1,4 @@
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, newUser, storedAt } from "./helpers";
 
 /** Today in Paris: the latest date a deposit may state, and never before its approval. */
 export const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(
@@ -74,8 +74,7 @@ export async function importReturn(
     db.rpc("import_review_return", {
       p_project_id: projectId,
       p_file_name: `${code}-${index}.xlsx`,
-      p_sha256: digest(),
-      p_storage_path: `${projectId}/${digest()}`,
+      ...storedAt(projectId),
       p_source_entry_count: remarks.length,
       p_skipped_entries: [],
       p_comments: remarks.map((text, i) => ({

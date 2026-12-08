@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type AccessProject, accessProject } from "./access-setup";
 import { done, ok } from "./checks-setup";
-import { type Db, digest, newUser, serviceClient } from "./helpers";
+import { type Db, digest, newUser, serviceClient, storedAt } from "./helpers";
 
 // R37 (step 47 of docs/PLAN-v3.md, decisions D4 and D5): remark follow-up. Fabricated remarks.
 
@@ -222,8 +222,7 @@ describe("due dates and their source (R37, decision D5)", () => {
         p_project_id: p.projectId,
         p_type: "review_sheet",
         p_file_name: "visa-undated.xlsx",
-        p_sha256: digest(),
-        p_storage_path: `${p.projectId}/${digest()}`,
+        ...storedAt(p.projectId),
         p_source_entry_count: 1,
         p_skipped_entries: [],
         p_comments: [
@@ -253,8 +252,7 @@ describe("due dates and their source (R37, decision D5)", () => {
         p_project_id: p.projectId,
         p_type: "review_sheet",
         p_file_name: "visa-mapped.xlsx",
-        p_sha256: digest(),
-        p_storage_path: `${p.projectId}/${digest()}`,
+        ...storedAt(p.projectId),
         p_source_entry_count: 4,
         p_skipped_entries: [],
         p_comments: [

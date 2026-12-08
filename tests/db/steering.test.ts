@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +8,7 @@ import { COVERAGE, FIGURES, itemsIn } from "@/lib/steering/build";
 import { readSteering } from "@/lib/steering/steering.server";
 import { NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
 import { type AccessProject, accessProject, ok } from "./access-setup";
-import { type Db, ownerSql } from "./helpers";
+import { type Db, ownerSql, storedAt } from "./helpers";
 import { event, must, newEntry } from "./register-setup";
 
 // R41 (step 50 of docs/PLAN-v3.md, extended by docs/ROADMAP.md): the steering view read through
@@ -214,8 +213,7 @@ describe("R41 steering view", () => {
       p.owner.db.rpc("import_change_order", {
         p_project_id: p.projectId,
         p_file_name: "FM-ST.pdf",
-        p_sha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
-        p_storage_path: `${p.projectId}/${randomUUID()}`,
+        ...storedAt(p.projectId),
         p_fragments: [{ ordinal: 0, article: "1", page: 1, text: "Caisson ajoute au lot A." }],
         p_number: "FM-ST",
       }),

@@ -477,7 +477,7 @@ describe("bulk intake", () => {
     expect(update.error).not.toBeNull();
   });
 
-  it("refuses a change manager who does not own the project before reading or asking the model", async () => {
+  it("refuses a producer before reading or asking the model, and lets a change manager who does not own the project stage a drop", async () => {
     const owner = await newUser();
     const manager = await newUser();
     const { projectId } = await newProject(owner.db);
@@ -485,7 +485,7 @@ describe("bulk intake", () => {
     const granted = await owner.db.rpc("grant_role", {
       p_project_id: projectId,
       p_email: email,
-      p_role: "change_manager",
+      p_role: "producer",
     });
     expect(granted.error).toBeNull();
     let calls = 0;
@@ -499,7 +499,7 @@ describe("bulk intake", () => {
     ).toEqual({ ok: false, error: "forbidden" });
     expect(calls).toBe(0);
     expect(await stagedRows(owner.db, projectId)).toEqual([]);
-    // The database agrees: staging needs the ownership the import needs.
+    // The database agrees: staging needs the right to import a contract piece (may_import).
     const direct = await manager.db.rpc("stage_intake", {
       p_project_id: projectId,
       p_batch_id: crypto.randomUUID(),
@@ -509,6 +509,22 @@ describe("bulk intake", () => {
     });
     expect(direct.error?.code).toBe("42501");
     expect(await stagedRows(owner.db, projectId)).toEqual([]);
+    // Audit of 1.7 (P1-1): the right follows the role, not the account that created the project.
+    const lead = await newUser();
+    expect(
+      (
+        await owner.db.rpc("grant_role", {
+          p_project_id: projectId,
+          p_email: lead.email,
+          p_role: "change_manager",
+        })
+      ).error,
+    ).toBeNull();
+    const staged = await stageIntakeFiles(lead.db, model, projectId, [
+      { path: "divers.docx", bytes: await docx(["Remise des clefs (fictive)."]) },
+    ]);
+    expect(staged).toMatchObject({ ok: true, files: 1 });
+    expect(await stagedRows(owner.db, projectId)).toHaveLength(1);
   });
 
   it("records a model proposal as a not validated result open to feedback and audit", async () => {

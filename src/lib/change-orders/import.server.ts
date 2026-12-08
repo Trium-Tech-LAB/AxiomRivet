@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
+import { importerOf } from "../imports/importer.server";
 import { searchMode } from "../search/config";
 import { indexDocument } from "../search/index.server";
 import {
@@ -39,6 +40,8 @@ export async function importChangeOrderFile(
   options: ChangeOrderOptions,
 ): Promise<ChangeOrderImportResult> {
   const order = changeOrderSchema.parse(options);
+  const importer = await importerOf(supabase, projectId, "change_order");
+  if (!importer) return { ok: false, error: "forbidden" };
   const digest = sha256(file.bytes);
   const existing = await supabase
     .from("document")
@@ -72,13 +75,7 @@ export async function importChangeOrderFile(
   }
 
   const storagePath = `${projectId}/${digest}`;
-  const store = async () => {
-    const stored = await supabase.storage
-      .from("documents")
-      .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
-    if (stored.error && !/exists/i.test(stored.error.message))
-      throw new Error(stored.error.message);
-  };
+  const store = () => importer.store(digest, file.bytes, file.type || "application/octet-stream");
   await store();
 
   const imported = await supabase.rpc("import_change_order", {

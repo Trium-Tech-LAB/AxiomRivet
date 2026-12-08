@@ -470,11 +470,20 @@ export async function assessProject(
   projectId: string,
   options: { reassess?: boolean } = {},
 ): Promise<ProjectAssessment> {
-  // The deployment's model is called only for whoever may record the result (record_assessment:
-  // the owner); a design office reads remarks but never spends a call on them.
-  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
-  if (owner.error) throw new Error(owner.error.message);
-  if (!owner.data) throw new Error("only the project's owner assesses its comments");
+  // The deployment's model is called only for whoever may record its proposals
+  // (record_assessment: an account that reads every work package and follows the remarks); a
+  // design office reads remarks but never spends a call on them.
+  const [level, owner, role] = await Promise.all([
+    supabase.rpc("access_level", { p_project_id: projectId }),
+    supabase.rpc("owns_project", { p_project_id: projectId }),
+    supabase.rpc("has_role", {
+      p_project_id: projectId,
+      p_roles: ["administrator", "change_manager", "checker", "approver", "producer"],
+    }),
+  ]);
+  for (const r of [level, owner, role]) if (r.error) throw new Error(r.error.message);
+  if (level.data !== "full" || !(owner.data || role.data))
+    throw new Error("only an account that follows every remark of the project assesses them");
   const comments = await supabase
     .from("comment")
     .select("id, current_assessment(id, origin, undetermined_reason)")

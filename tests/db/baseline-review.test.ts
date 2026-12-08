@@ -9,7 +9,7 @@ import { readCalculationNote } from "@/lib/calc-note/read";
 import type { Json } from "@/lib/database.types";
 import { type CandidateFragment, type Prompt, SimulatedModel } from "@/lib/llm";
 import { addExternal, ok } from "./access-setup";
-import { type Db, digest, newUser, serviceClient } from "./helpers";
+import { type Db, digest, newUser, serviceClient, storedAt } from "./helpers";
 import { must } from "./register-setup";
 
 // R79 to R84 (version 1.7): the contract baseline review on fabricated pieces generated in
@@ -639,6 +639,22 @@ describe("contract baseline review (1.7)", () => {
     expect(direct.error).not.toBeNull();
   });
 
+  it("takes feedback on a finding from an account that reads every work package (audit of 1.7)", async () => {
+    const run = await readRun(owner.db, reviewId);
+    const finding = run?.findings[0];
+    if (!finding) throw new Error("no finding");
+    const report = (db: typeof owner.db) =>
+      db.rpc("send_feedback", {
+        p_subject_kind: "baseline_finding",
+        p_subject_id: finding.id,
+        p_category: "unclear",
+        p_comment: "",
+      });
+    // The scope rule named a variable that did not exist: every report failed (42703).
+    expect((await report(owner.db)).error).toBeNull();
+    expect((await report(limited.db)).error?.code).toBe("42501");
+  });
+
   it("triages each finding: dismissed with a reason, a question exported, a decision only through a validated requirement", async () => {
     const run = await readRun(owner.db, reviewId);
     if (!run) throw new Error("run not readable");
@@ -773,8 +789,7 @@ describe("contract baseline review (1.7)", () => {
       owner.db.rpc("import_change_order", {
         p_project_id: projectId,
         p_file_name: "FM-01.pdf",
-        p_sha256: digest(),
-        p_storage_path: `${projectId}/${digest()}`,
+        ...storedAt(projectId),
         p_fragments: [{ ordinal: 0, article: "1", page: 1, text: "FM 01 : ajout d'une VEX-04." }],
         p_number: "FM-01",
         p_work_package_ids: [wp.cvc],

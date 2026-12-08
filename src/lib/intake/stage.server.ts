@@ -10,6 +10,7 @@ import {
   requireZipWithinLimits,
   startsWith,
 } from "../import-error";
+import { importerOf } from "../imports/importer.server";
 import { type ClassificationModel, LlmError } from "../llm";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { cleanText } from "../text";
@@ -177,11 +178,10 @@ export async function stageIntakeFiles(
   projectId: string,
   dropped: { path: string; bytes: Uint8Array }[],
 ): Promise<StageResult> {
-  // Only the project's owner may import a piece (document and storage policies): anyone else is
-  // refused before a byte is unpacked or a model is called.
-  const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
-  if (owner.error) throw new Error(owner.error.message);
-  if (!owner.data) return { ok: false, error: "forbidden" };
+  // Who may not import a contract piece (may_import) is refused before a byte is unpacked or a
+  // model is called.
+  const importer = await importerOf(supabase, projectId, "contract_piece");
+  if (!importer) return { ok: false, error: "forbidden" };
   const files: { path: string; bytes: Uint8Array; error: string | null }[] = [];
   let total = 0;
   try {
@@ -272,13 +272,8 @@ export async function stageIntakeFiles(
   const kept = new Map(
     staged.filter((s) => !BLOCKING.has(s.reading.error ?? "")).map((s) => [s.sha256, s.bytes]),
   );
-  for (const [digest, bytes] of kept) {
-    const stored = await supabase.storage
-      .from("documents")
-      .upload(`${projectId}/${digest}`, bytes, { contentType: "application/octet-stream" });
-    if (stored.error && !/exists/i.test(stored.error.message))
-      throw new Error(stored.error.message);
-  }
+  for (const [digest, bytes] of kept)
+    await importer.store(digest, bytes, "application/octet-stream");
   return { ok: true, batchId, files: staged.length };
 }
 

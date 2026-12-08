@@ -446,6 +446,8 @@ export const fr: Messages = {
     entries: "{count} annotations",
     notRead: "{count} non lus",
     unknownEntry: "Choisissez un livrable et l'un de ses indices enregistrés.",
+    indexClosed:
+      "Cet indice ne reçoit pas ce fichier : le bureau d'études en a déposé un autre pour lui, ou il n'est plus en attente de vérification.",
   },
   projects: {
     title: "Projets",
@@ -585,7 +587,7 @@ export const fr: Messages = {
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
       forbidden:
-        "Seul un administrateur ou un responsable des modifications peut rattacher un lot.",
+        "Votre compte ne peut pas importer ceci ici. Un administrateur ou un responsable des modifications importe les pièces du marché, les fiches modificatives et les comptes rendus de chantier ; un producteur importe aussi les retours du client ; un responsable des modifications ou un producteur importe les documents d'exécution, dans ses lots.",
     },
   },
   comments: {
@@ -3142,7 +3144,7 @@ export const fr: Messages = {
     validated: "{done} entrées terminées sur {total} au registre.",
     emptyRegister: "Le registre est vide : ajoutez les documents attendus.",
     designOfficeHint:
-      "BE : votre bureau d'études interne ou un BE externe, même circuit (commande, dépôt, vérification, retour).",
+      "BE : un BE externe travaille par commande, dépôt, vérification et retour. Votre bureau d'études interne enregistre chaque indice avec son fichier dans le registre, puis même vérification et même retour : ni commande ni accusé de dépôt.",
     todo: "À traiter en premier",
     index: "indice {index}",
     due: "prévu le {date}",
@@ -3648,6 +3650,8 @@ export const fr: Messages = {
       "Nos comptes lisent tous les lots ou une liste de lots. Un BE externe lit les pièces techniques de ses lots, ce qu'on partage avec lui, et les livrables qu'il produit avec les retours du MOE sur eux.",
     externalReads:
       "Jamais lus par un BE : le CCAP, la DPGF, nos analyses et nos réponses, et les autres lots.",
+    inHouse:
+      "Un bureau d'études interne est l'un de ces comptes, avec le rôle de producteur et ses lots : il enregistre chaque indice avec son fichier dans le registre et importe les documents d'exécution de ses lots. Commandes, heures déclarées, accusés de dépôt et lots de reprise n'existent que pour un BE externe.",
     kinds: { internal: "Notre entreprise", external_design_office: "BE externe" },
     remarks: "Remarques du MOE sur ses livrables",
     returnKinds: {

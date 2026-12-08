@@ -15,7 +15,7 @@ import {
   PHASE_TERM,
 } from "../fixtures/phases";
 import { addExternal, ok } from "./access-setup";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, digest, newUser, storedAt } from "./helpers";
 import { deposit, event, importReturn, must, registerTeam, TODAY } from "./register-setup";
 
 // R15 (step 44): execution documents, review returns and site minutes indexed by phase; the guard
@@ -137,8 +137,7 @@ beforeAll(async () => {
     db.rpc("import_reply_sheet", {
       p_review_return_id: ret.id,
       p_file_name: "reponses.xlsx",
-      p_sha256: digest(),
-      p_storage_path: `${t.projectId}/${digest()}`,
+      ...storedAt(t.projectId),
       p_source_entry_count: 1,
       p_skipped_entries: [],
       p_replies: [
@@ -241,11 +240,12 @@ describe("each source under its phase", () => {
       }),
     ).toEqual({ ok: false, error: "unknownEntry" });
     // Whatever the write path, the database holds the index to the register.
+    const sha = digest();
     const direct = await db.rpc("import_execution_document", {
       p_project_id: t.projectId,
       p_file_name: "x.pdf",
-      p_sha256: digest(),
-      p_storage_path: `${t.projectId}/${digest()}`,
+      p_sha256: sha,
+      p_storage_path: `${t.projectId}/${sha}`,
       p_fragments: [],
       p_entry_id: entry.method,
       p_index: "Z",

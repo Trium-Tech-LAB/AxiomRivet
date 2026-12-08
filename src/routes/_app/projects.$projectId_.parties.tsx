@@ -131,9 +131,9 @@ function PartyCard({
         <Badge variant="secondary">{t(`parties.kinds.${party.kind}`)}</Badge>
         {party.kind !== "internal" && loaded.canManage && <RenameParty party={party} />}
       </div>
-      {party.kind !== "internal" && (
-        <p className="text-sm text-muted-foreground">{t("parties.externalReads")}</p>
-      )}
+      <p className="text-sm text-muted-foreground">
+        {t(party.kind === "internal" ? "parties.inHouse" : "parties.externalReads")}
+      </p>
       {/* R14: until the steering view of R41 shows them. */}
       {party.kind !== "internal" && questions && (
         <QuestionCounts projectId={projectId} partyId={party.id} counts={questions[party.id]} />

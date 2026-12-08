@@ -16,7 +16,7 @@ import {
   type ModelAnswer,
   type Prompt,
 } from "@/lib/llm";
-import { anonClient, type Db, digest, newUser } from "./helpers";
+import { anonClient, type Db, newUser, storedAt, storedRow } from "./helpers";
 
 const E = String.fromCodePoint(0xe9); // no accented character in this file; NFC
 const FI = String.fromCodePoint(0xfb01); // "fi" ligature, as PDF text extraction yields it
@@ -64,8 +64,7 @@ async function addSpecification(
   const document = await db.rpc("import_specification", {
     p_project_id: projectId,
     p_file_name: "cctp.pdf",
-    p_sha256: digest(),
-    p_storage_path: `${projectId}/cctp-${randomUUID()}`,
+    ...storedAt(projectId),
     p_fragments: fragments.map((f, ordinal) => ({
       ordinal,
       section_path: [`Section ${f.article ?? ordinal}`],
@@ -960,8 +959,7 @@ describe("database checks", () => {
         project_id: projectId,
         type: "review_sheet",
         file_name: "visa.xlsx",
-        sha256: digest(),
-        storage_path: `${projectId}/visa-${randomUUID()}`,
+        ...storedRow(projectId),
         source_entry_count: 1,
       })
       .select("id")

@@ -4,7 +4,7 @@ import { readEntryLinks } from "@/lib/links/links.server";
 import { NOTE_PDF } from "../fixtures/calc-notes";
 import { addExternal, ok } from "./access-setup";
 import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
-import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 import { event, must, registerTeam, TODAY } from "./register-setup";
 
 // R12a: on a fabricated project, a calculation note produced by a design office sizes a schematic
@@ -275,8 +275,7 @@ describe("a remark on the note", () => {
       t.owner.db.rpc("import_review_return", {
         p_project_id: t.projectId,
         p_file_name: "NDC-VENT-01-A.xlsx",
-        p_sha256: randomUUID().replaceAll("-", "").padEnd(64, "0"),
-        p_storage_path: `${t.projectId}/${randomUUID()}`,
+        ...storedAt(t.projectId),
         p_source_entry_count: 3,
         p_skipped_entries: [],
         p_comments: [

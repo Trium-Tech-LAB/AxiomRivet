@@ -25,7 +25,7 @@ export type Exchange = {
      * R19); null when the reader cannot tell (an external account reads no execution document).
      */
     read: boolean | null;
-    /** Whether the reader may read it now: imports are the project owner's (document_insert). */
+    /** Whether the reader may read it now: who imports the entry's execution document (may_import). */
     canRead: boolean;
   }[];
   returns: {
@@ -160,14 +160,22 @@ export async function readExchanges(
   const readKeys = imported
     ? new Set(imported.map((d) => `${d.register_entry_id}/${d.index_label}/${d.sha256}`))
     : null;
-  const projectIds = [...new Set(must(files).map((f) => f.project_id))];
-  const owned = new Set<string>();
-  if (readKeys)
-    for (const projectId of projectIds) {
-      const owner = await supabase.rpc("owns_project", { p_project_id: projectId });
-      if (owner.error) throw new Error(owner.error.message);
-      if (owner.data === true) owned.add(projectId);
-    }
+  // Who imports the execution document of an entry reads its deposits (may_import).
+  const readable = new Set<string>();
+  if (readKeys) {
+    const entries = new Map(must(files).map((f) => [f.entry_id, f.project_id]));
+    await Promise.all(
+      [...entries].map(async ([entryId, projectId]) => {
+        const allowed = await supabase.rpc("may_import", {
+          p_project_id: projectId,
+          p_source: "execution_document",
+          p_entry_id: entryId,
+        });
+        if (allowed.error) throw new Error(allowed.error.message);
+        if (allowed.data === true) readable.add(entryId);
+      }),
+    );
+  }
   const urls = await Promise.all(
     must(files).map(async (f) => {
       const signed = await supabase.storage
@@ -185,7 +193,7 @@ export async function readExchanges(
       url: urls[i] ?? null,
       hours: f.declared_hours,
       read: readKeys ? readKeys.has(`${f.entry_id}/${f.index_label}/${f.sha256}`) : null,
-      canRead: owned.has(f.project_id),
+      canRead: readable.has(f.entry_id),
     });
   });
   for (const e of must(events))

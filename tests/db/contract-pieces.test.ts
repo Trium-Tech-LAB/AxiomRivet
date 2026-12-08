@@ -6,7 +6,7 @@ import { SimulatedModel } from "@/lib/llm";
 import { importSpecificationFile, type PieceOptions } from "@/lib/specification/import.server";
 import { BASELINE_DRAWINGS, CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, newUser, storedAt, storedRow } from "./helpers";
 
 // R8 (first half of step 42): every piece kind imports with its kind, effective date and work
 // packages; a DPGF is read row by row with its reconciliation; drawings are listed, not read.
@@ -147,8 +147,7 @@ describe("contract baseline import", () => {
         project_id: projectId,
         type: "review_sheet",
         file_name: "visa.xlsx",
-        sha256: digest(),
-        storage_path: `${projectId}/visa`,
+        ...storedRow(projectId),
         source_entry_count: 1,
       })
       .select("id")
@@ -188,8 +187,7 @@ describe("contract baseline import", () => {
       db.rpc("import_specification", {
         p_project_id: projectId,
         p_file_name: "piece.pdf",
-        p_sha256: digest(),
-        p_storage_path: `${projectId}/${digest()}`,
+        ...storedAt(projectId),
         p_fragments: [{ ordinal: 0, text: "Texte." }],
         ...extra,
       });
@@ -228,8 +226,7 @@ describe("contract baseline import", () => {
         project_id: projectId,
         type: "specification",
         file_name: "backdated.pdf",
-        sha256: digest(),
-        storage_path: `${projectId}/backdated`,
+        ...storedRow(projectId),
         piece_kind: "cctp",
         phase: "contract",
         imported_at: "2020-01-01T00:00:00Z",

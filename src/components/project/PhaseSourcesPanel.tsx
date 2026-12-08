@@ -48,8 +48,8 @@ export function PhaseSourcesPanel({ projectId, sources }: { projectId: string; s
         return setMessage({
           error: true,
           text:
-            result.error === "unknownEntry"
-              ? t("phaseSources.unknownEntry")
+            result.error === "unknownEntry" || result.error === "indexClosed"
+              ? t(`phaseSources.${result.error}`)
               : t(`import.errors.${result.error}`),
         });
       setMessage({

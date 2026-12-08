@@ -4,6 +4,7 @@ import { z } from "zod";
 import { PIECE_KINDS } from "../contract/kinds";
 import type { Database } from "../database.types";
 import { startsWith } from "../import-error";
+import { importerOf } from "../imports/importer.server";
 import { searchMode } from "../search/config";
 import { indexDocument } from "../search/index.server";
 import { cleanText } from "../text";
@@ -111,6 +112,9 @@ export async function importSpecificationFile(
   options: PieceOptions = {},
 ): Promise<SpecificationImportResult> {
   const piece = pieceSchema.parse(options);
+  // Owner, administrator or change manager reading every work package (may_import).
+  const importer = await importerOf(supabase, projectId, "contract_piece");
+  if (!importer) return { ok: false, error: "forbidden" };
   const digest = sha256(file.bytes);
   const existing = await supabase
     .from("document")
@@ -143,14 +147,8 @@ export async function importSpecificationFile(
   }
 
   const storagePath = `${projectId}/${digest}`;
-  const store = async () => {
-    const stored = await supabase.storage
-      .from("documents")
-      .upload(storagePath, file.bytes, { contentType: file.type || "application/octet-stream" });
-    // An object left by an earlier attempt or a staged drop has the same digest, hence content.
-    if (stored.error && !/exists/i.test(stored.error.message))
-      throw new Error(stored.error.message);
-  };
+  // An object left by an earlier attempt or a staged drop has the same digest, hence content.
+  const store = () => importer.store(digest, file.bytes, file.type || "application/octet-stream");
   await store();
 
   const imported = await supabase.rpc("import_specification", {

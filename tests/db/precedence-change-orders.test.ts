@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
 import { accessProject, piece } from "./access-setup";
 import { done, ductCheck, ok } from "./checks-setup";
-import { type Db, digest, newUser, serviceClient } from "./helpers";
+import { type Db, digest, newUser, serviceClient, storedAt } from "./helpers";
 
 // R36 (step 68 second half and step 67 "applicable edition" of docs/PLAN-v3.md): precedence on
 // the change-order side and the edition of a standard that applies. Fabricated pieces, invented
@@ -143,8 +143,7 @@ async function acceptedChangeOrder(
     await owner.db.rpc("import_change_order", {
       p_project_id: projectId,
       p_file_name: `${number}.pdf`,
-      p_sha256: digest(),
-      p_storage_path: `${projectId}/${digest()}`,
+      ...storedAt(projectId),
       p_fragments: [{ ordinal: 0, article: "1", page: 1, text }],
       p_number: number,
     }),
