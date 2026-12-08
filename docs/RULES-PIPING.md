@@ -1,0 +1,225 @@
+# Rules of the engine for piping (R71 to R77)
+
+What the rule engine (`engine/`) and the Lean checker (`lean/Check/Rules.lean`) compute for the
+piping package of version 1.6, approved by the maintainer on 2026-12-07. The general behaviour of
+every rule (exact rationals, certificate, Lean recomputation, no value of the trade in the code,
+refusals as `not_verifiable`) is the one described in [RULES-HVAC.md](RULES-HVAC.md), "What every
+rule does"; the rules this package copies are in [RULES-SPRINKLER.md](RULES-SPRINKLER.md) (the
+pressure of a path, the bracket of a stated loss) and [RULES-CFO.md](RULES-CFO.md) (a root decided
+by squaring).
+
+**Status: not validated, not fire safety.** Every rule of this file ships `not_validated` with the
+label "not validated, indicative result" on every result and export, a feedback button on every
+result and a sampled audit (R5a). Piping is not a fire safety trade: these are ordinary
+`not_validated` subjects (`fire_safety = false`, migration `20270117100100`), so their results
+show `satisfied` or `violated` for one validated requirement on one object, with the assurance
+level and the label beside it, as the HVAC rules do. Nothing is aggregated into a statement on a
+network, a document or a project. The gate of R71 is a piping practitioner's review, not done.
+
+**No value of the trade is written in the code.** The simultaneity coefficient, the Strickler
+coefficient, the expansion coefficient of water, the thermal conductivity of an insulation, the
+density and the heat capacity of the fluid, the atmospheric pressure a note adds to gauge
+pressures, the reserves and the minimum flows come from the note, the contract or the deployer's
+imported texts (R17: NF DTU 60.11 and the texts for heating and cooling water networks), validated
+by a person. No text of these standards enters the repository, and the fixtures use invented
+values. The only constants in the code are conversions of units, the bounds of pi and of e (below)
+and the formulas themselves.
+
+## Units (R71)
+
+| Dimension | Units as written | Reference |
+|---|---|---|
+| pressure | `mCE`, `m CE`, `mWC`, `m WC` (added to `Pa`, `kPa`, `bar`, `mbar`) | `Pa` |
+| slope | `mm/m`, `cm/m`, `%` | a ratio, `1` |
+| loss per metre of an insulated pipe | `W/m` | own dimension, `W/m` |
+| volume | `l`, `L` (read by the note reader since R74; the engine has read them since R20) | `m3` |
+
+- A metre of water column is exactly 9.80665 kilopascals (980665 / 100 pascals). A capital M
+  before the letter is a mega prefix and is refused, never read as milli (`MCE`, `M CE`, `MWC`,
+  `Mbar`); spaces between the prefix and the letter do not matter (`mega_prefix`).
+- A slope is a ratio, however it is written: 12 mm/m, 1.2 cm/m and 1.2 % are the same 12/1000.
+- A loss per metre of pipe in `W/m` is a dimension of its own (`PowerPerLength` in the engine,
+  `.powerPerLength` in Lean): it converts to no other, so a power against a loss per metre is a
+  `dimension_mismatch`. The new quantity kind `power_per_length` (migration `20270117100000`) is
+  entered by a person; flows, velocities, pressures, powers, volumes, diameters and a slope reuse
+  `volume_flow`, `velocity`, `pressure`, `power`, `volume`, `length` and `ratio`.
+- The calculation-note reader reads `mCE`, `mWC` (lower-case m only), `mm/m`, `cm/m`, `W/m` and a
+  litre in either case, placed after every unit that starts with it (`l/s`, `l/min`, `l/h` win);
+  they are kept out of `ENGINE_UNIT_KINDS` as R57 and R64 did for theirs (`NOTE_UNIT_KINDS` of
+  `src/lib/calc-note/numbers.ts`).
+
+**Pure numbers.** The expansion coefficient of water (`expansion`) and the Strickler coefficient
+(`strickler`) are written without a unit in a note (`Coefficient de dilatation : 0,0312`,
+`K = 71`): the pattern of `public.pure_number_input_pattern()` gains both (migration
+`20270117100200`, mirrored by `PURE_NUMBER_INPUT` in `src/lib/checks/rules.ts`; a unit test compares
+both with the engine's sources). The simultaneity `coefficient` and the `fitting.N.zeta` were
+already in it. **The slope is not a pure number input**: a bare "1,2" is a percentage as often as a
+ratio, so a slope is read only with a unit, and a bare number is refused (below).
+
+## Rules (R72 to R77)
+
+R72, R73 and R74 are a capacity (A) against a demand (B) plus the validated reserve, absolute or
+relative (B × (1 + reserve)), a minimum only (`ge`, `gt`), Lean method `covers`-like with its own
+terms. R75 and R76 are capacities decided without a root. R77 is a deviation with a logarithm. A
+second tolerance on the requirement is refused (`tolerance` is the reserve), as in every rule
+whose margin is its threshold.
+
+- **`transported_power_vs_emitters` (R72)**: the power the flow carries, ρ · cp · Q · ΔT, against
+  the sum of the powers of the emitters or units it feeds (list `emitter.N`, plain powers, at
+  least one) plus the reserve. Fixed inputs `flow`, `density`, `heat_capacity`,
+  `temperature_difference`, all positive. The difference is read **as a difference**: 17 °C and
+  17 K are the same 17 K, and a negative or zero difference is refused (a swapped supply and
+  return is a sign error, never taken in absolute value). Exact rationals: A is the power carried,
+  B the sum plus the reserve. Lean method `transportedPower`. Requirement kinds: `power` or
+  `ratio`. The water velocities of R72's first part are the existing `pipe_water_velocity_max`
+  (R29).
+- **`pump_pressure_vs_network` (R73)**: the pressure available at the pump (fixed input
+  `pump_available`, in Pa, bar or mCE) against the pressure the network needs, the sum of the
+  losses stated along it: sections (loss per metre × length, `section.N.loss_per_m`,
+  `section.N.length`), fittings (coefficient × dynamic pressure, `fitting.N.zeta`,
+  `fitting.N.velocity`, with the stated fluid `density`, optional but needed as soon as a fitting
+  is listed) and plain pressures (`component.N`: a heat exchanger, a valve, a boiler). The same
+  code as `fan_pressure_vs_network` and `sprinkler_pressure_vs_path`: the capacity input is the
+  only difference. A minimum only. Requirement kinds: `pressure` or `ratio`. **The friction
+  factor of the water network is the rule of R25a, built once**: `friction_loss_consistency`
+  compares a stated loss per metre with the Colebrook value of the stated velocity, diameter,
+  roughness, viscosity and density, so a water loss per metre is checked by the same gate, the
+  viscosity and the density being the note's.
+- **`expansion_vessel` (R74)**: the stated volume of the vessel (A) against the volume required,
+  V · e · Pf / (Pf − Pi), V the water volume of the installation, e its expansion coefficient (a
+  pure number), Pi and Pf the initial and final pressures in absolute terms (B). Fixed inputs
+  `vessel_volume`, `water_volume`, `expansion`, `initial_pressure`, `final_pressure`; optional
+  `atmospheric_pressure`. A note that states gauge pressures gives the atmospheric pressure it
+  assumes, which is added to both; without it, the pressures are taken as absolute. The final
+  pressure must exceed the initial one. Exact rationals; a relative reserve multiplies the volume
+  required. Lean method `expansionVessel`. Requirement kinds: `volume` or `ratio`.
+- **`domestic_simultaneity` (R75)**: the probable flow of the outlets of a domestic water
+  network, Qp = c · S / √(n − 1), c the simultaneity coefficient the note states (a pure number),
+  S the sum of the base flows of the outlets listed (`outlet.N`, plain volume flows, all
+  positive), n the stated count (fixed input `count`, a whole number written with the unit `u`,
+  two at least), against the stated design flow (`design_flow`) that must cover Qp plus the
+  reserve. **Decided by squaring**, all values being positive: with E the design flow less the
+  reserve (or over one plus it), E ≥ Qp holds exactly when E ≥ 0 and E² (n − 1) ≥ c² S², strictly
+  for `gt`; A and B of the certificate are those two exact rationals. A reserve that alone exceeds
+  the design flow gives 0 against 1: it fails whatever the outlets. **The probable flow shown is
+  rounded up** to 12 decimals in m3/s (a demand is never understated), the least n/10^12 whose
+  square reaches (c S)² / (n − 1); Lean receives it as a fourth fixed input (scale 12) and checks
+  it itself (`leastUpperRoot`), so that a proof never stands beside a wrong displayed value. Lean
+  method `simultaneity`. Requirement kinds: `volume_flow` or `ratio`.
+- **`gravity_flow` (R76)**: the flow a gravity pipe carries by Manning-Strickler, Qc = K · S ·
+  Rh^(2/3) · i^(1/2), K the Strickler coefficient the note states (a pure number, the formula in
+  SI), S the wetted area, Rh the hydraulic radius, i the slope, against the flow it must carry
+  plus the reserve. **Decided by sixth powers**, all values being positive: Qc ≥ B exactly when
+  Qc⁶ ≥ B⁶, with Qc⁶ = K⁶ S⁶ Rh⁴ i³, integers once the fractions are cross-multiplied. **The
+  capacity shown is rounded down** to 12 decimals in m3/s (a capacity is never overstated), the
+  greatest n/10^12 whose sixth power is at most Qc⁶; Lean receives it as a sixth fixed input and
+  checks it (`greatestLowerRoot6`). Fixed inputs `flow`, `strickler`, `wetted_area`,
+  `hydraulic_radius`, `slope`. Lean method `gravityFlow`. Requirement kinds: `volume_flow` or
+  `ratio`.
+- **`insulation_heat_loss_consistency` (R77 with R25b)**: the stated loss per metre S (W/m) of an
+  insulated pipe against q = 2π · λ · ΔT / ln(De / Di), λ the conductivity of the insulation the
+  note states, ΔT the temperature difference between the fluid and the ambient (a difference, as
+  in R72), De the outer diameter (with the insulation) and Di the inner one, De above Di. A
+  maximum only (`le`, `lt`) on the deviation |S − q|, or |S − q| / q against a ratio. Requirement
+  kinds: `power_per_length` or `ratio`. Decided as the Hazen-Williams rule of R66 is, see below.
+  The stated insulation **thickness** against a required minimum is a plain `threshold`
+  (R77 in the roadmap), not a rule of this file.
+
+### How R77 is decided
+
+ln r, r = De / Di, is not a rational. The engine brackets it with witnesses p/q ≤ ln r ≤ p'/q,
+each certified with integer powers: p/q ≤ ln r when e_hi^p ≤ r^q, and ln r ≤ p'/q when r^q ≤
+e_lo^p', with e_lo = 2718281828459045 / 10^15 and e_hi = 2718281828459046 / 10^15 (the two
+rationals are written once in the engine and once in Lean, which does not read the engine's).
+pi is bracketed by 333/106 < π < 355/113, as the pipe rule of R20 brackets it. The loss then
+lies in [q_lo, q_hi] with q_lo = 2 λ ΔT π_lo / p'/q and q_hi = 2 λ ΔT π_hi / (p/q).
+
+The stated loss is compared with every q of the bracket: a deviation at most the threshold for the
+largest deviation of the bracket proves that the maximum holds; above it for the smallest (zero
+when S lies inside the bracket) proves that it fails. Otherwise the bracket is refined: the
+witnesses are tried at the denominator **1/1000**, then **1/10000**; if the second is not enough,
+the result is `too_close_to_decide`, left to a person with no formal proof. The interval
+[q_lo, q_hi] in W/m is shown beside the result and the witnesses are what Lean receives. Lean
+methods `insulationUpper` (the largest deviation proves a maximum holds) and `insulationLower` (the
+smallest proves it fails) check the two inequalities on the witnesses (`logBelow`, `logAbove`, with
+Nat arithmetic), that they are at most 10000 in denominator and 50000 in numerator, and recompute
+both losses and the deviation.
+
+## Refusals
+
+A refusal is a `not_verifiable` result with its reason, never a `satisfied` or `violated`, and no
+formal proof:
+
+- `unit_required:slope`: the slope is a bare number (unit `1` or `-`). It is never read as a ratio
+  or as a percentage.
+- `count_mismatch:count`: the stated count is not the number of outlets listed. `out_of_range:count`:
+  fewer than two outlets (the formula divides by n − 1). A count that is not a whole number is
+  refused (`not_whole`).
+- `non_positive_input:pressure_difference`: the final pressure does not exceed the initial one;
+  `non_positive_input:initial_pressure`: the initial pressure, with the atmospheric pressure added,
+  is not positive.
+- `non_positive_input:temperature_difference` (zero) and, at entry, a negative difference (the
+  database refuses it, constraint `check_input_value_check`, the engine `invalid_value`).
+- `outer_diameter_not_above_inner`, `non_positive_input:*` for a zero or negative inner diameter,
+  conductivity, area, radius, coefficient or flow.
+- `dimension_mismatch:*` and `unknown_unit:*` for a value in the wrong dimension or a unit the
+  engine does not read, `MCE` and the other mega prefixes among them;
+  `comparator_not_supported` for a maximum on a capacity and a minimum on a deviation;
+  `unexpected_input:*` for an input the rule does not read (the fan's `fan_available` on the pump's
+  rule).
+- `too_close_to_decide`: a deviation of R77 inside the second bracket (or a ratio of diameters so
+  close to one that the logarithm has no lower witness).
+- A required input missing: the check does not run and no result is recorded.
+
+## Choices
+
+The most cautious, which a practitioner may revise:
+
+- the six rules are ordinary `not_validated` subjects, not fire safety;
+- no coefficient is written in the engine: simultaneity, Strickler, expansion, conductivity, the
+  properties of water and the atmospheric pressure are inputs. A note with a coefficient the tool
+  does not read stays "not checked by the engine" with a human review (R19);
+- the slope must carry a unit; a bare number is refused rather than guessed;
+- the atmospheric pressure is optional and its absence means that the pressures are absolute: the
+  tool never adds a standard atmosphere of its own;
+- the count of R75 must equal the number of outlets listed, so that the sum and the count describe
+  one network, and is two at least;
+- the demand shown is rounded up and the capacity shown is rounded down, so that a displayed value
+  never flatters the result;
+- a temperature difference in degrees Celsius is a number of kelvin, never converted as a level;
+- the reserve (`tolerance`) is the requirement's threshold; a second tolerance is refused.
+
+## Limits
+
+- **Not validated by any practitioner (R5a).** The gate of R71 is a piping practitioner's review,
+  not done; nothing of this file is validated. The measurement M-piping on real notes (R78) is
+  pending its notes and a practitioner.
+- The tool does not size a network, find the critical branch or choose a coefficient: it compares
+  what a note states with what the formula gives from the note's own coefficients. The losses
+  listed are those the note gives, not checked to be those of one path.
+- The expansion volume is the first-order formula with the stated expansion coefficient; the
+  pre-charge pressure of the vessel and its acceptance factor are not modelled.
+- R77 checks the stated loss of a cylindrical pipe: no support, no valve, no moisture, no radiation.
+  Because of the bracket of pi (333/106 to 355/113, about 3 parts in 100 000), a threshold finer
+  than about that share of the loss is `too_close_to_decide` however thin the bracket of the
+  logarithm; the ratio of diameters is limited to ln r below 5.
+- Lean accepts at most 12 decimals and 24 digits in the written inputs of R77, and 12 decimals for
+  the displayed flows of R75 and R76.
+- A piping datasheet and the sampled audit of this package are R78 (not part of this file).
+
+## Tests
+
+`engine/tests/piping.rs` (the units, worked examples satisfied and violated for each rule with
+their boundaries, `ge` and `gt`, absolute and relative reserves, the refusals, the 12-decimal
+rounding of R75 and R76 against integer arithmetic, the bracket of R77 checked with integers
+independently of the engine and its refinement to `too_close_to_decide`, proptests against exact
+integers and floating point), `tests/unit/lean-piping.test.ts` (each rule proved and refuted by
+Lean, altered certificates and displayed values rejected, forged witnesses),
+`tests/db/piping-rules.test.ts` (each rule through the database, the engine and Lean, satisfied and
+violated with the not validated label, the quantity kinds each rule binds, the inputs it reads
+against the database, the refusals), `tests/db/note-pipeline.test.ts` (each rule from a fabricated
+note through the simulated model, a person's validation, the engine and Lean, with a pure number
+written bare, a pressure in mCE, a slope in mm/m and cm/m, and the lists),
+`tests/unit/pure-number-inputs.test.ts`, `tests/unit/calc-note.test.ts`,
+`tests/e2e/piping-checks.spec.ts` (a requirement and a check of one piping rule through the
+screens, with the label).

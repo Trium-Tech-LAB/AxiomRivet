@@ -26,7 +26,7 @@ type Quantity = {
 type Inputs = Record<string, [string, string]>;
 type Case = {
   rule: RuleId;
-  trade: "hvac" | "electrical_power" | "low_current" | "sprinkler";
+  trade: "hvac" | "electrical_power" | "low_current" | "sprinkler" | "piping";
   quantity: Quantity;
   inputs: Inputs;
   /** As displayed: a fire safety rule not validated shows only possible gaps (R58 to R67). */
@@ -469,6 +469,184 @@ const CASES: Case[] = [
     inputs: { tank_volume: ["120", "m³"], flow: ["1200", "l/min"], duration: ["90", "min"] },
     expected: "not_shown_fire_safety",
   },
+  // R72: 2.4 l/s x 983 kg/m3 x 4.18 kJ/(kg.K) x 17 K = 167 644.752 W carried, against the three
+  // emitters (151 500 W) plus a reserve of 10 kW (161 500 W): holds. The delta is in K.
+  {
+    rule: "transported_power_vs_emitters",
+    trade: "piping",
+    quantity: R("power", "ge", "10", "kW"),
+    inputs: {
+      flow: ["2,4", "l/s"],
+      density: ["983", "kg/m³"],
+      heat_capacity: ["4,18", "kJ/(kg.K)"],
+      temperature_difference: ["17", "K"],
+      "emitter.1": ["52000", "W"],
+      "emitter.2": ["61", "kW"],
+      "emitter.3": ["38500", "W"],
+    },
+    expected: "satisfied",
+  },
+  // R73: 180 m x 220 Pa/m = 39 600 Pa, a fitting 2.5 x 998 x 1.2^2 / 2 = 1 796.4 Pa and a component
+  // of 25 kPa: 66 396.4 Pa. 8 mCE = 78 453.2 Pa against 66 396.4 + 10 000 Pa: holds. The zeta of a
+  // fitting is a pure number, written without a unit.
+  {
+    rule: "pump_pressure_vs_network",
+    trade: "piping",
+    quantity: R("pressure", "ge", "10", "kPa"),
+    inputs: {
+      pump_available: ["8", "mCE"],
+      density: ["998", "kg/m³"],
+      "section.1.loss_per_m": ["220", "Pa/m"],
+      "section.1.length": ["180", "m"],
+      "fitting.1.zeta": ["2,5", ""],
+      "fitting.1.velocity": ["1,2", "m/s"],
+      "component.1": ["25", "kPa"],
+    },
+    expected: "satisfied",
+  },
+  // R73: the same network against 6 mCE = 58 839.9 Pa, below 66 396.4 Pa.
+  {
+    rule: "pump_pressure_vs_network",
+    trade: "piping",
+    quantity: R("pressure", "ge", "0", "Pa"),
+    inputs: {
+      pump_available: ["6", "mCE"],
+      density: ["998", "kg/m³"],
+      "section.1.loss_per_m": ["220", "Pa/m"],
+      "section.1.length": ["180", "m"],
+      "fitting.1.zeta": ["2,5", ""],
+      "fitting.1.velocity": ["1,2", "m/s"],
+      "component.1": ["25", "kPa"],
+    },
+    expected: "violated",
+  },
+  // R74: 850 l x 0.0312 x (3.7 + 1.0133) / (3.7 - 1.3) = 52.081965 l required (gauge pressures,
+  // atmospheric pressure given), against a vessel of 52.1 l: holds. The expansion coefficient is a
+  // pure number, written without a unit.
+  {
+    rule: "expansion_vessel",
+    trade: "piping",
+    quantity: R("volume", "ge", "0", "l"),
+    inputs: {
+      vessel_volume: ["52,1", "l"],
+      water_volume: ["850", "l"],
+      expansion: ["0,0312", ""],
+      initial_pressure: ["1,3", "bar"],
+      final_pressure: ["3,7", "bar"],
+      atmospheric_pressure: ["1,0133", "bar"],
+    },
+    expected: "satisfied",
+  },
+  // R74: absolute pressures (2.3 and 4.7 bar), no atmospheric pressure: 0.85 x 0.0312 x 4.7 / 2.4 =
+  // 51.935 l required, against a vessel of 51.9 l: fails.
+  {
+    rule: "expansion_vessel",
+    trade: "piping",
+    quantity: R("volume", "ge", "0", "l"),
+    inputs: {
+      vessel_volume: ["51,9", "l"],
+      water_volume: ["850", "l"],
+      expansion: ["0,0312", ""],
+      initial_pressure: ["2,3", "bar"],
+      final_pressure: ["4,7", "bar"],
+    },
+    expected: "violated",
+  },
+  // R75: six outlets, 1.1 l/s in all, c = 0.7: 0.7 x 1.1 / sqrt(5) = 0.344354 l/s against a design
+  // flow of 0.35 l/s: holds. The coefficient is a pure number, the count is a number of outlets.
+  {
+    rule: "domestic_simultaneity",
+    trade: "piping",
+    quantity: R("volume_flow", "ge", "0", "l/s"),
+    inputs: {
+      design_flow: ["0,35", "l/s"],
+      coefficient: ["0,7", ""],
+      count: ["6", "u"],
+      "outlet.1": ["0,21", "l/s"],
+      "outlet.2": ["0,21", "l/s"],
+      "outlet.3": ["0,15", "l/s"],
+      "outlet.4": ["0,1", "l/s"],
+      "outlet.5": ["0,1", "l/s"],
+      "outlet.6": ["0,33", "l/s"],
+    },
+    expected: "satisfied",
+  },
+  // R75: the same outlets with a reserve of 2 %: 0.35 / 1.02 = 0.343137 l/s < 0.344354 l/s: fails.
+  {
+    rule: "domestic_simultaneity",
+    trade: "piping",
+    quantity: R("ratio", "ge", "2", "%"),
+    inputs: {
+      design_flow: ["0,35", "l/s"],
+      coefficient: ["0,7", ""],
+      count: ["6", "u"],
+      "outlet.1": ["0,21", "l/s"],
+      "outlet.2": ["0,21", "l/s"],
+      "outlet.3": ["0,15", "l/s"],
+      "outlet.4": ["0,1", "l/s"],
+      "outlet.5": ["0,1", "l/s"],
+      "outlet.6": ["0,33", "l/s"],
+    },
+    expected: "violated",
+  },
+  // R76: 71 x 0.0314 m2 x 0.0393 m^(2/3) x 0.012^(1/2) = 28.2297 l/s capacity (slope 12 mm/m, K a
+  // pure number) against 28 l/s plus a reserve of 0.2 l/s: holds.
+  {
+    rule: "gravity_flow",
+    trade: "piping",
+    quantity: R("volume_flow", "ge", "0,2", "l/s"),
+    inputs: {
+      flow: ["28", "l/s"],
+      strickler: ["71", ""],
+      wetted_area: ["0,0314", "m²"],
+      hydraulic_radius: ["0,0393", "m"],
+      slope: ["12", "mm/m"],
+    },
+    expected: "satisfied",
+  },
+  // R76: the same pipe carrying 28 l/s with a reserve of 13 %: 28 x 1.13 = 31.64 l/s > 28.2297 l/s.
+  {
+    rule: "gravity_flow",
+    trade: "piping",
+    quantity: R("ratio", "ge", "13", "%"),
+    inputs: {
+      flow: ["28", "l/s"],
+      strickler: ["71", ""],
+      wetted_area: ["0,0314", "m²"],
+      hydraulic_radius: ["0,0393", "m"],
+      slope: ["1,2", "cm/m"],
+    },
+    expected: "violated",
+  },
+  // R77: 2 pi x 0.037 x 48 / ln(114 / 60.3) = 17.5216 W/m against 17.5 W/m stated: 0.0216 W/m
+  // off, within 0.1 W/m.
+  {
+    rule: "insulation_heat_loss_consistency",
+    trade: "piping",
+    quantity: R("power_per_length", "le", "0,1", "W/m"),
+    inputs: {
+      conductivity: ["0,037", "W/(m.K)"],
+      temperature_difference: ["48", "K"],
+      outer_diameter: ["114", "mm"],
+      inner_diameter: ["60,3", "mm"],
+      stated: ["17,5", "W/m"],
+    },
+    expected: "satisfied",
+  },
+  // R77: the same pipe stated at 22 W/m: 25.6 % off 17.5216 W/m, beyond 1 %.
+  {
+    rule: "insulation_heat_loss_consistency",
+    trade: "piping",
+    quantity: R("ratio", "le", "1", "%"),
+    inputs: {
+      conductivity: ["0,037", "W/(m.K)"],
+      temperature_difference: ["48", "K"],
+      outer_diameter: ["114", "mm"],
+      inner_diameter: ["60,3", "mm"],
+      stated: ["22", "W/m"],
+    },
+    expected: "violated",
+  },
 ];
 
 /** An input name as a note's label: list numbers as letters, so that no label holds a number. */
@@ -499,6 +677,7 @@ const packages: Record<Case["trade"], string> = {
   electrical_power: "",
   low_current: "",
   sprinkler: "",
+  piping: "",
 };
 
 beforeAll(async () => {
@@ -514,6 +693,7 @@ beforeAll(async () => {
     ["electrical_power", "CFO"],
     ["low_current", "CFA"],
     ["sprinkler", "SPK"],
+    ["piping", "PIP"],
   ] as const)
     packages[trade] = ok(
       await db.rpc("create_work_package", {

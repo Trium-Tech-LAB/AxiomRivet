@@ -18,11 +18,18 @@ import {
   UNIT_KINDS,
 } from "@/lib/requirements/values";
 
-const WITH_DICTIONARY = ["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler"];
-const all = dictionaryOf(["hvac", "smoke_control", "electrical_power", "low_current", "sprinkler"]);
+const WITH_DICTIONARY = [
+  "hvac",
+  "smoke_control",
+  "electrical_power",
+  "low_current",
+  "sprinkler",
+  "piping",
+];
+const all = dictionaryOf(WITH_DICTIONARY as never);
 
 describe("trade dictionary (R23)", () => {
-  it("offers templates, deliverables and hints for hvac, smoke_control, electrical_power, low_current and sprinkler, and for no other trade", () => {
+  it("offers templates, deliverables and hints for hvac, smoke_control, electrical_power, low_current, sprinkler and piping, and for no other trade", () => {
     for (const trade of TRADES) {
       const d = dictionaryOf([trade]);
       const offered = WITH_DICTIONARY.includes(trade);
