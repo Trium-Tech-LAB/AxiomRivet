@@ -115,7 +115,11 @@ export function comparePieceList(
 ): { gaps: PieceListGap[]; ambiguousLines: number } {
   const gaps: PieceListGap[] = [];
   const listed = new Set<string>(listingPiece ? [listingPiece] : []);
-  const coveredKinds = new Set(lines.filter((l) => isCollective(l.title)).map((l) => l.pieceKind));
+  // A collective line covers its kind only while no person recorded its match: "not received"
+  // or a document chosen by a person stands as recorded.
+  const coveredKinds = new Set(
+    lines.filter((l) => isCollective(l.title) && l.match === undefined).map((l) => l.pieceKind),
+  );
   let ambiguousLines = 0;
   for (const line of lines) {
     const byPerson = line.match !== undefined;
@@ -126,7 +130,7 @@ export function comparePieceList(
       if (!byPerson && ofKind && !isCollective(line.title)) {
         ambiguousLines++;
         coveredKinds.add(line.pieceKind);
-      } else if (!isCollective(line.title) || !ofKind) {
+      } else if (byPerson || !isCollective(line.title) || !ofKind) {
         gaps.push({ kind: "piece_not_received", line, byPerson });
       }
       continue;

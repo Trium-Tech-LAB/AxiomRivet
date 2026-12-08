@@ -47,6 +47,9 @@ export type TableCheck = {
   cites: TableValue[];
 };
 
+/** Parts of one total: with the total, the 50 sources a finding keeps. */
+export const MAX_PARTS = 49;
+
 const TOTAL = /\b(total|totaux|somme|sum|grand total)\b/iu;
 const SUBTOTAL = /\b(sous[- ]totale?s?|sub[- ]?totals?)\b/iu;
 
@@ -136,7 +139,10 @@ function totals(values: TableValue[], blocked: Set<string>): TableCheck[] {
   const check = (total: TableValue, operands: TableValue[]) => {
     // Operands of the total's own unit only: a column mixing units is left to a person.
     const same = operands.filter((p) => p.kind === total.kind && p.unit === total.unit);
-    if (same.length < 2 || same.length !== operands.length || same.length > 200) return;
+    // At most 49 parts: the total and every part are each cited (a finding keeps 50 sources),
+    // so that every operand stays shown and in the finding's digest; a longer column waits for a
+    // person.
+    if (same.length < 2 || same.length !== operands.length || same.length > MAX_PARTS) return;
     if ([total, ...same].some((v) => blockedBy(blocked, v))) return;
     out.push({
       kind: "table_total",

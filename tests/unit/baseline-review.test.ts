@@ -8,7 +8,12 @@ import {
 import { compareRuns, triageOf } from "@/lib/baseline-review/compare";
 import { codeOf, compareCitedIndices } from "@/lib/baseline-review/indices";
 import { comparePieceList, type Piece, proposeLines } from "@/lib/baseline-review/piece-list";
-import { roundingAllowance, type TableValue, tableChecks } from "@/lib/baseline-review/tables";
+import {
+  MAX_PARTS,
+  roundingAllowance,
+  type TableValue,
+  tableChecks,
+} from "@/lib/baseline-review/tables";
 import {
   findDifferingValues,
   namesPlace,
@@ -125,6 +130,35 @@ describe("R80: pieces listed and received", () => {
     ];
     const { gaps } = comparePieceList(lines, pieces);
     expect(gaps.find((g) => g.kind === "piece_not_received")).toMatchObject({ byPerson: true });
+  });
+
+  it("a collective line a person marked not received stays a gap", () => {
+    const drawing: Piece = {
+      documentId: "elec-plan",
+      fileName: "plan-elec.pdf",
+      pieceKind: "drawing",
+      indexLabel: null,
+    };
+    const line = {
+      title: "Plans CVC",
+      pieceKind: "drawing" as const,
+      indexLabel: null,
+      datedOn: null,
+      rank: 1,
+    };
+    // Unmatched, the collective line covers the drawings; marked "not received", it does not.
+    expect(comparePieceList([{ ...line, match: undefined }], [drawing]).gaps).toEqual([]);
+    const { gaps } = comparePieceList([{ ...line, match: null }], [drawing]);
+    expect(gaps.map((g) => g.kind).sort()).toEqual(["piece_not_listed", "piece_not_received"]);
+  });
+
+  it("leaves to a person a total of more parts than a finding can cite", () => {
+    const parts = Array.from({ length: MAX_PARTS + 1 }, (_, i) =>
+      value({ value: "10", label: `Local ${i + 1}`, fragment: i + 1 }),
+    );
+    const total = (n: number) => value({ value: String(10 * n), label: "Total", fragment: 1000 });
+    expect(tableChecks([...parts.slice(0, MAX_PARTS), total(MAX_PARTS)])).toHaveLength(1);
+    expect(tableChecks([...parts, total(MAX_PARTS + 1)])).toEqual([]);
   });
 
   it("never calls the piece that states the list unlisted", () => {
