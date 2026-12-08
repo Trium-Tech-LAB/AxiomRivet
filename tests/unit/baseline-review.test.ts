@@ -11,6 +11,7 @@ import { comparePieceList, type Piece, proposeLines } from "@/lib/baseline-revie
 import {
   MAX_PARTS,
   roundingAllowance,
+  sheetTables,
   type TableValue,
   tableChecks,
   velocityAllowance,
@@ -336,6 +337,33 @@ describe("R82: the arithmetic of a table", () => {
     expect(roundingAllowance(["0.25"])).toBe("0.005");
     // Each value at its own precision: 100 and 100 against 200.5 allow 0.5 + 0.5 + 0.05.
     expect(roundingAllowance(["100", "100", "200.5"])).toBe("1.05");
+  });
+
+  it("keeps two tables of one sheet apart, after a blank row", () => {
+    const at = (cell: string, fragment: number, v: string, label: string) =>
+      value({
+        value: v,
+        label,
+        fragment,
+        unit: "W",
+        kind: "power" as TableValue["kind"],
+        header: "Puissance (W)",
+        anchor: { format: "xlsx", sheet: "Bilan", cell, formula: null, hidden: false },
+      });
+    const values = [
+      at("B2", 0, "100", "Local 1"),
+      at("B3", 1, "100", "Local 2"),
+      at("B5", 2, "200", "Local 3"),
+      at("B6", 3, "300", "Local 4"),
+      at("B7", 4, "500", "Total"),
+    ];
+    const tables = sheetTables(
+      [2, 3, 5, 6, 7].map((rowNumber, ordinal) => ({ ordinal, sheet: "Bilan", rowNumber })),
+    );
+    // Without the blank row the column reads 100 + 100 + 200 + 300 against 500.
+    expect(tableChecks(values)[0]?.inputs).toHaveLength(5);
+    const checks = tableChecks(values, [], tables);
+    expect(checks.map((c) => c.inputs.map((i) => i.value))).toEqual([["500", "200", "300"]]);
   });
 
   it("keeps two columns under one header apart", () => {

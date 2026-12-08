@@ -24,7 +24,7 @@ import { compareCitedIndices } from "./indices";
 import { comparePieceList, type ListLine, type Piece } from "./piece-list";
 import { pieceReferences } from "./references.server";
 import { MODEL_PASSES, PASS_ORDER, type PieceKind, type ReviewPass } from "./review";
-import { type TableCheck, tableChecks } from "./tables";
+import { sheetTables, type TableCheck, tableChecks } from "./tables";
 import { findDifferingValues, type StatedRequirement } from "./values";
 
 type Client = SupabaseClient<Database>;
@@ -1187,7 +1187,7 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
       piece = `${doc.file_name}@${next.sha256.slice(0, 12)}`;
   }
   const stored = await fragmentsOf(ctx.user, [next.document_id]);
-  const checks = tableChecks(reading.values, reading.unreadable);
+  const checks = tableChecks(reading.values, reading.unreadable, sheetTables(reading.fragments));
   counts.checks = checks.length;
   for (const check of checks) {
     const cites = check.cites.flatMap((v) => {
@@ -1199,8 +1199,18 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
         start >= 0 && v.offset - start <= 200
           ? text.slice(start, v.offset + v.passage.length)
           : v.passage;
-      const at =
-        stored.find((f) => f.text.includes(row)) ?? stored.find((f) => f.text.includes(v.passage));
+      // The stored fragment at the value's own place: the reader's ordinal, else its sheet row or
+      // page; a passage found elsewhere is evidence only when no other fragment holds it.
+      const read = reading?.fragments[v.fragment];
+      const atPlace = (f: (typeof stored)[number]) =>
+        f.ordinal === v.fragment ||
+        (read?.sheet !== undefined && f.sheet === read.sheet && f.row_number === read.rowNumber) ||
+        (read?.page != null && read.sheet === undefined && f.page === read.page);
+      const pick = (needle: string) => {
+        const holding = stored.filter((f) => f.text.includes(needle));
+        return holding.find(atPlace) ?? (holding.length === 1 ? holding[0] : undefined);
+      };
+      const at = pick(row) ?? pick(v.passage);
       if (!at) return [];
       const passage = at.text.includes(row) ? row : v.passage;
       return [

@@ -103,7 +103,36 @@ function positionOf(a: ValueAnchor): string {
   if (a.format === "docx")
     return a.cell ? `t${a.cell.table}|c${a.cell.column}` : `p${a.paragraph}|*`;
   if (a.format === "pdf") return `page${a.page}|*`;
-  return `s${a.sheet}|${a.cell.replace(/[0-9]+$/, "")}`;
+  return `s${sheetOf(a.sheet)}|${a.cell.replace(/[0-9]+$/, "")}`;
+}
+
+// A sheet holds several tables, one after a blank row: each value's sheet is marked with its
+// table's rank after this separator (a sheet name never holds it), the sheet alone kept for
+// positions of unread cells, which block the column on the whole sheet.
+const TABLE_MARK = "\u0000";
+const sheetOf = (sheet: string) => sheet.split(TABLE_MARK)[0] ?? sheet;
+
+/**
+ * The table of each row of a sheet, by fragment: a new table after a blank row or on another
+ * sheet, as the reader resets its header there.
+ */
+export function sheetTables(
+  fragments: { ordinal: number; sheet?: string; rowNumber?: number }[],
+): Map<number, number> {
+  const out = new Map<number, number>();
+  let table = 0;
+  let previous: { sheet?: string; rowNumber?: number } | null = null;
+  for (const f of [...fragments].sort((a, b) => a.ordinal - b.ordinal)) {
+    if (f.sheet === undefined || f.rowNumber === undefined) continue;
+    if (
+      previous &&
+      (previous.sheet !== f.sheet || f.rowNumber > (previous.rowNumber ?? f.rowNumber) + 1)
+    )
+      table++;
+    out.set(f.ordinal, table);
+    previous = f;
+  }
+  return out;
 }
 
 /** Where the reader found a cell it could not read: no total in that column is computed. */
@@ -324,8 +353,22 @@ export function tableChecks(
   values: TableValue[],
   /** What the reader could not read: a total whose column holds one is not computed. */
   unreadable: UnreadableItem[] = [],
+  /** The table of each sheet row (`sheetTables`); without it a sheet is one table. */
+  tables: Map<number, number> = new Map(),
 ): TableCheck[] {
-  const ordered = [...values].sort((a, b) => a.fragment - b.fragment || a.offset - b.offset);
+  const ordered = [...values]
+    .sort((a, b) => a.fragment - b.fragment || a.offset - b.offset)
+    .map((v) =>
+      v.anchor.format === "xlsx"
+        ? {
+            ...v,
+            anchor: {
+              ...v.anchor,
+              sheet: `${v.anchor.sheet}${TABLE_MARK}${tables.get(v.fragment) ?? 0}`,
+            },
+          }
+        : v,
+    );
   return [
     ...totals(ordered, blockedPlaces(unreadable)),
     ...velocities(ordered),
