@@ -32,6 +32,7 @@ import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/pr
 import { Route as AppProjectsProjectIdAsBuiltRouteImport } from './routes/_app/projects.$projectId_.as-built'
 import { Route as AppProjectsProjectIdAssistantRouteImport } from './routes/_app/projects.$projectId_.assistant'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
+import { Route as AppProjectsProjectIdBaselineReviewRouteImport } from './routes/_app/projects.$projectId_.baseline-review'
 import { Route as AppProjectsProjectIdChainRouteImport } from './routes/_app/projects.$projectId_.chain'
 import { Route as AppProjectsProjectIdChangeOrdersRouteImport } from './routes/_app/projects.$projectId_.change-orders'
 import { Route as AppProjectsProjectIdChecksRouteImport } from './routes/_app/projects.$projectId_.checks'
@@ -180,6 +181,12 @@ const AppProjectsProjectIdAuditRoute =
   AppProjectsProjectIdAuditRouteImport.update({
     id: '/projects/$projectId_/audit',
     path: '/projects/$projectId/audit',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdBaselineReviewRoute =
+  AppProjectsProjectIdBaselineReviewRouteImport.update({
+    id: '/projects/$projectId_/baseline-review',
+    path: '/projects/$projectId/baseline-review',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdChainRoute =
@@ -386,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
+  '/projects/$projectId/baseline-review': typeof AppProjectsProjectIdBaselineReviewRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
@@ -440,6 +448,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
+  '/projects/$projectId/baseline-review': typeof AppProjectsProjectIdBaselineReviewRoute
   '/projects/$projectId/chain': typeof AppProjectsProjectIdChainRoute
   '/projects/$projectId/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/projects/$projectId/checks': typeof AppProjectsProjectIdChecksRoute
@@ -496,6 +505,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/_app/projects/$projectId_/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
+  '/_app/projects/$projectId_/baseline-review': typeof AppProjectsProjectIdBaselineReviewRoute
   '/_app/projects/$projectId_/chain': typeof AppProjectsProjectIdChainRoute
   '/_app/projects/$projectId_/change-orders': typeof AppProjectsProjectIdChangeOrdersRoute
   '/_app/projects/$projectId_/checks': typeof AppProjectsProjectIdChecksRoute
@@ -552,6 +562,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/as-built'
     | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
+    | '/projects/$projectId/baseline-review'
     | '/projects/$projectId/chain'
     | '/projects/$projectId/change-orders'
     | '/projects/$projectId/checks'
@@ -606,6 +617,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/as-built'
     | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
+    | '/projects/$projectId/baseline-review'
     | '/projects/$projectId/chain'
     | '/projects/$projectId/change-orders'
     | '/projects/$projectId/checks'
@@ -661,6 +673,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/as-built'
     | '/_app/projects/$projectId_/assistant'
     | '/_app/projects/$projectId_/audit'
+    | '/_app/projects/$projectId_/baseline-review'
     | '/_app/projects/$projectId_/chain'
     | '/_app/projects/$projectId_/change-orders'
     | '/_app/projects/$projectId_/checks'
@@ -865,6 +878,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/audit'
       fullPath: '/projects/$projectId/audit'
       preLoaderRoute: typeof AppProjectsProjectIdAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/baseline-review': {
+      id: '/_app/projects/$projectId_/baseline-review'
+      path: '/projects/$projectId/baseline-review'
+      fullPath: '/projects/$projectId/baseline-review'
+      preLoaderRoute: typeof AppProjectsProjectIdBaselineReviewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/chain': {
@@ -1096,6 +1116,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdAsBuiltRoute: typeof AppProjectsProjectIdAsBuiltRoute
   AppProjectsProjectIdAssistantRoute: typeof AppProjectsProjectIdAssistantRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
+  AppProjectsProjectIdBaselineReviewRoute: typeof AppProjectsProjectIdBaselineReviewRoute
   AppProjectsProjectIdChainRoute: typeof AppProjectsProjectIdChainRoute
   AppProjectsProjectIdChangeOrdersRoute: typeof AppProjectsProjectIdChangeOrdersRoute
   AppProjectsProjectIdChecksRoute: typeof AppProjectsProjectIdChecksRoute
@@ -1144,6 +1165,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdAsBuiltRoute: AppProjectsProjectIdAsBuiltRoute,
   AppProjectsProjectIdAssistantRoute: AppProjectsProjectIdAssistantRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
+  AppProjectsProjectIdBaselineReviewRoute:
+    AppProjectsProjectIdBaselineReviewRoute,
   AppProjectsProjectIdChainRoute: AppProjectsProjectIdChainRoute,
   AppProjectsProjectIdChangeOrdersRoute: AppProjectsProjectIdChangeOrdersRoute,
   AppProjectsProjectIdChecksRoute: AppProjectsProjectIdChecksRoute,

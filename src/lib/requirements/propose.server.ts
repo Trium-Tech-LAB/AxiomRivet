@@ -7,6 +7,7 @@ import { LlmError, type RequirementAnswer, type RequirementModel, type TokenUsag
 import { isStandardKind } from "../reference/kinds";
 import { mayReachModel } from "../reference/passages";
 import { readReferenceSettings } from "../reference/settings.server";
+import { all } from "../tags/tags.server";
 import { buildRequirementPrompt, REQUIREMENT_PROMPT_VERSION } from "./prompt";
 import { ENGINE_UNIT_KINDS, foldUnit, THRESHOLD_PATTERN, thresholdWritten } from "./values";
 
@@ -69,6 +70,8 @@ export async function proposeRequirements(
   supabase: Client,
   model: RequirementModel,
   projectId: string,
+  /** R81: only these fragments, at most `limit` calls (the review run's remaining cap). */
+  scope: { fragmentIds?: ReadonlySet<string>; limit?: number } = {},
 ): Promise<ProposalRun> {
   // The model is called only for a role that may record a proposal (propose_requirement); the
   // fragments read below are already limited to the caller's work packages.
@@ -76,32 +79,53 @@ export async function proposeRequirements(
   if (roles.error) throw new Error(roles.error.message);
   if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
     throw new Error("only a change manager, an approver or a compliance officer proposes");
+  // Paged: a whole contract baseline holds thousands of fragments, past the API's row limit.
   const [settings, fragments, scanned, existing] = await Promise.all([
     readReferenceSettings(supabase),
-    supabase
-      .from("fragment")
-      .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
-      .eq("project_id", projectId)
-      .in("phase", REQUIREMENT_PHASES)
-      .order("document_id")
-      .order("ordinal"),
-    supabase
-      .from("requirement_scan")
-      .select("fragment_id")
-      .eq("project_id", projectId)
-      .eq("prompt_version", REQUIREMENT_PROMPT_VERSION),
-    supabase.from("requirement").select("fragment_id").eq("project_id", projectId),
+    all((from, to) =>
+      supabase
+        .from("fragment")
+        .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
+        .eq("project_id", projectId)
+        .in("phase", REQUIREMENT_PHASES)
+        .order("document_id")
+        .order("ordinal")
+        .order("id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("requirement_scan")
+        .select("fragment_id")
+        .eq("project_id", projectId)
+        .eq("prompt_version", REQUIREMENT_PROMPT_VERSION)
+        .order("fragment_id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("requirement")
+        .select("fragment_id")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  for (const r of [fragments, scanned, existing]) if (r.error) throw new Error(r.error.message);
   const done = new Set([
-    ...(scanned.data ?? []).map((s) => s.fragment_id),
-    ...(existing.data ?? []).map((s) => s.fragment_id),
+    ...scanned.map((s) => s.fragment_id),
+    ...existing.map((s) => s.fragment_id),
   ]);
   // Regulations like contract pieces; a standard only while the model switch is on (R17).
-  const todo = (fragments.data ?? []).filter(
-    (f) => !done.has(f.id) && mayReachModel(f.document.piece_kind, settings),
+  const todo = fragments.filter(
+    (f) =>
+      !done.has(f.id) &&
+      (!scope.fragmentIds || scope.fragmentIds.has(f.id)) &&
+      mayReachModel(f.document.piece_kind, settings),
   );
-  const batch: Fragment[] = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
+  const batch: Fragment[] = todo.slice(
+    0,
+    Math.max(0, Math.min(MAX_FRAGMENTS_PER_RUN, scope.limit ?? MAX_FRAGMENTS_PER_RUN)),
+  );
   const run: ProposalRun = {
     proposed: 0,
     examined: 0,

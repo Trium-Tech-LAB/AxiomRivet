@@ -537,6 +537,20 @@ describe("the catalog (design test 2)", () => {
       // Trades per account: a deployment administrator sets an account's domains; the caller's
       // own effective scope; each member's domains, for a full account of the project.
       accountTrades: ["member_domains", "my_access", "set_account_domains"],
+      // 1.7, the contract baseline review: a full-access member with a role of the project
+      // (review_actor), the run's own lease for advancing it; a decision through the caller's own
+      // validated requirement version; prices by a deployment administrator only.
+      baselineReview: [
+        "cancel_baseline_review",
+        "claim_review_lease",
+        "extend_baseline_review",
+        "match_piece_list_line",
+        "record_model_price",
+        "record_piece_list",
+        "release_review_lease",
+        "start_baseline_review",
+        "triage_baseline_finding",
+      ],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

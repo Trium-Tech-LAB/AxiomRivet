@@ -17,6 +17,7 @@ export const RESULT_KINDS = [
   "lighting_reconciliation_item",
   "fire_detection_reconciliation_item",
   "sprinkler_reconciliation_item",
+  "baseline_finding",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [
