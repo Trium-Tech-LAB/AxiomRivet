@@ -511,11 +511,18 @@ fn gravity_capacity_by_sixth_powers() {
     assert_eq!(eval(min(rule, gravity("25"), q("12", "%")))["state"], "satisfied");
     assert_eq!(eval(min(rule, gravity("25"), q("13", "%")))["state"], "violated");
     // The slope however it is written.
-    for slope in [q("1,2", "cm/m"), q("1,2", "%"), q("0,012", "1")] {
+    for slope in [q("1,2", "cm/m"), q("1,2", "%"), q("12", "mm/m")] {
         let mut inputs = gravity("28");
         inputs["slope"] = slope;
         let out = eval(min(rule, inputs, q("0", "l/s")));
         assert_eq!(rat(&out["value"]), r(28_229_747_051, 1_000_000_000_000), "{out}");
+    }
+    // Not a bare number: "1,2" would be a percentage as often as a ratio.
+    for bare in [q("0,012", "1"), q("0,012", "-")] {
+        let mut inputs = gravity("28");
+        inputs["slope"] = bare;
+        let out = eval(min(rule, inputs, q("0", "l/s")));
+        assert_eq!(reason(&out), "unit_required:slope");
     }
 }
 

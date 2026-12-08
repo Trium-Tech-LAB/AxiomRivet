@@ -40,6 +40,9 @@ export const QUANTITY_KINDS = [
   // a person, not proposed.
   "k_factor",
   "volume",
+  // R71, piping: the loss per metre of an insulated pipe, in W/m; validated by a person, not
+  // proposed.
+  "power_per_length",
 ] as const;
 export type QuantityKind = (typeof QUANTITY_KINDS)[number];
 

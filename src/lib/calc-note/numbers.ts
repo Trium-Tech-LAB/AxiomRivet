@@ -28,6 +28,9 @@ const WRITTEN_UNITS = [
     `${l}/min`,
   ]),
   "mm/min",
+  // A slope per metre (R71), before the length "mm" and "cm" they start with.
+  "mm/m",
+  "cm/m",
   // Volume flows, also per person or per area (ratios of R20).
   "m³/h/pers",
   "m3/h/pers",
@@ -93,9 +96,17 @@ const WRITTEN_UNITS = [
   "mbar",
   "bar",
   "Pa",
-  // Power, power per area, energy.
+  // A metre of water column (R71), before the metre it starts with. Only the lower-case m: a
+  // capital M before a letter is a mega prefix, never read (the engine refuses it too).
+  "mCE",
+  "m CE",
+  "mWC",
+  "m WC",
+  // Power, power per area, per length, energy. "W/m" after "W/m/K" and "W/(m.K)" above, which it
+  // would otherwise cut short.
   "W/m²",
   "W/m2",
+  "W/m",
   "kWh",
   "kW",
   "MW",
@@ -205,6 +216,12 @@ const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
   "l/(min.m2)": "flow_per_area",
   "l/(min\u00b7m2)": "flow_per_area",
   "l/min/bar0.5": "k_factor",
+  // R71: piping.
+  mce: "pressure",
+  mwc: "pressure",
+  "mm/m": "ratio",
+  "cm/m": "ratio",
+  "w/m": "power_per_length",
 };
 
 /** A unit as written to its stored form and the engine's quantity kind, if any. */

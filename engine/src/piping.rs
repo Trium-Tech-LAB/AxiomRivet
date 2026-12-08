@@ -155,6 +155,21 @@ pub(crate) fn simultaneity(request: &Request, inputs: &Inputs) -> Result<Compute
     })
 }
 
+/// The slope of a gravity pipe, a ratio written with a unit (a percentage, millimetres or
+/// centimetres per metre). A bare number is refused: "1,2" in a note is a percentage as often as
+/// a ratio, so no slope is read from a number without a unit. Not read through a pure number input.
+fn slope(inputs: &Inputs) -> Result<BigRational, String> {
+    let q = inputs.get("slope")?;
+    if matches!(crate::units::fold(&q.unit).as_str(), "1" | "-") {
+        return Err("unit_required:slope".into());
+    }
+    let value = crate::read(q, Dimension::Ratio, "slope")?;
+    if !value.is_positive() {
+        return Err("non_positive_input:slope".into());
+    }
+    Ok(value)
+}
+
 /// R76: the flow a gravity pipe carries, Qc = K S Rh^(2/3) i^(1/2) (Manning-Strickler), K the
 /// Strickler coefficient the note states (a pure number, the formula in SI: m^(1/3) per second),
 /// S the wetted area, Rh the hydraulic radius, i the slope. Against the flow it must carry plus the
@@ -164,7 +179,7 @@ pub(crate) fn gravity_flow(request: &Request, inputs: &Inputs) -> Result<Compute
     let k = inputs.positive("strickler", Dimension::Ratio)?;
     let area = inputs.positive("wetted_area", Dimension::Area)?;
     let radius = inputs.positive("hydraulic_radius", Dimension::Length)?;
-    let slope = inputs.positive("slope", Dimension::Ratio)?;
+    let slope = slope(inputs)?;
     let flow = inputs.positive("flow", Dimension::VolumeFlow)?;
     let (t, relative) = threshold(request, Dimension::VolumeFlow)?;
     let demand = if relative {

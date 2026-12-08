@@ -48,6 +48,12 @@ export const ENGINE_RULES = [
   "hazen_williams_consistency",
   "water_supply_vs_demand",
   "tank_volume",
+  "transported_power_vs_emitters",
+  "pump_pressure_vs_network",
+  "expansion_vessel",
+  "domestic_simultaneity",
+  "gravity_flow",
+  "insulation_heat_loss_consistency",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -141,6 +147,16 @@ export const RULE_GROUPS = {
     "water_supply_vs_demand",
     "tank_volume",
   ],
+  // R72 to R77 (docs/RULES-PIPING.md): piping is not fire safety. The water velocity, the water
+  // friction of R25a and the generic rules serve it from their own groups.
+  piping: [
+    "transported_power_vs_emitters",
+    "pump_pressure_vs_network",
+    "expansion_vessel",
+    "domestic_simultaneity",
+    "gravity_flow",
+    "insulation_heat_loss_consistency",
+  ],
   fire_safety: [
     "fire_safety_threshold",
     "fire_safety_ratio_min",
@@ -161,6 +177,7 @@ export const RULES = [
   ...RULE_GROUPS.electrical_power,
   ...RULE_GROUPS.low_current,
   ...RULE_GROUPS.sprinkler,
+  ...RULE_GROUPS.piping,
   ...RULE_GROUPS.fire_safety,
 ] as const;
 export type RuleId = (typeof RULES)[number];
@@ -264,6 +281,25 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   hazen_williams_consistency: ["flow", "diameter", "coefficient", "stated"],
   water_supply_vs_demand: ["supply_pressure", "demand_pressure"],
   tank_volume: ["tank_volume", "flow", "duration"],
+  transported_power_vs_emitters: ["flow", "density", "heat_capacity", "temperature_difference"],
+  pump_pressure_vs_network: ["pump_available", "density"],
+  expansion_vessel: [
+    "vessel_volume",
+    "water_volume",
+    "expansion",
+    "initial_pressure",
+    "final_pressure",
+    "atmospheric_pressure",
+  ],
+  domestic_simultaneity: ["design_flow", "coefficient", "count"],
+  gravity_flow: ["flow", "strickler", "wetted_area", "hydraulic_radius", "slope"],
+  insulation_heat_loss_consistency: [
+    "conductivity",
+    "temperature_difference",
+    "outer_diameter",
+    "inner_diameter",
+    "stated",
+  ],
 };
 
 /**
@@ -315,6 +351,13 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["fitting", ["zeta", "velocity"]],
     ["component", []],
   ],
+  pump_pressure_vs_network: [
+    ["section", ["loss_per_m", "length"]],
+    ["fitting", ["zeta", "velocity"]],
+    ["component", []],
+  ],
+  transported_power_vs_emitters: [["emitter", []]],
+  domestic_simultaneity: [["outlet", []]],
 };
 
 /**
@@ -370,6 +413,18 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   hazen_williams_consistency: FIXED_INPUTS.hazen_williams_consistency ?? [],
   water_supply_vs_demand: ["supply_pressure", "demand_pressure"],
   tank_volume: ["tank_volume", "flow", "duration"],
+  transported_power_vs_emitters: FIXED_INPUTS.transported_power_vs_emitters ?? [],
+  pump_pressure_vs_network: ["pump_available"],
+  expansion_vessel: [
+    "vessel_volume",
+    "water_volume",
+    "expansion",
+    "initial_pressure",
+    "final_pressure",
+  ],
+  domestic_simultaneity: FIXED_INPUTS.domestic_simultaneity ?? [],
+  gravity_flow: FIXED_INPUTS.gravity_flow ?? [],
+  insulation_heat_loss_consistency: FIXED_INPUTS.insulation_heat_loss_consistency ?? [],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
@@ -378,6 +433,8 @@ const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   permissible_current_vs_device: ["device_factor"],
   voltage_drop: ["voltage"],
   heat_loss_consistency: ["air_flow", "air_heat_capacity"],
+  pump_pressure_vs_network: ["density"],
+  expansion_vessel: ["atmospheric_pressure"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -478,6 +535,23 @@ export const INPUT_NAMES = [
   "supply_pressure",
   "demand_pressure",
   "tank_volume",
+  "pump_available",
+  "temperature_difference",
+  "emitter",
+  "vessel_volume",
+  "water_volume",
+  "expansion",
+  "initial_pressure",
+  "final_pressure",
+  "atmospheric_pressure",
+  "outlet",
+  "strickler",
+  "wetted_area",
+  "hydraulic_radius",
+  "slope",
+  "conductivity",
+  "outer_diameter",
+  "inner_diameter",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 
@@ -570,4 +644,4 @@ export function resultView(result: ResultRow) {
  * the engine's sources.
  */
 export const PURE_NUMBER_INPUT =
-  /^(coefficient|power_factor|phase_factor|device_factor|laminar_limit|directivity|fitting\.[1-9][0-9]*\.zeta|consumer\.[1-9][0-9]*\.(utilisation|simultaneity)|correction\.[1-9][0-9]*|factor\.[1-9][0-9]*)$/;
+  /^(coefficient|power_factor|phase_factor|device_factor|laminar_limit|directivity|expansion|strickler|fitting\.[1-9][0-9]*\.zeta|consumer\.[1-9][0-9]*\.(utilisation|simultaneity)|correction\.[1-9][0-9]*|factor\.[1-9][0-9]*)$/;

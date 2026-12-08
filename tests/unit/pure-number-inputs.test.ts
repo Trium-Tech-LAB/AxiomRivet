@@ -41,10 +41,16 @@ describe("pure number inputs (a value written without a unit in a note)", () => 
   });
 
   it("is the pattern of the database", () => {
-    const sql = readFileSync(
-      join(root, "supabase/migrations/20270116100200_pure_number_inputs.sql"),
-      "utf8",
-    );
+    // The latest migration that defines the function is the one in force.
+    const dir = join(root, "supabase/migrations");
+    const latest = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .filter((f) =>
+        /function public\.pure_number_input_pattern\(\)/.test(readFileSync(join(dir, f), "utf8")),
+      )
+      .at(-1);
+    const sql = readFileSync(join(dir, latest ?? ""), "utf8");
     const body = sql.match(/select ('[^;]*?)\n\$\$;/s)?.[1] ?? "";
     const pattern = [...body.matchAll(/'([^']*)'/g)].map((m) => m[1]).join("");
     expect(pattern).toBe(PURE_NUMBER_INPUT.source);

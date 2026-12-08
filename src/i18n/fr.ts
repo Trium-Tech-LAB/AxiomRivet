@@ -1277,6 +1277,18 @@ export const fr: Messages = {
       water_supply_vs_demand:
         "Pression de l'alimentation en eau ou de la pompe face à la pression demandée",
       tank_volume: "Volume de la réserve face à débit × durée d'alimentation",
+      transported_power_vs_emitters:
+        "Puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
+      pump_pressure_vs_network:
+        "Pression de la pompe face à la pression qu'exige le réseau (pertes, singularités, composants)",
+      expansion_vessel:
+        "Volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
+      domestic_simultaneity:
+        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+      gravity_flow:
+        "Débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
+      insulation_heat_loss_consistency:
+        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
       fire_safety_threshold: "Sécurité incendie : valeur face au seuil",
       fire_safety_ratio_min: "Sécurité incendie : rapport au moins égal à un minimum",
       fire_safety_ratio_max: "Sécurité incendie : rapport au plus égal à un maximum",
@@ -1291,6 +1303,7 @@ export const fr: Messages = {
       electrical_power: "Courants forts",
       low_current: "Courants faibles",
       sprinkler: "Sprinklage",
+      piping: "Plomberie et réseaux d'eau",
       fire_safety: "Sécurité incendie (lots sprinklage et courants faibles)",
     },
     tooClose: "Trop proche pour trancher : à revoir par une personne.",
@@ -1387,6 +1400,24 @@ export const fr: Messages = {
       supply_pressure: "Pression de l'alimentation ou de la pompe au débit demandé",
       demand_pressure: "Pression demandée au débit demandé",
       tank_volume: "Volume de la réserve",
+      pump_available: "Pression de la pompe au débit de calcul (Pa, bar, mCE)",
+      temperature_difference:
+        "Écart de température de l'eau entre départ et retour (K), comme l'indique la note",
+      emitter: "Émetteur ou unité alimentée",
+      vessel_volume: "Volume du vase d'expansion",
+      water_volume: "Volume d'eau de l'installation",
+      expansion: "Coefficient de dilatation de l'eau, comme l'indique la note",
+      initial_pressure: "Pression initiale (de remplissage)",
+      final_pressure: "Pression finale (maximale)",
+      atmospheric_pressure: "Pression atmosphérique que la note ajoute aux pressions relatives",
+      outlet: "Point de puisage (débit de base)",
+      strickler: "Coefficient de Strickler K (m^(1/3)/s), comme l'indique la note",
+      wetted_area: "Section mouillée",
+      hydraulic_radius: "Rayon hydraulique",
+      slope: "Pente (avec son unité : %, mm/m, cm/m)",
+      conductivity: "Conductivité thermique du calorifuge (W/(m.K))",
+      outer_diameter: "Diamètre extérieur, calorifuge compris",
+      inner_diameter: "Diamètre intérieur du calorifuge (extérieur de la canalisation)",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -1526,6 +1557,7 @@ export const fr: Messages = {
       electric_charge: "Charge électrique (capacité de batterie)",
       k_factor: "Facteur K d'une tête sprinkler",
       volume: "Volume",
+      power_per_length: "Puissance linéique (déperdition par mètre de canalisation)",
     },
     classTitle: "Classe exigée",
     classHint:
@@ -1900,6 +1932,13 @@ export const fr: Messages = {
       supply_duration_min: "Durée minimale de l'alimentation en eau",
       tank_reserve: "Réserve minimale d'une réserve d'eau",
       hazard_class: "Classe de risque exigée de l'installation",
+      water_flow_min: "Débit d'eau minimal",
+      water_pressure_min: "Pression d'eau minimale",
+      network_power_min: "Puissance minimale transportée par un réseau d'eau",
+      vessel_volume_min: "Volume minimal d'un vase d'expansion",
+      pipe_diameter_min: "Diamètre minimal d'une canalisation",
+      drain_slope_min: "Pente minimale d'une évacuation",
+      insulation_thickness_min: "Épaisseur minimale du calorifuge d'une canalisation",
     },
     deliverables: {
       air_flow_note: "Note de calcul des débits et bilan aéraulique",
@@ -1935,6 +1974,12 @@ export const fr: Messages = {
       valve_set_schedules: "Tableaux des postes de contrôle",
       water_supply_note: "Note d'alimentation en eau (réseau, courbe de pompe)",
       tank_note: "Note de la réserve d'eau",
+      hydraulic_note: "Note hydraulique (débits, vitesses, pertes de charge, pompe)",
+      network_diagrams: "Schémas de principe des réseaux",
+      pump_selection: "Sélection des pompes",
+      vessel_selection: "Sélection des vases d'expansion",
+      insulation_schedule: "Tableau des calorifuges",
+      pressure_test_report: "Procès-verbal d'épreuve en pression",
     },
   },
   intake: {

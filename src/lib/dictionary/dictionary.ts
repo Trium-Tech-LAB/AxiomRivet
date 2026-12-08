@@ -216,9 +216,44 @@ const SPRINKLER: Dictionary = {
   ],
 };
 
+// R71: piping. A water flow, a velocity, a pressure, a power, a volume, a diameter, a slope and the
+// thickness of an insulation are the quantities a piping requirement states; a temperature
+// difference has no template (no requirement quantity kind holds one: the engine's temperature is
+// absolute), the note states it as an input. Their values come from the contract or from the
+// deployer's imported texts (R17), never from here.
+const PIPING: Dictionary = {
+  requirements: [
+    { id: "water_flow_min", ...at("volume_flow", "ge", "m3/h") },
+    { id: "pipe_velocity_max", ...at("velocity", "le", "m/s") },
+    { id: "water_pressure_min", ...at("pressure", "ge", "bar") },
+    { id: "network_power_min", ...at("power", "ge", "kW") },
+    { id: "vessel_volume_min", ...at("volume", "ge", "l") },
+    { id: "pipe_diameter_min", ...at("length", "ge", "mm") },
+    { id: "drain_slope_min", ...at("ratio", "ge", "%") },
+    { id: "insulation_thickness_min", ...at("length", "ge", "mm") },
+  ],
+  deliverables: [
+    { id: "hydraulic_note", kind: "calculation_note" },
+    { id: "network_diagrams", kind: "drawing" },
+    { id: "pump_selection", kind: "datasheet" },
+    { id: "vessel_selection", kind: "datasheet" },
+    { id: "insulation_schedule", kind: "other" },
+    { id: "pressure_test_report", kind: "other" },
+  ],
+  inventoryHints: [
+    "water flow, density, heat capacity and temperature difference of a circuit, against the power of the emitters it feeds",
+    "pump duty: pressure at the design flow, against the losses of the sections, fittings and components of the network",
+    "expansion vessel: water volume, expansion coefficient, initial and final pressures, and the vessel volume",
+    "domestic water: number of outlets, base flow of each, simultaneity coefficient and the design flow stated",
+    "gravity drain: Strickler coefficient, wetted area, hydraulic radius, slope, and the flow to carry",
+    "insulated pipe: conductivity, temperature difference, outer and inner diameters, and the stated heat loss per metre",
+    "insulation thickness of the pipes, against the minimum required",
+  ],
+};
+
 /**
  * The trades with a dictionary: HVAC and smoke control (0.9), electrical power (1.3), low-current
- * systems (1.4), sprinkler systems (1.5).
+ * systems (1.4), sprinkler systems (1.5), piping (1.6).
  */
 export const DICTIONARIES: Partial<Record<Trade, Dictionary>> = {
   hvac: HVAC,
@@ -226,6 +261,7 @@ export const DICTIONARIES: Partial<Record<Trade, Dictionary>> = {
   electrical_power: ELECTRICAL_POWER,
   low_current: LOW_CURRENT,
   sprinkler: SPRINKLER,
+  piping: PIPING,
 };
 
 /** The union of the dictionaries of these trades, each entry once, in the trades' order. */
