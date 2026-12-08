@@ -100,6 +100,24 @@ fn check_witnesses(out: &Value, v: BigRational, d: BigRational, eps: BigRational
     assert_eq!(rat(&interval[1]), loss(&w[0]));
 }
 
+/// A root exactly on the witness grid (x = 6, J = 1.5 Pa/m): the bracket is widened around it
+/// instead of returning too close to decide.
+#[test]
+fn a_root_exactly_on_the_witness_grid() {
+    let inputs = json!({
+        "velocity": q("3", "m/s"),
+        "diameter": q("0,1", "m"),
+        "roughness": q("0,00009139", "m"),
+        "viscosity": q("0,000015", "m2/s"),
+        "density": q("1,2", "kg/m3"),
+        "stated": q("1,5", "Pa/m"),
+        "laminar_limit": q("2300", "1"),
+    });
+    let out = eval(req(inputs, "le", q("5", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    check_witnesses(&out, r(3, 1), r(1, 10), r(9139, 100_000_000), r(15, 1_000_000), r(6, 5));
+}
+
 #[test]
 fn water_in_a_steel_pipe() {
     let si = || (r(3, 2), r(1, 10), r(45, 1_000_000), r(1, 1_000_000), r(998, 1));

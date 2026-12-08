@@ -112,8 +112,16 @@ pub(crate) fn friction(request: &Request, inputs: &Inputs) -> Result<Computed, S
             if k < 1 {
                 break;
             }
-            let x_lo = r(k, step);
-            let x_hi = r(k + 1, step);
+            let mut x_lo = r(k, step);
+            let mut x_hi = r(k + 1, step);
+            // An end exactly on the root (g increases with x): the bracket is widened by one
+            // step on that side, so that both strict signs can hold.
+            if colebrook_sign(&a, &b, &x_hi) == std::cmp::Ordering::Equal {
+                x_hi = r(k + 2, step);
+            }
+            if k > 1 && colebrook_sign(&a, &b, &x_lo) == std::cmp::Ordering::Equal {
+                x_lo = r(k - 1, step);
+            }
             let below = colebrook_sign(&a, &b, &x_lo) == std::cmp::Ordering::Less;
             let above = colebrook_sign(&a, &b, &x_hi) == std::cmp::Ordering::Greater;
             match (below, above) {

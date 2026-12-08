@@ -365,6 +365,9 @@ function which(name: string, path = process.env.PATH ?? ""): string | null {
  * A value as written to `{ num, scale }`, or null when it is not a plain decimal. Only a
  * temperature in degrees Celsius may be negative: it becomes the constructor `degCNeg`.
  */
+/** The Lean units of a sound level or a decibel correction. */
+const LEVEL_UNITS: ReadonlySet<string> = new Set(["dB", "dBA", "dBNeg"]);
+
 function qty(q: Written): string | null {
   let value = q.value.trim();
   // A capital M before a letter is a mega prefix the engine refuses (`mega_prefix`).
@@ -380,7 +383,11 @@ function qty(q: Written): string | null {
     unit = "dBNeg";
   }
   if (!THRESHOLD_PATTERN.test(value) || !unit) return null;
-  const [int = "", frac = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  const [int = "", written = ""] = value.replace(GROUP_SEPARATORS, "").split(/[.,]/);
+  // A level is checked in Lean to the hundredth of a decibel, as the engine reads it: zeros a
+  // note writes past the second decimal (60.000 dB) carry no precision and are dropped, so the
+  // scale Lean sees is the precision of the value, not of its spelling.
+  const frac = LEVEL_UNITS.has(unit) ? written.replace(/(?<=^\d{2}\d*?)0+$/, "") : written;
   const digits = `${int}${frac}`.replace(/^0+(?=\d)/, "");
   return `{ num := ${digits}, scale := ${frac.length}, unit := .${unit} }`;
 }

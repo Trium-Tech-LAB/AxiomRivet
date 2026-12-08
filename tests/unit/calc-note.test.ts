@@ -492,3 +492,14 @@ describe("files that are not read", () => {
     expect(await refusal(strToU8("plain text"))).toBe("unsupportedFormat");
   });
 });
+
+describe("compound flow units", () => {
+  it("reads a flow per person or per area whole, never cut short to its prefix", () => {
+    const units = (text: string) => inlineValues(text).map((m) => m.unitWritten);
+    expect(units("10 l/s/pers")).toEqual(["l/s/pers"]);
+    expect(units("5 m³/h/pers")).toEqual(["m³/h/pers"]);
+    // A spelling the reader does not list is not read rather than read as a plain flow.
+    expect(units("2 L/s/m²")).not.toContain("L/s");
+    expect(units("10 l/s")).toEqual(["l/s"]);
+  });
+});

@@ -31,6 +31,16 @@ const air = (stated: string) => ({
   laminar_limit: q("2300", "1"),
 });
 
+/** Air whose Colebrook root is exactly x = 6 (J = 1.5 Pa/m). */
+const exactRoot = (stated: string) => ({
+  velocity: q("3", "m/s"),
+  diameter: q("0,1", "m"),
+  roughness: q("0,00009139", "m"),
+  viscosity: q("0,000015", "m2/s"),
+  density: q("1,2", "kg/m3"),
+  stated: q(stated, "Pa/m"),
+  laminar_limit: q("2300", "1"),
+});
 const laminar = { velocity: q("0,1", "m/s"), diameter: q("20", "mm") };
 
 function request(inputs: Record<string, Q>, comparator: "le" | "lt", threshold: Q): EngineRequest {
@@ -47,6 +57,12 @@ const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
     "air, absolute threshold",
     request(air("0,72"), "le", q("0,05", "Pa/m")),
     request(air("0,8"), "lt", q("0,05", "Pa/m")),
+  ],
+  [
+    // x = 6 exactly on the witness grid: the engine widens the bracket around the root.
+    "a root exactly on the witness grid",
+    request(exactRoot("1,5"), "le", q("5", "%")),
+    request(exactRoot("1,6"), "le", q("5", "%")),
   ],
   [
     "laminar flow",
