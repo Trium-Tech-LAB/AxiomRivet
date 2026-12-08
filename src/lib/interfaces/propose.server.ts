@@ -159,6 +159,8 @@ export async function proposeInterfaces(
   supabase: Client,
   model: InterfaceModel,
   projectId: string,
+  /** R81: only these fragments, at most `limit` calls (the review run's remaining cap). */
+  batchScope: { fragmentIds?: ReadonlySet<string>; limit?: number } = {},
 ): Promise<InterfaceRun> {
   const roles = await supabase.rpc("my_roles", { p_project_id: projectId });
   if (roles.error) throw new Error(roles.error.message);
@@ -227,6 +229,7 @@ export async function proposeInterfaces(
   let outOfScope = 0;
   const todo = fragments.flatMap((f) => {
     if (done.has(f.id) || !inForceIds.has(f.document_id)) return [];
+    if (batchScope.fragmentIds && !batchScope.fragmentIds.has(f.id)) return [];
     if (!mayReachModel(f.document.piece_kind, settings)) return [];
     const c = candidateOf(
       {
@@ -248,7 +251,10 @@ export async function proposeInterfaces(
     }
     return [c];
   });
-  const batch = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
+  const batch = todo.slice(
+    0,
+    Math.max(0, Math.min(MAX_FRAGMENTS_PER_RUN, batchScope.limit ?? MAX_FRAGMENTS_PER_RUN)),
+  );
   const run: InterfaceRun = {
     proposed: 0,
     examined: 0,

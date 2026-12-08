@@ -1,0 +1,353 @@
+import { describe, expect, it } from "vitest";
+import {
+  type ArticleFragment,
+  compareArticles,
+  type DpgfRow,
+  leadingArticle,
+} from "@/lib/baseline-review/articles";
+import { compareRuns, triageOf } from "@/lib/baseline-review/compare";
+import { codeOf, compareCitedIndices } from "@/lib/baseline-review/indices";
+import { comparePieceList, type Piece, proposeLines } from "@/lib/baseline-review/piece-list";
+import { roundingAllowance, type TableValue, tableChecks } from "@/lib/baseline-review/tables";
+import { findDifferingValues, type StatedRequirement } from "@/lib/baseline-review/values";
+
+// R80 to R84 on fabricated values: the pure passes of the contract baseline review.
+
+const art = (article: string | null, title: string): ArticleFragment => ({
+  fragmentId: `f-${article ?? title}`,
+  documentId: "cctp",
+  article,
+  title,
+  text: `${article ?? ""} ${title}`,
+});
+const row = (text: string, article: string | null = null): DpgfRow => ({
+  fragmentId: `r-${text}`,
+  documentId: "dpgf",
+  article,
+  text,
+  sheet: "DPGF",
+  rowNumber: 1,
+});
+
+describe("R80: CCTP articles against DPGF rows", () => {
+  it("reads the number a designation starts with", () => {
+    expect(leadingArticle("5.2.1 CTA double flux — 1 u")).toBe("5.2.1");
+    expect(leadingArticle("Art. 05.02 Réseaux")).toBe("5.2");
+    expect(leadingArticle("CTA double flux")).toBeNull();
+    expect(leadingArticle("2026 travaux")).toBeNull();
+  });
+
+  it("finds an article without a row and a row without an article", () => {
+    const cctp = [
+      art("1", "Généralités"),
+      art("1.1", "Normes"),
+      art("2", "Ventilation"),
+      art("2.1", "Centrale de traitement d'air"),
+      art("2.2", "Gaines"),
+      art("2.3", "Bouches d'extraction"),
+    ];
+    const dpgf = [
+      row("2.1 CTA — 1 u"),
+      row("2.2.1 Gaines circulaires — 120 ml"),
+      row("9.1 Option"),
+    ];
+    const result = compareArticles(cctp, dpgf);
+    expect(result.gaps.map((g) => [g.kind, g.article])).toEqual([
+      ["article_without_row", "2.3"],
+      ["row_without_article", "9.1"],
+    ]);
+    // "1.1 Normes" is under a general clause: counted, never reported missing.
+    expect(result.counts.generalArticles).toBe(1);
+  });
+
+  it("does not apply to a DPGF without any number", () => {
+    const result = compareArticles([art("2.1", "CTA")], [row("CTA double flux")]);
+    expect(result.dpgfWithoutNumbers).toBe(true);
+    expect(result.gaps).toEqual([]);
+  });
+
+  it("takes the mapped article column first", () => {
+    const result = compareArticles([art("2.1", "CTA")], [row("CTA double flux", "2.1")]);
+    expect(result.gaps).toEqual([]);
+  });
+});
+
+describe("R80: pieces listed and received", () => {
+  const pieces: Piece[] = [
+    { documentId: "ccap", fileName: "ccap.docx", pieceKind: "ccap", indexLabel: null },
+    { documentId: "cctp", fileName: "cctp-cvc.docx", pieceKind: "cctp", indexLabel: "B" },
+    {
+      documentId: "note",
+      fileName: "notice-acoustique.pdf",
+      pieceKind: "technical_note",
+      indexLabel: null,
+    },
+  ];
+
+  it("proposes the lines of a list clause", () => {
+    const lines = proposeLines(
+      "Les pièces du marché sont :\n- le CCAP ;\n- le CCTP du lot CVC, indice C ;\n- la DPGF ;\n- les plans.",
+    );
+    expect(lines.map((l) => [l.pieceKind, l.indexLabel])).toEqual([
+      ["ccap", null],
+      ["cctp", "C"],
+      ["dpgf", null],
+      ["drawing", null],
+    ]);
+  });
+
+  it("finds a piece not received, one not listed and an index that differs", () => {
+    const lines = proposeLines("- CCAP ;\n- CCTP du lot CVC indice C ;\n- DPGF du lot CVC ;").map(
+      (l, i) => ({ ...l, rank: i + 1, match: undefined }),
+    );
+    const { gaps } = comparePieceList(lines, pieces);
+    expect(gaps.map((g) => g.kind).sort()).toEqual([
+      "piece_index_differs",
+      "piece_not_listed",
+      "piece_not_received",
+    ]);
+  });
+
+  it("a person's match decides", () => {
+    const lines = [
+      {
+        title: "Notice",
+        pieceKind: "technical_note" as const,
+        indexLabel: null,
+        datedOn: null,
+        rank: 1,
+        match: null,
+      },
+    ];
+    const { gaps } = comparePieceList(lines, pieces);
+    expect(gaps.find((g) => g.kind === "piece_not_received")).toMatchObject({ byPerson: true });
+  });
+
+  it("never calls the piece that states the list unlisted", () => {
+    const lines = [
+      {
+        title: "CCTP",
+        pieceKind: "cctp" as const,
+        indexLabel: null,
+        datedOn: null,
+        rank: 1,
+        match: "cctp",
+      },
+    ];
+    const without = comparePieceList(lines, pieces).gaps.filter(
+      (g) => g.kind === "piece_not_listed",
+    );
+    const withIt = comparePieceList(lines, pieces, "ccap").gaps.filter(
+      (g) => g.kind === "piece_not_listed",
+    );
+    expect(without.map((g) => g.kind === "piece_not_listed" && g.piece.documentId).sort()).toEqual([
+      "ccap",
+      "note",
+    ]);
+    expect(withIt.map((g) => g.kind === "piece_not_listed" && g.piece.documentId)).toEqual([
+      "note",
+    ]);
+  });
+});
+
+describe("R80: an index cited elsewhere", () => {
+  it("reads a piece's code from its file name", () => {
+    expect(codeOf("CVC-SYN-001_INDB_VISA2.pdf")).toBe("CVC-SYN-001");
+    expect(codeOf("PRJ-CVC-PL-001-B.pdf")).toBe("PRJ-CVC-PL-001");
+    expect(codeOf("cctp.docx")).toBeNull();
+  });
+
+  it("finds a citation at another index", () => {
+    const gaps = compareCitedIndices(
+      [{ documentId: "plan", fileName: "CVC-SYN-001_INDB.pdf", indexLabel: "B" }],
+      [
+        { fragmentId: "f1", documentId: "cctp", text: "Voir le synoptique CVC-SYN-001 indice A." },
+        { fragmentId: "f2", documentId: "cctp", text: "Selon CVC-SYN-001 ind. B, les débits." },
+      ],
+    );
+    expect(gaps.map((g) => [g.cited, g.inForce, g.passage])).toEqual([
+      ["A", "B", "CVC-SYN-001 indice A"],
+    ]);
+  });
+});
+
+const req = (o: Partial<StatedRequirement>): StatedRequirement => ({
+  versionId: `v${Math.random()}`,
+  requirementId: "r",
+  fragmentId: "f",
+  documentId: "d",
+  pieceKind: "cctp",
+  workPackageId: "wp",
+  article: null,
+  passage: "",
+  status: "proposed",
+  quantityKind: "volume_flow",
+  comparator: "ge",
+  threshold: "5000",
+  unit: "m3/h",
+  ...o,
+});
+
+describe("R81: values that differ between pieces", () => {
+  it("pairs two pieces on one tag, in the base unit", () => {
+    const found = findDifferingValues([
+      req({ documentId: "cctp", passage: "La CTA-01 assure 5 000 m3/h", threshold: "5000" }),
+      req({
+        documentId: "note",
+        pieceKind: "technical_note",
+        passage: "CTA-01 : 4500 m3/h",
+        threshold: "4500",
+      }),
+      req({
+        documentId: "dpgf",
+        pieceKind: "dpgf",
+        passage: "CTA-02 1,25 m3/s",
+        threshold: "1.25",
+        unit: "m3/s",
+      }),
+      req({
+        documentId: "note",
+        pieceKind: "technical_note",
+        passage: "CTA-02 4500 m3/h",
+        threshold: "4500",
+      }),
+    ]);
+    expect(found.map((f) => f.object)).toEqual(["tag:CTA-01"]);
+  });
+
+  it("never pairs a general value with a room's value", () => {
+    const found = findDifferingValues([
+      req({ documentId: "cctp", passage: "Le débit minimal est de 25 m3/h", threshold: "25" }),
+      req({ documentId: "note", passage: "Bureau B12 : 30 m3/h", threshold: "30" }),
+    ]);
+    expect(found).toEqual([]);
+  });
+
+  it("pairs a CCTP article with the DPGF row of the same number", () => {
+    const found = findDifferingValues([
+      req({ documentId: "cctp", article: "2.1", passage: "débit de 5 000 m3/h" }),
+      req({
+        documentId: "dpgf",
+        pieceKind: "dpgf",
+        passage: "2.1 CTA 4 000 m3/h",
+        threshold: "4000",
+      }),
+    ]);
+    expect(found.map((f) => f.object)).toEqual(["art:wp:2.1"]);
+  });
+});
+
+const value = (o: Partial<TableValue> & { value: string }): TableValue => ({
+  fragment: 0,
+  offset: 0,
+  passage: o.value,
+  unit: "m3/h",
+  kind: "volume_flow",
+  header: "Débit (m3/h)",
+  label: null,
+  anchor: { format: "docx", paragraph: 1, cell: { table: 0, row: 1, column: 1, span: 1 } },
+  ...o,
+});
+
+describe("R82: the arithmetic of a table", () => {
+  it("states the rounding allowance exactly", () => {
+    expect(roundingAllowance(["450", "300"], 3)).toBe("1.5");
+    expect(roundingAllowance(["0.25"], 1)).toBe("0.005");
+  });
+
+  it("sums the values above a total, within one table", () => {
+    const checks = tableChecks(
+      [
+        value({ value: "450", label: "Bureau 1", fragment: 1 }),
+        value({ value: "300", label: "Bureau 2", fragment: 2 }),
+        value({ value: "800", label: "Total", fragment: 3 }),
+      ],
+      [],
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0]).toMatchObject({ kind: "table_total", rule: "sum_balance" });
+    expect(checks[0]?.inputs.map((i) => i.name)).toEqual(["total", "part.1", "part.2"]);
+  });
+
+  it("finds a .docx table's column by position when its header states no unit", () => {
+    const at = (row: number) =>
+      ({ format: "docx", paragraph: row, cell: { table: 2, row, column: 1, span: 1 } }) as const;
+    const checks = tableChecks(
+      [
+        value({ value: "200", label: "Salle 1", header: null, anchor: at(1) }),
+        value({ value: "150", label: "Salle 2", header: null, anchor: at(2) }),
+        value({ value: "300", label: "Total", header: null, anchor: at(3) }),
+      ],
+      [],
+    );
+    expect(checks.map((c) => c.kind)).toEqual(["table_total"]);
+  });
+
+  it("recomputes a velocity from its row", () => {
+    const anchor = {
+      format: "docx" as const,
+      paragraph: 4,
+      cell: { table: 1, row: 3, column: 0, span: 1 },
+    };
+    const checks = tableChecks(
+      [
+        value({ value: "3600", anchor, header: "Débit" }),
+        value({ value: "0.25", unit: "m2", kind: "area", anchor, header: "Section" }),
+        value({ value: "4", unit: "m/s", kind: "velocity", anchor, header: "Vitesse" }),
+      ],
+      [],
+    );
+    expect(checks.map((c) => c.rule)).toEqual(["stated_duct_velocity"]);
+  });
+
+  it("compares with a requirement only when it is the one of its kind", () => {
+    const r = {
+      versionId: "v",
+      fragmentId: "f",
+      documentId: "d",
+      passage: "p",
+      quantityKind: "velocity",
+      comparator: "le" as const,
+      threshold: "5",
+      unit: "m/s",
+      tolerance: null,
+    };
+    const v = value({ value: "6", unit: "m/s", kind: "velocity", header: "Vitesse" });
+    expect(tableChecks([v], [r])).toHaveLength(1);
+    expect(tableChecks([v], [r, { ...r, versionId: "w", threshold: "2" }])).toHaveLength(0);
+  });
+});
+
+describe("R84: a run against the previous one", () => {
+  const f = (id: string, objectKey: string, findingKey: string) => ({
+    id,
+    kind: "tag_gap" as const,
+    objectKey,
+    findingKey,
+  });
+
+  it("tells new, unchanged, changed and lifted", () => {
+    const previous = [f("p1", "A", "k1"), f("p2", "B", "k2"), f("p3", "C", "k3")];
+    const current = [f("c1", "A", "k1"), f("c2", "B", "k9"), f("c3", "D", "k4")];
+    const { changes, lifted } = compareRuns(current, previous);
+    expect([...changes.values()]).toEqual(["unchanged", "changed", "new"]);
+    expect(lifted.map((l) => l.objectKey)).toEqual(["C"]);
+  });
+
+  it("brings a changed finding back to triage with the earlier triage shown", () => {
+    const rows = [
+      {
+        findingKey: "k2",
+        kind: "tag_gap" as const,
+        objectKey: "B",
+        status: "dismissed" as const,
+        seq: 1,
+      },
+    ];
+    expect(triageOf(f("c2", "B", "k9"), rows)).toMatchObject({
+      current: null,
+      earlier: { status: "dismissed" },
+    });
+    expect(triageOf(f("c1", "B", "k2"), rows)).toMatchObject({ current: { status: "dismissed" } });
+  });
+});
