@@ -130,7 +130,13 @@ begin
   from unnest(p_result_ids) i where i is not null;
   select coalesce(array_agg(u.result_id order by u.result_id), '{}') into v_current
   from public.revision_unstated(p_revision_id) u
-  where u.result_id not in (select public.revision_acknowledged(p_revision_id));
+  where u.result_id not in (select public.revision_acknowledged(p_revision_id))
+    -- A check a derogation already covers no longer blocks, and is not on the list to sign: one
+    -- granted when such a result still blocked (before this migration) stands as it is.
+    and not exists (
+      select 1 from public.derogation d
+      where d.revision_id = p_revision_id and d.result_id = u.result_id
+    );
   if cardinality(v_current) = 0 or v_read is distinct from v_current then
     raise exception 'the fire safety checks of revision % to acknowledge are not the ones read: read the list again',
       p_revision_id using errcode = 'AR113';

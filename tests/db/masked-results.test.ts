@@ -385,6 +385,27 @@ describe("one signed acknowledgement per revision for the fire safety checks not
     done(await decide(approver.db, "approve_revision", r.revisionId, "approve", r.digest));
   }, 240_000);
 
+  it("leaves out of the list to sign a check a derogation already covers", async () => {
+    // As after an upgrade: a derogation granted on a result that found no gap, when it blocked.
+    const r = await awaitingApproval(SMOKE, t.wp.A, ["12000", "12000"]);
+    const [derogated, other] = r.checks.map((c) => c.resultId) as [string, string];
+    ok(
+      await approver.db.rpc("grant_derogation", {
+        p_revision_id: r.revisionId,
+        p_check_id: r.checks[0]?.checkId as string,
+        p_reason: "Fabricated reason: granted before the acknowledgement existed.",
+      }),
+    );
+    expect(await blocking(r.revisionId)).toEqual([other]);
+    // The list the screen shows, and the one the database expects: the other check alone.
+    expect((await acknowledge(approver.db, r.revisionId, [derogated, other])).error?.code).toBe(
+      LIST_CHANGED,
+    );
+    ok(await acknowledge(approver.db, r.revisionId, [other]));
+    expect(await blocking(r.revisionId)).toEqual([]);
+    done(await decide(approver.db, "approve_revision", r.revisionId, "approve", r.digest));
+  }, 240_000);
+
   it("is signed at the approval stage only, and written through its function only", async () => {
     const made = await note(SMOKE, t.wp.A, ["12000"]);
     const { revisionId, digest } = await submit(made.deliverableId);
