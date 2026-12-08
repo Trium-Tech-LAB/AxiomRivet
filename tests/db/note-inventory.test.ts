@@ -223,6 +223,17 @@ describe("calculation note inventory (R19)", () => {
         p_status: "validated",
       }),
     );
+    // "1,250 m³/h" reads two ways: the proposal carries the mark, and a validation that states
+    // no value is refused (AR112).
+    expect((ambiguous.anchor as { ambiguous?: boolean } | null)?.ambiguous).toBe(true);
+    expect(
+      code(
+        await checker.db.rpc("decide_note_item", {
+          p_revises_id: ambiguous.row_id,
+          p_status: "validated",
+        }),
+      ),
+    ).toBe("AR112");
     // The reader of "1,250 m³/h" is a person: it means 1250 here.
     ok(
       await checker.db.rpc("decide_note_item", {
@@ -231,6 +242,10 @@ describe("calculation note inventory (R19)", () => {
         p_value: "1250",
       }),
     );
+    // The validated version states one value: it no longer carries the mark.
+    const decided = (await items(checker.db, doc.pdf)).find((i) => i.item_id === ambiguous.item_id);
+    expect([decided?.status, decided?.value]).toEqual(["validated", "1250"]);
+    expect((decided?.anchor as { ambiguous?: boolean } | null)?.ambiguous).toBeUndefined();
     ok(
       await checker.db.rpc("decide_note_item", {
         p_revises_id: power.row_id,

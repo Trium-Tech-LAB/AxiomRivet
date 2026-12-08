@@ -45,7 +45,7 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 | `power_balance` (R50) | balance | `source.N` (powers), `consumer.N.power`, `consumer.N.utilisation`, `consumer.N.simultaneity` (ratios), `power_factor` (ratio, only when needed) | Σ sources | Σ (P × K<sub>u</sub> × K<sub>s</sub>), divided by cos φ when needed, + threshold or × (1 + threshold) | any |
 | `device_rating_vs_design_current` (R51) | balance | `device_rating` (I<sub>n</sub> or I<sub>r</sub>), `design_current` (I<sub>B</sub>) | I<sub>n</sub> | I<sub>B</sub> + threshold, or × (1 + threshold) | `ge` `gt` |
 | `permissible_current_vs_device` (R51) | balance | `tabulated_current`, `correction.N` (ratios, none or more), `device_rating`, `device_factor` (ratio > 0, only when the governing text sets one) | I<sub>z</sub> = tabulated × Π corrections | (device factor ×) I<sub>n</sub> + threshold, or × (1 + threshold) | `ge` `gt` |
-| `voltage_drop` (R52) | recomputed value | `phase_factor` (b), `current` (I), `length` (L), `cross_section` (S), `resistivity` (ρ), `reactance` (x), `power_factor` (cos φ), `voltage` (U, against a ratio only) | ΔU = b I L (ρ cos φ / S + x sin φ), or ΔU / U | threshold | `le` `lt` |
+| `voltage_drop` (R52) | recomputed value | `phase_factor` (b), `current` (I), `length` (L), `cross_section` (S), `resistivity` (ρ), `reactance` (x), `power_factor` (cos φ), and exactly one of `phase_to_neutral_voltage` (V) or `line_voltage` (U) | ΔU = b I L (ρ cos φ / S + x sin φ), times √3 between phases with b = 1; in volts, or over the voltage read | threshold | `le` `lt` |
 | `breaking_capacity_vs_short_circuit` (R53) | balance | `breaking_capacity` (I<sub>cu</sub>), `short_circuit_current` (I<sub>k</sub>, as stated) | I<sub>cu</sub> | I<sub>k</sub> + threshold, or × (1 + threshold) | `ge` `gt` |
 | `breaking_capacity_vs_impedance` (R53) | recomputed bound | `breaking_capacity`, `voltage` (U), `factor.N` (ratios > 0, none or more), `loop_resistance` (R), `loop_reactance` (X) | I<sub>cu</sub> | F U / √(R² + X²) + threshold, or × (1 + threshold), F = Π factors | `ge` `gt` |
 
@@ -111,18 +111,39 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
 
 ### Voltage drop (R52)
 
-- **Formula.** ΔU = b · I · L · (ρ · cos φ / S + x · sin φ), every factor as the note states it:
-  the phase factor b (1 for a three-phase circuit, 2 for a single-phase one, by the note's
-  convention), the design current, the length, the section, the resistivity and the reactance
-  per length of the conductor (from the note or the deployer's tables, never assumed), and the
-  power factor. Against a threshold in volts A is ΔU and no voltage is read (one given is
-  refused); against a ratio A is ΔU / U, U the stated voltage. A voltage drop is a maximum: `le`
-  or `lt` only. The cosine is greater than 0 and at most 1.
-- **Voltage.** U is the voltage the note takes the drop over, validated with the phase factor: by
-  the usual convention b = 1 goes with the phase-to-neutral voltage of a three-phase circuit
-  (230 V on a 400 V network) and b = 2 with the single-phase voltage; a note that writes b = 1
-  against 400 V uses another convention, which the person checks before validating. The tool
-  applies none.
+Version 2 of the rule (audit of 1.7, migration `20270121100000`). Version 1 read a free phase
+factor and one voltage of unstated nature: a factor of 1 beside the voltage between phases gave
+the drop of one phase over the voltage between phases, a percentage 1.73 times too low, with
+nothing on the screen to tell. A result of version 1 is marked to revalidate ("the rule was
+revised since this result") and a check set up before waits for its reference voltage. The
+workflow follows: a deliverable is not submitted on a result of an earlier version of its rule
+(`AR005`, run the check again), and a revision that already holds one, submitted before the rule
+changed, is blocked at checking and approval until a derogation is recorded on it.
+
+- **Formula.** ΔU = b · I · L · (ρ · cos φ / S + x · sin φ): the design current, the length, the
+  section, the resistivity and the reactance per length of the conductor (from the note or the
+  deployer's tables, never assumed), and the power factor. The cosine is greater than 0 and at
+  most 1. A voltage drop is a maximum: `le` or `lt` only.
+- **Phase factor.** b is exactly 1 (three-phase circuit) or 2 (single-phase circuit, out and
+  back). Any other number is refused (`out_of_range:phase_factor`): a note that folds the root of
+  three into its factor ("b = 1,732") is entered with b = 1 and the voltage between phases.
+- **Reference voltage, always one and named by its nature.** Exactly one of
+  `phase_to_neutral_voltage` (V, 230 V on a 400 V network) or `line_voltage` (U, between phases)
+  is read, against a threshold in volts as against a ratio, because it says which drop the
+  requirement speaks of. None is refused (`missing_input:phase_to_neutral_voltage_or_line_voltage`),
+  both are refused (`conflicting_inputs`), and the `voltage` input of version 1 is no longer read
+  (`unexpected_input:voltage`).
+
+  | b | Voltage read | Drop computed | Against a ratio |
+  |---|---|---|---|
+  | 1 | phase to neutral, V | I L (…) | over V |
+  | 1 | between phases, U | √3 · I L (…) | over U |
+  | 2 | phase to neutral, V | 2 I L (…) | over V |
+  | 2 | between phases, U (a single-phase circuit between two phases) | 2 I L (…) | over U |
+
+  The engine applies the root of three itself, in the one case that takes it; a person never
+  enters it. Limit: the tool cannot tell whether the voltage a note states is the one named; the
+  person who validates the value chooses the input, and the screen names both.
 - **The sine is never an input.** A stated sine untied to the stated cosine could show a smaller
   drop than the true one, so it is refused (`unexpected_input:sine`) and the sine is always
   derived from the cosine. sin φ = √(1 − cos² φ) is in general irrational. The engine isolates the root and
@@ -135,13 +156,21 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   shown from it. The value shown is therefore an upper bound of the drop, exact when the sine is
   (cos φ = 0.8); known limit: a drop within 10⁻¹² of the bound may show a value a hair above a
   bound it satisfies; the decision is the exact one.
+- **The root of three is never rounded either.** Between phases with b = 1 the engine decides
+  √3 · (P + Q sin φ) ≤ D with A = 3 P², B = 3 Q² (1 − cos² φ) and E = D² − A − B: the drop is
+  within the bound exactly when E ≥ 0 and 4 A B ≤ E² (both strict for `lt`), and the certificate
+  is that pair, or 1 against 0 when E is negative. The value shown multiplies the drop of one
+  phase by the root of three rounded up to 12 digits (1.732050807569, proved the least such
+  bound in Lean): an upper bound, as for the sine.
 - **Worked example** (invented resistivity and reactance). 100 A over 50 m of 25 mm², ρ = 0.0225
-  Ω·mm²/m, x = 0.08 mΩ/m, cos φ = 0.8, 400 V, three-phase: ΔU = 5000 × (0.00072 + 0.000048) =
-  3.84 V, 0.96 % of 400 V, satisfied against 1 %, violated against 0.9 %, sin φ = 0.6 exactly.
-  With cos φ = 0.85: about 4.036 V, 1.009 %, violated against 1 % and satisfied against 1.1 %.
-  (The example takes the drop over 400 V with b = 1 only to keep the arithmetic simple; see
-  Voltage above.)
-- **Lean.** Method `voltageDropDerived`; a sine one unit of the twelfth digit too high or too low,
+  Ω·mm²/m, x = 0.08 mΩ/m, cos φ = 0.8 (sin φ = 0.6 exactly), three-phase, b = 1. One phase:
+  ΔU = 5000 × (0.00072 + 0.000048) = 3.84 V, 1.670 % of 230 V phase to neutral: satisfied against
+  1.7 %, violated against 1.6 %. Between phases: √3 × 3.84 = 6.651 V, 1.663 % of 400 V, the same
+  two results. (Version 1 would have shown 3.84 V over 400 V, 0.96 %.) With cos φ = 0.85: about
+  4.036 V, 1.755 % of 230 V, violated against 1.7 %.
+- **Lean.** Methods `voltageDropDerived` (drop of one phase or of a single-phase circuit) and
+  `voltageDropLine` (between phases, b = 1: the certificate on 4 A B and E², the value shown with
+  the rounded root); a certificate of one method sent under the other is rejected. A sine one unit of the twelfth digit too high or too low,
   or any other sine than the rounding of the stated cosine's, is rejected. Without the value the
   engine showed, nothing is sent to Lean (no proof).
 
@@ -223,8 +252,9 @@ only (`A`, `V`, `VA`), so the French word "a" is never read as amperes.
   safety (an office illuminance whose text mentions safety shows possible gaps only); an
   emergency illuminance whose text and passage name none of the terms, such as a requirement
   read from a clause with no passage, is checked as an ordinary one unless a person chooses the
-  rule, so M-CFO draws `threshold` at zero misses (`evals/CFO.md`); the Excel export does not
-  mark a result to revalidate (any rule).
+  rule, so M-CFO draws `threshold` at zero misses (`evals/CFO.md`); the Excel export
+  marks a result to revalidate in its state column, with the reason and the result computed
+  before in a column of its own (any rule; audit of 1.7).
 - **Statement.** The checks screen of a project with an electrical power package and the
   emergency lighting screen say that the tool replaces neither the initial verification of the
   installation by an inspection body nor any certificate the installation needs before it is
@@ -260,8 +290,10 @@ dimension, and the database computes it again before it stores a row (migration
 - `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity
   and in percent, currents in kA and mA, one dimension per side, every refusal; for the voltage
   drop, the decision by squaring equal to the exact rational one on angles with a rational sine,
-  for every threshold from 0.50 % to 1.50 % and both comparators, the rounded-up sine the least
-  twelve-digit upper bound, a stated sine refused; a maximum refused on every rule that says one
+  for every threshold from 0.50 % to 2.50 % and both comparators, the rounded-up sine the least
+  twelve-digit upper bound, a stated sine refused, the root of three taken between phases with
+  b = 1 only and its decision equal to a twelve-digit bracket's, a phase factor other than 1 or 2,
+  no voltage, both voltages and the `voltage` of version 1 refused; a maximum refused on every rule that says one
   current covers another; a mega prefix refused.
 - `tests/unit/lean.test.ts`: the same examples proved and refuted, a forged power factor or
   device factor and a correction in amperes rejected, a sine untied to the cosine rejected, a

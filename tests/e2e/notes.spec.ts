@@ -79,6 +79,25 @@ for (const locale of ["en", "fr"] as const) {
     await expect(item.getByText(t("notes.states.checked"))).toBeVisible();
     await expect(item.getByTestId("item-check")).toContainText(t("checks.states.violated"));
     await expect(item.getByTestId("item-check")).toContainText(t("checks.assurance.formal_proof"));
+    // "1,250 m³/h" reads two ways: no plain validation is offered, one button per reading, each
+    // written so that it reads one way in the interface's language.
+    const leak = note.getByRole("listitem", { name: "Débit de fuite admis par volet" });
+    await expect(note.getByTestId("item-ambiguous")).toHaveCount(1);
+    await expect(leak.getByTestId("item-ambiguous")).toHaveText(t("notes.ambiguous"));
+    await expect(leak.getByRole("button", { name: t("notes.validate"), exact: true })).toHaveCount(
+      0,
+    );
+    const decimal = locale === "fr" ? "1,25" : "1.25";
+    await expect(
+      leak.getByRole("button", { name: t("notes.readAs", { value: decimal, unit: "m3/h" }) }),
+    ).toBeVisible();
+    await leak
+      .getByRole("button", { name: t("notes.readAs", { value: "1250", unit: "m3/h" }) })
+      .click();
+    await expect(leak.getByText(t("notes.states.validated"))).toBeVisible();
+    await expect(leak.getByText("1250 m3/h")).toBeVisible();
+    await expect(page.getByTestId("item-ambiguous")).toHaveCount(0);
+
     const [checkedCount = ""] = t("notes.counts", {
       checked: 1,
       reviewed: 0,

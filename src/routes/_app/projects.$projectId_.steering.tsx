@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n";
+import { revalidationReason } from "@/lib/checks/revalidation";
 import { QUESTION_FILTERS } from "@/lib/questions/state";
 import type { RefusalFilter } from "@/lib/refusals/list";
 import {
@@ -198,7 +199,11 @@ function Alerts({ data }: { data: Data }) {
                           {c}
                         </Badge>
                       ))}
-                      {a.detail && <span className="text-muted-foreground">{a.detail}</span>}
+                      {a.detail && (
+                        <span className="text-muted-foreground">
+                          {revalidationReason(t, a.detail)}
+                        </span>
+                      )}
                     </li>
                   )),
               )}
@@ -291,7 +296,9 @@ function Figures({ data }: { data: Data }) {
                     {i.label}
                   </ItemLink>
                   {i.on && <span className="text-muted-foreground tabular-nums">{i.on}</span>}
-                  {i.detail && <span className="text-muted-foreground">{i.detail}</span>}
+                  {i.detail && (
+                    <span className="text-muted-foreground">{revalidationReason(t, i.detail)}</span>
+                  )}
                 </li>
               ))}
             </ul>

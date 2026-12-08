@@ -24,6 +24,7 @@ import {
   tagsIn,
   unitInLabel,
   unitOnly,
+  unreadWritings,
 } from "./numbers";
 
 /** Where a value sits in its file. A PDF rectangle is in PDF points, [x1, y1, x2, y2]. */
@@ -73,7 +74,16 @@ export type StatedClass = {
 };
 
 /** A number that cannot be read as a value: listed, never dropped (invariant 5). */
-export type UnreadableValue = { reason: "valueOutOfRange"; passage: string; anchor: ValueAnchor };
+export type UnreadableValue = {
+  /**
+   * `valueOutOfRange`: more digits than the engine reads. `notRead`: a writing the reader does not
+   * take, a range, a product, a power of ten or a compound unit ("10-20 Pa", "2x16 A", "1e3 Pa",
+   * "0,45 W/(m³/h)").
+   */
+  reason: "valueOutOfRange" | "notRead";
+  passage: string;
+  anchor: ValueAnchor;
+};
 
 /** An interval of columns: grid columns [from, to), or PDF points from left to right. */
 export type Span = { from: number; to: number };
@@ -185,6 +195,16 @@ export function extractRow(
     inline.some((matches) => matches.length > 0);
 
   for (const [i, cell] of cells.entries()) collectClasses(cell, cells, i, out);
+  // What is written in a form the reader does not take is counted, never read in part.
+  for (const [i, cell] of cells.entries()) {
+    if (cell.number) continue;
+    for (const unread of unreadWritings(cell.text, inline[i] ?? [], language))
+      out.unreadable.push({
+        reason: "notRead",
+        passage: unread.passage,
+        anchor: cell.anchorAt(unread.offset, unread.offset + unread.passage.length),
+      });
+  }
 
   if (!anyNumber) {
     readHeaderRow(cells, units, state);

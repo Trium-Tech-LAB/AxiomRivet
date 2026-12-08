@@ -245,7 +245,8 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "resistivity",
     "reactance",
     "power_factor",
-    "voltage",
+    "phase_to_neutral_voltage",
+    "line_voltage",
   ],
   breaking_capacity_vs_short_circuit: ["breaking_capacity", "short_circuit_current"],
   breaking_capacity_vs_impedance: [
@@ -425,9 +426,15 @@ const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   sprinkler_pressure_vs_path: ["density"],
   power_balance: ["power_factor"],
   permissible_current_vs_device: ["device_factor"],
-  voltage_drop: ["voltage"],
+  // Exactly one of the two: the engine refuses none and both (version 2).
+  voltage_drop: ["phase_to_neutral_voltage", "line_voltage"],
   heat_loss_consistency: ["air_flow", "air_heat_capacity"],
   pump_pressure_vs_network: ["density"],
+};
+
+/** Optional single inputs of which exactly one is given: shown as such, not as optional. */
+const ONE_OF_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
+  voltage_drop: ["phase_to_neutral_voltage", "line_voltage"],
 };
 
 /** What a check of a rule reads: single inputs, then lists. */
@@ -436,6 +443,7 @@ export function ruleInputs(rule: RuleId) {
   return {
     required: REQUIRED_INPUTS[engine],
     optional: OPTIONAL_INPUTS[engine] ?? [],
+    oneOf: ONE_OF_INPUTS[engine] ?? [],
     lists: (LIST_INPUTS[engine] ?? []).map(([prefix, fields]) => ({ prefix, fields })),
   };
 }
@@ -489,6 +497,8 @@ export const INPUT_NAMES = [
   "resistivity",
   "reactance",
   "voltage",
+  "phase_to_neutral_voltage",
+  "line_voltage",
   "breaking_capacity",
   "short_circuit_current",
   "loop_resistance",

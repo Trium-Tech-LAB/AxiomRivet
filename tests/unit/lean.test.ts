@@ -413,7 +413,7 @@ describe("rule amendments of step 31 in Lean", () => {
   }, 120_000);
 
   it("proves a voltage drop decided by squaring, the sine derived from the cosine (R52)", async () => {
-    const feeder = (cos: string): EngineRequest => ({
+    const feeder = (cos: string, threshold = "1,7"): EngineRequest => ({
       rule: "voltage_drop",
       inputs: {
         phase_factor: { value: "1", unit: "1" },
@@ -423,16 +423,17 @@ describe("rule amendments of step 31 in Lean", () => {
         resistivity: { value: "0,0225", unit: "ohm.mm2/m" },
         reactance: { value: "0,08", unit: "m\u03a9/m" },
         power_factor: { value: cos, unit: "1" },
-        voltage: { value: "400", unit: "V" },
+        phase_to_neutral_voltage: { value: "230", unit: "V" },
       },
-      requirement: { comparator: "le", threshold: { value: "1", unit: "%" } },
+      requirement: { comparator: "le", threshold: { value: threshold, unit: "%" } },
     });
-    // 0,96 % against 1 %.
+    // 3,84 V between phase and neutral, 1,6696 % of 230 V against 1,7 %.
     const derived = await leanInput(feeder("0,8"));
     expect(derived.method).toBe("voltageDropDerived");
     expect(derived.ins?.[7]).toEqual({ value: "0,600000000000", unit: "1" });
+    expect(derived.ins?.[8]).toEqual({ value: "230", unit: "V" });
     expect((await checkWithLean(derived)).status).toBe("proved");
-    // cos 0,85: 1,009 % against 1 %, refuted; the shown drop uses the sine rounded up.
+    // cos 0,85: 1,7547 % against 1,7 %, refuted; the shown drop uses the sine rounded up.
     const irrational = await leanInput(feeder("0,85"));
     expect(irrational.ins?.[7]).toEqual({ value: "0,526782687643", unit: "1" });
     expect((await checkWithLean(irrational)).status).toBe("refuted");
@@ -451,6 +452,62 @@ describe("rule amendments of step 31 in Lean", () => {
       (await checkWithLean({ ...derived, method: "voltageDrop" as LeanInput["method"] })).status,
     ).toBe("proof_unavailable");
   }, 120_000);
+
+  it("proves a three-phase drop between phases with the root of three (R52, version 2)", async () => {
+    const between = (threshold: string, factor = "1"): EngineRequest => ({
+      rule: "voltage_drop",
+      inputs: {
+        phase_factor: { value: factor, unit: "1" },
+        current: { value: "100", unit: "A" },
+        length: { value: "50", unit: "m" },
+        cross_section: { value: "25", unit: "mm2" },
+        resistivity: { value: "0,0225", unit: "ohm.mm2/m" },
+        reactance: { value: "0,08", unit: "mohm/m" },
+        power_factor: { value: "0,8", unit: "1" },
+        line_voltage: { value: "400", unit: "V" },
+      },
+      requirement: { comparator: "le", threshold: { value: threshold, unit: "%" } },
+    });
+    // sqrt(3) x 3,84 V = 6,6511 V, 1,6628 % of 400 V: satisfied at 1,67 %, violated at 1,66 %.
+    const held = await leanInput(between("1,67"));
+    expect(held.method).toBe("voltageDropLine");
+    expect((await checkWithLean(held)).status).toBe("proved");
+    const failed = await leanInput(between("1,66"));
+    expect((await checkWithLean(failed)).status).toBe("refuted");
+    // What version 1 proved at 1 % (0,96 %) is now refuted.
+    expect((await checkWithLean(await leanInput(between("1")))).status).toBe("refuted");
+    // Without the root of three the certificate is another one: the forged method is rejected,
+    // and so is the root of three claimed on a certificate computed without it.
+    expect((await checkWithLean({ ...held, method: "voltageDropDerived" })).status).toBe(
+      "rejected",
+    );
+    // A single-phase circuit between two phases takes no root: 7,68 V, 1,92 % of 400 V exactly.
+    const single = await leanInput(between("1,92", "2"));
+    expect(single.method).toBe("voltageDropDerived");
+    expect((await checkWithLean(single)).status).toBe("proved");
+    expect((await checkWithLean({ ...single, method: "voltageDropLine" })).status).toBe("rejected");
+  }, 180_000);
+
+  it("converts the decapascal, the hectopascal and the millimetre of water column", async () => {
+    const supply = (value: string, unit: string): EngineRequest => ({
+      rule: "water_supply_vs_demand",
+      inputs: {
+        supply_pressure: { value, unit },
+        demand_pressure: { value: "300", unit: "Pa" },
+      },
+      requirement: { comparator: "ge", threshold: { value: "0", unit: "Pa" } },
+    });
+    // 30 daPa and 3 hPa are 300 Pa; 31 mmCE is 304,00615 Pa, 30 mmCE 294,1995 Pa.
+    for (const [value, unit, status] of [
+      ["30", "daPa", "proved"],
+      ["3", "hPa", "proved"],
+      ["31", "mmCE", "proved"],
+      ["30", "mm CE", "refuted"],
+    ] as const) {
+      const input = await leanInput(supply(value, unit));
+      expect((await checkWithLean(input)).status, `${value} ${unit}`).toBe(status);
+    }
+  }, 180_000);
 
   it("proves a breaking capacity against a short-circuit current recomputed by squares (R53)", async () => {
     const fault = (capacity: string, r = "12", x = "16"): EngineRequest => ({

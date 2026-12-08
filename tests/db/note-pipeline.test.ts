@@ -216,7 +216,7 @@ const CASES: Case[] = [
   {
     rule: "voltage_drop",
     trade: "electrical_power",
-    quantity: R("ratio", "le", "1", "%"),
+    quantity: R("ratio", "le", "1,7", "%"),
     inputs: {
       phase_factor: ["100", "%"],
       current: ["100", "A"],
@@ -225,7 +225,7 @@ const CASES: Case[] = [
       resistivity: ["0,0225", "Ω.mm²/m"],
       reactance: ["0,08", "mΩ/m"],
       power_factor: ["80", "%"],
-      voltage: ["400", "V"],
+      phase_to_neutral_voltage: ["230", "V"],
     },
     expected: "satisfied",
   },

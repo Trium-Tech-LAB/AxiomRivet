@@ -158,6 +158,55 @@ for (const locale of ["en", "fr"] as const) {
       await expect(circuit.getByTestId("check-assurance")).toContainText(
         t("checks.assurance.formal_proof"),
       );
+
+      // 4. The voltage drop, version 2 (audit of 1.7): one reference voltage named by its nature,
+      //    the two shown as one of the two and never as optional, no bare "voltage" asked. A
+      //    maximum of 1,7 %, decided by a person.
+      await expandMenu(page, { name: t("requirements.open") });
+      await page.getByRole("link", { name: t("requirements.open") }).click();
+      await proposals.getByRole("button").nth(1).click();
+      await decision.getByLabel(t("requirements.fields.text")).fill("Feeder voltage drop");
+      await decision.getByLabel(t("requirements.fields.kind")).selectOption("ratio");
+      await decision.getByLabel(t("requirements.fields.comparator")).selectOption("le");
+      await decision.getByLabel(t("requirements.fields.threshold")).fill("1,7");
+      await decision.getByLabel(t("requirements.fields.unit")).fill("%");
+      await decision.getByRole("button", { name: t("requirements.validate") }).click();
+      await expect(page.getByTestId("count-validated")).toHaveText("2");
+      await expandMenu(page, { name: t("checks.open") });
+      await page.getByRole("link", { name: t("checks.open") }).click();
+      const drop = select.locator("option").filter({ hasText: "Feeder voltage drop" });
+      await select.selectOption((await drop.first().getAttribute("value")) ?? "");
+      await section
+        .getByLabel(t("checks.rule"))
+        .selectOption({ label: t("checks.rules.voltage_drop") });
+      await section.getByLabel(t("checks.object")).fill("Feeder F1");
+      await section.getByRole("button", { name: t("checks.addCheck") }).click();
+      const feeder = section.getByRole("article", { name: "Feeder F1" });
+      await expect(feeder).toBeVisible();
+      for (const name of ["phase_to_neutral_voltage", "line_voltage"]) {
+        const row = feeder.getByTestId(`input-${name}`);
+        await expect(row).toContainText(inputLabel(t, name));
+        await expect(row).toContainText(`(${t("checks.oneOf")})`);
+      }
+      await expect(feeder.getByTestId("input-voltage")).toHaveCount(0);
+      // 100 A over 50 m of 25 mm2, three-phase, between phases: 1,732 x 3,84 V = 6,651 V, 1,663 %
+      // of 400 V. Version 1 showed 0,96 % for the same entries.
+      await enter(feeder, "phase_factor", "1", "1");
+      await enter(feeder, "current", "100", "A");
+      await enter(feeder, "length", "50", "m");
+      await enter(feeder, "cross_section", "25", "mm2");
+      await enter(feeder, "resistivity", "0,0225", "ohm.mm2/m");
+      await enter(feeder, "reactance", "0,08", "mohm/m");
+      await enter(feeder, "power_factor", "0,8", "1");
+      await enter(feeder, "line_voltage", "400", "V");
+      await feeder.getByRole("button", { name: t("checks.run"), exact: true }).click();
+      await expect(feeder.getByTestId("check-state")).toHaveText(t("checks.states.satisfied"), {
+        timeout: 60_000,
+      });
+      await expect(feeder.getByTestId("check-assurance")).toContainText(
+        t("checks.assurance.formal_proof"),
+      );
+      await expect(feeder).toContainText("0.01663");
     });
   });
 }

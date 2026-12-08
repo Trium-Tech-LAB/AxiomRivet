@@ -40,6 +40,7 @@ export const LEAN_METHODS = [
   "deviceRating",
   "permissibleCurrent",
   "voltageDropDerived",
+  "voltageDropLine",
   "shortCircuit",
   "levelSumUpper",
   "levelSumLower",
@@ -128,7 +129,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "078a31cadb95e1048f492e8fa69bae4554d5861e3366aef02b5e29cfb526106b",
+  "Check/Rules.lean": "441ab4fa7a74bb211663ff530c3cf9af0d6612d8ff2f75e02e42173370fcd83f",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -277,6 +278,11 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   // R71: a metre of water column (exactly 980665/100 Pa), a slope per metre, a loss per metre.
   mce: "mce",
   mwc: "mce",
+  // The decapascal, the hectopascal and a millimetre of water column (exactly 980665/100000 Pa).
+  dapa: "dapa",
+  hpa: "hpa",
+  mmce: "mmce",
+  mmwc: "mmce",
   "mm/m": "mm_m",
   "cm/m": "cm_m",
   "w/m": "w_m",
@@ -511,6 +517,7 @@ export const axiomsAllowed = (axioms: Record<string, string[]>) =>
 /** Methods whose display differs from the certificate's sides and that Lean checks on its own. */
 const DISPLAY_CHECKED_BY_LEAN: ReadonlySet<LeanMethod> = new Set([
   "voltageDropDerived",
+  "voltageDropLine",
   "shortCircuit",
   "levelSumUpper",
   "levelSumLower",
@@ -1128,13 +1135,22 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
       // showed is what Lean checks: without it there is nothing to prove.
       const sine = sineUpper(cos);
       if (!sine || !base.shown) return null;
-      const voltage = input("voltage");
+      // Version 2: exactly one reference voltage, whose name says between which conductors the
+      // drop is taken. A three-phase drop (a phase factor of one) between phases takes the root of
+      // three: its own method. Lean refuses that method on any other phase factor.
+      const [simple, line] = [input("phase_to_neutral_voltage"), input("line_voltage")];
+      const voltage = simple ?? line;
+      if (!voltage || (simple && line)) return null;
+      // A wrong guess here proves nothing: Lean recomputes another certificate and rejects it.
+      const phase = values[0] as Written;
+      const written = Number(phase.value.replace(GROUP_SEPARATORS, "").replace(",", "."));
+      const threePhase = written === (fold(phase.unit) === "%" ? 100 : 1);
       return {
         ...base,
-        method: "voltageDropDerived",
+        method: line && threePhase ? "voltageDropLine" : "voltageDropDerived",
         a: null,
         b: null,
-        ins: [...(values as Written[]), sine, ...(voltage ? [voltage] : [])],
+        ins: [...(values as Written[]), sine, voltage],
       };
     }
     case "breaking_capacity_vs_short_circuit": {

@@ -6740,6 +6740,9 @@ isOneToOne: false
 "rule_optional_inputs":
 { Args: { "p_rule": Database["public"]['Enums']["check_rule"] }; Returns: (string)[]
                            },
+"rule_superseded":
+{ Args: { "p_as_of"?: string,"p_rule": Database["public"]['Enums']["check_rule"],"p_version": number }; Returns: boolean
+                           },
 "safety_zone_key":
 { Args: { "p": string }; Returns: string
                            },

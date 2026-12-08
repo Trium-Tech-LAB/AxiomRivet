@@ -78,7 +78,8 @@ cross-section and Lean 4 proves each comparison:
 | D-12 | 4.5 m/s | below the limit |
 | D-14 | 6.0 m/s | above the limit: possible gap |
 
-Each result shows its assurance level (here a formal proof) and the rule's status ("not
+Each result shows its assurance level (here the arithmetic is proved formally: the proof covers
+the calculation, not the choice of the formula nor the values entered) and the rule's status ("not
 validated, indicative result"). A person reads the gap and decides: reply, ask the design
 office, or record a justified exception.
 

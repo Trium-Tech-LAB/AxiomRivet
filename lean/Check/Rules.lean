@@ -46,6 +46,7 @@ inductive U where
   | lmin | mm_min | l_min_m2 | k_lmin_bar
   | mbar | kpa_m | bar_m | mbar_m
   | mce | mm_m | cm_m | w_m
+  | dapa | hpa | mmce
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -53,7 +54,7 @@ def U.dim : U → Dim
   | .m2 | .cm2 | .mm2 => .area
   | .m3_s | .m3_h | .l_s | .l_h => .volumeFlow
   | .m_s => .velocity
-  | .pa | .kpa | .bar | .mbar | .mce => .pressure
+  | .pa | .kpa | .bar | .mbar | .mce | .dapa | .hpa | .mmce => .pressure
   | .w | .kw => .power
   | .dBA => .soundLevel
   | .dB | .dBNeg => .decibel
@@ -122,6 +123,9 @@ def U.factor : U → Nat × Nat
   -- R71: a metre of water column is exactly 980665 / 100 pascals, a slope in millimetres or
   -- centimetres per metre is a ratio, a loss per metre of pipe is in watts per metre.
   | .mce => (980665, 100) | .mm_m => (1, 1000) | .cm_m => (1, 100) | .w_m => (1, 1)
+  -- The decapascal, the hectopascal, and a millimetre of water column, exactly 980665 / 100000
+  -- pascals.
+  | .dapa => (10, 1) | .hpa => (100, 1) | .mmce => (980665, 100000)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -334,7 +338,7 @@ HVAC formulas of R20 to R29, each comparing a value A with a bound B computed fr
 inductive Method where
   | duct | pipeUpper | pipeLower | threshold
   | ratio | sumBalance | covers | statedDuct | coilPower | waterFlow | heatRecovery | classMatch
-  | powerBalance | deviceRating | permissibleCurrent | voltageDropDerived
+  | powerBalance | deviceRating | permissibleCurrent | voltageDropDerived | voltageDropLine
   | shortCircuit
   | levelSumUpper | levelSumLower | chain
   | frictionLaminar | frictionUpper | frictionLower
@@ -465,22 +469,34 @@ def Problem.deviceSide (p : Problem) : Nat × Nat :=
   | [_, n, k] => fmul k.si n.si
   | _ => (0, 1)
 
+/-- The square root of three rounded up to twelve digits, the factor the engine shows a
+three-phase drop taken between phases with (R52). -/
+def root3Upper : Nat × Nat := (1732050807569, 1000000000000)
+
+/-- `root3Upper` is the least n / 10^12 whose square reaches three. -/
+theorem root3Upper_least :
+    3 * 1000000000000 ^ 2 ≤ 1732050807569 ^ 2 ∧ 1732050807568 ^ 2 < 3 * 1000000000000 ^ 2 := by
+  decide
+
 /-- R52: the resistive part P of the voltage drop (b I L rho cos / S), the coefficient Q of the
 sine (b I L x), the sine derived from the cosine, rounded up, and the scale the drop is divided
-by (the stated voltage against a ratio, else one). -/
+by (the reference voltage against a ratio, else one). The reference voltage is the ninth fixed
+input in either case: against volts it only says between which conductors the drop is taken. -/
 def Problem.dropParts (p : Problem) : (Nat × Nat) × (Nat × Nat) × (Nat × Nat) × (Nat × Nat) :=
-  let parts (b i l s rho x c sn : Qty) (u : Nat × Nat) :=
-    let f := fmul b.si (fmul i.si l.si)
-    (fdiv (fmul f (fmul rho.si c.si)) s.si, fmul f x.si, sn.si, u)
   match p.ins with
-  | [b, i, l, s, rho, x, c, sn] => parts b i l s rho x c sn (1, 1)
-  | [b, i, l, s, rho, x, c, sn, u] => parts b i l s rho x c sn u.si
+  | [b, i, l, s, rho, x, c, sn, u] =>
+    let f := fmul b.si (fmul i.si l.si)
+    (fdiv (fmul f (fmul rho.si c.si)) s.si, fmul f x.si, sn.si,
+      if p.bound.hasDim .ratio then u.si else (1, 1))
   | _ => ((0, 1), (0, 1), (0, 1), (1, 1))
 
-/-- R52: the voltage drop shown, (P + Q sin) / scale. -/
+/-- R52: the voltage drop shown, (P + Q sin) / scale, times the root of three rounded up when the
+drop of a three-phase circuit is taken between phases. -/
 def Problem.dropShown (p : Problem) : Nat × Nat :=
   match p.dropParts with
-  | (pp, q, sn, u) => fdiv (fadd pp (fmul q sn)) u
+  | (pp, q, sn, u) =>
+    let phase := fdiv (fadd pp (fmul q sn)) u
+    if p.method == .voltageDropLine then fmul root3Upper phase else phase
 
 /-- R52: the cosine, the seventh fixed input. -/
 def Problem.dropCos (p : Problem) : Nat × Nat := (p.ins.getD 6 p.a).si
@@ -858,6 +874,22 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
       let within := if p.cmp == .lt then pp.1 * d.2 < d.1 * pp.2 else pp.1 * d.2 ≤ d.1 * pp.2
       if within then (fmul (fmul q q) (fdist (1, 1) (fmul c c)), fmul (fdist d pp) (fdist d pp))
       else ((1, 1), (0, 1))
+  | .voltageDropLine =>
+    -- R52, a three-phase drop between phases: sqrt 3 (P + Q sin) <= D is sqrt A + sqrt B <= D
+    -- with A = 3 P^2 and B = 3 Q^2 (1 - cos^2), which holds iff A + B <= D^2 and
+    -- 4 A B <= (D^2 - A - B)^2 (strictly for `lt`); when A + B exceeds D^2, 1 against 0.
+    match p.dropParts with
+    | (pp, q, _, u) =>
+      let d := fmul p.bound.si u
+      let c := p.dropCos
+      let a3 := fmul (3, 1) (fmul pp pp)
+      let b3 := fmul (3, 1) (fmul (fmul q q) (fdist (1, 1) (fmul c c)))
+      let sum := fadd a3 b3
+      let d2 := fmul d d
+      let within :=
+        if p.cmp == .lt then sum.1 * d2.2 < d2.1 * sum.2 else sum.1 * d2.2 ≤ d2.1 * sum.2
+      if within then (fmul (4, 1) (fmul a3 b3), fmul (fdist d2 sum) (fdist d2 sum))
+      else ((1, 1), (0, 1))
   | .shortCircuit =>
     -- R53: E >= F U / sqrt(R^2 + X^2) iff E^2 (R^2 + X^2) >= (F U)^2, E >= 0; when the threshold
     -- alone exceeds the capacity, 0 against 1 fails either way.
@@ -901,17 +933,19 @@ def boundOf (bound : Qty) (d : Dim) : Bool := bound.hasDim d || bound.hasDim .ra
 /-- Every term has the dimension `d`. -/
 def termsAre (ts : List Term) (d : Dim) : Bool := ts.all (fun t => t.dim == some d)
 
-/-- R52: the fixed inputs of a voltage drop: dimensions, positive phase factor, section and
-cosine, a cosine and a sine at most one, and the voltage exactly when the threshold is a ratio. -/
-def Problem.dropInputs (p : Problem) : Bool :=
-  let common (b i l s rho x c sn : Qty) :=
-    dimsAre [b, i, l, s, rho, x, c, sn]
-      [.ratio, .current, .length, .area, .resistivity, .reactancePerLength, .ratio, .ratio] &&
-      b.num > 0 && s.num > 0 && c.num > 0 && Nat.ble c.si.1 c.si.2 && Nat.ble sn.si.1 sn.si.2
+/-- R52: the fixed inputs of a voltage drop: dimensions, a phase factor of exactly one or two, a
+positive section and cosine, a cosine and a sine at most one, a positive reference voltage, and a
+bound in volts or a ratio. Between phases with the root of three (`line`), the phase factor is
+one: a single-phase circuit takes no root. -/
+def Problem.dropInputs (p : Problem) (line : Bool) : Bool :=
   match p.ins with
-  | [b, i, l, s, rho, x, c, sn] => common b i l s rho x c sn && p.bound.hasDim .voltage
   | [b, i, l, s, rho, x, c, sn, u] =>
-    common b i l s rho x c sn && p.bound.hasDim .ratio && u.hasDim .voltage && u.num > 0
+    dimsAre [b, i, l, s, rho, x, c, sn, u]
+      [.ratio, .current, .length, .area, .resistivity, .reactancePerLength, .ratio, .ratio,
+        .voltage] &&
+      (b.si.1 == b.si.2 || (!line && b.si.1 == 2 * b.si.2)) &&
+      s.num > 0 && c.num > 0 && Nat.ble c.si.1 c.si.2 && Nat.ble sn.si.1 sn.si.2 && u.num > 0 &&
+      (p.bound.hasDim .voltage || p.bound.hasDim .ratio)
   | _ => false
 
 /-- R53: the fifth fixed input is the short-circuit current shown, F U / sqrt(R^2 + X^2) rounded
@@ -1082,7 +1116,10 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (p.bound.hasDim .ratio || p.bound.hasDim .current) &&
       (!p.bound.hasDim .ratio || p.deviceSide.1 > 0)
   | .voltageDropDerived =>
-    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs &&
+    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs false &&
+      p.sineRoundedUp
+  | .voltageDropLine =>
+    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty && p.dropInputs true &&
       p.sineRoundedUp
   | .shortCircuit =>
     -- A minimum; factors plain positive ratios; a positive voltage and a loop impedance.
@@ -1166,7 +1203,7 @@ def Problem.wellFormed (p : Problem) : Bool :=
 squaring, which shows the drop with its sine rounded up and the threshold. -/
 def Problem.display (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.method with
-  | .voltageDropDerived => (p.dropShown, p.bound.si)
+  | .voltageDropDerived | .voltageDropLine => (p.dropShown, p.bound.si)
   | .shortCircuit => ((p.ins.getD 0 p.a).si, p.margin (p.ins.getD 4 p.a).si)
   -- R65: the discharge rounded down, the minimum flow.
   | .headDischarge => ((p.ins.getD 2 p.a).si, p.bound.si)

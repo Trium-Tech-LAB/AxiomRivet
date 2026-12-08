@@ -84,6 +84,45 @@ fn metre_of_water_column() {
     }
 }
 
+/// The decapascal is 10 Pa, the hectopascal 100 Pa, a millimetre of water column 9.80665 Pa: the
+/// pressures of fan, smoke control and balancing notes. A capital M first stays the mega prefix.
+#[test]
+fn decapascal_hectopascal_and_millimetre_of_water_column() {
+    for (value, unit, pascals) in [
+        ("30", "daPa", r(300, 1)),
+        ("30", "dapa", r(300, 1)),
+        ("2,5", "hPa", r(250, 1)),
+        ("12", "mmCE", r(11_767_980, 100_000)),
+        ("12", "mm CE", r(11_767_980, 100_000)),
+        ("12", "mmWC", r(11_767_980, 100_000)),
+    ] {
+        let out = eval(min(
+            "water_supply_vs_demand",
+            json!({ "supply_pressure": q(value, unit), "demand_pressure": q("100", "Pa") }),
+            q("0", "Pa"),
+        ));
+        assert_eq!(out["state"], "satisfied", "{unit}: {out}");
+        assert_eq!(rat(&out["value"]), pascals, "{unit}");
+        assert_eq!(out["value"]["unit"], "Pa");
+    }
+    // 1000 mmCE is one metre of water column.
+    let out = eval(min(
+        "water_supply_vs_demand",
+        json!({ "supply_pressure": q("1000", "mmCE"), "demand_pressure": q("1", "mCE") }),
+        q("0", "Pa"),
+    ));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["value"]), rat(&out["effective_bound"]));
+    for unit in ["MMCE", "Mm CE"] {
+        let out = eval(min(
+            "water_supply_vs_demand",
+            json!({ "supply_pressure": q("12", unit), "demand_pressure": q("100", "Pa") }),
+            q("0", "Pa"),
+        ));
+        assert_eq!(reason(&out), "unknown_unit:supply_pressure", "{unit}");
+    }
+}
+
 /// A slope is a ratio, however written; a loss per metre of pipe has its own dimension.
 #[test]
 fn slope_and_power_per_length_units() {

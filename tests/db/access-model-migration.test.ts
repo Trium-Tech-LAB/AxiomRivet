@@ -562,6 +562,8 @@ describe("the catalog (design test 2)", () => {
         "record_account_action",
         "record_licence_declaration",
         "reference_settings",
+        // Whether a later version of a rule is the one in service: the catalog only.
+        "rule_superseded",
         "save_model_settings",
         // The operator's second-factor setting: a boolean, the same for everyone.
         "second_factor_required",

@@ -3,9 +3,9 @@
 // (docs/RULES-CFO.md gives each rule's A and B).
 import { beforeAll, describe, expect, it } from "vitest";
 import type { RuleId } from "@/lib/checks/rules";
-import { runCheck } from "@/lib/checks/run.server";
+import { evaluateSnapshot, runCheck } from "@/lib/checks/run.server";
 import { enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
-import { type Db, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 
 type Quantity = {
   kind: "power" | "apparent_power" | "ratio" | "current" | "voltage" | "illuminance";
@@ -287,7 +287,10 @@ describe("cable sizing chain (R51) through the database, the engine and Lean", (
   });
 });
 
-/** A feeder: 100 A over 50 m of 25 mm2, invented resistivity and reactance, cos 0,8, 400 V. */
+/**
+ * A three-phase feeder: 100 A over 50 m of 25 mm2, invented resistivity and reactance, cos 0,8, on
+ * a 230/400 V network, the drop taken between a phase and the neutral.
+ */
 const FEEDER: Inputs = {
   phase_factor: ["1", "1"],
   current: ["100", "A"],
@@ -296,30 +299,176 @@ const FEEDER: Inputs = {
   resistivity: ["0,0225", "ohm.mm2/m"],
   reactance: ["0,08", "mohm/m"],
   power_factor: ["0,8", "1"],
-  voltage: ["400", "V"],
+  phase_to_neutral_voltage: ["230", "V"],
 };
+const { phase_to_neutral_voltage: _simple, ...FEEDER_WITHOUT_VOLTAGE } = FEEDER;
 
 describe("voltage drop (R52) through the database, the engine and Lean", () => {
   it("decides with the sine derived from the power factor, proved, and takes no stated sine", async () => {
     const requirementId = await requirement({
       kind: "ratio",
       comparator: "le",
-      threshold: "1",
+      threshold: "1,7",
       unit: "%",
     });
-    // 3,84 V over 400 V = 0,96 % <= 1 %.
+    // 3,84 V over 230 V = 1,6696 % <= 1,7 %.
     const derived = await check("voltage_drop", requirementId);
     await enterAll(derived, FEEDER);
     const second = await run(derived);
     expect([second.displayed_state, second.assurance]).toEqual(["satisfied", "formal_proof"]);
     expect([second.indicative, second.validation_status]).toEqual([true, "not_validated"]);
+    expect(second.rule_version).toBe(2);
     // A sine untied to the cosine is no input of the rule.
     await expect(enterValidated(db, derived, "sine", "0,1", "1")).rejects.toThrow();
-    // cos 0,85: about 1,009 % > 1 %.
+    // cos 0,85: about 1,7547 % > 1,7 %.
     const irrational = await check("voltage_drop", requirementId);
     await enterAll(irrational, { ...FEEDER, power_factor: ["0,85", "1"] });
     const third = await run(irrational);
     expect([third.displayed_state, third.assurance]).toEqual(["violated", "formal_proof"]);
+  });
+
+  it("applies the root of three to a three-phase drop taken between phases", async () => {
+    // What version 1 showed as 0,96 % of 400 V is 1,6628 %: sqrt(3) x 3,84 V over 400 V.
+    const loose = await requirement({ kind: "ratio", comparator: "le", threshold: "1", unit: "%" });
+    const between = { ...FEEDER_WITHOUT_VOLTAGE, line_voltage: ["400", "V"] } as Inputs;
+    const refuted = await check("voltage_drop", loose);
+    await enterAll(refuted, between);
+    const first = await run(refuted);
+    expect([first.displayed_state, first.assurance]).toEqual(["violated", "formal_proof"]);
+    const tight = await requirement({
+      kind: "ratio",
+      comparator: "le",
+      threshold: "1,67",
+      unit: "%",
+    });
+    const held = await check("voltage_drop", tight);
+    await enterAll(held, between);
+    const second = await run(held);
+    expect([second.displayed_state, second.assurance]).toEqual(["satisfied", "formal_proof"]);
+    // Both voltages at once: the engine cannot tell between which conductors.
+    await enterValidated(db, held, "phase_to_neutral_voltage", "230", "V");
+    const both = await run(held);
+    expect([both.displayed_state, both.reason]).toEqual([
+      "not_verifiable",
+      "conflicting_inputs:phase_to_neutral_voltage,line_voltage",
+    ]);
+  });
+
+  it("no longer reads a voltage of unstated nature, and waits for the reference voltage", async () => {
+    const requirementId = await requirement({
+      kind: "ratio",
+      comparator: "le",
+      threshold: "1,7",
+      unit: "%",
+    });
+    const checkId = await check("voltage_drop", requirementId);
+    await enterAll(checkId, FEEDER_WITHOUT_VOLTAGE);
+    // The input of version 1 is no input of the rule any more.
+    await expect(enterValidated(db, checkId, "voltage", "400", "V")).rejects.toThrow();
+    const waiting = await run(checkId);
+    expect([waiting.displayed_state, waiting.reason]).toEqual([
+      "not_verifiable",
+      "missing_input:phase_to_neutral_voltage_or_line_voltage",
+    ]);
+    // A phase factor that is neither 1 nor 2.
+    await enterValidated(db, checkId, "phase_to_neutral_voltage", "230", "V");
+    await enterValidated(db, checkId, "phase_factor", "1,732", "1");
+    const free = await run(checkId);
+    expect([free.displayed_state, free.reason]).toEqual([
+      "not_verifiable",
+      "out_of_range:phase_factor",
+    ]);
+  });
+
+  it("marks a result computed by an earlier version of the rule as to revalidate", async () => {
+    const requirementId = await requirement({
+      kind: "ratio",
+      comparator: "le",
+      threshold: "1,7",
+      unit: "%",
+    });
+    const checkId = await check("voltage_drop", requirementId);
+    await enterAll(checkId, FEEDER);
+    // A result as version 1 of the rule recorded it.
+    const old = await runCheck(db, serviceClient(), userId, checkId, async (snapshot) => {
+      const outcome = await evaluateSnapshot(snapshot);
+      return { ...outcome, engine: outcome.engine && { ...outcome.engine, rule_version: 1 } };
+    });
+    if (!old.ok) throw new Error("the run recorded no result");
+    const stateOf = async () =>
+      ok(await db.rpc("checks_as_of", { p_project_id: projectId })).find(
+        (c) => c.check_id === checkId,
+      );
+    expect(await stateOf()).toMatchObject({
+      state: "to_revalidate",
+      rule_version: 1,
+      revalidation_reason: "the rule was revised since this result",
+    });
+    expect(ok(await db.rpc("rule_superseded", { p_rule: "voltage_drop", p_version: 1 }))).toBe(
+      true,
+    );
+    expect(ok(await db.rpc("rule_superseded", { p_rule: "voltage_drop", p_version: 2 }))).toBe(
+      false,
+    );
+    // The workflow takes no result of a revised rule: not at submission, and a revision that
+    // holds one (submitted before the rule changed) cannot be validated.
+    const { data: row } = await db
+      .from("rule_check")
+      .select("deliverable_id")
+      .eq("id", checkId)
+      .single();
+    const deliverableId = row?.deliverable_id ?? "";
+    const refused = await db.rpc("submit_revision", {
+      p_deliverable_id: deliverableId,
+      p_label: "A",
+    });
+    expect([refused.error?.code, refused.error?.message]).toEqual([
+      "AR005",
+      expect.stringContaining("earlier version of its rule"),
+    ]);
+    const content = ownerSql(`select public.deliverable_content('${deliverableId}')`);
+    const revisionId = ownerSql(`insert into public.revision
+      (project_id, deliverable_id, label, content, content_digest, submitted_by)
+      values ('${projectId}', '${deliverableId}', 'A', '${content.replaceAll("'", "''")}'::jsonb,
+        public.snapshot_digest('${content.replaceAll("'", "''")}'::jsonb), '${userId}')
+      returning id`).split("\n")[0] as string;
+    expect(ok(await db.rpc("blocking_results", { p_revision_id: revisionId }))).toEqual([
+      old.resultId,
+    ]);
+    // Set aside by a checker on top of that result: the decision carries no version of its own,
+    // the result it rests on does (review of the pull request).
+    const checker = await newUser();
+    ok(
+      await db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: checker.email,
+        p_role: "checker",
+      }),
+    );
+    const aside = ok(
+      await checker.db.rpc("decide_not_applicable", {
+        p_check_id: checkId,
+        p_reason: "Fabricated feeder removed from the design.",
+      }),
+    );
+    const again = await db.rpc("submit_revision", {
+      p_deliverable_id: deliverableId,
+      p_label: "B",
+    });
+    expect([again.error?.code, again.error?.message]).toEqual([
+      "AR005",
+      expect.stringContaining("earlier version of its rule"),
+    ]);
+    const setAside = ownerSql(`select public.deliverable_content('${deliverableId}')`);
+    const second = ownerSql(`insert into public.revision
+      (project_id, deliverable_id, label, content, content_digest, submitted_by)
+      values ('${projectId}', '${deliverableId}', 'B', '${setAside.replaceAll("'", "''")}'::jsonb,
+        public.snapshot_digest('${setAside.replaceAll("'", "''")}'::jsonb), '${userId}')
+      returning id`).split("\n")[0] as string;
+    expect(ok(await db.rpc("blocking_results", { p_revision_id: second }))).toEqual([aside]);
+    // Run again by the current version: the state is the result's.
+    await run(checkId);
+    expect(await stateOf()).toMatchObject({ state: "satisfied", rule_version: 2 });
   });
 
   it("binds a maximum in volts or as a ratio, never a minimum or a current", async () => {
@@ -349,10 +498,14 @@ describe("voltage drop (R52) through the database, the engine and Lean", () => {
       threshold: "4",
       unit: "V",
     });
+    // In volts the reference voltage still says between which conductors: 3,84 V <= 4 V between
+    // phase and neutral, 6,65 V > 4 V between phases.
     const checkId = await check("voltage_drop", volts);
-    const { voltage: _, ...withoutVoltage } = FEEDER;
-    await enterAll(checkId, withoutVoltage);
+    await enterAll(checkId, FEEDER);
     expect((await run(checkId)).displayed_state).toBe("satisfied");
+    const between = await check("voltage_drop", volts);
+    await enterAll(between, { ...FEEDER_WITHOUT_VOLTAGE, line_voltage: ["400", "V"] });
+    expect((await run(between)).displayed_state).toBe("violated");
   });
 });
 

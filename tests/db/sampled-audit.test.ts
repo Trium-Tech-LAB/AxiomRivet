@@ -355,10 +355,18 @@ describe("sampled audit", () => {
       );
   });
 
-  it("reports from the campaign's own rows: unchanged once a subject is disabled", async () => {
+  it("reports from the campaign's own rows: unchanged once a subject is disabled", async ({
+    onTestFinished,
+  }) => {
     // A project of its own, and a rule version enabled for this test only (owner SQL).
     const other = await projectWithAirVelocity(owner.db);
     const version = randomInt(1_000_000, 2_000_000_000);
+    const disable = () =>
+      ownerSql(`set session_replication_role = replica;
+        update public.validation_subject set enabled = false
+        where key = 'duct_air_velocity_max' and version = ${version}`);
+    // While it is enabled, every other result of the rule is to revalidate: never left so.
+    onTestFinished(() => void disable());
     ownerSql(`insert into public.validation_subject (kind, key, version, enabled, rule)
       values ('rule', 'duct_air_velocity_max', ${version}, true, 'duct_air_velocity_max')`);
     const from = new Date(Date.now() - 1000).toISOString();
@@ -400,9 +408,7 @@ describe("sampled audit", () => {
       ["no_gap", 1, 1],
     ]);
     // The operator disables the version (a catalog change no role may make through the API).
-    ownerSql(`set session_replication_role = replica;
-      update public.validation_subject set enabled = false
-      where key = 'duct_air_velocity_max' and version = ${version}`);
+    disable();
     const live = ownerSql(`select count(*) from public.audit_population('${other.projectId}',
       '${from}', now()) where subject_version = ${version}`);
     expect(live).toBe("0");

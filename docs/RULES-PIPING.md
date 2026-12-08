@@ -29,7 +29,7 @@ and the formulas themselves.
 
 | Dimension | Units as written | Reference |
 |---|---|---|
-| pressure | `mCE`, `m CE`, `mWC`, `m WC` (added to `Pa`, `kPa`, `bar`, `mbar`) | `Pa` |
+| pressure | `mCE`, `m CE`, `mWC`, `m WC`, and since the audit of 1.7 `daPa`, `hPa`, `mmCE`, `mm CE`, `mmWC` (added to `Pa`, `kPa`, `bar`, `mbar`) | `Pa` |
 | slope | `mm/m`, `cm/m`, `%` | a ratio, `1` |
 | loss per metre of an insulated pipe | `W/m` | own dimension, `W/m` |
 | volume | `l`, `L` (read by the note reader since R74; the engine has read them since R20) | `m3` |
@@ -47,6 +47,24 @@ and the formulas themselves.
   litre in either case, placed after every unit that starts with it (`l/s`, `l/min`, `l/h` win);
   they are kept out of `ENGINE_UNIT_KINDS` as R57 and R64 did for theirs (`NOTE_UNIT_KINDS` of
   `src/lib/calc-note/numbers.ts`).
+- **Added by the audit of 1.7** (`tests/unit/note-reader-audit.test.ts`). `daPa` is 10 Pa, `hPa`
+  100 Pa, a millimetre of water column (`mmCE`, `mm CE`, `mmWC`, `mm WC`) exactly 9.80665 Pa; a
+  `mm` before a water-column word is no length. A heat transfer coefficient written `W/m².K`,
+  `W/m2.K`, `W/m²K`, `W/(m².K)` or with °C is folded to `w/(m2.k)`, with no kind. A minus sign
+  written as a hyphen, a minus sign (U+2212), or a dash (U+2010 to U+2013) is read: "–7 °C" is
+  −7 °C, no longer 7 °C. A unit that goes on in brackets (`0,45 W/(m³/h)`, `0,5 l/(s.m²)`) is not
+  read in part: the number is counted as not read, as are a range written without spaces
+  (`10-20 Pa`, and `10 000–12 000 m³/h`, whose last three digits were read as a value of 0), a
+  product (`2x16 A`), a power of ten (`1e3 Pa`), a number stuck to a dash after something else
+  (`CTA-12 kW`, the second value of `12 kW–15 kW`) and a head spelt in words (`12 m d'eau`,
+  `12 mm de colonne d'eau`). A lower-case `ce` before a lower-case word is the French
+  demonstrative, no water column (`30 mm ce qui donne` is 30 mm). In a document in English a
+  comma right after a lone zero is a decimal mark (`0,045` is 0.045, it was read as 45). A number alone, with no unit,
+  is still not listed (page and article numbers would flood the list). A number that reads two
+  ways (`1,200`, `1.200`; never one that starts with zero) keeps its mark up to the screen, which
+  offers both readings, and the database refuses a validation that states no value (`AR112`). The
+  datasheet comparison has its own reader and unit list (`src/lib/datasheet/compare.ts`), which
+  this audit lot did not extend.
 - **What the note reader refuses or reads otherwise (review of 1.6, S2).** A thermal conductivity
   written `0,035 W/m.K`, `W/m K`, `W/m·K`, `W/mK`, `W/m-K`, `W/m°C`, `W/m.°C`, `W/m °C`,
   `W/(m.°C)` is folded to the engine's `w/(m.k)` (the unit R77's conductivity input is read in, no

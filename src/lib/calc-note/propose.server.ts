@@ -41,11 +41,11 @@ export type InventoryRun = {
 
 type Item = { quantity: string; value: string; unit: string; passage: string; inputs: string[] };
 
-/** Numbers written in a passage, as values. */
+/** Numbers written in a passage, as readings: the value and whether it has a second meaning. */
 function writtenValues(passage: string, language: NoteLanguage) {
-  return (passage.match(/[-−]?\d(?:[\d   .,]*\d)?/g) ?? [])
-    .map((n) => readNumber(n.trim(), language)?.value)
-    .filter((v): v is string => !!v);
+  return (passage.match(/[-−\u2010-\u2013]?\d(?:[\d   .,]*\d)?/g) ?? [])
+    .map((n) => readNumber(n.trim(), language))
+    .filter((v): v is NonNullable<typeof v> => !!v);
 }
 
 /**
@@ -55,7 +55,7 @@ function writtenValues(passage: string, language: NoteLanguage) {
 export function guardItem(
   fragmentText: string,
   item: Item,
-  candidates: (NoteCandidate & { anchor: unknown })[],
+  candidates: (NoteCandidate & { anchor: unknown; ambiguous?: boolean; rounded?: boolean })[],
   language: NoteLanguage,
 ) {
   const passage = locatePassage(fragmentText, item.passage);
@@ -65,15 +65,29 @@ export function guardItem(
   const same = candidates.filter((c) => c.passage === passage && c.value === item.value);
   const fromReader = same.find((c) => c.label === item.quantity.trim()) ?? same[0];
   const value = fromReader ? item.value : readNumber(item.value.trim(), language)?.value;
-  if (!value || !(fromReader || writtenValues(passage, language).includes(value))) return null;
+  const written = writtenValues(passage, language).filter((w) => w.value === value);
+  if (!value || !(fromReader || written.length > 0)) return null;
   const quantity = item.quantity.trim();
+  // How the number was read stays with the item (the audit of 1.7, C1): a "1,200" or "1.200" has
+  // two meanings and a person chooses one before the item is validated; a stored number with more
+  // than 12 decimals was rounded.
+  const ambiguous = fromReader ? fromReader.ambiguous === true : written.some((w) => w.ambiguous);
+  const where = (fromReader ?? candidates.find((c) => c.passage === passage))?.anchor ?? null;
+  const anchor =
+    where || ambiguous || fromReader?.rounded
+      ? {
+          ...(where as Record<string, unknown> | null),
+          ...(ambiguous && { ambiguous: true }),
+          ...(fromReader?.rounded && { rounded: true }),
+        }
+      : null;
   return {
     passage,
     value,
     unit: item.unit.trim() ? canonicalUnit(item.unit.trim()).unit.slice(0, 20) : null,
     quantity: quantity && findBannedWords(quantity).length === 0 ? quantity : passage.slice(0, 200),
     inputs: item.inputs.map((i) => i.trim()).filter((i) => i.length > 0 && i.length <= 100),
-    anchor: (fromReader ?? candidates.find((c) => c.passage === passage))?.anchor ?? null,
+    anchor,
   };
 }
 
@@ -152,16 +166,16 @@ export async function proposeNoteInventory(
         unit: v.unit,
         label: v.label ?? v.header,
         anchor: v.anchor,
+        ambiguous: v.ambiguous,
+        rounded: v.rounded,
       }));
+    // What the model sees of a candidate: never where it sits nor how it was read.
+    const shown = candidates.map(({ anchor: _, ambiguous: _a, rounded: _r, ...c }) => c);
     let answer: Awaited<ReturnType<InventoryModel["proposeNoteItems"]>>;
     try {
       run.calls++;
       answer = await model.proposeNoteItems(
-        buildInventoryPrompt(
-          fragment,
-          candidates.map(({ anchor: _, ...c }) => c),
-          hints,
-        ),
+        buildInventoryPrompt(fragment, shown, hints),
         {
           id: fragment.id,
           text: fragment.text,
@@ -171,7 +185,7 @@ export async function proposeNoteInventory(
           page: null,
           sheet: fragment.sheet,
         },
-        candidates.map(({ anchor: _, ...c }) => c),
+        shown,
       );
     } catch (error) {
       if (!(error instanceof LlmError)) throw error;
