@@ -3,7 +3,9 @@
 **Status: approved in full** by the maintainer: up to version 1.2 (steps R1 to R48) on
 2026-12-04, version 1.3 (steps R49 to R56) on 2026-12-06, and versions 1.4 to 1.6 (steps R57 to
 R78) on 2026-12-07, with every calculation of every trade, including the ones deferred or left
-out before (section "Every calculation" below). This document
+out before (section "Every calculation" below). Version 1.7 (R79 to R85, section "Contract
+baseline review") is written at the maintainer's request (2026-12-08) and **not approved for
+building**. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -185,6 +187,7 @@ gate, if it has one, has run.
 | 1.4 | Every calculation of CVCD, and low-current systems (CFA) | R19a, R25a, R25b, R26, R29a, R57 to R63 | M-CFA |
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
 | 1.6 | Piping | R71 to R78 | M-piping |
+| 1.7 | Contract baseline review (written 2026-12-08, **not approved**) | R79 to R85 | M-baseline |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -1331,6 +1334,234 @@ R66 (Hazen-Williams), R73 (water friction, through R25a), R76 (gravity flow, by 
 and R77 (insulation heat loss, a logarithm of diameters) use R25b instead of the gate of step
 61: their results carry the assurance `formal_proof` when Lean proves them, and "too close to
 decide" otherwise. The maintainer chose this over the assurance `calculation` on 2026-12-07.
+
+## Contract baseline review (1.7, written 2026-12-08, not approved for building)
+
+**Status.** Written at the maintainer's request (2026-12-08, design thread "baseline review");
+**not approved for building**: `CLAUDE.md` names nothing beyond 1.6, and nothing below is built
+until the maintainer approves it and `CLAUDE.md` names it. The scope changes it needs are listed
+at the end of this section.
+
+**Purpose.** When a job starts, the contractor receives the whole contract baseline (R6, R8): the
+CCAP, the CCTP of each work package, the DPGF, the drawings, the schedules and the project
+manager's technical notes. During the preparation period, the contractor reviews it for gaps and
+inconsistencies to raise with the project manager before the studies build on them. The review
+runs every pass the tool already has across the baseline at once, on its own screen ("Baseline
+review", French catalog "Revue de la base marché"), apart from the studies; what it finds reaches
+the studies only through a person's decision, recorded in the requirement register.
+
+**What it is not.** It gives no score, no percentage, no colour and no statement on a document,
+a work package or the baseline (invariant 1, PRD "no score"): a document with no finding is not
+a reliable document, only one where the passes below found nothing (the silent misses of the
+section "Continuous improvement"). The "confidence score per document" first asked for is
+replaced by the reading sheet of R79, a set of counts, each opening its list. It sends nothing to
+the project manager: it exports a list a person sends. It runs no rule on a value nobody
+validated as a check result: such a run shows possible gaps only (R82).
+
+**What already exists and is reused, not rebuilt**: the bulk intake and classification, with
+duplicates and indices (R8); the baseline in force at a date and the change orders (R6, R35);
+the equipment tags read on drawings and reconciled with schedules and the DPGF (R21); the
+requirement proposals of step 20 of v2 (one bounded call per fragment, citation checked); the
+server's own finder of two cited passages stating different values of one quantity (R43, design
+decision 3); the interface proposals and their flags (R38); the order of precedence and the
+precedence between regulation, standard and contract (R18, R36); the calculation-note reader and
+its inventory (R19); the generic rule kinds (R20); the validation statuses, feedback and sampled
+audit (R5a, R5b); the call log and the monthly call cap (R1a).
+
+**Cost, stated before any run.** A CVCD work package with its common pieces is of the order of
+2,000 to 4,000 fragments, at most one model call each (an estimate, not a measurement): on the
+provisional default model, cents to a few dollars per run depending on the provider's price, and
+hours if run one bounded batch per click as today. Hence the background run of R79, the quote of
+R81, and the reuse of every earlier answer whose fragment did not change (R84).
+
+| R | Step | Depends on | Phase |
+|---|---|---|---|
+| R79 | Review run and per-document reading sheet | R8, R35 | A, no model |
+| R80 | Checks across pieces without a model | R79, R18, R21 | A, no model |
+| R81 | Requirements and differing values across pieces | R79, R38, R43 | B, model, quoted |
+| R82 | Calculations on the project manager's tables, possible gaps only | R81, R19, R20 | C, model and engine |
+| R83 | Triage of findings and their outputs | R80 | all |
+| R84 | Rerun after a change order, compared with the previous run | R83, R35 | D |
+| R85 | Measurement M-baseline on a real contract baseline | R79 to R84 | gate |
+
+R83 is built with R80, so that the first findings can already be triaged; R81 and R82 add
+finding kinds to the same register.
+
+### R79 — Review run and per-document reading sheet (new)
+
+A review run is an inserted row: the project, the baseline date it reads (the baseline in force
+at that date, R35), the documents it covers with their SHA-256, the versions of the tool, of
+each prompt and of each rule it uses, who started it and when, and the passes chosen (A alone,
+or A with B and C for chosen work packages). One run at a time per project. A run is a
+server-side job in bounded batches, resumable after a restart, cancellable, with its progress on
+screen; it stops cleanly at the monthly call cap (R1a) or at the run's own cap (R81), saying so,
+and what it has done stays. Only the project's owner and administrators, and the internal party's
+change managers, start a run; an external design office never sees the screen (R11).
+
+For each document of the run, a **reading sheet**: kind, work package, index, date and language
+as confirmed at intake; pages with a text layer and pages without one, which are listed as not
+read (OCR of a scanned specification stays excluded by `CLAUDE.md`); fragments read; DPGF rows
+read and skipped (invariant 5); each pass, run, not applicable (with why) or not run (with why);
+findings by kind; findings still to triage. Every figure opens the list it counts (rule of step
+26 of v2). The one-line statement of the screen, from the catalogs, passes the banned-word
+lists: "What was read and checked, never an opinion on the documents." / "Ce qui a été lu et
+vérifié, jamais un avis sur les pièces."
+
+**Done when**: on the fabricated baseline of R8 (about fifteen pieces, one with a page without a
+text layer), a run lists every piece with its sheet and every count equals the length of the
+list it opens (test); the page without a text layer is listed as not read (test); a run
+interrupted by a restart resumes without a second call for a done fragment (test); a run stops
+at the call cap and says so (test); an external design office account reads nothing of the
+screen (database test); the screen holds no score, percentage or colour per document (E2E,
+both languages, with the banned-word check).
+
+### R80 — Checks across pieces without a model (new)
+
+Four passes, deterministic, run on every review:
+
+1. **Pieces listed and pieces received.** The list of contract pieces the CCAP (or the
+   commitment act) states is recorded by a person, as the order of precedence is (R18): title,
+   kind, index and date per line, with the citation of the clause; the tool proposes the lines it
+   reads in the cited clause and the person confirms them. Compared with the pieces received:
+   listed and not received, received and not listed, index or date different.
+2. **CCTP and DPGF.** The DPGF mapping (R8) gains an optional article column; without it, a
+   number at the start of the designation is read as the article. Each CCTP article at the
+   lowest level of its work package is matched by number with the DPGF rows: an article without
+   a row, a row whose article no CCTP of that work package has, and the rows and articles left
+   unmatched for want of a number, counted. Price columns stay never read; quantities are not
+   compared.
+3. **Equipment tags.** The reconciliation of R21 run over the baseline's drawings, schedules and
+   DPGF; each of its gaps becomes a finding citing both sides.
+4. **Indices.** A piece of the baseline that another piece cites at a different index (an index
+   written next to the piece's code or title in a fragment).
+
+Each finding is a row of the review register (R83) with its kind, its sources (fragment and
+exact passage, or sheet and row) and the object it is about (an article number, a tag, a piece).
+A finding on a fire safety item (a smoke control, fire detection or sprinkler work package, or a
+fire safety equipment of R27/R61) carries the statements of the section "Fire safety".
+
+**Done when**: on the fabricated baseline with planted gaps (a listed piece missing, an
+unlisted piece, an index mismatch, a CCTP article without a DPGF row and the reverse, a tag on a
+drawing missing from the schedule), each planted gap is found with its sources (test); a
+general article ("Généralités") without a number match is counted as unmatched, not reported as
+missing (test); a DPGF price column is never read (test); every finding cites an exact substring
+of a fragment of the baseline in force (database test).
+
+### R81 — Requirements and differing values across pieces (new)
+
+For the work packages the person chooses, the requirement proposals of step 20 run over the
+baseline's fragments not yet proposed with the same prompt version and model, and land in the
+requirement register as `proposed`, as if proposed from the register's own screen: no second
+pipeline, and the spending is not lost, since the studies need those requirements anyway.
+
+**Quote first.** Before the run, the screen shows the fragments to send, the calls (at most one
+per fragment), the token range from the call log's averages, and, when the deployment
+administrator entered the provider's prices per million tokens (two optional fields this step
+adds to the model settings of R1a), the cost range; the
+person sets the run's cap in calls and confirms. No quote, no call.
+
+**Differing values.** From the proposed and validated requirements, the server (never the model)
+pairs two requirements from different pieces, or from different articles of one piece, that
+name the same object (the same tag, the same room or zone label, or the same article) and state
+the same quantity with different values, compared by the engine on their values and units, as
+R43 does; each pair is a finding "differing values", both passages side by side, with the order
+of precedence of R18 beside them. A general value and a value for one room are different objects
+and are never paired.
+
+**Interfaces.** The interface proposals of R38 run over the fragments that name another work
+package; R38's own flags (an item no piece assigns, or that two work packages both assign) become
+findings once a person has validated the items, and the proposals waiting for validation are
+counted.
+
+**Done when**: a quote is shown and nothing is called before confirmation (test); a run stops at
+its cap (test); a fragment already proposed with the same prompt version and model is not sent
+again (test); on fabricated pieces, a planted pair of differing values on one tag is found, and
+a general value against a room's value is not (test); a model answer citing a passage absent
+from its fragment yields no finding (test); a decoy instruction in a fragment yields no finding
+and no validated item (test, invariant 7).
+
+### R82 — Calculations on the project manager's tables, possible gaps only (new)
+
+The schedules and technical notes of the baseline (airflow tables per room, balances, heat
+balances) are read with the calculation-note reader and inventory of R19; their items stay
+proposed. On those proposed values, the engine runs the generic rule kinds that need no other
+input: `sum_balance` (a stated total against its rows, supply against extract per zone),
+`stated_result_consistency` (a stated result against its stated inputs, such as a flow against
+velocity and section), and `ratio_min` or `ratio_max` against a requirement of R81 on the same
+object. Because no person validated those values, a run is never a check result (invariant 1):
+a violation is shown as a finding "possible gap, computed on values nobody validated", with the
+rule's status and assurance; a run that finds no gap is shown as nothing and counted as "no gap
+found on values nobody validated: not a result", the display rule fire safety rules already
+follow. When a person validates the values and the requirement, the finding offers to create
+the check through the existing path (R19, R19a), which then gives a check result like any other.
+
+**Done when**: on a fabricated airflow table with a planted wrong total and a planted supply and
+extract imbalance, both are shown as possible gaps with their passages (test); the correct rows
+are shown nowhere and counted (test); no `satisfied` result exists before a person validates the
+values (database test); a check created from a finding after validation gives the result the
+engine and Lean give on the same values (database test).
+
+### R83 — Triage of findings and their outputs (new)
+
+The review register holds every finding of R80 to R82; a status is recorded by a person as
+inserted rows (invariant 6): `to_triage` (the default), then one of:
+
+- `dismissed`, with a reason from a list (a legitimate difference, a general clause, already
+  covered elsewhere, other with a comment);
+- `question`: kept in the list of points to clarify with the project manager, exported to Excel
+  in the locale active at export time, each line with its sources; the tool sends nothing;
+- `decided`: the person chooses the value or the side that applies; when it is a requirement,
+  the choice is recorded in the requirement register as a validated version citing the chosen
+  passage, through the register's own action (invariant 3); otherwise the decision is kept with
+  its reason.
+
+Nothing of the review appears on the studies' screens (checks, notes, register, steering)
+except through those decisions: the studies read the requirement register, never a finding. A
+finding of R80's CCTP and DPGF pass or of R81's interface pass, once `decided` as such, can be
+cited later as the trace that the item was missing from the contract (contract-status axis,
+invariant 4). Each finding has the feedback button of R5a; each pass is a subject of the R5a
+catalog, shipped `not_validated`; the sampled audit of R5b draws findings and documents without
+findings alike.
+
+**Done when**: a finding cannot change status without a person's action (database test); the
+history of a finding stays readable after each change (database test); the export lists the
+`question` findings with their sources in both locales (test); a `decided` requirement appears
+in the register as validated by that person, and no finding appears on the studies' screens
+(E2E).
+
+### R84 — Rerun after a change order, compared with the previous run (new)
+
+After a change order is accepted (R35), or at any time, a new run reads the baseline in force at
+its own date. A document with the same SHA-256 and a fragment with the same text reuse their
+earlier proposals and readings without a model call. Each finding is keyed by its kind, its
+object and the text of its sources; the screen compares the run with the previous one: new,
+lifted (its source changed or left the baseline), unchanged, changed. An unchanged finding keeps
+its triage; a finding whose source changed comes back to `to_triage`, with its earlier triage
+shown. Earlier runs stay readable.
+
+**Done when**: on the fabricated baseline, a change order that replaces one piece gives a run
+that calls the model only for that piece's changed fragments (test), lifts the findings of the
+replaced passages, keeps the dismissal of an unchanged finding and brings back a finding whose
+passage changed (test); the previous run stays readable (database test).
+
+### R85 — Measurement M-baseline on a real contract baseline (new)
+
+On one real baseline, run on the deployment that holds it: counts only (`pnpm measure`, rules of
+`CLAUDE.md` "Confidentiality"): findings per kind, the share dismissed per kind (the
+false-alarm proxy), the time to triage, calls and tokens per run and per rerun, documents and
+pages not read. Gate of 1.7; no figure is invented while it waits.
+
+### What this section needs before any build
+
+- The maintainer's approval of 1.7, and `CLAUDE.md` naming R79 to R85 in its scope.
+- A scope decision: R82 runs the engine on values nobody validated, shown as possible gaps only;
+  `CLAUDE.md` allows engine results only on validated values today.
+- An `expert` review of the schema (review runs, findings, their statuses, the key of R84) and of
+  the trust boundary of R81 (injected instructions in a baseline fragment), per `CLAUDE.md`.
+- Field input: whether real baselines usually hold the project manager's calculation tables or
+  notes (it decides R82's value), and which inconsistencies proved costly on past jobs (it ranks
+  R80's passes).
+- A real baseline for R85.
 
 ## Lean feasibility
 
