@@ -277,6 +277,27 @@ describe("R82: the arithmetic of a table", () => {
     expect(roundingAllowance(["100", "100", "200.5"])).toBe("1.05");
   });
 
+  it("leaves a total to a person when a cell of its column could not be read", () => {
+    const at = (cell: string) => ({
+      anchor: { format: "xlsx" as const, sheet: "Bilan", cell, formula: null, hidden: false },
+      header: null,
+    });
+    const rows = [
+      value({ value: "500", label: "Local 1", fragment: 1, ...at("C2") }),
+      value({ value: "500", label: "Local 2", fragment: 2, ...at("C3") }),
+      value({ value: "1200", label: "Total", fragment: 4, ...at("C5") }),
+    ];
+    // Read whole, the column would show a gap against 1000; with C4 unread its sum is unknown.
+    expect(tableChecks(rows)).toHaveLength(1);
+    const unread = [
+      { reason: "formulaWithoutResult" as const, sheet: "Bilan", cell: "C4", formula: "B4*2" },
+    ];
+    expect(tableChecks(rows, unread)).toEqual([]);
+    // An unread cell in another column or sheet leaves this total checked.
+    const elsewhere = unread.map((u) => ({ ...u, cell: "D4" }));
+    expect(tableChecks(rows, elsewhere)).toHaveLength(1);
+  });
+
   it("sums the values above a total, within one table", () => {
     const checks = tableChecks([
       value({ value: "450", label: "Bureau 1", fragment: 1 }),

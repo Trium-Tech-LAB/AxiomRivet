@@ -13,7 +13,8 @@
 // decimal shown, per value summed. No normative value is used. A run that finds no gap is counted
 // by the caller, never listed (R82).
 
-import type { StatedValue } from "../calc-note/extract";
+import type { StatedValue, ValueAnchor } from "../calc-note/extract";
+import type { UnreadableItem } from "../calc-note/read";
 import type { EngineRuleId } from "../checks/rules";
 
 export type TableValue = Pick<
@@ -91,6 +92,33 @@ function columnOf(v: TableValue): string | null {
   return `${table}|${a.cell.replace(/[0-9]+$/, "")}`;
 }
 
+/**
+ * The column of a table a value or an unreadable cell sits in, by position only ("*": the whole
+ * table, where a position cannot be told: a PDF page, a paragraph outside a table).
+ */
+function positionOf(a: ValueAnchor): string {
+  if (a.format === "docx")
+    return a.cell ? `t${a.cell.table}|c${a.cell.column}` : `p${a.paragraph}|*`;
+  if (a.format === "pdf") return `page${a.page}|*`;
+  return `s${a.sheet}|${a.cell.replace(/[0-9]+$/, "")}`;
+}
+
+/** Where the reader found a cell it could not read: no total in that column is computed. */
+function blockedPlaces(unreadable: UnreadableItem[]): Set<string> {
+  const out = new Set<string>();
+  for (const u of unreadable) {
+    if (u.reason === "valueOutOfRange") out.add(positionOf(u.anchor));
+    else if (u.reason === "cellError" || u.reason === "formulaWithoutResult")
+      out.add(`s${u.sheet}|${u.cell.replace(/[0-9]+$/, "")}`);
+  }
+  return out;
+}
+
+const blockedBy = (blocked: Set<string>, v: TableValue) => {
+  const at = positionOf(v.anchor);
+  return blocked.has(at) || blocked.has(`${at.split("|")[0]}|*`);
+};
+
 // A value read with two possible meanings ("1,200") waits for a person: never computed on.
 const usable = (v: TableValue) =>
   v.unit !== null && v.kind !== null && !v.ambiguous && !v.value.startsWith("-");
@@ -99,9 +127,10 @@ const usable = (v: TableValue) =>
  * Totals against the values above them in their column, within one table. A subtotal adds up the
  * rows since the last total; a grand total after subtotals adds up those subtotals. Whenever the
  * scope of a total cannot be told (rows left after the last subtotal, a second total, a value the
- * check cannot take), the total is left to a person, never checked on a partial sum.
+ * check cannot take, a cell of the column the reader could not read), the total is left to a person,
+ * never checked on a partial sum.
  */
-function totals(values: TableValue[]): TableCheck[] {
+function totals(values: TableValue[], blocked: Set<string>): TableCheck[] {
   const out: TableCheck[] = [];
   type Column = { parts: TableValue[]; subtotals: TableValue[]; tainted: boolean; totals: number };
   const columns = new Map<string, Column>();
@@ -109,6 +138,7 @@ function totals(values: TableValue[]): TableCheck[] {
     // Operands of the total's own unit only: a column mixing units is left to a person.
     const same = operands.filter((p) => p.kind === total.kind && p.unit === total.unit);
     if (same.length < 2 || same.length !== operands.length || same.length > 200) return;
+    if ([total, ...same].some((v) => blockedBy(blocked, v))) return;
     out.push({
       kind: "table_total",
       object: `${total.header ?? columnOf(total)} | ${total.label}`.slice(0, 200),
@@ -247,7 +277,15 @@ function balances(values: TableValue[]): TableCheck[] {
 }
 
 /** Every check the tables of one piece give, in reading order. */
-export function tableChecks(values: TableValue[]): TableCheck[] {
+export function tableChecks(
+  values: TableValue[],
+  /** What the reader could not read: a total whose column holds one is not computed. */
+  unreadable: UnreadableItem[] = [],
+): TableCheck[] {
   const ordered = [...values].sort((a, b) => a.fragment - b.fragment || a.offset - b.offset);
-  return [...totals(ordered), ...velocities(ordered), ...balances(ordered)];
+  return [
+    ...totals(ordered, blockedPlaces(unreadable)),
+    ...velocities(ordered),
+    ...balances(ordered),
+  ];
 }

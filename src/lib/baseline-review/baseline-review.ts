@@ -10,7 +10,7 @@ import { resolveModel } from "../model-settings/settings.server";
 import { REQUIREMENT_PROMPT_VERSION } from "../requirements/prompt";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
-import { allIn } from "../tags/tags.server";
+import { all, allIn } from "../tags/tags.server";
 import { exportQuestions } from "./export.server";
 import { type Piece, proposeLines, proposeMatch } from "./piece-list";
 import { quoteFor } from "./quote";
@@ -54,12 +54,14 @@ async function piecesInForce(
   projectId: string,
   effectiveOn: string,
 ) {
-  const rows = await supabase.rpc("baseline_in_force", {
-    p_project_id: projectId,
-    p_effective_on: effectiveOn,
-  });
-  if (rows.error) throw new Error(rows.error.message);
-  const ids = [...new Set((rows.data ?? []).map((r) => r.document_id))];
+  const rows = await all((from, to) =>
+    supabase
+      .rpc("baseline_in_force", { p_project_id: projectId, p_effective_on: effectiveOn })
+      .order("document_id")
+      .order("entry_id")
+      .range(from, to),
+  );
+  const ids = [...new Set(rows.map((r) => r.document_id))];
   const docs = await allIn(ids, (chunk, from, to) =>
     supabase
       .from("document")

@@ -1152,7 +1152,7 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   // so that a rerun on the new index finds the same objects (R84).
   const piece = doc?.number ?? doc?.file_name ?? next.document_id;
   const stored = await fragmentsOf(ctx.user, [next.document_id]);
-  const checks = tableChecks(reading.values);
+  const checks = tableChecks(reading.values, reading.unreadable);
   counts.checks = checks.length;
   for (const check of checks) {
     const cites = check.cites.flatMap((v) => {
