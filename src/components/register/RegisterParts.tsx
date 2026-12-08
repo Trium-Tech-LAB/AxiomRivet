@@ -3,7 +3,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { LinksPanel } from "@/components/links/LinksPanel";
-import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
+import {
+  defaultMapping,
+  initialMapping,
+  SheetMapping,
+  sheetSource,
+} from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -804,7 +809,10 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
         <SheetMapping
           sheets={sheets}
           sheet={sheet}
-          onSheet={setSheet}
+          onSheet={(name) => {
+            setSheet(name);
+            setMapping(defaultMapping(sheets.find((s) => s.name === name)));
+          }}
           mapping={mapping}
           onMapping={setMapping}
         />

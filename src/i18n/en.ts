@@ -633,6 +633,8 @@ export const en = {
     },
     import: "Import comments",
     codeCell: "Review code cell (e.g. B1)",
+    headerRow: "Row of the column headers",
+    headerRowOption: "Row {row}: {headers}",
     savedMapping: "Mapping of this project used.",
     changeMapping: "Change",
     duplicate: "This file was already imported. Nothing was duplicated.",

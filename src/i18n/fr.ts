@@ -638,6 +638,8 @@ export const fr: Messages = {
     },
     import: "Importer les remarques",
     codeCell: "Cellule du code de visa (ex. B1)",
+    headerRow: "Ligne des en-têtes de colonnes",
+    headerRowOption: "Ligne {row} : {headers}",
     savedMapping: "Correspondance du projet utilisée.",
     changeMapping: "Modifier",
     duplicate: "Ce fichier a déjà été importé. Rien n'a été dupliqué.",

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
+import { COMMENT_HEADER, columnsAt, startingHeaderRow } from "@/lib/comments/header-row";
 import {
   type CommentImportResult,
   type CommentSource,
@@ -20,8 +21,6 @@ import { selectClass } from "@/lib/utils";
 
 type Sources = Awaited<ReturnType<typeof listCommentSources>>;
 type FileKind = CommentSource["type"];
-
-const COMMENT_HEADER = /remarque|comment|observation|avis/i;
 
 function kindOf(name: string): FileKind | null {
   const extension = name.toLowerCase().split(".").pop();
@@ -103,7 +102,10 @@ export function SheetMapping({
 }) {
   const t = useT();
   const id = useId();
-  const columns = sheets.find((s) => s.name === sheet)?.columns ?? [];
+  const selected = sheets.find((s) => s.name === sheet);
+  const headerRow = Number(mapping.headerRow) || selected?.headerRow || 1;
+  const columns = columnsAt(selected, headerRow);
+  const rows = selected?.rows ?? [];
   return (
     <fieldset className="flex flex-wrap items-end gap-4 rounded-md border p-4">
       <legend className="px-1 text-sm font-medium">{t("comments.mapping")}</legend>
@@ -122,6 +124,38 @@ export function SheetMapping({
           ))}
         </select>
       </div>
+      {/* A title block above the headers: the person says which row holds them (audit lot 4). */}
+      {rows.length > 1 && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-header-row`}>{t("comments.headerRow")}</Label>
+          <select
+            id={`${id}-header-row`}
+            className={`${selectClass} max-w-xs`}
+            value={headerRow}
+            onChange={(event) => {
+              const row = Number(event.target.value);
+              // The columns are those of the new row: the fields start again from it.
+              onMapping({
+                ...defaultMapping(selected, row),
+                ...(mapping.codeCell && { codeCell: mapping.codeCell }),
+              });
+            }}
+          >
+            {rows.map((r) => (
+              <option key={r.row} value={r.row}>
+                {t("comments.headerRowOption", {
+                  row: r.row,
+                  headers: r.columns
+                    .map((c) => c.header)
+                    .filter(Boolean)
+                    .join(" · ")
+                    .slice(0, 80),
+                })}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {FIELDS.map(([field, label]) => (
         <div key={field} className="flex flex-col gap-2">
           <Label htmlFor={`${id}-${field}`}>{t(label)}</Label>
@@ -179,6 +213,7 @@ export function sheetSource(sheet: string, mapping: Record<string, string>): Com
       workPackage: mapping.workPackage || null,
       dueDate: mapping.dueDate || null,
     },
+    headerRow: Number(mapping.headerRow) || null,
     codeCell: mapping.codeCell || null,
   };
 }
@@ -189,19 +224,31 @@ export function initialMapping(sheets: SheetPreview[], saved: SavedMapping | nul
     return {
       sheet: saved.sheet,
       mapping: Object.fromEntries(
-        Object.entries({ ...saved.mapping, codeCell: saved.codeCell }).filter(
-          (e): e is [string, string] => typeof e[1] === "string",
-        ),
+        Object.entries({
+          ...saved.mapping,
+          codeCell: saved.codeCell,
+          headerRow: saved.headerRow ? String(saved.headerRow) : null,
+        }).filter((e): e is [string, string] => typeof e[1] === "string"),
       ),
     };
-  const first =
-    sheets.find((s) => s.columns.some((c) => COMMENT_HEADER.test(c.header))) ?? sheets[0];
+  const names = (s: SheetPreview) =>
+    columnsAt(s, startingHeaderRow(s)).some((c) => COMMENT_HEADER.test(c.header));
+  const first = sheets.find(names) ?? sheets[0];
   return { sheet: first?.name ?? "", mapping: defaultMapping(first) };
 }
 
-function defaultMapping(selected: SheetPreview | undefined): Record<string, string> {
-  const comment = selected?.columns.find((c) => COMMENT_HEADER.test(c.header));
-  return { comment: comment?.letter ?? selected?.columns[0]?.letter ?? "" };
+/** The fields a form starts from on a sheet, read on `row` or on the row the sheet starts from. */
+export function defaultMapping(
+  selected: SheetPreview | undefined,
+  row: number | null = startingHeaderRow(selected),
+): Record<string, string> {
+  const columns = columnsAt(selected, row);
+  const comment = columns.find((c) => COMMENT_HEADER.test(c.header));
+  return {
+    comment: comment?.letter ?? columns[0]?.letter ?? "",
+    // Kept only when a person, or the names of the headers, moved it off the detected row.
+    ...(row && row !== selected?.headerRow && { headerRow: String(row) }),
+  };
 }
 
 export function CommentsPanel({ projectId, sources }: { projectId: string; sources: Sources }) {
