@@ -106,6 +106,8 @@ function do1Expected(): Record<string, string[]> {
     "document_share",
     // Audit lot 3: nor a signed acknowledgement of a revision (masked-results.test.ts).
     "fire_safety_acknowledgement",
+    // Audit lot 2b: nor a change of owner (ownership-transfer.test.ts).
+    "project_owner_change",
     // R12a: an external account reads no link, flag or impact decision; the kept impacts of its
     // packages in its scope only (linked-documents.test.ts), none in this fixture.
     "entry_flag",

@@ -327,6 +327,38 @@ export const en = {
       enrolFailed: "The second factor could not be set up. Reload the page to try again.",
     },
   },
+  ownership: {
+    title: "Project owner",
+    intro:
+      "The owner manages the members of the project and may pass it to another account of the organisation that has full access and holds no checking or approval role on it. The new owner becomes an administrator of the project; you stay a member with your roles. The transfer and its reason are recorded in the audit trail.",
+    formLabel: "Pass the project {name} to another account",
+    owner: "Current owner: {email}",
+    newOwner: "New owner",
+    choose: "Choose an account",
+    reason: "Reason",
+    transfer: "Transfer ownership",
+    confirm:
+      "Pass the project {name} to {email}? Only the new owner or a deployment administrator can undo it.",
+    none: "No other account can receive this project: the new owner needs an active account with full access, and no checking or approval role on the project.",
+    history: "Changes of owner",
+    change: "{date}: from {from} to {to}, by {author}. Reason: {reason}",
+    changeByAdmin:
+      "{date}: from {from} to {to}, by {author} as deployment administrator. Reason: {reason}",
+    adminTitle: "Project owners",
+    adminIntro:
+      "A deployment administrator may pass any project to another account, for instance when its owner has left. You see only the name of each project and its owner, not its content. Each transfer and its reason are recorded in the audit trail.",
+    project: "Project",
+    chooseProject: "Choose a project",
+    projectOption: "{name} (owner: {email})",
+    noProject: "No project yet.",
+    errors: {
+      forbidden:
+        "Only the owner of the project or a deployment administrator transfers it, and never to the account that already owns it.",
+      notEligible:
+        "This account cannot receive the project: it needs an active account with full access, and no checking or approval role on the project.",
+      invalid: "The transfer was refused. Give a reason and choose an account from the list.",
+    },
+  },
   accounts: {
     title: "Accounts",
     intro:
@@ -1345,6 +1377,7 @@ export const en = {
       sign: "Sign the acknowledgement",
     },
     members: "Members and roles",
+    owner: "(owner of the project)",
     email: "E-mail of the account",
     role: "Role",
     revoke: "Remove",

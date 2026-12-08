@@ -290,7 +290,8 @@ describe("the catalog (design test 2)", () => {
         'may_import', 'require_importer', 'follows_remark', 'reads_reply',
         'readable_replies', 'holds_hidden_row', 'import_specification',
         'import_change_order', 'import_site_minutes', 'stage_intake', 'import_comments',
-        'attach_review_return', 'import_reply_sheet', 'import_execution_document'])
+        'attach_review_return', 'import_reply_sheet', 'import_execution_document',
+        'transfer_project_ownership', 'transferable_projects', 'project_owner_changes'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -461,6 +462,11 @@ describe("the catalog (design test 2)", () => {
         // The revisions the caller reads whose deliverable changed since they were submitted.
         "stale_revisions",
       ],
+      // Audit lot 2b: the owner of the project or a deployment administrator passes it on; the
+      // list answers with the caller's own projects, or with every project by name and owner
+      // for a deployment administrator.
+      // The changes of owner, for the accounts that read every work package of the project.
+      ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,
       // one of ours with the remark and the change order in scope.
       changeOrders: [
