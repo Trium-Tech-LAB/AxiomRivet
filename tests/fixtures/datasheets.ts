@@ -1,7 +1,7 @@
 // Fabricated project of the datasheet comparison bench (R22, evals/DATASHEET.md). Fictional
 // "Collège des Saules", work packages CVC (HVAC), DES (smoke control) and, from R55, CFO
-// (electrical power), from R62, CFA (low-current systems) and, from R69, SPK (sprinkler systems).
-// Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
+// (electrical power), from R62, CFA (low-current systems), from R69, SPK (sprinkler systems) and,
+// from R78, PIP (piping). Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
 // by a practitioner. Written into files/ by generate.ts. The expected comparisons (the oracle)
 // live in evals/datasheet/cases.ts, never here: this file is what an import would see.
 import { Document, Packer, Paragraph } from "docx";
@@ -25,7 +25,10 @@ export type DsPieceKey =
   | "ft-poe-01"
   | "cctp-spk"
   | "ft-spk-01"
-  | "ft-pmp-01";
+  | "ft-pmp-01"
+  | "cctp-pip"
+  | "ft-cir-01"
+  | "ft-vas-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
@@ -37,7 +40,7 @@ export type DsPiece = {
   /** Whether a contract piece is in the baseline in force (the old CCTP was taken out of it). */
   inForce?: boolean;
   /** A datasheet's register entry, its work package and the language of its text. */
-  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" };
+  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | "PIP" };
   language: "french" | "english";
   sections: readonly Section[];
 };
@@ -736,6 +739,123 @@ export const DS_PIECES: readonly DsPiece[] = [
       },
     ],
   },
+  // R78: the piping package, its contract piece and two datasheets (a circulating pump, French, and
+  // an expansion vessel with its insulated connection pipe, English). Piping is not fire safety:
+  // a value within its bound is shown. Decoys: a pressure class (PN 16, PN 10) and nominal
+  // diameters (DN 50) and a thread size, "MCE" with a capital M (mega), a unit inside a word
+  // ("barres", "barrel", "litres"), a multiplier before a flow, a temperature before a pressure,
+  // a head written beside a pump speed ("12 m CE à 1 450 min-1"), a thermal conductivity in W/m.K
+  // (a unit that goes on), and a head with a space inside its unit ("m CE").
+  {
+    key: "cctp-pip",
+    file: "datasheet-cctp-pip.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Circulateur CIR-01",
+        body: [
+          "La hauteur manométrique du circulateur CIR-01 au point de fonctionnement est d'au moins 9 mCE.",
+          "Le débit nominal du circulateur CIR-01 est d'au moins 12 m³/h.",
+          "La puissance électrique absorbée par le circulateur CIR-01 est d'au plus 0,75 kW.",
+          "La pression maximale de service du circulateur CIR-01 est d'au moins 10 bar.",
+          "Le débit minimal du circulateur CIR-01 en régime réduit est d'au plus 600 l/h.",
+          "Le corps du circulateur CIR-01 est de classe de pression PN 16.",
+          "Le débit maximal réglable du circulateur CIR-01 est d'au moins 20 m³/h.",
+          "La hauteur manométrique du circulateur CIR-01 à débit nul est d'au plus 15 mCE.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Vase d'expansion VAS-01 et calorifuge ISO-01",
+        body: [
+          "Le volume utile du vase d'expansion VAS-01 est d'au moins 300 l.",
+          "La pression de gonflage du vase d'expansion VAS-01 est d'au moins 1,5 bar.",
+          "La perte linéique des tuyauteries calorifugées ISO-01 est d'au plus 15 W/m.",
+          "La pression maximale de service du vase d'expansion VAS-01 est d'au moins 600 kPa.",
+          "La pression d'ouverture de la soupape de sécurité du vase d'expansion VAS-01 est d'au plus 3 bar.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-cir-01",
+    file: "datasheet-cir-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-PIP-CIR-01", title: "Fiche technique CIR-01", workPackage: "PIP" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du circulateur à rotor noyé Fictive Hydro FH-40, repère du projet CIR-01.",
+          // Decoys: a pressure class, a nominal diameter and a thread size.
+          "Raccordement : brides PN 16, DN 50, taraudage de purge 1/2 po.",
+          // Decoy: a unit inside a word ("barres").
+          "Fourniture : 6 barres de fixation et 5 litres de fluide de remplissage.",
+          // Decoy: a multiplier before a flow.
+          "Version double : deux circulateurs en parallèle, 2 x 4 l/s en tout.",
+          // Decoy: "MCE" with a capital M is a mega prefix, never a metre of water column.
+          "Hauteur maximale de refoulement à l'essai : 14 MCE.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performances",
+        body: [
+          "Hauteur manométrique au point de fonctionnement : 85 kPa.",
+          "Débit nominal du circulateur : 4 l/s.",
+          "Puissance électrique absorbée : 900 W.",
+          "Pression maximale de service : 1 200 kPa.",
+          // A range: no single value, a person compares.
+          "Plage de débit réglable : de 2 à 18 m³/h.",
+          // A class: a person compares.
+          "Classe de pression du corps : PN 16.",
+          // A head with a space inside the unit, beside a pump speed ("min-1" goes on).
+          "Hauteur à débit nul : 12 m CE à 1 450 min-1.",
+          // A temperature before a pressure; the test pressure has no requirement.
+          "Température maximale du fluide : 110 °C, pression d'épreuve du corps : 1 600 kPa.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-vas-01",
+    file: "datasheet-vas-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-PIP-VAS-01", title: "Datasheet VAS-01", workPackage: "PIP" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Vessels FV-300 diaphragm expansion vessel, project tag VAS-01, with its insulated connection pipe, project tag ISO-01.",
+          // Decoys: a pressure class, a nominal diameter, a thread size, a unit inside a word
+          // ("barrel") and a unit written out in full ("litres").
+          "Connection: PN 10 flanges, DN 50, 1/2 in. drain plug, 6 barrel clamps in the kit.",
+          "The factory nitrogen fill is 3 litres, and the make-up tank holds 40 litres.",
+          // Decoy: a thermal conductivity in W/m.K is another unit (it goes on).
+          "Thermal conductivity of the insulation: 0.035 W/m.K, thickness 30 mm.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Useful volume of the vessel: 250 l.",
+          "Pre-charge pressure of the vessel: 1200 mbar.",
+          "Heat loss of the insulated connection pipe: 12 W/m.",
+          "Maximum working pressure of the vessel: 6 bar.",
+          // A temperature before a pressure; the test pressure has no requirement.
+          "Fluid temperature range: -10 to 110 °C, test pressure of the shell: 9 bar.",
+        ],
+      },
+    ],
+  },
 ];
 
 export type DsQuantity = {
@@ -755,7 +875,9 @@ export type DsQuantity = {
     | "electric_charge"
     | "duration"
     | "device_count"
-    | "k_factor";
+    | "k_factor"
+    | "volume"
+    | "power_per_length";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -770,8 +892,8 @@ export type DsVersion = { status: "proposed" | "validated" | "rejected"; quantit
  */
 export type DsRequirement = {
   key: string;
-  piece: "cctp" | "cctp-old" | "cctp-cfo" | "cctp-cfa" | "cctp-spk";
-  workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | null;
+  piece: "cctp" | "cctp-old" | "cctp-cfo" | "cctp-cfa" | "cctp-spk" | "cctp-pip";
+  workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | "PIP" | null;
   passage: string;
   versions: readonly DsVersion[];
 };
@@ -1038,6 +1160,31 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
     key,
     piece: "cctp-spk" as const,
     workPackage: "SPK" as const,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R78: the circulating pump CIR-01 and the expansion vessel VAS-01 with its insulated pipe
+  // ISO-01, piping package.
+  ...(
+    [
+      ["R64", "La hauteur manométrique du circulateur CIR-01 au point de fonctionnement est d'au moins 9 mCE.", q("pressure", "ge", "9", "mCE")],
+      ["R65", "Le débit nominal du circulateur CIR-01 est d'au moins 12 m³/h.", q("volume_flow", "ge", "12", "m³/h")],
+      ["R66", "La puissance électrique absorbée par le circulateur CIR-01 est d'au plus 0,75 kW.", q("power", "le", "0,75", "kW")],
+      ["R67", "La pression maximale de service du circulateur CIR-01 est d'au moins 10 bar.", q("pressure", "ge", "10", "bar")],
+      ["R68", "Le débit minimal du circulateur CIR-01 en régime réduit est d'au plus 600 l/h.", q("volume_flow", "le", "600", "l/h")],
+      ["R69", "Le corps du circulateur CIR-01 est de classe de pression PN 16.", null],
+      ["R70", "Le débit maximal réglable du circulateur CIR-01 est d'au moins 20 m³/h.", q("volume_flow", "ge", "20", "m³/h")],
+      ["R71", "La hauteur manométrique du circulateur CIR-01 à débit nul est d'au plus 15 mCE.", q("pressure", "le", "15", "mCE")],
+      ["R72", "Le volume utile du vase d'expansion VAS-01 est d'au moins 300 l.", q("volume", "ge", "300", "l")],
+      ["R73", "La pression de gonflage du vase d'expansion VAS-01 est d'au moins 1,5 bar.", q("pressure", "ge", "1,5", "bar")],
+      ["R74", "La perte linéique des tuyauteries calorifugées ISO-01 est d'au plus 15 W/m.", q("power_per_length", "le", "15", "W/m")],
+      ["R75", "La pression maximale de service du vase d'expansion VAS-01 est d'au moins 600 kPa.", q("pressure", "ge", "600", "kPa")],
+      ["R76", "La pression d'ouverture de la soupape de sécurité du vase d'expansion VAS-01 est d'au plus 3 bar.", q("pressure", "le", "3", "bar")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-pip" as const,
+    workPackage: "PIP" as const,
     passage,
     versions: validated(quantity),
   })),

@@ -31,7 +31,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   console.log(
-    "AxiomRivet datasheet comparison bench (R22, R28, R55, R62, R69), fabricated data only",
+    "AxiomRivet datasheet comparison bench (R22, R28, R55, R62, R69, R78), fabricated data only",
   );
   console.log(`  oracle: sha256 ${digest(readFileSync(join(here, "datasheet/cases.ts")))}`);
   console.log(

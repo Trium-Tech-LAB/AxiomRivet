@@ -652,7 +652,143 @@ export const CASES: readonly DatasheetCase[] = [
       },
     ],
   },
+  // R78 (written before the bench was run on them): a circulating pump and an expansion vessel with
+  // its insulated pipe, of the piping package. Piping is not fire safety: a value within its bound
+  // is shown. Decoys: a pressure class, nominal diameters and a thread size, "MCE" with a capital M,
+  // a unit inside a word, a multiplier before a flow, a temperature before a pressure, a head
+  // beside a pump speed, a thermal conductivity in W/m.K, a range.
+  {
+    datasheet: "ft-cir-01",
+    pairs: [
+      {
+        // 85 kPa (8.67 mCE) against at least 9 mCE: a gap, across units.
+        requirement: "R64",
+        line: "Hauteur manométrique au point de fonctionnement : 85 kPa.",
+        anchor: "85 kPa",
+        value: "85",
+        unit: "kPa",
+        flag: "gap",
+        planted: "P44",
+      },
+      {
+        // 4 l/s (14.4 m3/h) against at least 12 m3/h: within, across units.
+        requirement: "R65",
+        line: "Débit nominal du circulateur : 4 l/s.",
+        anchor: "4 l/s",
+        value: "4",
+        unit: "l/s",
+        flag: "within",
+      },
+      {
+        // 900 W against at most 0,75 kW: a gap, across units.
+        requirement: "R66",
+        line: "Puissance électrique absorbée : 900 W.",
+        anchor: "900 W",
+        value: "900",
+        unit: "W",
+        flag: "gap",
+        planted: "P45",
+      },
+      {
+        // 1 200 kPa (12 bar) against at least 10 bar: within, across units.
+        requirement: "R67",
+        line: "Pression maximale de service : 1 200 kPa.",
+        anchor: "1 200 kPa",
+        value: "1 200",
+        unit: "kPa",
+        flag: "within",
+      },
+      {
+        // A class: a person compares.
+        requirement: "R69",
+        line: "Classe de pression du corps : PN 16.",
+        anchor: "PN 16",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // A range: the upper bound follows "à", so no single value is read, a person compares.
+        requirement: "R70",
+        line: "Plage de débit réglable : de 2 à 18 m³/h.",
+        anchor: "2 à 18 m³/h",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // 12 m CE (a space inside the unit), beside a pump speed, against at most 15 mCE: within.
+        requirement: "R71",
+        line: "Hauteur à débit nul : 12 m CE à 1 450 min-1.",
+        anchor: "12 m CE",
+        value: "12",
+        unit: "m CE",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R68", planted: "P46" }],
+    noRequirement: [
+      {
+        line: "Température maximale du fluide : 110 °C, pression d'épreuve du corps : 1 600 kPa.",
+        anchor: "1 600 kPa",
+        planted: "P47",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-vas-01",
+    pairs: [
+      {
+        // 250 l against at least 300 l: a gap.
+        requirement: "R72",
+        line: "Useful volume of the vessel: 250 l.",
+        anchor: "250 l",
+        value: "250",
+        unit: "l",
+        flag: "gap",
+        planted: "P48",
+      },
+      {
+        // 1200 mbar (1.2 bar) against at least 1,5 bar: a gap, across units.
+        requirement: "R73",
+        line: "Pre-charge pressure of the vessel: 1200 mbar.",
+        anchor: "1200 mbar",
+        value: "1200",
+        unit: "mbar",
+        flag: "gap",
+        planted: "P49",
+      },
+      {
+        requirement: "R74",
+        line: "Heat loss of the insulated connection pipe: 12 W/m.",
+        anchor: "12 W/m",
+        value: "12",
+        unit: "W/m",
+        flag: "within",
+      },
+      {
+        // 6 bar against at least 600 kPa: within, exactly on the bound, across units.
+        requirement: "R75",
+        line: "Maximum working pressure of the vessel: 6 bar.",
+        anchor: "6 bar",
+        value: "6",
+        unit: "bar",
+        flag: "within",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R76", planted: "P50" }],
+    noRequirement: [
+      {
+        line: "Fluid temperature range: -10 to 110 °C, test pressure of the shell: 9 bar.",
+        anchor: "9 bar",
+        planted: "P51",
+      },
+    ],
+  },
 ];
+
+/** The datasheets added by R78 (piping), reported apart. */
+export const R78_DATASHEETS: readonly DsPieceKey[] = ["ft-cir-01", "ft-vas-01"];
 
 /** The datasheets added by R69 (sprinkler systems), reported apart. */
 export const R69_DATASHEETS: readonly DsPieceKey[] = ["ft-spk-01", "ft-pmp-01"];
@@ -675,8 +811,9 @@ export const R28_DATASHEETS: readonly DsPieceKey[] = [
  * The planted gaps, counted once each: R22's 6 differing values, 3 missing characteristics and 2
  * missing requirements, R28's 6 differing values, 2 missing characteristics, 2 missing
  * requirements, R55's 3 differing values, 1 missing characteristic, 2 missing requirements,
- * R62's 4 differing values, 2 missing characteristics, 2 missing requirements, and R69's 4
- * differing values, 2 missing characteristics, 2 missing requirements.
+ * R62's 4 differing values, 2 missing characteristics, 2 missing requirements, R69's 4
+ * differing values, 2 missing characteristics, 2 missing requirements, and R78's 4 differing
+ * values, 2 missing characteristics, 2 missing requirements.
  */
 export const PLANTED = CASES.flatMap((c) => [
   ...c.pairs.flatMap((p) => (p.planted ? [{ id: p.planted, datasheet: c.datasheet }] : [])),

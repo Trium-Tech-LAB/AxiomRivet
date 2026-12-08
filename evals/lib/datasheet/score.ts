@@ -9,6 +9,7 @@ import {
   R55_DATASHEETS,
   R62_DATASHEETS,
   R69_DATASHEETS,
+  R78_DATASHEETS,
 } from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
@@ -27,7 +28,7 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
-  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire, of a fire alarm control panel or of the sprinkler package",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire, of a fire alarm control panel or of the sprinkler package (piping is not fire safety: its within rows are shown)",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -44,13 +45,17 @@ export type GateId = keyof typeof GATES;
  * is NOT MET and stays where it was written, a floor is never moved after the run
  * (evals/DATASHEET.md, R62 thresholds, says so). R69's replace them, recorded on 2026-12-08
  * before the bench was run on the sprinkler datasheets: 43 planted gaps, 25 pairs; simulated at
- * least 34 (the 30 measured before R69 and at least 4 of R69's 8); live at least 35.
+ * least 34 (the 30 measured before R69 and at least 4 of R69's 8); live at least 35. R78's replace
+ * them, fixed by the maintainer on 2026-12-08 before any run on the piping datasheets: 51 planted
+ * gaps, 32 pairs; simulated at least 39 (the 35 measured before R78 and at least 4 of R78's 8);
+ * live at least 40; and a check of its own, R69's floor of 34 of the 43 gaps planted before R78.
+ * They are never lowered after a run, whatever it shows.
  */
 export const THRESHOLDS = {
-  planted: { oracle: 43, oracle_reader: 43, simulated: 34, live: 35 } as Partial<
+  planted: { oracle: 51, oracle_reader: 51, simulated: 39, live: 40 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 25, oracle_reader: 25 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 32, oracle_reader: 32 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
   /**
    * A floor written before its run and missed stays a check of its own: R62's floor for the
@@ -58,6 +63,11 @@ export const THRESHOLDS = {
    * not replace it; it stays NOT MET (and the exit code 1) until the reader flags 32 of them.
    */
   plantedBeforeR69: { simulated: 32 } as Partial<Record<Mode, number>>,
+  /**
+   * R69's floor, kept as a check of its own when R78's counts replaced it: the simulated reader
+   * flags at least 34 of the 43 gaps planted before R78's datasheets.
+   */
+  plantedBeforeR78: { simulated: 34 } as Partial<Record<Mode, number>>,
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
@@ -97,6 +107,13 @@ const SPRINKLER_UNITS = new Set([
   "mbar/m",
 ]);
 /**
+ * R78: the piping units, folded: a metre of water column (a space inside is allowed: "m CE"; the
+ * capital M of "MCE" is a mega prefix, refused below), the litre of a vessel and a loss per metre of
+ * pipe. Never with a mega prefix, never when the unit goes on ("W/m.K", "W/m2"). The others of
+ * piping (kPa, bar, mbar, m3/h, l/s, l/h, kW, W) are listed above.
+ */
+const PIPING_UNITS = new Set(["mce", "l", "w/m"]);
+/**
  * R55: the electrical units, read only as written in capitals ("A", never the French word "a";
  * "mA", never a mega prefix folded to milli).
  */
@@ -133,12 +150,19 @@ export function valueWritten(
     if (/[\d.,]/.test(before) || (before === " " && /\d/.test(p[i - 2] ?? ""))) continue;
     let j = i + v.length;
     while (p[j] === " ") j++;
-    if (written.length === p.length && /^M\p{L}/u.test(written.slice(j))) continue;
+    // R78: "M CE" (a capital M, a space) is as much a mega prefix as "MCE".
+    if (written.length === p.length && /^M\s*\p{L}/u.test(written.slice(j))) continue;
     // R62: "A", "h" and "min" never before a number ("2 A 3 JOURS", "14 h 30"), and minutes
     // never after hours ("1 h 30 min").
     if ((u === "A" || u === "h" || u === "min") && /^\s*\d/u.test(p.slice(j + u.length))) continue;
     if (u === "min" && /\d\s*h\s*$/u.test(p.slice(0, i))) continue;
-    if (p.startsWith(u, j) && !/[\p{L}\p{N}/]/u.test(p[j + u.length] ?? "")) {
+    // R78: a metre of water column may carry one space inside ("12 m CE").
+    const unitEnd = u === "mce" ? (/^m ?ce/.exec(p.slice(j))?.[0].length ?? 0) : u.length;
+    if (u === "mce" ? unitEnd > 0 : p.startsWith(u, j)) {
+      const next = p[j + unitEnd] ?? "";
+      // R78: a unit that goes on is another unit ("0.035 W/m.K", "6 mbar-1", "5 l/min.m2").
+      if (/[\p{L}\p{N}/]/u.test(next)) continue;
+      if (/^\s*[-\u2010\u2011\u2212^\u00b7.][\p{L}\p{N}]/u.test(p.slice(j + unitEnd))) continue;
       // The first reading of the value decides: a multiplier, a minimum or a sign before it, and,
       // for a unit written exactly, a multiplier earlier in the same clause ("2 x 12 V 17 Ah").
       const clause =
@@ -230,10 +254,12 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
           !(
             UNITS.has(unit) ||
             SPRINKLER_UNITS.has(unit) ||
+            PIPING_UNITS.has(unit) ||
             (electrical && WRITTEN_UNITS.has(ch.unit.trim()))
           ) ||
-          // R69: a capital M before a letter is a mega prefix, never a unit the server reads.
-          /^M\p{L}/u.test(ch.unit.trim().normalize("NFKC")) ||
+          // R69: a capital M before a letter is a mega prefix, never a unit the server reads (R78:
+          // the space of "M CE" does not change that).
+          /^M\s*\p{L}/u.test(ch.unit.trim().normalize("NFKC")) ||
           !VALUE_SHAPE.test(fold(ch.value)) ||
           !valueWritten(passage, ch.value, ch.unit, electrical) ||
           ambiguous(piece.language, ch.value)
@@ -386,6 +412,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   lines.push(`    in R62's datasheets: ${pct(r62.filter((p) => p.flagged).length, r62.length)}`);
   const r69 = s.planted.filter((p) => R69_DATASHEETS.includes(p.datasheet as never));
   lines.push(`    in R69's datasheets: ${pct(r69.filter((p) => p.flagged).length, r69.length)}`);
+  const r78 = s.planted.filter((p) => R78_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R78's datasheets: ${pct(r78.filter((p) => p.flagged).length, r78.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(
@@ -406,11 +434,23 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
     if (!met && mode !== "live") exitCode = 1;
   };
   check("F1", flagged, THRESHOLDS.planted[mode]);
-  const beforeR69 = s.planted.filter((p) => !R69_DATASHEETS.includes(p.datasheet as never));
+  // R62's floor keeps counting the 35 gaps planted before R69's datasheets, as written.
+  const beforeR69 = s.planted.filter(
+    (p) =>
+      !R69_DATASHEETS.includes(p.datasheet as never) &&
+      !R78_DATASHEETS.includes(p.datasheet as never),
+  );
   check(
     "F1 before R69 (R62's floor)",
     beforeR69.filter((p) => p.flagged).length,
     THRESHOLDS.plantedBeforeR69[mode],
+  );
+  // R69's floor keeps counting the 43 gaps planted before R78's datasheets.
+  const beforeR78 = s.planted.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
+  check(
+    "F1 before R78 (R69's floor)",
+    beforeR78.filter((p) => p.flagged).length,
+    THRESHOLDS.plantedBeforeR78[mode],
   );
   check("F2", s.expectedPairs.found, THRESHOLDS.expectedPairs[mode]);
   check("F3", s.wrongRows.length, THRESHOLDS.wrongRows[mode], true);

@@ -210,6 +210,32 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
         "Mbar/m",
         "kPa/m",
         "Pa/m",
+        // R78: the piping units. A head with a capital M ("14 MCE", "14 M CE") is a mega prefix; a
+        // thermal conductivity ("0.035 W/m.K"), a power per area ("W/m2"), a pressure class
+        // ("PN 16"), a nominal diameter ("DN 50"), a speed ("1 450 min-1") and a temperature
+        // are proposed as the unit they must not be read as; "l" is also a letter of words
+        // ("5 litres") and "MW/m" a mega prefix.
+        "mCE",
+        "m CE",
+        "MCE",
+        "M CE",
+        "mWC",
+        "kPa",
+        "m3/h",
+        "m³/h",
+        "l/s",
+        "l/h",
+        "kW",
+        "W",
+        "MW",
+        "l",
+        "L",
+        "W/m",
+        "kW/m",
+        "MW/m",
+        "W/m2",
+        "°C",
+        "min",
       ];
       // A row is kept once per (line, value): the units written as they are next to the number
       // come last, so that every other spelling is proposed first and meets the server's checks

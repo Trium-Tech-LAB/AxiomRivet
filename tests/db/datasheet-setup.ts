@@ -22,7 +22,7 @@ export async function writeRequirement(
   db: Db,
   doc: string,
   key: string,
-  wp: Partial<Record<"CVC" | "DES" | "CFO" | "CFA" | "SPK", string>>,
+  wp: Partial<Record<"CVC" | "DES" | "CFO" | "CFA" | "SPK" | "PIP", string>>,
 ) {
   const r = DS_REQUIREMENTS.find((x) => x.key === key);
   if (!r) throw new Error(key);

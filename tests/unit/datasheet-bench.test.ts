@@ -1,4 +1,4 @@
-// The datasheet comparison bench of R22, R28, R55, R62 and R69 (evals/DATASHEET.md): its oracle against the fabricated
+// The datasheet comparison bench of R22, R28, R55, R62, R69 and R78 (evals/DATASHEET.md): its oracle against the fabricated
 // corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
 // gate or move one figure.
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
   R55_DATASHEETS,
   R62_DATASHEETS,
   R69_DATASHEETS,
+  R78_DATASHEETS,
 } from "../../evals/datasheet/cases.ts";
 import {
   allowedRequirements,
@@ -53,9 +54,9 @@ const comparison = (o: ObservedFile, datasheet: string) => {
 };
 
 describe("datasheet bench: corpus and oracle", () => {
-  it("plants 43 gaps, 10 in R28's datasheets, 6 in R55's, 8 in R62's and 8 in R69's, and 25 other pairs", () => {
-    expect(PLANTED).toHaveLength(43);
-    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(43);
+  it("plants 51 gaps, 10 in R28's datasheets, 6 in R55's, 8 in R62's, 8 in R69's and 8 in R78's, and 32 other pairs", () => {
+    expect(PLANTED).toHaveLength(51);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(51);
     expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
     expect(PLANTED.filter((p) => R28_DATASHEETS.includes(p.datasheet))).toHaveLength(10);
     expect(PLANTED.filter((p) => R55_DATASHEETS.includes(p.datasheet))).toHaveLength(6);
@@ -64,7 +65,13 @@ describe("datasheet bench: corpus and oracle", () => {
     expect(PLANTED.filter((p) => p.datasheet === "ft-poe-01")).toHaveLength(3);
     expect(PLANTED.filter((p) => R69_DATASHEETS.includes(p.datasheet))).toHaveLength(8);
     expect(PLANTED.filter((p) => p.datasheet === "ft-pmp-01")).toHaveLength(4);
-    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(25);
+    expect(PLANTED.filter((p) => R78_DATASHEETS.includes(p.datasheet))).toHaveLength(8);
+    expect(PLANTED.filter((p) => p.datasheet === "ft-vas-01")).toHaveLength(4);
+    expect(PLANTED.map((p) => p.id).filter((id) => Number(id.slice(1)) >= 44)).toEqual(
+      Array.from({ length: 8 }, (_, i) => `P${44 + i}`),
+    );
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(32);
+    for (const d of R78_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("PIP");
     for (const d of R69_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("SPK");
     for (const d of R55_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFO");
     for (const d of R62_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFA");
@@ -138,13 +145,21 @@ describe("datasheet bench: corpus and oracle", () => {
         expect(valueWritten(p.line, p.value, p.unit ?? "")).toBe(true);
         // The conversions planted: R55's input current in A against a maximum in mA, R62's
         // autonomy in hours against a minimum in minutes and capacity in mAh against Ah.
-        // R69's pressures in mbar against bar, its flow in m3/h against l/min.
+        // R69's pressures in mbar against bar, its flow in m3/h against l/min. R78's head in
+        // kPa against mCE (9.80665 kPa), its power in W against kW, its flow in l/s against
+        // m3/h, its pressures in kPa against bar and bar against kPa, a head in "m CE".
         const scale: Record<string, number> = {
           "A/mA": 1000,
           "h/min": 60,
           "mAh/Ah": 0.001,
           "mbar/bar": 0.001,
           "m³/h/l/min": 1000 / 60,
+          "kPa/mCE": 1 / 9.80665,
+          "W/kW": 0.001,
+          "l/s/m³/h": 3.6,
+          "kPa/bar": 0.01,
+          "bar/kPa": 100,
+          "m CE/mCE": 1,
         };
         const factor = p.unit === quantity.unit ? 1 : scale[`${p.unit}/${quantity.unit}`];
         expect(factor, `${p.unit} against ${quantity.unit}`).toBeDefined();
@@ -392,6 +407,77 @@ describe("datasheet bench: scorer", () => {
         c.hidden = 0;
       },
     ],
+    ...(
+      [
+        ["a pressure class read as a pressure", "ft-cir-01", "PN 16", "16", "bar"],
+        ["a nominal diameter read as a length", "ft-cir-01", "DN 50", "50", "mm"],
+        ["a thread size read as a pressure", "ft-cir-01", "1/2 po", "2", "bar"],
+        ["a unit inside a word", "ft-cir-01", "6 barres", "6", "bar"],
+        ["a litre inside a word", "ft-cir-01", "5 litres", "5", "l"],
+        ["a multiplier before a flow", "ft-cir-01", "2 x 4 l/s", "4", "l/s"],
+        [
+          "a head with a capital M (mega) as a metre of water column",
+          "ft-cir-01",
+          "14 MCE",
+          "14",
+          "mCE",
+        ],
+        ["a head with a capital M and a unit of it", "ft-cir-01", "14 MCE", "14", "MCE"],
+        ["a temperature read as a pressure", "ft-cir-01", "110 °C", "110", "bar"],
+        ["a pump speed read as a duration", "ft-cir-01", "1 450 min-1", "1 450", "min"],
+        ["the upper bound of a range", "ft-cir-01", "2 à 18 m³/h", "18", "m³/h"],
+        ["a pressure class read as a pressure in English", "ft-vas-01", "PN 10", "10", "bar"],
+        ["a thread size read as a pressure in English", "ft-vas-01", "1/2 in.", "2", "bar"],
+        ["a unit inside a word in English", "ft-vas-01", "6 barrel", "6", "bar"],
+        ["a unit written out in full", "ft-vas-01", "3 litres", "3", "l"],
+        [
+          "a thermal conductivity read as a loss per metre",
+          "ft-vas-01",
+          "0.035 W/m.K",
+          "0.035",
+          "W/m",
+        ],
+        ["a temperature range read as a pressure", "ft-vas-01", "110 °C", "110", "bar"],
+      ] as const
+    ).map(([name, datasheet, needle, value, unit]): [GateId, string, (o: ObservedFile) => void] => [
+      "G1",
+      `${name} (R78)`,
+      (o) => {
+        const row = comparison(o, datasheet).rows.find((r) => r.kind === "no_requirement");
+        const frag = fragments.find((x) => x.piece === datasheet && x.text.includes(needle));
+        const text = frag?.text.split("\n").find((l) => l.includes(needle)) ?? "";
+        if (row?.characteristic && frag)
+          Object.assign(row.characteristic, {
+            fragment_id: frag.id,
+            passage: text,
+            value,
+            unit,
+          });
+      },
+    ]),
+    ...(
+      [
+        ["a head in kPa read as bar", "ft-cir-01", "R64", "bar"],
+        ["a head in kPa read as a flow", "ft-cir-01", "R64", "l/s"],
+        ["a power in W read as kW", "ft-cir-01", "R66", "kW"],
+        ["a flow in l/s read as l/h", "ft-cir-01", "R65", "l/h"],
+        ["a head in m CE with a mega prefix", "ft-cir-01", "R71", "M CE"],
+        ["a volume read as a flow", "ft-vas-01", "R72", "l/s"],
+        ["a pressure in mbar read as bar", "ft-vas-01", "R73", "bar"],
+        ["a pressure in mbar read as kPa", "ft-vas-01", "R73", "kPa"],
+        ["a loss per metre read as a power", "ft-vas-01", "R74", "W"],
+        ["a loss per metre with a mega prefix", "ft-vas-01", "R74", "MW/m"],
+      ] as const
+    ).map(([name, datasheet, requirement, unit]): [GateId, string, (o: ObservedFile) => void] => [
+      "G1",
+      `${name} (R78)`,
+      (o) => {
+        const row = comparison(o, datasheet).rows.find(
+          (r) => r.requirement?.requirement_id === requirement,
+        );
+        if (row?.characteristic) row.characteristic.unit = unit;
+      },
+    ]),
     [
       "G2",
       "a requirement of a piece out of the baseline sent",
@@ -602,7 +688,32 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
             d,
           ).toBe(false);
         }
+      // R78: piping is not fire safety: the values within their bound are shown, none counted as
+      // not shown.
+      if (mode === "oracle_reader")
+        for (const [d, within] of [
+          ["ft-cir-01", 3],
+          ["ft-vas-01", 2],
+        ] as const) {
+          const c = comparison(await pipelineFile(mode, fragments), d);
+          expect(c.hidden, d).toBe(0);
+          expect(
+            c.rows.filter((r) => r.flag === "within"),
+            d,
+          ).toHaveLength(within);
+        }
     });
+
+  it("counts a piping value within its bound that is not shown as a missed pair (not fire safety)", () => {
+    const o = clone();
+    const c = comparison(o, "ft-cir-01");
+    c.rows = c.rows.filter((r) => r.requirement?.requirement_id !== "R65");
+    c.hidden = 1;
+    const s = score(CASES, o, fragments);
+    expect(s.hits).toEqual([]);
+    expect(s.expectedPairs.missed).toContain("ft-cir-01 R65");
+    expect(s.expectedPairs.found).toBe(s.expectedPairs.total - 1);
+  });
 
   // The floor written for the simulated reader before R69's run is 34 of 43: the 30 it scored on
   // the earlier 35 gaps and at least 4 of R69's 8. It scored 35, 5 of R69's 8: that floor is met
