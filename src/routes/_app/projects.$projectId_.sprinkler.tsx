@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { GapList } from "@/components/fire-safety/GapList";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -235,6 +236,7 @@ function Reconciliation({ data }: { data: Data }) {
       document,
       passage,
     });
+  const empty = t("sprinklerInstallations.lists.empty");
   const feedback = (
     anchorId: string,
     list: SprinklerList,
@@ -252,7 +254,13 @@ function Reconciliation({ data }: { data: Data }) {
   // Fire safety: a report is offered on each possible gap listed and on each list as a whole
   // (for what it missed), never on an item found, which is counted and not listed.
   const missing = (testId: string, title: string, list: SprinklerList, items: ZoneItem<Kind>[]) => (
-    <List testId={testId} title={title} count={items.length} list={list} projectId={projectId}>
+    <GapList
+      testId={testId}
+      title={title}
+      count={items.length}
+      empty={empty}
+      feedback={feedback(projectId, list, null, null)}
+    >
       {items.map((i) => {
         const source = sourceOfRow.get(i.id) ?? "note";
         return (
@@ -270,10 +278,16 @@ function Reconciliation({ data }: { data: Data }) {
           </li>
         );
       })}
-    </List>
+    </GapList>
   );
   const rowList = (testId: string, title: string, list: SprinklerList, items: Data["rows"]) => (
-    <List testId={testId} title={title} count={items.length} list={list} projectId={projectId}>
+    <GapList
+      testId={testId}
+      title={title}
+      count={items.length}
+      empty={empty}
+      feedback={feedback(projectId, list, null, null)}
+    >
       {items.map((x) => (
         <li
           key={x.id}
@@ -288,7 +302,7 @@ function Reconciliation({ data }: { data: Data }) {
           {feedback(x.documentId, list, x.installation, x.id)}
         </li>
       ))}
-    </List>
+    </GapList>
   );
   return (
     <>
@@ -379,12 +393,12 @@ function Reconciliation({ data }: { data: Data }) {
             "installation_in_schedule_not_in_note",
             r.inScheduleNotInNote,
           )}
-          <List
+          <GapList
             testId="sprinkler-heads-differ"
             title={t("sprinklerInstallations.lists.headsDiffer")}
             count={r.headsDiffer.length}
-            list="heads_differ"
-            projectId={projectId}
+            empty={empty}
+            feedback={feedback(projectId, "heads_differ", null, null)}
           >
             {r.headsDiffer.map((p) => (
               <li
@@ -408,7 +422,7 @@ function Reconciliation({ data }: { data: Data }) {
                 {feedback(p.note.documentId, "heads_differ", p.tag, p.note.id)}
               </li>
             ))}
-          </List>
+          </GapList>
         </>
       )}
       {rowList(
@@ -429,12 +443,12 @@ function Reconciliation({ data }: { data: Data }) {
         "schedules_missing",
         r.tags.schedules.missing,
       )}
-      <List
+      <GapList
         testId="sprinkler-schedules-extra"
         title={t("sprinklerInstallations.lists.schedulesExtra")}
         count={r.tags.schedules.extra.length}
-        list="schedules_extra"
-        projectId={projectId}
+        empty={empty}
+        feedback={feedback(projectId, "schedules_extra", null, null)}
       >
         {r.tags.schedules.extra.map((l) => (
           <li
@@ -455,7 +469,7 @@ function Reconciliation({ data }: { data: Data }) {
             {feedback(l.documentId, "schedules_extra", l.tag, null)}
           </li>
         ))}
-      </List>
+      </GapList>
       {c.tags.drawings.on && (
         <>
           {missing(
@@ -464,12 +478,12 @@ function Reconciliation({ data }: { data: Data }) {
             "drawings_missing",
             r.tags.drawings.missing,
           )}
-          <List
+          <GapList
             testId="sprinkler-drawings-extra"
             title={t("sprinklerInstallations.lists.drawingsExtra")}
             count={r.tags.drawings.extra.length}
-            list="drawings_extra"
-            projectId={projectId}
+            empty={empty}
+            feedback={feedback(projectId, "drawings_extra", null, null)}
           >
             {r.tags.drawings.extra.map((o) => (
               <li
@@ -489,20 +503,22 @@ function Reconciliation({ data }: { data: Data }) {
                 {feedback(o.documentId, "drawings_extra", o.tag, null)}
               </li>
             ))}
-          </List>
-          <List
+          </GapList>
+          <GapList
             testId="sprinkler-drawings-not-read"
             title={t("sprinklerInstallations.lists.notRead")}
             count={r.tags.drawings.notRead.length}
+            empty={empty}
           >
             {r.tags.drawings.notRead.map((d) => (
               <li key={d.documentId}>{d.drawing}</li>
             ))}
-          </List>
-          <List
+          </GapList>
+          <GapList
             testId="sprinkler-drawings-unreadable"
             title={t("sprinklerInstallations.lists.unreadable")}
             count={r.tags.drawings.unreadable.length}
+            empty={empty}
           >
             {r.tags.drawings.unreadable.map((p) => (
               <li key={`${p.documentId}-${p.page}`} className="flex gap-2">
@@ -517,51 +533,9 @@ function Reconciliation({ data }: { data: Data }) {
                 <SourceButton source={{ documentId: p.documentId, page: p.page }} />
               </li>
             ))}
-          </List>
+          </GapList>
         </>
       )}
     </>
-  );
-}
-
-function List({
-  testId,
-  title,
-  count,
-  list,
-  projectId,
-  children,
-}: {
-  testId: string;
-  title: string;
-  count: number;
-  /** A list of possible gaps: reported as a whole (what it missed) on the project. */
-  list?: SprinklerList;
-  projectId?: string;
-  children: React.ReactNode;
-}) {
-  const t = useT();
-  return (
-    <section aria-label={title} data-testid={testId} className="flex flex-col gap-1 text-sm">
-      <h3 className="font-medium">
-        {title} ({count})
-      </h3>
-      {list && projectId && (
-        <div data-testid={`${testId}-feedback`}>
-          <FeedbackButton
-            computed={{
-              kind: "sprinkler_reconciliation_item",
-              anchorId: projectId,
-              locator: { list, tag: null, zone_id: null },
-            }}
-          />
-        </div>
-      )}
-      {count === 0 ? (
-        <p className="text-muted-foreground">{t("sprinklerInstallations.lists.empty")}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">{children}</ul>
-      )}
-    </section>
   );
 }
