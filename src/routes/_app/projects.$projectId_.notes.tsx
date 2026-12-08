@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/components/use-action";
-import { type MessageKey, useT } from "@/i18n";
+import { type MessageKey, useLocale, useT } from "@/i18n";
 import {
   addNoteItem,
   bindNoteItemInput,
@@ -19,6 +19,7 @@ import {
   proposeInventory,
   recordNoteOutcome,
 } from "@/lib/calc-note/notes";
+import { otherReading } from "@/lib/calc-note/numbers";
 import { runCheckFn } from "@/lib/checks/checks";
 import { inputLabel, RULES, type RuleId, ruleInputs } from "@/lib/checks/rules";
 import { selectClass } from "@/lib/utils";
@@ -41,7 +42,8 @@ type Refusal =
   | "forbidden"
   | "invalid"
   | "noProvider"
-  | "callCap";
+  | "callCap"
+  | "ambiguous";
 
 const refusalKey = (error: Refusal): MessageKey => `notes.errors.${error}`;
 
@@ -216,6 +218,7 @@ function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: Note
           {anchor.hidden && ` (${t("notes.hidden")})`}
           {anchor.formula && ` · ${t("notes.formula", { formula: anchor.formula })}`}
           {anchor.page && t("notes.page", { page: anchor.page })}
+          {anchor.rounded && ` ${t("notes.rounded")}`}
         </p>
       )}
       {item.inputs.length > 0 && (
@@ -270,6 +273,7 @@ function ItemActions({
   busy: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
   const [rule, setRule] = useState<RuleId>("threshold");
   const id = item.item_id;
   const reasonForm = (kind: "reviewed" | "not_applicable", label: string) => (
@@ -290,19 +294,56 @@ function ItemActions({
       </Button>
     </form>
   );
+  // A "1,200" or a "1.200": the person chooses which of the two values the note means, and the
+  // value goes with the decision (the database refuses a plain validation, AR112).
+  const readings = item.anchor?.ambiguous
+    ? [item.value, otherReading(item.value)].filter((v): v is string => v !== null)
+    : [];
+  // Each reading written so that it reads one way in the interface's language: no digit group,
+  // no trailing zero ("1.25" or "1,25", and "1250").
+  const plain = new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 12 });
   if (item.state === "proposed")
     return (
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() =>
-              void act(() => decideNoteItem({ data: { rowId: item.row_id, status: "validated" } }))
-            }
+        {readings.length > 0 && (
+          <p
+            data-testid="item-ambiguous"
+            role="alert"
+            className="text-amber-700 dark:text-amber-400"
           >
-            {t("notes.validate")}
-          </Button>
+            {t("notes.ambiguous")}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {readings.map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                void act(() =>
+                  decideNoteItem({
+                    data: { rowId: item.row_id, status: "validated", value },
+                  }),
+                )
+              }
+            >
+              {t("notes.readAs", { value: plain.format(Number(value)), unit: item.unit ?? "" })}
+            </Button>
+          ))}
+          {readings.length === 0 && (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                void act(() =>
+                  decideNoteItem({ data: { rowId: item.row_id, status: "validated" } }),
+                )
+              }
+            >
+              {t("notes.validate")}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"

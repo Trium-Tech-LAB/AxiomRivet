@@ -185,7 +185,7 @@ pub const RULES: &[KindDef] = &[
     },
     KindDef {
         id: "voltage_drop",
-        version: 1,
+        version: 2,
         kind: Kind::VoltageDrop,
         comparators: MAX,
     },
@@ -383,7 +383,8 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "resistivity",
             "reactance",
             "power_factor",
-            "voltage",
+            "phase_to_neutral_voltage",
+            "line_voltage",
         ],
         "stated_duct_velocity" => &["flow", "area", "stated"],
         "coil_power_consistency" => &[
@@ -1286,18 +1287,43 @@ fn short_circuit(request: &Request, inputs: &Inputs) -> Result<Computed, String>
     })
 }
 
-/// R52: the voltage drop of a circuit, recomputed from the stated phase factor b (1 three-phase,
-/// 2 single-phase, as the note states), current I, length L, section S, resistivity rho,
-/// reactance per length x and power factor cos: dU = b I L (rho cos / S + x sin). Against a
-/// threshold in volts A is dU; against a ratio A is dU over the stated voltage. The sine is the
-/// root of 1 - cos^2, never a stated one (a stated sine untied to the cosine could prove a drop
-/// smaller than the true one), and the comparison dU <= D is decided exactly by isolating the
-/// root: with P the resistive part and Q
-/// the coefficient of the sine, it holds iff P <= D and Q^2 (1 - cos^2) <= (D - P)^2 (strictly
-/// for `lt`). The certificate is on those squares; the value shown is dU with the sine rounded
-/// up (`sine_upper`).
+/// The square root of three rounded up to `SINE_DIGITS` digits, 1,732050807569: the factor of a
+/// three-phase drop taken between phases, for the value shown only (R52). The decision never
+/// rounds it.
+pub fn root3_upper() -> BigRational {
+    root_upper(&BigRational::from_integer(BigInt::from(3)))
+}
+
+/// R52, version 2: the voltage drop of a circuit, recomputed from the phase factor b (exactly 1
+/// for a three-phase circuit, 2 for a single-phase one), current I, length L, section S,
+/// resistivity rho, reactance per length x and power factor cos: dU = b I L (rho cos / S + x
+/// sin). The reference voltage says between which conductors the drop is taken, and exactly one
+/// is given: `phase_to_neutral_voltage` or `line_voltage`. With b = 1 the formula is the drop
+/// between a phase and the neutral; taken between phases it is that times the square root of
+/// three, which the engine applies itself. With b = 2 the formula is already the drop between
+/// the two conductors of the circuit, whichever they are. Version 1 read a free factor and one
+/// voltage of unstated nature: b = 1 with the voltage between phases understated the drop by the
+/// square root of three.
+///
+/// Against a threshold in volts A is the drop; against a ratio A is the drop over the reference
+/// voltage. The sine is the root of 1 - cos^2, never a stated one (a stated sine untied to the
+/// cosine could prove a drop smaller than the true one), and the comparison is decided exactly,
+/// on squares. With P the resistive part, Q the coefficient of the sine and D the bound (times
+/// the voltage against a ratio):
+/// - without the root of three, P + Q sin <= D iff P <= D and Q^2 (1 - cos^2) <= (D - P)^2;
+/// - with it, sqrt(3) (P + Q sin) <= D is sqrt(A) + sqrt(B) <= D with A = 3 P^2 and
+///   B = 3 Q^2 (1 - cos^2), which holds iff E = D^2 - A - B >= 0 and 4 A B <= E^2
+///   (2 sqrt(A B) <= E).
+/// Both strictly for `lt`. The certificate is on those squares; when the first condition fails
+/// the drop exceeds the bound whatever the second, and the certificate is 1 against 0. The value
+/// shown is the drop with the sine, and the root of three, rounded up (`sine_upper`,
+/// `root3_upper`).
 fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
     let b = inputs.positive("phase_factor", Dimension::Ratio)?;
+    let three_phase = b == one();
+    if !three_phase && b != one() + one() {
+        return Err("out_of_range:phase_factor".into());
+    }
     let current = inputs.read("current", Dimension::Current)?;
     let length = inputs.read("length", Dimension::Length)?;
     let section = inputs.positive("cross_section", Dimension::Area)?;
@@ -1308,15 +1334,25 @@ fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> 
         return Err("out_of_range:power_factor".into());
     }
     let (t, relative) = threshold(request, Dimension::Voltage)?;
-    // Against a ratio, the drop is taken over the stated voltage; against volts, none is read.
-    let scale = if relative {
-        inputs.positive("voltage", Dimension::Voltage)?
-    } else {
-        if inputs.map.contains_key("voltage") {
-            return Err("unexpected_input:voltage".into());
+    // Exactly one reference voltage, in either mode: its name says between which conductors the
+    // drop is taken, its value divides the drop against a ratio.
+    let given = |name: &str| inputs.map.get(name).is_some_and(Option::is_some);
+    let between_phases = match (given("phase_to_neutral_voltage"), given("line_voltage")) {
+        (true, true) => return Err("conflicting_inputs:phase_to_neutral_voltage,line_voltage".into()),
+        (false, false) => {
+            return Err("missing_input:phase_to_neutral_voltage_or_line_voltage".into())
         }
-        one()
+        (_, line) => line,
     };
+    let voltage = inputs.positive(
+        if between_phases {
+            "line_voltage"
+        } else {
+            "phase_to_neutral_voltage"
+        },
+        Dimension::Voltage,
+    )?;
+    let scale = if relative { voltage } else { one() };
     let unit = if relative {
         Dimension::Ratio.si_unit()
     } else {
@@ -1327,14 +1363,40 @@ fn voltage_drop(request: &Request, inputs: &Inputs) -> Result<Computed, String> 
     let q = &factor * &x;
     let d = &t * &scale;
     let strict = request.requirement.comparator == crate::Comparator::Lt;
-    let (a, bound) = if (strict && p < d) || (!strict && p <= d) {
+    let within = |low: &BigRational, high: &BigRational| {
+        if strict {
+            low < high
+        } else {
+            low <= high
+        }
+    };
+    let sine2 = one() - &cos * &cos;
+    let root3 = three_phase && between_phases;
+    let (a, bound) = if root3 {
+        let three = one() + one() + one();
+        let a3 = &three * &p * &p;
+        let b3 = &three * &q * &q * &sine2;
+        let sum = &a3 + &b3;
+        let d2 = &d * &d;
+        if within(&sum, &d2) {
+            let e = &d2 - &sum;
+            ((one() + one()) * (one() + one()) * &a3 * &b3, &e * &e)
+        } else {
+            (one(), zero())
+        }
+    } else if within(&p, &d) {
         let r = &d - &p;
-        (&q * &q * (one() - &cos * &cos), &r * &r)
+        (&q * &q * &sine2, &r * &r)
     } else {
         // The resistive part alone exceeds the bound: the drop does too, whatever the sine.
         (one(), zero())
     };
-    let shown = (&p + &q * sine_upper(&cos)) / &scale;
+    let phase_drop = &p + &q * sine_upper(&cos);
+    let shown = if root3 {
+        phase_drop * root3_upper() / &scale
+    } else {
+        phase_drop / &scale
+    };
     Ok(Computed {
         a,
         b: bound,

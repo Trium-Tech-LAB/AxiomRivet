@@ -149,7 +149,7 @@ export const fr: Messages = {
       ductB: "Gaine G-14",
       ductBValues: "2 160 m³/h · 400 × 250 mm",
       ductBResult: "6,0 m/s : au-dessus de la limite, écart possible",
-      assurance: "Niveau d'assurance : preuve formelle (Lean 4)",
+      assurance: "Niveau d'assurance : calcul prouvé formellement (Lean 4)",
       status: "Règle non validée : résultat indicatif",
       decision:
         "Une personne lit l'écart et décide : répondre, interroger le bureau d'études ou enregistrer une dérogation motivée.",
@@ -1248,7 +1248,9 @@ export const fr: Messages = {
       date: "Lancée le",
       tolerance: "Tolérance",
       validation: "Statut de validation de la règle",
+      revalidation: "À revalider",
     },
+    resultBeforeChange: "Résultat avant le changement : {state}",
     button: "Exporter la feuille de réponses",
     sheetName: "Feuille de réponses",
     fileNameStem: "feuille-de-reponses",
@@ -1430,7 +1432,7 @@ export const fr: Messages = {
       permissible_current_vs_device:
         "Dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
       voltage_drop:
-        "Chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance",
+        "Chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance, rapportée à la tension entre phase et neutre ou entre phases telle qu'indiquée (l'outil applique lui-même √3)",
       breaking_capacity_vs_short_circuit:
         "Pouvoir de coupure de la protection contre le courant de court-circuit indiqué",
       breaking_capacity_vs_impedance:
@@ -1540,12 +1542,16 @@ export const fr: Messages = {
       tabulated_current: "Courant tabulé du câble",
       correction: "Facteur de correction",
       device_factor: "Coefficient appliqué au courant de la protection par le texte applicable",
-      phase_factor: "Coefficient de phase (1 en triphasé, 2 en monophasé, tel qu'indiqué)",
+      phase_factor: "Coefficient de phase : 1 en triphasé, 2 en monophasé",
       current: "Courant",
       cross_section: "Section du conducteur",
       resistivity: "Résistivité du conducteur",
       reactance: "Réactance linéique",
-      voltage: "Tension de référence de la chute",
+      voltage: "Tension",
+      phase_to_neutral_voltage:
+        "Tension de référence entre phase et neutre (230 V sur un réseau 230/400 V) ; indiquez celle-ci ou la tension entre phases, jamais les deux",
+      line_voltage:
+        "Tension de référence entre phases (400 V sur un réseau 230/400 V) ; en triphasé, l'outil applique lui-même √3",
       breaking_capacity: "Pouvoir de coupure de la protection",
       short_circuit_current: "Courant de court-circuit",
       loop_resistance: "Résistance de la boucle de défaut",
@@ -1609,6 +1615,7 @@ export const fr: Messages = {
     },
     item: "{name} {n}",
     optional: "facultatif",
+    oneOf: "l'une des deux, obligatoire",
     listHint:
       "Les éléments sont numérotés à partir de 1 sans trou. Un élément rejeté est écarté du calcul ; un élément proposé le bloque tant qu'il n'est pas décidé.",
     label: "Libellé",
@@ -1654,7 +1661,13 @@ export const fr: Messages = {
       not_shown_fire_safety: "Non affiché : règle de sécurité incendie non validée",
       possible_gap: "Écart possible, règle non validée",
     },
-    assurance: { label: "Assurance", calculation: "Calcul", formal_proof: "Preuve formelle" },
+    assurance: {
+      label: "Assurance",
+      calculation: "Calcul",
+      formal_proof: "Calcul prouvé formellement",
+    },
+    assuranceScope:
+      "La preuve porte sur le calcul, à partir des valeurs validées et selon la formule de cette règle. Elle ne porte ni sur le choix de la formule ni sur les valeurs elles-mêmes : cela reste à la charge de la personne qui les a validées.",
     computation: "Calcul",
     computed: "Valeur calculée",
     bound: "Borne exigée",
@@ -4315,7 +4328,12 @@ export const fr: Messages = {
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
       callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      ambiguous: "Refusé : ce nombre peut se lire de deux façons. Choisissez d'abord sa valeur.",
     },
+    ambiguous:
+      "Ce nombre peut se lire de deux façons : le point ou la virgule est une marque décimale, ou bien il sépare les milliers. Choisissez la valeur que la note veut dire :",
+    readAs: "Valider {value} {unit}",
+    rounded: "Enregistré dans le classeur avec plus de 12 décimales : arrondi à 12.",
   },
   assistant: {
     open: "Assistant",

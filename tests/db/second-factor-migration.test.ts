@@ -233,6 +233,8 @@ describe("deny by default", () => {
       "displayed_check_state",
       "no_gap_hidden",
       "subject_status",
+      // The catalog of rule versions only: whether a later one is in service.
+      "rule_superseded",
       "claim_totp_code",
       // The operator's setting: a boolean, the same for everyone.
       "second_factor_required",

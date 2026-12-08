@@ -344,11 +344,12 @@ fn a_mega_prefix_is_refused_not_folded_to_milli() {
     assert!(!mega_prefix("M3/h") && !mega_prefix("M/s") && !mega_prefix("M") && !mega_prefix("mA"));
 }
 
-// R52: voltage drop. Resistivity and reactance are invented values standing for what a note or
-// the deployer's tables state.
+// R52: voltage drop, version 2. Resistivity and reactance are invented values standing for what a
+// note or the deployer's tables state.
 
 /// A three-phase circuit: 100 A over 50 m of 25 mm2, resistivity 0,0225 ohm.mm2/m, reactance
-/// 0,08 mohm/m, cos 0,8 (so sin 0,6 exactly), against 400 V.
+/// 0,08 mohm/m, cos 0,8 (so sin 0,6 exactly), on a 230/400 V network, the drop taken between a
+/// phase and the neutral (230 V).
 fn feeder() -> Value {
     json!({
         "phase_factor": q("1", "1"),
@@ -358,30 +359,99 @@ fn feeder() -> Value {
         "resistivity": q("0,0225", "ohm.mm2/m"),
         "reactance": q("0,08", "mohm/m"),
         "power_factor": q("0,8", "1"),
-        "voltage": q("400", "V"),
+        "phase_to_neutral_voltage": q("230", "V"),
     })
+}
+
+/// The same circuit with the voltage between phases (400 V) as its reference.
+fn feeder_between_phases() -> Value {
+    let mut inputs = feeder();
+    inputs.as_object_mut().unwrap().remove("phase_to_neutral_voltage");
+    inputs["line_voltage"] = q("400", "V");
+    inputs
+}
+
+/// The square root of three between its twelve-digit neighbours.
+fn root3_bracket() -> (BigRational, BigRational) {
+    (
+        r(1_732_050_807_568, 1_000_000_000_000),
+        r(1_732_050_807_569, 1_000_000_000_000),
+    )
 }
 
 #[test]
 fn voltage_drop_as_a_share_and_in_volts() {
     // dU = 1 x 100 x 50 x (0,0225 x 0,8 / 25 + 0,00008 x 0,6) = 5000 x (0,00072 + 0,000048)
-    //    = 5000 x 0,000768 = 3,84 V; over 400 V: 0,0096 = 0,96 %.
-    let out = eval(req("voltage_drop", feeder(), "le", q("1", "%")));
+    //    = 5000 x 0,000768 = 3,84 V between phase and neutral; over 230 V: 1,6696 %.
+    let out = eval(req("voltage_drop", feeder(), "le", q("1,7", "%")));
     assert_eq!(out["state"], "satisfied", "{out}");
-    assert_eq!(rat(&out["value"]), r(96, 10_000));
-    let out = eval(req("voltage_drop", feeder(), "le", q("0,9", "%")));
+    assert_eq!(rat(&out["value"]), r(384, 23_000));
+    assert_eq!(out["rule_version"], 2);
+    let out = eval(req("voltage_drop", feeder(), "le", q("1,6", "%")));
     assert_eq!(out["state"], "violated", "{out}");
-    assert_eq!(rat(&out["value"]), r(96, 10_000));
-    // In volts, no voltage is read: 3,84 V <= 4 V.
-    let mut volts = feeder();
-    volts.as_object_mut().unwrap().remove("voltage");
-    let out = eval(req("voltage_drop", volts.clone(), "le", q("4", "V")));
+    assert_eq!(rat(&out["value"]), r(384, 23_000));
+    // In volts the reference voltage only says between which conductors: 3,84 V <= 4 V.
+    let out = eval(req("voltage_drop", feeder(), "le", q("4", "V")));
     assert_eq!(out["state"], "satisfied", "{out}");
     assert_eq!(rat(&out["value"]), r(384, 100));
     assert_eq!(rat(&out["effective_bound"]), r(4, 1));
-    volts["voltage"] = q("400", "V");
-    let out = eval(req("voltage_drop", volts, "le", q("4", "V")));
-    assert_not_verifiable(&out, "unexpected_input:voltage");
+}
+
+#[test]
+fn a_three_phase_drop_between_phases_takes_the_root_of_three() {
+    // The drop between phases is sqrt(3) x 3,84 = 6,6511 V, 1,6628 % of 400 V: the same share as
+    // between phase and neutral over 400 / sqrt(3) = 230,94 V. Version 1 divided 3,84 V by 400 V
+    // and showed 0,96 %.
+    let (low, high) = root3_bracket();
+    let out = eval(req("voltage_drop", feeder_between_phases(), "le", q("1,67", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    // sin = 0,6 exactly, so the value shown is 3,84 V times the root of three rounded up.
+    assert_eq!(rat(&out["value"]), r(384, 100) * &high / r(400, 1));
+    assert!(rat(&out["value"]) > r(384, 100) * &low / r(400, 1));
+    // A = 3 P^2 = 38,88; B = 3 Q^2 sin^2 = 0,1728; D = 6,68 V; E = D^2 - A - B = 5,5696;
+    // 4 A B = 26,873856 <= E^2 = 31,02044416.
+    let cert = &out["certificate"];
+    let lhs: BigInt = cert["lhs"].as_str().unwrap().parse().unwrap();
+    let rhs: BigInt = cert["rhs"].as_str().unwrap().parse().unwrap();
+    let a = r(26_873_856, 1_000_000);
+    let b = r(3_102_044_416, 100_000_000);
+    assert_eq!(lhs, a.numer() * b.denom());
+    assert_eq!(rhs, b.numer() * a.denom());
+    // D = 6,64 V: E = 44,0896 - 39,0528 = 5,0368, E^2 = 25,36935... < 26,873856.
+    let out = eval(req("voltage_drop", feeder_between_phases(), "le", q("1,66", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    // What version 1 called satisfied.
+    let out = eval(req("voltage_drop", feeder_between_phases(), "le", q("1", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    // D^2 < A + B: 1 against 0, whatever the rest. D = 1,5 % x 400 = 6 V, D^2 = 36 < 39,0528.
+    let out = eval(req("voltage_drop", feeder_between_phases(), "le", q("1,5", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(out["certificate"]["lhs"], "1");
+    assert_eq!(out["certificate"]["rhs"], "0");
+    // In volts: 6,6511 V between phases.
+    let out = eval(req("voltage_drop", feeder_between_phases(), "le", q("6,66", "V")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["value"]), r(384, 100) * &high);
+    let out = eval(req("voltage_drop", feeder_between_phases(), "le", q("6,65", "V")));
+    assert_eq!(out["state"], "violated", "{out}");
+}
+
+#[test]
+fn a_single_phase_drop_takes_no_root_of_three() {
+    // b = 2: 7,68 V between the two conductors of the circuit, whichever they are.
+    let mut inputs = feeder();
+    inputs["phase_factor"] = q("2", "1");
+    let out = eval(req("voltage_drop", inputs, "le", q("3,4", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["value"]), r(768, 23_000));
+    // A circuit between two phases: 7,68 V over 400 V is 1,92 % exactly.
+    let mut inputs = feeder_between_phases();
+    inputs["phase_factor"] = q("2", "1");
+    let out = eval(req("voltage_drop", inputs.clone(), "le", q("1,92", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["value"]), r(192, 10_000));
+    let out = eval(req("voltage_drop", inputs, "lt", q("1,92", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
 }
 
 #[test]
@@ -390,52 +460,53 @@ fn a_stated_sine_is_not_an_input() {
     // never read.
     let mut stated = feeder();
     stated["sine"] = q("0,1", "1");
-    let out = eval(req("voltage_drop", stated, "le", q("1", "%")));
+    let out = eval(req("voltage_drop", stated, "le", q("1,7", "%")));
     assert_not_verifiable(&out, "unexpected_input:sine");
 }
 
 #[test]
 fn voltage_drop_with_the_sine_derived_by_squaring() {
-    // cos 0,8: sin = 0,6 exactly. P = 3,6 V, Q = 0,4 V; D = 1 % x 400 = 4 V.
-    // P <= D and Q^2 (1 - cos^2) = 0,16 x 0,36 = 0,0576 <= (4 - 3,6)^2 = 0,16: satisfied.
-    let out = eval(req("voltage_drop", feeder(), "le", q("1", "%")));
+    // cos 0,8: sin = 0,6 exactly. P = 3,6 V, Q = 0,4 V; D = 2 % x 230 = 4,6 V.
+    // P <= D and Q^2 (1 - cos^2) = 0,16 x 0,36 = 0,0576 <= (4,6 - 3,6)^2 = 1: satisfied.
+    let out = eval(req("voltage_drop", feeder(), "le", q("2", "%")));
     assert_eq!(out["state"], "satisfied", "{out}");
-    assert_eq!(rat(&out["value"]), r(96, 10_000));
-    assert_eq!(rat(&out["effective_bound"]), r(1, 100));
+    assert_eq!(rat(&out["value"]), r(384, 23_000));
+    assert_eq!(rat(&out["effective_bound"]), r(2, 100));
     let cert = &out["certificate"];
-    // 0,0576 = 36/625 against 0,16 = 4/25: 36 x 25 = 900 against 4 x 625 = 2500.
+    // 0,0576 = 36/625 against 1: 36 against 625.
     assert_eq!(
         (cert["lhs"].as_str(), cert["rhs"].as_str()),
-        (Some("900"), Some("2500"))
+        (Some("36"), Some("625"))
     );
-    // D = 0,96 % x 400 = 3,84 V: (3,84 - 3,6)^2 = 0,0576 = Q^2 sin^2: le holds at equality, lt not.
-    let out = eval(req("voltage_drop", feeder(), "le", q("0,96", "%")));
+    // In volts, D = 3,84 V: (3,84 - 3,6)^2 = 0,0576 = Q^2 sin^2: le holds at equality, lt not.
+    let out = eval(req("voltage_drop", feeder(), "le", q("3,84", "V")));
     assert_eq!(out["state"], "satisfied", "{out}");
-    let out = eval(req("voltage_drop", feeder(), "lt", q("0,96", "%")));
+    let out = eval(req("voltage_drop", feeder(), "lt", q("3,84", "V")));
     assert_eq!(out["state"], "violated", "{out}");
-    // D = 0,8 % x 400 = 3,2 V < P: violated whatever the sine, certificate 1 against 0.
-    let out = eval(req("voltage_drop", feeder(), "le", q("0,8", "%")));
+    // D = 3,2 V < P: violated whatever the sine, certificate 1 against 0.
+    let out = eval(req("voltage_drop", feeder(), "le", q("3,2", "V")));
     assert_eq!(out["state"], "violated", "{out}");
     assert_eq!(out["certificate"]["lhs"], "1");
     assert_eq!(out["certificate"]["rhs"], "0");
     // An irrational sine: cos 0,85, sin = sqrt(0,2775) = 0,52678...; shown rounded up.
     let mut irrational = feeder();
     irrational["power_factor"] = q("0,85", "1");
-    // dU = 3,825 + 0,4 x 0,52678 = 4,0357 V, 1,009 % of 400 V: violated at 1 %, satisfied at 1,1 %.
-    let out = eval(req("voltage_drop", irrational.clone(), "le", q("1", "%")));
+    // dU = 3,825 + 0,4 x 0,52678 = 4,0357 V, 1,7547 % of 230 V: violated at 1,75 %, satisfied at
+    // 1,76 %.
+    let out = eval(req("voltage_drop", irrational.clone(), "le", q("1,75", "%")));
     assert_eq!(out["state"], "violated", "{out}");
-    let out = eval(req("voltage_drop", irrational, "le", q("1,1", "%")));
+    let out = eval(req("voltage_drop", irrational, "le", q("1,76", "%")));
     assert_eq!(out["state"], "satisfied", "{out}");
     let shown = rat(&out["value"]);
     // P = 5000 x 0,0225 x 0,85 / 25 = 3,825; Q = 0,4; dU in [3,825 + 0,4 x 0,526782, + 1e-12].
-    let low = (r(3825, 1000) + r(4, 10) * r(526_782, 1_000_000)) / r(400, 1);
-    let high = (r(3825, 1000) + r(4, 10) * r(526_783, 1_000_000)) / r(400, 1);
+    let low = (r(3825, 1000) + r(4, 10) * r(526_782, 1_000_000)) / r(230, 1);
+    let high = (r(3825, 1000) + r(4, 10) * r(526_783, 1_000_000)) / r(230, 1);
     assert!(shown > low && shown < high, "{shown}");
 }
 
 #[test]
 fn the_derived_sine_is_the_least_upper_twelve_digit_bound() {
-    use axiomrivet_engine::kinds::sine_upper;
+    use axiomrivet_engine::kinds::{root3_upper, sine_upper};
     for (cos, sine) in [(r(4, 5), r(3, 5)), (r(1, 1), r(0, 1))] {
         assert_eq!(sine_upper(&cos), sine);
     }
@@ -445,15 +516,42 @@ fn the_derived_sine_is_the_least_upper_twelve_digit_bound() {
     let target = r(1, 1) - &cos * &cos;
     assert!(&s * &s >= target);
     assert!((&s - &ulp) * (&s - &ulp) < target);
+    // The root of three shown: the least twelve-digit number whose square reaches three.
+    let (low, high) = root3_bracket();
+    assert_eq!(root3_upper(), high);
+    assert!(&high * &high >= r(3, 1) && &low * &low < r(3, 1));
 }
 
 #[test]
 fn voltage_drop_refuses_what_it_cannot_state() {
     let rule = "voltage_drop";
+    // The reference voltage is required against a share and against volts, under one name only.
     let mut no_voltage = feeder();
-    no_voltage.as_object_mut().unwrap().remove("voltage");
-    let out = eval(req(rule, no_voltage, "le", q("1", "%")));
-    assert_not_verifiable(&out, "missing_input:voltage");
+    no_voltage.as_object_mut().unwrap().remove("phase_to_neutral_voltage");
+    for threshold in [q("1", "%"), q("4", "V")] {
+        let out = eval(req(rule, no_voltage.clone(), "le", threshold));
+        assert_not_verifiable(&out, "missing_input:phase_to_neutral_voltage_or_line_voltage");
+    }
+    let mut both = feeder();
+    both["line_voltage"] = q("400", "V");
+    let out = eval(req(rule, both, "le", q("2", "%")));
+    assert_not_verifiable(&out, "conflicting_inputs:phase_to_neutral_voltage,line_voltage");
+    // The voltage of version 1, whose nature nobody stated, is no longer read.
+    let mut unnamed = no_voltage.clone();
+    unnamed["voltage"] = q("400", "V");
+    let out = eval(req(rule, unnamed, "le", q("1", "%")));
+    assert_not_verifiable(&out, "unexpected_input:voltage");
+    // The phase factor is 1 or 2, nothing else: the root of three is the engine's to apply.
+    for factor in ["1,5", "1,732", "3", "0,5"] {
+        let mut free = feeder();
+        free["phase_factor"] = q(factor, "1");
+        let out = eval(req(rule, free, "le", q("2", "%")));
+        assert_not_verifiable(&out, "out_of_range:phase_factor");
+    }
+    let mut percent = feeder();
+    percent["phase_factor"] = q("100", "%");
+    let out = eval(req(rule, percent, "le", q("2", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
     let mut cos = feeder();
     cos["power_factor"] = q("1,1", "1");
     let out = eval(req(rule, cos, "le", q("1", "%")));
@@ -475,15 +573,15 @@ fn voltage_drop_refuses_what_it_cannot_state() {
     let mut omega = feeder();
     omega["resistivity"] = q("0,0225", "\u{2126}\u{00b7}mm\u{00b2}/m");
     omega["reactance"] = q("0,08", "\u{03a9}/km");
-    let out = eval(req(rule, omega, "le", q("1", "%")));
+    let out = eval(req(rule, omega, "le", q("2", "%")));
     assert_eq!(out["state"], "satisfied", "{out}");
-    assert_eq!(rat(&out["value"]), r(96, 10_000));
+    assert_eq!(rat(&out["value"]), r(384, 23_000));
 }
 
 #[test]
 fn squaring_decides_as_the_exact_sine_does() {
     // Pythagorean angles have a rational sine: the decision by squaring must equal the exact
-    // comparison of dU = P + Q sin with the bound, for every threshold from 0,50 % to 1,50 % and
+    // comparison of dU = P + Q sin with the bound, for every threshold from 0,50 % to 2,50 % and
     // both comparators. P = 5000 x 0,0225 cos / 25 = 4,5 cos, Q = 5000 x 0,00008 = 0,4.
     let angles = [
         ("0,6", r(6, 10), r(8, 10)),
@@ -491,9 +589,11 @@ fn squaring_decides_as_the_exact_sine_does() {
         ("0,28", r(28, 100), r(96, 100)),
         ("0,96", r(96, 100), r(28, 100)),
     ];
+    let (root_low, root_high) = root3_bracket();
     for (written, cos, sin) in angles {
-        let drop = (r(45, 10) * &cos + r(4, 10) * &sin) / r(400, 1);
-        for hundredths in 50..=150 {
+        let phase_drop = r(45, 10) * &cos + r(4, 10) * &sin;
+        let drop = &phase_drop / r(230, 1);
+        for hundredths in 50..=250 {
             let t = format!("{},{:02}", hundredths / 100, hundredths % 100);
             let bound = r(hundredths, 10_000);
             for (cmp, holds) in [("le", drop <= bound), ("lt", drop < bound)] {
@@ -503,6 +603,19 @@ fn squaring_decides_as_the_exact_sine_does() {
                 let expected = if holds { "satisfied" } else { "violated" };
                 assert_eq!(out["state"], expected, "cos {written}, {cmp} {t} %");
                 assert_eq!(rat(&out["value"]), drop, "cos {written}");
+            }
+            // Between phases the drop is irrational: it lies strictly between the two ends of
+            // the bracket of the root of three, and no two-decimal bound falls between them.
+            let low = &phase_drop * &root_low / r(400, 1);
+            let high = &phase_drop * &root_high / r(400, 1);
+            assert!(bound <= low || bound >= high, "cos {written}, {t} %");
+            for cmp in ["le", "lt"] {
+                let mut inputs = feeder_between_phases();
+                inputs["power_factor"] = q(written, "1");
+                let out = eval(req("voltage_drop", inputs, cmp, q(&t, "%")));
+                let expected = if bound >= high { "satisfied" } else { "violated" };
+                assert_eq!(out["state"], expected, "between phases, cos {written}, {cmp} {t} %");
+                assert_eq!(rat(&out["value"]), high, "cos {written}");
             }
         }
     }

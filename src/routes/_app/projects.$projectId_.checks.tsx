@@ -67,10 +67,15 @@ type Outcome =
  * items so far and one empty item to add (at most 100, the engine's limit).
  */
 function inputSlots(check: Check) {
-  const { required, optional, lists } = check.spec;
-  const slots: { name: string; optional: boolean; label: boolean }[] = [
+  const { required, optional, oneOf, lists } = check.spec;
+  const slots: { name: string; optional: boolean; oneOf?: boolean; label: boolean }[] = [
     ...required.map((name) => ({ name, optional: false, label: false })),
-    ...optional.map((name) => ({ name, optional: true, label: false })),
+    ...optional.map((name) => ({
+      name,
+      optional: true,
+      oneOf: oneOf.includes(name),
+      label: false,
+    })),
   ];
   for (const { prefix, fields } of lists) {
     const items = check.inputs
@@ -347,7 +352,7 @@ function CheckCard({
         </p>
       )}
       <ul className="flex flex-col gap-3">
-        {inputSlots(check).map(({ name, optional, label: labelInput }) => {
+        {inputSlots(check).map(({ name, optional, oneOf, label: labelInput }) => {
           const input = check.inputs.find((i) => i.name === name);
           return (
             <li key={name} className="flex flex-col gap-2 text-sm" data-testid={`input-${name}`}>
@@ -356,7 +361,7 @@ function CheckCard({
                   {inputLabel(t, name)}
                   {optional && (
                     <span className="ml-1 font-normal text-muted-foreground">
-                      ({t("checks.optional")})
+                      ({t(oneOf ? "checks.oneOf" : "checks.optional")})
                     </span>
                   )}
                 </span>
@@ -472,7 +477,12 @@ function CheckCard({
                 {t(`checks.states.${result.state}`)}
               </Badge>{" "}
               {result.assurance && (
-                <span data-testid="check-assurance">
+                <span
+                  data-testid="check-assurance"
+                  title={
+                    result.assurance === "formal_proof" ? t("checks.assuranceScope") : undefined
+                  }
+                >
                   {t("checks.assurance.label")}: {t(`checks.assurance.${result.assurance}`)}
                 </span>
               )}{" "}

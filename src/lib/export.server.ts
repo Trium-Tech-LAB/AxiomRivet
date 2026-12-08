@@ -322,6 +322,7 @@ const CHECK_COLUMNS = [
   { key: "date", width: 22 },
   { key: "tolerance", width: 16 },
   { key: "validation", width: 36 },
+  { key: "revalidation", width: 44 },
 ] as const;
 
 /**
@@ -334,25 +335,29 @@ async function addChecksSheet(
   projectId: string,
   locale: Locale,
 ) {
-  const [checks, inputs, results, decisions, deliverables, clauses, settings] = await Promise.all([
-    supabase
-      .from("rule_check")
-      .select("id, deliverable_id, requirement_id, rule, object_label")
-      .eq("project_id", projectId)
-      .not("deliverable_id", "is", null)
-      .order("created_at"),
-    supabase.from("current_check_input").select("*").eq("project_id", projectId),
-    supabase
-      .from("displayed_check_result")
-      .select("*")
-      .eq("project_id", projectId)
-      .eq("is_current", true),
-    supabase.from("requirement_decision").select("*").eq("project_id", projectId),
-    supabase.from("deliverable").select("id, title").eq("project_id", projectId),
-    supabase.from("reference_clause").select("id, clause").eq("project_id", projectId),
-    readReferenceSettings(supabase),
-  ]);
-  for (const r of [checks, inputs, results, decisions, deliverables, clauses])
+  const [checks, inputs, results, decisions, deliverables, clauses, states, settings] =
+    await Promise.all([
+      supabase
+        .from("rule_check")
+        .select("id, deliverable_id, requirement_id, rule, object_label")
+        .eq("project_id", projectId)
+        .not("deliverable_id", "is", null)
+        .order("created_at"),
+      supabase.from("current_check_input").select("*").eq("project_id", projectId),
+      supabase
+        .from("displayed_check_result")
+        .select("*")
+        .eq("project_id", projectId)
+        .eq("is_current", true),
+      supabase.from("requirement_decision").select("*").eq("project_id", projectId),
+      supabase.from("deliverable").select("id, title").eq("project_id", projectId),
+      supabase.from("reference_clause").select("id, clause").eq("project_id", projectId),
+      // The state the checks screen shows now: a result whose requirement version, input value or
+      // rule version has since changed is to revalidate, and the sheet says so (the audit of 1.7).
+      supabase.rpc("checks_as_of", { p_project_id: projectId }),
+      readReferenceSettings(supabase),
+    ]);
+  for (const r of [checks, inputs, results, decisions, deliverables, clauses, states])
     if (r.error) throw new Error(r.error.message);
   if ((checks.data ?? []).length === 0) return;
   const t = (key: MessageKey) => translate(locale, key);
@@ -366,8 +371,15 @@ async function addChecksSheet(
   }));
   const titleOf = new Map((deliverables.data ?? []).map((d) => [d.id, d.title]));
   const clauseOf = new Map((clauses.data ?? []).map((c) => [c.id, c.clause]));
+  const stateNow = new Map((states.data ?? []).map((s) => [s.check_id, s]));
   for (const check of checks.data ?? []) {
     const result = (results.data ?? []).find((r) => r.check_id === check.id);
+    const now = stateNow.get(check.id);
+    // Only when the result listed here is the one the state speaks of.
+    const stale = !!result && now?.result_id === result.id && now.state === "to_revalidate";
+    const resultState = result
+      ? translate(locale, `checks.states.${result.displayed_state as "satisfied"}`)
+      : translate(locale, "checks.noResult");
     // The requirement version the result used; the current validated one before any run.
     const decision = (decisions.data ?? []).find((d) => d.requirement_id === check.requirement_id);
     // By id, not by snapshot: a result masked under the fire safety exception shows no snapshot.
@@ -428,9 +440,8 @@ async function addChecksSheet(
       value: result?.value_num
         ? `${result.value_num}/${result.value_den} (${result.value_decimal} ${result.unit})`
         : "",
-      state: result
-        ? translate(locale, `checks.states.${result.displayed_state as "satisfied"}`)
-        : translate(locale, "checks.noResult"),
+      // A result to revalidate is never listed as the result: it moves to the last column.
+      state: stale ? translate(locale, "checks.states.to_revalidate") : resultState,
       assurance: result?.assurance ? translate(locale, `checks.assurance.${result.assurance}`) : "",
       date: result?.created_at ? new Date(result.created_at).toISOString() : "",
       tolerance: tolerance ? `${tolerance.value} ${tolerance.unit}` : "",
@@ -441,6 +452,14 @@ async function addChecksSheet(
               locale,
               result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated",
             ),
+      revalidation: stale
+        ? [
+            now?.revalidation_reason,
+            translate(locale, "export.resultBeforeChange", { state: resultState }),
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : "",
     });
   }
   // Fire safety (ROADMAP.md): every export of smoke control or emergency lighting checks repeats

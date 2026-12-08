@@ -1,6 +1,9 @@
 import { defineConfig } from "vitest/config";
 
 const TIMING = "tests/db/access-timing.test.ts";
+// The sampled audit enables a made-up later version of a rule for the time of one test: every
+// other result of that rule is then to revalidate ("the rule was revised"). It runs by itself.
+const CATALOG = "tests/db/sampled-audit.test.ts";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
@@ -21,13 +24,17 @@ export default defineConfig({
         test: {
           name: "main",
           include: ["tests/unit/**/*.test.ts", "tests/db/**/*.test.ts"],
-          exclude: [TIMING],
+          exclude: [TIMING, CATALOG],
           sequence: { groupOrder: 0 },
         },
       },
       {
         extends: true,
-        test: { name: "timing", include: [TIMING], sequence: { groupOrder: 1 } },
+        test: { name: "catalog", include: [CATALOG], sequence: { groupOrder: 1 } },
+      },
+      {
+        extends: true,
+        test: { name: "timing", include: [TIMING], sequence: { groupOrder: 2 } },
       },
     ],
   },

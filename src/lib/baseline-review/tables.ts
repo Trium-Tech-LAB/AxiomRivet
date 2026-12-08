@@ -139,7 +139,7 @@ export function sheetTables(
 function blockedPlaces(unreadable: UnreadableItem[]): Set<string> {
   const out = new Set<string>();
   for (const u of unreadable) {
-    if (u.reason === "valueOutOfRange") out.add(positionOf(u.anchor));
+    if (u.reason === "valueOutOfRange" || u.reason === "notRead") out.add(positionOf(u.anchor));
     else if (u.reason === "cellError" || u.reason === "formulaWithoutResult")
       out.add(`s${u.sheet}|${u.cell.replace(/[0-9]+$/, "")}`);
   }

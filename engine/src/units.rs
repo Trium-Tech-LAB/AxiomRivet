@@ -178,6 +178,10 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "kpa" => (Pressure, 1000, 1),
         "bar" => (Pressure, 100_000, 1),
         "mbar" => (Pressure, 100, 1),
+        // The decapascal of fan and smoke control notes, and the hectopascal. Folding loses case,
+        // but no other prefix folds to these: a capital D or H before "Pa" is not a unit.
+        "dapa" => (Pressure, 10, 1),
+        "hpa" => (Pressure, 100, 1),
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
         "db(a)" => (SoundLevel, 1, 1),
@@ -269,6 +273,8 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // ratio, however it is written; the loss per metre of an insulated pipe has its own
         // dimension.
         "mce" | "mwc" => (Pressure, 980_665, 100),
+        // A millimetre of water column, exactly 9.80665 pascals: "mmCE", "mm CE", "mmWC".
+        "mmce" | "mmwc" => (Pressure, 980_665, 100_000),
         "mm/m" => (Ratio, 1, 1000),
         "cm/m" => (Ratio, 1, 100),
         "w/m" => (PowerPerLength, 1, 1),

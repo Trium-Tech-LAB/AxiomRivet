@@ -14,6 +14,7 @@ function refusal(code: string | undefined) {
   if (code === "AR005") return "state" as const;
   if (code === "AR003") return "stale" as const;
   if (code === "AR001") return "notValidated" as const;
+  if (code === "AR112") return "ambiguous" as const;
   if (code === "42501") return "forbidden" as const;
   return "invalid" as const;
 }
@@ -86,6 +87,9 @@ export const getNotes = createServerFn({ method: "GET" })
               formula?: string | null;
               hidden?: boolean;
               page?: number;
+              /** How the number was read: two possible meanings, or rounded to 12 decimals. */
+              ambiguous?: boolean;
+              rounded?: boolean;
             } | null,
           })),
         };

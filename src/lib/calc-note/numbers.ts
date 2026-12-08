@@ -42,6 +42,8 @@ const WRITTEN_UNITS = [
   "m3/h/m2",
   "m³/h.m²",
   "m3/h.m2",
+  "m³/(h.m²)",
+  "m3/(h.m2)",
   "m³/h",
   "m3/h",
   "m³/s",
@@ -55,6 +57,12 @@ const WRITTEN_UNITS = [
   "L/s/pers",
   "l/s/m²",
   "l/s/m2",
+  "l/(s.m²)",
+  "l/(s.m2)",
+  "L/(s.m²)",
+  "L/(s.m2)",
+  "l/(s.pers)",
+  "L/(s.pers)",
   "1/h",
   // Density, specific heat, volume, occupants (R19a: every unit the engine converts).
   "kg/m³",
@@ -75,6 +83,27 @@ const WRITTEN_UNITS = [
   "W/(m2·K)",
   "W/m²/K",
   "W/m2/K",
+  // The same transmittance written without brackets, before "W/m²" which would cut it short and
+  // read it as a power per area: folded to the engine's "w/(m2.k)" below. A difference in degrees
+  // Celsius is a number of kelvin.
+  ...(["m²", "m2"] as const).flatMap((m2) => [
+    `W/(${m2}.°C)`,
+    `W/(${m2}·°C)`,
+    `W/(${m2}°C)`,
+    `W/${m2}.K`,
+    `W/${m2}·K`,
+    `W/${m2} K`,
+    `W/${m2}\u00a0K`,
+    `W/${m2}\u202fK`,
+    `W/${m2}K`,
+    `W/${m2}.°C`,
+    `W/${m2}·°C`,
+    `W/${m2}/°C`,
+    `W/${m2} °C`,
+    `W/${m2}\u00a0°C`,
+    `W/${m2}\u202f°C`,
+    `W/${m2}°C`,
+  ]),
   "W/(m.K)",
   "W/(m·K)",
   "W/m/K",
@@ -114,11 +143,27 @@ const WRITTEN_UNITS = [
   "kPa",
   "mbar",
   "bar",
+  // The decapascal of fan and smoke control notes and the hectopascal, as written: a capital D
+  // or H is no such prefix.
+  "daPa",
+  "hPa",
   "Pa",
   // A metre of water column (R71), before the metre it starts with. Only the lower-case m: a
   // capital M before a letter is a mega prefix, never read (the engine refuses it too).
   // A head per metre of pipe is listed as written, with no kind: the engine does not convert it,
   // so no rule reads it, and it is never read as a head (review of 1.6, S2).
+  // A millimetre of water column, before the millimetre it starts with; per metre of pipe it is
+  // listed with no kind, as the metre of water column per metre is.
+  ...(["CE", "WC"] as const).flatMap((ce) => [
+    `mm${ce}/m`,
+    `mm ${ce}/m`,
+    `mm\u00a0${ce}/m`,
+    `mm\u202f${ce}/m`,
+    `mm${ce}`,
+    `mm ${ce}`,
+    `mm\u00a0${ce}`,
+    `mm\u202f${ce}`,
+  ]),
   "mCE/m",
   "m CE/m",
   "m\u00a0CE/m",
@@ -236,6 +281,23 @@ const ALIASES: Record<string, string> = {
   "w/(m.\u00b0c)": "w/(m.k)",
   "w/(m\u00b7\u00b0c)": "w/(m.k)",
   "w/(m\u00b0c)": "w/(m.k)",
+  // A thermal transmittance, one way or another: the engine reads "w/(m2.k)".
+  "w/m2.k": "w/(m2.k)",
+  "w/m2\u00b7k": "w/(m2.k)",
+  "w/m2k": "w/(m2.k)",
+  "w/m2.\u00b0c": "w/(m2.k)",
+  "w/m2\u00b7\u00b0c": "w/(m2.k)",
+  "w/m2/\u00b0c": "w/(m2.k)",
+  "w/m2\u00b0c": "w/(m2.k)",
+  "w/(m2.\u00b0c)": "w/(m2.k)",
+  "w/(m2\u00b7\u00b0c)": "w/(m2.k)",
+  "w/(m2\u00b0c)": "w/(m2.k)",
+  // A flow per area or per person in brackets.
+  "l/(s.m2)": "l/s/m2",
+  "m3/(h.m2)": "m3/h/m2",
+  "l/(s.pers)": "l/s/pers",
+  // A millimetre of water column, in French or in English.
+  mmwc: "mmce",
 };
 
 /**
@@ -268,6 +330,10 @@ const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
   l: "volume",
   mce: "pressure",
   mwc: "pressure",
+  // The pressures of fan, smoke control and balancing notes: the engine converts them.
+  dapa: "pressure",
+  hpa: "pressure",
+  mmce: "pressure",
   "mm/m": "ratio",
   "cm/m": "ratio",
   "w/m": "power_per_length",
@@ -290,14 +356,15 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const HEAD_AFTER_METRE =
   "[ \\u00a0\\u202f]*(?:[cC]\\.?[eE](?![\\p{L}\\p{N}])|[wW][cC](?![\\p{L}\\p{N}])|[hH]2[oO](?![\\p{L}\\p{N}])|[dD](?:[eE][ \\u00a0\\u202f]+(?:[lL][aA][ \\u00a0\\u202f]+)?[cC][oO][lL][oO][nN][nN][eE]|['\\u2019][ \\u00a0\\u202f]*[eE][aA][uU]))";
 const UNIT_ALTERNATION = WRITTEN_UNITS.map((u) =>
-  u === "m" ? `m(?!${HEAD_AFTER_METRE})` : escapeRegExp(u),
+  u === "m" || u === "mm" ? `${u}(?!${HEAD_AFTER_METRE})` : escapeRegExp(u),
 ).join("|");
 /**
  * A unit ends where no letter, digit or superscript follows ("m" must not read "mois"), and where
- * no slash, point or middle dot followed by a letter or a degree sign goes on ("0,012 m/m",
- * "100 W/K", "5 Pa.s": another unit; review of 1.6, S2).
+ * no slash, point or middle dot followed by a letter, a degree sign or an opening bracket goes on
+ * ("0,012 m/m", "100 W/K", "5 Pa.s", "0,45 W/(m³/h)": another unit; review of 1.6, S2, and the
+ * audit of 1.7, which found a specific fan power read as a power).
  */
-const UNIT_END = "(?![\\p{L}\\p{N}²³]|[/.·][\\p{L}°])";
+const UNIT_END = "(?![\\p{L}\\p{N}²³]|[/.·][\\p{L}°(])";
 
 /** A whole cell or text that is only a unit, optionally in brackets: "m³/h", "(Pa)", "[kW]". */
 const UNIT_ONLY = new RegExp(`^[([]?\\s*(${UNIT_ALTERNATION})\\s*[)\\]]?$`, "u");
@@ -331,8 +398,15 @@ export function unitInLabel(text: string): string | null {
  */
 const NUMBER_FR = "(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)?";
 const NUMBER_EN = "(?:\\d{1,3}(?:[ \\u00a0\\u202f,]\\d{3})+|\\d+)(?:\\.\\d+)?";
-const SIGN = "[-\\u2212]?";
-const NOT_AFTER = "(?<![\\p{L}\\p{N}.,_/\\-\\u2212])";
+/**
+ * A minus sign as a note writes it: the hyphen, the minus sign, and the dashes a word processor
+ * puts in its place (hyphen U+2010, non-breaking hyphen, figure dash, en dash U+2013). The audit of
+ * 1.7 found "\u20137 °C" read as 7 °C.
+ */
+const SIGN_CHARS = "\\-\\u2212\\u2010-\\u2013";
+const SIGN = `[${SIGN_CHARS}]?`;
+const NOT_AFTER = `(?<![\\p{L}\\p{N}.,_/${SIGN_CHARS}])`;
+const LEADING_SIGN = new RegExp(`^[${SIGN_CHARS}]`, "u");
 
 export type NoteLanguage = "fr" | "en";
 
@@ -386,6 +460,7 @@ export type NumberReading = {
   /**
    * True when the only separator is a comma or a point followed by exactly three digits
    * ("1,200", "1.200"): a decimal mark in French, a digit group in English. A person decides.
+   * A number that starts with zero ("0,045") has one reading: a digit group never starts with zero.
    */
   ambiguous: boolean;
 };
@@ -395,10 +470,10 @@ const MAX_DIGITS = 12;
 
 /** A number as written to its value, or null when it has more digits than the engine reads. */
 export function readNumber(written: string, language: NoteLanguage = "fr"): NumberReading | null {
-  const negative = /^[-−]/.test(written);
-  let body = written.replace(/^[-−]/, "").replace(/[   ]/g, "");
+  const negative = LEADING_SIGN.test(written);
+  let body = written.replace(LEADING_SIGN, "").replace(/[   ]/g, "");
   if (language === "en") body = body.replace(/,(?=\d{3}(?!\d))/g, "");
-  const ambiguous = /^\d{1,3}[.,]\d{3}$/.test(written.replace(/^[-−]/, ""));
+  const ambiguous = /^[1-9]\d{0,2}[.,]\d{3}$/.test(written.replace(LEADING_SIGN, ""));
   const [integer = "", fraction] = body.replace(",", ".").split(".");
   if (!/^\d+$/.test(integer) || (fraction !== undefined && !/^\d+$/.test(fraction))) return null;
   const trimmed = integer.replace(/^0+(?=\d)/, "");
@@ -475,6 +550,58 @@ export function inlineValues(text: string, language: NoteLanguage = "fr"): Inlin
     kept.push(match);
   }
   return kept;
+}
+
+/**
+ * The other meaning of an ambiguous reading ("1,200", "1.200"): the digit group when the value was
+ * read with a decimal mark ("1.200" gives "1200"), the decimal mark when it was read as a group
+ * ("1200" gives "1.200"). Null when the value has no such second meaning.
+ */
+export function otherReading(value: string): string | null {
+  const sign = value.startsWith("-") ? "-" : "";
+  const body = value.slice(sign.length);
+  if (/^[1-9]\d{0,2}\.\d{3}$/.test(body))
+    return `${sign}${body.replace(".", "").replace(/^0+(?=\d)/, "")}`;
+  if (/^\d{4,6}$/.test(body)) return `${sign}${body.slice(0, -3)}.${body.slice(-3)}`;
+  return null;
+}
+
+/** A number right before a unit, wherever it stands: what `unreadWritings` starts from. */
+const buildLooseValue = (language: NoteLanguage) =>
+  new RegExp(
+    `(${numberSource(language)})[ \\u00a0\\u202f]?(${UNIT_ALTERNATION})(?![\\p{L}\\p{N}²³])`,
+    "gu",
+  );
+const LOOSE_VALUE = { fr: buildLooseValue("fr"), en: buildLooseValue("en") };
+/** What stands before a number the reader leaves: a range, a product, a power of ten. */
+const JOINED_BEFORE = new RegExp(
+  `(\\d[\\d.,]*)(?:[${SIGN_CHARS}x\u00d7*]|[eE][+${SIGN_CHARS}]?)$`,
+  "u",
+);
+
+/**
+ * Numbers with a unit that `inlineValues` leaves unread, each with its passage: a range written
+ * without spaces ("10-20 Pa"), a product ("2x16 A"), a power of ten ("1e3 Pa") and a compound unit
+ * that goes on in brackets ("0,45 W/(m³/h)"). They are counted as not read (invariant 5), never
+ * read in part. `read` holds the spans `inlineValues` did read.
+ */
+export function unreadWritings(
+  text: string,
+  read: { offset: number; passage: string }[],
+  language: NoteLanguage = "fr",
+): { offset: number; passage: string }[] {
+  const found: { offset: number; passage: string }[] = [];
+  for (const m of text.matchAll(LOOSE_VALUE[language])) {
+    const end = m.index + m[0].length;
+    if (read.some((r) => m.index < r.offset + r.passage.length && r.offset < end)) continue;
+    const joined = JOINED_BEFORE.exec(text.slice(0, m.index));
+    const compound = /^[/.\u00b7]\([^)]{0,20}\)?/u.exec(text.slice(end));
+    if (!joined && !compound) continue;
+    const offset = joined ? joined.index : m.index;
+    if (found.some((f) => offset < f.offset + f.passage.length)) continue;
+    found.push({ offset, passage: text.slice(offset, end + (compound?.[0].length ?? 0)) });
+  }
+  return found;
 }
 
 /**

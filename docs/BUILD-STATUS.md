@@ -172,6 +172,15 @@ memory (one planted gap of each kind), unit tests `tests/unit/baseline-review.te
 | R84 | Rerun after a change order | built | New, unchanged, changed (earlier triage shown) and lifted against the previous run. |
 | R85 | Measurement M-baseline | built, measurement pending | `pnpm measure <project id> --baseline-review`: per run, documents read and not, pages and pages without text, calls and tokens, findings per kind; per kind, triaged, dismissed (share), questions, decided; median hours to the first triage. Gate: the counts on a real baseline, on the deployment that holds it, not done. No figure is given until then. |
 
+## Corrections after the audit of 1.7
+
+A read-only audit of `main` (2026-12-08: the whole journey and every calculation) ranked its
+findings; the maintainer asked for all six correction lots, in order. No rule is added by them.
+
+| Lot | What | Status | Notes |
+|---|---|---|---|
+| 1 | Results that could mislead | built | Migration `20270121100000`. Voltage drop version 2: one reference voltage named by its nature, phase factor 1 or 2, root of three applied by the engine and decided without rounding, Lean method `voltageDropLine` ([RULES-CFO.md](RULES-CFO.md)); a result of an earlier version of its rule is to revalidate (`rule_superseded`, derived at read). The Excel sheet of checks marks a result to revalidate, with its reason and the result computed before. Note reader: dash minus signs, `daPa`, `hPa`, `mmCE`, `W/m².K`, compound units in brackets and joined writings counted as not read, the two-readings mark kept to the screen and enforced by the database (`AR112`) ([RULES-PIPING.md](RULES-PIPING.md)). The assurance label reads "Arithmetic proved formally", with what the proof covers. Not done: the datasheet comparison reader keeps its own unit list; a lone number without a unit is not counted as not read. Gate unchanged: no practitioner validated any of it. |
+
 ## Model spend
 
 Hard cap set by the maintainer: 5 EUR prepaid on OpenRouter for real model calls during the build

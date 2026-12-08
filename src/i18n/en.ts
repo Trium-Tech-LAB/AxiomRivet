@@ -148,7 +148,7 @@ export const en = {
       ductB: "Duct D-14",
       ductBValues: "2,160 m³/h · 400 × 250 mm",
       ductBResult: "6.0 m/s: above the limit, possible gap",
-      assurance: "Assurance: formal proof (Lean 4)",
+      assurance: "Assurance: arithmetic proved formally (Lean 4)",
       status: "Rule not validated: indicative result",
       decision:
         "A person reads the gap and decides: reply, ask the design office, or record a justified exception.",
@@ -1233,7 +1233,9 @@ export const en = {
       date: "Run on",
       tolerance: "Tolerance",
       validation: "Rule validation status",
+      revalidation: "To revalidate",
     },
+    resultBeforeChange: "Result before the change: {state}",
     button: "Export the response sheet",
     sheetName: "Response sheet",
     fileNameStem: "response-sheet",
@@ -1408,7 +1410,7 @@ export const en = {
       permissible_current_vs_device:
         "Cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
       voltage_drop:
-        "Voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor",
+        "Voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor, over the voltage between phase and neutral or between phases as stated (the root of three is applied by the tool)",
       breaking_capacity_vs_short_circuit:
         "Breaking capacity of the device against the stated short-circuit current",
       breaking_capacity_vs_impedance:
@@ -1517,12 +1519,16 @@ export const en = {
       tabulated_current: "Tabulated current of the cable",
       correction: "Correction factor",
       device_factor: "Factor applied to the device current by the governing text",
-      phase_factor: "Phase factor (1 three-phase, 2 single-phase, as stated)",
+      phase_factor: "Phase factor: 1 for a three-phase circuit, 2 for a single-phase one",
       current: "Current",
       cross_section: "Conductor cross-section",
       resistivity: "Resistivity of the conductor",
       reactance: "Reactance per unit length",
-      voltage: "Voltage the drop is taken over",
+      voltage: "Voltage",
+      phase_to_neutral_voltage:
+        "Reference voltage between phase and neutral (230 V on a 230/400 V network); give this one or the voltage between phases, never both",
+      line_voltage:
+        "Reference voltage between phases (400 V on a 230/400 V network); on a three-phase circuit the tool applies the root of three",
       breaking_capacity: "Breaking capacity of the device",
       short_circuit_current: "Short-circuit current",
       loop_resistance: "Resistance of the fault loop",
@@ -1585,6 +1591,7 @@ export const en = {
     },
     item: "{name} {n}",
     optional: "optional",
+    oneOf: "one of the two, required",
     listHint:
       "Items are numbered from 1 without gaps. A rejected item is left out of the run; a proposed one stops it until it is decided.",
     label: "Label",
@@ -1629,7 +1636,13 @@ export const en = {
       not_shown_fire_safety: "Not shown: fire safety rule not validated",
       possible_gap: "Possible gap, rule not validated",
     },
-    assurance: { label: "Assurance", calculation: "Calculation", formal_proof: "Formal proof" },
+    assurance: {
+      label: "Assurance",
+      calculation: "Calculation",
+      formal_proof: "Arithmetic proved formally",
+    },
+    assuranceScope:
+      "The proof covers the arithmetic on the validated values, by this rule's formula. It covers neither the choice of the formula nor the values themselves: those stay with the person who validated them.",
     computation: "Computation",
     computed: "Computed value",
     bound: "Required bound",
@@ -4260,7 +4273,12 @@ export const en = {
       invalid: "Refused.",
       noProvider: "No model provider is configured.",
       callCap: "The monthly call cap of the model is reached.",
+      ambiguous: "Refused: this number can be read two ways. Choose its value first.",
     },
+    ambiguous:
+      "This number can be read two ways: the point or the comma is a decimal mark, or it groups thousands. Choose the value the note means:",
+    readAs: "Validate {value} {unit}",
+    rounded: "Stored in the workbook with more than 12 decimals: rounded to 12.",
   },
   assistant: {
     open: "Assistant",
