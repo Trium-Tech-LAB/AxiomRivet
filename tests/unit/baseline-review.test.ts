@@ -6,13 +6,14 @@ import {
   leadingArticle,
 } from "@/lib/baseline-review/articles";
 import { compareRuns, triageOf } from "@/lib/baseline-review/compare";
-import { codeOf, compareCitedIndices } from "@/lib/baseline-review/indices";
+import { citedIndices, codeOf, compareCitedIndices } from "@/lib/baseline-review/indices";
 import { comparePieceList, type Piece, proposeLines } from "@/lib/baseline-review/piece-list";
 import {
   MAX_PARTS,
   roundingAllowance,
   type TableValue,
   tableChecks,
+  velocityAllowance,
 } from "@/lib/baseline-review/tables";
 import {
   findDifferingValues,
@@ -486,6 +487,29 @@ describe("R82: the arithmetic of a table", () => {
       value({ value: "300", label: "Total", header: null, anchor: at(3) }),
     ]);
     expect(checks.map((c) => c.kind)).toEqual(["table_total"]);
+  });
+
+  it("allows a velocity the rounding of its flow and section can explain", () => {
+    const anchor = {
+      format: "docx" as const,
+      paragraph: 1,
+      cell: { table: 0, row: 1, column: 1, span: 1 },
+    };
+    const flow = value({ value: "100", unit: "m3/h", kind: "volume_flow", anchor });
+    const area = value({ value: "0.03", unit: "m2", kind: "area", anchor });
+    const stated = value({ value: "1.0", unit: "m/s", kind: "velocity", anchor });
+    // 100 / 0.03 / 3600 = 0.926 m/s; with 100.5 over 0.025 it reaches 1.117: 1.0 is within reach.
+    const allowance = Number(velocityAllowance(flow, area, stated));
+    expect(allowance).toBeGreaterThan(1.0 - 100 / 0.03 / 3600);
+    expect(allowance).toBeLessThan(0.3);
+    // A section whose rounding reaches zero leaves the check to a person.
+    expect(velocityAllowance(flow, { ...area, value: "0" }, stated)).toBeNull();
+  });
+
+  it("reads an index cited for the whole code only", () => {
+    expect(citedIndices("Voir CVC-SYN-0010 indice C", "CVC-SYN-001")).toEqual([]);
+    expect(citedIndices("Voir XCVC-SYN-001 indice C", "CVC-SYN-001")).toEqual([]);
+    expect(citedIndices("Voir CVC-SYN-001 indice C", "CVC-SYN-001")).toHaveLength(1);
   });
 
   it("recomputes a velocity from its row", () => {

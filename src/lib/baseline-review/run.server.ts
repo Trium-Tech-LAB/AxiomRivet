@@ -1170,7 +1170,22 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   const wp = wps.length === 1 ? (wps[0] ?? null) : null;
   // The piece by its number where a person recorded one (R43), stable from one index to the next,
   // so that a rerun on the new index finds the same objects (R84).
-  const piece = doc?.number ?? doc?.file_name ?? next.document_id;
+  let piece = doc?.number ?? doc?.file_name ?? next.document_id;
+  if (doc && !doc.number) {
+    // Two pieces of the run under one file name (two packages' "schedule.xlsx"): the content's
+    // digest tells them apart, so that neither one's findings hide the other's.
+    const named = must(
+      await ctx.user
+        .from("document")
+        .select("id")
+        .eq("project_id", ctx.run.project_id)
+        .eq("file_name", doc.file_name)
+        .limit(1000),
+    );
+    const inRun = new Set(ctx.documents.map((d) => d.document_id));
+    if (named.filter((d) => inRun.has(d.id)).length > 1)
+      piece = `${doc.file_name}@${next.sha256.slice(0, 12)}`;
+  }
   const stored = await fragmentsOf(ctx.user, [next.document_id]);
   const checks = tableChecks(reading.values, reading.unreadable);
   counts.checks = checks.length;

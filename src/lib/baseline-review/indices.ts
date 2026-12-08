@@ -29,7 +29,7 @@ export type CitedIndex = { passage: string; cited: string };
 export function citedIndices(text: string, code: string): CitedIndex[] {
   const flexible = code.split(/[-_]/).map(escapeRegex).join("[-_ ]");
   const re = new RegExp(
-    `${flexible}[^\\n]{0,25}?\\b(?:ind(?:ice)?\\.?|r[ée]v(?:ision)?\\.?)\\s*([A-Z0-9]{1,2})\\b`,
+    `(?<![\\p{L}\\d])${flexible}(?![\\p{L}\\d])[^\\n]{0,25}?\\b(?:ind(?:ice)?\\.?|r[ée]v(?:ision)?\\.?)\\s*([A-Z0-9]{1,2})\\b`,
     "giu",
   );
   const out: CitedIndex[] = [];

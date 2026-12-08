@@ -16,6 +16,7 @@
 import type { StatedValue, ValueAnchor } from "../calc-note/extract";
 import type { UnreadableItem } from "../calc-note/read";
 import type { EngineRuleId } from "../checks/rules";
+import { rational } from "../datasheet/compare";
 
 export type TableValue = Pick<
   StatedValue,
@@ -198,6 +199,41 @@ function totals(values: TableValue[], blocked: Set<string>): TableCheck[] {
   return out;
 }
 
+type Q = [bigint, bigint];
+const add = (a: Q, b: Q): Q => [a[0] * b[1] + b[0] * a[1], a[1] * b[1]];
+const sub = (a: Q, b: Q): Q => [a[0] * b[1] - b[0] * a[1], a[1] * b[1]];
+const div = (a: Q, b: Q): Q => [a[0] * b[1], a[1] * b[0]];
+
+/**
+ * The allowance of a stated velocity against flow / section, from the rounding of all three
+ * written values: the widest the quotient can move while flow and section stay within half a unit
+ * of their last digit, plus the stated velocity's own half unit, in the stated velocity's unit,
+ * rounded up to six decimals. Null when a unit cannot be converted or the section's rounding
+ * reaches zero: the check is then left to a person.
+ */
+export function velocityAllowance(flow: TableValue, area: TableValue, stated: TableValue) {
+  const unit = (v: TableValue) => v.unit as string;
+  const q = rational(flow.value, unit(flow));
+  const dq = rational(roundingAllowance([flow.value]), unit(flow));
+  const a = rational(area.value, unit(area));
+  const da = rational(roundingAllowance([area.value]), unit(area));
+  const dv = rational(roundingAllowance([stated.value]), unit(stated));
+  const one = rational("1", unit(stated));
+  if (!q || !dq || !a || !da || !dv || !one) return null;
+  const low = sub(a, da);
+  if (low[0] <= 0n) return null;
+  // Flow in m3/h over a section in m2 is m/h; the velocity base unit is m/s.
+  const hour: Q = [3600n, 1n];
+  const widest = sub(div(add(q, dq), low), div(q, a));
+  const tolerance = div(add(div(widest, hour), dv), one);
+  const scale = 10n ** 6n;
+  const [n, d] = tolerance[1] < 0n ? [-tolerance[0], -tolerance[1]] : tolerance;
+  const up = (n * scale + d - 1n) / d;
+  const whole = up / scale;
+  const fraction = (up % scale).toString().padStart(6, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : `${whole}`;
+}
+
 /** A stated velocity against the flow and the section of its row. */
 function velocities(values: TableValue[]): TableCheck[] {
   const rows = new Map<string, TableValue[]>();
@@ -213,6 +249,8 @@ function velocities(values: TableValue[]): TableCheck[] {
     const area = one("area");
     const stated = one("velocity");
     if (!flow || !area || !stated || Number(area.value) <= 0) continue;
+    const allowance = velocityAllowance(flow, area, stated);
+    if (allowance === null) continue;
     out.push({
       kind: "table_velocity",
       object: `${stated.label ?? stated.header ?? stated.passage}`.slice(0, 200),
@@ -224,7 +262,7 @@ function velocities(values: TableValue[]): TableCheck[] {
       ],
       requirement: {
         comparator: "le",
-        threshold: roundingAllowance([stated.value]),
+        threshold: allowance,
         unit: stated.unit as string,
       },
       cites: [flow, area, stated],
