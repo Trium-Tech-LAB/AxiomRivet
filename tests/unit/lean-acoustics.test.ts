@@ -51,6 +51,14 @@ const path = {
   "attenuation.2": q("20,5", "dB"),
 };
 
+/** The same bands written with zeros past the second decimal, which carry no precision. */
+const octavesZeros = {
+  ...octaves,
+  "band.1.level": q("70,000", "dB"),
+  "band.1.weighting": q("-26,200", "dB"),
+  "band.3.level": q("60.0000", "dB"),
+};
+
 const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
   [
     "A-weighted sum of octave bands",
@@ -71,6 +79,11 @@ const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
     "attenuation chain",
     request("sound_attenuation_chain", path, "le", q("45", "dB(A)")),
     request("sound_attenuation_chain", path, "le", q("40", "dB(A)")),
+  ],
+  [
+    "zeros past the second decimal (60.000 dB)",
+    request("sound_level_sum", octavesZeros, "le", q("63,000", "dB(A)")),
+    request("sound_level_sum", octavesZeros, "le", q("62,000", "dB(A)")),
   ],
 ];
 

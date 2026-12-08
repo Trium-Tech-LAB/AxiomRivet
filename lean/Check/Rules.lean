@@ -16,6 +16,7 @@ inductive Dim where
   | current | voltage | apparentPower | illuminance | resistivity | reactancePerLength
   | resistance | decibel | kinematicViscosity
   | thermalTransmittance | linearTransmittance | volumetricHeatCapacity | conductance
+  | number | duration | charge | kFactor | powerPerLength
   deriving DecidableEq, Repr
 
 /-- The dimension of a quotient a / b: the derived quantities of the HVAC dictionary, or a
@@ -41,6 +42,10 @@ inductive U where
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
   | amp | kamp | mamp | volt | kvolt | va | kva | lux
   | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len | ohm | mohm
+  | unit | hour | minute | sec | ah | mah
+  | lmin | mm_min | l_min_m2 | k_lmin_bar
+  | mbar | kpa_m | bar_m | mbar_m
+  | mce | mm_m | cm_m | w_m
   deriving DecidableEq, Repr
 
 def U.dim : U → Dim
@@ -48,13 +53,13 @@ def U.dim : U → Dim
   | .m2 | .cm2 | .mm2 => .area
   | .m3_s | .m3_h | .l_s | .l_h => .volumeFlow
   | .m_s => .velocity
-  | .pa | .kpa | .bar => .pressure
+  | .pa | .kpa | .bar | .mbar | .mce => .pressure
   | .w | .kw => .power
   | .dBA => .soundLevel
   | .dB | .dBNeg => .decibel
   | .pers => .count
   | .m3 | .l => .volume
-  | .pct | .one => .ratio
+  | .pct | .one | .mm_m | .cm_m => .ratio
   | .m3_s_pers | .m3_h_pers | .l_s_pers => .flowPerPerson
   | .m3_s_m2 | .m3_h_m2 | .l_s_m2 => .flowPerArea
   | .per_s | .per_h => .airChangeRate
@@ -62,7 +67,7 @@ def U.dim : U → Dim
   | .kg_m3 => .density
   | .j_kgK | .kj_kgK => .specificHeat
   | .kelvin | .degC | .degCNeg => .temperature
-  | .pa_m => .pressurePerLength
+  | .pa_m | .kpa_m | .bar_m | .mbar_m => .pressurePerLength
   | .rank => .rank
   | .amp | .kamp | .mamp => .current
   | .volt | .kvolt => .voltage
@@ -75,6 +80,13 @@ def U.dim : U → Dim
   | .w_m2K => .thermalTransmittance
   | .w_mK => .linearTransmittance
   | .j_m3K | .kj_m3K | .wh_m3K => .volumetricHeatCapacity
+  | .unit => .number
+  | .hour | .minute | .sec => .duration
+  | .ah | .mah => .charge
+  | .lmin => .volumeFlow
+  | .mm_min | .l_min_m2 => .flowPerArea
+  | .k_lmin_bar => .kFactor
+  | .w_m => .powerPerLength
 
 /-- Exact factor of a unit to SI, as (numerator, denominator). -/
 def U.factor : U → Nat × Nat
@@ -82,7 +94,7 @@ def U.factor : U → Nat × Nat
   | .m2 => (1, 1) | .cm2 => (1, 10000) | .mm2 => (1, 1000000)
   | .m3_s => (1, 1) | .m3_h => (1, 3600) | .l_s => (1, 1000) | .l_h => (1, 3600000)
   | .m_s => (1, 1)
-  | .pa => (1, 1) | .kpa => (1000, 1) | .bar => (100000, 1)
+  | .pa => (1, 1) | .kpa => (1000, 1) | .bar => (100000, 1) | .mbar => (100, 1)
   | .w => (1, 1) | .kw => (1000, 1)
   | .dBA | .dB | .dBNeg => (1, 1)
   | .pers => (1, 1) | .m3 => (1, 1) | .l => (1, 1000) | .pct => (1, 100) | .one => (1, 1)
@@ -92,6 +104,7 @@ def U.factor : U → Nat × Nat
   | .w_m2 => (1, 1) | .kg_m3 => (1, 1) | .j_kgK => (1, 1) | .kj_kgK => (1000, 1)
   | .kelvin => (1, 1) | .degC => (1, 1) | .degCNeg => (1, 1)
   | .pa_m => (1, 1) | .rank => (1, 1)
+  | .kpa_m => (1000, 1) | .bar_m => (100000, 1) | .mbar_m => (100, 1)
   | .amp => (1, 1) | .kamp => (1000, 1) | .mamp => (1, 1000)
   | .volt => (1, 1) | .kvolt => (1000, 1) | .va => (1, 1) | .kva => (1000, 1) | .lux => (1, 1)
   | .ohm_mm2_m => (1, 1000000) | .ohm_m => (1, 1)
@@ -100,6 +113,15 @@ def U.factor : U → Nat × Nat
   | .m2_s => (1, 1) | .mm2_s => (1, 1000000)
   | .w_m2K => (1, 1) | .w_mK => (1, 1)
   | .j_m3K => (1, 1) | .kj_m3K => (1000, 1) | .wh_m3K => (3600, 1)
+  -- R57: devices in units, durations in hours, charges in ampere-hours.
+  | .unit => (1, 1) | .hour => (1, 1) | .minute => (1, 60) | .sec => (1, 3600)
+  | .ah => (1, 1) | .mah => (1, 1000)
+  -- R64: litres per minute (also per square metre: a density in mm/min) and the K factor of a
+  -- sprinkler head in litres per minute per square root of bar, in its own unit.
+  | .lmin => (1, 60000) | .mm_min => (1, 60000) | .l_min_m2 => (1, 60000) | .k_lmin_bar => (1, 1)
+  -- R71: a metre of water column is exactly 980665 / 100 pascals, a slope in millimetres or
+  -- centimetres per metre is a ratio, a loss per metre of pipe is in watts per metre.
+  | .mce => (980665, 100) | .mm_m => (1, 1000) | .cm_m => (1, 100) | .w_m => (1, 1)
 
 /-- A quantity as written: `num / 10 ^ scale` in `unit`. -/
 structure Qty where
@@ -231,6 +253,14 @@ def Term.dim : Term → Option Dim
     -- R29a: U times an area, or psi times a length: a conductance in W/K.
     else if r.hasDim .thermalTransmittance && l.hasDim .area then some .conductance
     else if r.hasDim .linearTransmittance && l.hasDim .length then some .conductance
+    -- R58: a consumption, in watts or amperes, times a number of devices.
+    else if (r.hasDim .power || r.hasDim .current) && l.hasDim .number then some r.unit.dim
+    -- R59: a current times a duration, a charge in ampere-hours.
+    else if r.hasDim .current && l.hasDim .duration then some .charge
+    -- R65: a density (a flow per square metre) times a design area, a volume flow.
+    else if r.hasDim .flowPerArea && l.hasDim .area then some .volumeFlow
+    -- R67: a flow times the duration the rule book sets (in hours), a volume.
+    else if r.hasDim .volumeFlow && l.hasDim .duration then some .volume
     else none
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
   | .weighted p u s =>
@@ -270,7 +300,10 @@ def Term.valid : Term → Bool
 /-- The value of a term in SI, the density `rho` used by fittings only. -/
 def Term.val (rho : Qty) : Term → Nat × Nat
   | .q x => x.si
-  | .linear r l => fmul r.si l.si
+  | .linear r l =>
+    -- A flow times a duration, the duration being in hours: 3600 seconds in an hour (R67).
+    if r.hasDim .volumeFlow && l.hasDim .duration then fmul (fmul r.si l.si) (3600, 1)
+    else fmul r.si l.si
   | .fitting z v => fmul (fmul z.si (fmul rho.si (fmul v.si v.si))) (1, 2)
   | .weighted p u s => fmul p.si (fmul u.si s.si)
   | .band l _ => l.si
@@ -306,6 +339,9 @@ inductive Method where
   | levelSumUpper | levelSumLower | chain
   | frictionLaminar | frictionUpper | frictionLower
   | heatLoss
+  | headDischarge | hazenUpper | hazenLower
+  | transportedPower | expansionVessel | simultaneity | gravityFlow
+  | insulationUpper | insulationLower
   deriving DecidableEq, Repr
 
 structure Problem where
@@ -583,6 +619,198 @@ def Problem.frictionLowerDev (p : Problem) : Nat × Nat :=
   if fle jLo (p.inSi 5) && fle (p.inSi 5) jHi then (0, 1)
   else fmin (p.deviation jLo) (p.deviation jHi)
 
+/-! R65: the discharge of a sprinkler head, Q = K sqrt(P), K in litres per minute per square
+root of bar and P in bar, against the minimum flow Qmin of a head (litres per minute). All values
+are positive, so Q >= Qmin exactly when K^2 P >= Qmin^2 (strictly for `gt`): the certificate is on
+those squares. The fixed inputs are K, P and the discharge shown, Q rounded down to 12 decimals in
+cubic metres per second: the greatest n / 10^12 whose square is at most (K sqrt(P) / 60000)^2. -/
+
+/-- K^2 P (P in bar) against the minimum flow in litres per minute, squared. -/
+def Problem.dischargeSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  let k := p.inSi 0
+  let pBar := fdiv (p.inSi 1) U.bar.factor
+  let qMin := fdiv p.bound.si U.lmin.factor
+  (fmul (fmul k k) pBar, fmul qMin qMin)
+
+/-- The greatest n / 10^12 whose square is at most q: n^2 q.2 <= q.1 10^24 < (n + 1)^2 q.2. -/
+def greatestLowerRoot (n : Nat) (q : Nat × Nat) : Bool :=
+  Nat.ble (n * n * q.2) (q.1 * 10 ^ 24) && q.1 * 10 ^ 24 < (n + 1) * (n + 1) * q.2
+
+/-- R65: the third fixed input is the discharge shown, rounded down to 12 decimals, in m3/s. -/
+def Problem.dischargeRoundedDown (p : Problem) : Bool :=
+  let d := p.ins.getD 2 p.a
+  let sq := fmul p.dischargeSides.1 (fmul U.lmin.factor U.lmin.factor)
+  d.unit == .m3_s && d.scale == 12 && greatestLowerRoot d.num sq
+
+/-! R66 with R25b: the loss per metre of a sprinkler pipe, Hazen-Williams in its metric form
+J = 605000 Q^1.85 / (C^1.85 d^4.87), J in bar per metre, Q in litres per minute, d in millimetres,
+C the stated coefficient. The constant is the conversion of the formula, not a table of a
+standard. With 1.85 = 185 / 100 and 4.87 = 487 / 100, a rational x is at most J exactly when
+x^100 C^185 d^487 <= 605000^100 Q^185, naturals once the fractions are cross-multiplied, and at
+least J when the inequality is reversed. The witnesses are lo <= J <= hi in bar per metre; the
+fixed inputs are Q, d, C and the stated loss. -/
+
+def hazenConstant : Nat := 605000
+
+def Problem.hwQ (p : Problem) : Nat × Nat := fdiv (p.inSi 0) U.lmin.factor
+def Problem.hwD (p : Problem) : Nat × Nat := fdiv (p.inSi 1) U.mm.factor
+def Problem.hwC (p : Problem) : Nat × Nat := p.inSi 2
+
+/-- C^185 d^487, as a fraction. -/
+def Problem.hwK (p : Problem) : Nat × Nat :=
+  (p.hwC.1 ^ 185 * p.hwD.1 ^ 487, p.hwC.2 ^ 185 * p.hwD.2 ^ 487)
+
+/-- 605000^100 Q^185, as a fraction. -/
+def Problem.hwM (p : Problem) : Nat × Nat :=
+  (hazenConstant ^ 100 * p.hwQ.1 ^ 185, p.hwQ.2 ^ 185)
+
+/-- x <= J, and J <= x, for a positive fraction x in bar per metre. -/
+def Problem.hwBelow (p : Problem) (x : Nat × Nat) : Bool :=
+  fle (fmul (x.1 ^ 100, x.2 ^ 100) p.hwK) p.hwM
+def Problem.hwAbove (p : Problem) (x : Nat × Nat) : Bool :=
+  fle p.hwM (fmul (x.1 ^ 100, x.2 ^ 100) p.hwK)
+
+/-- A loss in bar per metre, in pascals per metre. -/
+def Problem.hwPa (x : Nat × Nat) : Nat × Nat := fmul x U.bar.factor
+
+/-- |S - J|, or |S - J| / J against a relative threshold, J in pascals per metre. -/
+def Problem.hwDeviation (p : Problem) (j : Nat × Nat) : Nat × Nat :=
+  let dv := fdist (p.inSi 3) j
+  if p.bound.hasDim .ratio then fdiv dv j else dv
+
+/-- The largest deviation over the bracket (at an end), and the smallest (zero when S is inside). -/
+def Problem.hazenUpperDev (p : Problem) : Nat × Nat :=
+  fmax (p.hwDeviation (Problem.hwPa p.witLo)) (p.hwDeviation (Problem.hwPa p.witHi))
+def Problem.hazenLowerDev (p : Problem) : Nat × Nat :=
+  let jLo := Problem.hwPa p.witLo
+  let jHi := Problem.hwPa p.witHi
+  if fle jLo (p.inSi 3) && fle (p.inSi 3) jHi then (0, 1)
+  else fmin (p.hwDeviation jLo) (p.hwDeviation jHi)
+
+/-- The least n / 10^12 whose square reaches q: n^2 q.2 >= q.1 10^24 > (n - 1)^2 q.2. -/
+def leastUpperRoot (n : Nat) (q : Nat × Nat) : Bool :=
+  Nat.ble (q.1 * 10 ^ 24) (n * n * q.2) && (n == 0 || (n - 1) * (n - 1) * q.2 < q.1 * 10 ^ 24)
+
+/-! R72 to R77, piping. The fixed inputs of each method are listed with it. -/
+
+/-- x raised to a natural power, as a fraction. -/
+def fpow (x : Nat × Nat) (n : Nat) : Nat × Nat := (x.1 ^ n, x.2 ^ n)
+
+/-- R72: the power the flow carries, rho cp Q dT (fixed inputs: Q, rho, cp, dT; the difference is
+read as a difference, a degree Celsius being a kelvin), against the powers of the emitters (`ys`),
+plus the threshold or times one plus it. -/
+def Problem.carried (p : Problem) : Nat × Nat :=
+  match p.ins with
+  | [q, rho, cp, dt] => fmul (fmul rho.si cp.si) (fmul q.si dt.diff)
+  | _ => (0, 1)
+
+/-- R74: the volume required, V e (Pf + Pa) / (Pf - Pi) (fixed inputs: the vessel, V, e, Pi, Pf,
+then Pa, the atmospheric pressure the note states, zero when the pressures are absolute). The
+difference is natural subtraction, which `wellFormed` keeps positive. -/
+def Problem.vesselRequired (p : Problem) : Nat × Nat :=
+  match p.ins with
+  | [_, v, e, pi, pf, pa] => fdiv (fmul (fmul v.si e.si) (fadd pf.si pa.si)) (fdist pf.si pi.si)
+  | _ => (0, 1)
+
+/-- The design flow less the threshold, or over one plus it; none when the threshold alone exceeds
+it (R75, as `capacityLeft` of R53). -/
+def Problem.designLeft (p : Problem) : Option (Nat × Nat) :=
+  let c := (p.ins.getD 0 p.a).si
+  let t := p.bound.si
+  if p.bound.hasDim .ratio then some (fdiv c (fadd (1, 1) t))
+  else if t.1 * c.2 ≤ c.1 * t.2 then some (fdist c t) else none
+
+/-- R75: c S, the coefficient (second fixed input) times the sum of the outlets' flows (`xs`). -/
+def Problem.simCS (p : Problem) : Nat × Nat :=
+  fmul (p.ins.getD 1 p.a).si (fsum (p.xs.map (Term.val p.a)))
+
+/-- R75: n - 1, the count (third fixed input) less one. -/
+def Problem.simNLessOne (p : Problem) : Nat × Nat := fdist (p.ins.getD 2 p.a).si (1, 1)
+
+/-- R75: E^2 (n - 1) against (c S)^2, E the design flow less the reserve; 0 against 1 (it fails)
+when the reserve alone exceeds the design flow. -/
+def Problem.simSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
+  match p.designLeft with
+  | some e => (fmul (fmul e e) p.simNLessOne, fmul p.simCS p.simCS)
+  | none => ((0, 1), (1, 1))
+
+/-- R75: the fourth fixed input is the probable flow shown, (c S)^2 / (n - 1) rounded up to 12
+decimals in m3/s, the least n / 10^12 whose square reaches it. -/
+def Problem.probableRoundedUp (p : Problem) : Bool :=
+  let d := p.ins.getD 3 p.a
+  d.unit == .m3_s && d.scale == 12 &&
+    leastUpperRoot d.num (fdiv (fmul p.simCS p.simCS) p.simNLessOne)
+
+/-- R75: the whole number of units equal to the outlets listed, two at least. -/
+def Problem.simCount (p : Problem) : Bool :=
+  let n := (p.ins.getD 2 p.a).si
+  n.1 == p.xs.length * n.2 && 2 * n.2 ≤ n.1
+
+/-- The flow plus the threshold, or times one plus it (R76): the demand a gravity pipe carries. -/
+def Problem.gravityDemand (p : Problem) : Nat × Nat := p.margin (p.ins.getD 0 p.a).si
+
+/-- R76: K^6 S^6 Rh^4 i^3 (fixed inputs: the flow, K, S, Rh, i, then the capacity shown), the sixth
+power of the capacity K S Rh^(2/3) i^(1/2). -/
+def Problem.gravity6 (p : Problem) : Nat × Nat :=
+  fmul (fmul (fpow (p.ins.getD 1 p.a).si 6) (fpow (p.ins.getD 2 p.a).si 6))
+    (fmul (fpow (p.ins.getD 3 p.a).si 4) (fpow (p.ins.getD 4 p.a).si 3))
+
+/-- The greatest n / 10^12 whose sixth power is at most q:
+n^6 q.2 <= q.1 10^72 < (n + 1)^6 q.2. -/
+def greatestLowerRoot6 (n : Nat) (q : Nat × Nat) : Bool :=
+  Nat.ble (n ^ 6 * q.2) (q.1 * 10 ^ 72) && q.1 * 10 ^ 72 < (n + 1) ^ 6 * q.2
+
+/-- R76: the sixth fixed input is the capacity shown, rounded down to 12 decimals, in m3/s. -/
+def Problem.capacityRoundedDown (p : Problem) : Bool :=
+  let d := p.ins.getD 5 p.a
+  d.unit == .m3_s && d.scale == 12 && greatestLowerRoot6 d.num p.gravity6
+
+/-! R77 with R25b: the loss per metre of an insulated pipe, q = 2 pi lambda dT / ln(De / Di). The
+fixed inputs are lambda, dT, De, Di and the stated loss S (W/m). e is bracketed by the rationals
+below (written once, as the engine writes them), pi by 333/106 < pi < 355/113. With r = De / Di,
+a witness p / q is at most ln r when e_hi^p <= r^q, and at least ln r when r^q <= e_lo^p. The
+witnesses are Llo <= ln r <= Lhi, as fractions; the loss lies between 2 pi_lo lambda dT / Lhi and
+2 pi_hi lambda dT / Llo. -/
+
+def eLow : Nat × Nat := (2718281828459045, 10 ^ 15)
+def eHigh : Nat × Nat := (2718281828459046, 10 ^ 15)
+
+def Problem.insRatio (p : Problem) : Nat × Nat := fdiv (p.inSi 2) (p.inSi 3)
+
+/-- 2 lambda dT, the temperature difference taken as a difference. -/
+def Problem.insTwoLambdaDt (p : Problem) : Nat × Nat :=
+  fmul (2, 1) (fmul (p.inSi 0) (p.ins.getD 1 p.a).diff)
+
+def Problem.logLo (p : Problem) : Nat × Nat := p.wit.getD 0 (0, 1)
+def Problem.logHi (p : Problem) : Nat × Nat := p.wit.getD 1 (0, 1)
+
+/-- p / q <= ln r: e_hi^p <= r^q. -/
+def Problem.logBelow (p : Problem) (w : Nat × Nat) : Bool :=
+  fle (fpow eHigh w.1) (fpow p.insRatio w.2)
+
+/-- ln r <= p / q: r^q <= e_lo^p. -/
+def Problem.logAbove (p : Problem) (w : Nat × Nat) : Bool :=
+  fle (fpow p.insRatio w.2) (fpow eLow w.1)
+
+/-- The lower and the upper loss of the bracket, in watts per metre. -/
+def Problem.insLossLo (p : Problem) : Nat × Nat :=
+  fdiv (fmul p.insTwoLambdaDt (333, 106)) p.logHi
+def Problem.insLossHi (p : Problem) : Nat × Nat :=
+  fdiv (fmul p.insTwoLambdaDt (355, 113)) p.logLo
+
+/-- |S - q|, or |S - q| / q against a relative threshold. -/
+def Problem.insDeviation (p : Problem) (j : Nat × Nat) : Nat × Nat :=
+  let dv := fdist (p.inSi 4) j
+  if p.bound.hasDim .ratio then fdiv dv j else dv
+
+def Problem.insUpperDev (p : Problem) : Nat × Nat :=
+  fmax (p.insDeviation p.insLossLo) (p.insDeviation p.insLossHi)
+def Problem.insLowerDev (p : Problem) : Nat × Nat :=
+  let jLo := p.insLossLo
+  let jHi := p.insLossHi
+  if fle jLo (p.inSi 4) && fle (p.inSi 4) jHi then (0, 1)
+  else fmin (p.insDeviation jLo) (p.insDeviation jHi)
+
 /-- A and B, in SI, as unreduced fractions. For the first four methods, A is the value and B the
 effective bound. -/
 def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
@@ -644,6 +872,22 @@ def Problem.sides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   | .frictionLaminar => (p.deviation p.laminarLoss, p.bound.si)
   | .frictionUpper => (p.frictionUpperDev, p.bound.si)
   | .frictionLower => (p.frictionLowerDev, p.bound.si)
+  -- R65: K^2 P against the minimum flow squared.
+  | .headDischarge => p.dischargeSides
+  -- R66: the deviation of the stated loss, against the threshold.
+  | .hazenUpper => (p.hazenUpperDev, p.bound.si)
+  | .hazenLower => (p.hazenLowerDev, p.bound.si)
+  -- R72: the power carried against the emitters' powers plus the margin.
+  | .transportedPower => (p.carried, p.margin (fsum (p.ys.map (Term.val p.a))))
+  -- R74: the vessel against the volume required plus the margin.
+  | .expansionVessel => (p.ins.getD 0 p.a |>.si, p.margin p.vesselRequired)
+  -- R75: E^2 (n - 1) against (c S)^2.
+  | .simultaneity => p.simSides
+  -- R76: K^6 S^6 Rh^4 i^3 against the demand to the sixth power.
+  | .gravityFlow => (p.gravity6, fpow p.gravityDemand 6)
+  -- R77: the deviation of the stated loss, against the threshold.
+  | .insulationUpper => (p.insUpperDev, p.bound.si)
+  | .insulationLower => (p.insLowerDev, p.bound.si)
   -- R26: the source level against the attenuations along the path plus the bound.
   | .chain => (fsum (p.xs.map (Term.val p.a)), fadd (fsum (p.ys.map (Term.val p.a))) p.bound.si)
 
@@ -669,10 +913,6 @@ def Problem.dropInputs (p : Problem) : Bool :=
   | [b, i, l, s, rho, x, c, sn, u] =>
     common b i l s rho x c sn && p.bound.hasDim .ratio && u.hasDim .voltage && u.num > 0
   | _ => false
-
-/-- The least n / 10^12 whose square reaches q: n^2 q.2 >= q.1 10^24 > (n - 1)^2 q.2. -/
-def leastUpperRoot (n : Nat) (q : Nat × Nat) : Bool :=
-  Nat.ble (q.1 * 10 ^ 24) (n * n * q.2) && (n == 0 || (n - 1) * (n - 1) * q.2 < q.1 * 10 ^ 24)
 
 /-- R53: the fifth fixed input is the short-circuit current shown, F U / sqrt(R^2 + X^2) rounded
 up to 12 digits, in amperes. -/
@@ -707,6 +947,39 @@ def Problem.frictionWitnesses (p : Problem) : Bool :=
     Nat.ble p.witLo.2 5000 && Nat.ble p.witHi.2 5000 && flt p.witLo p.witHi &&
     p.colebrookBelow p.witLo && p.colebrookAbove p.witHi
 
+/-- Dimensions, a maximum, positive Q, d and C written with at most 12 decimals and 24 digits (the
+engine reads no more), a threshold in Pa/m or a ratio. -/
+def Problem.hazenInputs (p : Problem) : Bool :=
+  p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+    dimsAre p.ins [.volumeFlow, .length, .ratio, .pressurePerLength] &&
+    (p.ins.take 3).all (fun q => q.num > 0 && Nat.ble q.scale 12 && q.num < 10 ^ 24) &&
+    (p.bound.hasDim .ratio || p.bound.hasDim .pressurePerLength)
+
+/-- Two witnesses of at most 40 digits each way, lo below hi, bracketing J. -/
+def Problem.hazenWitnesses (p : Problem) : Bool :=
+  let small (x : Nat × Nat) := x.1 < 10 ^ 40 && x.2 < 10 ^ 40
+  p.wit.length == 2 && p.witLo.1 > 0 && p.witLo.2 > 0 && p.witHi.2 > 0 &&
+    small p.witLo && small p.witHi && flt p.witLo p.witHi &&
+    p.hwBelow p.witLo && p.hwAbove p.witHi
+
+/-- R77: dimensions, a maximum, positive lambda, dT, De and Di written with at most 12 decimals and
+24 digits (the engine reads no more), the temperature difference never negative (`degCNeg`), the
+outer diameter above the inner one, a threshold in W/m or a ratio. -/
+def Problem.insulationInputs (p : Problem) : Bool :=
+  p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+    dimsAre p.ins [.linearTransmittance, .temperature, .length, .length, .powerPerLength] &&
+    (p.ins.take 4).all (fun q => q.num > 0 && Nat.ble q.scale 12 && q.num < 10 ^ 24) &&
+    (p.ins.getD 1 p.a).unit != .degCNeg && flt (p.inSi 3) (p.inSi 2) &&
+    (p.bound.hasDim .ratio || p.bound.hasDim .powerPerLength)
+
+/-- R77: two witnesses, fractions whose denominators are at most 10000 and numerators at most
+50000 (so that no power is out of reach), the lower above zero and below the upper, each
+certified against the ratio of diameters. -/
+def Problem.insulationWitnesses (p : Problem) : Bool :=
+  let small (x : Nat × Nat) := 0 < x.2 && Nat.ble x.2 10000 && Nat.ble x.1 50000
+  p.wit.length == 2 && 0 < p.logLo.1 && small p.logLo && small p.logHi && flt p.logLo p.logHi &&
+    p.logBelow p.logLo && p.logAbove p.logHi
+
 /-- Dimensions and preconditions of each rule, as the engine checks them. The duct and pipe rules
 take a maximum or a minimum velocity; the pipe rule decides each on the matching end of its pi
 bracket (`holds`, `fails`). The methods after `threshold` take no tolerance: their margin is the
@@ -735,7 +1008,11 @@ def Problem.wellFormed (p : Problem) : Bool :=
     let d := p.coversDim
     p.tol.num == 0 && !p.ys.isEmpty && d.isSome && p.xs.all (fun t => t.dim == d) &&
       p.ys.all (fun t => t.dim == d) &&
-      (d == some .volumeFlow || d == some .power || d == some .pressure) &&
+      (d == some .volumeFlow || d == some .power || d == some .pressure ||
+        -- R58 to R60: a budget in amperes, a battery's charge, a loop's devices.
+        d == some .current || d == some .charge || d == some .number ||
+        -- R67: a tank's volume against a flow times a duration.
+        d == some .volume) &&
       (p.bound.hasDim .ratio || some p.bound.unit.dim == d) &&
       (!(p.xs ++ p.ys).any Term.isFitting || (p.a.hasDim .density && p.a.num > 0)) &&
       (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
@@ -828,6 +1105,50 @@ def Problem.wellFormed (p : Problem) : Bool :=
       bandsOk p.xs p.bandWit &&
       bracketOk (p.levelWit 0).1 (p.levelWit 0).2 p.bound.sgn &&
       p.levelShownOk
+  | .headDischarge =>
+    -- A minimum, positive K and P, a flow as the threshold; the discharge shown is rounded down.
+    p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+      dimsAre p.ins [.kFactor, .pressure, .volumeFlow] &&
+      (p.ins.getD 0 p.a).num > 0 && (p.ins.getD 1 p.a).num > 0 && p.bound.hasDim .volumeFlow &&
+      p.dischargeRoundedDown
+  | .hazenUpper | .hazenLower => p.hazenInputs && p.hazenWitnesses
+  | .transportedPower =>
+    -- A minimum; a flow, a density, a heat capacity and a temperature difference, all positive
+    -- (the difference neither negative nor zero); the emitters' powers.
+    p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && !p.ys.isEmpty && p.ys.all Term.isPlain &&
+      termsAre p.ys .power &&
+      dimsAre p.ins [.volumeFlow, .density, .specificHeat, .temperature] &&
+      (p.ins.getD 0 p.a).num > 0 && (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 2 p.a).num > 0 &&
+      (p.ins.getD 3 p.a).num > 0 && (p.ins.getD 3 p.a).unit != .degCNeg &&
+      boundOf p.bound .power && (!p.bound.hasDim .ratio || (fsum (p.ys.map (Term.val p.a))).1 > 0)
+  | .expansionVessel =>
+    -- A minimum; the vessel, the water volume, the expansion coefficient, the pressures and the
+    -- atmospheric pressure (sixth input, required, zero when the pressures are absolute); the
+    -- final pressure above the initial one, the initial one absolute positive.
+    dimsAre p.ins [.volume, .volume, .ratio, .pressure, .pressure, .pressure] &&
+      p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+      (p.ins.getD 1 p.a).num > 0 && (p.ins.getD 2 p.a).num > 0 &&
+      flt (p.ins.getD 3 p.a).si (p.ins.getD 4 p.a).si &&
+      (fadd (p.ins.getD 3 p.a).si (p.ins.getD 5 p.a).si).1 > 0 &&
+      boundOf p.bound .volume
+  | .simultaneity =>
+    -- A minimum; the outlets' flows positive, as many as the count, two at least; a positive
+    -- coefficient; the probable flow shown rounded up.
+    p.tol.num == 0 && !p.cmp.isMax && p.ys.isEmpty && !p.xs.isEmpty && p.xs.all Term.isPlain &&
+      termsAre p.xs .volumeFlow && p.xs.all (fun t => (Term.val p.a t).1 > 0) &&
+      dimsAre p.ins [.volumeFlow, .ratio, .number, .volumeFlow] &&
+      (p.ins.getD 1 p.a).num > 0 && p.simCount && boundOf p.bound .volumeFlow &&
+      p.probableRoundedUp
+  | .gravityFlow =>
+    -- A minimum; the flow, K, the wetted area, the hydraulic radius and the slope positive; the
+    -- capacity shown rounded down.
+    p.tol.num == 0 && !p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
+      dimsAre p.ins [.volumeFlow, .ratio, .area, .length, .ratio, .volumeFlow] &&
+      (p.ins.take 5).all (fun q => q.num > 0) &&
+      -- The slope carries a unit (a bare number is read as none: `unit_required:slope`).
+      (p.ins.getD 4 p.a).unit != .one && boundOf p.bound .volumeFlow &&
+      p.capacityRoundedDown
+  | .insulationUpper | .insulationLower => p.insulationInputs && p.insulationWitnesses
   | .frictionLaminar =>
     p.frictionInputs && p.wit.isEmpty && flt p.reynolds (p.inSi 6)
   | .frictionUpper | .frictionLower =>
@@ -847,6 +1168,12 @@ def Problem.display (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   match p.method with
   | .voltageDropDerived => (p.dropShown, p.bound.si)
   | .shortCircuit => ((p.ins.getD 0 p.a).si, p.margin (p.ins.getD 4 p.a).si)
+  -- R65: the discharge rounded down, the minimum flow.
+  | .headDischarge => ((p.ins.getD 2 p.a).si, p.bound.si)
+  -- R75: the design flow, the probable flow rounded up plus the margin.
+  | .simultaneity => ((p.ins.getD 0 p.a).si, p.margin (p.ins.getD 3 p.a).si)
+  -- R76: the capacity rounded down, the demand.
+  | .gravityFlow => ((p.ins.getD 5 p.a).si, p.gravityDemand)
   | .levelSumUpper | .levelSumLower => ((p.ins.getD 0 p.a).si, p.bound.si)
   | .chain => (fdist (fsum (p.xs.map (Term.val p.a))) (fsum (p.ys.map (Term.val p.a))), p.bound.si)
   | _ => p.sides
@@ -868,16 +1195,16 @@ def Problem.certified (p : Problem) : Bool :=
 the upper velocity against a maximum, the lower velocity against a minimum. -/
 def Problem.decidesHolds (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper | .levelSumUpper | .frictionUpper => p.cmp.isMax
-  | .pipeLower | .levelSumLower | .frictionLower => !p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper | .hazenUpper | .insulationUpper => p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower | .hazenLower | .insulationLower => !p.cmp.isMax
   | _ => true
 
 /-- For the pipe rule, whether this end may show that the requirement fails: the lower velocity
 against a maximum, the upper velocity against a minimum. -/
 def Problem.decidesFails (p : Problem) : Bool :=
   match p.method with
-  | .pipeUpper | .levelSumUpper | .frictionUpper => !p.cmp.isMax
-  | .pipeLower | .levelSumLower | .frictionLower => p.cmp.isMax
+  | .pipeUpper | .levelSumUpper | .frictionUpper | .hazenUpper | .insulationUpper => !p.cmp.isMax
+  | .pipeLower | .levelSumLower | .frictionLower | .hazenLower | .insulationLower => p.cmp.isMax
   | _ => true
 
 /-- The requirement holds on this object: A `cmp` B, decided on the certificate. -/

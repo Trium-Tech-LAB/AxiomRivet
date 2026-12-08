@@ -59,6 +59,20 @@ pub enum Dimension {
     LinearTransmittance,
     /// Volumetric heat capacity of air (R29a), in joules per cubic metre and kelvin.
     VolumetricHeatCapacity,
+    /// A number of devices, of ports or of addresses (R57), in units ("u"). Never a number of
+    /// occupants (`Count`).
+    Number,
+    /// A duration (R57), in hours: a battery's standby or alarm duration.
+    Duration,
+    /// An electric charge (R57), in ampere-hours: a battery capacity.
+    Charge,
+    /// The K factor of a sprinkler head (R65), in litres per minute per square root of bar. Only
+    /// `head_discharge` reads it; it converts to no other dimension.
+    KFactor,
+    /// A power per metre of pipe (R77): the loss per metre of an insulated pipe, in watts per
+    /// metre. It converts to no other dimension (a power over a length is no derived quantity of
+    /// the closed table of `quotient`).
+    PowerPerLength,
 }
 
 impl Dimension {
@@ -78,6 +92,11 @@ impl Dimension {
             Dimension::LinearTransmittance => "W/(m.K)",
             Dimension::VolumetricHeatCapacity => "J/(m3.K)",
             Dimension::Count => "pers",
+            Dimension::Number => "u",
+            Dimension::Duration => "h",
+            Dimension::Charge => "Ah",
+            Dimension::KFactor => "l/min/bar^0.5",
+            Dimension::PowerPerLength => "W/m",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
             Dimension::FlowPerPerson => "m3/s/pers",
@@ -117,9 +136,10 @@ impl Dimension {
 
 /// A unit written with a capital M before a letter (MW, MVA, MA, MΩ): a mega prefix, which
 /// folding would turn into milli, a factor of 10^9. Refused rather than misread (R49 to R53);
-/// a capital M before a digit or a sign (M3/h, M/s) is the metre.
+/// a capital M before a digit or a sign (M3/h, M/s) is the metre. Spaces between do not matter.
 pub fn mega_prefix(unit: &str) -> bool {
-    let mut chars = unit.trim_start().chars();
+    // Spaces are dropped first, as `fold` drops them: "M bar" is "Mbar".
+    let mut chars = unit.chars().filter(|c| !c.is_whitespace());
     chars.next() == Some('M') && chars.next().is_some_and(char::is_alphabetic)
 }
 
@@ -157,6 +177,7 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "pa" => (Pressure, 1, 1),
         "kpa" => (Pressure, 1000, 1),
         "bar" => (Pressure, 100_000, 1),
+        "mbar" => (Pressure, 100, 1),
         "w" => (Power, 1, 1),
         "kw" => (Power, 1000, 1),
         "db(a)" => (SoundLevel, 1, 1),
@@ -183,6 +204,10 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         // Affine: the reader adds 273.15 after this factor (see `CELSIUS_OFFSET`).
         "°c" | "degc" => (Temperature, 1, 1),
         "pa/m" => (PressurePerLength, 1, 1),
+        // A linear loss of a water network, as a sprinkler or piping note writes it.
+        "kpa/m" => (PressurePerLength, 1000, 1),
+        "bar/m" => (PressurePerLength, 100_000, 1),
+        "mbar/m" => (PressurePerLength, 100, 1),
         // R49. Folding loses case: "ma" is the milliampere (residual current devices), never a
         // megaampere; no megavolt-ampere or megawatt, whose folded spellings would read as milli.
         "a" => (Current, 1, 1),
@@ -216,6 +241,37 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "j/(m3.k)" | "j/(m3\u{00b7}k)" | "j/m3/k" => (VolumetricHeatCapacity, 1, 1),
         "kj/(m3.k)" | "kj/(m3\u{00b7}k)" | "kj/m3/k" => (VolumetricHeatCapacity, 1000, 1),
         "wh/(m3.k)" | "wh/(m3\u{00b7}k)" | "wh/m3/k" => (VolumetricHeatCapacity, 3600, 1),
+        // R57: devices, durations, battery capacities. "mah" is the milliampere-hour: a mega
+        // prefix (MAh) is refused above.
+        "u" => (Number, 1, 1),
+        "h" => (Duration, 1, 1),
+        "min" => (Duration, 1, 60),
+        "s" => (Duration, 1, 3600),
+        "ah" => (Charge, 1, 1),
+        "mah" => (Charge, 1, 1000),
+        // R64: sprinkler systems. A flow in litres per minute, a density in millimetres per
+        // minute (one millimetre per minute is one litre per minute per square metre), a K factor
+        // in litres per minute per square root of bar, written however the note writes it.
+        "l/min" => (VolumeFlow, 1, 60_000),
+        "mm/min" | "l/min/m2" | "l/(min.m2)" | "l/(min\u{00b7}m2)" => (FlowPerArea, 1, 60_000),
+        "l/min/bar0.5"
+        | "l/min/bar0,5"
+        | "l/min/bar^0.5"
+        | "l/min/bar^0,5"
+        | "l/min/bar\u{00bd}"
+        | "l/min/bar^\u{00bd}"
+        | "l/min/\u{221a}bar"
+        | "l/(min.bar0.5)"
+        | "l/(min.bar^0.5)" => (KFactor, 1, 1),
+        // R71, piping. A metre of water column is a pressure, exactly 9.80665 kilopascals
+        // (980665 / 100 pascals): "mCE", "m CE" and "mWC" fold to these two. A capital M before the
+        // letter is the refused mega prefix, never read as milli ("MCE" is not read). A slope is a
+        // ratio, however it is written; the loss per metre of an insulated pipe has its own
+        // dimension.
+        "mce" | "mwc" => (Pressure, 980_665, 100),
+        "mm/m" => (Ratio, 1, 1000),
+        "cm/m" => (Ratio, 1, 100),
+        "w/m" => (PowerPerLength, 1, 1),
         _ => return None,
     })
 }

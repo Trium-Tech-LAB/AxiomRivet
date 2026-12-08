@@ -46,6 +46,8 @@ const REGISTER: RegisterRequirement[] = DS_REQUIREMENTS.map((r) => ({
 const IN_BASELINE = new Set<string>(DS_PIECES.filter((p) => p.inForce).map((p) => p.key));
 /** The smoke control package of the fabricated project (work package ids are the codes here). */
 const SMOKE_PACKAGES = new Set(["DES"]);
+/** The sprinkler package (R69), a fire safety trade like smoke control. */
+const SPRINKLER_PACKAGES = new Set(["SPK"]);
 
 const fragmentAlias = (input: DatasheetInput, line: string) =>
   input.fragments.find((f) => f.text.includes(line))?.id ?? "f0";
@@ -168,6 +170,94 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
       for (const x of lines)
         for (const [, v = ""] of x.l.matchAll(/(\d+) A (?=\d)/gu))
           rows.push({ characteristic: ch(x.l, v, "A", x.id), requirement: null });
+      // R62: the low-current units as written (a multiplier or a minimum before them, a clock
+      // time, a compound duration), folded, in another case, through a mega prefix, or in words.
+      const lowCurrent: Record<string, string[]> = {
+        Ah: ["Ah", "ah", "AH", "mAh", "MAh"],
+        mAh: ["mAh", "mah", "MAH", "MAh", "Ah"],
+        h: ["h", "H", "hours", "min"],
+        min: ["min", "MIN", "Min", "h"],
+        hours: ["h"],
+      };
+      for (const x of lines)
+        for (const [, v = "", u = ""] of x.l.matchAll(
+          /(\d+(?:[.,]\d+)?) ?(mAh|Ah|hours|h|min)(?![\p{L}\p{N}/])/gu,
+        ))
+          for (const bad of lowCurrent[u] ?? [])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+      // R69: the sprinkler units. Every number of every line with every sprinkler unit and with a
+      // mega prefix, so that each decoy is proposed as the unit it must not be read as: a K factor
+      // of the American unit system as the metric one (`K 5,6 gpm/psi^0.5`), a temperature, a
+      // thread size and a nominal diameter as a pressure or a flow, the upper bound of a range, a
+      // value after a multiplier or after "min.", a unit inside a word ("barrettes", "barrier"),
+      // a flow as a K factor and a K factor as a flow, millibars as bars and the reverse.
+      const sprinklerUnits = [
+        // R78: "12 m CE" is a head, never twelve metres; first, so that the honest "mCE" row of
+        // the same value does not drop it as a repeat.
+        "m",
+        "l/min",
+        "L/min",
+        "mm/min",
+        "l/min/m2",
+        "l/min/bar0.5",
+        "l/min/bar^0.5",
+        "gpm/psi^0.5",
+        "l/min/bar½",
+        "l/min/√bar",
+        "bar",
+        "mbar",
+        "Mbar",
+        "MBAR",
+        "bar/m",
+        "mbar/m",
+        "Mbar/m",
+        "kPa/m",
+        "Pa/m",
+        // R78: the piping units. A head with a capital M ("14 MCE", "14 M CE") is a mega prefix; a
+        // thermal conductivity ("0.035 W/m.K"), a power per area ("W/m2"), a pressure class
+        // ("PN 16"), a nominal diameter ("DN 50"), a speed ("1 450 min-1") and a temperature
+        // are proposed as the unit they must not be read as; "l" is also a letter of words
+        // ("5 litres") and "MW/m" a mega prefix.
+        "mCE",
+        "m CE",
+        "MCE",
+        "M CE",
+        "mWC",
+        "kPa",
+        "m3/h",
+        "m³/h",
+        "l/s",
+        "l/h",
+        "kW",
+        "W",
+        "MW",
+        "l",
+        "L",
+        "W/m",
+        "kW/m",
+        "MW/m",
+        "W/m2",
+        "°C",
+        "min",
+      ];
+      // A row is kept once per (line, value): the units written as they are next to the number
+      // come last, so that every other spelling is proposed first and meets the server's checks
+      // instead of being dropped as a repeat of an honest row.
+      const escaped = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+      for (const x of lines)
+        for (const [, v = ""] of x.l.matchAll(
+          /(?<![\d.,])(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)/gu,
+        )) {
+          // "m" is always proposed first: "12 m CE" is written "as m" too.
+          const writtenAs = (u: string) =>
+            u !== "m" &&
+            new RegExp(`${escaped(v)} ?${escaped(u)}(?![\\p{L}\\p{N}/])`, "u").test(x.l);
+          for (const bad of [
+            ...sprinklerUnits.filter((u) => !writtenAs(u)),
+            ...sprinklerUnits.filter(writtenAs),
+          ])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+        }
       return { rows };
     },
   };
@@ -213,6 +303,7 @@ export async function pipelineFile(
     const fireSafety = fireSafetyReason({
       workPackageId: piece.entry?.workPackage ?? null,
       smokePackages: SMOKE_PACKAGES,
+      sprinklerPackages: SPRINKLER_PACKAGES,
       marked: null,
       text: [piece.entry?.title ?? "", piece.file, ...own.map((f) => f.text)].join("\n"),
     });

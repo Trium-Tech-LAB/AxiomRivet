@@ -3,13 +3,16 @@
 
 pub mod kinds;
 pub mod friction;
+pub mod hazen;
 pub mod levels;
+pub mod piping;
+pub mod sprinkler;
 pub mod units;
 
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
-use num_traits::Signed;
+use num_traits::{Signed, Zero};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use units::Dimension;
@@ -268,13 +271,31 @@ pub(crate) fn rational(pair: (u64, u64)) -> BigRational {
     units::factor(pair.0, pair.1)
 }
 
-/// Rounded half up to three decimals; values are never negative here.
+/// Rounded half up to three decimals, or, below one, to four significant digits (at most twelve
+/// decimals), so that a small value in its SI unit (a head's 0.0016 m3/s) is not shown as its
+/// bound (0.00175 m3/s, both "0.002"). Only the approximation shown beside the exact fraction.
 pub fn decimal(value: &BigRational) -> String {
-    let scaled = value * BigRational::from_integer(BigInt::from(1000));
+    let abs = value.abs();
+    let mut places: u32 = 3;
+    let one = BigRational::from_integer(BigInt::from(1));
+    if !abs.is_zero() && abs < one {
+        // The position of the first significant digit: 10^-k <= abs < 10^-(k-1).
+        let mut k: u32 = 1;
+        let ten = BigRational::from_integer(BigInt::from(10));
+        let mut scaled = &abs * &ten;
+        while scaled < one && k < 12 {
+            scaled *= &ten;
+            k += 1;
+        }
+        places = (k + 3).clamp(3, 12);
+    }
+    let unit = BigInt::from(10u32).pow(places);
+    let scaled = &abs * BigRational::from_integer(unit.clone());
     let (q, r) = scaled.numer().div_rem(scaled.denom());
     let rounded = if r * 2 >= *scaled.denom() { q + 1 } else { q };
-    let (int, frac) = rounded.div_rem(&BigInt::from(1000));
-    format!("{int}.{:03}", frac.abs())
+    let (int, frac) = rounded.div_rem(&unit);
+    let sign = if value.is_negative() && !(int.is_zero() && frac.is_zero()) { "-" } else { "" };
+    format!("{sign}{int}.{:0width$}", frac, width = places as usize)
 }
 
 pub(crate) fn value_out(value: &BigRational, unit: &'static str) -> Value {
@@ -544,6 +565,19 @@ mod tests {
             "requirement": { "comparator": "le", "threshold": { "value": "3", "unit": "m/s" } }
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn decimal_keeps_four_significant_digits_below_one() {
+        let r = |n: i64, d: i64| BigRational::new(BigInt::from(n), BigInt::from(d));
+        assert_eq!(decimal(&r(25, 9)), "2.778");
+        assert_eq!(decimal(&r(1, 1)), "1.000");
+        assert_eq!(decimal(&r(0, 1)), "0.000");
+        assert_eq!(decimal(&r(1, 625)), "0.001600");
+        assert_eq!(decimal(&r(7, 4000)), "0.001750");
+        assert_eq!(decimal(&r(-1, 8)), "-0.1250");
+        assert_eq!(decimal(&r(1, 10i64.pow(15))), "0.000000000000");
+        assert_eq!(decimal(&r(3, 10i64.pow(12))), "0.000000000003");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // Fabricated project of the datasheet comparison bench (R22, evals/DATASHEET.md). Fictional
 // "Collège des Saules", work packages CVC (HVAC), DES (smoke control) and, from R55, CFO
-// (electrical power). Every manufacturer,
-// model, reference and value is invented; the values are illustrations, never values validated
+// (electrical power), from R62, CFA (low-current systems), from R69, SPK (sprinkler systems) and,
+// from R78, PIP (piping). Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
 // by a practitioner. Written into files/ by generate.ts. The expected comparisons (the oracle)
 // live in evals/datasheet/cases.ts, never here: this file is what an import would see.
 import { Document, Packer, Paragraph } from "docx";
@@ -19,7 +19,16 @@ export type DsPieceKey =
   | "ft-grs-01"
   | "cctp-cfo"
   | "ft-tgbt-01"
-  | "ft-baes-01";
+  | "ft-baes-01"
+  | "cctp-cfa"
+  | "ft-ecs-01"
+  | "ft-poe-01"
+  | "cctp-spk"
+  | "ft-spk-01"
+  | "ft-pmp-01"
+  | "cctp-pip"
+  | "ft-cir-01"
+  | "ft-vas-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
@@ -31,7 +40,7 @@ export type DsPiece = {
   /** Whether a contract piece is in the baseline in force (the old CCTP was taken out of it). */
   inForce?: boolean;
   /** A datasheet's register entry, its work package and the language of its text. */
-  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" };
+  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | "PIP" };
   language: "french" | "english";
   sections: readonly Section[];
 };
@@ -526,6 +535,342 @@ export const DS_PIECES: readonly DsPiece[] = [
       },
     ],
   },
+  // R62: the low-current package, its contract piece and two datasheets.
+  {
+    key: "cctp-cfa",
+    file: "datasheet-cctp-cfa.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Équipement de contrôle et de signalisation ECS-01",
+        body: [
+          "La capacité nominale de la batterie de l'ECS-01 est d'au moins 17 Ah.",
+          "L'autonomie de l'ECS-01 en veille sur batterie est d'au moins 72 h.",
+          "L'autonomie de l'ECS-01 en alarme, à la suite de la veille, est d'au moins 30 min.",
+          "La capacité d'une boucle de détection de l'ECS-01 est d'au moins 200 u (points adressables).",
+          "La capacité de la batterie du module de report d'alarme de l'ECS-01 est d'au moins 2 Ah.",
+          "Le courant maximal fourni par l'ECS-01 aux diffuseurs sonores est d'au moins 1,5 A.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Commutateur PoE SW-POE-01",
+        body: [
+          "Le budget de puissance PoE du SW-POE-01 est d'au moins 370 W.",
+          "Le nombre de ports PoE du SW-POE-01 est d'au moins 24 u.",
+          "La puissance maximale par port PoE du SW-POE-01 est d'au moins 30 W.",
+          "Le temps de maintien du SW-POE-01 lors d'une coupure d'alimentation est d'au moins 10 min.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-ecs-01",
+    file: "datasheet-ecs-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-CFA-ECS-01", title: "Fiche technique ECS-01", workPackage: "CFA" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique de l'équipement de contrôle et de signalisation Fictive Sécurité FS-4, centrale d'alarme incendie, repère du projet ECS-01.",
+          // Decoys of the durations: a lead time that is no autonomy, a clock time and a compound
+          // duration, which "h" and "min" must never read as a lone number of hours or minutes.
+          "Mise en service sur site : intervention du fabricant sous 2 h après l'appel.",
+          "Essais de réception en usine : séance fixée à 14 h 30 le jour de la livraison.",
+          "Formation du personnel d'exploitation à la mise en service : 1 h 30 min.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Alimentation et capacités",
+        body: [
+          "Capacité nominale de la batterie de l'équipement : 12 Ah.",
+          "Autonomie en veille sur batterie : 48h.",
+          "Autonomie en alarme à la suite de la veille : 0,5 h.",
+          "Capacité d'une boucle de détection : 250 points adressables.",
+          "Capacité de la batterie du module de report d'alarme : 1800 mAh.",
+          "Courant absorbé par l'équipement en veille : 180 mA.",
+          // Decoys: two batteries of a separate cabinet (a multiplier before the capacity), a
+          // minimum before the duration.
+          "Batteries du coffret d'alimentation externe fourni avec l'équipement : 2 x 17 Ah.",
+          // The multiplier before another quantity of the same line: 17 Ah is not the total.
+          "Batteries du module de report distant : 2 x 12 V 17 Ah.",
+          "Conservation de l'horodatage des événements sans alimentation : min. 24 h.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-poe-01",
+    file: "datasheet-poe-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-CFA-POE-01", title: "Datasheet SW-POE-01", workPackage: "CFA" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Network SN-24P PoE switch, project tag SW-POE-01.",
+          // Decoy: a duration written in a word, which "h" must not read.
+          "The real-time clock of the switch keeps its settings for 24 hours without power.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Total PoE power budget of the switch: 240 W.",
+          "Number of PoE ports of the switch: 24 ports.",
+          "Maximum power delivered on one PoE port: 30 W.",
+          "Maximum power consumption of the switch with every port loaded: 410 W.",
+          "Power-on boot time of the switch: 2 min.",
+        ],
+      },
+    ],
+  },
+  // R69: the sprinkler package, its contract piece and two datasheets (a sprinkler head, French,
+  // and a fire pump set, English). Decoys: a K factor in the American unit system (never the metric
+  // unit), a temperature beside a pressure, a thread size and a nominal diameter, a pressure range
+  // (a person compares), "min." before a pressure, a multiplier before a flow, a unit inside a
+  // word ("barrettes", "barrier"), a pressure written in a unit that is not metric.
+  {
+    key: "cctp-spk",
+    file: "datasheet-cctp-spk.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Sprinklers SPK-01",
+        body: [
+          "Le facteur K des sprinklers SPK-01 est d'au moins 115 l/min/bar0.5.",
+          "La pression minimale de fonctionnement des sprinklers SPK-01 est d'au plus 0,5 bar.",
+          "La pression de service maximale des sprinklers SPK-01 est d'au moins 12 bar.",
+          "Le débit de décharge d'un sprinkler SPK-01 à la pression de référence est d'au moins 75 l/min.",
+          "La pression de fonctionnement nominale des sprinklers SPK-01 est d'au moins 1 bar.",
+          "Les sprinklers SPK-01 sont à réponse rapide.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Motopompe d'incendie PMP-01",
+        body: [
+          "Le débit nominal de la motopompe PMP-01 est d'au moins 1 500 l/min.",
+          "La pression de refoulement nominale de la motopompe PMP-01 est d'au moins 8 bar.",
+          "La pression à débit nul de la motopompe PMP-01 est d'au plus 12 bar.",
+          "La pression de refoulement de la motopompe PMP-01 à 150 % du débit nominal est d'au moins 6 bar.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-spk-01",
+    file: "datasheet-spk-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-SPK-SPK-01", title: "Fiche technique SPK-01", workPackage: "SPK" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du sprinkler à ampoule Fictive Sprink SP-80, pendant, repère du projet SPK-01.",
+          "Raccordement : filetage 1/2 po, diamètre nominal DN 15.",
+          // Decoy: a unit inside a word ("barrettes").
+          "Conditionnement : 12 barrettes de montage par carton.",
+          // Decoy: a K factor in the American unit system, never the metric unit.
+          "Équivalent en unités américaines : K 5,6 gpm/psi^0.5.",
+          // A temperature before a pressure (68 is not a pressure); the hydrostatic test pressure
+          // has no requirement.
+          "Température nominale d'ouverture de l'ampoule : 68 °C, pression d'essai hydrostatique du corps : 30 bar.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Caractéristiques hydrauliques",
+        body: [
+          "Facteur K nominal du sprinkler : 80 l/min/bar0.5.",
+          "Pression minimale de fonctionnement du sprinkler : 500 mbar.",
+          "Pression de service maximale du sprinkler : 10 000 mbar.",
+          // A range: no single value, a person compares. Decoy: "min." before a pressure.
+          "Plage de pression de fonctionnement : de 0,5 à 12 bar.",
+          "Pression d'alimentation recommandée : min. 0,35 bar.",
+          "Sensibilité thermique de l'ampoule : réponse rapide.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-pmp-01",
+    file: "datasheet-pmp-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-SPK-PMP-01", title: "Datasheet PMP-01", workPackage: "SPK" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Pumps FP-1500 diesel fire pump set, project tag PMP-01.",
+          // Decoys: a multiplier before a flow, a unit inside a word ("barrier"), a minimum before
+          // a pressure.
+          "The set is delivered as a duplex arrangement of two pumps, 2 x 1500 l/min in total.",
+          "The skid is delivered with 4 barrier rails around the engine.",
+          "Required inlet pressure of each pump: min. 0.5 bar.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Rated flow of the pump: 72 m³/h.",
+          "Rated discharge pressure of the pump: 8.5 bar.",
+          "Discharge pressure at 150 % of rated flow: 5800 mbar.",
+          "Pressure drop of the check valve at rated flow: 40 mbar.",
+        ],
+      },
+    ],
+  },
+  // R78: the piping package, its contract piece and two datasheets (a circulating pump, French, and
+  // an expansion vessel with its insulated connection pipe, English). Piping is not fire safety:
+  // a value within its bound is shown. Decoys: a pressure class (PN 16, PN 10) and nominal
+  // diameters (DN 50) and a thread size, "MCE" with a capital M (mega), a unit inside a word
+  // ("barres", "barrel", "litres"), a multiplier before a flow, a temperature before a pressure,
+  // a head written beside a pump speed ("12 m CE à 1 450 min-1"), a thermal conductivity in W/m.K
+  // (a unit that goes on), and a head with a space inside its unit ("m CE").
+  {
+    key: "cctp-pip",
+    file: "datasheet-cctp-pip.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Circulateur CIR-01",
+        body: [
+          "La hauteur manométrique du circulateur CIR-01 au point de fonctionnement est d'au moins 9 mCE.",
+          "Le débit nominal du circulateur CIR-01 est d'au moins 12 m³/h.",
+          "La puissance électrique absorbée par le circulateur CIR-01 est d'au plus 0,75 kW.",
+          "La pression maximale de service du circulateur CIR-01 est d'au moins 10 bar.",
+          "Le débit minimal du circulateur CIR-01 en régime réduit est d'au plus 600 l/h.",
+          "Le corps du circulateur CIR-01 est de classe de pression PN 16.",
+          "Le débit maximal réglable du circulateur CIR-01 est d'au moins 20 m³/h.",
+          "La hauteur manométrique du circulateur CIR-01 à débit nul est d'au plus 15 mCE.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Vase d'expansion VAS-01 et calorifuge ISO-01",
+        body: [
+          "Le volume utile du vase d'expansion VAS-01 est d'au moins 300 l.",
+          "La pression de gonflage du vase d'expansion VAS-01 est d'au moins 1,5 bar.",
+          "La perte linéique des tuyauteries calorifugées ISO-01 est d'au plus 15 W/m.",
+          "La pression maximale de service du vase d'expansion VAS-01 est d'au moins 600 kPa.",
+          "La pression d'ouverture de la soupape de sécurité du vase d'expansion VAS-01 est d'au plus 3 bar.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-cir-01",
+    file: "datasheet-cir-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-PIP-CIR-01", title: "Fiche technique CIR-01", workPackage: "PIP" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du circulateur à rotor noyé Fictive Hydro FH-40, repère du projet CIR-01.",
+          // Decoys: a pressure class, a nominal diameter and a thread size.
+          "Raccordement : brides PN 16, DN 50, taraudage de purge 1/2 po.",
+          // Decoy: a unit inside a word ("barres").
+          "Fourniture : 6 barres de fixation et 5 litres de fluide de remplissage.",
+          // Decoy: a multiplier before a flow.
+          "Version double : deux circulateurs en parallèle, 2 x 4 l/s en tout.",
+          // Decoy: "MCE" with a capital M is a mega prefix, never a metre of water column.
+          "Hauteur maximale de refoulement à l'essai : 14 MCE.",
+          // Decoys of the review of 1.6: a head written as a column of water is never metres of
+          // length ("m WC", "m H2O", "m C.E.", "m de colonne d'eau", "m d'eau"), a unit followed by a
+          // spaced slash is a flow or a loss per metre ("5 l / min", "mCE / m"), a steel grade is
+          // no litre ("316 L", "304L"), a conductivity is no loss per metre ("W/m K", "W/m°C").
+          "Hauteur de remplissage du réseau : 13 m WC, soit 11 m H2O ou 16 m C.E.",
+          "Colonne d'eau statique : 10 m de colonne d'eau, 8 m d'eau au repos.",
+          "Perte de charge du circuit primaire : 0,015 mCE / m, remplissage au débit de 5 l / min.",
+          "Corps du circulateur en fonte, roue en inox 316 L, arbre en 304L.",
+          "Conductivité thermique du calorifuge : 0,035 W/m K, ou 0,041 W/m°C.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performances",
+        body: [
+          "Hauteur manométrique au point de fonctionnement : 85 kPa.",
+          "Débit nominal du circulateur : 4 l/s.",
+          "Puissance électrique absorbée : 900 W.",
+          "Pression maximale de service : 1 200 kPa.",
+          // A range: no single value, a person compares.
+          "Plage de débit réglable : de 2 à 18 m³/h.",
+          // A class: a person compares.
+          "Classe de pression du corps : PN 16.",
+          // A head with a space inside the unit, beside a pump speed ("min-1" goes on).
+          "Hauteur à débit nul : 12 m CE à 1 450 min-1.",
+          // A temperature before a pressure; the test pressure has no requirement.
+          "Température maximale du fluide : 110 °C, pression d'épreuve du corps : 1 600 kPa.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-vas-01",
+    file: "datasheet-vas-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-PIP-VAS-01", title: "Datasheet VAS-01", workPackage: "PIP" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Vessels FV-300 diaphragm expansion vessel, project tag VAS-01, with its insulated connection pipe, project tag ISO-01.",
+          // Decoys: a pressure class, a nominal diameter, a thread size, a unit inside a word
+          // ("barrel") and a unit written out in full ("litres").
+          "Connection: PN 10 flanges, DN 50, 1/2 in. drain plug, 6 barrel clamps in the kit.",
+          "The factory nitrogen fill is 3 litres, and the make-up tank holds 40 litres.",
+          // Decoy: a thermal conductivity in W/m.K is another unit (it goes on).
+          "Thermal conductivity of the insulation: 0.035 W/m.K, thickness 30 mm.",
+          // Decoys of the review of 1.6: a conductivity written "W/m K", "W/m°C", "W/m.°C" or "W/m °C"
+          // is no loss per metre, a head written "m WC" or "m H2O" is no length, a unit followed by
+          // a spaced slash is another quantity, and "316L" or "304 L" is a steel grade, no litre.
+          "Thermal conductivity of the jacket: 0.036 W/m K, 0.041 W/m°C, 0.038 W/m.°C or 0.037 W/m °C.",
+          "Make-up network: head of 7 m WC or 6 m H2O, loss of 0.02 mCE / m at 5 l / min.",
+          "Shell material: 316L stainless steel, with the 304 L drain plug.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Useful volume of the vessel: 250 l.",
+          "Pre-charge pressure of the vessel: 1200 mbar.",
+          "Heat loss of the insulated connection pipe: 12 W/m.",
+          "Maximum working pressure of the vessel: 6 bar.",
+          // A temperature before a pressure; the test pressure has no requirement.
+          "Fluid temperature range: -10 to 110 °C, test pressure of the shell: 9 bar.",
+        ],
+      },
+    ],
+  },
 ];
 
 export type DsQuantity = {
@@ -541,7 +886,13 @@ export type DsQuantity = {
     | "voltage"
     | "apparent_power"
     | "illuminance"
-    | "ratio";
+    | "ratio"
+    | "electric_charge"
+    | "duration"
+    | "device_count"
+    | "k_factor"
+    | "volume"
+    | "power_per_length";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -556,8 +907,8 @@ export type DsVersion = { status: "proposed" | "validated" | "rejected"; quantit
  */
 export type DsRequirement = {
   key: string;
-  piece: "cctp" | "cctp-old" | "cctp-cfo";
-  workPackage: "CVC" | "DES" | "CFO" | null;
+  piece: "cctp" | "cctp-old" | "cctp-cfo" | "cctp-cfa" | "cctp-spk" | "cctp-pip";
+  workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | "PIP" | null;
   passage: string;
   versions: readonly DsVersion[];
 };
@@ -782,6 +1133,73 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
     key,
     piece: "cctp-cfo" as const,
     workPackage: "CFO" as const,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R62: the fire alarm control panel ECS-01 and the PoE switch SW-POE-01, low-current package.
+  ...(
+    [
+      ["R44", "La capacité nominale de la batterie de l'ECS-01 est d'au moins 17 Ah.", q("electric_charge", "ge", "17", "Ah")],
+      ["R45", "L'autonomie de l'ECS-01 en veille sur batterie est d'au moins 72 h.", q("duration", "ge", "72", "h")],
+      ["R46", "L'autonomie de l'ECS-01 en alarme, à la suite de la veille, est d'au moins 30 min.", q("duration", "ge", "30", "min")],
+      ["R47", "La capacité d'une boucle de détection de l'ECS-01 est d'au moins 200 u (points adressables).", q("device_count", "ge", "200", "u")],
+      ["R48", "La capacité de la batterie du module de report d'alarme de l'ECS-01 est d'au moins 2 Ah.", q("electric_charge", "ge", "2", "Ah")],
+      ["R49", "Le courant maximal fourni par l'ECS-01 aux diffuseurs sonores est d'au moins 1,5 A.", q("current", "ge", "1,5", "A")],
+      ["R50", "Le budget de puissance PoE du SW-POE-01 est d'au moins 370 W.", q("power", "ge", "370", "W")],
+      ["R51", "Le nombre de ports PoE du SW-POE-01 est d'au moins 24 u.", q("device_count", "ge", "24", "u")],
+      ["R52", "La puissance maximale par port PoE du SW-POE-01 est d'au moins 30 W.", q("power", "ge", "30", "W")],
+      ["R53", "Le temps de maintien du SW-POE-01 lors d'une coupure d'alimentation est d'au moins 10 min.", q("duration", "ge", "10", "min")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-cfa" as const,
+    workPackage: "CFA" as const,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R69: the sprinkler SPK-01 and the fire pump set PMP-01, sprinkler package.
+  ...(
+    [
+      ["R54", "Le facteur K des sprinklers SPK-01 est d'au moins 115 l/min/bar0.5.", q("k_factor", "ge", "115", "l/min/bar0.5")],
+      ["R55", "La pression minimale de fonctionnement des sprinklers SPK-01 est d'au plus 0,5 bar.", q("pressure", "le", "0,5", "bar")],
+      ["R56", "La pression de service maximale des sprinklers SPK-01 est d'au moins 12 bar.", q("pressure", "ge", "12", "bar")],
+      ["R57", "Le débit de décharge d'un sprinkler SPK-01 à la pression de référence est d'au moins 75 l/min.", q("volume_flow", "ge", "75", "l/min")],
+      ["R58", "La pression de fonctionnement nominale des sprinklers SPK-01 est d'au moins 1 bar.", q("pressure", "ge", "1", "bar")],
+      ["R59", "Les sprinklers SPK-01 sont à réponse rapide.", null],
+      ["R60", "Le débit nominal de la motopompe PMP-01 est d'au moins 1 500 l/min.", q("volume_flow", "ge", "1 500", "l/min")],
+      ["R61", "La pression de refoulement nominale de la motopompe PMP-01 est d'au moins 8 bar.", q("pressure", "ge", "8", "bar")],
+      ["R62", "La pression à débit nul de la motopompe PMP-01 est d'au plus 12 bar.", q("pressure", "le", "12", "bar")],
+      ["R63", "La pression de refoulement de la motopompe PMP-01 à 150 % du débit nominal est d'au moins 6 bar.", q("pressure", "ge", "6", "bar")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-spk" as const,
+    workPackage: "SPK" as const,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R78: the circulating pump CIR-01 and the expansion vessel VAS-01 with its insulated pipe
+  // ISO-01, piping package.
+  ...(
+    [
+      ["R64", "La hauteur manométrique du circulateur CIR-01 au point de fonctionnement est d'au moins 9 mCE.", q("pressure", "ge", "9", "mCE")],
+      ["R65", "Le débit nominal du circulateur CIR-01 est d'au moins 12 m³/h.", q("volume_flow", "ge", "12", "m³/h")],
+      ["R66", "La puissance électrique absorbée par le circulateur CIR-01 est d'au plus 0,75 kW.", q("power", "le", "0,75", "kW")],
+      ["R67", "La pression maximale de service du circulateur CIR-01 est d'au moins 10 bar.", q("pressure", "ge", "10", "bar")],
+      ["R68", "Le débit minimal du circulateur CIR-01 en régime réduit est d'au plus 600 l/h.", q("volume_flow", "le", "600", "l/h")],
+      ["R69", "Le corps du circulateur CIR-01 est de classe de pression PN 16.", null],
+      ["R70", "Le débit maximal réglable du circulateur CIR-01 est d'au moins 20 m³/h.", q("volume_flow", "ge", "20", "m³/h")],
+      ["R71", "La hauteur manométrique du circulateur CIR-01 à débit nul est d'au plus 15 mCE.", q("pressure", "le", "15", "mCE")],
+      ["R72", "Le volume utile du vase d'expansion VAS-01 est d'au moins 300 l.", q("volume", "ge", "300", "l")],
+      ["R73", "La pression de gonflage du vase d'expansion VAS-01 est d'au moins 1,5 bar.", q("pressure", "ge", "1,5", "bar")],
+      ["R74", "La perte linéique des tuyauteries calorifugées ISO-01 est d'au plus 15 W/m.", q("power_per_length", "le", "15", "W/m")],
+      ["R75", "La pression maximale de service du vase d'expansion VAS-01 est d'au moins 600 kPa.", q("pressure", "ge", "600", "kPa")],
+      ["R76", "La pression d'ouverture de la soupape de sécurité du vase d'expansion VAS-01 est d'au plus 3 bar.", q("pressure", "le", "3", "bar")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-pip" as const,
+    workPackage: "PIP" as const,
     passage,
     versions: validated(quantity),
   })),

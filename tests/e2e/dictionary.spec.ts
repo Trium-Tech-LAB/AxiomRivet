@@ -109,7 +109,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.locator("#req-comparator")).toHaveValue("le");
     await expect(page.locator("#req-threshold")).toHaveValue("");
 
-    // The register: each package's own deliverable templates, none for a trade without dictionary.
+    // The register: each package's own deliverable templates.
     await page.goto(`/projects/${projectId}/register?panel=add`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("register.title"));
     // Hydrated once the form's button is enabled: a choice made before would be lost.
@@ -143,7 +143,16 @@ for (const locale of ["en", "fr"] as const) {
       "drawing",
     );
     await expect(title).toHaveValue("Fabricated typed title");
+    // Since R71 every trade has its dictionary: the piping package offers its own templates only.
     await pkg.selectOption({ label: "PLB" });
-    await expect(page.getByLabel(t("dictionary.template"))).toHaveCount(0);
+    const plb = page.getByLabel(t("dictionary.template"));
+    await expect(
+      plb.locator("option", { hasText: t("dictionary.deliverables.single_line_diagrams") }),
+    ).toHaveCount(0);
+    await plb.selectOption({ label: t("dictionary.deliverables.hydraulic_note") });
+    await expect(page.getByLabel(t("register.columns.kind"), { exact: true })).toHaveValue(
+      "calculation_note",
+    );
+    await expect(title).toHaveValue("Fabricated typed title");
   });
 }

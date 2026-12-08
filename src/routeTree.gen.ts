@@ -40,6 +40,7 @@ import { Route as AppProjectsProjectIdDashboardRouteImport } from './routes/_app
 import { Route as AppProjectsProjectIdDatasheetsRouteImport } from './routes/_app/projects.$projectId_.datasheets'
 import { Route as AppProjectsProjectIdEquipmentRouteImport } from './routes/_app/projects.$projectId_.equipment'
 import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/projects.$projectId_.feedback'
+import { Route as AppProjectsProjectIdFireDetectionRouteImport } from './routes/_app/projects.$projectId_.fire-detection'
 import { Route as AppProjectsProjectIdFollowUpRouteImport } from './routes/_app/projects.$projectId_.follow-up'
 import { Route as AppProjectsProjectIdInterfacesRouteImport } from './routes/_app/projects.$projectId_.interfaces'
 import { Route as AppProjectsProjectIdLightingRouteImport } from './routes/_app/projects.$projectId_.lighting'
@@ -57,6 +58,7 @@ import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
 import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
+import { Route as AppProjectsProjectIdSprinklerRouteImport } from './routes/_app/projects.$projectId_.sprinkler'
 import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
 import { Route as AppProjectsProjectIdTodayRouteImport } from './routes/_app/projects.$projectId_.today'
@@ -228,6 +230,12 @@ const AppProjectsProjectIdFeedbackRoute =
     path: '/projects/$projectId/feedback',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdFireDetectionRoute =
+  AppProjectsProjectIdFireDetectionRouteImport.update({
+    id: '/projects/$projectId_/fire-detection',
+    path: '/projects/$projectId/fire-detection',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdFollowUpRoute =
   AppProjectsProjectIdFollowUpRouteImport.update({
     id: '/projects/$projectId_/follow-up',
@@ -330,6 +338,12 @@ const AppProjectsProjectIdSmokeRoute =
     path: '/projects/$projectId/smoke',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSprinklerRoute =
+  AppProjectsProjectIdSprinklerRouteImport.update({
+    id: '/projects/$projectId_/sprinkler',
+    path: '/projects/$projectId/sprinkler',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdSteeringRoute =
   AppProjectsProjectIdSteeringRouteImport.update({
     id: '/projects/$projectId_/steering',
@@ -380,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
   '/projects/$projectId/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
+  '/projects/$projectId/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
@@ -397,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
   '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
@@ -432,6 +448,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
   '/projects/$projectId/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/projects/$projectId/feedback': typeof AppProjectsProjectIdFeedbackRoute
+  '/projects/$projectId/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
@@ -449,6 +466,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
   '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
@@ -486,6 +504,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/datasheets': typeof AppProjectsProjectIdDatasheetsRoute
   '/_app/projects/$projectId_/equipment': typeof AppProjectsProjectIdEquipmentRoute
   '/_app/projects/$projectId_/feedback': typeof AppProjectsProjectIdFeedbackRoute
+  '/_app/projects/$projectId_/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/_app/projects/$projectId_/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/_app/projects/$projectId_/interfaces': typeof AppProjectsProjectIdInterfacesRoute
   '/_app/projects/$projectId_/lighting': typeof AppProjectsProjectIdLightingRoute
@@ -503,6 +522,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
   '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/_app/projects/$projectId_/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
   '/_app/projects/$projectId_/today': typeof AppProjectsProjectIdTodayRoute
@@ -540,6 +560,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/datasheets'
     | '/projects/$projectId/equipment'
     | '/projects/$projectId/feedback'
+    | '/projects/$projectId/fire-detection'
     | '/projects/$projectId/follow-up'
     | '/projects/$projectId/interfaces'
     | '/projects/$projectId/lighting'
@@ -557,6 +578,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/sprinkler'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
     | '/projects/$projectId/today'
@@ -592,6 +614,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/datasheets'
     | '/projects/$projectId/equipment'
     | '/projects/$projectId/feedback'
+    | '/projects/$projectId/fire-detection'
     | '/projects/$projectId/follow-up'
     | '/projects/$projectId/interfaces'
     | '/projects/$projectId/lighting'
@@ -609,6 +632,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/sprinkler'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
     | '/projects/$projectId/today'
@@ -645,6 +669,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/datasheets'
     | '/_app/projects/$projectId_/equipment'
     | '/_app/projects/$projectId_/feedback'
+    | '/_app/projects/$projectId_/fire-detection'
     | '/_app/projects/$projectId_/follow-up'
     | '/_app/projects/$projectId_/interfaces'
     | '/_app/projects/$projectId_/lighting'
@@ -662,6 +687,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/review'
     | '/_app/projects/$projectId_/search'
     | '/_app/projects/$projectId_/smoke'
+    | '/_app/projects/$projectId_/sprinkler'
     | '/_app/projects/$projectId_/steering'
     | '/_app/projects/$projectId_/tags'
     | '/_app/projects/$projectId_/today'
@@ -897,6 +923,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdFeedbackRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/fire-detection': {
+      id: '/_app/projects/$projectId_/fire-detection'
+      path: '/projects/$projectId/fire-detection'
+      fullPath: '/projects/$projectId/fire-detection'
+      preLoaderRoute: typeof AppProjectsProjectIdFireDetectionRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/follow-up': {
       id: '/_app/projects/$projectId_/follow-up'
       path: '/projects/$projectId/follow-up'
@@ -1016,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSmokeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/sprinkler': {
+      id: '/_app/projects/$projectId_/sprinkler'
+      path: '/projects/$projectId/sprinkler'
+      fullPath: '/projects/$projectId/sprinkler'
+      preLoaderRoute: typeof AppProjectsProjectIdSprinklerRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/steering': {
       id: '/_app/projects/$projectId_/steering'
       path: '/projects/$projectId/steering'
@@ -1064,6 +1104,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdDatasheetsRoute: typeof AppProjectsProjectIdDatasheetsRoute
   AppProjectsProjectIdEquipmentRoute: typeof AppProjectsProjectIdEquipmentRoute
   AppProjectsProjectIdFeedbackRoute: typeof AppProjectsProjectIdFeedbackRoute
+  AppProjectsProjectIdFireDetectionRoute: typeof AppProjectsProjectIdFireDetectionRoute
   AppProjectsProjectIdFollowUpRoute: typeof AppProjectsProjectIdFollowUpRoute
   AppProjectsProjectIdInterfacesRoute: typeof AppProjectsProjectIdInterfacesRoute
   AppProjectsProjectIdLightingRoute: typeof AppProjectsProjectIdLightingRoute
@@ -1081,6 +1122,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
   AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
+  AppProjectsProjectIdSprinklerRoute: typeof AppProjectsProjectIdSprinklerRoute
   AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
   AppProjectsProjectIdTodayRoute: typeof AppProjectsProjectIdTodayRoute
@@ -1110,6 +1152,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdDatasheetsRoute: AppProjectsProjectIdDatasheetsRoute,
   AppProjectsProjectIdEquipmentRoute: AppProjectsProjectIdEquipmentRoute,
   AppProjectsProjectIdFeedbackRoute: AppProjectsProjectIdFeedbackRoute,
+  AppProjectsProjectIdFireDetectionRoute:
+    AppProjectsProjectIdFireDetectionRoute,
   AppProjectsProjectIdFollowUpRoute: AppProjectsProjectIdFollowUpRoute,
   AppProjectsProjectIdInterfacesRoute: AppProjectsProjectIdInterfacesRoute,
   AppProjectsProjectIdLightingRoute: AppProjectsProjectIdLightingRoute,
@@ -1127,6 +1171,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
   AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
+  AppProjectsProjectIdSprinklerRoute: AppProjectsProjectIdSprinklerRoute,
   AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
   AppProjectsProjectIdTodayRoute: AppProjectsProjectIdTodayRoute,

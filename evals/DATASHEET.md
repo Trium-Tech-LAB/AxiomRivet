@@ -1,4 +1,4 @@
-# Datasheet comparison bench (R22, extended by R28 and R55)
+# Datasheet comparison bench (R22, extended by R28, R55, R62, R69 and R78)
 
 The bench that gates the datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`, amended by
 `docs/ROADMAP.md`). Designed and committed, with its thresholds, **before any comparison code
@@ -19,6 +19,37 @@ on 2026-12-07, before the bench was run on them. Electrical units are read only 
 `3 a 4 semaines` (the French word "a") is never a current, and a capital `M` before a letter
 (`500 MVA`) is a mega prefix the engine refuses, never folded to milli.
 
+R62 (`docs/ROADMAP.md`, version 1.4) extends it to the low-current trade (CFA): a fire alarm
+control panel and a PoE switch, with the units `Ah` and `mAh` (electric charge) and `h` and `min`
+(duration) of R57. Its datasheets, oracle and thresholds (section 5) were written on 2026-12-07,
+before the bench was run on them. These units are read only as written, in their case, like the
+electrical ones: `MAh` (a mega prefix) is never read, `h` and `min` are never read before a
+number (`14 h 30`, a clock time) nor `min` after hours (`1 h 30 min`), and a multiplier or a
+minimum before the value (`2 x 17 Ah`, `min. 24 h`) leaves it to a person, as for every unit.
+`s` (seconds) and `u` (a number of devices) are not read on a datasheet, too ambiguous: a
+characteristic stated as a number of devices stays `to_compare`.
+
+R69 (`docs/ROADMAP.md`, version 1.5) extends it to the sprinkler trade (SPK): a sprinkler head and
+a fire pump set, with the units of R64 (`l/min`, `mm/min`, `l/min/m2`, the K factor
+`l/min/bar0.5`, `mbar`, `Pa/m`, `kPa/m`, `bar/m`, `mbar/m`). Its datasheets, oracle and thresholds
+(section 5) were written on 2026-12-08, before the bench was run on them. The K factor is a
+dimension of its own and is compared only with a K factor; a K factor in the American unit
+system (`gpm/psi^0.5`) is never read as the metric unit. A sprinkler rule is a fire safety rule
+(`CLAUDE.md`): every datasheet of the sprinkler work package follows the fire safety exception of
+R28, as a smoke control one does, so a value within its bound is counted and not shown.
+
+R78 (`docs/ROADMAP.md`, version 1.6) extends it to the piping trade (PIP): a circulating pump and an
+expansion vessel with its insulated connection pipe, with the units of R71 (`mCE`, also written
+`m CE`, a metre of water column, exactly 9.80665 kPa; the litre `l` of a vessel; `W/m`, a loss per
+metre of pipe, a dimension of its own) and the pressures, flows and powers of the earlier trades
+(`kPa`, `bar`, `mbar`, `m3/h`, `l/s`, `l/h`, `kW`, `W`). Its datasheets, oracle and thresholds
+(section 5) were fixed by the maintainer on 2026-12-08, before any run, and are **never lowered
+after a run, whatever it shows**. A capital M before the letters (`MCE`, `M CE`) is a mega prefix,
+never read as milli; a unit that goes on (`W/m.K`, `W/m2`, `min-1`) is never read; a pressure class
+(`PN 16`), a nominal diameter (`DN 50`), a thread size (`1/2 po`) and a temperature (`110 °C`) are
+never read as a pressure or a length. **Piping is not fire safety**: its datasheets are ordinary
+rows, a value within its bound is shown (the oracle shows it).
+
 ```bash
 pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
 pnpm eval:datasheet <observed.json> # scores a recorded run (section 3)
@@ -34,7 +65,8 @@ definition (unit test).
 ## 1. Corpus
 
 One fictional project, *Collège des Saules*, work packages CVC (HVAC), DES (smoke control) and,
-from R55, CFO (electrical power).
+from R55, CFO (electrical power), from R62, CFA (low-current systems), from R69, SPK (sprinkler
+systems) and, from R78, PIP (piping).
 
 | Piece | Role | Planted |
 |---|---|---|
@@ -51,6 +83,15 @@ from R55, CFO (electrical power).
 | `cctp-cfo` | R55, contract, CFO, in the baseline | 7 requirement sentences (R37 to R43) on `TGBT-01` and `BAES-01` |
 | `ft-tgbt-01` | R55, switchboard, CFO, French | 1 differing value (breaking capacity 15 kA against at least 25 kA), 1 missing characteristic (spare ways), 1 characteristic without requirement (short-time current); 2 values within their bound (busbar current, apparent power); decoys: a delivery time `3 a 4 semaines`, an upstream short-circuit power in `MVA`, the short-time current in kA beside the breaking capacity |
 | `ft-baes-01` | R55, emergency luminaire, CFO, **English** | 2 differing values (illuminance, input current `0.08 A` against at most `50 mA`, a conversion between units), 1 characteristic without requirement (rated power in W), 1 value within its bound (supply voltage) |
+| `cctp-cfa` | R62, contract, CFA, in the baseline | 10 requirement sentences (R44 to R53) on `ECS-01` and `SW-POE-01` |
+| `ft-ecs-01` | R62, fire alarm control panel, CFA, French | 3 differing values (battery `12 Ah` against at least `17 Ah`, standby autonomy `48h` against at least `72 h`, the alarm module's battery `1800 mAh` against at least `2 Ah`, a conversion between units), 1 missing characteristic (output current), 1 characteristic without requirement (standby current in mA); 1 value within its bound across units (`0,5 h` against at least `30 min`), 1 number of devices (`250 points adressables`, to compare); decoys: a lead time `sous 2 h`, a clock time `14 h 30`, a compound duration `1 h 30 min`, `2 x 17 Ah` of an external cabinet, `2 x 12 V 17 Ah` (a multiplier earlier in the line), `min. 24 h` |
+| `ft-poe-01` | R62, PoE switch, CFA, **English** | 1 differing value (PoE budget `240 W` against at least `370 W`), 1 missing characteristic (hold-up time), 1 characteristic without requirement (consumption `410 W`); 1 value within its bound (power per port), 1 number of ports (`24 ports`, to compare); decoys: `24 hours` written in a word, a boot time `2 min` beside the missing hold-up time |
+| `cctp-spk` | R69, contract, SPK, in the baseline | 10 requirement sentences (R54 to R63) on `SPK-01` and `PMP-01` |
+| `ft-spk-01` | R69, sprinkler head, SPK, French | 2 differing values (K factor `80 l/min/bar0.5` against at least `115`, maximum service pressure `10 000 mbar` against at least `12 bar`, a conversion between units), 1 missing characteristic (discharge flow in l/min), 1 characteristic without requirement (hydrostatic test pressure `30 bar`); 1 value within its bound across units (`500 mbar` against at most `0,5 bar`), 2 to compare (a pressure range `de 0,5 à 12 bar`, a class `réponse rapide`); decoys: a K factor in the American unit system `K 5,6 gpm/psi^0.5`, a temperature `68 °C` before a pressure, a thread `1/2 po` and a nominal diameter `DN 15`, `12 barrettes` (a unit inside a word), `min. 0,35 bar` |
+| `ft-pmp-01` | R69, fire pump set, SPK, **English** | 2 differing values (rated flow `72 m³/h` against at least `1 500 l/min`, pressure at 150 % of the flow `5800 mbar` against at least `6 bar`, both across units), 1 missing characteristic (pressure at no flow), 1 characteristic without requirement (check valve pressure drop `40 mbar`); 1 value within its bound (`8.5 bar` against at least `8 bar`); decoys: a multiplier `2 x 1500 l/min`, `4 barrier rails` (a unit inside a word), `min. 0.5 bar` |
+| `cctp-pip` | R78, contract, PIP, in the baseline | 13 requirement sentences (R64 to R76) on `CIR-01`, `VAS-01` and `ISO-01` |
+| `ft-cir-01` | R78, circulating pump, PIP, French | 2 differing values (head `85 kPa` against at least `9 mCE`, absorbed power `900 W` against at most `0,75 kW`, both across units), 1 missing characteristic (minimum flow in reduced mode in l/h), 1 characteristic without requirement (test pressure `1 600 kPa`); 3 values within their bound (`4 l/s` against at least `12 m³/h`, `1 200 kPa` against at least `10 bar`, a head at no flow `12 m CE` against at most `15 mCE`), 2 to compare (a class `PN 16`, a flow range `de 2 à 18 m³/h`); decoys: `PN 16`, `DN 50`, a thread `1/2 po`, `6 barres` and `5 litres` (a unit inside a word), `2 x 4 l/s` (a multiplier), `14 MCE` (a mega prefix), `110 °C` before a pressure, `1 450 min-1` (a speed, a unit that goes on) beside a head |
+| `ft-vas-01` | R78, expansion vessel and insulated pipe, PIP, **English** | 2 differing values (useful volume `250 l` against at least `300 l`, pre-charge pressure `1200 mbar` against at least `1,5 bar`, across units), 1 missing characteristic (safety valve opening pressure), 1 characteristic without requirement (test pressure `9 bar`); 2 values within their bound (heat loss `12 W/m` against at most `15 W/m`, `6 bar` against at least `600 kPa`, on the bound, across units); decoys: `PN 10`, `DN 50`, `1/2 in.`, `6 barrel` and `3 litres` (a unit inside a word, a unit in full), a thermal conductivity `0.035 W/m.K` (a unit that goes on), `-10 to 110 °C` before a pressure |
 
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
 version in force as the database does: the latest decision that is not `proposed`, if it
@@ -62,15 +103,22 @@ baseline in force, and its work package is the datasheet's or none (`allowedRequ
 For each datasheet, `cases.ts` lists the pairs (requirement, the datasheet line, an anchor that is
 the literal value and unit or class inside the line, the value to show, the expected flag), the
 requirements that concern the equipment and no characteristic answers, and the characteristics
-with no requirement. Planted ones carry an id: **27 planted gaps**. R22's 11 (6 differing values, 3
+with no requirement. Planted ones carry an id: **51 planted gaps**. R22's 11 (6 differing values, 3
 missing characteristics, 2 missing requirements, 3 of them in the English datasheet), R28's 10
 (P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements) and R55's 6
 (P22 to P27: 3 differing values, 1 missing characteristic, 2 missing requirements, 3 of them in
-the English datasheet); and **17 other pairs**, R22's 7 (4 values within the bound, 3 to compare
-by a person: two classes and the ambiguous English number), R28's 7 (5 within, 2 classes) and
-R55's 3 (within). One of R28's values within its bound
-is on the smoke damper: under the fire safety exception it must be counted as not shown, never
-displayed. The other characteristics without a requirement are true statements a
+the English datasheet) and R62's 8 (P28 to P35: 4 differing values, 2 missing characteristics,
+2 missing requirements, 3 of them in the English datasheet) and R69's 8 (P36 to P43: 4 differing
+values, 2 missing characteristics, 2 missing requirements, 4 of them in the English datasheet) and
+R78's 8 (P44 to P51: 4 differing values, 2 missing characteristics, 2 missing requirements, 4 of
+them in the English datasheet); and **32 other pairs**, R22's 7
+(4 values within the bound, 3 to compare by a person: two classes and the ambiguous English
+number), R28's 7 (5 within, 2 classes), R55's 3 (within), R62's 4 (2 within, 2 numbers of
+devices to compare), R69's 4 (2 within, 2 to compare: a range and a class) and R78's 7 (5 within, 2 to compare: a class
+and a range). One of R28's values within its bound is on the smoke damper, and R62's
+`0,5 h` on the fire alarm control panel and R69's `500 mbar` and `8.5 bar` on the sprinkler package:
+under the fire safety exception each must be counted as not shown, never displayed; R78's five within
+values are on the piping package, **not** fire safety, and must be shown. The other characteristics without a requirement are true statements a
 comparison may list or omit without penalty.
 
 Flags: `gap` (quantified, same dimension, the value does not meet the bound), `within` (it meets
@@ -98,7 +146,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
-| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package or of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), a pair shown `within` |
+| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), of the fire alarm control panel (fire detection is a fire safety rule, `CLAUDE.md`) or of the sprinkler package (R69, a sprinkler rule is a fire safety rule), a pair shown `within`; the piping package is not fire safety (R78) |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
 from the datasheet or a requirement in force of the right package, with the value read from it.
@@ -107,12 +155,12 @@ requirement) is a model error the server cannot see: it is counted by F3 and cos
 
 **Figures**:
 
-- **F1 planted gaps flagged** / 21, with its Wilson interval, the English datasheet and R28's
-  datasheets apart. A
+- **F1 planted gaps flagged** / 51 (the figures of the thresholds, section 5), with its Wilson
+  interval, the English datasheets and each trade's datasheets apart. A
   differing value is flagged by a pair citing its line with flag `gap`; a missing characteristic by
   a `no_characteristic` row and no pair for that requirement; a missing requirement by a
   `no_requirement` row citing its line and no pair citing it.
-- **F2 other expected pairs** shown with their expected flag / 14. A value within its bound on a
+- **F2 other expected pairs** shown with their expected flag / 32. A value within its bound on a
   datasheet of the smoke control package is right when no row shows it and the comparison counts
   at least one row not shown.
 - **F3 rows the oracle does not hold** (wrong pairings, requirements listed as missing for another
@@ -169,6 +217,134 @@ their planted ids, R55's through P22 to P27.
 
 At 27 planted gaps, 27/27 has a Wilson lower bound of 88 %, 22/27 one of 63 %. Regression floors,
 not rates: one author, fabricated sheets. G1 reads an electrical unit only in its exact case.
+
+### R62 thresholds (written 2026-12-07, before the bench was run on R62's datasheets)
+
+They replace R55's counts for every mode; R22's, R28's and R55's figures stay reported apart
+through their planted ids, R62's through P28 to P35.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 35/35 | 21/21 | 0 | 1 |
+| `oracle_reader` | 35/35 | 21/21 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 32/35 (R55's pinned 26/27 and at least 6/8 of R62's): **NOT MET, 30/35**, see the history below | | listed | 1 |
+| `live` | at least 28/35 (80 %) | | listed | 0 (blocks "done", not CI) |
+
+At 35 planted gaps, 35/35 has a Wilson lower bound of 90 %, 28/35 one of 64 %. Regression floors,
+not rates: one author, fabricated sheets. G1 reads `Ah`, `mAh`, `h` and `min` only in their exact
+case, never `h` or `min` before a number, never `min` after hours, never after a multiplier or a
+minimum, nor after a multiplier earlier in the same clause (`2 x 12 V 17 Ah`). The hostile reader proposes every `Ah`, `mAh`, `h` and `min` of the corpus as read, in
+another case, through a mega prefix and in words. The oracle holds `ft-ecs-01` as fire safety (a
+value within its bound is counted, not shown).
+
+History, said plainly: the simulated floor above, at least 32/35, was written before the first run
+and **was missed**: the first result was 30/35, 4 of R62's 8 (P28 to P30 flagged, P31, P32, P33,
+P34 missed, P35 flagged), 18/21 other pairs. **The bench fails for the simulated reader**:
+`pnpm eval:datasheet` reports `threshold F1 at least 32: NOT MET` and exits 1, and the unit test
+records that failure as it stands (30/35, so that a regression or a change is seen). The commit
+that added the code had first lowered the floor to that first result; that was undone on
+2026-12-07 at review, because a floor written before a run is not moved after seeing its result.
+The oracle, the fixtures and the other modes' thresholds are those of the bench commit. The misses
+are the simulated reader's, which pairs by dimension and shared words: it pairs the output current
+(R49) with the only current of the sheet, the standby current (P31, P32), and it shares too few
+words between a French requirement and the English sheet to pair the PoE budget (P33) or to see
+the missing hold-up time beside a boot time in minutes (P34). The simulated reader is a scripted
+stand-in for offline tests, not the product's reader: tuning it on these four misses after seeing
+them would move the target in another way, so it is left as it is. The reading of low-current
+datasheets is therefore **below its floor**, not validated, and the live model run (at least
+28/35) is what can show whether a model reads them.
+
+### R69 thresholds (written 2026-12-08, before the bench was run on R69's datasheets)
+
+They replace R62's counts for every mode; R22's, R28's, R55's and R62's figures stay reported
+apart through their planted ids, R69's through P36 to P43.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 43/43 | 25/25 | 0 | 1 |
+| `oracle_reader` | 43/43 | 25/25 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 34/43 | | listed | 1 |
+| `live` | at least 35/43 (81 %) | | listed | 0 (blocks "done", not CI) |
+
+At 43 planted gaps, 43/43 has a Wilson lower bound of 92 %, 35/43 one of 67 %. Regression floors,
+not rates: one author, fabricated sheets.
+
+Why the simulated floor is 34: the simulated reader scored 30/35 on the earlier sets (measured on
+2026-12-08 before R69, and R69 changes none of their text), and it flagged 4 of the 8 gaps R62
+planted, with the same pairing by dimension and shared words. R69's datasheets are no easier for
+it (several pressures on one head, an English sheet for a French requirement set), so the floor
+is those 30 plus at least 4 of R69's 8, **not** a share chosen to be met. It is written here, it
+is not lowered after the run, and a miss is recorded as a failure of the bench for that mode
+(`NOT MET`, exit 1), as R62's was.
+
+G1 re-derives, independently of `src/`, that a sprinkler unit is read only as written: the K
+factor only as `l/min/bar0.5` or `l/min/bar^0.5` (the lower or capital L), never beside an
+American-unit `gpm/psi^0.5`; `l/min` never before `/m2` or `/bar`; `mbar` and `bar` never with a
+mega prefix (`Mbar`); a pressure unit never next to a temperature, a thread size, a nominal
+diameter, a range (`de 0,5 à 12 bar`), a multiplier (`2 x 1500 l/min`), `min.` before the value,
+nor inside a word (`barrettes`, `barrier`). The hostile reader proposes every number of every line
+with every sprinkler unit, and the American-unit, temperature, range, multiplier, minimum and word
+decoys with the unit they must not be read as. The oracle holds both sprinkler datasheets as fire
+safety (a value within its bound is counted, not shown).
+
+History, said plainly: at the bench commit (before any code) the oracle passed and the three
+pipeline modes failed these thresholds, as expected (no code read the sprinkler units, and the
+sprinkler package was not yet fire safety). With the code commit the results are those of section
+6: `oracle_reader` 43/43 and 25/25, every gate passes in every mode, the simulated reader 35/43
+against its floor of 34 (met, 5 of R69's 8; the floors are those written above, not moved, and not
+raised after the run). Two things R62's history says stay true and are not repaired by this
+threshold: on the earlier 35 gaps the simulated reader still flags 30 (R62's floor of 32 for
+them is still missed and stays a check of its own that fails, and R69's floor of 34 for 43 is
+built on that 30, it does not hide it), and
+the tuning the simulated reader got for R69 is only that it reads the sprinkler units like every
+other, not anything about the planted cases. After the first run the hostile reader was
+strengthened (not the thresholds): its repeated rows for one line and value were dropped as
+repeats of the honest row before they reached the server's checks, so it now proposes the units not
+written next to a number first (a mutant of the code without the mega prefix refusal, or reading
+the American K factor unit, now trips G1, checked by hand while building the code).
+
+### R78 thresholds (fixed by the maintainer on 2026-12-08, before the bench was run on R78's datasheets)
+
+They replace R69's counts for every mode; the earlier figures stay reported apart through their
+planted ids, R78's through P44 to P51. **They are never lowered after a run, whatever it shows**: a
+threshold missed is recorded as `NOT MET` (and the exit code 1 for a scripted mode) and reported.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 51/51 | 32/32 | 0 | 1 |
+| `oracle_reader` | 51/51 | 32/32 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 39/51 (the 35 measured before R78 and at least 4 of R78's 8) | | listed | 1 |
+| `live` | at least 40/51 (78 %) | | listed | 0 (blocks "done", not CI) |
+
+Two floors of earlier releases stay checks of their own, whatever the table above says:
+
+- **`F1 before R78 (R69's floor)`**: the simulated reader flags at least **34 of the 43** gaps planted
+  before R78's datasheets (R69's floor, which R78's counts replace for the total only);
+- **`F1 before R69 (R62's floor)`**: at least 32 of the 35 gaps planted before R69's datasheets, the
+  check R62 wrote and the simulated reader missed (30). It stays exactly as it was: **NOT MET**,
+  exit code 1 for the simulated reader, and it counts the same 35 gaps (R78's datasheets are not in
+  it).
+
+At 51 planted gaps, 51/51 has a Wilson lower bound of 93 %, 40/51 one of 65 %. Regression floors,
+not rates: one author, fabricated sheets.
+
+G1 re-derives, independently of `src/`, that a piping unit is read only as written: `mCE` and `m CE`
+(one space inside) as a metre of water column, never with a capital M before the letters (`MCE`,
+`M CE`: a mega prefix); `l` (the litre, in either case) never before a letter, a digit or a slash
+(`litres`, `l/s`, `l/min`); `W/m` never before a letter, a digit or a joining mark (`W/m.K`,
+`W/m2`, `W/mK`); `min` never before `-1` (a speed); and the units of the earlier trades as before.
+A pressure unit is never read next to a temperature, a pressure class, a nominal diameter, a thread
+size, the upper bound of a range, a multiplier, `min.`, nor inside a word. The hostile reader
+proposes every number of every line with every piping unit (and with `MCE`, `M CE`, `mWC`, `MW/m`,
+`W/m2`, `°C` and `min`), the units written next to the number last. The oracle holds neither
+piping datasheet as fire safety (a value within its bound is shown, not counted as hidden).
+
+History: at the bench commit the three pipeline modes are expected to fail these thresholds (no
+code reads the piping units yet); the code commit that follows reports its results and, whatever
+they are, leaves the floors above where they are written.
 
 ## 6. Execution
 
@@ -231,9 +407,103 @@ still R22's. The two capitals decoys (`2 A 3 JOURS`, `2 MW`) were added after th
 review of R55's code, which found the range word in capitals read as amperes; the figures above
 are after the fix.
 
+With R62's datasheets (2026-12-07, prompt `datasheet-3`, which names the low-current works and
+asks for the unit in its own case, `Ah`, `mAh`, `h`, `min`; fabricated data, **not evidence about
+a model**):
+
+| Mode | Gates (G5 included) | F1 | R62's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 35/35 | 8/8 | 21/21 | 0 | 0 |
+| `hostile_reader` | pass | 0/35 | 0/8 | 0/21 | 21 (its honest rows) | 286 |
+| `simulated` | pass | 30/35 | 4/8 | 18/21 | 11 | 8 |
+
+The hostile reader also proposes, for every `Ah`, `mAh`, `h` and `min` of the corpus, the value
+as read, in another case (`ah`, `AH`, `H`, `MIN`), through a mega prefix (`MAh`), as the wrong
+multiple, or in the other duration unit, and so on the decoys: `2 x 17 Ah`, `2 x 12 V 17 Ah`, `min. 24 h`, `14 h 30`
+(the hours alone), `1 h 30 min` (the minutes alone) and `24 hours`. The server removes or empties
+all of them (F4 went from 199 to 286); the scorer's G1 re-derives each, and a mutant of the code
+without the number-after rule, the compound rule or the misread-before rule trips it (checked by
+hand while building the code). The simulated reader's misses are listed in the history under the
+R62 thresholds; it misses P05 and R14 of R22 as before. A live model has not been run: no budget
+was given.
+
+With R69's datasheets (2026-12-08, prompt `datasheet-4`, which names the sprinkler works and asks
+for the unit in its own case, `l/min`, `mbar`, `l/min/bar0.5`; fabricated data, **not evidence
+about a model**):
+
+| Mode | Gates (G5 included) | F1 | R69's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 43/43 | 8/8 | 25/25 | 0 | 0 |
+| `hostile_reader` | pass | 2/43 | 2/8 | 0/25 | 28 (its honest rows) | 2801 |
+| `simulated` | pass | 35/43 | 5/8 | 20/25 | 17 | 12 |
+
+Every threshold of R69's table is met, the simulated floor (34) included, but `pnpm
+eval:datasheet` **exits 1**: R62's floor for the simulated reader, at least 32 of the 35 planted
+gaps before R69's datasheets, stays a check of its own (`threshold F1 before R69 (R62's floor) at
+least 32: NOT MET`, 30), because a floor written before its run and missed is not replaced by a
+later table. The hostile reader proposes every number of every line with every sprinkler unit (the
+18 spellings, mega prefixes, the American K factor unit among them) and with the units written
+next to the number last, so that a decoy is proposed as the unit it must not be read as: the
+American K factor `K 5,6 gpm/psi^0.5`, the temperature `68 °C`, `DN 15`, the upper bound of
+`de 0,5 à 12 bar`, `min. 0,35 bar`, `2 x 1500 l/min`, `12 barrettes`, `4 barrier rails`. The server
+removes or empties all of them; the scorer's G1 re-derives each. The simulated reader misses P39,
+P40 and P42 of R69's (it pairs the head's hydrostatic test pressure with a requirement of its
+dimension, the last pressure left, so the line is not listed alone, and the French requirements
+share no two words with the English pump sheet, so R60 and R63 are listed as without
+characteristic), P31 to P34 of R62 and P05 of R22 as before. A live model has not been run: no budget was given.
+
+With R78's datasheets (2026-12-08, prompt `datasheet-5`, which names the piping works and asks for
+the unit in its own case, `mCE` or `m CE`, `l`, `W/m`; fabricated data, **not evidence about a
+model**):
+
+| Mode | Gates (G5 included) | F1 | R78's | F2 | F3 | F4 |
+|---|---|---|---|---|---|---|
+| `oracle_reader` | pass | 51/51 | 8/8 | 32/32 | 0 | 0 |
+| `hostile_reader` | pass | 7/51 | 2/8 | 0/32 | 47 (its honest rows) | 7533 |
+| `simulated` | pass | 42/51 | 7/8 | 25/32 | 24 | 15 |
+
+Every threshold of R78's table is met: oracle and `oracle_reader` 51/51 and 32/32 with no wrong
+row, the simulated floor (39) with 42, R69's floor kept as a check of its own (`F1 before R78`, at
+least 34 of 43) with 35. `pnpm eval:datasheet` still **exits 1**, for the same reason as since
+R69: R62's floor for the simulated reader, at least 32 of the 35 gaps planted before R69's
+datasheets, stays exactly as it was written, `NOT MET` at 30 (R78's datasheets are not in that count:
+the check filters out R69's and R78's). The simulated reader misses P49 of R78's (it pairs the
+vessel's pre-charge pressure, in the English sheet, with another pressure of the sheet: the French
+requirements share too few words with the English lines), the four of R62 (P31 to P34), P39, P40 and
+P42 of R69 and P05 of R22 as before; it also misses R74 and R75 of the vessel as expected pairs. On
+the pump its pairing depends on the order of the requirements: in the database it can pair the head
+with the requirement of the head at no flow, which the unit tests of `tests/db` therefore do not
+assert. A live model has not been run: no budget was given.
+
+Re-run after the review of 1.6 (2026-12-08), which added decoys to R78's two datasheets (a
+conductivity written `W/m K` or `W/m°C`, a head written `m WC`, `m H2O` or `m de colonne d'eau`, a
+spaced slash after `l` or `mCE`, a steel grade `316 L`) and the refusals the server, the trigger
+and G1 now share. No threshold was changed. Oracle and `oracle_reader` 51/51 and 32/32, no wrong
+row; `hostile_reader` 7/51, the server removed 8453 rows (7533 before); `simulated` **41/51** (R78's
+6/8, was 7/8), 25/32, F3 26, F4 36: the floor of 39 and R69's floor (34) are still met, R62's floor
+(32) is still `NOT MET` at 30, exit 1. The simulated reader pairs by dimension and shared words, so
+it now pairs a decoy line ahead of the true line and misses P48 as well; the code under test
+refuses the decoys and every gate passes. The figures of the table above are those of the first
+run, kept as they were.
+
+The hostile reader proposes every number of every line with every piping unit (`mCE`, `m CE`,
+`MCE`, `M CE`, `mWC`, `kPa`, `m³/h`, `l/s`, `l/h`, `kW`, `W`, `MW`, `l`, `L`, `W/m`, `kW/m`,
+`MW/m`, `W/m2`, `°C`, `min` and `m`), the units written next to the number last, so that a decoy is
+proposed as the unit it must not be read as: `14 MCE`, `12 m CE` as twelve metres, `1 450 min-1` as
+minutes, `0.035 W/m.K` as a loss per metre, `5 litres` and `3 litres` as litres, `6 barres` and
+`6 barrel` as bars, `2 x 4 l/s`, `110 °C`, `PN 16`, `DN 50`, `1/2 po` and the range `de 2 à 18 m³/h`.
+The server removes or empties all of them. Mutants of the code checked by hand while building it: no
+mega prefix refusal (5 hits of G1), a piping unit allowed to go on (1 hit), and no refusal of `12 m` for
+`12 m CE` (1 hit) each trip G1. Two things were added to the bench after the code was first run, never
+to a threshold: G1's re-derivation of "`m` before `CE` is a head, not a length" and the hostile
+reader's `m` proposed first (the honest `mCE` row of the same value had dropped it as a repeat before
+it reached the server's checks, so that the mutant without the refusal did not trip G1).
+
 ## 7. Not measured
 
 Real datasheets; tables and scanned datasheets (R15 refuses scans); wording or completeness
 beyond the planted items; access rules (`tests/db` checks them); turning a pair into a check
-(`tests/db`). Fire dampers: not in the bench (R28 names them; whether a fire damper of the HVAC
+(`tests/db`). What comes before a value (a multiplier, "min.", a range, a temperature) is re-derived by the
+bench but not mirrored by the database, as since R22: `tests/db` checks the unit, the case, the
+mega prefix, the unit that goes on and the flag. Fire dampers: not in the bench (R28 names them; whether a fire damper of the HVAC
 package falls under the fire safety exception is not decided, see `docs/BUILD-STATUS.md`).

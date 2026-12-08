@@ -295,3 +295,206 @@ for (const locale of ["en", "fr"] as const) {
     await expect(rows.filter({ hasText: "2 MW" })).toHaveCount(0);
   });
 }
+
+// R62: a fire alarm control panel's datasheet of the low-current package, compared on its screen:
+// the battery in Ah, the autonomy written "48h" and the alarm module's battery in mAh flagged
+// against the contract's minimums, the alarm autonomy within its bound (0,5 h against 30 min)
+// counted and not shown (fire alarm equipment is fire safety), and no decoy read as a value.
+async function seedPanel() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const r = await db.rpc("create_work_package", {
+    p_project_id: projectId,
+    p_code: "CFA",
+    p_name: "CFA",
+    p_trade: "low_current",
+  });
+  if (r.error) throw r.error;
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp-cfa.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R44", "R45", "R46", "R47", "R48", "R49"])
+    await writeRequirement(db, cctp.documentId, key, { CFA: r.data });
+  await datasheet(db, projectId, "FT-CFA-ECS-01", r.data, "datasheet-ecs-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`fire alarm panel datasheet compared in Ah, mAh, h and min (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedPanel();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.term"),
+    );
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    const rows = comparison.getByTestId("datasheet-row");
+    const gap = (text: string) =>
+      expect(
+        rows.filter({ hasText: text }).getByText(t("datasheets.flags.gap"), { exact: true }),
+      ).toBeVisible();
+    await gap("Capacité nominale de la batterie de l'équipement : 12 Ah.");
+    await gap("Autonomie en veille sur batterie : 48h.");
+    await gap("Capacité de la batterie du module de report d'alarme : 1800 mAh.");
+    // The alarm autonomy within its bound, 0,5 h against at least 30 min, is counted, not shown.
+    await expect(comparison.getByRole("note")).toHaveText(t("datasheets.hidden", { count: 1 }));
+    await expect(rows.filter({ hasText: "Autonomie en alarme" })).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+    // The decoys are never read as values.
+    for (const decoy of ["2 x 17 Ah", "2 x 12 V 17 Ah", "min. 24 h", "14 h 30", "1 h 30 min"])
+      await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
+  });
+}
+
+// R69: a sprinkler head's datasheet of the sprinkler package, compared on its screen: the K factor
+// and the maximum service pressure in millibars flagged against the contract's minimums, the
+// minimum operating pressure within its bound (500 mbar against at most 0,5 bar) counted and not
+// shown (a sprinkler package is fire safety), and no decoy read as a value.
+async function seedSprinkler() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const r = await db.rpc("create_work_package", {
+    p_project_id: projectId,
+    p_code: "SPK",
+    p_name: "SPK",
+    p_trade: "sprinkler",
+  });
+  if (r.error) throw r.error;
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp-spk.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R54", "R55", "R56", "R57"])
+    await writeRequirement(db, cctp.documentId, key, { SPK: r.data });
+  await datasheet(db, projectId, "FT-SPK-SPK-01", r.data, "datasheet-spk-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`sprinkler head datasheet compared in l/min/bar0.5 and mbar (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedSprinkler();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.package"),
+    );
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    const rows = comparison.getByTestId("datasheet-row");
+    const gap = (text: string) =>
+      expect(
+        rows.filter({ hasText: text }).getByText(t("datasheets.flags.gap"), { exact: true }),
+      ).toBeVisible();
+    await gap("Facteur K nominal du sprinkler : 80 l/min/bar0.5.");
+    await gap("Pression de service maximale du sprinkler : 10 000 mbar.");
+    // The minimum operating pressure within its bound, 500 mbar against at most 0,5 bar, is
+    // counted, not shown.
+    await expect(comparison.getByRole("note")).toBeVisible();
+    await expect(rows.filter({ hasText: "Pression minimale de fonctionnement" })).toHaveCount(0);
+    await expect(comparison.getByText(t("datasheets.flags.within"), { exact: true })).toHaveCount(
+      0,
+    );
+    // The decoys are never read as values.
+    for (const decoy of ["gpm/psi^0.5", "barrettes", "min. 0,35 bar"])
+      await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
+  });
+}
+
+// R78: a circulating pump's datasheet of the piping package, compared on its screen: the absorbed
+// power in watts flagged against the contract's maximum in kilowatts, the head in kPa flagged
+// against its minimum in metres of water column, the flow in l/s within its bound against m3/h and
+// shown (piping is not fire safety, nothing is counted as hidden), the head "12 m CE" beside a pump
+// speed read as a head, and no decoy read as a value.
+async function seedPiping() {
+  const { db, email, password, secret } = await newUser();
+  const project = await db
+    .from("project")
+    .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+    .select()
+    .single();
+  if (project.error) throw project.error;
+  const projectId = project.data.id;
+  const r = await db.rpc("create_work_package", {
+    p_project_id: projectId,
+    p_code: "PIP",
+    p_name: "PIP",
+    p_trade: "piping",
+  });
+  if (r.error) throw r.error;
+  const cctp = await importSpecificationFile(db, projectId, file("datasheet-cctp-pip.docx"));
+  if (!cctp.ok) throw new Error(cctp.error);
+  for (const key of ["R64", "R65", "R66"])
+    await writeRequirement(db, cctp.documentId, key, { PIP: r.data });
+  await datasheet(db, projectId, "FT-PIP-CIR-01", r.data, "datasheet-cir-01.docx");
+  return { credentials: { email, password, secret }, projectId };
+}
+
+for (const locale of ["en", "fr"] as const) {
+  test(`circulating pump datasheet compared in kPa, mCE, W and l/s (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+      translate(locale, key, vars);
+    const { credentials, projectId } = await seedPiping();
+    await signIn(page, locale, credentials);
+    await page.goto(`/projects/${projectId}`);
+    await page.getByRole("link", { name: t("datasheets.open") }).click();
+    // Piping is not fire safety: the screen says that no fire safety term was found.
+    await expect(page.getByTestId("fire-safety-reason")).toHaveText(
+      t("datasheets.fireSafety.reasons.none"),
+    );
+    await page.getByRole("button", { name: t("datasheets.run") }).click();
+    const comparison = page.getByTestId("datasheet-comparison");
+    await expect(comparison.getByTestId("datasheet-indicative")).toContainText(
+      t("validation.featureIndicative"),
+    );
+    const rows = comparison.getByTestId("datasheet-row");
+    const flagged = (text: string, flag: "gap" | "within") =>
+      expect(
+        rows.filter({ hasText: text }).getByText(t(`datasheets.flags.${flag}`), { exact: true }),
+      ).toBeVisible();
+    // 85 kPa against at least 9 mCE (88.26 kPa) and 900 W against at most 0,75 kW: gaps across
+    // units.
+    await flagged("Hauteur manométrique au point de fonctionnement : 85 kPa.", "gap");
+    await flagged("Puissance électrique absorbée : 900 W.", "gap");
+    // 4 l/s (14.4 m3/h) against at least 12 m3/h is within its bound: shown, not counted as hidden.
+    await flagged("Débit nominal du circulateur : 4 l/s.", "within");
+    await expect(comparison.getByRole("note")).toHaveCount(0);
+    // The head beside a pump speed is listed with its own unit; the speed is not a value.
+    await expect(rows.filter({ hasText: "12 m CE à 1 450 min-1" })).toBeVisible();
+    // The decoys are never read as values: a mega prefix, a multiplier, a unit inside a word.
+    for (const decoy of ["14 MCE", "2 x 4 l/s", "6 barres"])
+      await expect(rows.filter({ hasText: decoy })).toHaveCount(0);
+  });
+}
