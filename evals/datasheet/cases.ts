@@ -547,7 +547,115 @@ export const CASES: readonly DatasheetCase[] = [
       },
     ],
   },
+  // R69 (written before the bench was run on them): a sprinkler head and a fire pump set of the
+  // sprinkler package. Decoys: a K factor in the American unit system, a temperature before a
+  // pressure, a thread size and a nominal diameter, a unit inside a word, "min." before a
+  // pressure, a multiplier before a flow, a pressure range. The package is fire safety: a value
+  // within its bound is counted as not shown.
+  {
+    datasheet: "ft-spk-01",
+    pairs: [
+      {
+        requirement: "R54",
+        line: "Facteur K nominal du sprinkler : 80 l/min/bar0.5.",
+        anchor: "80 l/min/bar0.5",
+        value: "80",
+        unit: "l/min/bar0.5",
+        flag: "gap",
+        planted: "P36",
+      },
+      {
+        // 500 mbar against at most 0.5 bar: within, across units.
+        requirement: "R55",
+        line: "Pression minimale de fonctionnement du sprinkler : 500 mbar.",
+        anchor: "500 mbar",
+        value: "500",
+        unit: "mbar",
+        flag: "within",
+      },
+      {
+        // 10 000 mbar (10 bar) against at least 12 bar: a gap, across units.
+        requirement: "R56",
+        line: "Pression de service maximale du sprinkler : 10 000 mbar.",
+        anchor: "10 000 mbar",
+        value: "10 000",
+        unit: "mbar",
+        flag: "gap",
+        planted: "P37",
+      },
+      {
+        // A range: the upper bound follows "à", so no single value is read, a person compares.
+        requirement: "R58",
+        line: "Plage de pression de fonctionnement : de 0,5 à 12 bar.",
+        anchor: "0,5 à 12 bar",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // A class: a person compares.
+        requirement: "R59",
+        line: "Sensibilité thermique de l'ampoule : réponse rapide.",
+        anchor: "réponse rapide",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R57", planted: "P38" }],
+    noRequirement: [
+      {
+        line: "Température nominale d'ouverture de l'ampoule : 68 °C, pression d'essai hydrostatique du corps : 30 bar.",
+        anchor: "30 bar",
+        planted: "P39",
+      },
+    ],
+  },
+  {
+    datasheet: "ft-pmp-01",
+    pairs: [
+      {
+        // 72 m3/h (1200 l/min) against at least 1500 l/min: a gap, across units.
+        requirement: "R60",
+        line: "Rated flow of the pump: 72 m³/h.",
+        anchor: "72 m³/h",
+        value: "72",
+        unit: "m³/h",
+        flag: "gap",
+        planted: "P40",
+      },
+      {
+        requirement: "R61",
+        line: "Rated discharge pressure of the pump: 8.5 bar.",
+        anchor: "8.5 bar",
+        value: "8.5",
+        unit: "bar",
+        flag: "within",
+      },
+      {
+        // 5800 mbar (5.8 bar) against at least 6 bar: a gap, across units.
+        requirement: "R63",
+        line: "Discharge pressure at 150 % of rated flow: 5800 mbar.",
+        anchor: "5800 mbar",
+        value: "5800",
+        unit: "mbar",
+        flag: "gap",
+        planted: "P42",
+      },
+    ],
+    noCharacteristic: [{ requirement: "R62", planted: "P41" }],
+    noRequirement: [
+      {
+        line: "Pressure drop of the check valve at rated flow: 40 mbar.",
+        anchor: "40 mbar",
+        planted: "P43",
+      },
+    ],
+  },
 ];
+
+/** The datasheets added by R69 (sprinkler systems), reported apart. */
+export const R69_DATASHEETS: readonly DsPieceKey[] = ["ft-spk-01", "ft-pmp-01"];
 
 /** The datasheets added by R62 (low-current systems), reported apart. */
 export const R62_DATASHEETS: readonly DsPieceKey[] = ["ft-ecs-01", "ft-poe-01"];
@@ -566,8 +674,9 @@ export const R28_DATASHEETS: readonly DsPieceKey[] = [
 /**
  * The planted gaps, counted once each: R22's 6 differing values, 3 missing characteristics and 2
  * missing requirements, R28's 6 differing values, 2 missing characteristics, 2 missing
- * requirements, R55's 3 differing values, 1 missing characteristic, 2 missing requirements, and
- * R62's 4 differing values, 2 missing characteristics, 2 missing requirements.
+ * requirements, R55's 3 differing values, 1 missing characteristic, 2 missing requirements,
+ * R62's 4 differing values, 2 missing characteristics, 2 missing requirements, and R69's 4
+ * differing values, 2 missing characteristics, 2 missing requirements.
  */
 export const PLANTED = CASES.flatMap((c) => [
   ...c.pairs.flatMap((p) => (p.planted ? [{ id: p.planted, datasheet: c.datasheet }] : [])),

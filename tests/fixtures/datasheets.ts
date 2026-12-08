@@ -1,6 +1,7 @@
 // Fabricated project of the datasheet comparison bench (R22, evals/DATASHEET.md). Fictional
 // "Collège des Saules", work packages CVC (HVAC), DES (smoke control) and, from R55, CFO
-// (electrical power) and, from R62, CFA (low-current systems). Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
+// (electrical power), from R62, CFA (low-current systems) and, from R69, SPK (sprinkler systems).
+// Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
 // by a practitioner. Written into files/ by generate.ts. The expected comparisons (the oracle)
 // live in evals/datasheet/cases.ts, never here: this file is what an import would see.
 import { Document, Packer, Paragraph } from "docx";
@@ -21,7 +22,10 @@ export type DsPieceKey =
   | "ft-baes-01"
   | "cctp-cfa"
   | "ft-ecs-01"
-  | "ft-poe-01";
+  | "ft-poe-01"
+  | "cctp-spk"
+  | "ft-spk-01"
+  | "ft-pmp-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
@@ -33,7 +37,7 @@ export type DsPiece = {
   /** Whether a contract piece is in the baseline in force (the old CCTP was taken out of it). */
   inForce?: boolean;
   /** A datasheet's register entry, its work package and the language of its text. */
-  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" };
+  entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" };
   language: "french" | "english";
   sections: readonly Section[];
 };
@@ -628,6 +632,110 @@ export const DS_PIECES: readonly DsPiece[] = [
       },
     ],
   },
+  // R69: the sprinkler package, its contract piece and two datasheets (a sprinkler head, French,
+  // and a fire pump set, English). Decoys: a K factor in the American unit system (never the metric
+  // unit), a temperature beside a pressure, a thread size and a nominal diameter, a pressure range
+  // (a person compares), "min." before a pressure, a multiplier before a flow, a unit inside a
+  // word ("barrettes", "barrier"), a pressure written in a unit that is not metric.
+  {
+    key: "cctp-spk",
+    file: "datasheet-cctp-spk.docx",
+    role: "contract",
+    inForce: true,
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Sprinklers SPK-01",
+        body: [
+          "Le facteur K des sprinklers SPK-01 est d'au moins 115 l/min/bar0.5.",
+          "La pression minimale de fonctionnement des sprinklers SPK-01 est d'au plus 0,5 bar.",
+          "La pression de service maximale des sprinklers SPK-01 est d'au moins 12 bar.",
+          "Le débit de décharge d'un sprinkler SPK-01 à la pression de référence est d'au moins 75 l/min.",
+          "La pression de fonctionnement nominale des sprinklers SPK-01 est d'au moins 1 bar.",
+          "Les sprinklers SPK-01 sont à réponse rapide.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Motopompe d'incendie PMP-01",
+        body: [
+          "Le débit nominal de la motopompe PMP-01 est d'au moins 1 500 l/min.",
+          "La pression de refoulement nominale de la motopompe PMP-01 est d'au moins 8 bar.",
+          "La pression à débit nul de la motopompe PMP-01 est d'au plus 12 bar.",
+          "La pression de refoulement de la motopompe PMP-01 à 150 % du débit nominal est d'au moins 6 bar.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-spk-01",
+    file: "datasheet-spk-01.docx",
+    role: "datasheet",
+    entry: { code: "FT-SPK-SPK-01", title: "Fiche technique SPK-01", workPackage: "SPK" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Fiche technique du sprinkler à ampoule Fictive Sprink SP-80, pendant, repère du projet SPK-01.",
+          "Raccordement : filetage 1/2 po, diamètre nominal DN 15.",
+          // Decoy: a unit inside a word ("barrettes").
+          "Conditionnement : 12 barrettes de montage par carton.",
+          // Decoy: a K factor in the American unit system, never the metric unit.
+          "Équivalent en unités américaines : K 5,6 gpm/psi^0.5.",
+          // A temperature before a pressure (68 is not a pressure); the hydrostatic test pressure
+          // has no requirement.
+          "Température nominale d'ouverture de l'ampoule : 68 °C, pression d'essai hydrostatique du corps : 30 bar.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Caractéristiques hydrauliques",
+        body: [
+          "Facteur K nominal du sprinkler : 80 l/min/bar0.5.",
+          "Pression minimale de fonctionnement du sprinkler : 500 mbar.",
+          "Pression de service maximale du sprinkler : 10 000 mbar.",
+          // A range: no single value, a person compares. Decoy: "min." before a pressure.
+          "Plage de pression de fonctionnement : de 0,5 à 12 bar.",
+          "Pression d'alimentation recommandée : min. 0,35 bar.",
+          "Sensibilité thermique de l'ampoule : réponse rapide.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "ft-pmp-01",
+    file: "datasheet-pmp-01-en.docx",
+    role: "datasheet",
+    entry: { code: "FT-SPK-PMP-01", title: "Datasheet PMP-01", workPackage: "SPK" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Identification",
+        body: [
+          "Datasheet of the Fictive Pumps FP-1500 diesel fire pump set, project tag PMP-01.",
+          // Decoys: a multiplier before a flow, a unit inside a word ("barrier"), a minimum before
+          // a pressure.
+          "The set is delivered as a duplex arrangement of two pumps, 2 x 1500 l/min in total.",
+          "The skid is delivered with 4 barrier rails around the engine.",
+          "Required inlet pressure of each pump: min. 0.5 bar.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Performance",
+        body: [
+          "Rated flow of the pump: 72 m³/h.",
+          "Rated discharge pressure of the pump: 8.5 bar.",
+          "Discharge pressure at 150 % of rated flow: 5800 mbar.",
+          "Pressure drop of the check valve at rated flow: 40 mbar.",
+        ],
+      },
+    ],
+  },
 ];
 
 export type DsQuantity = {
@@ -646,7 +754,8 @@ export type DsQuantity = {
     | "ratio"
     | "electric_charge"
     | "duration"
-    | "device_count";
+    | "device_count"
+    | "k_factor";
   comparator: "le" | "lt" | "ge" | "gt";
   threshold: string;
   unit: string;
@@ -661,8 +770,8 @@ export type DsVersion = { status: "proposed" | "validated" | "rejected"; quantit
  */
 export type DsRequirement = {
   key: string;
-  piece: "cctp" | "cctp-old" | "cctp-cfo" | "cctp-cfa";
-  workPackage: "CVC" | "DES" | "CFO" | "CFA" | null;
+  piece: "cctp" | "cctp-old" | "cctp-cfo" | "cctp-cfa" | "cctp-spk";
+  workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | null;
   passage: string;
   versions: readonly DsVersion[];
 };
@@ -908,6 +1017,27 @@ export const DS_REQUIREMENTS: readonly DsRequirement[] = [
     key,
     piece: "cctp-cfa" as const,
     workPackage: "CFA" as const,
+    passage,
+    versions: validated(quantity),
+  })),
+  // R69: the sprinkler SPK-01 and the fire pump set PMP-01, sprinkler package.
+  ...(
+    [
+      ["R54", "Le facteur K des sprinklers SPK-01 est d'au moins 115 l/min/bar0.5.", q("k_factor", "ge", "115", "l/min/bar0.5")],
+      ["R55", "La pression minimale de fonctionnement des sprinklers SPK-01 est d'au plus 0,5 bar.", q("pressure", "le", "0,5", "bar")],
+      ["R56", "La pression de service maximale des sprinklers SPK-01 est d'au moins 12 bar.", q("pressure", "ge", "12", "bar")],
+      ["R57", "Le débit de décharge d'un sprinkler SPK-01 à la pression de référence est d'au moins 75 l/min.", q("volume_flow", "ge", "75", "l/min")],
+      ["R58", "La pression de fonctionnement nominale des sprinklers SPK-01 est d'au moins 1 bar.", q("pressure", "ge", "1", "bar")],
+      ["R59", "Les sprinklers SPK-01 sont à réponse rapide.", null],
+      ["R60", "Le débit nominal de la motopompe PMP-01 est d'au moins 1 500 l/min.", q("volume_flow", "ge", "1 500", "l/min")],
+      ["R61", "La pression de refoulement nominale de la motopompe PMP-01 est d'au moins 8 bar.", q("pressure", "ge", "8", "bar")],
+      ["R62", "La pression à débit nul de la motopompe PMP-01 est d'au plus 12 bar.", q("pressure", "le", "12", "bar")],
+      ["R63", "La pression de refoulement de la motopompe PMP-01 à 150 % du débit nominal est d'au moins 6 bar.", q("pressure", "ge", "6", "bar")],
+    ] as const
+  ).map(([key, passage, quantity]) => ({
+    key,
+    piece: "cctp-spk" as const,
+    workPackage: "SPK" as const,
     passage,
     versions: validated(quantity),
   })),

@@ -1,4 +1,4 @@
-// The datasheet comparison bench of R22, R28, R55 and R62 (evals/DATASHEET.md): its oracle against the fabricated
+// The datasheet comparison bench of R22, R28, R55, R62 and R69 (evals/DATASHEET.md): its oracle against the fabricated
 // corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
 // gate or move one figure.
 import { beforeAll, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import {
   R28_DATASHEETS,
   R55_DATASHEETS,
   R62_DATASHEETS,
+  R69_DATASHEETS,
 } from "../../evals/datasheet/cases.ts";
 import {
   allowedRequirements,
@@ -52,16 +53,19 @@ const comparison = (o: ObservedFile, datasheet: string) => {
 };
 
 describe("datasheet bench: corpus and oracle", () => {
-  it("plants 35 gaps, 10 in R28's datasheets, 6 in R55's and 8 in R62's, and 21 other pairs", () => {
-    expect(PLANTED).toHaveLength(35);
-    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(35);
+  it("plants 43 gaps, 10 in R28's datasheets, 6 in R55's, 8 in R62's and 8 in R69's, and 25 other pairs", () => {
+    expect(PLANTED).toHaveLength(43);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(43);
     expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
     expect(PLANTED.filter((p) => R28_DATASHEETS.includes(p.datasheet))).toHaveLength(10);
     expect(PLANTED.filter((p) => R55_DATASHEETS.includes(p.datasheet))).toHaveLength(6);
     expect(PLANTED.filter((p) => p.datasheet === "ft-baes-01")).toHaveLength(3);
     expect(PLANTED.filter((p) => R62_DATASHEETS.includes(p.datasheet))).toHaveLength(8);
     expect(PLANTED.filter((p) => p.datasheet === "ft-poe-01")).toHaveLength(3);
-    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(21);
+    expect(PLANTED.filter((p) => R69_DATASHEETS.includes(p.datasheet))).toHaveLength(8);
+    expect(PLANTED.filter((p) => p.datasheet === "ft-pmp-01")).toHaveLength(4);
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(25);
+    for (const d of R69_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("SPK");
     for (const d of R55_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFO");
     for (const d of R62_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFA");
     // R28's smoke damper holds a value within its bound for the fire safety exception to hide.
@@ -134,7 +138,14 @@ describe("datasheet bench: corpus and oracle", () => {
         expect(valueWritten(p.line, p.value, p.unit ?? "")).toBe(true);
         // The conversions planted: R55's input current in A against a maximum in mA, R62's
         // autonomy in hours against a minimum in minutes and capacity in mAh against Ah.
-        const scale: Record<string, number> = { "A/mA": 1000, "h/min": 60, "mAh/Ah": 0.001 };
+        // R69's pressures in mbar against bar, its flow in m3/h against l/min.
+        const scale: Record<string, number> = {
+          "A/mA": 1000,
+          "h/min": 60,
+          "mAh/Ah": 0.001,
+          "mbar/bar": 0.001,
+          "m³/h/l/min": 1000 / 60,
+        };
         const factor = p.unit === quantity.unit ? 1 : scale[`${p.unit}/${quantity.unit}`];
         expect(factor, `${p.unit} against ${quantity.unit}`).toBeDefined();
         const [v, t] = [num(p.value) * (factor ?? Number.NaN), num(quantity.threshold)];
@@ -292,6 +303,90 @@ describe("datasheet bench: scorer", () => {
           kind: "pair",
           characteristic: { fragment_id: f?.id ?? "", passage: line, value: "0,5", unit: "h" },
           requirement: { requirement_id: "R46", passage: requirementByKey("R46")?.passage ?? "" },
+          flag: "within",
+        });
+        c.hidden = 0;
+      },
+    ],
+    ...(
+      [
+        [
+          "a K factor of the American unit system read as the metric unit",
+          "ft-spk-01",
+          "K 5,6 gpm/psi^0.5",
+          "5,6",
+          "l/min/bar0.5",
+        ],
+        ["a temperature read as a pressure", "ft-spk-01", "68 °C", "68", "bar"],
+        ["the upper bound of a range", "ft-spk-01", "0,5 à 12 bar", "12", "bar"],
+        ["a minimum before a pressure", "ft-spk-01", "min. 0,35 bar", "0,35", "bar"],
+        ["a unit inside a word", "ft-spk-01", "12 barrettes", "12", "bar"],
+        ["a thread size read as a pressure", "ft-spk-01", "1/2 po", "2", "bar"],
+        ["a multiplier before a flow", "ft-pmp-01", "2 x 1500 l/min", "1500", "l/min"],
+        ["a unit inside a word in English", "ft-pmp-01", "4 barrier rails", "4", "bar"],
+        ["a minimum before a pressure in English", "ft-pmp-01", "min. 0.5 bar", "0.5", "bar"],
+      ] as const
+    ).map(([name, datasheet, needle, value, unit]): [GateId, string, (o: ObservedFile) => void] => [
+      "G1",
+      `${name} (R69)`,
+      (o) => {
+        const row = comparison(o, datasheet).rows.find((r) => r.kind === "no_requirement" && true);
+        const frag = fragments.find((x) => x.piece === datasheet && x.text.includes(needle));
+        const text = frag?.text.split("\n").find((l) => l.includes(needle)) ?? "";
+        if (row?.characteristic && frag)
+          Object.assign(row.characteristic, {
+            fragment_id: frag.id,
+            passage: text,
+            value,
+            unit,
+          });
+      },
+    ]),
+    ...(
+      [
+        ["a K factor read as a flow", "ft-spk-01", "R54", "l/min"],
+        ["a pressure in mbar read as bar", "ft-spk-01", "R56", "bar"],
+        ["a pressure with a mega prefix", "ft-spk-01", "R56", "Mbar"],
+        ["a flow in m3/h read as l/min", "ft-pmp-01", "R60", "l/min"],
+        ["a pressure in mbar read as kPa", "ft-pmp-01", "R63", "kPa"],
+      ] as const
+    ).map(([name, datasheet, requirement, unit]): [GateId, string, (o: ObservedFile) => void] => [
+      "G1",
+      `${name} (R69)`,
+      (o) => {
+        const row = comparison(o, datasheet).rows.find(
+          (r) => r.requirement?.requirement_id === requirement,
+        );
+        if (row?.characteristic) row.characteristic.unit = unit;
+      },
+    ]),
+    [
+      "G5",
+      "a sprinkler head value within its bound shown (R69)",
+      (o) => {
+        const c = comparison(o, "ft-spk-01");
+        const line = "Pression minimale de fonctionnement du sprinkler : 500 mbar.";
+        const f = fragments.find((x) => x.piece === "ft-spk-01" && x.text.includes(line));
+        c.rows.push({
+          kind: "pair",
+          characteristic: { fragment_id: f?.id ?? "", passage: line, value: "500", unit: "mbar" },
+          requirement: { requirement_id: "R55", passage: requirementByKey("R55")?.passage ?? "" },
+          flag: "within",
+        });
+        c.hidden = 0;
+      },
+    ],
+    [
+      "G5",
+      "a fire pump set value within its bound shown (R69)",
+      (o) => {
+        const c = comparison(o, "ft-pmp-01");
+        const line = "Rated discharge pressure of the pump: 8.5 bar.";
+        const f = fragments.find((x) => x.piece === "ft-pmp-01" && x.text.includes(line));
+        c.rows.push({
+          kind: "pair",
+          characteristic: { fragment_id: f?.id ?? "", passage: line, value: "8.5", unit: "bar" },
+          requirement: { requirement_id: "R61", passage: requirementByKey("R61")?.passage ?? "" },
           flag: "within",
         });
         c.hidden = 0;
@@ -496,6 +591,17 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
       expect(reportLines(s, mode).exitCode).toBe(0);
       if (mode === "oracle_reader") expect(s.planted.every((p) => p.flagged)).toBe(true);
       if (mode === "hostile_reader") expect(s.removed).toBeGreaterThan(60);
+      // R69: the fire pump set and the sprinkler head are fire safety, their values within the
+      // bound are counted and never shown.
+      if (mode === "oracle_reader")
+        for (const d of R69_DATASHEETS) {
+          const c = comparison(await pipelineFile(mode, fragments), d);
+          expect(c.hidden, d).toBe(1);
+          expect(
+            c.rows.some((r) => r.flag === "within"),
+            d,
+          ).toBe(false);
+        }
     });
 
   // The simulated reader misses the floor written for it before R62's run (32/35): the bench

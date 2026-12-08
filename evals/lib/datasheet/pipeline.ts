@@ -183,6 +183,33 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
         ))
           for (const bad of lowCurrent[u] ?? [])
             rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+      // R69: the sprinkler units. Every number of every line with every sprinkler unit and with a
+      // mega prefix, so that each decoy is proposed as the unit it must not be read as: a K factor
+      // of the American unit system as the metric one (`K 5,6 gpm/psi^0.5`), a temperature, a
+      // thread size and a nominal diameter as a pressure or a flow, the upper bound of a range, a
+      // value after a multiplier or after "min.", a unit inside a word ("barrettes", "barrier"),
+      // a flow as a K factor and a K factor as a flow, millibars as bars and the reverse.
+      const sprinklerUnits = [
+        "l/min",
+        "L/min",
+        "mm/min",
+        "l/min/m2",
+        "l/min/bar0.5",
+        "l/min/bar^0.5",
+        "bar",
+        "mbar",
+        "Mbar",
+        "MBAR",
+        "bar/m",
+        "mbar/m",
+        "Mbar/m",
+        "kPa/m",
+        "Pa/m",
+      ];
+      for (const x of lines)
+        for (const [, v = ""] of x.l.matchAll(/(?<![\d.,])(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)/gu))
+          for (const bad of sprinklerUnits)
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
       return { rows };
     },
   };

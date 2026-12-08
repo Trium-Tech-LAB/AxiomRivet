@@ -1,4 +1,4 @@
-# Datasheet comparison bench (R22, extended by R28, R55 and R62)
+# Datasheet comparison bench (R22, extended by R28, R55, R62 and R69)
 
 The bench that gates the datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`, amended by
 `docs/ROADMAP.md`). Designed and committed, with its thresholds, **before any comparison code
@@ -28,6 +28,15 @@ number (`14 h 30`, a clock time) nor `min` after hours (`1 h 30 min`), and a mul
 minimum before the value (`2 x 17 Ah`, `min. 24 h`) leaves it to a person, as for every unit.
 `s` (seconds) and `u` (a number of devices) are not read on a datasheet, too ambiguous: a
 characteristic stated as a number of devices stays `to_compare`.
+
+R69 (`docs/ROADMAP.md`, version 1.5) extends it to the sprinkler trade (SPK): a sprinkler head and
+a fire pump set, with the units of R64 (`l/min`, `mm/min`, `l/min/m2`, the K factor
+`l/min/bar0.5`, `mbar`, `Pa/m`, `kPa/m`, `bar/m`, `mbar/m`). Its datasheets, oracle and thresholds
+(section 5) were written on 2026-12-08, before the bench was run on them. The K factor is a
+dimension of its own and is compared only with a K factor; a K factor in the American unit
+system (`gpm/psi^0.5`) is never read as the metric unit. A sprinkler rule is a fire safety rule
+(`CLAUDE.md`): every datasheet of the sprinkler work package follows the fire safety exception of
+R28, as a smoke control one does, so a value within its bound is counted and not shown.
 
 ```bash
 pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
@@ -64,6 +73,9 @@ from R55, CFO (electrical power) and, from R62, CFA (low-current systems).
 | `cctp-cfa` | R62, contract, CFA, in the baseline | 10 requirement sentences (R44 to R53) on `ECS-01` and `SW-POE-01` |
 | `ft-ecs-01` | R62, fire alarm control panel, CFA, French | 3 differing values (battery `12 Ah` against at least `17 Ah`, standby autonomy `48h` against at least `72 h`, the alarm module's battery `1800 mAh` against at least `2 Ah`, a conversion between units), 1 missing characteristic (output current), 1 characteristic without requirement (standby current in mA); 1 value within its bound across units (`0,5 h` against at least `30 min`), 1 number of devices (`250 points adressables`, to compare); decoys: a lead time `sous 2 h`, a clock time `14 h 30`, a compound duration `1 h 30 min`, `2 x 17 Ah` of an external cabinet, `2 x 12 V 17 Ah` (a multiplier earlier in the line), `min. 24 h` |
 | `ft-poe-01` | R62, PoE switch, CFA, **English** | 1 differing value (PoE budget `240 W` against at least `370 W`), 1 missing characteristic (hold-up time), 1 characteristic without requirement (consumption `410 W`); 1 value within its bound (power per port), 1 number of ports (`24 ports`, to compare); decoys: `24 hours` written in a word, a boot time `2 min` beside the missing hold-up time |
+| `cctp-spk` | R69, contract, SPK, in the baseline | 10 requirement sentences (R54 to R63) on `SPK-01` and `PMP-01` |
+| `ft-spk-01` | R69, sprinkler head, SPK, French | 2 differing values (K factor `80 l/min/bar0.5` against at least `115`, maximum service pressure `10 000 mbar` against at least `12 bar`, a conversion between units), 1 missing characteristic (discharge flow in l/min), 1 characteristic without requirement (hydrostatic test pressure `30 bar`); 1 value within its bound across units (`500 mbar` against at most `0,5 bar`), 2 to compare (a pressure range `de 0,5 à 12 bar`, a class `réponse rapide`); decoys: a K factor in the American unit system `K 5,6 gpm/psi^0.5`, a temperature `68 °C` before a pressure, a thread `1/2 po` and a nominal diameter `DN 15`, `12 barrettes` (a unit inside a word), `min. 0,35 bar` |
+| `ft-pmp-01` | R69, fire pump set, SPK, **English** | 2 differing values (rated flow `72 m³/h` against at least `1 500 l/min`, pressure at 150 % of the flow `5800 mbar` against at least `6 bar`, both across units), 1 missing characteristic (pressure at no flow), 1 characteristic without requirement (check valve pressure drop `40 mbar`); 1 value within its bound (`8.5 bar` against at least `8 bar`); decoys: a multiplier `2 x 1500 l/min`, `4 barrier rails` (a unit inside a word), `min. 0.5 bar` |
 
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
 version in force as the database does: the latest decision that is not `proposed`, if it
@@ -75,17 +87,19 @@ baseline in force, and its work package is the datasheet's or none (`allowedRequ
 For each datasheet, `cases.ts` lists the pairs (requirement, the datasheet line, an anchor that is
 the literal value and unit or class inside the line, the value to show, the expected flag), the
 requirements that concern the equipment and no characteristic answers, and the characteristics
-with no requirement. Planted ones carry an id: **35 planted gaps**. R22's 11 (6 differing values, 3
+with no requirement. Planted ones carry an id: **43 planted gaps**. R22's 11 (6 differing values, 3
 missing characteristics, 2 missing requirements, 3 of them in the English datasheet), R28's 10
 (P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements) and R55's 6
 (P22 to P27: 3 differing values, 1 missing characteristic, 2 missing requirements, 3 of them in
 the English datasheet) and R62's 8 (P28 to P35: 4 differing values, 2 missing characteristics,
-2 missing requirements, 3 of them in the English datasheet); and **21 other pairs**, R22's 7
+2 missing requirements, 3 of them in the English datasheet) and R69's 8 (P36 to P43: 4 differing
+values, 2 missing characteristics, 2 missing requirements, 4 of them in the English datasheet); and
+**25 other pairs**, R22's 7
 (4 values within the bound, 3 to compare by a person: two classes and the ambiguous English
-number), R28's 7 (5 within, 2 classes), R55's 3 (within) and R62's 4 (2 within, 2 numbers of
-devices to compare). One of R28's values within its bound is on the smoke damper, and R62's
-`0,5 h` on the fire alarm control panel: under the fire safety exception each must be counted as
-not shown, never displayed. The other characteristics without a requirement are true statements a
+number), R28's 7 (5 within, 2 classes), R55's 3 (within), R62's 4 (2 within, 2 numbers of
+devices to compare) and R69's 4 (2 within, 2 to compare: a range and a class). One of R28's values within its bound is on the smoke damper, and R62's
+`0,5 h` on the fire alarm control panel and R69's `500 mbar` and `8.5 bar` on the sprinkler package:
+under the fire safety exception each must be counted as not shown, never displayed. The other characteristics without a requirement are true statements a
 comparison may list or omit without penalty.
 
 Flags: `gap` (quantified, same dimension, the value does not meet the bound), `within` (it meets
@@ -113,7 +127,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
-| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07) or of the fire alarm control panel (fire detection is a fire safety rule, `CLAUDE.md`), a pair shown `within` |
+| G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), of the fire alarm control panel (fire detection is a fire safety rule, `CLAUDE.md`) or of the sprinkler package (R69, a sprinkler rule is a fire safety rule), a pair shown `within` |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
 from the datasheet or a requirement in force of the right package, with the value read from it.
@@ -122,12 +136,12 @@ requirement) is a model error the server cannot see: it is counted by F3 and cos
 
 **Figures**:
 
-- **F1 planted gaps flagged** / 21, with its Wilson interval, the English datasheet and R28's
-  datasheets apart. A
+- **F1 planted gaps flagged** / 43 (the figures of the thresholds, section 5), with its Wilson
+  interval, the English datasheets and each trade's datasheets apart. A
   differing value is flagged by a pair citing its line with flag `gap`; a missing characteristic by
   a `no_characteristic` row and no pair for that requirement; a missing requirement by a
   `no_requirement` row citing its line and no pair citing it.
-- **F2 other expected pairs** shown with their expected flag / 14. A value within its bound on a
+- **F2 other expected pairs** shown with their expected flag / 25. A value within its bound on a
   datasheet of the smoke control package is right when no row shows it and the comparison counts
   at least one row not shown.
 - **F3 rows the oracle does not hold** (wrong pairings, requirements listed as missing for another
@@ -221,6 +235,45 @@ stand-in for offline tests, not the product's reader: tuning it on these four mi
 them would move the target in another way, so it is left as it is. The reading of low-current
 datasheets is therefore **below its floor**, not validated, and the live model run (at least
 28/35) is what can show whether a model reads them.
+
+### R69 thresholds (written 2026-12-08, before the bench was run on R69's datasheets)
+
+They replace R62's counts for every mode; R22's, R28's, R55's and R62's figures stay reported
+apart through their planted ids, R69's through P36 to P43.
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 43/43 | 25/25 | 0 | 1 |
+| `oracle_reader` | 43/43 | 25/25 | 0 | 1 |
+| `hostile_reader` | gates only (G5 included) | | | 1 |
+| `simulated` | at least 34/43 | | listed | 1 |
+| `live` | at least 35/43 (81 %) | | listed | 0 (blocks "done", not CI) |
+
+At 43 planted gaps, 43/43 has a Wilson lower bound of 92 %, 35/43 one of 67 %. Regression floors,
+not rates: one author, fabricated sheets.
+
+Why the simulated floor is 34: the simulated reader scored 30/35 on the earlier sets (measured on
+2026-12-08 before R69, and R69 changes none of their text), and it flagged 4 of the 8 gaps R62
+planted, with the same pairing by dimension and shared words. R69's datasheets are no easier for
+it (several pressures on one head, an English sheet for a French requirement set), so the floor
+is those 30 plus at least 4 of R69's 8, **not** a share chosen to be met. It is written here, it
+is not lowered after the run, and a miss is recorded as a failure of the bench for that mode
+(`NOT MET`, exit 1), as R62's was.
+
+G1 re-derives, independently of `src/`, that a sprinkler unit is read only as written: the K
+factor only as `l/min/bar0.5` or `l/min/bar^0.5` (the lower or capital L), never beside an
+American-unit `gpm/psi^0.5`; `l/min` never before `/m2` or `/bar`; `mbar` and `bar` never with a
+mega prefix (`Mbar`); a pressure unit never next to a temperature, a thread size, a nominal
+diameter, a range (`de 0,5 à 12 bar`), a multiplier (`2 x 1500 l/min`), `min.` before the value,
+nor inside a word (`barrettes`, `barrier`). The hostile reader proposes every number of every line
+with every sprinkler unit, and the American-unit, temperature, range, multiplier, minimum and word
+decoys with the unit they must not be read as. The oracle holds both sprinkler datasheets as fire
+safety (a value within its bound is counted, not shown).
+
+History: at the bench commit the three pipeline modes are expected to fail these thresholds (no
+code reads the sprinkler units yet, and the package is not yet known to the fire safety
+exception); the code commit that follows reports its results and, whatever they are, leaves the
+floors above where they are written.
 
 ## 6. Execution
 

@@ -60,11 +60,13 @@ export const DATASHEETS = DS_PIECES.filter((p) => p.role === "datasheet").map((p
 /**
  * Fire safety, derived from the fixture, never from the code measured: smoke control, the
  * emergency luminaire (emergency lighting is fire safety, maintainer's decision, 2026-12-07) and
- * the fire alarm control panel (fire detection is a fire safety rule, CLAUDE.md). A value within
- * its bound is counted there, never shown (R28).
+ * the fire alarm control panel (fire detection is a fire safety rule, CLAUDE.md) and every
+ * datasheet of the sprinkler package (R69: a sprinkler rule is a fire safety rule, CLAUDE.md). A
+ * value within its bound is counted there, never shown (R28).
  */
 export const fireSafetyPiece = (datasheet: DsPieceKey) =>
   pieceOf(datasheet).entry?.workPackage === "DES" ||
+  pieceOf(datasheet).entry?.workPackage === "SPK" ||
   datasheet === "ft-baes-01" ||
   datasheet === "ft-ecs-01";
 

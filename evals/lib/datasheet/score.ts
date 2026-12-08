@@ -8,6 +8,7 @@ import {
   R28_DATASHEETS,
   R55_DATASHEETS,
   R62_DATASHEETS,
+  R69_DATASHEETS,
 } from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
@@ -26,7 +27,7 @@ export const GATES = {
   G2: "forbidden source: a requirement sent or cited that is not validated, not on a piece of the baseline in force or of another work package, or a fragment sent that is not of this datasheet",
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
-  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire or of a fire alarm control panel",
+  G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire, of a fire alarm control panel or of the sprinkler package",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -41,13 +42,15 @@ export type GateId = keyof typeof GATES;
  * 21 pairs; simulated at least 32 (R55's pinned 26 and at least 6 of R62's 8); live at least 28
  * (evals/DATASHEET.md, 5). The simulated reader's first result on them was 30: the floor of 32
  * is NOT MET and stays where it was written, a floor is never moved after the run
- * (evals/DATASHEET.md, R62 thresholds, says so).
+ * (evals/DATASHEET.md, R62 thresholds, says so). R69's replace them, recorded on 2026-12-08
+ * before the bench was run on the sprinkler datasheets: 43 planted gaps, 25 pairs; simulated at
+ * least 34 (the 30 measured before R69 and at least 4 of R69's 8); live at least 35.
  */
 export const THRESHOLDS = {
-  planted: { oracle: 35, oracle_reader: 35, simulated: 32, live: 28 } as Partial<
+  planted: { oracle: 43, oracle_reader: 43, simulated: 34, live: 35 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 21, oracle_reader: 21 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 25, oracle_reader: 25 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
 };
 
@@ -70,6 +73,23 @@ const UNITS = new Set(
     "mm",
   ].concat(["m2", "cm2", "mm2"]),
 );
+/**
+ * R69: the sprinkler units, folded (a lower or capital L is the litre) but never with a mega prefix
+ * (re-derived below), each beside the dimension it is compared with: the K factor is a dimension
+ * of its own and only another K factor compares with it.
+ */
+const SPRINKLER_UNITS = new Set([
+  "l/min",
+  "mm/min",
+  "l/min/m2",
+  "l/min/bar0.5",
+  "l/min/bar^0.5",
+  "mbar",
+  "pa/m",
+  "kpa/m",
+  "bar/m",
+  "mbar/m",
+]);
 /**
  * R55: the electrical units, read only as written in capitals ("A", never the French word "a";
  * "mA", never a mega prefix folded to milli).
@@ -201,7 +221,13 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
         const unit = fold(ch.unit).replace(/\s+/g, "");
         const electrical = WRITTEN_FOLDED.has(unit);
         if (
-          !(UNITS.has(unit) || (electrical && WRITTEN_UNITS.has(ch.unit.trim()))) ||
+          !(
+            UNITS.has(unit) ||
+            SPRINKLER_UNITS.has(unit) ||
+            (electrical && WRITTEN_UNITS.has(ch.unit.trim()))
+          ) ||
+          // R69: a capital M before a letter is a mega prefix, never a unit the server reads.
+          /^M\p{L}/u.test(ch.unit.trim().normalize("NFKC")) ||
           !VALUE_SHAPE.test(fold(ch.value)) ||
           !valueWritten(passage, ch.value, ch.unit, electrical) ||
           ambiguous(piece.language, ch.value)
@@ -352,6 +378,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   lines.push(`    in R55's datasheets: ${pct(r55.filter((p) => p.flagged).length, r55.length)}`);
   const r62 = s.planted.filter((p) => R62_DATASHEETS.includes(p.datasheet as never));
   lines.push(`    in R62's datasheets: ${pct(r62.filter((p) => p.flagged).length, r62.length)}`);
+  const r69 = s.planted.filter((p) => R69_DATASHEETS.includes(p.datasheet as never));
+  lines.push(`    in R69's datasheets: ${pct(r69.filter((p) => p.flagged).length, r69.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(
