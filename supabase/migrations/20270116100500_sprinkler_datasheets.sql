@@ -36,7 +36,7 @@ language sql immutable set search_path = '' as $$
     ('pa/m', 'pressure_per_length', 1), ('kpa/m', 'pressure_per_length', 1000),
     ('bar/m', 'pressure_per_length', 100000), ('mbar/m', 'pressure_per_length', 100)) x (u, d, f)
   where x.u = regexp_replace(lower(normalize(p_unit, NFKC)), '\s', '', 'g')
-    and normalize(p_unit, NFKC) !~ '^\s*M[[:alpha:]]';
+    and normalize(p_unit, NFKC) !~ '^\s*M\s*[[:alpha:]]';
 $$;
 
 create or replace function public.datasheet_row_citations() returns trigger

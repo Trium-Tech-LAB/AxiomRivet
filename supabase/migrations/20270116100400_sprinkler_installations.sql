@@ -253,8 +253,11 @@ begin
   if v_zone is null and v_tag is null then
     -- The list as a whole, of the project's reconciliation: the anchor is the project.
     v_project := p_anchor_id;
+    -- A sprinkler package the caller reads (expert review of 1.5: an account limited to another
+    -- package sends nothing on it).
     if not exists (select 1 from public.work_package w
-                   where w.project_id = p_anchor_id and w.trade = 'sprinkler') then
+                   where w.project_id = p_anchor_id and w.trade = 'sprinkler'
+                     and public.in_scope(p_anchor_id, w.id)) then
       raise exception 'result not found' using errcode = 'insufficient_privilege';
     end if;
   else

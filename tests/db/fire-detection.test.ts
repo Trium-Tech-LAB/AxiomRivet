@@ -224,6 +224,17 @@ describe("fire safety system correspondence against smoke control (R61)", () => 
     ] as const;
     for (const [anchor, locator] of refused)
       expect((await send(db, anchor, locator)).error?.code, JSON.stringify(locator)).toBe("42501");
+    // A whole list needs a low-current package the caller reads (expert review of 1.5): an
+    // account limited to the smoke control packages sends none.
+    expect(
+      (
+        await send(t.limited.db, t.projectId, {
+          list: "smoke_item_not_operated",
+          tag: null,
+          zone_id: null,
+        })
+      ).error?.code,
+    ).toBe("42501");
     // A design office reports nothing; send_feedback takes no computed item.
     expect(
       (

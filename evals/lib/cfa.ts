@@ -26,6 +26,8 @@ export const CFA: TradeMeasure = {
       "sum_balance",
       "classification_match",
       ...RULE_GROUPS.low_current,
+      // A general rule runs under its fire safety alias in such a package (review of 1.5).
+      ...RULE_GROUPS.fire_safety,
     ].map((r) => `rule/${r}`),
     "feature/datasheet_comparison",
   ]),
@@ -38,6 +40,7 @@ export const CFA: TradeMeasure = {
   zeroMiss: new Set([
     ...RULE_GROUPS.low_current.map((r) => `rule/${r}`),
     "rule/threshold",
+    "rule/fire_safety_threshold",
     "feature/datasheet_comparison",
   ]),
   thresholds: CFA_THRESHOLDS,

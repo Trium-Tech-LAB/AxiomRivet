@@ -181,7 +181,7 @@ export const neverBeforeANumber = (unit: string) => unit === "A" || unit === "h"
  * The engine refuses it (engine/src/units.rs, `mega_prefix`); a capital M before a digit or a
  * sign (M3/h, M/s) is the metre.
  */
-export const megaPrefix = (unit: string) => /^\s*M\p{L}/u.test(unit.normalize("NFKC"));
+export const megaPrefix = (unit: string) => /^\s*M\s*\p{L}/u.test(unit.normalize("NFKC"));
 
 /** The quantity kind of a unit the engine converts, as the engine reads it, or null. */
 export function engineUnitKind(unit: string): (typeof PROPOSED_QUANTITY_KINDS)[number] | null {

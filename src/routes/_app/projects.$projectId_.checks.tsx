@@ -198,6 +198,7 @@ function ChecksPage() {
             <NewCheck
               deliverableId={deliverable.id}
               smokeControl={deliverable.smokeControl}
+              fireSafetyTrade={deliverable.fireSafetyTrade}
               requirements={checks.requirements}
             />
             {deliverable.checks.map((check) => (
@@ -222,16 +223,22 @@ function ChecksPage() {
 function NewCheck({
   deliverableId,
   smokeControl,
+  fireSafetyTrade,
   requirements,
 }: {
   deliverableId: string;
   smokeControl: boolean;
+  fireSafetyTrade: "sprinkler" | "low_current" | null;
   requirements: Data["requirements"];
 }) {
   const t = useT();
   const { act, pending, errorAlert } = useAction();
-  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter(
-    (g) => !smokeControl || g === "smoke_control",
+  const groups = (Object.keys(RULE_GROUPS) as (keyof typeof RULE_GROUPS)[]).filter((g) =>
+    smokeControl
+      ? g === "smoke_control"
+      : fireSafetyTrade
+        ? g === fireSafetyTrade || g === "fire_safety"
+        : g !== "fire_safety",
   );
   if (requirements.length === 0)
     return <p className="text-sm text-muted-foreground">{t("checks.noRequirement")}</p>;
@@ -280,6 +287,9 @@ function NewCheck({
           ))}
         </select>
         {smokeControl && <p className="text-xs text-muted-foreground">{t("checks.smokeOnly")}</p>}
+        {fireSafetyTrade && (
+          <p className="text-xs text-muted-foreground">{t("checks.fireSafetyOnly")}</p>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`object-${deliverableId}`}>{t("checks.object")}</Label>

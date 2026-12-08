@@ -137,6 +137,28 @@ The most cautious, which a practitioner may revise:
   decimal mark (`MAX_DIGITS`); Lean refuses more than 12 decimals and 24 digits, and brackets of
   more than 40 digits, so that the powers it raises stay bounded (`hazenWitnesses`).
 
+## A sprinkler or low-current package is fire safety as a whole (review of 1.5)
+
+An adversarial review found that a value of a sprinkler package that no rule of its own reads (a
+design density, a design area, a supply duration, a hazard class) was checked with the general
+rules (`threshold`, `ratio_min`, `classification_match`), whose results showed `satisfied`
+unmasked under the fire safety statement; the same held for a low-current package since R57.
+Migration `20270116100700`: there, as in a smoke control package, every check runs a fire safety
+rule. A general rule set up on a deliverable or a requirement of a sprinkler or low-current
+package becomes its fire safety alias (`fire_safety_threshold`, `fire_safety_ratio_min`,
+`fire_safety_ratio_max`, `fire_safety_sum_balance`, `fire_safety_class_match`,
+`fire_safety_pipe_velocity`): the same engine rule, version and Lean template, under a fire safety
+subject of its own, so that its results show only possible gaps until a fire safety validator
+validates it. Any other rule that is not a fire safety one is refused there (`AR041`). A check
+set up before its deliverable or requirement moved into such a package records its next result
+under the alias, or is refused. The checks screen offers the trade's own rules and the aliases
+there. Tests: `tests/db/fire-safety-packages.test.ts`.
+
+The decimal shown beside an exact fraction (`≈`) keeps four significant digits below one (at most
+twelve decimals), so that a head's 0.0016 m3/s is no longer shown as its bound, 0.00175 m3/s,
+both "0.002" before (`decimal`, `engine/src/lib.rs`). It stays an approximation of the fraction
+the engine compared and Lean checked.
+
 ## Limits
 
 - **Not validated by any practitioner (R5a).** The gate of R64 is a sprinkler practitioner's
@@ -283,8 +305,9 @@ datasheet, in a list of their own (`SPRINKLER_UNIT_KINDS`, `datasheetUnitKind` i
 
 Not done, and the most cautious choices: a person turns a quantified pair of a sprinkler datasheet
 into a check as for any datasheet (R22): the rule is the fire safety variant of the threshold,
-`smoke_threshold`, as for a smoke control or a fire alarm datasheet (its name says smoke, nothing
-else was decided); a pump curve, a head's hydraulic table or a valve set's loss
+`smoke_threshold`, as for a smoke control or a fire alarm datasheet (its name says smoke, kept
+for the datasheets of every fire safety package; a general rule on a check of such a package
+becomes its fire safety alias, see above); a pump curve, a head's hydraulic table or a valve set's loss
 chart (tables, scans) are not read (R15 refuses scans, tables are not extracted); no value of the
 trade is written in the code or the bench beyond fabricated ones. Not validated by any
 practitioner (R5a): the gates are a sprinkler practitioner's review and a live model run, neither

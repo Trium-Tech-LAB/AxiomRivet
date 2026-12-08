@@ -148,11 +148,19 @@ describe("numbers as a note writes them", () => {
     // Not a pure number: a unit after it, a number inside the line, no label, a tag, a date.
     for (const text of [
       "Débit : 120 l/min",
-      "C = 120 pour l'acier",
+      "C = 120 pour ce réseau",
       "= 120",
       "CTA 01",
       "Date : 12/03/2026",
       "Indice A",
+      // A unit named in the label, a bracketed token, a digit or a second separator before it.
+      "Coefficient de simultanéité en % : 80",
+      "Diamètre intérieur en mm : 52,5",
+      "Perte de charge (mbar/m) = 13,8",
+      "Débit (gpm) : 400",
+      "Pente : 1:2",
+      "Heure : 14:30",
+      "DN 50 = 2",
     ])
       expect(labelledPureNumberOf(text), text).toBeNull();
   });

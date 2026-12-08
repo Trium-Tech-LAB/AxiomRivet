@@ -23,9 +23,22 @@ describe("fire safety of a sprinkler datasheet", () => {
     ).toBe("package");
   });
 
-  it("is not fire safety by another package, unless a person marked it", () => {
-    expect(fireSafetyReason({ ...base, workPackageId: "hvac" })).toBeNull();
+  it("is fire safety by its terms in another package, unless a person marked it", () => {
+    // Expert review of 1.5: a head, a valve set or a fire pump outside a sprinkler package.
+    expect(fireSafetyReason({ ...base, workPackageId: "hvac" })).toBe("term");
+    expect(fireSafetyReason({ ...base, workPackageId: "hvac", marked: false })).toBeNull();
     expect(fireSafetyReason({ ...base, workPackageId: "hvac", marked: true })).toBe("person");
+    for (const text of [
+      "Tête de sprinkleur pendante",
+      "Poste de contrôle sous eau",
+      "Groupe motopompe incendie diesel",
+      "Electric fire pump set",
+      "Wet pipe alarm valve",
+      "Sprinkler head, upright",
+    ])
+      expect(fireSafetyReason({ ...base, workPackageId: "hvac", text }), text).toBe("term");
+    for (const text of ["Pompe de relevage", "Circulateur de chauffage", "Booster pump set"])
+      expect(fireSafetyReason({ ...base, workPackageId: "hvac", text }), text).toBeNull();
   });
 
   it("follows the exception by its package even when a person marked it otherwise", () => {
@@ -36,8 +49,17 @@ describe("fire safety of a sprinkler datasheet", () => {
   it("covers a datasheet with no work package in a project that has a sprinkler package", () => {
     expect(fireSafetyReason({ ...base, workPackageId: null })).toBe("package");
     expect(
-      fireSafetyReason({ ...base, workPackageId: null, sprinklerPackages: new Set<string>() }),
+      fireSafetyReason({
+        ...base,
+        workPackageId: null,
+        sprinklerPackages: new Set<string>(),
+        text: "Fiche technique d'un circulateur",
+      }),
     ).toBeNull();
+    // Without a sprinkler package, a sprinkler head is still fire safety by its terms.
+    expect(
+      fireSafetyReason({ ...base, workPackageId: null, sprinklerPackages: new Set<string>() }),
+    ).toBe("term");
   });
 });
 

@@ -302,6 +302,11 @@ describe("heads and installations against the note, the schedules and the drawin
     const gap = { list: "heads_not_stated", tag: "PA-04", zone_id: row("note", "PA-04").id };
     expect((await send(t.office.db, t.note, gap)).error?.code).toBe("42501");
     expect((await send(t.limited.db, t.note, gap)).error?.code).toBe("42501");
+    // A whole list, anchored on the project: only an account reading a sprinkler package (expert
+    // review of 1.5).
+    const whole = { list: "heads_not_stated", tag: null, zone_id: null };
+    expect((await send(t.limited.db, t.projectId, whole)).error?.code).toBe("42501");
+    expect((await send(t.sprinkler.db, t.projectId, whole)).error).toBeNull();
     const generic = await db.rpc("send_feedback", {
       p_subject_kind: "sprinkler_reconciliation_item",
       p_subject_id: t.note,

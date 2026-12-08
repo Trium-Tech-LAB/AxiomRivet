@@ -393,6 +393,17 @@ export function labelledPureNumberOf(
   const m = PATTERNS[language].labelledPureNumber.exec(text);
   if (!m) return null;
   const label = m[1] ?? "";
+  // Not a pure number (expert review of 1.5): a label that names a unit ("en %", "(mm)",
+  // "[mbar/m]") or ends with any bracketed token ("(gpm)"), a label ending with a digit ("DN 50 =
+  // 2", the "1" of "Pente : 1:2"), or a second separator ("Heure : 14:30").
+  const trimmed = label.trim();
+  if (
+    unitInLabel(trimmed) !== null ||
+    /[)\]]$/u.test(trimmed) ||
+    /\p{N}$/u.test(trimmed) ||
+    /[:=]/u.test(trimmed)
+  )
+    return null;
   const number = m[2] ?? "";
   const offset = text.lastIndexOf(number);
   return { label: label.trim(), number, offset };

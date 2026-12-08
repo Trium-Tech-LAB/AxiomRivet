@@ -408,6 +408,10 @@ fn stated_loss_in_bar_mbar_and_kpa_per_metre() {
     let mut mega = pipe("0");
     mega["stated"] = q("13,8", "Mbar/m");
     assert_eq!(eval(hw(mega, q("5", "Pa/m")))["state"], "not_verifiable");
+    // A space after the M changes nothing: "M bar/m" is still a mega prefix.
+    let mut spaced = pipe("0");
+    spaced["stated"] = q("13,8", "M bar/m");
+    assert_eq!(eval(hw(spaced, q("5", "Pa/m")))["state"], "not_verifiable");
     // A pressure in millibars.
     let inputs = json!({ "supply_pressure": q("7200", "mbar"), "demand_pressure": q("6,4", "bar") });
     let out = eval(min("water_supply_vs_demand", inputs, q("0,5", "bar")));

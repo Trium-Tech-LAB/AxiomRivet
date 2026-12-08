@@ -77,6 +77,23 @@ export const EMERGENCY_LIGHTING_RULES = {
 } as const satisfies Record<string, EngineRuleId>;
 export type EmergencyLightingRuleId = keyof typeof EMERGENCY_LIGHTING_RULES;
 
+/**
+ * A sprinkler or low-current work package is fire safety as a whole (review of 1.5, 2026-12-08):
+ * its checks run the generic rules under fire safety subjects of their own, so that a design
+ * density, a design area or a duration checked there shows only possible gaps until validated.
+ * The database rewrites a generic rule into its alias there and refuses any other rule that is
+ * not a fire safety one (public.fire_safety_alias, migration 20270116100700).
+ */
+export const FIRE_SAFETY_ALIASES = {
+  fire_safety_threshold: "threshold",
+  fire_safety_ratio_min: "ratio_min",
+  fire_safety_ratio_max: "ratio_max",
+  fire_safety_sum_balance: "sum_balance",
+  fire_safety_class_match: "classification_match",
+  fire_safety_pipe_velocity: "pipe_water_velocity_max",
+} as const satisfies Record<string, EngineRuleId>;
+export type FireSafetyAliasId = keyof typeof FIRE_SAFETY_ALIASES;
+
 /** The rules a check can be set up with, as the screen groups them (by trade). */
 export const RULE_GROUPS = {
   general: ["threshold", "duct_air_velocity_max", "pipe_water_velocity_max"],
@@ -124,9 +141,17 @@ export const RULE_GROUPS = {
     "water_supply_vs_demand",
     "tank_volume",
   ],
+  fire_safety: [
+    "fire_safety_threshold",
+    "fire_safety_ratio_min",
+    "fire_safety_ratio_max",
+    "fire_safety_sum_balance",
+    "fire_safety_class_match",
+    "fire_safety_pipe_velocity",
+  ],
 } as const satisfies Record<
   string,
-  readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId)[]
+  readonly (EngineRuleId | SmokeRuleId | EmergencyLightingRuleId | FireSafetyAliasId)[]
 >;
 
 export const RULES = [
@@ -136,12 +161,15 @@ export const RULES = [
   ...RULE_GROUPS.electrical_power,
   ...RULE_GROUPS.low_current,
   ...RULE_GROUPS.sprinkler,
+  ...RULE_GROUPS.fire_safety,
 ] as const;
 export type RuleId = (typeof RULES)[number];
 
 export const isSmokeRule = (rule: RuleId): rule is SmokeRuleId => rule in SMOKE_RULES;
 export const isEmergencyLightingRule = (rule: RuleId): rule is EmergencyLightingRuleId =>
   rule in EMERGENCY_LIGHTING_RULES;
+export const isFireSafetyAlias = (rule: RuleId): rule is FireSafetyAliasId =>
+  rule in FIRE_SAFETY_ALIASES;
 /**
  * Low-current rules (R58 to R60) are fire safety subjects, the most cautious choice: the same rule
  * checks a fire alarm panel's battery or loop, a safety power supply and a PoE switch.
@@ -153,6 +181,7 @@ const SPRINKLER_FIRE_SAFETY: ReadonlySet<RuleId> = new Set(RULE_GROUPS.sprinkler
 export const isFireSafetyRule = (rule: RuleId) =>
   isSmokeRule(rule) ||
   isEmergencyLightingRule(rule) ||
+  isFireSafetyAlias(rule) ||
   LOW_CURRENT_FIRE_SAFETY.has(rule) ||
   SPRINKLER_FIRE_SAFETY.has(rule);
 export const engineRuleOf = (rule: RuleId): EngineRuleId =>
@@ -160,7 +189,9 @@ export const engineRuleOf = (rule: RuleId): EngineRuleId =>
     ? SMOKE_RULES[rule]
     : isEmergencyLightingRule(rule)
       ? EMERGENCY_LIGHTING_RULES[rule]
-      : rule;
+      : isFireSafetyAlias(rule)
+        ? FIRE_SAFETY_ALIASES[rule]
+        : rule;
 
 /** Fixed inputs of the rules of R20 to R29, in the order Lean receives them. */
 export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {

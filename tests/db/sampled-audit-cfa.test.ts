@@ -130,8 +130,8 @@ describe("M-CFA sample (R63)", () => {
     expect(auditId).not.toBe("");
     expect(drawn).toContain("M-CFA (R63): the results of the low_current work packages");
     // Population, drawn, reviewed: the low-current results only (the electrical one is left out).
-    expect(drawn).toContain("| rule threshold v2 | no_gap | 2 | 2 | 0 |");
-    expect(drawn).toContain("| rule threshold v2 | finding | 1 | 1 | 0 |");
+    expect(drawn).toContain("| rule fire_safety_threshold v2 | no_gap | 2 | 2 | 0 |");
+    expect(drawn).toContain("| rule fire_safety_threshold v2 | finding | 1 | 1 | 0 |");
     const cfoSample = stdout(["--report", auditId, "--cfo"]);
     expect(cfoSample).toContain("| rule threshold v2 | no_gap | 1 | 1 | 0 |");
     expect(cfoSample).not.toContain("| rule threshold v2 | finding |");
@@ -144,10 +144,10 @@ describe("M-CFA sample (R63)", () => {
         ok: true,
       });
     const report = stdout(["--report", auditId, "--cfa"]);
-    // By hand: `threshold` carries a loop length, judged at zero misses: 1 missed of 2 is not met
+    // By hand: `threshold`, run as `fire_safety_threshold` in a low-current package, carries a loop length, judged at zero misses: 1 missed of 2 is not met
     // at any count; the finding, 0 wrong of 1, is too few for a rate.
-    expect(report).toContain("| rule threshold v2 | no_gap | not met |");
-    expect(report).toContain("| rule threshold v2 | finding | too few |");
+    expect(report).toContain("| rule fire_safety_threshold v2 | no_gap | not met |");
+    expect(report).toContain("| rule fire_safety_threshold v2 | finding | too few |");
     // The electrical power sample holds no missed item: its no-gap result was agreed. M-CFO
     // judges `threshold` at zero misses too, so one agreed item is still too few.
     expect(stdout(["--report", auditId, "--cfo"])).toContain(

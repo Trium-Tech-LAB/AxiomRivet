@@ -116,6 +116,18 @@ export function namesFireAlarm(text: string, lowCurrent = false): boolean {
   );
 }
 
+// Sprinkler equipment, in French or English (expert review of 1.5): a head, a valve set or a fire
+// pump outside a sprinkler package (an HVAC or a plumbing lot, or a project without one) follows
+// the exception by its terms, as a damper or a fire alarm panel does. The terms lean towards fire
+// safety: "poste de controle" alone is read as a valve set.
+const SPRINKLER =
+  / (?:sprinkl[a-z]*|tete d extinction|extinction automatique a eau|poste de controle|poste d alarme|soupape d alarme|(?:moto)?pompes? (?:[a-z0-9]+ ){0,2}incendie|groupe (?:[a-z0-9]+ ){0,2}incendie|fire pumps?|jockey pump|alarm valves?|valve sets?|deluge valves?|wet pipe valves?|dry pipe valves?|automatic fire suppression) /;
+
+/** Whether a text names sprinkler equipment (a head, a valve set, a fire pump). */
+export function namesSprinkler(text: string): boolean {
+  return SPRINKLER.test(fold(text));
+}
+
 // The database's reading of an emergency lighting requirement
 // (is_emergency_lighting_version, migration 20270111101400), term for term.
 const EMERGENCY_REQUIREMENT =
@@ -160,7 +172,10 @@ export function fireSafetyReason(datasheet: {
   if (workPackageId ? fireSafetyPackages.has(workPackageId) : fireSafetyPackages.size > 0)
     return "package";
   if (marked !== null) return marked ? "person" : null;
-  return namesDamper(text) || namesEmergencyLighting(text) || namesFireAlarm(text, lowCurrent)
+  return namesDamper(text) ||
+    namesEmergencyLighting(text) ||
+    namesFireAlarm(text, lowCurrent) ||
+    namesSprinkler(text)
     ? "term"
     : null;
 }

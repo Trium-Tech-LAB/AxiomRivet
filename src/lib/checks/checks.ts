@@ -95,6 +95,12 @@ export const listChecks = createServerFn({ method: "GET" })
     // before any check is set up, as a smoke control package's does.
     const sprinklerPackage = (id: string | null | undefined) =>
       !!id && tradeOf.get(id) === "sprinkler";
+    // A sprinkler or low-current package takes only fire safety rules (review of 1.5): the
+    // database runs a general rule there under its fire safety alias.
+    const fireSafetyTrade = (id: string | null | undefined) => {
+      const trade = id ? tradeOf.get(id) : undefined;
+      return trade === "sprinkler" || trade === "low_current" ? trade : null;
+    };
     // The fragments cited, read as the caller: a passage whose fragment is not read is not shown
     // (a standard's outside licensed_text, R17), however many fragments the project holds.
     const fragmentOf = await readFragments(supabase, [
@@ -139,7 +145,12 @@ export const listChecks = createServerFn({ method: "GET" })
         /** A smoke control work package: its checks use smoke control rules only. */
         smokeControl: smokePackage(d.work_package_id),
         /** A sprinkler work package: the fire safety statement stands on its screen (R64). */
-        fireSafetyPackage: smokePackage(d.work_package_id) || sprinklerPackage(d.work_package_id),
+        fireSafetyPackage:
+          smokePackage(d.work_package_id) ||
+          sprinklerPackage(d.work_package_id) ||
+          fireSafetyTrade(d.work_package_id) !== null,
+        /** Sprinkler or low current: its own rules and the fire safety versions of the others. */
+        fireSafetyTrade: fireSafetyTrade(d.work_package_id),
         checks: (checks.data ?? [])
           .filter((c) => c.deliverable_id === d.id)
           .map((c) => {

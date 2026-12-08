@@ -131,9 +131,10 @@ impl Dimension {
 
 /// A unit written with a capital M before a letter (MW, MVA, MA, MΩ): a mega prefix, which
 /// folding would turn into milli, a factor of 10^9. Refused rather than misread (R49 to R53);
-/// a capital M before a digit or a sign (M3/h, M/s) is the metre.
+/// a capital M before a digit or a sign (M3/h, M/s) is the metre. Spaces between do not matter.
 pub fn mega_prefix(unit: &str) -> bool {
-    let mut chars = unit.trim_start().chars();
+    // Spaces are dropped first, as `fold` drops them: "M bar" is "Mbar".
+    let mut chars = unit.chars().filter(|c| !c.is_whitespace());
     chars.next() == Some('M') && chars.next().is_some_and(char::is_alphabetic)
 }
 

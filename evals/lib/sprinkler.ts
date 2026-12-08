@@ -27,6 +27,8 @@ export const SPRINKLER: TradeMeasure = {
       "sum_balance",
       "classification_match",
       ...RULE_GROUPS.sprinkler,
+      // A general rule runs under its fire safety alias in such a package (review of 1.5).
+      ...RULE_GROUPS.fire_safety,
     ].map((r) => `rule/${r}`),
     "feature/datasheet_comparison",
     "feature/sprinkler_reconciliation",
@@ -43,6 +45,7 @@ export const SPRINKLER: TradeMeasure = {
   zeroMiss: new Set([
     ...RULE_GROUPS.sprinkler.map((r) => `rule/${r}`),
     "rule/threshold",
+    "rule/fire_safety_threshold",
     "feature/datasheet_comparison",
     "feature/sprinkler_reconciliation",
   ]),

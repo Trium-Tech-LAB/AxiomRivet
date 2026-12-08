@@ -131,11 +131,11 @@ describe("M-sprinkler sample (R70)", () => {
     expect(auditId).not.toBe("");
     expect(drawn).toContain("M-sprinkler (R70): the results of the sprinkler work packages");
     // Population, drawn, reviewed: the sprinkler results only (the low-current one is left out).
-    expect(drawn).toContain("| rule threshold v2 | no_gap | 2 | 2 | 0 |");
-    expect(drawn).toContain("| rule threshold v2 | finding | 1 | 1 | 0 |");
+    expect(drawn).toContain("| rule fire_safety_threshold v2 | no_gap | 2 | 2 | 0 |");
+    expect(drawn).toContain("| rule fire_safety_threshold v2 | finding | 1 | 1 | 0 |");
     const cfaSample = stdout(["--report", auditId, "--cfa"]);
-    expect(cfaSample).toContain("| rule threshold v2 | no_gap | 1 | 1 | 0 |");
-    expect(cfaSample).not.toContain("| rule threshold v2 | finding |");
+    expect(cfaSample).toContain("| rule fire_safety_threshold v2 | no_gap | 1 | 1 | 0 |");
+    expect(cfaSample).not.toContain("| rule fire_safety_threshold v2 | finding |");
 
     // The reviewer: one sprinkler no-gap result missed, everything else agreed.
     const items = ok(await db.from("sampled_audit_item").select("*").eq("audit_id", auditId));
@@ -147,12 +147,12 @@ describe("M-sprinkler sample (R70)", () => {
     const report = stdout(["--report", auditId, "--sprinkler"]);
     // By hand: `threshold` carries a sprinkler length, judged at zero misses: 1 missed of 2 is not
     // met at any count; the finding, 0 wrong of 1, is too few for a rate.
-    expect(report).toContain("| rule threshold v2 | no_gap | not met |");
-    expect(report).toContain("| rule threshold v2 | finding | too few |");
+    expect(report).toContain("| rule fire_safety_threshold v2 | no_gap | not met |");
+    expect(report).toContain("| rule fire_safety_threshold v2 | finding | too few |");
     // The low-current sample holds no missed item: its no-gap result was agreed. M-CFA judges
     // `threshold` at zero misses too, so one agreed item is still too few.
     expect(stdout(["--report", auditId, "--cfa"])).toContain(
-      "| rule threshold v2 | no_gap | too few |",
+      "| rule fire_safety_threshold v2 | no_gap | too few |",
     );
     expect(report).not.toContain("Fabricated");
     // One measurement at a time.
