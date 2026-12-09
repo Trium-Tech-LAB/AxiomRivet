@@ -1297,6 +1297,38 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"document_work_package_unlink": {
+                  Row: {
+                    "author_id": string,"created_at": string,"document_id": string,"id": string,"left_common": boolean,"linked_at": string,"linked_by": string,"project_id": string,"reason": string,"seq": number,"work_package_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"document_id": string,"id"?: string,"left_common": boolean,"linked_at": string,"linked_by": string,"project_id": string,"reason": string,"seq"?: never,"work_package_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"id"?: string,"left_common"?: boolean,"linked_at"?: string,"linked_by"?: string,"project_id"?: string,"reason"?: string,"seq"?: never,"work_package_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_work_package_unlink_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "document_work_package_unlink_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_work_package_unlink_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 },"duration_override": {
                   Row: {
                     "decided_at": string,"decided_by": string,"duration": Database["public"]['Enums']["project_duration"],"entry_id": string | null,"id": string,"kind": Database["public"]['Enums']["register_kind"] | null,"project_id": string,"reason": string,"seq": number,"value": number | null,"work_package_id": string | null
@@ -2826,6 +2858,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"piece_kind_correction": {
+                  Row: {
+                    "author_id": string,"created_at": string,"document_id": string,"from_kind": Database["public"]['Enums']["piece_kind"],"from_label": string | null,"id": string,"project_id": string,"reason": string,"seq": number,"to_kind": Database["public"]['Enums']["piece_kind"],"to_label": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"document_id": string,"from_kind": Database["public"]['Enums']["piece_kind"],"from_label"?: string | null,"id"?: string,"project_id": string,"reason": string,"seq"?: never,"to_kind": Database["public"]['Enums']["piece_kind"],"to_label"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"from_kind"?: Database["public"]['Enums']["piece_kind"],"from_label"?: string | null,"id"?: string,"project_id"?: string,"reason"?: string,"seq"?: never,"to_kind"?: Database["public"]['Enums']["piece_kind"],"to_label"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "piece_kind_correction_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "piece_kind_correction_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"piece_list": {
                   Row: {
@@ -5147,6 +5205,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_package_trade_change": {
+                  Row: {
+                    "author_id": string,"created_at": string,"from_trade": Database["public"]['Enums']["trade"],"id": string,"project_id": string,"reason": string,"seq": number,"to_trade": Database["public"]['Enums']["trade"],"work_package_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"from_trade": Database["public"]['Enums']["trade"],"id"?: string,"project_id": string,"reason": string,"seq"?: never,"to_trade": Database["public"]['Enums']["trade"],"work_package_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"from_trade"?: Database["public"]['Enums']["trade"],"id"?: string,"project_id"?: string,"reason"?: string,"seq"?: never,"to_trade"?: Database["public"]['Enums']["trade"],"work_package_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_package_trade_change_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_package_trade_change_work_package_id_project_id_fkey"
+      columns: ["work_package_id","project_id"]
+isOneToOne: false
+      referencedRelation: "work_package"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -6043,6 +6127,15 @@ isOneToOne: false
 "content_for_digest":
 { Args: { "p_content": Json }; Returns: Json
                            },
+"correct_piece_kind":
+{ Args: { "p_confirm_external"?: boolean,"p_confirmed_parties"?: (string)[],"p_document_id": string,"p_kind": Database["public"]['Enums']["piece_kind"],"p_kind_label": string,"p_reason": string }; Returns: string
+                           },
+"correct_work_package_trade":
+{ Args: { "p_reason": string,"p_trade": Database["public"]['Enums']["trade"],"p_work_package_id": string }; Returns: string
+                           },
+"correctable_kind":
+{ Args: { "p_kind": Database["public"]['Enums']["piece_kind"] }; Returns: boolean
+                           },
 "create_check":
 { Args: { "p_deliverable_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
                            },
@@ -6423,6 +6516,11 @@ isOneToOne: false
                            },
 "is_written_value":
 { Args: { "p_text": string }; Returns: boolean
+                           },
+"kind_exposure":
+{ Args: { "p_document_id": string,"p_kind": Database["public"]['Enums']["piece_kind"] }; Returns: {
+              "name": string,"party_id": string
+            }[]
                            },
 "limited_projects":
 { Args: Record<PropertyKey, never>; Returns: string[]
@@ -6848,6 +6946,9 @@ isOneToOne: false
 "renew_review_lease":
 { Args: { "p_actor_id": string,"p_review_id": string,"p_token": string }; Returns: undefined
                            },
+"replace_piece":
+{ Args: { "p_by_document_id": string,"p_document_id": string,"p_reason"?: string }; Returns: string
+                           },
 "replace_work_packages":
 { Args: { "p_project_id": string,"p_user_id": string,"p_work_package_ids": (string)[] }; Returns: undefined
                            },
@@ -7260,6 +7361,9 @@ isOneToOne: false
                            },
 "unassign_remark_theme":
 { Args: { "p_comment_ids": (string)[] }; Returns: undefined
+                           },
+"unlink_document_work_package":
+{ Args: { "p_confirm_common"?: boolean,"p_document_id": string,"p_reason": string,"p_work_package_id": string }; Returns: string
                            },
 "upper_median":
 { Args: { "p_values": (number)[] }; Returns: number

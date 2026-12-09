@@ -2170,6 +2170,61 @@ export const fr: Messages = {
     precedenceNone: "Aucun ordre enregistré.",
     moveUp: "Monter {kind}",
     recordPrecedence: "Enregistrer cet ordre",
+    corrections: {
+      open: "Corriger",
+      openFor: "Corriger {file}",
+      reason: "Motif",
+      outOfBaseline: "Hors de la base marché.",
+      replacedBy: "Remplacée par {file}.",
+      because: "Motif : {reason}",
+      withdraw: "Retirer de la base marché",
+      withdrawHint:
+        "La pièce n'est plus en vigueur. Elle reste lisible, avec ce qui en a été lu, et peut être remise.",
+      withdrawSubmit: "Retirer",
+      putBack: "Remettre dans la base marché",
+      putBackSubmit: "Remettre",
+      replace: "Remplacée par un indice ultérieur",
+      replaceHint:
+        "Cette pièce sort de la base marché et nomme la pièce qui la remplace. Importez d'abord l'indice ultérieur.",
+      noLaterIndex:
+        "Aucune autre pièce de ce type n'est dans la base marché : importez d'abord l'indice ultérieur.",
+      replaceBy: "Remplacée par",
+      replaceSubmit: "Enregistrer le remplacement",
+      detach: "Détacher d'un lot",
+      detachHint:
+        "Les comptes limités à ce lot, et un bureau d'études qui le détient, ne lisent plus la pièce par ce lot.",
+      detachFrom: "Lot",
+      detachSubmit: "Détacher",
+      confirmCommon:
+        "C'est le dernier lot de la pièce : une fois détachée, tous les comptes internes du projet la lisent.",
+      confirmCommonSubmit: "Détacher et la rendre commune",
+      kind: "Corriger le type",
+      kindHint:
+        "Le type décide des lectures faites sur la pièce et de sa lecture par un bureau d'études. Ce qui a déjà été lu reste.",
+      kindLabel: "Nom du type",
+      kindSubmit: "Corriger le type",
+      kindExposure: "{parties} lira cette pièce une fois ce type donné.",
+      kindExposureConfirm: "Corriger et donner l'accès",
+      tradeOpen: "Corriger le métier",
+      trade: "Corriger le métier du lot {code}",
+      tradeHint:
+        "Le métier décide des comptes limités à un domaine qui lisent le lot, et si ses exigences relèvent de la sécurité incendie.",
+      tradeSubmit: "Corriger le métier",
+      errors: {
+        forbidden:
+          "Seul un administrateur ou un responsable des modifications qui lit tous les lots peut corriger cela.",
+        reason: "Une correction demande un motif.",
+        ranked: "L'ordre de préséance classe cette pièce en propre : son type est conservé.",
+        separation:
+          "Vous avez créé ou lancé un contrôle de ce lot : une autre personne le sort d'un métier de sécurité incendie.",
+        notReplaceable:
+          "Refusé : la pièce est déjà hors de la base marché, ou l'autre n'est pas son dernier indice dans la base marché.",
+        confirmCommon: "Confirmez que la pièce devient commune au projet.",
+        inventoryRead:
+          "Un inventaire de ce lot a déjà été lu sous son métier : le métier ne se corrige plus.",
+        invalid: "Refusé.",
+      },
+    },
     errors: {
       forbidden: "Seul un administrateur ou un responsable des modifications peut changer ceci.",
       duplicate: "Ce code est déjà utilisé.",

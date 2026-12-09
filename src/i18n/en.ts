@@ -2137,6 +2137,60 @@ export const en = {
     precedenceNone: "No order recorded.",
     moveUp: "Move {kind} up",
     recordPrecedence: "Record this order",
+    corrections: {
+      open: "Correct",
+      openFor: "Correct {file}",
+      reason: "Reason",
+      outOfBaseline: "Out of the baseline.",
+      replacedBy: "Replaced by {file}.",
+      because: "Reason: {reason}",
+      withdraw: "Take out of the baseline",
+      withdrawHint:
+        "The piece is no longer in force. It stays readable, with what was read from it, and can be put back.",
+      withdrawSubmit: "Take out",
+      putBack: "Put back into the baseline",
+      putBackSubmit: "Put back",
+      replace: "Replaced by a later index",
+      replaceHint:
+        "This piece leaves the baseline and names the piece that replaces it. Import the later index first.",
+      noLaterIndex: "No other piece of this kind is in the baseline: import the later index first.",
+      replaceBy: "Replaced by",
+      replaceSubmit: "Record the replacement",
+      detach: "Detach from a work package",
+      detachHint:
+        "The accounts limited to that work package, and a design office that holds it, no longer read the piece through it.",
+      detachFrom: "Work package",
+      detachSubmit: "Detach",
+      confirmCommon:
+        "This is the last work package of the piece: once detached, every internal account of the project reads it.",
+      confirmCommonSubmit: "Detach and make it common",
+      kind: "Correct the kind",
+      kindHint:
+        "The kind decides which readings run on the piece and whether a design office reads it. What was already read stays.",
+      kindLabel: "Name of the kind",
+      kindSubmit: "Correct the kind",
+      kindExposure: "{parties} will read this piece once it has this kind.",
+      kindExposureConfirm: "Correct and give access",
+      tradeOpen: "Correct the trade",
+      trade: "Correct the trade of work package {code}",
+      tradeHint:
+        "The trade decides which accounts limited to a domain read the work package, and whether its requirements are fire safety ones.",
+      tradeSubmit: "Correct the trade",
+      errors: {
+        forbidden:
+          "Only an administrator or a change manager who reads every work package may correct this.",
+        reason: "A correction takes a reason.",
+        ranked: "The order of precedence ranks this piece by itself: its kind is kept.",
+        separation:
+          "You set up or ran a check of this work package: another person moves it out of a fire safety trade.",
+        notReplaceable:
+          "Refused: the piece is already out of the baseline, or the other one is not its latest index in the baseline.",
+        confirmCommon: "Confirm that the piece becomes common to the project.",
+        inventoryRead:
+          "An inventory of this work package was already read under its trade: the trade is no longer corrected.",
+        invalid: "Refused.",
+      },
+    },
     errors: {
       forbidden: "Only an administrator or a change manager may change this.",
       duplicate: "This code is already used.",

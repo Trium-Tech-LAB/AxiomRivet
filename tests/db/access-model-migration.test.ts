@@ -293,7 +293,9 @@ describe("the catalog (design test 2)", () => {
         'attach_review_return', 'import_reply_sheet', 'import_execution_document',
         'transfer_project_ownership', 'transferable_projects', 'project_owner_changes',
         'record_note_examined', 'note_coverage', 'record_return_code',
-        'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code'])
+        'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code',
+        'replace_piece', 'unlink_document_work_package', 'kind_exposure', 'correct_piece_kind',
+        'correct_work_package_trade'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -478,6 +480,16 @@ describe("the catalog (design test 2)", () => {
       // Audit lot 4b: the return that holds each named remark (identifiers, for a project member), and whether a
       // named file is the return of a document code (a yes or a no).
       fileReturns: ["remark_returns", "file_returns_code"],
+      // Audit lot 5: corrections of a contract piece or of a work package, by an administrator or
+      // a change manager who reads every work package (require_role, require_full_access); the
+      // parties a corrected kind would newly show the piece to, told to those same accounts.
+      pieceCorrections: [
+        "correct_piece_kind",
+        "correct_work_package_trade",
+        "kind_exposure",
+        "replace_piece",
+        "unlink_document_work_package",
+      ],
       // The changes of owner, for the accounts that read every work package of the project.
       ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,
