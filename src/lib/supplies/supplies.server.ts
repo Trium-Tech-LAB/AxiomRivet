@@ -72,6 +72,7 @@ export async function readSupplies(
       neededOn: s.needed_on,
       leadWeeks: s.lead_weeks,
       orderedOn: s.ordered_on,
+      datasheetHidden: Boolean(line?.datasheet_entry_id) && !entry,
       datasheet: entry
         ? {
             entryId: entry.entryId,

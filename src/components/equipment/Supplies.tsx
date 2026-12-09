@@ -102,7 +102,7 @@ export function SupplyLists({
                       ? t(s.datasheet.approved ? "supplies.approved" : "supplies.notApproved", {
                           code: s.datasheet.code,
                         })
-                      : t("supplies.noDatasheet")}
+                      : t(s.datasheetHidden ? "supplies.datasheetHidden" : "supplies.noDatasheet")}
                   </span>
                   <SupplyDays supply={s} />
                 </li>

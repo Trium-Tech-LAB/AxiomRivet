@@ -3186,6 +3186,7 @@ export const en = {
     approved: "Datasheet {code} approved",
     notApproved: "Datasheet {code} not approved",
     noDatasheet: "No datasheet on the line",
+    datasheetHidden: "Datasheet outside your access: counted as not approved",
     form: {
       open: "Supply dates",
       title: "Supply dates of {tag}",
@@ -4970,7 +4971,8 @@ export const en = {
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",
       pm_questions_overdue: "Overdue questions to the project manager",
-      supplies_to_order_soon: "Supplies to order soon, datasheet not approved",
+      supplies_to_order_soon:
+        "Supplies to order soon, datasheet not approved (each project's window)",
     },
   },
   library: {

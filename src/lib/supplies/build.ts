@@ -29,8 +29,10 @@ export type SupplyIn = {
   neededOn: string;
   leadWeeks: number;
   orderedOn: string | null;
-  /** Null: the line names no datasheet, or the reader does not read it. */
+  /** Null: the line names no datasheet, or the reader does not read it (`datasheetHidden`). */
   datasheet: SupplyDatasheet | null;
+  /** The line names a datasheet the reader does not read: counted as not approved. */
+  datasheetHidden: boolean;
   /** The review duration and resubmission margin the datasheet (or the package) resolves. */
   durations: Durations;
 };
@@ -38,7 +40,11 @@ export type SupplyIn = {
 export type Supply = SupplyIn & {
   /** The day needed on site minus the lead time. */
   latestOrderOn: string;
-  /** The latest day to order minus the review duration and the margin (R39), with sources. */
+  /**
+   * The latest day to order minus the review duration and the margin (R39), with sources. Its
+   * `neededOn` is the latest day to order (the day the datasheet must be approved by), not the
+   * day needed on site.
+   */
   latestSend: LatestSubmission;
 };
 

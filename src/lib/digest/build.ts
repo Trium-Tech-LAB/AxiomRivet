@@ -66,7 +66,9 @@ export function renderDigest(
   const label = (p: DigestProject, f: Figure) =>
     f === "remarks_due_soon"
       ? translatePlural(locale, "steering.dueSoon", p.dueSoonDays)
-      : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
+      : f === "supplies_to_order_soon"
+        ? translatePlural(locale, "supplies.lists.to_order_soon_days", p.dueSoonDays)
+        : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
   const group = (f: Figure) => t(`steering.groups.${groupOf(f)}`);
   const sections = projects.map((p, i) => {
     const lines = [

@@ -3229,6 +3229,7 @@ export const fr: Messages = {
     approved: "Fiche technique {code} approuvée",
     notApproved: "Fiche technique {code} non approuvée",
     noDatasheet: "Aucune fiche technique sur la ligne",
+    datasheetHidden: "Fiche technique hors de vos accès : comptée comme non approuvée",
     form: {
       open: "Dates d'approvisionnement",
       title: "Dates d'approvisionnement de {tag}",
@@ -5037,7 +5038,7 @@ export const fr: Messages = {
       interfaces_overdue: "Éléments d'interface en retard",
       pm_questions_overdue: "Questions au maître d'œuvre en retard",
       supplies_to_order_soon:
-        "Approvisionnements à commander bientôt, fiche technique non approuvée",
+        "Approvisionnements à commander bientôt, fiche technique non approuvée (fenêtre de chaque projet)",
     },
   },
   library: {

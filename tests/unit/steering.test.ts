@@ -51,6 +51,7 @@ const supply = (equipmentId: string, workPackageId: string, over: Partial<Supply
       leadWeeks: 4,
       orderedOn: null,
       datasheet: null,
+      datasheetHidden: false,
       durations: {},
       ...over,
     },

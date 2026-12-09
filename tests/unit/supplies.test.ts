@@ -23,6 +23,7 @@ const base: SupplyIn = {
   leadWeeks: 10,
   orderedOn: null,
   datasheet: null,
+  datasheetHidden: false,
   durations: {
     client_review: { value: 21, level: "contract" },
     resubmission_margin: { value: 14, level: "entered" },
