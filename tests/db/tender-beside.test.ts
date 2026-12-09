@@ -12,7 +12,7 @@ import { readOfferBeside } from "@/lib/tender/beside.server";
 import { importTenderDrop, type TenderDecision } from "@/lib/tender/import.server";
 import { decideOfferItem, offerItems, recordOfferItem } from "@/lib/tender/items.server";
 import { CHANGE_ORDER_DOCX } from "../fixtures/baseline";
-import { buildCoverageFile, COVERAGE } from "../fixtures/tender";
+import { buildCoverageFile, COVERAGE, withoutIds } from "../fixtures/tender";
 import { type AccessProject, accessProject, ok } from "./access-setup";
 import type { Db } from "./helpers";
 import { importReturn, must } from "./register-setup";
@@ -164,7 +164,7 @@ describe("the offer beside a remark", () => {
     expect(panel?.rows[0]?.pieceName).toBe(COVERAGE.study.split("/").at(-1));
     // No amount anywhere in what the panel holds.
     for (const amount of [...COVERAGE.amounts, "43 210", "98765", "87654"])
-      expect(JSON.stringify(panel)).not.toContain(amount);
+      expect(withoutIds(JSON.stringify(panel))).not.toContain(amount);
   });
 
   it("is nothing to an account that does not read the tender file", async () => {
