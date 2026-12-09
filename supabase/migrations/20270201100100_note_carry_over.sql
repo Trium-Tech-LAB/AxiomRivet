@@ -1038,97 +1038,29 @@ AS $function$
     and k.created_at >= p_period_start and k.created_at < p_period_end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.send_feedback(p_subject_kind result_kind, p_subject_id uuid, p_category feedback_category, p_comment text DEFAULT NULL::text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+-- send_feedback: the 'note_item' branch also takes the row that carried a line over. Patched in
+-- place, as earlier migrations do, so the branches other migrations add are kept.
+do $$
 declare
-  v_project uuid;
-  v_key text;
-  v_version integer;
-  v_id uuid;
+  v_def text;
+  v_line constant text :=
+    E'      where n.id = p_subject_id and n.origin = \'llm\' and n.revises_id is null;\n';
 begin
-  perform public.require_aal2();
-  perform public.require_scope_of(p_subject_kind::text, p_subject_id);
-  case p_subject_kind
-    when 'check_result' then
-      select r.project_id, r.rule::text, r.rule_version into v_project, v_key, v_version
-      from public.check_result r where r.id = p_subject_id;
-    when 'assessment' then
-      select a.project_id, 'assessment', public.prompt_number(a.prompt_version)
-      into v_project, v_key, v_version
-      from public.assessment a where a.id = p_subject_id;
-    when 'requirement_version' then
-      select v.project_id, 'requirement_proposal', public.prompt_number(v.prompt_version)
-      into v_project, v_key, v_version
-      from public.requirement_version v where v.id = p_subject_id;
-    when 'intake_file' then
-      select i.project_id, 'piece_classification', public.prompt_number(i.prompt_version)
-      into v_project, v_key, v_version
-      from public.intake_file i where i.id = p_subject_id and i.origin = 'model';
-    when 'datasheet_row' then
-      select x.project_id, 'datasheet_comparison', public.prompt_number(c.prompt_version)
-      into v_project, v_key, v_version
-      from public.datasheet_row x
-      join public.datasheet_comparison c on c.id = x.comparison_id
-      where x.id = p_subject_id;
-    when 'interface_item_version' then
-      select x.project_id, 'interface_proposal', public.prompt_number(x.prompt_version)
-      into v_project, v_key, v_version
-      from public.interface_item_version x
-      where x.id = p_subject_id and x.origin = 'llm';
-    when 'assistant_exchange' then
-      select x.project_id, case x.kind when 'preset' then 'assistant_preset' else 'assistant' end, public.prompt_number(x.prompt_version)
-      into v_project, v_key, v_version
-      from public.assistant_exchange x
-      where x.id = p_subject_id and x.status <> 'error'
-        and (x.asked_by = auth.uid() or public.may_audit(x.project_id));
-    when 'note_item' then
-      select n.project_id, 'note_inventory', public.prompt_number(n.prompt_version)
-      into v_project, v_key, v_version
-      from public.note_item n
-      where n.id = p_subject_id and n.origin = 'llm' and n.revises_id is null;
-      -- R96: the row that carried a line over.
-      if v_project is null then
-        select k.project_id, 'note_carry_over', 1 into v_project, v_key, v_version
-        from public.note_item_carry k where k.row_id = p_subject_id;
-      end if;
-    when 'precedence_decision' then
-      select d.project_id, 'precedence', 1
-      into v_project, v_key, v_version
-      from public.precedence_decision d
-      where d.id = p_subject_id and d.basis = 'rule';
-    when 'tag_reading' then
-      select t.project_id, 'tag_reading',
-        (substring(t.engine from 'tags-([0-9]{1,6})'))::integer
-      into v_project, v_key, v_version
-      from public.tag_reading t where t.id = p_subject_id;
-    when 'baseline_finding' then
-      select f.project_id, 'baseline_' || f.pass::text, 1
-      into v_project, v_key, v_version
-      from public.baseline_finding f where f.id = p_subject_id;
-    when 'remark_sort' then
-      select s.project_id, 'remark_sort', public.prompt_number(s.prompt_version)
-      into v_project, v_key, v_version
-      from public.remark_sort s
-      where s.id = p_subject_id and s.origin = 'model'
-        and s.prompt_version is not null;
-    else
-      raise exception 'result not found' using errcode = 'insufficient_privilege';
-  end case;
-  if auth.uid() is null or v_project is null or not public.is_member(v_project) then
-    raise exception 'result not found' using errcode = 'insufficient_privilege';
+  v_def := pg_get_functiondef('public.send_feedback(public.result_kind, uuid, '
+    'public.feedback_category, text)'::regprocedure);
+  if position('note_item_carry' in v_def) = 0 then
+    if position(v_line in v_def) = 0 then
+      raise exception 'send_feedback: expected its note_item branch';
+    end if;
+    execute replace(v_def, v_line, v_line
+      || E'      -- R96: the row that carried a line over.\n'
+      || E'      if v_project is null then\n'
+      || E'        select k.project_id, \'note_carry_over\', 1 into v_project, v_key, v_version\n'
+      || E'        from public.note_item_carry k where k.row_id = p_subject_id;\n'
+      || E'      end if;\n');
   end if;
-  insert into public.feedback (project_id, subject_kind, subject_id, subject_key, subject_version,
-    category, comment, author_id)
-  values (v_project, p_subject_kind, p_subject_id, v_key, v_version, p_category,
-    nullif(btrim(p_comment), ''), auth.uid())
-  returning id into v_id;
-  return v_id;
 end;
-$function$;
+$$;
 
 -- 6. Grants --------------------------------------------------------------------------------------
 
