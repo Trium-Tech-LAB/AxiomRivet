@@ -16,7 +16,9 @@ specification and a flag on requests that fall outside the contract. A human val
   by ROADMAP.md, or the new step ROADMAP.md specifies. Version 1.7, the contract baseline
   review (steps R79 to R85, section "Contract baseline review" of ROADMAP.md), is approved too
   (2026-12-08), R82 included, and so is version 1.8, the tender file without amounts (steps R86
-  to R93, section "Tender file" of ROADMAP.md, 2026-12-08). Nothing beyond 1.8 is approved.
+  to R93, section "Tender file" of ROADMAP.md, 2026-12-08), and version 1.9, the daily exchanges
+  (steps R94 to R105, section "Daily exchanges" of ROADMAP.md, 2026-12-09). Nothing beyond 1.9
+  is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -131,6 +133,22 @@ source and is never cited to the client; quantities nobody validated are compare
 as written, never by the rule engine. No amount is read into a field, computed, shown or
 exported: prices, margins, budgets, the pricing of a change order and the comparison of
 suppliers' prices stay excluded.
+
+Version 1.9 adds exactly steps R94 to R105 of `docs/ROADMAP.md` (maintainer, 2026-12-09):
+questions to the project manager, with the relay of a design office's question, exported and
+never sent by the tool (R94); the project manager's late review returns, counted in days and
+never as a liability (R95); a note's inventory carried over to its next index, each item
+confirmed by a person and each check computed again by the engine, never copied, after an
+`expert` review of the design (R96); event e-mails to the members of a project, without any
+content (R97); three dates per equipment for long-lead supplies, with no price, supplier or
+order document (R98); the reviewer of each returned file (R99); the reconciliation between
+trades of electrical loads, then of control points, as possible gaps only, written values
+compared by the server and never by the rule engine (R100); the approval request form filled
+from lines a person validated (R101); the form check before a deposit and the transmittal slip
+(R102); the archive of a whole project, without the tender file (R103); the snag list of the
+handover imported from the project manager's sheet, with no capture on site (R104); and the
+settings taken from an earlier project (R105). The tool still sends nothing to the project
+manager, and document-management connectors stay excluded.
 
 Rules for building them:
 
