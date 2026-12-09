@@ -42,7 +42,7 @@ export async function readAsBuilt(db: Db, projectId: string): Promise<AsBuiltInd
     all((from, to) =>
       db
         .from("submission")
-        .select("id, document_code, revision, review_return(returned_on)")
+        .select("id, document_code, revision, review_return(id, returned_on, created_at)")
         .eq("project_id", projectId)
         .order("id")
         .range(from, to),
@@ -103,14 +103,18 @@ export async function readAsBuilt(db: Db, projectId: string): Promise<AsBuiltInd
   for (const d of deposits) at(d.entry_id, d.index_label).depositedOn = d.occurred_on;
   for (const s of submissions) {
     const entryId = entryOfCode.get(s.document_code);
-    // An index may be returned by several files: its return is complete with the last of them.
-    const returned = (s.review_return as { returned_on: string | null }[] | null) ?? [];
-    const last = returned
-      .map((r) => r.returned_on)
-      .filter((d): d is string => d !== null)
-      .sort()
-      .at(-1);
-    if (entryId && returned.length > 0) at(entryId, s.revision).returnedOn = last ?? null;
+    // An index may be returned by several files: the one received last decides, as in the
+    // register (its date, else the day it was imported), and the index takes that file's own
+    // date, none when it has none, never another reviewer's.
+    const returned =
+      (s.review_return as
+        | { id: string; returned_on: string | null; created_at: string }[]
+        | null) ?? [];
+    const deciding = returned.reduce<(typeof returned)[number] | null>(
+      (best, r) => (best === null || receivedAfter(r, best) ? r : best),
+      null,
+    );
+    if (entryId && deciding) at(entryId, s.revision).returnedOn = deciding.returned_on;
   }
 
   // The file of each revision as stored: the execution document we imported, else the design
@@ -133,6 +137,18 @@ export async function readAsBuilt(db: Db, projectId: string): Promise<AsBuiltInd
       });
 
   return buildIndex(entries, dates, files);
+}
+
+type Received = { id: string; returned_on: string | null; created_at: string };
+const receivedOn = (r: Received) =>
+  r.returned_on ?? new Date(r.created_at).toISOString().slice(0, 10);
+/** The order of `register_entry_state`: date received, then imported at, then id. */
+function receivedAfter(a: Received, b: Received) {
+  const [da, db] = [receivedOn(a), receivedOn(b)];
+  if (da !== db) return da > db;
+  const [ta, tb] = [Date.parse(a.created_at), Date.parse(b.created_at)];
+  if (ta !== tb) return ta > tb;
+  return a.id > b.id;
 }
 
 /** The index as an `.xlsx`, in the locale active at export time: the two lists of the screen. */
