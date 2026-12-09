@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { INTAKE_LIMITS } from "../intake/archive";
 import { requireUser } from "../supabase.server";
+import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
 import {
   examineTenderDrop,
   importTenderDrop,
@@ -134,4 +135,42 @@ export const downloadTenderPieceFn = createServerFn({ method: "POST" })
       fileName: file.fileName,
       base64: Buffer.from(file.bytes).toString("base64"),
     };
+  });
+
+const day = z.iso.date();
+
+/**
+ * R87: the pairs at a day and the latest reading, or null for an account that does not read the
+ * tender file.
+ */
+export const getTenderComparison = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid(), effectiveOn: day.optional() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderComparison(supabase, data.projectId, data.effectiveOn);
+  });
+
+/** A person pairs a tender piece with a signed one, says it has none, or undoes the decision. */
+export const recordTenderPairFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      pieceId: z.uuid(),
+      decision: z.enum(["paired", "no_counterpart", "undecided"]),
+      documentId: z.uuid().nullish(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordTenderPair(supabase, data.pieceId, data.decision, data.documentId ?? null);
+  });
+
+/** Compares the confirmed pairs at a day and records the reading. */
+export const runTenderComparisonFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), effectiveOn: day }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const result = await runTenderComparison(supabase, data.projectId, data.effectiveOn);
+    return result.ok ? { ok: true as const } : result;
   });

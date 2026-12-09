@@ -383,4 +383,71 @@ describe("an administrator does not check or approve", () => {
     expect(passed && granted.error === null).toBe(false);
     expect(ownerOf()).toBe(passed ? second.userId : owner.userId);
   });
+
+  it("keeps the administrator role of an account a transfer makes the owner", async () => {
+    // A project of its own: the test before leaves the owner to whichever session came first.
+    const [first, next, other] = await Promise.all([newUser(), newUser(), newUser()]);
+    const project = (
+      await must(first.db.from("project").insert({ name: "Revocation" }).select("id").single())
+    ).id;
+    const internal = (
+      await must(
+        first.db
+          .from("party")
+          .select("id")
+          .eq("project_id", project)
+          .eq("kind", "internal")
+          .single(),
+      )
+    ).id;
+    for (const who of [next, other]) {
+      await must(first.db.rpc("add_party_member", { p_party_id: internal, p_email: who.email }));
+      await must(
+        first.db.rpc("grant_role", {
+          p_project_id: project,
+          p_email: who.email,
+          p_role: "administrator",
+        }),
+      );
+    }
+    // One session passes the project to `next`, already an administrator, and stays open for
+    // two seconds; meanwhile another administrator takes that role from `next`. The revocation
+    // waits for the transfer and then meets an owner.
+    const claims = JSON.stringify({ sub: first.userId, aal: "aal2", role: "authenticated" });
+    const session = spawn(
+      "psql",
+      [
+        DB_URL,
+        "-q",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        `begin;
+         select set_config('request.jwt.claims', '${claims}', true);
+         set local role authenticated;
+         select public.transfer_project_ownership('${project}', '${next.userId}', 'Race');
+         select pg_sleep(2);
+         commit;`,
+      ],
+      { stdio: "ignore" },
+    );
+    const transferred = new Promise<boolean>((resolve) =>
+      session.on("close", (status) => resolve(status === 0)),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const revoked = await other.db.rpc("revoke_role", {
+      p_project_id: project,
+      p_user_id: next.userId,
+      p_role: "administrator",
+    });
+    expect(await transferred).toBe(true);
+    expect(ownerSql(`select owner_id from public.project where id = '${project}'`).trim()).toBe(
+      next.userId,
+    );
+    expect(revoked.error?.message).toMatch(/this administrator role cannot be removed/);
+    expect(
+      ownerSql(`select count(*) from public.project_member where project_id = '${project}'
+        and user_id = '${next.userId}' and role = 'administrator'`).trim(),
+    ).toBe("1");
+  });
 });
