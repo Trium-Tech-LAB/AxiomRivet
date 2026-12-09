@@ -5,6 +5,14 @@ const TIMING = "tests/db/access-timing.test.ts";
 // other result of that rule is then to revalidate ("the rule was revised"). It runs by itself.
 const CATALOG = "tests/db/sampled-audit.test.ts";
 
+// The setting that lets the text of a tender piece go to the model is one row for the whole
+// database (R90). Each file that turns it on and off runs by itself, one after the other.
+const SETTING = [
+  "tests/db/tender-items.test.ts",
+  "tests/db/tender-item-audit.test.ts",
+  "tests/db/tender-quotes.test.ts",
+];
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
@@ -24,17 +32,33 @@ export default defineConfig({
         test: {
           name: "main",
           include: ["tests/unit/**/*.test.ts", "tests/db/**/*.test.ts"],
-          exclude: [TIMING, CATALOG],
+          exclude: [TIMING, CATALOG, ...SETTING],
           sequence: { groupOrder: 0 },
+        },
+      },
+      ...SETTING.map((file, index) => ({
+        extends: true as const,
+        test: {
+          name: `setting-${index + 1}`,
+          include: [file],
+          sequence: { groupOrder: index + 1 },
+        },
+      })),
+      {
+        extends: true,
+        test: {
+          name: "catalog",
+          include: [CATALOG],
+          sequence: { groupOrder: SETTING.length + 1 },
         },
       },
       {
         extends: true,
-        test: { name: "catalog", include: [CATALOG], sequence: { groupOrder: 1 } },
-      },
-      {
-        extends: true,
-        test: { name: "timing", include: [TIMING], sequence: { groupOrder: 2 } },
+        test: {
+          name: "timing",
+          include: [TIMING],
+          sequence: { groupOrder: SETTING.length + 2 },
+        },
       },
     ],
   },

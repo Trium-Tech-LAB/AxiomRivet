@@ -74,15 +74,18 @@ const tenderObjects = () =>
 
 /**
  * The tables of the schema one of whose rows, written as text, matches: a data-only reading of
- * the whole database, table by table. Only fixed patterns of this file are passed.
+ * the whole database, table by table. Only fixed patterns of this file are passed. Identifiers
+ * and digests are taken out of the row first: the end of one beside the start of the next reads
+ * as digits around a comma, which an amount's pattern matches by chance once in a while.
  */
 const tablesHolding = (operator: "~" | "like", pattern: string) =>
   ownerSql(`select coalesce(string_agg(c.relname, ' ' order by c.relname), '')
     from pg_class c join pg_namespace s on s.oid = c.relnamespace
     where s.nspname = 'public' and c.relkind = 'r'
       and (xpath('/row/n/text()', query_to_xml(
-        format('select count(*) as n from public.%I x where x::text ${operator} %L', c.relname,
-          '${pattern}'), false, true, '')))[1]::text::bigint > 0`);
+        format('select count(*) as n from public.%I x where regexp_replace(x::text, %L, %L, %L) ${operator} %L',
+          c.relname, '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32,}',
+          '', 'g', '${pattern}'), false, true, '')))[1]::text::bigint > 0`);
 
 /** What an account reads of each tender table, as row counts. */
 async function reads(db: Db) {
@@ -631,24 +634,79 @@ describe("the first separation: the offer and the contract", () => {
     // No view reads a tender table, and no function but the tender file's own names one.
     expect(count(`pg_views where schemaname = 'public' and definition like '%tender\\_%'`)).toBe(0);
     const functions = ownerSql(`select p.proname from pg_proc p
-      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding)'
+      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding|sampled|item|model|quote|priced_reference)'
       order by 1`).split("\n");
     expect(functions).toEqual([
       "account_reads_tender",
+      // R90: the offer assumptions register and its runs.
+      "claim_tender_item_call",
+      // R91: the quotes: a call of a comparison claimed, and what it returned.
+      "claim_tender_quote_call",
+      // R89b: a campaign of the sampled audit of the tender file's findings.
+      "create_tender_sampled_audit",
+      "decide_tender_item",
+      "end_tender_item_run",
+      // R89: the export of feedback leaves the rows on a finding of the tender file out for an
+      // account that does not read it; it names the kind and reads no tender table.
+      "feedback_export",
       "grant_tender_reader",
       "import_tender_piece",
       // R88: the readings of the pricing coverage.
       "record_tender_coverage",
+      "record_tender_item",
+      "record_tender_item_fate",
+      "record_tender_item_scan",
       // R87: the pairs and the readings of the comparison with the signed baseline.
       "record_tender_pair",
+      // R91: the reference priced for a line, a comparison and the detail of a quote.
+      "record_tender_priced_reference",
+      "record_tender_quote_comparison",
+      "record_tender_quote_detail",
       "record_tender_reading",
+      // R89b: a verdict on a drawn finding.
+      "record_tender_sampled_audit_verdict",
       "record_tender_standing",
+      // R89: feedback on a finding (R5a) reads its project and its pass, and nothing else of
+      // it, for an account that reads the tender file.
+      "require_scope_of",
+      "send_feedback",
+      // R90: the deployment's setting, off by default.
+      "set_tender_model_setting",
+      "set_tender_quote_line",
+      "start_tender_item_run",
+      // R89b: the findings a campaign draws from, each once.
+      "tender_audit_population",
+      // R89: whether a finding cites the contract side, the register and the status of a finding.
+      "tender_finding_contract_sided",
+      // R91: the version of the feature a finding was recorded under, for feedback and the
+      // sampled audit.
+      "tender_finding_subject_version",
+      "tender_item_guard",
+      "tender_item_packages",
+      "tender_item_people",
+      "tender_item_remaining",
+      "tender_item_rows",
+      "tender_item_version_guard",
+      "tender_model_enabled",
+      "tender_model_guard",
+      "tender_model_on",
       "tender_pairs_at",
       "tender_piece_counts",
+      // R91: the reading of the pass written by the database, a quote as a writer reaches it,
+      // the links in force, the check of every row of a comparison, and the validity dates.
+      "tender_priced_reading",
+      "tender_quote_for_writer",
+      "tender_quote_links",
+      "tender_quote_row_citations",
+      "tender_quote_validity",
       "tender_reader_follow",
       "tender_reader_named",
       "tender_reader_recheck",
       "tender_readers",
+      "tender_register",
+      // R89b: the counts of a campaign.
+      "tender_sampled_audit_report",
+      "triage_tender_finding",
       "withdraw_tender_reader",
     ]);
   });
@@ -854,7 +912,7 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(6);
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(22);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the

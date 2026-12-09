@@ -822,6 +822,7 @@ function Findings({ run }: { run: RunView }) {
 }
 
 function FindingCard({ finding: f, open }: { finding: FindingView; open: boolean }) {
+  const { projectId } = Route.useParams();
   const t = useT();
   const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
   const status: TriageStatus = f.triage?.status ?? "to_triage";
@@ -896,6 +897,16 @@ function FindingCard({ finding: f, open }: { finding: FindingView; open: boolean
       <div className="flex flex-wrap items-start gap-2">
         {open && <TriageForm finding={f} />}
         <FeedbackButton kind="baseline_finding" subjectId={f.id} />
+        {status === "question" && (
+          <Link
+            to="/projects/$projectId/pm-questions"
+            params={{ projectId }}
+            search={{ finding: f.id }}
+            className="text-sm text-link hover:underline"
+          >
+            {t("pmQuestions.fromFinding")}
+          </Link>
+        )}
       </div>
     </li>
   );

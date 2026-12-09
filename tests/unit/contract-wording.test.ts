@@ -12,6 +12,8 @@ const ONLY_CCTP = /\bCCTP\b|specification|cahier des clauses techniques/i;
 // beside the other, never the CCTP as the contract. Only these keys, by name.
 const PIECE_KIND_PAIRS = new Set([
   "baselineReview.passes.cctp_dpgf",
+  // The same pass as a subject of the validation catalog.
+  "validations.features.baseline_cctp_dpgf",
   "baselineReview.counts.leafArticles",
   "baselineReview.counts.articlesWithoutNumber",
   "baselineReview.findings.kinds.article_without_row",
