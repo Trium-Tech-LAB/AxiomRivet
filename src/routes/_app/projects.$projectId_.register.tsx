@@ -227,6 +227,14 @@ function RegisterScreen() {
                     </td>
                     <td className="px-3 py-3">
                       <span data-testid="status">{t(`register.statuses.${statusOf(row)}`)}</span>
+                      {register.waitingForAnswer.includes(row.entryId) && (
+                        <div
+                          className="mt-1 w-fit rounded-md bg-muted px-1.5 text-xs font-semibold"
+                          data-testid="waiting-for-answer"
+                        >
+                          {t("pmQuestions.waiting")}
+                        </div>
+                      )}
                       <div className="text-xs text-muted-foreground">
                         {row.recordedStatus
                           ? `${t("register.recorded", { reason: row.recordedReason ?? "" })} · ${t("register.derived", { status: t(`register.statuses.${row.derivedStatus}`) })}`
@@ -297,6 +305,7 @@ function RegisterScreen() {
           office={register.offices[register.entry.row.entryId]}
           parties={register.parties}
           links={links}
+          internal={register.internal}
         />
       )}
       {register.entry && register.internal && (
