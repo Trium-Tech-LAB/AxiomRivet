@@ -224,6 +224,7 @@ create function public.pm_source_readable(
   p_relayed_question_id uuid
 ) returns boolean
 language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
   select case
     when p_fragment_id is not null then public.pm_fragment_readable(p_project_id, p_fragment_id)
     when p_comment_id is not null then coalesce((
@@ -243,6 +244,7 @@ $$;
  */
 create function public.pm_question_readable(p_question_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
   select coalesce((
     select public.pm_question_actor(q.project_id)
       and (
@@ -665,6 +667,7 @@ $$;
  */
 create function public.pm_question_has_change_order(p_question_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
   select public.pm_question_readable(p_question_id) and exists (
     select 1 from (
       select distinct on (l.document_id) l.linked
@@ -683,6 +686,7 @@ $$;
  */
 create function public.pm_waiting_entries(p_project_id uuid) returns setof uuid
 language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
   select distinct e.id
   from public.pm_question p
   left join public.question r on r.id = p.relayed_question_id
