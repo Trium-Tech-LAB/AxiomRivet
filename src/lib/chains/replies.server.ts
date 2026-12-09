@@ -6,7 +6,6 @@ import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
-import { remarkRoutes } from "./routes.server";
 import { attachReplies, type Remark } from "./threads";
 
 type Client = SupabaseClient<Database>;
@@ -154,7 +153,6 @@ async function attachByReference(supabase: Client, projectId: string, documentId
 export async function remarksOf(
   supabase: Client,
   documentId: string,
-  returnId?: string,
 ): Promise<(Remark & { ordinal: number })[]> {
   const rows = await supabase
     .from("comment")
@@ -162,22 +160,14 @@ export async function remarksOf(
     .eq("document_id", documentId)
     .order("ordinal");
   if (rows.error) throw new Error(rows.error.message);
-  // The remarks of one return of the file: those it holds.
-  let routed: Set<string> | null = null;
-  if (returnId) {
-    const routes = await remarkRoutes(supabase, documentId);
-    routed = new Set([...routes].filter(([, r]) => r.returnId === returnId).map(([id]) => id));
-  }
-  return rows.data
-    .filter((c) => !routed || routed.has(c.id))
-    .map((c) => {
-      const anchor = (c.anchor ?? {}) as { page?: unknown; rect?: unknown };
-      return {
-        id: c.id,
-        ordinal: c.ordinal,
-        page: typeof anchor.page === "number" ? anchor.page : null,
-        rect: Array.isArray(anchor.rect) ? (anchor.rect as number[]) : null,
-        text: c.original_text,
-      };
-    });
+  return rows.data.map((c) => {
+    const anchor = (c.anchor ?? {}) as { page?: unknown; rect?: unknown };
+    return {
+      id: c.id,
+      ordinal: c.ordinal,
+      page: typeof anchor.page === "number" ? anchor.page : null,
+      rect: Array.isArray(anchor.rect) ? (anchor.rect as number[]) : null,
+      text: c.original_text,
+    };
+  });
 }

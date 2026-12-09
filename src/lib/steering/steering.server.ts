@@ -357,12 +357,14 @@ async function readHours(supabase: Client, projectId: string) {
         .from("return_remark")
         .select("submission_id")
         .eq("project_id", projectId)
+        .eq("about", true)
         .order("comment_id")
         .range(from, to),
     ),
   ]);
   // The remarks of an index are those routed to its return: a sheet returned for several
-  // documents counts each remark once, on the document it is about.
+  // documents counts each remark once, on the document it is about; a remark naming a document
+  // the file is not attached to is about none of them and counts nowhere.
   const submissionOf = new Map(submissions.map((s) => [s.id, s]));
   const remarksOf = new Map<string, number>();
   for (const r of returns) {

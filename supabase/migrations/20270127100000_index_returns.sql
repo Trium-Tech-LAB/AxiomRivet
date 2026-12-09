@@ -221,7 +221,7 @@ left join lateral (
 left join lateral (
   select count(*) as rework from public.return_remark m
   join public.remark_sort_state x on x.comment_id = m.comment_id
-  where m.submission_id = returned.submission_id and x.action = 'rework'
+  where m.submission_id = returned.submission_id and m.about and x.action = 'rework'
 ) rw on true
 left join lateral (
   select r.status, r.reason, r.created_by from public.register_status_record r
