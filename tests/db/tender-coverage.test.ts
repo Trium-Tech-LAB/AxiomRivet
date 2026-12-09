@@ -456,6 +456,13 @@ describe("what a coverage reading takes from its caller", () => {
     );
     expect(earlier.error).toMatchObject({ code: "23514" });
     expect(earlier.error?.message).toMatch(/^finding 1: a source is a passage/);
+    // The recording function of the comparison (R87) writes no reading of this pass.
+    const otherFunction = await t.owner.db.rpc("record_tender_reading", {
+      p_project_id: t.projectId,
+      p_pass: "pricing_coverage",
+      p_effective_on: TODAY,
+    });
+    expect(otherFunction.error?.code).toBe("22023");
     // Two findings of one kind on one object are one too many.
     const twice = {
       ...base,

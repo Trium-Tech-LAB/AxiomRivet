@@ -362,7 +362,8 @@ export async function runTenderComparison(
       add(compared.counts);
     }
   }
-  if (findings.length > 5000) return { ok: false, error: "tooManyFindings" };
+  // What `record_tender_reading` checks and stores within the time a call has.
+  if (findings.length > 1500) return { ok: false, error: "tooManyFindings" };
 
   const recorded = await supabase.rpc("record_tender_reading", {
     p_project_id: projectId,
@@ -378,6 +379,8 @@ export async function runTenderComparison(
     if (recorded.error.code === "42501") return { ok: false, error: "forbidden" };
     // A pair decided otherwise between the reading of the pairs and the recording.
     if (recorded.error.code === "AR121") return { ok: false, error: "pairsChanged" };
+    // The call ran out of time: more than the database checks and stores in one reading.
+    if (recorded.error.code === "57014") return { ok: false, error: "tooManyFindings" };
     throw new Error(`record_tender_reading: ${recorded.error.code}`);
   }
   return { ok: true, readingId: recorded.data };
