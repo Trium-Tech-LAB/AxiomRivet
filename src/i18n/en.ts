@@ -3917,13 +3917,14 @@ export const en = {
       noPart: "This archive has no such part.",
       failed: "The archive could not be built. Try again.",
     },
-    fileName: "project-archive",
+    fileName: "project-archive-{id}-part-{part}.zip",
     adminTitle: "Archive a project",
     adminIntro: "As a deployment administrator, you can archive any project of the deployment.",
     chooseProject: "Project",
     manifest: {
       title: "Archive of a project",
-      requested: "Asked for on {date} (UTC). The files are those stored at that instant.",
+      requested:
+        "Asked for on {date} (UTC). The files are those stored at that instant; the rows and the audit trail are read when this part is downloaded.",
       parts: "Parts: {count}. Part 0 holds this manifest; the other parts hold the files.",
       contentTitle: "Content",
       files:
@@ -3935,11 +3936,13 @@ export const en = {
         "- A result of a rule or of a model-based feature that no practitioner validated is not validated, indicative result: see the columns validation_status, indicative and displayed_state of displayed_check_result, and the status of each proposal.",
       auditTitle: "Audit trail",
       audit:
-        "audit/events.jsonl holds the project's rows of the audit chain up to the chain's head at the request (sequence {seq}). Each row's hash is the SHA-256 of the previous hash followed by its payload, and can be checked alone. Tying them to the rest of the chain needs the deployment's whole chain (pnpm audit:verify on the server).",
+        "audit/events.jsonl holds the project's rows of the audit chain, read after the rows, up to sequence {seq}. Each row's hash is the SHA-256 of the previous hash followed by its payload, and can be checked alone. Tying them to the rest of the chain needs the deployment's whole chain (pnpm audit:verify on the server).",
       anchors:
         "audit/anchors.jsonl holds the anchors of the deployment recorded after the first of these rows: heads of the whole chain, which the archive alone does not prove.",
-      noAnchors:
+      noAnchorFile:
         "No anchor file was found on the server: anchors are often kept on another machine.",
+      noAnchorAfter:
+        "The server's anchor file holds no anchor recorded after the first of these rows: the next anchor will cover them.",
       leftOutTitle: "Left out of every archive",
       leftOut: {
         tender:
@@ -3956,6 +3959,8 @@ export const en = {
         "Stored under the project but named by no row (a drop nobody confirmed, for instance), not included: {count}. They are named in manifest.json.",
       addedAfter:
         "Named by a row read after the request but not in its files: {count}. They are named in manifest.json; ask for a new archive to include them.",
+      tooLarge:
+        "Larger than a part, so not served through the browser: {count}. They are named in manifest.json with their SHA-256; the operator copies them from the server's storage.",
       notImported: "This archive is evidence to keep; the tool does not import it back.",
     },
   },

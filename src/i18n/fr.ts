@@ -3976,14 +3976,15 @@ export const fr: Messages = {
       noPart: "Cette archive n'a pas cette partie.",
       failed: "L'archive n'a pas pu être construite. Réessayez.",
     },
-    fileName: "archive-projet",
+    fileName: "archive-projet-{id}-partie-{part}.zip",
     adminTitle: "Archiver un projet",
     adminIntro:
       "En tant qu'administrateur du déploiement, vous pouvez archiver tout projet du déploiement.",
     chooseProject: "Projet",
     manifest: {
       title: "Archive d'un projet",
-      requested: "Demandée le {date} (UTC). Les fichiers sont ceux stockés à cet instant.",
+      requested:
+        "Demandée le {date} (UTC). Les fichiers sont ceux stockés à cet instant ; les lignes et la piste d'audit sont lues au téléchargement de cette partie.",
       parts:
         "Parties : {count}. La partie 0 contient ce manifeste ; les autres contiennent les fichiers.",
       contentTitle: "Contenu",
@@ -3996,11 +3997,13 @@ export const fr: Messages = {
         "- Un résultat d'une règle ou d'une fonction fondée sur le modèle qu'aucun praticien n'a validée est non validé, résultat indicatif : voir les colonnes validation_status, indicative et displayed_state de displayed_check_result, et le statut de chaque proposition.",
       auditTitle: "Journal d'audit",
       audit:
-        "audit/events.jsonl contient les lignes du projet dans la chaîne d'audit jusqu'à la tête de la chaîne au moment de la demande (séquence {seq}). L'empreinte de chaque ligne est le SHA-256 de l'empreinte précédente suivie de son contenu, et se vérifie seule. Les rattacher au reste de la chaîne demande la chaîne entière du déploiement (pnpm audit:verify sur le serveur).",
+        "audit/events.jsonl contient les lignes du projet dans la chaîne d'audit, lues après les lignes des tables, jusqu'à la séquence {seq}. L'empreinte de chaque ligne est le SHA-256 de l'empreinte précédente suivie de son contenu, et se vérifie seule. Les rattacher au reste de la chaîne demande la chaîne entière du déploiement (pnpm audit:verify sur le serveur).",
       anchors:
         "audit/anchors.jsonl contient les ancres du déploiement inscrites après la première de ces lignes : des têtes de la chaîne entière, que l'archive seule ne prouve pas.",
-      noAnchors:
+      noAnchorFile:
         "Aucun fichier d'ancres n'a été trouvé sur le serveur : les ancres sont souvent gardées sur une autre machine.",
+      noAnchorAfter:
+        "Le fichier d'ancres du serveur ne contient aucune ancre inscrite après la première de ces lignes : la prochaine ancre les couvrira.",
       leftOutTitle: "Laissé hors de toute archive",
       leftOut: {
         tender:
@@ -4017,6 +4020,8 @@ export const fr: Messages = {
         "Stockés sous le projet mais nommés par aucune ligne (un dépôt que personne n'a confirmé, par exemple), non inclus : {count}. Ils sont nommés dans manifest.json.",
       addedAfter:
         "Nommés par une ligne lue après la demande mais absents de ses fichiers : {count}. Ils sont nommés dans manifest.json ; demandez une nouvelle archive pour les inclure.",
+      tooLarge:
+        "Plus gros qu'une partie, donc non servis par le navigateur : {count}. Ils sont nommés dans manifest.json avec leur SHA-256 ; l'exploitant les copie depuis le stockage du serveur.",
       notImported: "Cette archive est une preuve à conserver ; l'outil ne la réimporte pas.",
     },
   },

@@ -31,7 +31,10 @@ export const downloadArchivePart = createServerFn({ method: "POST" })
     if (!result.ok) return result;
     return {
       ok: true as const,
-      fileName: `${translate(locale, "archive.fileName")}-${data.archiveId.slice(0, 8)}-part-${data.part}.zip`,
+      fileName: translate(locale, "archive.fileName", {
+        id: data.archiveId.slice(0, 8),
+        part: data.part,
+      }),
       base64: Buffer.from(result.bytes).toString("base64"),
     };
   });

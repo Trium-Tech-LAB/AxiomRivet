@@ -8705,6 +8705,11 @@ isOneToOne: false
 "project_archive_part":
 { Args: { "p_archive_id": string,"p_part": number }; Returns: Json
                            },
+"project_archive_results":
+{ Args: { "p_archive_id": string }; Returns: {
+              "actor_id": string,"assurance": Database["public"]['Enums']["assurance_level"],"certificate": Json,"check_id": string,"computed_indicative": boolean,"created_at": string,"displayed_computed_state": string,"displayed_state": string,"engine_output": Json,"id": string,"indicative": boolean,"input_ids": (string)[],"is_current": boolean,"project_id": string,"proof": Json,"reason": string,"requirement_version_id": string,"rule": Database["public"]['Enums']["check_rule"],"rule_version": number,"seq": number,"snapshot": Json,"snapshot_digest": string,"unit": string,"validation_status": Database["public"]['Enums']["validation_status"],"value_decimal": string,"value_den": string,"value_num": string
+            }[]
+                           },
 "project_archive_standard_objects":
 { Args: { "p_project_id": string }; Returns: string[]
                            },

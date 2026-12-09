@@ -8,7 +8,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { findBannedWords } from "@/i18n/banned-words";
 import { buildPart, listArchives, requestArchive } from "@/lib/archive/archive.server";
 import { ARCHIVED, LEFT_OUT, OMITTED_COLUMNS } from "@/lib/archive/tables";
+import { runCheck } from "@/lib/checks/run.server";
 import { addExternal } from "./access-setup";
+import { currentResult, ductCheck, projectWithAirVelocity } from "./checks-setup";
 import { depositFile } from "./deposit-setup";
 import { DB_URL, newUser, ownerSql, serviceClient } from "./helpers";
 import { must, newEntry, registerTeam } from "./register-setup";
@@ -121,7 +123,9 @@ beforeAll(async () => {
   ownerSql(`insert into public.feedback (project_id, subject_kind, subject_id, subject_key,
     category, comment, author_id) values ('${p}', 'tender_finding', gen_random_uuid(),
     '${TENDER}', 'wrong', null, '${t.owner.userId}')`);
-  ownerSql(`insert into public.invitation (project_id, party_id, email, locale, token_hash,
+  // Past the rate limit of invitations, which another test file may be using up.
+  ownerSql(`set session_replication_role = replica;
+    insert into public.invitation (project_id, party_id, email, locale, token_hash,
     created_by) values ('${p}', '${party}', 'office@example.test', 'en', '${TOKEN}',
     '${t.owner.userId}')`);
 }, 120_000);
@@ -277,4 +281,36 @@ describe("an archive of the project", () => {
     expect(manifest.length).toBeGreaterThan(0);
     expect(findBannedWords(manifest)).toEqual([]);
   });
+});
+
+describe("the check results of an archive", () => {
+  it("holds each result as its project's members see it, for an administrator too", async () => {
+    const owner = await newUser();
+    const { projectId, requirementId } = await projectWithAirVelocity(owner.db);
+    const { checkId } = await ductCheck(owner.db, projectId, requirementId);
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const shown = await must(currentResult(owner.db, checkId));
+    expect(shown.displayed_state).not.toBeNull();
+
+    for (const who of [owner, admin]) {
+      const asked = await requestArchive(who.db, projectId);
+      if (!asked.ok) throw new Error(asked.error);
+      const part = await buildPart(who.db, asked.archiveId, 0, "en");
+      if (!part.ok) throw new Error(part.error);
+      const rows = new TextDecoder()
+        .decode(unzipSync(part.bytes)["data/displayed_check_result.jsonl"])
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      const archived = rows.find((r) => r.id === shown.id);
+      expect(archived).toMatchObject({
+        displayed_state: shown.displayed_state,
+        assurance: shown.assurance,
+        value_num: shown.value_num,
+        validation_status: shown.validation_status,
+        indicative: shown.indicative,
+        is_current: true,
+      });
+    }
+  }, 120_000);
 });

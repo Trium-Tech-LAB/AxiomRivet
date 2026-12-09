@@ -310,7 +310,8 @@ describe("the catalog (design test 2)", () => {
         'record_tender_quote_comparison', 'keeps_reviewers', 'keep_reviewer',
         'name_file_reviewer', 'start_reviewer_codes', 'save_approval_form_template',
         'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread',
-        'require_project_archiver', 'request_project_archive', 'project_archive_part'])
+        'require_project_archiver', 'request_project_archive', 'project_archive_part',
+        'project_archive_results'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -765,7 +766,11 @@ describe("the catalog (design test 2)", () => {
       // 1.9, R103: the archive of a project is asked for and each part downloaded by its current
       // owner or a deployment administrator (require_project_archiver), checked again at each
       // part, an active account only.
-      projectArchive: ["project_archive_part", "request_project_archive"],
+      projectArchive: [
+        "project_archive_part",
+        "project_archive_results",
+        "request_project_archive",
+      ],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

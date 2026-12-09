@@ -7,6 +7,7 @@
 // read through its explicit list of columns (tables.ts); the exclusions are applied on the rows
 // read (rules.ts). Logs carry counts only.
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { zipSync } from "fflate";
@@ -18,6 +19,7 @@ import {
   archiveRows,
   cell,
   DISPLAYED_CHECK_RESULT,
+  dropTenderChildren,
   REGISTERS,
   type Row,
   type Scope,
@@ -38,7 +40,13 @@ const planItem = (v: unknown) => {
 };
 type Item = ReturnType<typeof planItem>;
 type PlanPart = { package: string | null; items: Item[] };
-type Plan = { parts: PlanPart[]; unlisted: { name: string; bytes: number | null }[] };
+type TooLarge = Item & { package: string | null };
+type Plan = {
+  parts: PlanPart[];
+  unlisted: { name: string; bytes: number | null }[];
+  /** Files larger than a part: named with their digest, not served through the browser. */
+  tooLarge: TooLarge[];
+};
 
 export type ArchiveSummary = {
   id: string;
@@ -48,16 +56,22 @@ export type ArchiveSummary = {
 };
 
 export type ArchiveRefusal = "forbidden" | "noPart";
-const refusal = (error: { code?: string } | null): ArchiveRefusal | null =>
-  !error ? null : error.code === "AR228" ? "noPart" : "forbidden";
+/** A refusal the person can act on; any other error is thrown, and shown as a failure. */
+function refusal(error: { code?: string } | null): ArchiveRefusal | null {
+  if (!error) return null;
+  if (error.code === "AR228") return "noPart";
+  if (error.code === "42501") return "forbidden";
+  throw new Error(`archive: database error ${error.code ?? "unknown"}`);
+}
 
 /** Asks for an archive of the project; the database checks who asks and freezes the plan. */
 export async function requestArchive(supabase: Client, projectId: string) {
   const { data, error } = await supabase.rpc("request_project_archive", {
     p_project_id: projectId,
   });
-  if (error) return { ok: false as const, error: refusal(error) ?? "forbidden" };
-  return { ok: true as const, archiveId: data };
+  const refused = refusal(error);
+  if (refused) return { ok: false as const, error: refused };
+  return { ok: true as const, archiveId: data as string };
 }
 
 /** The archives of a project, latest first, as the owner or a deployment administrator reads them. */
@@ -70,7 +84,7 @@ export async function listArchives(supabase: Client, projectId: string): Promise
     .limit(20);
   if (error) throw new Error(error.message);
   return (data ?? []).map((a) => {
-    const plan = a.plan as unknown as Plan;
+    const plan = a.plan as unknown as Pick<Plan, "parts">;
     return {
       id: a.id,
       requestedAt: a.created_at,
@@ -131,8 +145,10 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
  * in the locale active now.
  */
 async function rowsPart(
+  supabase: Client,
   service: Client,
   frame: {
+    archiveId: string;
     projectId: string;
     requestedAt: string;
     auditSeq: number;
@@ -157,20 +173,23 @@ async function rowsPart(
   const counts: Record<string, number> = {};
   const tables: Record<string, Row[]> = {};
   const dropped = new Set<string>();
+  const tender = new Set<string>();
   for (const [table, columns] of Object.entries(ARCHIVED)) {
     const read = archiveRows(table, await readTable(db, table, columns, projectId), scope);
     for (const id of read.dropped) dropped.add(id);
+    for (const id of read.tender) tender.add(id);
     tables[table] = read.rows;
   }
-  // A triage of a feedback left out is left out with it.
-  tables.feedback_triage = (tables.feedback_triage ?? []).filter((r) => {
-    const out = dropped.has(String(r.feedback_id));
-    if (out) dropped.add(String(r.id));
-    return !out;
-  });
+  // A row that points at a row of a tender kind left out (a feedback's triage, a sampled
+  // audit's verdict) is left out with it, and so on until none is left.
+  for (const id of dropTenderChildren(tables, tender)) dropped.add(id);
+  // The check results as the screens show them, from the database with the person's session:
+  // the view's own scope is a member's, which a deployment administrator does not have.
   tables.displayed_check_result = archiveRows(
     "displayed_check_result",
-    await readTable(db, "displayed_check_result", DISPLAYED_CHECK_RESULT, projectId),
+    await every((from, to) =>
+      supabase.rpc("project_archive_results", { p_archive_id: frame.archiveId }).range(from, to),
+    ),
     scope,
   ).rows;
   for (const [table, rows] of Object.entries(tables)) {
@@ -178,8 +197,9 @@ async function rowsPart(
     counts[table] = rows.length;
   }
 
-  // The project's rows of the audit chain, up to the head at the request; none of a table left
-  // out, nor of a row left out.
+  // The project's rows of the audit chain, read after the tables so that every row read has its
+  // event (the tables are read now, the files were planned at the request); none of a table
+  // left out, nor of a row left out.
   const audit = (
     await every((from, to) =>
       service
@@ -188,7 +208,6 @@ async function rowsPart(
           "seq, project_id, actor_id, action, table_name, row_id, snapshot_digest, created_at, payload, prev_hash, hash",
         )
         .eq("project_id", projectId)
-        .lte("seq", frame.auditSeq)
         .order("seq")
         .range(from, to),
     )
@@ -202,6 +221,8 @@ async function rowsPart(
   );
   entries["audit/events.jsonl"] = jsonLines(audit);
   const first = Number(audit[0]?.seq ?? Number.POSITIVE_INFINITY);
+  const lastEvent = audit.at(-1);
+  const anchorFileFound = existsSync(anchorFile());
   const anchors = readAnchors(anchorFile())
     .filter((a) => a.seq >= first)
     .map(({ at, seq, hash }) => ({ at, seq, hash }));
@@ -232,8 +253,11 @@ async function rowsPart(
     ...(tables.document ?? []).map((d) => d.storage_path),
     ...(tables.index_file ?? []).map((f) => f.storage_path),
     ...(tables.comment ?? []).map((c) => c.snapshot_path),
-  ].filter((n): n is string => typeof n === "string" && !standard.has(n));
-  const addedAfter = [...new Set(named.filter((n) => !planned.has(n)))].sort();
+  ].filter(
+    (n): n is string => typeof n === "string" && n.startsWith(`${projectId}/`) && !standard.has(n),
+  );
+  const tooLarge = new Set(frame.plan.tooLarge.map((f) => f.name));
+  const addedAfter = [...new Set(named.filter((n) => !planned.has(n) && !tooLarge.has(n)))].sort();
 
   const manifest = {
     format: "axiomrivet-project-archive/1",
@@ -242,9 +266,14 @@ async function rowsPart(
     rowsReadAt: new Date().toISOString(),
     locale,
     audit: {
-      headSeq: frame.auditSeq,
-      headHash: frame.auditHash,
+      // The head of the deployment's whole chain when the archive was asked for.
+      requestHeadSeq: frame.auditSeq,
+      requestHeadHash: frame.auditHash,
+      // The project's last event, read after the rows.
+      lastSeq: lastEvent ? Number(lastEvent.seq) : null,
+      lastHash: lastEvent ? String(lastEvent.hash) : null,
       events: audit.length,
+      anchorFileFound,
       anchors: anchors.length,
     },
     tables: counts,
@@ -259,6 +288,13 @@ async function rowsPart(
       })),
     })),
     storedNotReferenced: frame.plan.unlisted,
+    tooLargeForAPart: frame.plan.tooLarge.map((f) => ({
+      stored: f.name,
+      source: f.source,
+      sha256: f.sha256,
+      bytes: f.bytes,
+      package: f.package,
+    })),
     namedAfterTheRequest: addedAfter,
     leftOut: leftOutReasons(),
   };
@@ -269,7 +305,9 @@ async function rowsPart(
       parts: frame.plan.parts.length,
       unlisted: frame.plan.unlisted.length,
       addedAfter: addedAfter.length,
-      headSeq: frame.auditSeq,
+      tooLarge: frame.plan.tooLarge.length,
+      lastSeq: lastEvent ? Number(lastEvent.seq) : 0,
+      anchorFileFound,
       anchors: anchors.length,
     }),
   );
@@ -293,7 +331,9 @@ export function manifestText(
     parts: number;
     unlisted: number;
     addedAfter: number;
-    headSeq: number;
+    tooLarge: number;
+    lastSeq: number;
+    anchorFileFound: boolean;
     anchors: number;
   },
 ) {
@@ -314,8 +354,12 @@ export function manifestText(
     "",
     `## ${t("archive.manifest.auditTitle")}`,
     "",
-    t("archive.manifest.audit", { seq: v.headSeq }),
-    v.anchors > 0 ? t("archive.manifest.anchors") : t("archive.manifest.noAnchors"),
+    t("archive.manifest.audit", { seq: v.lastSeq }),
+    !v.anchorFileFound
+      ? t("archive.manifest.noAnchorFile")
+      : v.anchors > 0
+        ? t("archive.manifest.anchors")
+        : t("archive.manifest.noAnchorAfter"),
     "",
     `## ${t("archive.manifest.leftOutTitle")}`,
     "",
@@ -329,6 +373,7 @@ export function manifestText(
     "",
     t("archive.manifest.unlisted", { count: v.unlisted }),
     t("archive.manifest.addedAfter", { count: v.addedAfter }),
+    t("archive.manifest.tooLarge", { count: v.tooLarge }),
     "",
     t("archive.manifest.notImported"),
     "",
@@ -358,6 +403,8 @@ async function filesPart(service: Client, projectId: string, items: Item[]) {
       mismatched.push(item.name);
       continue;
     }
+    // The same bytes stored under two names are one file of the part.
+    if (`files/${digest}` in entries) continue;
     entries[`files/${digest}`] = bytes;
     sums.push(`${digest}  files/${digest}`);
   }
@@ -395,10 +442,13 @@ export async function buildPart(
     const raw = info.plan as {
       parts: { package: string | null; items: unknown[] }[];
       unlisted: Plan["unlisted"];
+      tooLarge?: unknown[];
     };
     const built = await rowsPart(
+      supabase,
       service,
       {
+        archiveId,
         projectId,
         requestedAt: String(info.requestedAt),
         auditSeq: Number(info.auditSeq),
@@ -406,6 +456,10 @@ export async function buildPart(
         plan: {
           parts: raw.parts.map((p) => ({ package: p.package, items: p.items.map(planItem) })),
           unlisted: raw.unlisted,
+          tooLarge: (raw.tooLarge ?? []).map((v) => ({
+            ...planItem(v),
+            package: (v as { package: string | null }).package,
+          })),
         },
         standardDocuments: (info.standardDocuments as string[]) ?? [],
       },

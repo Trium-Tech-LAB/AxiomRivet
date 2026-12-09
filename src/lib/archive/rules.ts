@@ -144,6 +144,7 @@ const standardFragment = (scope: Scope, fragmentId: unknown) => {
  */
 export function archiveRows(table: string, rows: Row[], scope: Scope) {
   const dropped: string[] = [];
+  const tender: string[] = [];
   const kept: Row[] = [];
   const copies = COPIES.filter((c) => c.table === table);
   for (const row of rows) {
@@ -152,7 +153,10 @@ export function archiveRows(table: string, rows: Row[], scope: Scope) {
       typeof row.document_id === "string" &&
       scope.standardDocuments.has(row.document_id);
     if (tenderKind(row) || standardText) {
-      if (typeof row.id === "string") dropped.push(row.id);
+      if (typeof row.id === "string") {
+        dropped.push(row.id);
+        if (!standardText) tender.push(row.id);
+      }
       continue;
     }
     let out = row;
@@ -167,7 +171,37 @@ export function archiveRows(table: string, rows: Row[], scope: Scope) {
     }
     kept.push(out);
   }
-  return { rows: kept, dropped };
+  return { rows: kept, dropped, tender };
+}
+
+/**
+ * Leaves out, in place, every row that points at a row of a tender kind left out (through a
+ * column named `*_id`), then the rows that point at those, until none is left. Returns the ids
+ * of the rows it left out. A row that cites a standard's fragment is not left out: its copy of
+ * the text is emptied instead (archiveRows).
+ */
+export function dropTenderChildren(tables: Record<string, Row[]>, tender: Iterable<string>) {
+  const out = new Set(tender);
+  const left: string[] = [];
+  const pointsOut = (row: Row) =>
+    Object.entries(row).some(
+      ([column, value]) => column.endsWith("_id") && typeof value === "string" && out.has(value),
+    );
+  for (let changed = out.size > 0; changed; ) {
+    changed = false;
+    for (const [table, rows] of Object.entries(tables)) {
+      const gone = rows.filter(pointsOut);
+      if (gone.length === 0) continue;
+      for (const row of gone)
+        if (typeof row.id === "string") {
+          out.add(row.id);
+          left.push(row.id);
+        }
+      tables[table] = rows.filter((row) => !gone.includes(row));
+      changed = true;
+    }
+  }
+  return left;
 }
 
 /** A cell of a register's sheet: JSON for a structure, cut at Excel's limit (JSON lines hold all). */

@@ -157,6 +157,7 @@ declare
   v_package text;
   v_started boolean := false;
   v_unlisted jsonb;
+  v_too_large jsonb := '[]';
   v_seq bigint;
   v_hash text;
   v_id uuid;
@@ -170,6 +171,14 @@ begin
     select * from public.project_archive_files(p_project_id)
     order by package is null, package, name
   loop
+    -- A file larger than a part is not served through the browser: named in the manifest with
+    -- its digest, for the operator to copy from the server's storage.
+    if coalesce(r.bytes, 0) > c_max then
+      v_too_large := v_too_large || jsonb_build_array(jsonb_build_object(
+        'name', r.name, 'sha256', r.sha256, 'source', r.source, 'bytes', r.bytes,
+        'package', r.package));
+      continue;
+    end if;
     if v_started and jsonb_array_length(v_items) > 0
        and (r.package is distinct from v_package or v_size + coalesce(r.bytes, 0) > c_max) then
       v_parts := v_parts || jsonb_build_array(
@@ -200,7 +209,7 @@ begin
   select a.seq, a.hash into v_seq, v_hash from public.audit_event a order by a.seq desc limit 1;
   insert into public.project_archive (project_id, audit_seq, audit_hash, plan)
   values (p_project_id, coalesce(v_seq, 0), coalesce(v_hash, repeat('0', 64)),
-    jsonb_build_object('parts', v_parts, 'unlisted', v_unlisted))
+    jsonb_build_object('parts', v_parts, 'unlisted', v_unlisted, 'tooLarge', v_too_large))
   returning id into v_id;
   return v_id;
 end;
@@ -255,10 +264,76 @@ begin
 end;
 $$;
 
--- 6. Grants ---------------------------------------------------------------------------------------
+-- 6. The check results, as the screens show them ----------------------------------------------
+
+-- The rows of displayed_check_result for every check of the archive's project, for its current
+-- owner or a deployment administrator: the same state, masking and validation status as
+-- shown_result, without the member's scope (reads_check), which an administrator who is no
+-- member does not have and which the archive does not narrow.
+create function public.project_archive_results(p_archive_id uuid)
+returns table (id uuid, seq bigint, project_id uuid, check_id uuid,
+  assurance public.assurance_level, requirement_version_id uuid, input_ids uuid[],
+  snapshot_digest text, rule public.check_rule, rule_version integer, actor_id uuid,
+  created_at timestamptz, reason text, snapshot jsonb, value_num text, value_den text,
+  value_decimal text, unit text, certificate jsonb, engine_output jsonb, proof jsonb,
+  validation_status public.validation_status, indicative boolean, displayed_state text,
+  displayed_computed_state text, computed_indicative boolean, is_current boolean)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_project uuid;
+begin
+  perform public.require_aal2();
+  select a.project_id into v_project from public.project_archive a where a.id = p_archive_id;
+  perform public.require_project_archiver(v_project);
+  return query
+  select r.id, r.seq, r.project_id, r.check_id,
+    case when m.masked then null else r.assurance end,
+    r.requirement_version_id, r.input_ids, r.snapshot_digest, r.rule, r.rule_version,
+    r.actor_id, r.created_at,
+    case when m.masked then null else r.reason end,
+    case when m.masked then null else r.snapshot end,
+    case when m.masked then null else r.value_num end,
+    case when m.masked then null else r.value_den end,
+    case when m.masked then null else r.value_decimal end,
+    case when m.masked then null else r.unit end,
+    case when m.masked then null else r.certificate end,
+    case when m.masked then null else r.engine_output end,
+    case when m.masked then null else r.proof end,
+    case when r.rule_version is not null
+      then public.subject_status('rule', r.rule::text, r.rule_version) end,
+    r.rule_version is not null
+      and public.subject_status('rule', r.rule::text, r.rule_version) <> 'validated',
+    d.displayed_state, k.displayed_state, k.indicative,
+    not exists (select 1 from public.check_result y where y.check_id = r.check_id
+      and y.seq > r.seq)
+  from public.check_result r
+  cross join lateral (
+    select public.displayed_result_state(r.check_id, r.state::text, r.rule, r.rule_version,
+      r.requirement_version_id) as displayed_state
+    offset 0
+  ) d
+  cross join lateral (select d.displayed_state = 'not_shown_fire_safety' as masked) m
+  left join lateral (
+    select public.displayed_result_state(x.check_id, x.state::text, x.rule, x.rule_version,
+        x.requirement_version_id) as displayed_state,
+      x.rule_version is not null and public.subject_status('rule', x.rule::text, x.rule_version)
+        <> 'validated' as indicative
+    from public.check_result x
+    where r.state = 'not_applicable' and x.check_id = r.check_id and x.seq < r.seq
+      and x.state <> 'not_applicable'
+    order by x.seq desc limit 1
+  ) k on true
+  where r.project_id = v_project
+  order by r.id;
+end;
+$$;
+
+-- 7. Grants ---------------------------------------------------------------------------------------
 
 revoke execute on function public.require_project_archiver, public.project_archive_standard_objects,
-  public.project_archive_files, public.request_project_archive, public.project_archive_part
+  public.project_archive_files, public.request_project_archive, public.project_archive_part,
+  public.project_archive_results
   from public, anon, authenticated;
-grant execute on function public.request_project_archive, public.project_archive_part
+grant execute on function public.request_project_archive, public.project_archive_part,
+  public.project_archive_results
   to authenticated;

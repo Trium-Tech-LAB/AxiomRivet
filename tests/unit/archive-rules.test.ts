@@ -1,6 +1,6 @@
 // R103: what the archive does to the rows it reads.
 import { describe, expect, it } from "vitest";
-import { archiveRows, cell, type Scope } from "@/lib/archive/rules";
+import { archiveRows, cell, dropTenderChildren, type Scope } from "@/lib/archive/rules";
 
 const scope: Scope = {
   standardDocuments: new Set(["std"]),
@@ -71,5 +71,23 @@ describe("a register's cell", () => {
     expect(cell({ a: 1 })).toBe('{"a":1}');
     const long = cell("x".repeat(40_000));
     expect(typeof long === "string" && long.length).toBe(32_767);
+  });
+});
+
+describe("the rows that point at a tender row", () => {
+  it("are left out with it, and so are the rows that point at them", () => {
+    const tables = {
+      sampled_audit_item: [{ id: "i2", result_kind: "check_result" }],
+      sampled_audit_verdict: [
+        { id: "v1", item_id: "i1" },
+        { id: "v2", item_id: "i2" },
+      ],
+      verdict_note: [{ id: "n1", verdict_id: "v1" }],
+      pm_question: [{ id: "q1", fragment_id: "f-std" }],
+    };
+    expect(dropTenderChildren(tables, ["i1"]).sort()).toEqual(["n1", "v1"]);
+    expect(tables.sampled_audit_verdict.map((r) => r.id)).toEqual(["v2"]);
+    expect(tables.verdict_note).toEqual([]);
+    expect(tables.pm_question).toHaveLength(1);
   });
 });
