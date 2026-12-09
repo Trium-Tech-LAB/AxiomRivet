@@ -271,6 +271,7 @@ describe("what is counted and never reported", () => {
     expect(result.counts).toMatchObject({
       articlesOtherNumbering: 6,
       pricingRowsOtherNumbering: 6,
+      pricingRowsMatched: 0,
     });
   });
 
@@ -296,7 +297,12 @@ describe("what is counted and never reported", () => {
       ["article_without_pricing_line", "n:1.5"],
       ["article_without_pricing_line", "n:1.6"],
     ]);
-    expect(half.counts).toMatchObject({ articlesOtherNumbering: 0, quantitiesIdentical: 3 });
+    expect(half.counts).toMatchObject({
+      articlesOtherNumbering: 0,
+      quantitiesIdentical: 3,
+      pricingRows: 3,
+      pricingRowsMatched: 3,
+    });
   });
 
   it("takes a subtotal above the study's own rows for no price of the rows it lacks", () => {
@@ -470,6 +476,7 @@ describe("what is counted and never reported", () => {
       quantitiesCompared: 1,
       articlesOtherNumbering: 5,
       pricingRowsOtherNumbering: 3,
+      pricingRowsMatched: 0,
     });
   });
 });
