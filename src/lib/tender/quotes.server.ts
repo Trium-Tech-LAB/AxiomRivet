@@ -131,12 +131,6 @@ const sameSet = (a: string[], b: string[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /**
- * The quotes of a project as the screen shows them, or null for an account that does not read
- * the tender file: what a person recorded of each, the lines it is linked to and those the
- * rules propose, and its latest comparison with every cited passage of the quote masked.
- */
-
-/**
  * The lines each quote is linked to now, every page of them in a fixed order (a project may hold
  * more links than one page), only those of one quote when it is named.
  */
@@ -148,6 +142,12 @@ const quoteLinks = (supabase: Client, projectId: string, pieceId?: string) =>
       .order("equipment_id")
       .range(from, to);
   }).then((data) => ({ data, error: null }));
+
+/**
+ * The quotes of a project as the screen shows them, or null for an account that does not read
+ * the tender file: what a person recorded of each, the lines it is linked to and those the
+ * rules propose, and its latest comparison with every cited passage of the quote masked.
+ */
 
 export async function readTenderQuotes(supabase: Client, projectId: string) {
   const reads = await supabase.rpc("reads_tender", { p_project_id: projectId });
