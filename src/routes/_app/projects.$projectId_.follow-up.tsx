@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -248,6 +248,7 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
       : "";
     return [kind, detail, note].filter(Boolean).join(", ");
   };
+  const remarkProjectId = Route.useParams().projectId;
   return (
     <li
       id={`item-${remark.id}`}
@@ -271,6 +272,15 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
       <p className="text-xs text-muted-foreground">
         {remark.source}
         {remark.itemMark ? ` · ${remark.itemMark}` : ""}
+        {" · "}
+        <Link
+          to="/projects/$projectId/pm-questions"
+          params={{ projectId: remarkProjectId }}
+          search={{ remark: remark.id }}
+          className="text-link hover:underline"
+        >
+          {t("pmQuestions.fromRemark")}
+        </Link>
       </p>
       {disagrees(remark.status, remark.thread) && (
         <Alert variant="destructive" data-testid="follow-disagreement">

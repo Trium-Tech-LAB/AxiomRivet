@@ -924,6 +924,7 @@ export function EntryDetail({
   office,
   parties,
   links,
+  internal = false,
 }: {
   projectId: string;
   entry: Entry;
@@ -932,6 +933,8 @@ export function EntryDetail({
   office?: Office;
   parties: Register["parties"];
   links: EntryLinks | null;
+  /** One of our accounts: it may raise a question to the project manager (R94). */
+  internal?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -967,7 +970,19 @@ export function EntryDetail({
           <h2 className="text-xl font-semibold tracking-tight">{row.title}</h2>
           <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
         </div>
-        <HolderChip row={row} />
+        <div className="flex items-center gap-3">
+          {internal && (
+            <Link
+              to="/projects/$projectId/pm-questions"
+              params={{ projectId }}
+              search={{ entry: row.entryId }}
+              className="text-sm text-link hover:underline"
+            >
+              {t("pmQuestions.fromEntry")}
+            </Link>
+          )}
+          <HolderChip row={row} />
+        </div>
       </div>
       <Lanes events={entry.events} row={row} />
       <Timeline
