@@ -1681,14 +1681,16 @@ R86 to R89 give a usable result with no model call at all.
 ### R86 — Tender file intake, apart and restricted (new)
 
 A project has at most one tender file. Its pieces are dropped, several files or a `.zip`, on
-the tender file's own screen, into a staging of its own (R8's is read by every member with full
-access), classified by rules only, with no model call whatever the setting; a confirmation
-screen lists every file with a proposal, and nothing enters before a person confirms. The
-staging keeps no preview of a workbook's cells: the preview is read from the staged bytes when
-the screen asks for it.
+the tender file's own screen. The server examines the drop without keeping a byte or a row of
+it: R8's staging is read by every member with full access, so it is not used, and the tender
+file has no staging of its own. Each file is classified by rules only, with no model call
+whatever the setting, and listed on a confirmation screen with its proposal. On confirmation
+the browser sends the kept files again with the person's decisions, each named by the SHA-256
+of its bytes, and only then is anything stored. The preview a person maps a workbook's columns
+from is built for that one answer, never stored, and shows no digit.
 
-A tender piece has a kind: `tender_document` (a piece of the tender documents as priced, which also carries the piece
-kind, index and date R8 reads), `pricing_study`, `takeoff`, `supplier_quote`,
+A tender piece has a kind: `tender_document` (a piece of the tender documents as priced, which
+also carries the piece kind, index and date R8 reads), `pricing_study`, `takeoff`, `supplier_quote`,
 `subcontractor_quote`, `technical_memo`, `consultation_qa`, `offer_letter`, `other` with a
 label; and a standing, `internal` or `submitted`, recorded by a person and never proposed, a
 later correction being another inserted row. A file whose SHA-256 is that of a piece of the

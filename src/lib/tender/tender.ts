@@ -1,0 +1,137 @@
+// R86: the tender file's own screen. Every read goes through the caller's session and the row
+// policies; an account that does not read the tender file gets `null`, and the screen is absent.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { INTAKE_LIMITS } from "../intake/archive";
+import { requireUser } from "../supabase.server";
+import {
+  examineTenderDrop,
+  importTenderDrop,
+  readTenderPieceFile,
+  type TenderDecision,
+  tenderDecisionSchema,
+} from "./import.server";
+import { TENDER_STANDINGS } from "./kinds";
+import { readTenderFile } from "./view.server";
+
+/** The tender file of a project, or null for an account that does not read it. */
+export const getTenderFile = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return readTenderFile(supabase, data.projectId);
+  });
+
+async function readDrop(data: FormData) {
+  const projectId = z.uuid().parse(data.get("projectId"));
+  const files = data.getAll("file").filter((f): f is File => f instanceof File);
+  const paths = data.getAll("path").map(String);
+  if (files.length === 0) return { projectId, error: "missingFile" as const };
+  // Refused before anything is read: the request itself is bounded by the drop's limits.
+  if (
+    files.length > INTAKE_LIMITS.maxFiles ||
+    files.reduce((n, f) => n + f.size, 0) > INTAKE_LIMITS.maxTotalBytes
+  )
+    return { projectId, error: "dropTooLarge" as const };
+  const dropped = await Promise.all(
+    files.map(async (file, i) => ({
+      path: paths[i] || file.name,
+      bytes: new Uint8Array(await file.arrayBuffer()),
+    })),
+  );
+  return { projectId, dropped, error: null };
+}
+
+const formData = (data: unknown) => {
+  if (!(data instanceof FormData)) throw new Error("Expected form data");
+  return data;
+};
+
+/** What each file of a drop is, by rules only. Nothing is stored. */
+export const examineTenderDropFn = createServerFn({ method: "POST" })
+  .validator(formData)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const drop = await readDrop(data);
+    if (drop.error) return { ok: false as const, error: drop.error };
+    return examineTenderDrop(supabase, drop.projectId, drop.dropped);
+  });
+
+/** The same files again, with the person's decision for each one they keep. */
+export const importTenderDropFn = createServerFn({ method: "POST" })
+  .validator(formData)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const drop = await readDrop(data);
+    if (drop.error) return { ok: false as const, error: drop.error };
+    const decisions = z
+      .array(tenderDecisionSchema)
+      .max(INTAKE_LIMITS.maxFiles)
+      .parse(JSON.parse(String(data.get("decisions") ?? "[]"))) as TenderDecision[];
+    return importTenderDrop(supabase, drop.projectId, drop.dropped, decisions);
+  });
+
+/** `AR120`: the account is not an internal member reading the whole project. */
+type ReaderError = "forbidden" | "notFullMember" | "alreadyNamed";
+
+const reader = z.object({ projectId: z.uuid(), userId: z.uuid() });
+
+export const grantTenderReaderFn = createServerFn({ method: "POST" })
+  .validator(reader)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("grant_tender_reader", {
+      p_project_id: data.projectId,
+      p_user_id: data.userId,
+    });
+    if (!error) return { ok: true as const };
+    const code: ReaderError =
+      error.code === "AR120"
+        ? "notFullMember"
+        : error.code === "23505"
+          ? "alreadyNamed"
+          : "forbidden";
+    return { ok: false as const, error: code };
+  });
+
+export const withdrawTenderReaderFn = createServerFn({ method: "POST" })
+  .validator(reader)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("withdraw_tender_reader", {
+      p_project_id: data.projectId,
+      p_user_id: data.userId,
+    });
+    if (!error) return { ok: true as const };
+    return { ok: false as const, error: "forbidden" as ReaderError };
+  });
+
+/** A person corrects whether a piece was kept internal or handed to the client: another row. */
+export const recordTenderStandingFn = createServerFn({ method: "POST" })
+  .validator(z.object({ pieceId: z.uuid(), standing: z.enum(TENDER_STANDINGS) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_tender_standing", {
+      p_piece_id: data.pieceId,
+      p_standing: data.standing,
+    });
+    if (!error) return { ok: true as const };
+    return { ok: false as const, error: "forbidden" as const };
+  });
+
+/**
+ * The stored file of a piece, checked against the caller's session on this very request and
+ * returned as bytes: no link to a tender file is ever issued.
+ */
+export const downloadTenderPieceFn = createServerFn({ method: "POST" })
+  .validator(z.object({ pieceId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const file = await readTenderPieceFile(supabase, data.pieceId);
+    if (!file) return { ok: false as const, error: "forbidden" as const };
+    return {
+      ok: true as const,
+      fileName: file.fileName,
+      base64: Buffer.from(file.bytes).toString("base64"),
+    };
+  });
