@@ -263,10 +263,12 @@ function do1Expected(): Record<string, string[]> {
     "tag_occurrence",
     "tag_pattern",
     "tag_reading",
-    // R86, R87: the tender file and its comparison with the signed baseline, never read by an
-    // external account (tender-file.test.ts, tender-compare.test.ts).
+    // R86, R87, R89: the tender file, its comparison with the signed baseline and the statuses of
+    // its findings, never read by an external account (tender-file.test.ts,
+    // tender-compare.test.ts, tender-register.test.ts).
     "tender_finding",
     "tender_finding_source",
+    "tender_finding_triage",
     "tender_fragment",
     "tender_pair",
     "tender_piece",

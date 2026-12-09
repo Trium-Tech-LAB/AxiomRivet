@@ -1,7 +1,9 @@
 // R86: the tender file's own screen. Every read goes through the caller's session and the row
 // policies; an account that does not read the tender file gets `null`, and the screen is absent.
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { INTAKE_LIMITS } from "../intake/archive";
 import { requireUser } from "../supabase.server";
 import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
@@ -14,6 +16,20 @@ import {
   tenderDecisionSchema,
 } from "./import.server";
 import { TENDER_STANDINGS } from "./kinds";
+import {
+  COMMON,
+  TENDER_CHANGES,
+  TENDER_DISMISS_REASONS,
+  TENDER_PASSES,
+  TENDER_TRIAGE,
+} from "./register";
+import {
+  exportTenderHandover,
+  exportTenderQuestions,
+  readTenderHandover,
+  readTenderRegister,
+  triageTenderFinding,
+} from "./register.server";
 import { readTenderFile } from "./view.server";
 
 /** The tender file of a project, or null for an account that does not read it. */
@@ -196,4 +212,85 @@ export const runTenderCoverageFn = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     const result = await runTenderCoverage(supabase, data.projectId, data.effectiveOn);
     return result.ok ? { ok: true as const } : result;
+  });
+
+/** What the address of the register may ask for; anything else is read as "all". */
+export const registerFilter = z.object({
+  status: z.enum(TENDER_TRIAGE).optional(),
+  pass: z.enum(TENDER_PASSES).optional(),
+  change: z.enum(TENDER_CHANGES).optional(),
+  workPackage: z.union([z.uuid(), z.literal(COMMON)]).optional(),
+  listed: z.enum(["gaps", "information"]).optional(),
+});
+
+/**
+ * R89: the tender register, or null for an account that does not read the tender file.
+ */
+export const getTenderRegister = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      filter: registerFilter.optional(),
+      page: z.number().int().min(0).max(100_000).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderRegister(supabase, data.projectId, data.filter, data.page);
+  });
+
+/** A person gives a status to a finding: another row, the earlier ones stay readable. */
+export const triageTenderFindingFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      findingId: z.uuid(),
+      status: z.enum(TENDER_TRIAGE),
+      reason: z.enum(TENDER_DISMISS_REASONS).nullable(),
+      note: z.string().trim().max(2000).nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return triageTenderFinding(supabase, {
+      ...data,
+      reason: data.status === "dismissed" ? data.reason : null,
+      note: data.note || null,
+    });
+  });
+
+const activeLocale = () =>
+  negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
+
+/** The questions to the project manager, the contract side only, for a reader of the tender file. */
+export const exportTenderQuestionsFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return { ok: false as const, error: "forbidden" };
+    const file = await exportTenderQuestions(supabase, data.projectId, activeLocale());
+    return { ok: true as const, ...file };
+  });
+
+/** R89: the handover sheet, or null for an account that does not read the tender file. */
+export const getTenderHandover = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderHandover(supabase, data.projectId);
+  });
+
+/** The handover sheet as a file, headed as internal, for a reader of the tender file. */
+export const exportTenderHandoverFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return { ok: false as const, error: "forbidden" };
+    const file = await exportTenderHandover(supabase, data.projectId, activeLocale());
+    return { ok: true as const, ...file };
   });

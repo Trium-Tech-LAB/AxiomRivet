@@ -635,6 +635,9 @@ describe("the first separation: the offer and the contract", () => {
       order by 1`).split("\n");
     expect(functions).toEqual([
       "account_reads_tender",
+      // R89: the export of feedback leaves the rows on a finding of the tender file out for an
+      // account that does not read it; it names the kind and reads no tender table.
+      "feedback_export",
       "grant_tender_reader",
       "import_tender_piece",
       // R88: the readings of the pricing coverage.
@@ -643,12 +646,20 @@ describe("the first separation: the offer and the contract", () => {
       "record_tender_pair",
       "record_tender_reading",
       "record_tender_standing",
+      // R89: feedback on a finding (R5a) reads its project and its pass, and nothing else of
+      // it, for an account that reads the tender file.
+      "require_scope_of",
+      "send_feedback",
+      // R89: whether a finding cites the contract side, the register and the status of a finding.
+      "tender_finding_contract_sided",
       "tender_pairs_at",
       "tender_piece_counts",
       "tender_reader_follow",
       "tender_reader_named",
       "tender_reader_recheck",
       "tender_readers",
+      "tender_register",
+      "triage_tender_finding",
       "withdraw_tender_reader",
     ]);
   });
@@ -854,7 +865,7 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(6);
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(7);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the

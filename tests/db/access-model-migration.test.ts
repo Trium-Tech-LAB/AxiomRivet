@@ -294,7 +294,8 @@ describe("the catalog (design test 2)", () => {
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
-        'record_tender_pair', 'record_tender_reading', 'record_tender_coverage'])
+        'record_tender_pair', 'record_tender_reading', 'record_tender_coverage',
+        'triage_tender_finding'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -590,6 +591,9 @@ describe("the catalog (design test 2)", () => {
         "record_tender_standing",
         "tender_projects",
         "tender_readers",
+        // R89: the status of a finding, by a writer of the tender file, on a finding of the
+        // latest reading of its pass; a question only on a finding that cites the contract side.
+        "triage_tender_finding",
         "withdraw_tender_reader",
         "writes_tender",
       ],

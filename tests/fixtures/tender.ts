@@ -147,6 +147,18 @@ export const buildReplacingCctp = () =>
     ),
   );
 
+/**
+ * R89: the CCTP as a change order replaces it, at index D. Article 2.1, which already differed
+ * from what was priced, is written otherwise again; article 2.3 stays as index B added it.
+ */
+export const AMENDED_ARTICLE =
+  "La vitesse de l'air dans les gaines principales ne dépasse pas 6 m/s.";
+export const buildAmendedCctp = () =>
+  docx(
+    "CCTP lot CVC indice D (fixture)",
+    SIGNED_CCTP.map((line) => (line.startsWith("La vitesse de l'air") ? AMENDED_ARTICLE : line)),
+  );
+
 export const UNSUPPORTED_FILE = "notes.txt";
 /** The quote whose second page is a scan: stored, and that page listed as not read. */
 export const SCANNED_PAGE = { path: "Devis/Devis fournisseur ventilateurs.pdf", pages: 2 } as const;
