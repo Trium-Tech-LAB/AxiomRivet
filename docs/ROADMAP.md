@@ -2290,6 +2290,13 @@ number (it tells whether R88 is of any use on that organisation's pricing studie
 proposed, validated and rejected; calls and tokens; the time to triage. Gate of 1.8; no figure
 is invented while it waits.
 
+As built (2026-12-09): the tool, `pnpm measure <project id> --tender-file` (`evals/README.md`),
+with no figure. The share of pricing rows matched by number needed a count the coverage reading
+did not store: each reading now stores `pricing_rows_matched` (the priced rows whose number
+found its contract article or row); a reading recorded before prints no share. The tokens of
+the quote comparisons and of the assistant's exchanges are not stored by the database: only
+their number is given. The maintainer chose on 2026-12-09 to run the measurement later.
+
 ### Decisions recorded for this section
 
 - Scope approved by the maintainer on 2026-12-08: the tender file used, without amounts (R86 to
