@@ -199,3 +199,27 @@ describe("R95 the project manager's late review returns", () => {
     expect(lateReturnsOf(register, calibration, TODAY).overdue).toEqual([]);
   });
 });
+
+describe("R99 the steering view filtered by reviewer", () => {
+  it("keeps the late returns still awaited from that reviewer, which returned no file of them", async () => {
+    const reviewer = await must(
+      t.owner.db.rpc("keep_reviewer", {
+        p_project_id: t.projectId,
+        p_reviewer_id: null as unknown as string,
+        p_label: "MOE Exemple",
+        p_kind: "project_manager",
+        p_expected: true,
+        p_withdrawn: false,
+      }),
+    );
+    // Expected since before the deposits (a keeper's act of today cannot be dated back).
+    ownerSql(`set session_replication_role = replica;
+      update public.reviewer_version set created_at = '${daysAgo(40)}T00:00:00Z'
+      where reviewer_id = '${reviewer}';`);
+    const input = present(await readSteeringInput(t.owner.db, t.projectId, TODAY, reviewer));
+    expect(ids(input.lateReturns)).toEqual(expect.arrayContaining([e.late, e.elec]));
+    expect(input.lateReturns.find((r) => r.entryId === e.late)?.missing).toEqual(["MOE Exemple"]);
+    // The other lists keep the entries with a file of that reviewer only: none here.
+    expect(input.documents).toEqual([]);
+  });
+});

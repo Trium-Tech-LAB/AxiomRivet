@@ -3,7 +3,11 @@ import type { ChangeOrderStatus } from "../change-orders/change-orders";
 import type { Database } from "../database.types";
 import { readFollowUp } from "../follow-up/follow-up.server";
 import { readInterfaces } from "../interfaces/interfaces.server";
-import { lateReturnsOf, readReviewersOfReturns } from "../late-returns/late-returns.server";
+import {
+  awaitedReviewers,
+  lateReturnsOf,
+  readReviewersOfReturns,
+} from "../late-returns/late-returns.server";
 import { readPmQuestions } from "../pm-questions/pm-questions.server";
 import { changesContractWithoutOrder, isWaiting } from "../pm-questions/state";
 import { readQuestions } from "../questions/questions.server";
@@ -11,7 +15,7 @@ import { countQuestions } from "../questions/state";
 import { readRefusals } from "../refusals/refusals.server";
 import { parisToday, statusOf } from "../register/rank";
 import { readCalibration, readRegister } from "../register/register.server";
-import { keptByReviewer, type ReviewerFilter } from "../reviewers/reviewers";
+import { keptByReviewer, NOT_RECORDED, type ReviewerFilter } from "../reviewers/reviewers";
 import { readReviewers } from "../reviewers/reviewers.server";
 import { readSupplies } from "../supplies/supplies.server";
 import { all, allIn } from "../tags/tags.server";
@@ -123,6 +127,17 @@ export async function readSteeringInput(
   const register = files
     ? registerRead.filter((r) => keptByReviewer(files.ofCode.get(r.code), reviewer))
     : registerRead;
+  // A late return still awaited from the filtered reviewer is about that reviewer even when it
+  // never returned a file of the entry: those entries stay in the late returns list.
+  const awaited =
+    reviewer && reviewer !== NOT_RECORDED ? awaitedReviewers(await reviewersRead) : null;
+  const lateRegister = awaited
+    ? registerRead.filter(
+        (r) =>
+          keptByReviewer(files?.ofCode.get(r.code), reviewer) ||
+          awaited(r).some((x) => x.id === reviewer),
+      )
+    : register;
   const followRemarks = files
     ? followUp.remarks.filter((r) => keptByReviewer(files.ofFile.get(r.documentId), reviewer))
     : followUp.remarks;
@@ -268,7 +283,7 @@ export async function readSteeringInput(
       status: statusOf(r),
       plannedOn: r.plannedOn,
     })),
-    lateReturns: lateReturnsOf(register, await calibration, today, await reviewersRead).overdue,
+    lateReturns: lateReturnsOf(lateRegister, await calibration, today, await reviewersRead).overdue,
     remarks: followRemarks.map((r) => ({
       id: r.id,
       text: r.text,

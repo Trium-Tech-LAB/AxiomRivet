@@ -908,6 +908,8 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
           setFile(chosen);
           setSheets(null);
           setError(null);
+          // Another file is another sheet: the reviewer is chosen again, never carried over.
+          setReviewer("");
           if (!chosen?.name.toLowerCase().endsWith(".xlsx")) return;
           const data = new FormData();
           data.set("projectId", projectId);

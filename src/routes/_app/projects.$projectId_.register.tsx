@@ -167,7 +167,7 @@ function RegisterScreen() {
               {(search.wp || search.status) && (
                 <Link
                   to="."
-                  search={{ holder: search.holder }}
+                  search={{ holder: search.holder, reviewer: search.reviewer }}
                   className="text-link hover:underline"
                 >
                   {[

@@ -49,7 +49,7 @@ export async function findSavedMapping(
     .limit(20);
   if (rows.error) throw new Error(rows.error.message);
   let found: SavedMapping | null = null;
-  const reviewers = new Set<string | null>();
+  const reviewers = new Set<string>();
   for (const row of rows.data) {
     const sheet = sheets.find((s) => s.name === row.sheet);
     if (!sheet) continue;
@@ -63,7 +63,9 @@ export async function findSavedMapping(
       ? undefined
       : sheet.rows?.find((r) => r.row !== sheet.headerRow && fits(r.columns))?.row;
     if (!fits(sheet.columns) && other === undefined) continue;
-    reviewers.add(row.reviewer_id);
+    // A mapping saved with no reviewer (before reviewers existed, or "not recorded") names
+    // nobody: it does not stand against another mapping's reviewer.
+    if (row.reviewer_id) reviewers.add(row.reviewer_id);
     if (found) continue;
     found = {
       ...(other !== undefined && { headerRow: other }),
@@ -80,9 +82,13 @@ export async function findSavedMapping(
       ...(row.reviewer_id && { reviewerId: row.reviewer_id }),
     };
   }
-  // The latest fitting mapping is used; its reviewer is proposed only when no other reviewer's
-  // mapping fits the same file.
-  if (found && reviewers.size > 1) delete found.reviewerId;
+  // The latest fitting mapping is used; a reviewer is proposed only when exactly one reviewer's
+  // mappings fit the same file, even if the latest one was saved with none.
+  if (found) {
+    const [only] = reviewers;
+    if (reviewers.size === 1 && only) found.reviewerId = only;
+    else delete found.reviewerId;
+  }
   return found;
 }
 

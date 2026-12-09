@@ -9,6 +9,7 @@ import { readWaitingEntries } from "../pm-questions/pm-questions.server";
 import { entryReviewerKeys, readReviewers } from "../reviewers/reviewers.server";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import { outcome, type ProjectRole } from "../workflow/workflow";
 import { parisToday, STATUSES } from "./rank";
 import {
@@ -44,11 +45,15 @@ export const getRegister = createServerFn({ method: "GET" })
           .eq("project_id", data.projectId)
           .order("code"),
         supabase.rpc("my_roles", { p_project_id: data.projectId }),
-        supabase
-          .from("review_code_meaning")
-          .select("code, meaning, reviewer_id")
-          .eq("project_id", data.projectId)
-          .order("seq"),
+        // Paged: one table per reviewer multiplies the rows, and the latest ones come last.
+        all((from, to) =>
+          supabase
+            .from("review_code_meaning")
+            .select("code, meaning, reviewer_id")
+            .eq("project_id", data.projectId)
+            .order("seq")
+            .range(from, to),
+        ).then((data) => ({ data, error: null })),
         data.entryId ? readEntry(supabase, data.entryId, calibrationRead) : null,
         supabase
           .from("register_entry_party")

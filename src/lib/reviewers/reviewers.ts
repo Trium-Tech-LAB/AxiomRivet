@@ -57,6 +57,10 @@ export const offeredReviewers = (reviewers: Reviewer[]) =>
  * before a reviewer became expected does not await that reviewer (no day is counted that the
  * reviewer's expectation did not cover).
  */
+/** The Paris calendar day of an instant: deposit dates are Paris days (register_deposit_dates). */
+const parisDay = (instant: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(instant));
+
 export function missingReviewers(
   reviewers: Reviewer[],
   returnedBy: ReadonlySet<string>,
@@ -68,7 +72,7 @@ export function missingReviewers(
       r.expected &&
       !r.withdrawn &&
       r.expectedSince !== null &&
-      r.expectedSince.slice(0, 10) <= depositedOn &&
+      parisDay(r.expectedSince) <= depositedOn &&
       !returnedBy.has(r.id),
   );
 }

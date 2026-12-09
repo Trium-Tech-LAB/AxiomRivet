@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { findSavedMapping, saveMapping } from "@/lib/comments/mapping.server";
+import { previewSheets } from "@/lib/comments/xlsx";
 import { awaitedReturns } from "@/lib/late-returns/build";
 import { missingFor, readReviewersOfReturns } from "@/lib/late-returns/late-returns.server";
 import { readRefusals } from "@/lib/refusals/refusals.server";
@@ -217,6 +220,30 @@ describe("the reviewer of each returned file", () => {
     );
     const files = await readFileReviewers(t.owner.db, t.projectId);
     expect(files.ofFile.get(file)).toBe(NOT_RECORDED);
+    // An importer attaching such a file again cannot name a reviewer over that decision.
+    await ours("RV-4b");
+    const second = await must(
+      returned(t.producer.db, "RV-4", "A", "B", [["Voir le plan.", "RV-4b"]], null),
+    );
+    for (const id of [t.pm, null])
+      await must(
+        t.owner.db.rpc("name_file_reviewer", {
+          p_document_id: second,
+          p_reviewer_id: id as unknown as string,
+        }),
+      );
+    const over = await t.producer.db.rpc("attach_review_return", {
+      p_document_id: second,
+      p_document_code: "RV-4b",
+      p_revision: "A",
+      p_review_code: "B",
+      p_returned_on: TODAY,
+      p_reviewer_id: t.pm,
+    });
+    expect(over.error?.code).toBe(OTHER_REVIEWER);
+    expect((await readFileReviewers(t.owner.db, t.projectId)).ofFile.get(second)).toBe(
+      NOT_RECORDED,
+    );
   });
 
   it("refuses a withdrawn reviewer, one of another project, and a second reviewer at re-attach", async () => {
@@ -255,6 +282,50 @@ describe("the reviewer of each returned file", () => {
       t.owner.db.from("review_file_reviewer").select("reviewer_id").eq("document_id", file),
     );
     expect(rows.map((r) => r.reviewer_id)).toEqual([t.ct]);
+  });
+});
+
+describe("the reviewer proposed from a saved sheet mapping", () => {
+  it("is the one reviewer whose mappings fit, a mapping saved with none standing against nobody", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const ws = workbook.addWorksheet("Visa");
+    ws.addRow(["N°", "Document", "Observation"]);
+    ws.addRow([1, "RV-M", "Débit à justifier."]);
+    const sheets = await previewSheets(new Uint8Array(await workbook.xlsx.writeBuffer()));
+    const sheet = sheets[0];
+    if (!sheet) throw new Error("no sheet");
+    const used = (reviewerId?: string) => ({
+      sheet: "Visa",
+      mapping: {
+        comment: "C",
+        reviewedDocument: "B",
+        itemMark: null,
+        author: null,
+        workPackage: null,
+        dueDate: null,
+      },
+      codeCell: null,
+      ...(reviewerId && { reviewerId }),
+    });
+    const project = await must(
+      t.owner.db.from("project").insert({ name: "Mappings" }).select("id").single(),
+    );
+    const pm = await must(
+      keep(t.owner.db, "MOE mapping", "project_manager", { project: project.id }),
+    );
+    const ct = await must(
+      keep(t.owner.db, "CT mapping", "technical_inspector", { project: project.id }),
+    );
+    // Saved before reviewers existed, then for the project manager: the project manager is proposed.
+    await saveMapping(t.owner.db, project.id, sheet, used());
+    await saveMapping(t.owner.db, project.id, sheet, used(pm));
+    expect((await findSavedMapping(t.owner.db, project.id, sheets))?.reviewerId).toBe(pm);
+    // A mapping saved again with none still proposes the project manager.
+    await saveMapping(t.owner.db, project.id, sheet, used());
+    expect((await findSavedMapping(t.owner.db, project.id, sheets))?.reviewerId).toBe(pm);
+    // The inspector's mapping fits the same layout: nobody is proposed.
+    await saveMapping(t.owner.db, project.id, sheet, used(ct));
+    expect((await findSavedMapping(t.owner.db, project.id, sheets))?.reviewerId).toBeUndefined();
   });
 });
 
