@@ -674,11 +674,13 @@ begin
   ), listed as (
     select r.*, c.piece_id,
       -- A requirement decided again, a piece taken out of the baseline, or a work package the
-      -- quote is no longer linked to by any line, since: no finding.
+      -- quote is no longer linked to by any line, since: no finding. A requirement common to
+      -- every work package stays in scope, as the comparison selects it (selectRequirements).
       r.requirement_id is null or coalesce(
         r.requirement_version_id = public.validated_requirement_version(r.requirement_id)
-        and (select q.work_package_id from public.requirement q where q.id = r.requirement_id)
-          = any (c.linked_packages)
+        and exists (
+          select 1 from public.requirement q where q.id = r.requirement_id
+            and (q.work_package_id is null or q.work_package_id = any (c.linked_packages)))
         and exists (
           select 1 from public.requirement_version v join public.fragment f on f.id = v.fragment_id
           where v.id = r.requirement_version_id and f.document_id in (

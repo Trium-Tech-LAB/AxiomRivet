@@ -971,6 +971,18 @@ describe("the comparison of a quote", () => {
     const ved = { pieceId: quoteCta, equipmentId: equipment["VED-01"] as string };
     expect(await setQuoteLine(owner.db, { ...ved, linked: true })).toEqual({ ok: true });
     expect(await all()).toEqual([]);
+    // A requirement common to every work package stays in scope, as the comparison chose it.
+    const common = requirements.R08?.requirement as string;
+    const packageOf = ownerSql(
+      `select work_package_id from public.requirement where id = '${common}'`,
+    ).trim();
+    ownerSql(`update public.requirement set work_package_id = null where id = '${common}'`);
+    expect(await setQuoteLine(owner.db, { ...ved, linked: false })).toEqual({ ok: true });
+    expect(await setQuoteLine(owner.db, { ...ved, linked: true })).toEqual({ ok: true });
+    expect((await all()).map((f) => f.kind)).toEqual(["priced_requirement_unanswered"]);
+    ownerSql(
+      `update public.requirement set work_package_id = '${packageOf}' where id = '${common}'`,
+    );
     expect(await setQuoteLine(owner.db, { ...ved, linked: false })).toEqual({ ok: true });
     for (const tag of ["CTA-01", "VEX-02"])
       await setQuoteLine(owner.db, {
