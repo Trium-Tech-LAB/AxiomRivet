@@ -3,13 +3,14 @@ import type { ChangeOrderStatus } from "../change-orders/change-orders";
 import type { Database } from "../database.types";
 import { readFollowUp } from "../follow-up/follow-up.server";
 import { readInterfaces } from "../interfaces/interfaces.server";
+import { lateReturnsOf } from "../late-returns/late-returns.server";
 import { readPmQuestions } from "../pm-questions/pm-questions.server";
 import { changesContractWithoutOrder, isWaiting } from "../pm-questions/state";
 import { readQuestions } from "../questions/questions.server";
 import { countQuestions } from "../questions/state";
 import { readRefusals } from "../refusals/refusals.server";
 import { parisToday, statusOf } from "../register/rank";
-import { readRegister } from "../register/register.server";
+import { readCalibration, readRegister } from "../register/register.server";
 import { all, allIn } from "../tags/tags.server";
 import {
   type ChangeOrderIn,
@@ -47,6 +48,8 @@ export async function readSteeringInput(
 ): Promise<SteeringInput | null> {
   const level = must(await supabase.rpc("access_level", { p_project_id: projectId }));
   if (level !== "full" && level !== "limited") return null;
+  // R95: one calibration read serves the register and the review durations of late returns.
+  const calibration = readCalibration(supabase, projectId);
   const [setting, register, followUp, outOfScope, links, orders, statuses, amendments] =
     await Promise.all([
       supabase
@@ -56,7 +59,7 @@ export async function readSteeringInput(
         .order("seq", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      readRegister(supabase, projectId),
+      readRegister(supabase, projectId, calibration),
       readFollowUp(supabase, projectId),
       all((from, to) =>
         supabase
@@ -238,6 +241,7 @@ export async function readSteeringInput(
       status: statusOf(r),
       plannedOn: r.plannedOn,
     })),
+    lateReturns: lateReturnsOf(register, await calibration, today).overdue,
     remarks: followUp.remarks.map((r) => ({
       id: r.id,
       text: r.text,

@@ -24,6 +24,7 @@ import {
   type Figure,
   itemsIn,
   NO_PACKAGE,
+  type ReviewLine,
 } from "@/lib/steering/build";
 import { getSteering, setSteeringSettingFn } from "@/lib/steering/steering";
 import { cn } from "@/lib/utils";
@@ -204,6 +205,7 @@ function Alerts({ data }: { data: Data }) {
                           {revalidationReason(t, a.detail)}
                         </span>
                       )}
+                      {a.review && <ReviewDetail review={a.review} />}
                     </li>
                   )),
               )}
@@ -299,6 +301,7 @@ function Figures({ data }: { data: Data }) {
                   {i.detail && (
                     <span className="text-muted-foreground">{revalidationReason(t, i.detail)}</span>
                   )}
+                  {i.review && <ReviewDetail review={i.review} />}
                 </li>
               ))}
             </ul>
@@ -306,6 +309,26 @@ function Figures({ data }: { data: Data }) {
         </section>
       )}
     </section>
+  );
+}
+
+/** R95: the days of a late review return, and where its review duration comes from. */
+function ReviewDetail({ review: r }: { review: ReviewLine }) {
+  const t = useT();
+  return (
+    <span className="text-muted-foreground" data-testid="review-detail">
+      {[
+        t("lateReturns.short", {
+          index: r.index ?? t("lateReturns.noIndex"),
+          days: r.reviewDays,
+          source: t(`lateReturns.sources.${r.source}`),
+        }),
+        t.plural("lateReturns.daysOver", r.daysOver),
+        r.indicative ? t("lateReturns.indicative") : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </span>
   );
 }
 

@@ -6,6 +6,7 @@
 import type { ThreadSignal } from "../chains/view.server";
 import type { ChangeOrderStatus } from "../change-orders/change-orders";
 import type { FollowStatus } from "../follow-up/follow-up";
+import type { LateReturn, ReviewSource } from "../late-returns/build";
 import { CAUSES, filterRefusals, type RefusalFilter, type RefusalRow } from "../refusals/list";
 import type { Status } from "../register/rank";
 
@@ -15,6 +16,7 @@ export const FIGURES = [
   "documents_in_progress",
   "documents_validated",
   "documents_late",
+  "documents_review_overdue",
   "remarks_open",
   "remarks_overdue",
   "remarks_due_soon",
@@ -37,12 +39,12 @@ export type Figure = (typeof FIGURES)[number];
 
 /** The sections the figures are grouped under on the screen, in the same order. */
 export const FIGURE_GROUPS = [
-  { group: "documents", figures: FIGURES.slice(0, 4) },
-  { group: "remarks", figures: FIGURES.slice(4, 10) },
-  { group: "changeOrders", figures: FIGURES.slice(10, 16) },
-  { group: "checks", figures: FIGURES.slice(16, 17) },
-  { group: "interfaces", figures: FIGURES.slice(17, 19) },
-  { group: "pmQuestions", figures: FIGURES.slice(19, 21) },
+  { group: "documents", figures: FIGURES.slice(0, 5) },
+  { group: "remarks", figures: FIGURES.slice(5, 11) },
+  { group: "changeOrders", figures: FIGURES.slice(11, 17) },
+  { group: "checks", figures: FIGURES.slice(17, 18) },
+  { group: "interfaces", figures: FIGURES.slice(18, 20) },
+  { group: "pmQuestions", figures: FIGURES.slice(20, 22) },
 ] as const satisfies readonly { group: string; figures: readonly Figure[] }[];
 
 /** The section a figure is under. */
@@ -52,6 +54,7 @@ export const groupOf = (figure: Figure) =>
 
 export const ALERTS = [
   "late_document",
+  "review_overdue",
   "overdue_remark",
   "overdue_interface",
   "raised_again_after_closed",
@@ -83,8 +86,20 @@ export type Item = {
   /** A date that places the line (planned, due, flagged), yyyy-mm-dd. */
   on: string | null;
   workPackageIds: string[];
+  /** R95: an index whose review return is overdue, the figures its line shows. */
+  review?: ReviewLine;
 };
 export type Alert = Item & { alert: AlertKind };
+
+/** The days of a late review return: the tool counts days, it states no liability. */
+export type ReviewLine = {
+  index: string | null;
+  depositedOn: string | null;
+  reviewDays: number;
+  source: ReviewSource;
+  indicative: boolean;
+  daysOver: number;
+};
 
 /** A column of the table: a work package, or `null` for the lines of no package. */
 export type Column = string | null;
@@ -173,6 +188,8 @@ export type SteeringInput = {
   checks: CheckIn[];
   interfaces: InterfaceIn[];
   pmQuestions: PmQuestionIn[];
+  /** R95: the indices whose review return by the project manager is overdue. */
+  lateReturns: LateReturn[];
 };
 
 /** `day` (yyyy-mm-dd) moved by `days`, in UTC calendar arithmetic. */
@@ -228,6 +245,23 @@ const pmQuestionItem = (q: PmQuestionIn): Item => ({
   workPackageIds: q.workPackageIds,
 });
 
+const lateReturnItem = (r: LateReturn): Item => ({
+  kind: "document",
+  id: r.entryId,
+  label: `${r.code} ${r.title}`,
+  detail: null,
+  on: r.dueOn,
+  workPackageIds: one(r.workPackageId),
+  review: {
+    index: r.index,
+    depositedOn: r.depositedOn,
+    reviewDays: r.reviewDays,
+    source: r.source,
+    indicative: r.indicative,
+    daysOver: r.daysOver,
+  },
+});
+
 const isLateDocument = (d: DocumentIn, today: string) =>
   d.plannedOn !== null && d.plannedOn < today && d.status !== "validated";
 const isOverdueRemark = (r: RemarkIn, today: string) =>
@@ -248,6 +282,7 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
     documents_in_progress: docs("in_progress"),
     documents_validated: docs("validated"),
     documents_late: input.documents.filter((d) => isLateDocument(d, today)).map(documentItem),
+    documents_review_overdue: input.lateReturns.map(lateReturnItem),
     remarks_open: input.remarks.filter((r) => waitsOnUs(r.status)).map((r) => remarkItem(r)),
     remarks_overdue: input.remarks
       .filter((r) => isOverdueRemark(r, today))
@@ -301,6 +336,7 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
 /**
  * The alerts, computed when read: each one exists while its cause does and opens its item.
  * - late document: planned date passed, not validated;
+ * - review return overdue (R95): deposited longer ago than the project's review duration;
  * - overdue remark or interface item: due date passed while it waits on us (or stays open);
  * - remark raised again after `closed`: recorded closed, the next return raises it again;
  * - accepted change order amending a validated requirement whose checks are still to revalidate;
@@ -315,6 +351,7 @@ export function steeringAlerts(input: SteeringInput): Alert[] {
   const alerts: Alert[] = [];
   for (const d of input.documents)
     if (isLateDocument(d, today)) alerts.push({ ...documentItem(d), alert: "late_document" });
+  for (const r of input.lateReturns) alerts.push({ ...lateReturnItem(r), alert: "review_overdue" });
   for (const r of input.remarks) {
     if (isOverdueRemark(r, today)) alerts.push({ ...remarkItem(r), alert: "overdue_remark" });
     if (r.status === "closed" && r.thread === "raised_again")

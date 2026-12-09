@@ -18,6 +18,7 @@ import {
   FolderLock,
   FolderUp,
   Gauge,
+  Hourglass,
   Landmark,
   Layers,
   Library,
@@ -164,6 +165,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
     items: [
       p("steering", "steering.open", Compass),
       p("dashboard", "dashboard.open", Gauge),
+      p("late-returns", "lateReturns.open", Hourglass),
       p("interfaces", "interfaces.open", Network),
     ],
   },

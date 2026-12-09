@@ -44,6 +44,7 @@ import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/
 import { Route as AppProjectsProjectIdFireDetectionRouteImport } from './routes/_app/projects.$projectId_.fire-detection'
 import { Route as AppProjectsProjectIdFollowUpRouteImport } from './routes/_app/projects.$projectId_.follow-up'
 import { Route as AppProjectsProjectIdInterfacesRouteImport } from './routes/_app/projects.$projectId_.interfaces'
+import { Route as AppProjectsProjectIdLateReturnsRouteImport } from './routes/_app/projects.$projectId_.late-returns'
 import { Route as AppProjectsProjectIdLightingRouteImport } from './routes/_app/projects.$projectId_.lighting'
 import { Route as AppProjectsProjectIdLinksRouteImport } from './routes/_app/projects.$projectId_.links'
 import { Route as AppProjectsProjectIdNotesRouteImport } from './routes/_app/projects.$projectId_.notes'
@@ -257,6 +258,12 @@ const AppProjectsProjectIdInterfacesRoute =
     path: '/projects/$projectId/interfaces',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdLateReturnsRoute =
+  AppProjectsProjectIdLateReturnsRouteImport.update({
+    id: '/projects/$projectId_/late-returns',
+    path: '/projects/$projectId/late-returns',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdLightingRoute =
   AppProjectsProjectIdLightingRouteImport.update({
     id: '/projects/$projectId_/lighting',
@@ -419,6 +426,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/projects/$projectId/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
@@ -476,6 +484,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/projects/$projectId/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
@@ -535,6 +544,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/_app/projects/$projectId_/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/_app/projects/$projectId_/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/_app/projects/$projectId_/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/_app/projects/$projectId_/lighting': typeof AppProjectsProjectIdLightingRoute
   '/_app/projects/$projectId_/links': typeof AppProjectsProjectIdLinksRoute
   '/_app/projects/$projectId_/notes': typeof AppProjectsProjectIdNotesRoute
@@ -594,6 +604,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/fire-detection'
     | '/projects/$projectId/follow-up'
     | '/projects/$projectId/interfaces'
+    | '/projects/$projectId/late-returns'
     | '/projects/$projectId/lighting'
     | '/projects/$projectId/links'
     | '/projects/$projectId/notes'
@@ -651,6 +662,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/fire-detection'
     | '/projects/$projectId/follow-up'
     | '/projects/$projectId/interfaces'
+    | '/projects/$projectId/late-returns'
     | '/projects/$projectId/lighting'
     | '/projects/$projectId/links'
     | '/projects/$projectId/notes'
@@ -709,6 +721,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/fire-detection'
     | '/_app/projects/$projectId_/follow-up'
     | '/_app/projects/$projectId_/interfaces'
+    | '/_app/projects/$projectId_/late-returns'
     | '/_app/projects/$projectId_/lighting'
     | '/_app/projects/$projectId_/links'
     | '/_app/projects/$projectId_/notes'
@@ -990,6 +1003,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdInterfacesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/late-returns': {
+      id: '/_app/projects/$projectId_/late-returns'
+      path: '/projects/$projectId/late-returns'
+      fullPath: '/projects/$projectId/late-returns'
+      preLoaderRoute: typeof AppProjectsProjectIdLateReturnsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/lighting': {
       id: '/_app/projects/$projectId_/lighting'
       path: '/projects/$projectId/lighting'
@@ -1168,6 +1188,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdFireDetectionRoute: typeof AppProjectsProjectIdFireDetectionRoute
   AppProjectsProjectIdFollowUpRoute: typeof AppProjectsProjectIdFollowUpRoute
   AppProjectsProjectIdInterfacesRoute: typeof AppProjectsProjectIdInterfacesRoute
+  AppProjectsProjectIdLateReturnsRoute: typeof AppProjectsProjectIdLateReturnsRoute
   AppProjectsProjectIdLightingRoute: typeof AppProjectsProjectIdLightingRoute
   AppProjectsProjectIdLinksRoute: typeof AppProjectsProjectIdLinksRoute
   AppProjectsProjectIdNotesRoute: typeof AppProjectsProjectIdNotesRoute
@@ -1221,6 +1242,7 @@ const AppRouteChildren: AppRouteChildren = {
     AppProjectsProjectIdFireDetectionRoute,
   AppProjectsProjectIdFollowUpRoute: AppProjectsProjectIdFollowUpRoute,
   AppProjectsProjectIdInterfacesRoute: AppProjectsProjectIdInterfacesRoute,
+  AppProjectsProjectIdLateReturnsRoute: AppProjectsProjectIdLateReturnsRoute,
   AppProjectsProjectIdLightingRoute: AppProjectsProjectIdLightingRoute,
   AppProjectsProjectIdLinksRoute: AppProjectsProjectIdLinksRoute,
   AppProjectsProjectIdNotesRoute: AppProjectsProjectIdNotesRoute,

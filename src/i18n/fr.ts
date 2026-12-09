@@ -3177,6 +3177,50 @@ export const fr: Messages = {
       invalid: "Refusé : vérifiez l'échéance (aujourd'hui ou plus tard) et les champs.",
     },
   },
+  lateReturns: {
+    open: "Retours de visa en retard",
+    title: "Les retours de visa en retard du maître d'œuvre",
+    intro:
+      "Les indices déposés qui attendent encore le retour du maître d'œuvre depuis plus longtemps que la durée de visa du projet. L'outil compte des jours ; il ne dit rien de qui est responsable d'un retard.",
+    forbidden:
+      "Les retours de visa en retard sont lus par les comptes de l'entreprise sur ce projet.",
+    overdue: "Retour en retard",
+    none: "Aucun retour de visa en retard.",
+    apart: "En attente de retour, non jugés",
+    apartIntro:
+      "Ces indices attendent leur retour mais ne peuvent pas être jugés : ils ne sont jamais comptés en retard.",
+    noneApart: "Aucun.",
+    reasons: {
+      no_review_duration: "Aucune durée de visa définie",
+      no_deposit_date: "Aucune date de dépôt",
+    },
+    sources: {
+      contract: "lue dans le marché",
+      entered: "saisie",
+      calibrated: "calibrée sur l'historique du projet",
+      override: "fixée pour ce document",
+    },
+    indicative: "non validé, résultat indicatif",
+    line: "Indice {index} · déposé le {deposited} · durée de visa {days} jours, {source} · attendu le {due}",
+    daysOver: { one: "{count} jour de dépassement", other: "{count} jours de dépassement" },
+    noIndex: "—",
+    short: "Indice {index}, durée de visa {days} jours, {source}",
+    export: {
+      button: "Exporter vers Excel",
+      sheet: "Retours de visa en retard",
+      fileName: "retours-de-visa-en-retard",
+      columns: {
+        document: "Document",
+        workPackage: "Lot",
+        index: "Indice",
+        depositedOn: "Déposé le",
+        reviewDays: "Durée de visa (jours)",
+        source: "Source de la durée",
+        dueOn: "Retour attendu le",
+        daysOver: "Jours de dépassement",
+      },
+    },
+  },
   pmQuestions: {
     open: "Questions au maître d'œuvre",
     title: "Questions au maître d'œuvre",
@@ -3569,6 +3613,7 @@ export const fr: Messages = {
       documents_in_progress: "En cours",
       documents_validated: "Validés",
       documents_late: "En retard",
+      documents_review_overdue: "Retour de visa en retard (maître d'œuvre)",
       remarks_open: "Ouvertes",
       remarks_overdue: "En retard",
       remarks_due_soon: "À rendre bientôt",
@@ -3595,6 +3640,7 @@ export const fr: Messages = {
       kind: "Alerte",
       kinds: {
         late_document: "Document en retard",
+        review_overdue: "Retour de visa en retard (maître d'œuvre)",
         overdue_remark: "Remarque en retard",
         overdue_interface: "Point d'interface en retard",
         raised_again_after_closed: "Relevée à nouveau après clôture",
