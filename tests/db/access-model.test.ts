@@ -287,6 +287,12 @@ function do1Expected(): Record<string, string[]> {
     "pm_question_package",
     "pm_question_sheet_template",
     "requirement_concern",
+    // R96: a note's lines carried over to its next index, read by our accounts only
+    // (note-carry.test.ts); the deployment's moment of the step, read by no account.
+    "note_carry_setting",
+    "note_carry_word",
+    "note_check_carry",
+    "note_item_carry",
     // R21: equipment tags, read by our accounts only (tags.test.ts).
     "tag_occurrence",
     "tag_pattern",
