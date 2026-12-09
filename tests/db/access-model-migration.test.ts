@@ -440,7 +440,31 @@ describe("the catalog (design test 2)", () => {
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
-      fireSafety: ["set_fire_safety_equipment"],
+      fireSafety: [
+        "set_fire_safety_equipment",
+        // Audit lot 3: the mark of a requirement, by a role, within the requirement's scope; the
+        // list of a project's fire safety requirements, within the caller's work packages; and
+        // whether a check is a fire safety one, for the staleness of its results.
+        "fire_safety_requirements",
+        "result_outside_fire_safety",
+        "set_requirement_fire_safety",
+      ],
+      // Audit lot 3 (C3): a result and the frozen content of a revision as displayed, for a
+      // caller who reads the check or the revision (reads_check, reads_revision); what blocks
+      // an approval, for a revision the caller reads.
+      shownResults: [
+        // The acknowledgement of the fire safety checks nothing is stated on: approver or
+        // regulatory officer of ours, the revision in scope, neither its producer nor its checker.
+        "acknowledge_fire_safety",
+        "blocking_results",
+        "reads_check",
+        "reads_revision",
+        "revision_checks",
+        "revisions_of_requirement",
+        "shown_result",
+        // The revisions the caller reads whose deliverable changed since they were submitted.
+        "stale_revisions",
+      ],
       // R35: an administrator or change manager of ours with every work package; a remark link,
       // one of ours with the remark and the change order in scope.
       changeOrders: [

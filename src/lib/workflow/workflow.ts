@@ -30,6 +30,8 @@ function refusal(code: string | undefined) {
       return "wrongStage" as const;
     case "AR070":
       return "noteNotSettled" as const;
+    case "AR113":
+      return "listChanged" as const;
     case "P0002":
       return "noAccount" as const;
     default:
@@ -43,39 +45,29 @@ export const getWorkflow = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase, user } = await requireUser();
-    const [roles, members, revisions, stages, deliverables, derogations, shown] = await Promise.all(
-      [
-        supabase.rpc("my_roles", { p_project_id: data.projectId }),
-        supabase.rpc("project_members", { p_project_id: data.projectId }),
-        supabase
-          .from("revision")
-          .select("id, deliverable_id, label, content, content_digest, submitted_by, created_at")
-          .eq("project_id", data.projectId)
-          .order("seq"),
-        supabase.from("revision_stage").select("*").eq("project_id", data.projectId),
-        supabase.from("deliverable").select("id").eq("project_id", data.projectId),
-        supabase
-          .from("derogation")
-          .select("revision_id, check_id, reason, author_id")
-          .eq("project_id", data.projectId),
-        // Results as displayed (fire safety masking, rule status): the frozen content keeps ids.
-        supabase
-          .from("displayed_check_result")
-          .select("id, displayed_state, displayed_computed_state, indicative, computed_indicative")
-          .eq("project_id", data.projectId),
-      ],
-    );
-    for (const r of [roles, members, revisions, stages, deliverables, derogations, shown])
+    const [roles, members, revisions, stages, stale, derogations, frozen] = await Promise.all([
+      supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      supabase.rpc("project_members", { p_project_id: data.projectId }),
+      supabase
+        .from("revision")
+        .select("id, deliverable_id, label, content_digest, submitted_by, created_at")
+        .eq("project_id", data.projectId)
+        .order("seq"),
+      supabase.from("revision_stage").select("*").eq("project_id", data.projectId),
+      // The revisions whose deliverable changed since: read by the server, since the digest of
+      // a revision has two forms (audit lot 3).
+      supabase.rpc("stale_revisions", { p_project_id: data.projectId }),
+      supabase
+        .from("derogation")
+        .select("revision_id, check_id, reason, author_id")
+        .eq("project_id", data.projectId),
+      // The checks each revision froze, with their results as displayed (fire safety masking,
+      // rule status): the stored content itself is not served to an account (audit lot 3).
+      supabase.rpc("revision_checks", { p_project_id: data.projectId }),
+    ]);
+    for (const r of [roles, members, revisions, stages, stale, derogations, frozen])
       if (r.error) throw new Error(r.error.message);
-    const digests = Object.fromEntries(
-      await Promise.all(
-        (deliverables.data ?? []).map(async (d) => {
-          const digest = await supabase.rpc("deliverable_digest", { p_deliverable_id: d.id });
-          return [d.id, digest.data ?? null] as const;
-        }),
-      ),
-    );
-    const shownOf = new Map((shown.data ?? []).map((d) => [d.id as string, d]));
+    const changed = new Set(stale.data ?? []);
     return {
       userId: user.id,
       roles: (roles.data ?? []) as ProjectRole[],
@@ -89,34 +81,31 @@ export const getWorkflow = createServerFn({ method: "GET" })
           digest: r.content_digest,
           submittedBy: r.submitted_by,
           stage: stage?.stage ?? null,
-          stale: digests[r.deliverable_id] !== r.content_digest,
-          checks: (
-            r.content as {
-              check_id: string;
-              object: string;
-              state: string | null;
-              assurance: "calculation" | "formal_proof" | null;
-              computed_state?: string | null;
-              computed_assurance?: "calculation" | "formal_proof" | null;
-              result_id: string | null;
-            }[]
-          ).map((c) => {
-            const d = c.result_id ? shownOf.get(c.result_id) : undefined;
-            return {
+          stale: changed.has(r.id),
+          checks: (frozen.data ?? [])
+            .filter((c) => c.revision_id === r.id)
+            .sort((a, b) => a.ordinal - b.ordinal)
+            .map((c) => ({
               checkId: c.check_id,
               object: c.object,
-              state: d?.displayed_state ?? null,
-              assurance: c.assurance,
-              indicative: d?.indicative ?? false,
-              computedState: d?.displayed_computed_state ?? null,
-              computedAssurance: c.computed_assurance ?? null,
-              computedIndicative: d?.computed_indicative ?? false,
+              // The generated types leave out null: a check without a result has no state.
+              state: (c.state as string | null) ?? null,
+              assurance: (c.assurance as "calculation" | "formal_proof" | null) ?? null,
+              indicative: c.indicative,
+              computedState: (c.computed_state as string | null) ?? null,
+              computedAssurance:
+                (c.computed_assurance as "calculation" | "formal_proof" | null) ?? null,
+              computedIndicative: c.computed_indicative,
+              resultId: (c.result_id as string | null) ?? null,
+              // A fire safety check on which the tool states nothing, and whether a signed
+              // acknowledgement of the revision covers it.
+              unstated: c.unstated,
+              acknowledged: c.acknowledged,
               derogation:
                 (derogations.data ?? []).find(
                   (d) => d.revision_id === r.id && d.check_id === c.check_id,
                 )?.reason ?? null,
-            };
-          }),
+            })),
         };
       }),
     };
@@ -196,6 +185,18 @@ export const grantDerogation = createServerFn({ method: "POST" })
       p_revision_id: data.revisionId,
       p_check_id: data.checkId,
       p_reason: data.reason,
+    });
+    return outcome(error);
+  });
+
+/** Signs, once, the list of the fire safety checks of a revision on which the tool states nothing. */
+export const acknowledgeFireSafety = createServerFn({ method: "POST" })
+  .validator(z.object({ revisionId: z.uuid(), resultIds: z.array(z.uuid()).min(1).max(5000) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("acknowledge_fire_safety", {
+      p_revision_id: data.revisionId,
+      p_result_ids: data.resultIds,
     });
     return outcome(error);
   });

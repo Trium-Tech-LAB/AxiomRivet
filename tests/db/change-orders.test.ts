@@ -146,7 +146,7 @@ describe("change orders (R35)", { timeout: 120_000 }, () => {
     // Run again: 2000 m3/h in 0.20 m2 is above 2.5 m/s, on the amended version.
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
     const amended = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("state, requirement_version_id")
         .eq("check_id", checkId)
@@ -162,7 +162,7 @@ describe("change orders (R35)", { timeout: 120_000 }, () => {
     expect((await states())?.state).toBe("to_revalidate");
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
     const back = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("state, requirement_version_id")
         .eq("check_id", checkId)
@@ -297,7 +297,7 @@ describe("change orders (R35)", { timeout: 120_000 }, () => {
     expect(await decision()).toBe(s.validatedVersionId);
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
     const rerun = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("id, state, requirement_version_id")
         .eq("check_id", checkId)

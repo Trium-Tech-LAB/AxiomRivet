@@ -14,7 +14,7 @@ import { proposeRequirements } from "@/lib/requirements/propose.server";
 import { readSource } from "@/lib/source/read.server";
 import { MARBLE_PASSAGE, md, REGULATION_MD, STANDARD_MD, standardPdf } from "../fixtures/reference";
 import { addExternal, piece } from "./access-setup";
-import { done, ductCheck, ok } from "./checks-setup";
+import { currentResult, done, ductCheck, ok } from "./checks-setup";
 import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
 
 // R17: regulations and standards imported per deployment. The mode and the switches are
@@ -376,10 +376,8 @@ describe("in reference_only", () => {
     const { checkId } = await ductCheck(admin.db, projectId, version.requirement_id);
     const run = await runCheck(admin.db, serviceClient(), admin.userId, checkId);
     expect(run.ok).toBe(true);
-    const result = ok(
-      await admin.db.from("current_check_result").select("state").eq("check_id", checkId).single(),
-    );
-    expect(result.state).toBe("satisfied");
+    const result = ok(await currentResult(admin.db, checkId));
+    expect(result.displayed_state).toBe("satisfied");
     // A stranger to the project types nothing from its clauses.
     expect(
       (
