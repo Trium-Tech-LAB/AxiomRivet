@@ -2602,12 +2602,12 @@ export const fr: Messages = {
     open: "Primauté",
     title: "Primauté entre réglementation, normes et marché",
     intro:
-      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : une du marché (pièce signée, ou fiche modificative en vigueur qui remplace sa valeur), et celles de la réglementation ou des normes. L'outil propose la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
+      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : celles des pièces signées (avec les fiches modificatives en vigueur qui remplacent leur valeur), et celles de la réglementation ou des normes. Entre pièces signées, l'ordre de préséance enregistré sur l'écran du marché dit laquelle est lue ; l'outil propose ensuite la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
     create: "Regrouper des exigences",
     subject: "Objet et grandeur",
     subjectHint: "Par exemple : gaine de soufflage de la zone 2, vitesse d'air.",
     members:
-      "Exigences validées : au plus une du marché, au moins une d'un texte réglementaire ou d'une norme",
+      "Exigences validées : des pièces signées, de la réglementation ou des normes. Une exigence introduite par une fiche modificative est la seule du marché dans son groupe",
     noCandidates: "Aucune exigence validée pour l'instant.",
     createSubmit: "Regrouper",
     created: "Groupe enregistré.",
@@ -2642,6 +2642,10 @@ export const fr: Messages = {
       equal_values:
         "Valeurs égales : l'exigence de la réglementation s'applique d'abord, puis celle du marché.",
       only_applicable: "La seule exigence de ce groupe qui s'applique.",
+      higher_rank:
+        "L'ordre de préséance du marché place la pièce de cette exigence avant les autres du groupe.",
+      no_precedence_order:
+        "Plusieurs pièces signées et aucun ordre de préséance qui les classe : enregistrez l'ordre sur l'écran du marché, ou une personne décide.",
       none_applicable: "Aucune exigence de ce groupe ne s'applique.",
       edition_not_in_force:
         "Un texte de référence n'est pas en vigueur aujourd'hui : une personne décide.",
@@ -2668,7 +2672,7 @@ export const fr: Messages = {
       forbidden:
         "Seuls un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistrent une primauté.",
       invalidGroup:
-        "Refusé : regroupez au moins deux exigences, au plus une du marché (pièce signée ou fiche modificative) et au moins une d'un texte réglementaire ou d'une norme.",
+        "Refusé : regroupez au moins deux exigences validées de pièces signées, de la réglementation ou de normes. Une exigence introduite par une fiche modificative n'est pas regroupée avec une autre du marché.",
       refused:
         "Refusé : choisissez une exigence qui s'applique, et dites pourquoi quand la règle ne décide pas.",
     },

@@ -7,9 +7,15 @@ import { requireUser } from "../supabase.server";
 type PieceKind = Database["public"]["Enums"]["piece_kind"];
 
 /** Why the database chose (`rule`), or why it left the choice to a person (R18). */
-export const RULE_REASONS = ["more_demanding", "equal_values", "only_applicable"] as const;
+export const RULE_REASONS = [
+  "more_demanding",
+  "equal_values",
+  "only_applicable",
+  "higher_rank",
+] as const;
 export const HUMAN_REASONS = [
   "none_applicable",
+  "no_precedence_order",
   "edition_not_in_force",
   "edition_changed",
   "not_quantified",

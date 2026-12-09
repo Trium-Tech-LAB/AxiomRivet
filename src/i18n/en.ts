@@ -2564,12 +2564,12 @@ export const en = {
     open: "Precedence",
     title: "Precedence between regulations, standards and the contract",
     intro:
-      "Group the requirements that set a value for the same quantity on the same object: one from the contract (a signed piece, or a change order in force replacing its value), and those of regulations or standards. The tool proposes which value applies (regulation first, the contract where its value is more demanding) and a person records it. It is a proposal decided by a person, never a statement about the works.",
+      "Group the requirements that set a value for the same quantity on the same object: those of the signed pieces (with the change orders in force that replace their value), and those of regulations or standards. Between signed pieces, the order of precedence recorded on the contract screen says which one is read; the tool then proposes which value applies (regulation first, the contract where its value is more demanding) and a person records it. It is a proposal decided by a person, never a statement about the works.",
     create: "Group requirements",
     subject: "Object and quantity",
     subjectHint: "For example: supply duct of zone 2, air velocity.",
     members:
-      "Validated requirements: at most one from the contract, at least one from a regulation or standard",
+      "Validated requirements: of the signed pieces, of regulations or standards. A requirement a change order introduced is the only one of the contract in its group",
     noCandidates: "No validated requirement yet.",
     createSubmit: "Group",
     created: "Group recorded.",
@@ -2604,6 +2604,10 @@ export const en = {
       equal_values:
         "Equal values: the requirement of the regulation applies first, then that of the contract.",
       only_applicable: "The only requirement of this group that applies.",
+      higher_rank:
+        "The order of precedence of the contract puts the piece of this requirement before the others of the group.",
+      no_precedence_order:
+        "Several signed pieces and no order of precedence that ranks them: record the order on the contract screen, or a person decides.",
       none_applicable: "No requirement of this group applies.",
       edition_not_in_force: "A reference text is not in force today: a person decides.",
       edition_changed:
@@ -2629,7 +2633,7 @@ export const en = {
       forbidden:
         "Only a change manager, an approver or a regulatory officer who reads every work package records a precedence.",
       invalidGroup:
-        "Refused: group at least two requirements, at most one from the contract (a signed piece or a change order) and at least one from a regulation or standard.",
+        "Refused: group at least two validated requirements of signed pieces, regulations or standards. A requirement a change order introduced is not grouped with another one of the contract.",
       refused:
         "Refused: choose a requirement that applies, and say why when the rule does not decide.",
     },
