@@ -87,3 +87,5 @@ a64aeae2193724ac53c6c38f22d897de3475feec33d49f0b4516b8951e9eec75  tests/fixtures
 fbbd37ccaf3a1ab8426aa80bf628df011651de51d5b37b745528b5be8386fa8e  tests/fixtures/files/datasheet-cctp-pip.docx
 fd4bf9d75b709218e5a200d96e522b21107474b77cb2a3a98bb2428a80d8a6dc  tests/fixtures/files/datasheet-cir-01.docx
 4760f13fc5d830b797f227839bcbdee96df40ce698c019ef6a175ead4457715b  tests/fixtures/files/datasheet-vas-01-en.docx
+ee7aac1c8b596bc9d834a7d1f185ea6db7bc4a0f16352550a191562547d99a95  tests/fixtures/files/quote-cta-01.docx
+d3c8644647b8acd3ee152f5282d322ef0c655682b9ab591bc1d579d06eab8948  tests/fixtures/files/quote-ved-01-en.docx

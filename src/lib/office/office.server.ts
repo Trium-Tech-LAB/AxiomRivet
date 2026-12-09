@@ -43,7 +43,8 @@ export type Exchange = {
       replies: { id: string; body: string; at: string }[];
     }[];
   }[];
-  /** The latest package of the project manager's remarks to rework. */
+  /** The latest package of the project manager's remarks to rework, with the packages of the
+   * other files returned for the same index. */
   rework: {
     id: string;
     returnDocumentId: string;
@@ -100,9 +101,13 @@ export async function readExchanges(
       .order("seq"),
     supabase
       .from("rework_package")
-      .select("id, entry_id, return_document_id, created_at, rework_package_remark(comment_id)")
+      .select(
+        "id, entry_id, return_document_id, index_label, created_at, rework_package_remark(comment_id)",
+      )
       .in("entry_id", entryIds)
-      .order("created_at"),
+      // The packages of one act share their time: the id keeps the reading stable.
+      .order("created_at")
+      .order("id"),
     links
       ? supabase
           .from("index_remark_link")
@@ -127,7 +132,7 @@ export async function readExchanges(
   const packageIds = must(packages).map((p) => p.id);
   const [comments, impacts] = await Promise.all([
     commentIds.length
-      ? supabase.from("comment").select("id, original_text").in("id", commentIds)
+      ? supabase.from("comment").select("id, original_text, ordinal").in("id", commentIds)
       : { data: [], error: null },
     packageIds.length
       ? supabase
@@ -142,6 +147,11 @@ export async function readExchanges(
     : [];
   const entryOf = new Map(impacted.map((e) => [e.id, e]));
   const textOf = new Map(must(comments).map((c) => [c.id, c.original_text]));
+  // The remarks of a package in the order of their sheet: the embedded rows come in no set order.
+  const ordinalOf = new Map(must(comments).map((c) => [c.id, c.ordinal]));
+  const bySheet = (a: { comment_id: string }, b: { comment_id: string }) =>
+    (ordinalOf.get(a.comment_id) ?? 0) - (ordinalOf.get(b.comment_id) ?? 0) ||
+    a.comment_id.localeCompare(b.comment_id);
 
   // An execution document of the entry at that index holding these very bytes: a later deposit
   // under the same index is unread until its own bytes are imported.
@@ -215,25 +225,34 @@ export async function readExchanges(
             .map((x) => ({ id: x.id, body: x.body, at: x.created_at })),
         })),
     });
+  // The latest package of each entry, with the packages of the other files returned for the same
+  // index: one package per file, read together (audit lot 4b, part 2).
+  const latestIndex = new Map<string, string | null>();
+  for (const p of must(packages)) latestIndex.set(p.entry_id, p.index_label);
   for (const p of must(packages)) {
     const exchange = out.get(p.entry_id);
-    if (exchange)
+    const index = latestIndex.get(p.entry_id) ?? null;
+    const together =
+      index !== null && p.index_label === index && exchange?.rework ? exchange.rework.remarks : [];
+    if (exchange && (index === null || p.index_label === index))
       exchange.rework = {
         id: p.id,
         returnDocumentId: p.return_document_id,
         at: p.created_at,
-        remarks: p.rework_package_remark.map((r) => ({
-          id: r.comment_id,
-          text: textOf.get(r.comment_id) ?? "",
-          impacts: must(impacts)
-            .filter((i) => i.package_id === p.id && i.comment_id === r.comment_id)
-            .map((i) => ({
-              entryId: i.impacted_entry_id,
-              code: entryOf.get(i.impacted_entry_id)?.code ?? "",
-              title: entryOf.get(i.impacted_entry_id)?.title ?? "",
-              kind: i.link_kind,
-            })),
-        })),
+        remarks: together.concat(
+          [...p.rework_package_remark].sort(bySheet).map((r) => ({
+            id: r.comment_id,
+            text: textOf.get(r.comment_id) ?? "",
+            impacts: must(impacts)
+              .filter((i) => i.package_id === p.id && i.comment_id === r.comment_id)
+              .map((i) => ({
+                entryId: i.impacted_entry_id,
+                code: entryOf.get(i.impacted_entry_id)?.code ?? "",
+                title: entryOf.get(i.impacted_entry_id)?.title ?? "",
+                kind: i.link_kind,
+              })),
+          })),
+        ),
       };
   }
   if (links) {

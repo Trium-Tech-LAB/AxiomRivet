@@ -243,6 +243,146 @@ export const en = {
         text: "The time it saves has not been measured.",
       },
     },
+    view: {
+      label: "Level of detail",
+      simple: "Simple version",
+      expert: "Expert version",
+      expertHint: "How it works in detail: language model, rule engine and proof.",
+      simpleHint: "Back to the short explanation, with the video.",
+    },
+    simple: {
+      intro:
+        "AxiomRivet reads the documents of your projects and sets them against the signed contract. It shows you the possible gaps, each with its source. You always decide.",
+      nav: {
+        problem: "The problem",
+        solution: "What it does",
+        how: "How",
+        examples: "Examples",
+        benefits: "What you gain",
+        trades: "Trades",
+        limits: "Limits",
+      },
+      video: {
+        title: "The tool in three minutes",
+        label: "Video presentation of AxiomRivet",
+        note: "Video in French, with French subtitles on screen. The text of this page covers the same ground.",
+        unsupported: "Your browser cannot play this video.",
+      },
+      problem: {
+        title: "The problem: piles of documents, all checked by hand",
+        pile: {
+          title: "Documents pile up",
+          text: "Contract documents, calculation notes, datasheets, drawings, client comments.",
+        },
+        recompute: {
+          title: "Calculations redone by hand",
+          text: "Checking a calculation note often means redoing every calculation.",
+        },
+        article: {
+          title: "The right clause to find",
+          text: "Replying to a client comment means finding the passage of the contract documents it relies on.",
+        },
+        tables: {
+          title: "Tracking sheets to keep up to date",
+          text: "Who holds what, between you, the design office and the project manager.",
+        },
+        rework: {
+          title: "Rework on site",
+          text: "A gap that slips through the review is paid for later, on site.",
+        },
+      },
+      solution: {
+        title: "What AxiomRivet does",
+        source: "It finds each requirement of the contract, with its source.",
+        compute: "It redoes the calculations and flags the possible gaps.",
+        reply: "It prepares the replies to comments and keeps the follow-up up to date.",
+        decide: "And you always decide.",
+      },
+      how: {
+        title: "How it works, in three steps",
+        upload: {
+          title: "You add your documents",
+          text: "Contract documents, calculation notes, datasheets, client comments.",
+        },
+        read: {
+          title: "The tool reads and redoes the calculations",
+          ai: "An artificial intelligence reads them, picks out the requirements and the values, and quotes the exact passage.",
+          program:
+            "A program that guesses nothing redoes the calculations, and they are cross-checked automatically.",
+        },
+        decide: {
+          title: "You review and decide",
+          text: "Approve, correct or reject. Nothing goes out without you.",
+        },
+        safeguard:
+          "The artificial intelligence can be wrong: each passage it quotes is looked up word for word in the document, and you review every line.",
+      },
+      examples: {
+        title: "Three examples",
+        fictional: "On an invented project",
+        note: {
+          title: "A calculation note from the design office",
+          requirement: "The contract documents",
+          requirementText: "Air velocity in the main ducts: 3 m/s at most",
+          values: "The note, duct G3",
+          valuesText: "2,000 m³/h · cross-section 0.18 m²",
+          result: "Calculation redone",
+          resultText: "3.09 m/s",
+          gap: "Above the limit: possible gap",
+          decide: "You decide: ask the design office, or accept it with a justification.",
+        },
+        comment: {
+          title: "A comment from the client",
+          propose:
+            "The tool proposes a reply, and shows the passage of the contract documents it relies on.",
+          remark: "The comment",
+          remarkText: "“State the airtightness class of the ducts.”",
+          reply: "Proposed reply",
+          replyText: "The airtightness class is set in article 3.2 of the technical clauses.",
+          passage: "Quoted passage, article 3.2",
+          passageText: "“The duct networks are of airtightness class C.”",
+          decide: "You approve it, correct it or reject it.",
+        },
+        daily: {
+          title: "The day-to-day follow-up",
+          text: "One screen shows what is with you, with the design office or with the project manager, and what is late.",
+          us: "With you",
+          office: "With the design office",
+          manager: "With the project manager",
+          late: "Late",
+        },
+      },
+      benefits: {
+        title: "What you gain",
+        source: "Each reply quotes its source.",
+        early: "Gaps can be spotted before the review, rather than on site.",
+        trace: "Each decision is traced: who, when and why.",
+      },
+      trades: {
+        title: "The trades covered",
+        hvac: "Ventilation, heating and smoke control",
+        power: "Electrical power",
+        lowCurrent: "Low-current systems",
+        sprinkler: "Sprinkler systems",
+        piping: "Plumbing and piping",
+        fire: "In fire safety, the tool only flags possible gaps, never a safety opinion.",
+      },
+      limits: {
+        title: "In all honesty: a preview, not a certification",
+        certify: {
+          title: "It certifies nothing",
+          text: "It flags possible gaps. You keep the last word.",
+        },
+        rules: {
+          title: "Rules still to be reviewed",
+          text: "Until a practitioner has reviewed them, the results are indicative.",
+        },
+        measured: {
+          title: "Not measured yet",
+          text: "The time it saves has not been measured on real projects yet.",
+        },
+      },
+    },
     ctaTitle: "Every requirement, its source. Every decision, yours.",
   },
   auth: {
@@ -699,7 +839,10 @@ export const en = {
     },
     result: "Import result",
     imported: "{entries} entries in the source, {created} comments, {skipped} skipped",
-    alreadyInChain: "this revision or this file already belongs to a chain: nothing was changed",
+    alreadyInChain:
+      "this file is already a return of this document, or of another one without a remark naming this one: nothing was changed",
+    indexNotOpen:
+      "this revision takes no return: it is not deposited yet, or its register entry has moved on to a later one. Nothing was changed",
     importFailed: "the import failed: nothing is known to have been written for this file",
     unmatched: "Files not imported",
     list: "Chains of the project",
@@ -1993,6 +2136,10 @@ export const en = {
       load_reconciliation_item: "Electrical loads reconciliation item",
       points_reconciliation_item: "Control points list reconciliation item",
       baseline_finding: "Finding of a baseline review",
+      tender_finding: "Finding of the tender file",
+      tender_item: "Proposed item of the offer assumptions register",
+      tender_quote_row: "Row of the comparison of a quote of the tender file",
+      tender_assistant_exchange: "Answer of the assistant that used the offer",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -2629,6 +2776,7 @@ export const en = {
       assistant: "Assistant",
       datasheet_comparison: "Datasheet comparison",
       remark_sort: "Sort of returned remarks",
+      offer_item_proposal: "Offer assumptions proposed from tender pieces",
     },
     apiKey: "API key",
     apiKeyHint: "Leave empty to keep the current key. A local server often needs none.",
@@ -2666,6 +2814,18 @@ export const en = {
     },
   },
   register: {
+    indexReturns: {
+      title: {
+        one: "File returned for this index",
+        other: "{count} files returned for this index",
+      },
+      code: "code {code}",
+      noCode: "no code",
+      deciding: "decides for the index",
+      rule: "The file received last decides for the index, even when an earlier file refused it: the latest date of return, then the file added last. The earlier files stay listed with their codes and their remarks.",
+      add: "Add another file returned for this index",
+      from: "File: {file}",
+    },
     otherRemarks: {
       elsewhere: {
         one: "{count} other remark of this returned file is about another document the file returns: it is on that document's entry.",
@@ -3015,7 +3175,8 @@ export const en = {
       noAccount: "Refused.",
       invalid: "Refused.",
       duplicate: "This code is already in the register.",
-      notAwaitingReturn: "This index is not awaiting its return.",
+      notAwaitingReturn:
+        "This index takes no return: it is not deposited, the entry has moved on to a later index, or this file is already one of its returns.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
       prerequisiteSelf: "A document cannot wait on itself.",
       prerequisiteDuplicate: "This prerequisite is already recorded.",
@@ -3701,6 +3862,18 @@ export const en = {
       trade_points_reconciliation: "Control points list set against the equipment list",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
+      baseline_cctp_dpgf: "Baseline review: CCTP articles against DPGF rows",
+      baseline_differing_values: "Baseline review: values that differ between pieces",
+      baseline_indices: "Baseline review: indices cited against the indices in force",
+      baseline_interfaces: "Baseline review: interfaces between work packages",
+      baseline_piece_list: "Baseline review: pieces listed against the pieces received",
+      baseline_tables: "Baseline review: arithmetic of the project manager's tables",
+      baseline_tags: "Baseline review: tags of the drawings against the schedules",
+      tender_documents_as_priced: "Tender file: documents as priced against the signed baseline",
+      tender_pricing_coverage: "Tender file: pricing coverage",
+      tender_offer_items: "Tender file: proposed offer assumptions",
+      tender_priced_equipment: "Tender file: priced equipment against the requirements",
+      tender_assistant: "Tender file: the assistant with the offer as a source",
     },
   },
   steering: {
@@ -5068,6 +5241,8 @@ export const en = {
     none: "Nothing late or due soon in your projects.",
     alert: "Alert",
     questionsOverdue: "Overdue questions",
+    quotesValidity: "Quotes of the tender file whose validity ends (internal)",
+    quoteValidUntil: "prices valid until",
     figures: {
       documents_late: "Late documents",
       remarks_overdue: "Overdue remarks",
@@ -5233,6 +5408,9 @@ export const en = {
       quantity_differs: "Quantity that differs from the signed bill of quantities",
       quantity_units_differ: "Quantities in units that are not compared",
       pricing_quantity_not_compared: "Quantity not compared: not one written number",
+      priced_value_differs: "Value of a quote that differs from the requirement",
+      priced_value_to_compare: "Value of a quote to compare with the requirement",
+      priced_requirement_unanswered: "Requirement a quote does not answer",
     },
     comparison: {
       title: "As priced against as signed",
@@ -5416,6 +5594,567 @@ export const en = {
         forbidden: "Your role does not let you do this on the tender file.",
         tooManyFindings:
           "The reading lists more rows than one reading holds. Check the work package of each piece and the columns mapped at import.",
+      },
+    },
+    register: {
+      open: "Tender register",
+      title: "Tender register",
+      intro:
+        "The findings of the comparison with the signed baseline and of the pricing coverage, sorted by a person: dismissed with a reason, kept as a watch point for the works, or kept as a question to the project manager. A status holds while the text the finding rests on stays the same; when a later reading finds the same object on another text, the finding comes back to triage with its earlier status shown. Internal: nothing here is a contract source.",
+      notValidated:
+        "Not validated: indicative result. The findings come from rules no practitioner has reviewed yet. Use the button under a finding to report one that is wrong, missed or unclear.",
+      back: "Tender file",
+      handover: "Handover sheet",
+      common: "Common to all work packages",
+      workPackage: "Work package {code}",
+      informative: "Listed as information",
+      passes: {
+        documents_as_priced: "Tender documents as priced against the signed baseline",
+        pricing_coverage: "Pricing coverage",
+        priced_equipment: "Priced equipment against the requirements",
+      },
+      readingOf: "{pass}: reading recorded on {date}",
+      noReading:
+        "No reading recorded yet: run the comparison or the pricing coverage from the tender file.",
+      countsTable: "Findings of the latest readings, by status",
+      lifted: {
+        one: "{count} finding of the reading before is no longer found",
+        other: "{count} findings of the reading before are no longer found",
+      },
+      questionsWithheld: {
+        one: "{count} question now cites internal pieces only: it is left out of the export. Sort it again, or record its piece as submitted to the client.",
+        other:
+          "{count} questions now cite internal pieces only: they are left out of the export. Sort them again, or record their pieces as submitted to the client.",
+      },
+      filters: {
+        title: "Findings listed",
+        status: "Status",
+        pass: "Reading",
+        change: "Since the reading before",
+        workPackage: "Work package",
+        listed: "Listed as",
+        all: "All",
+        gaps: "Gaps",
+        information: "Information",
+        reset: "Show all",
+      },
+      total: { one: "{count} finding listed", other: "{count} findings listed" },
+      page: "Page {page} of {pages}",
+      previous: "Previous page",
+      next: "Next page",
+      empty: "No finding to list.",
+      table: "Findings of the tender register",
+      statuses: {
+        to_triage: "To triage",
+        dismissed: "Dismissed",
+        watch_point: "Watch point for the works",
+        question: "Question to the project manager",
+      },
+      reasons: {
+        legitimate_difference: "Legitimate difference",
+        covered_elsewhere: "Covered elsewhere",
+        out_of_scope: "Outside our scope",
+        other: "Other",
+      },
+      changes: {
+        new: "New since the reading before",
+        unchanged: "Unchanged since the reading before",
+        changed: "Text changed since the reading before",
+        lifted: "No longer found by the latest reading",
+      },
+      by: "{status} on {date}",
+      earlier: "Before the text changed: {status}",
+      internalOnly:
+        "Every source of this finding is internal: it cannot be a question to the project manager.",
+      triage: {
+        title: "Sort this finding",
+        status: "Status",
+        reason: "Reason",
+        note: "Note",
+        noteWatchPoint: "What to watch during the works",
+        save: "Record",
+        forbidden:
+          "Findings are sorted by the owner, an administrator, or a named reader with the change manager or producer role.",
+      },
+      errors: {
+        forbidden: "Your role does not let you sort the findings of the tender file.",
+        staleReading:
+          "A newer reading was recorded since this page was loaded. Reload it and sort the finding as it now stands.",
+        internalOnly:
+          "Every source of this finding is internal: it cannot be a question to the project manager.",
+        invalid:
+          'A dismissal needs a reason, the reason "Other" needs a note, and a watch point needs a note saying what to watch.',
+        failed: "The status could not be recorded: nothing changed. Try again.",
+      },
+      export: {
+        button: "Export the questions (Excel)",
+        hint: "The export carries the contract side only: the passages of the signed pieces, and of the tender pieces a person recorded as submitted to the client. No passage, name or value of an internal piece is in it. A finding of the pricing coverage is worded only as a point of the signed piece to clarify, because what it found is in the internal study: your note says what you ask. The tool sends nothing.",
+        toClarify: "Article or row of the signed baseline to clarify",
+        fileName: "tender-register-questions",
+        sheet: "Questions",
+        columns: {
+          number: "No.",
+          workPackage: "Work package",
+          kind: "Finding",
+          article: "Article",
+          written: "As written",
+          sources: "Sources",
+          note: "Note",
+          validation: "Validation",
+        },
+        baselineWritten: "Signed: {written}",
+        tenderWritten: "Submitted: {written}",
+        baselineIndex: "Signed: index {index}",
+        tenderIndex: "Submitted: index {index}",
+      },
+    },
+    handover: {
+      open: "Handover sheet",
+      title: "Handover sheet of the offer",
+      intro:
+        "What the people who run the works take over from the people who priced the offer, per work package: the pieces of the tender file, the pairs of the latest comparison by state, the watch points and the questions still open. Lists and their counts only: nothing here judges a work package or the offer.",
+      back: "Tender file",
+      register: "Tender register",
+      comparisonOf: "Pairs as recorded by the comparison of {date}.",
+      noComparison: "No comparison recorded yet: no pair is listed.",
+      toTriage: {
+        one: "{count} gap is still to triage: the sheet is not complete.",
+        other: "{count} gaps are still to triage: the sheet is not complete.",
+      },
+      openToTriage: "Open the list",
+      itemsProposed: {
+        one: "{count} item of the offer assumptions register is still proposed: it is listed once a person validates it.",
+        other:
+          "{count} items of the offer assumptions register are still proposed: they are listed once a person validates them.",
+      },
+      openItems: "Open the register",
+      empty: "Nothing to list yet: the tender file holds no piece.",
+      group: "Work package {code}",
+      common: "Common to all work packages",
+      shared: "What concerns two work packages is listed under each.",
+      listOf: "{figure}: the list",
+      none: "None.",
+      figures: {
+        pieces: "Pieces of the tender file",
+        pairs_identical: "Pairs: identical",
+        pairs_different: "Pairs: different",
+        pairs_only_in_tender: "Pieces only in the tender file",
+        pairs_only_in_baseline: "Pieces only in the baseline",
+        pairs_undecided: "Pairs to decide",
+        watch_points: "Watch points",
+        questions: "Questions still open",
+        offer_items: "Items of the offer assumptions register, validated",
+        priced_equipment: "Lines of the equipment list priced in a quote",
+      },
+      columns: {
+        workPackage: "Work package",
+        figure: "Figure",
+        count: "Count",
+        piece: "Piece",
+        kind: "Kind",
+        standing: "Standing",
+        state: "State",
+        tender: "As priced",
+        baseline: "As signed",
+        finding: "Finding",
+        article: "Article",
+        note: "Note",
+        item: "What the offer wrote",
+        equipmentTag: "Equipment tag",
+        source: "Source",
+        passage: "Passage",
+        fate: "In the contract",
+        proposedBy: "Proposed by a model",
+        designation: "Designation",
+        quote: "Quote",
+        supplierReference: "Supplier's reference of the quote",
+        quotedOn: "Date of the quote",
+        validUntil: "Prices valid until",
+        pricedReference: "Reference of the model priced",
+      },
+      noNote: "No note",
+      export: {
+        button: "Export the sheet (Excel)",
+        fileName: "tender-handover-sheet",
+        title: "Handover sheet of the offer",
+        internal:
+          "Internal document: it holds information of the offer. Not contractual, not to be sent to the client or to an external design office.",
+        exportedOn: "Exported on {date}",
+        sheets: {
+          figures: "Figures",
+          pieces: "Pieces",
+          pairs: "Pairs",
+          watchPoints: "Watch points",
+          questions: "Questions",
+          items: "Offer assumptions",
+          priced: "Priced equipment",
+        },
+      },
+    },
+    offerAssistant: {
+      include: "Include the offer (internal, not contractual)",
+      includeHint:
+        "For this question only. The passages of the tender file it finds, amounts masked, are sent to the model provider; the answer is kept apart from your other questions.",
+      title: "Questions with the offer: internal, not contractual",
+      intro:
+        "Kept apart from your other questions: read by you while you read the tender file, and by the accounts that audit it. A citation of the offer is never a contract source and is never cited to the client. No amount is shown.",
+      none: "No question with the offer yet.",
+      label: {
+        internal: "Offer, internal",
+        submitted: "Offer, submitted",
+      },
+      dated: "dated {date}",
+      offerSent: {
+        one: "{count} passage of the offer was sent with the question",
+        other: "{count} passages of the offer were sent with the question",
+      },
+      noOffer: "No passage of the offer holds the question's words.",
+      settingOff:
+        "The deployment's setting that sends the tender file to the model is off: the offer cannot be included.",
+      errors: {
+        settingOff: "The deployment's setting is off: nothing was sent and nothing was recorded.",
+      },
+    },
+    beside: {
+      title: "From the offer: internal, not contractual",
+      intro:
+        "What the tender file holds on the same article numbers or equipment tags as the contract side. Read by the readers of the tender file only: it enters no proposed reply, no reply sheet and no export to the client. No amount is shown.",
+      noKey: "The contract side names no article number and no equipment tag: nothing to match.",
+      nothing: "Nothing of the offer shares {keys}.",
+      items: "Validated items of the offer assumptions ({count})",
+      rows: "Rows of the pricing studies ({count})",
+      byArticle: "article {article}",
+      byTag: "tag {tag}",
+      row: "row {row}",
+      mention: "price cell: {mention}",
+      priceStates: {
+        filled: "price cell filled",
+        empty: "price cell empty",
+        unread: "price cell not read",
+      },
+      viewer:
+        "The rows of the pricing study as the tender file holds them: the price column shows what its cell holds, never its value.",
+      columns: {
+        row: "Row",
+        article: "No.",
+        designation: "Designation",
+        quantity: "Quantity",
+        unit: "Unit",
+        price: "Price cell",
+      },
+    },
+    quotes: {
+      open: "Priced equipment",
+      title: "Equipment priced in the quotes",
+      intro:
+        "Each supplier's or subcontractor's quote of the tender file, linked by a person to the lines of the equipment list it prices, then compared with the validated requirements of those lines' work packages, as a datasheet is. These are gaps and questions for a person to decide, not a verdict. Internal: nothing here is contractual, and nothing here is sent to the client.",
+      amounts:
+        "No amount is kept or shown: a quote is read without the amounts the tool recognises, and the amounts of a cited passage are shown as {mask}.",
+      back: "Tender file",
+      register: "Tender register",
+      empty: "The tender file holds no supplier's or subcontractor's quote.",
+      quote: "Quote {name}",
+      detail: {
+        title: "What the quote says of itself",
+        supplierReference: "Supplier's reference of the quote",
+        quotedOn: "Date of the quote",
+        validUntil: "Prices valid until",
+        record: "Record",
+        recorded: "Recorded by {name} on {date}.",
+        none: "Nothing recorded yet.",
+        proposal:
+          "The form is filled with what the rules read in the quote's text, for you to confirm or correct. Nothing is recorded until you do.",
+        proposalNone: "The rules read no reference and no date in the quote's text.",
+        deadline:
+          "The validity date appears in the deadlines of the accounts that read the tender file, and of nobody else, from {days} days before it.",
+      },
+      lines: {
+        title: "Lines of the equipment list this quote prices",
+        none: "Linked to no line yet: a quote is compared once it is linked.",
+        proposed: "Tags of the equipment list found in the quote's text",
+        link: "Link",
+        unlink: "Remove the link",
+        add: "Link another line",
+        choose: "Line of the equipment list",
+        noEquipment: "The equipment list of the project is empty.",
+        pricedReference: "Reference of the model priced",
+        recordReference: "Record the reference",
+        referenceStates: {
+          written: "The reference priced is written in the datasheet submitted for this line.",
+          not_written:
+            "Another reference than the one priced? The reference priced is not written in the datasheet submitted for this line. Information, not a gap.",
+          unread:
+            "The reference priced is too short to be looked for in the datasheet submitted for this line.",
+        },
+      },
+      comparison: {
+        title: "Comparison with the contract",
+        run: "Compare with the contract",
+        rerun: "Compare again",
+        running: "Comparing…",
+        settingOff:
+          "The deployment's setting that lets a model read the tender file is off: no quote is compared and nothing is sent. A deployment administrator turns it on from the model settings.",
+        meta: "Compared on {date} by {model}: {requirements} requirements offered, {removed} rows removed by the checks.",
+        notCompared: "Not compared yet.",
+        nothingFound:
+          "Nothing kept from this comparison: no characteristic and no requirement were matched.",
+        notShown: {
+          one: "{count} row not shown: fire safety, possible gaps only.",
+          other: "{count} rows not shown: fire safety, possible gaps only.",
+        },
+        stale: "The lines linked changed since this comparison: compare again.",
+        fireSafety:
+          "Fire safety: this quote prices equipment of a smoke control or sprinkler work package, or names fire safety equipment. Only possible gaps are kept.",
+        characteristic: "The quote states",
+        findings:
+          "A value that differs, a value to compare and a requirement the quote does not answer are findings of the tender register, where a person sorts them.",
+      },
+      errors: {
+        forbidden: "Your access does not allow this.",
+        invalid:
+          "Refused: a reference of at most 100 characters with no amount, and a validity date that is not before the quote's date.",
+        failed: "Nothing was recorded. Try again.",
+        settingOff: "The deployment's setting is off: no call was made and nothing was recorded.",
+        noProvider: "No model provider is configured: nothing was sent.",
+        notLinked: "Link the quote to a line of the equipment list first.",
+        linesChanged:
+          "The lines linked to the quote changed during the comparison: nothing was recorded. Compare again.",
+        cap: "The monthly cap of model calls is reached: nothing was sent.",
+        modelError:
+          "The model did not answer: the quote keeps its earlier comparison. Try again later.",
+      },
+    },
+    items: {
+      open: "Offer assumptions",
+      title: "Offer assumptions register",
+      intro:
+        "What the offer wrote and the works must know, one item each: an assumption, an exclusion, a reserve, a variant, an option or a supplier's condition, with the passage of the tender piece that writes it. The register records what the offer wrote; it says nothing of what the contract provides.",
+      amounts:
+        "No amount is kept: the text of an item that holds one is refused, and the amounts of a cited passage are shown as {mask}.",
+      back: "Tender file",
+      handover: "Handover sheet",
+      counts: "Items by status",
+      statuses: {
+        proposed: "Proposed",
+        validated: "Validated by a person",
+        rejected: "Rejected by a person",
+      },
+      kinds: {
+        assumption: "Assumption",
+        exclusion: "Exclusion",
+        reserve: "Reserve",
+        variant: "Variant",
+        option: "Option",
+        supplier_condition: "Supplier's condition",
+      },
+      fates: {
+        retained: "Retained in the contract",
+        not_retained: "Not retained in the contract",
+        unknown: "Not known",
+      },
+      filters: { title: "Items", status: "Status", kind: "Kind", all: "All" },
+      none: "No item matches.",
+      empty: "No item yet.",
+      byModel: "Proposed by a model: {model}",
+      common: "Common to all work packages",
+      workPackage: "Work package {code}",
+      article: "Article {article}",
+      equipmentTag: "Equipment {tag}",
+      someone: "a member who left the project",
+      source: {
+        title: "Source",
+        noStanding: "standing not recorded",
+        article: "article {article}",
+        page: "page {page}",
+        row: "sheet {sheet}, row {row}",
+        stated: "Stated by {name} on {date}. No written source: this is not a citation.",
+      },
+      decision: {
+        proposed: "Entered by {name} on {date}",
+        proposedByModel: "Proposed on {date}, in a run started by {name}",
+        validated: "Validated by {name} on {date}",
+        rejected: "Rejected by {name} on {date}",
+      },
+      decide: {
+        open: "Validate or reject",
+        kind: "Kind",
+        text: "What the offer wrote, in one sentence",
+        workPackages: "Work packages",
+        article: "Article (optional)",
+        equipmentTag: "Equipment tag (optional)",
+        validate: "Validate",
+        reject: "Reject",
+        forbidden:
+          "Only the owner, an administrator, a change manager or a producer who reads the tender file writes in this register.",
+      },
+      add: {
+        title: "Add an item by hand",
+        piece: "Source piece",
+        noPiece: "No written source: stated by me",
+        passage: "Passage, copied word for word from the piece",
+        passageHint:
+          "The server looks for the passage in the text read from the piece: it must be found exactly.",
+        statedHint:
+          "With no written source, the item is shown as stated by you with today's date, never as a citation.",
+        save: "Add as proposed",
+      },
+      fate: {
+        title: "What became of it in the contract",
+        none: "Not recorded yet.",
+        recorded: "{fate} · recorded by {name} on {date}",
+        citation: "Baseline: {piece}",
+        label: "Fate",
+        piece: "Piece of the baseline in force",
+        passage: "Passage of that piece, copied word for word",
+        save: "Record",
+      },
+      errors: {
+        forbidden: "Your account does not write in this register.",
+        amount:
+          "No amount is kept in the register: remove the amount and say what the offer wrote.",
+        passageNotFound: "The passage is not found word for word in this piece.",
+        notFated: "A fate is recorded on a validated variant or option only.",
+        invalid: "The item could not be recorded: check its fields.",
+        failed: "The item could not be recorded.",
+      },
+      model: {
+        title: "Proposals by the model",
+        off: "On this deployment, no text of a tender piece is sent to a model: the register takes entries by hand. A deployment administrator can turn the setting on in the model settings.",
+        on: "The deployment's setting is on: the text of the pieces you choose here, prices included, is sent to the configured model provider, one call per fragment. The model only proposes items with their passage; the server checks each passage, and a person validates.",
+        pieces: "Pieces to read",
+        quote: "Estimate the calls",
+        quoteTitle: "Estimate, before any call",
+        modelName: "Model: {model}",
+        scope:
+          "{pieces} pieces, {fragments} fragments, {examined} already examined with this model.",
+        calls: { one: "{count} call at most.", other: "{count} calls at most." },
+        tokens: "Input: {low} to {high} tokens. Output: {outLow} to {outHigh} tokens.",
+        cost: "Cost of the calls: {low} to {high} {currency}, from the prices recorded for this model.",
+        noCost: "No price is recorded for this model: no cost is shown.",
+        nothingLeft: "Every fragment of these pieces was already examined with this model.",
+        cut: {
+          one: "{count} fragment is longer than {chars} characters: the model reads only its first {chars}, and the rest of it is examined by no run. Read it by hand.",
+          other:
+            "{count} fragments are longer than {chars} characters: the model reads only their first {chars}, and the rest of them is examined by no run. Read them by hand.",
+        },
+        cap: "Cap on the calls of this run",
+        confirm: "Confirm and start",
+        running: "Run in progress: {calls} of {cap} calls made. Keep this screen open.",
+        stop: "Stop the run",
+        paused:
+          "A run is open: {calls} of {cap} calls made. It goes on only while a person keeps it going from this screen.",
+        resume: "Continue the run",
+        last: "Latest run, {date}, with {model}: {calls} calls of {cap}.",
+        results:
+          "{proposed} proposed, {refused} refused (passage not found or text not kept), {known} already in the register, {unanswered} calls without a usable answer.",
+        ended: {
+          done: "Every fragment of the chosen pieces was examined.",
+          cap: "The run stopped at its cap.",
+          stopped_by_person: "The run was stopped by a person.",
+          superseded: "The run was replaced by a later one.",
+          setting_off: "The run stopped: the deployment's setting was turned off.",
+          model_changed: "The run stopped: the configured model changed.",
+          no_provider: "The run stopped: no model provider is configured.",
+          monthly_cap: "The run stopped: the deployment's call cap for the month is reached.",
+          provider_error: "The run stopped: the provider did not answer.",
+        },
+        errors: {
+          forbidden: "Your account does not start a run.",
+          settingOff: "The deployment's setting is off: nothing is sent to a model.",
+          noProvider: "No model provider is configured.",
+          nothingLeft: "Nothing is left to examine.",
+          modelChanged:
+            "The configured model changed since the estimate: nothing was started. Estimate the calls again.",
+          cap: "The cap is between one call and the calls the estimate shows.",
+          failed: "The run could not go on.",
+        },
+      },
+      setting: {
+        title: "Tender file: text sent to the model",
+        intro:
+          "Off by default. Turning it on lets the people who write in a tender file send the text of the pieces they choose, prices included, to the configured model provider, which proposes the offer assumptions. While it is off, no prompt holds a character of a tender piece. Each change is recorded in the audit trail under the name given.",
+        on: "On since {date}, set by {name}.",
+        off: "Off since {date}, set by {name}.",
+        never: "Off: never turned on.",
+        operator: "Name of the person who decides",
+        turnOn: "Turn on",
+        turnOff: "Turn off",
+        errors: {
+          forbidden: "Only a deployment administrator sets this.",
+          failed: "The setting could not be recorded.",
+        },
+      },
+    },
+    audit: {
+      open: "Tender file audit",
+      title: "Sampled audit of the tender file",
+      intro:
+        "A random sample of the findings of the tender file, drawn with a seed the database draws and records, so that a competent person can count the false alarms. A finding that later readings find again on the same text is drawn once, where it first appeared.",
+      noMisses:
+        "This audit does not measure what a reading missed: a reading keeps only counts of what it found nothing on, and a count cannot be drawn. On a gap, the rate is the share of false alarms; a “missed” verdict there is counted and enters no rate. On a line listed for information, the rate is the share that should have been reported as gaps.",
+      apart:
+        "These campaigns are kept apart from the project's sampled audit: only the administrators and regulatory officers who read the tender file draw them, see them and record a verdict.",
+      drawHint:
+        "A campaign takes the findings that first appeared since the previous campaign, and what a model proposed or was sent since then, up to now. Its period and its seed are the database's: nobody chooses them, so nothing is drawn from twice.",
+      shouldBeGaps: "should have been gaps",
+      withMisses:
+        "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of those fragments that do write an item. It is not the share of all the items the model missed: an item missed in a fragment where the model proposed another one is not seen. An item is judged as the model wrote it, before any correction by a person.",
+      assistant: "Answers of the assistant that used the offer",
+      exchange: "Answer {order}",
+      withAnswers:
+        "For the answers of the assistant that used the offer, the sample also holds answers that found nothing. There the rate is the share of those answers whose sources did hold an answer. An answer is judged as its asker read it.",
+      exchangeStrata: {
+        finding: "Answer with citations",
+        no_gap: "Answer that found nothing",
+        other: "No-opinion answer",
+        all: "All",
+      },
+      exchangeHints: {
+        agreed:
+          "Each sentence states what its citations state, and a citation of the offer is not presented as the contract.",
+        wrong:
+          "A false alarm: a sentence states what its citations do not, or presents the offer as the contract.",
+        missed: "The answer is right, but the passages sent held more of the answer than it gives.",
+      },
+      notFoundHints: {
+        agreed: "The passages searched hold no answer to the question.",
+        missed: "The passages searched hold an answer that was not given.",
+      },
+      offerItems: "Offer assumptions proposed by a model",
+      proposal: "Proposal {order}",
+      fragment: "Fragment {order}",
+      itemStrata: {
+        finding: "Proposed item",
+        no_gap: "Fragment with nothing proposed",
+        other: "Fragment whose answer was refused",
+        all: "All",
+      },
+      proposalHints: {
+        agreed: "The passage writes this item, of this kind.",
+        wrong: "A false alarm: the passage writes no such item, or an item of another kind.",
+        missed: "The item is right, but the same passage writes another one that was not proposed.",
+      },
+      fragmentHints: {
+        agreed:
+          "The fragment writes no assumption, exclusion, reserve, variant, option or supplier's condition.",
+        missed: "The fragment writes at least one.",
+      },
+      sent: "Text sent to the model ({model}); every number is masked on this screen",
+      sentCut: "The fragment is longer: only this beginning was sent.",
+      refusedItems:
+        "Items of the model's answer that the server refused (passage not found word for word, or a field not kept): {count}",
+      forbidden:
+        "Only the project's administrators and regulatory officers who read the tender file run this audit.",
+      empty: "Nothing of the tender file was first recorded in this period.",
+      items: "Drawn results",
+      item: "Finding {order}",
+      strata: { finding: "Gap", other: "Listed for information", all: "All" },
+      verdictHints: {
+        agreed: "The finding is right.",
+        wrong:
+          "A false alarm: the two sides do not differ as the finding says. On a line listed for information: it is wrongly read.",
+        missed:
+          "The finding is right, but another gap on the same article or row was not reported. On a line listed for information: it should have been reported as a gap.",
       },
     },
     errors: {

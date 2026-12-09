@@ -294,8 +294,15 @@ export function compareCoverage(input: {
     return followed;
   };
 
+  // A study whose own numbers follow no signed piece is the estimator's own breakdown: its
+  // numbers neither make a piece followed nor carry an article that happens to share them.
+  const following = new Set(
+    [...numbersOfPiece].filter(([, numbers]) => followedBy(numbers).size > 0).map(([id]) => id),
+  );
+  const follower = (p: (typeof priced)[number]) => following.has(p.row.pieceId);
+
   if (pricedNumbers.length > 0) {
-    const followed = followedBy(pricedNumbers);
+    const followed = followedBy(priced.flatMap((p) => (p.key && follower(p) ? [p.key] : [])));
 
     // --- An article or a row whose number no row of the pricing study carries. ---
     // A finer pricing row carries it. A coarser one does when it is at the lowest level of its
@@ -305,6 +312,7 @@ export function compareCoverage(input: {
       priced.some(
         (p) =>
           p.key !== null &&
+          follower(p) &&
           (p.key === n ||
             p.key.startsWith(`${n}.`) ||
             (n.startsWith(`${p.key}.`) && pricedLeaf(p) && p.row.priceState !== "empty")),
@@ -342,8 +350,10 @@ export function compareCoverage(input: {
       });
 
     // --- The rows of each pricing study, at its lowest level. ---
-    const referenceOf = (n: string): Cited[] => {
-      const inFollowed = <T extends { documentId: string }>(x: T) => followed.has(x.documentId);
+    // Each study by its own numbering: another study that follows the signed pieces does not
+    // make the estimator's own breakdown mean the same articles.
+    const referenceOf = (n: string, followedHere: Set<string>): Cited[] => {
+      const inFollowed = <T extends { documentId: string }>(x: T) => followedHere.has(x.documentId);
       const exactRow = rows.find((r) => r.key === n && inFollowed(r.row));
       const exactArticle = articles.find((a) => a.key === n && inFollowed(a.fragment));
       if (exactRow || exactArticle)
@@ -359,16 +369,17 @@ export function compareCoverage(input: {
       return article ? [article.fragment] : [];
     };
     for (const pieceId of new Set(priced.map((p) => p.row.pieceId))) {
+      const followedHere = followedBy(numbersOfPiece.get(pieceId) ?? []);
       const lines = alone(
         priced.filter((p) => p.row.pieceId === pieceId && pricedLeaf(p)),
         (p) => p.key,
       );
       counts.rowsAmbiguous += lines.ambiguous;
       for (const [n, p] of lines.unique) {
-        const baseline = referenceOf(n);
+        const baseline = referenceOf(n, followedHere);
         if (baseline.length === 0) {
           // A study that follows no piece is the estimator's own breakdown: counted.
-          if (followed.size === 0) counts.pricingRowsOtherNumbering++;
+          if (followedHere.size === 0) counts.pricingRowsOtherNumbering++;
           else
             findings.push({
               kind: "pricing_line_without_article",
@@ -407,14 +418,9 @@ export function compareCoverage(input: {
   const byPiece = new Map<string, PricingRow[]>();
   for (const row of [...pricing, ...takeoff])
     byPiece.set(row.pieceId, [...(byPiece.get(row.pieceId) ?? []), row]);
-  const takeoffPieces = new Set(takeoff.map((row) => row.pieceId));
-  for (const [pieceId, piece] of byPiece) {
-    // A pricing study by the numbers of the studies together, a take-off by its own.
-    const follows = followedBy(
-      takeoffPieces.has(pieceId)
-        ? piece.flatMap((row) => articleKey(row.article) ?? [])
-        : pricedNumbers,
-    );
+  for (const piece of byPiece.values()) {
+    // Each piece, pricing study or take-off, by its own numbers.
+    const follows = followedBy(piece.flatMap((row) => articleKey(row.article) ?? []));
     const numbered = alone(piece, (row) => articleKey(row.article));
     const named = alone(piece, (row) => designationKey(row.designation, articleKey(row.article)));
     for (const row of piece) {

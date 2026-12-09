@@ -1,6 +1,8 @@
 // R46: the reads of one person's deadlines, project after project, each through that person's own
 // session: the steering input of R41 and the questions of R14, under row-level security. An
 // external account reads no steering (R41), so only its own overdue questions are listed for it.
+// R91: the end of a quote's validity is read the same way, and the database gives a row of the
+// tender file only to an account that reads it.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
@@ -9,6 +11,7 @@ import { parisToday } from "../register/rank";
 import { steeringAlerts, steeringLists } from "../steering/build";
 import { readSteeringInput } from "../steering/steering.server";
 import { all } from "../tags/tags.server";
+import { readQuoteValidity } from "../tender/validity.server";
 import { type DeadlineLine, projectDeadlines } from "./build";
 
 type Client = SupabaseClient<Database>;
@@ -34,7 +37,8 @@ export async function readDeadlines(
       level.data === "full" || level.data === "external"
         ? (await readQuestions(supabase, project.id, today)).filter((q) => q.overdue)
         : [];
-    lines.push(...projectDeadlines(project, lists, alerts, questions));
+    const quotes = await readQuoteValidity(supabase, project.id, today);
+    lines.push(...projectDeadlines(project, lists, alerts, questions, quotes));
   }
   return lines;
 }

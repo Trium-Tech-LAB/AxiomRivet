@@ -1,9 +1,11 @@
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { translate } from "@/i18n";
 import { importSpecificationFile, sha256 } from "@/lib/specification/import.server";
 import { readTenderCoverage, runTenderCoverage } from "@/lib/tender/coverage.server";
 import { importTenderDrop, type TenderDecision } from "@/lib/tender/import.server";
-import { buildCoverageFile, COVERAGE } from "../fixtures/tender";
+import { exportTenderQuestions, triageTenderFinding } from "@/lib/tender/register.server";
+import { buildCoverageFile, COVERAGE, withoutIds } from "../fixtures/tender";
 import { type AccessProject, accessProject } from "./access-setup";
 import { ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
@@ -192,6 +194,45 @@ describe("the planted gaps", () => {
     ).toBeGreaterThan(8);
   });
 
+  it("words a question on such a gap as a point of the signed piece to clarify, without saying what the internal study holds", async () => {
+    // R89: the kind of a coverage finding says what the pricing study holds. While the study
+    // is internal, the export to the project manager does not name it.
+    const empty = of("pricing_line_without_price")[0];
+    const missing = of("article_without_pricing_line")[0];
+    if (!empty || !missing) throw new Error("the planted gaps were not found");
+    for (const f of [empty, missing])
+      expect(
+        await triageTenderFinding(t.owner.db, {
+          findingId: f.id,
+          status: "question",
+          reason: null,
+          note: "Que couvre cet article ?",
+        }),
+      ).toEqual({ ok: true });
+    for (const locale of ["en", "fr"] as const) {
+      const file = await exportTenderQuestions(t.owner.db, t.projectId, locale);
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load(Buffer.from(file.base64, "base64") as never);
+      const rows: string[][] = [];
+      book.worksheets[0]?.eachRow((row) => {
+        rows.push((row.values as unknown[]).slice(1).map((v) => (v == null ? "" : String(v))));
+      });
+      const text = rows.flat().join("\n");
+      expect(rows.slice(1).map((r) => r[2])).toEqual([
+        translate(locale, "tender.register.export.toClarify"),
+        translate(locale, "tender.register.export.toClarify"),
+      ]);
+      for (const kind of ["pricing_line_without_price", "article_without_pricing_line"] as const)
+        expect(text).not.toContain(translate(locale, `tender.findingKinds.${kind}`));
+      expect(text).not.toMatch(/chiffrage|pricing|prix|price/i);
+      // The signed row and the person's note are what leaves; the study's name does not.
+      expect(text).toContain(COVERAGE.dpgf);
+      expect(text).toContain("Que couvre cet article ?");
+      for (const internal of [COVERAGE.study, COVERAGE.takeoff])
+        expect(text).not.toContain(internal.split("/").pop());
+    }
+  });
+
   it("lets no number of the price column out, in a finding or in a log line", async () => {
     const lines: string[] = [];
     const spies = (["log", "warn", "error", "info"] as const).map((level) =>
@@ -208,7 +249,7 @@ describe("the planted gaps", () => {
           and to_jsonb(x)::text ~ '(${planted})'`),
       ).toBe(0);
     const out = JSON.stringify(again) + lines.join("\n");
-    for (const amount of COVERAGE.amounts) expect(out).not.toContain(amount);
+    for (const amount of COVERAGE.amounts) expect(withoutIds(out)).not.toContain(amount);
     // Unchanged pieces: every finding keeps its key from one reading to the next.
     const keys = (id: string) =>
       ownerSql(`select string_agg(k, ',' order by k) from (
@@ -506,7 +547,7 @@ describe("a reading as large as one reading holds", () => {
           .single(),
       ),
     ]);
-    const findings = Array.from({ length: 5000 }, (_, i) => ({
+    const findings = Array.from({ length: 3000 }, (_, i) => ({
       kind: "pricing_line_without_price",
       work_package_id: workPackage,
       ref: `n:${i + 1}`,
@@ -527,19 +568,19 @@ describe("a reading as large as one reading holds", () => {
     // A call of an account is cut after eight seconds (statement_timeout).
     expect(recorded.error).toBeNull();
     expect(Date.now() - started).toBeLessThan(6000);
-    expect(count(`public.tender_finding where reading_id = '${recorded.data}'`)).toBe(5000);
+    expect(count(`public.tender_finding where reading_id = '${recorded.data}'`)).toBe(3000);
     expect(
       count(`public.tender_finding_source s join public.tender_finding f on f.id = s.finding_id
         where f.reading_id = '${recorded.data}'`),
-    ).toBe(10_000);
+    ).toBe(6000);
     // The last finding of a list is checked as the first: a refusal names its position.
     const forged = await call([
-      ...findings.slice(0, 4999),
-      { ...findings[4999], sources: [findings[4999]?.sources[1]] },
+      ...findings.slice(0, 2999),
+      { ...findings[2999], sources: [findings[2999]?.sources[1]] },
     ]);
     expect(forged.error).toMatchObject({ code: "23514" });
-    expect(forged.error?.message).toMatch(/^finding 5000: the sides its kind cites/);
-    expect((await call([...findings, { ...findings[0], ref: "n:5001" }])).error?.code).toBe(
+    expect(forged.error?.message).toMatch(/^finding 3000: the sides its kind cites/);
+    expect((await call([...findings, { ...findings[0], ref: "n:3001" }])).error?.code).toBe(
       "22023",
     );
   }, 120_000);

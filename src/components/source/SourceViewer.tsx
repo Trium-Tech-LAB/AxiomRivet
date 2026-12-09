@@ -357,6 +357,66 @@ function SheetSource({ view, onClose }: { view: View<"sheet">; onClose?: () => v
   );
 }
 
+/**
+ * R92: a row of a pricing study of the tender file among the rows around it, as the tender file
+ * holds them (its designation, unit, quantity and what its price cell holds), never the
+ * workbook's own cells: no price is shown.
+ */
+function TenderRowsSource({ view, onClose }: { view: View<"tenderRows">; onClose?: () => void }) {
+  const t = useT();
+  const cited = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    cited.current?.scrollIntoView({ block: "center" });
+  }, []);
+  return (
+    <>
+      <Bar title={view.fileName} meta={view.sheet ?? undefined} onClose={onClose} />
+      <div className="min-h-0 flex-1 overflow-auto p-4">
+        <p className="mb-2 text-sm text-muted-foreground">{t("tender.beside.viewer")}</p>
+        <table aria-label={view.sheet ?? view.fileName} className="source-grid">
+          <thead>
+            <tr>
+              <th scope="col">{t("tender.beside.columns.row")}</th>
+              <th scope="col">{t("tender.beside.columns.article")}</th>
+              <th scope="col">{t("tender.beside.columns.designation")}</th>
+              <th scope="col">{t("tender.beside.columns.quantity")}</th>
+              <th scope="col">{t("tender.beside.columns.unit")}</th>
+              <th scope="col">{t("tender.beside.columns.price")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.rows.map((r) => {
+              const on = r.row === view.row;
+              return (
+                <tr
+                  key={r.row}
+                  ref={on ? cited : undefined}
+                  aria-current={on || undefined}
+                  className={on ? "source-row" : undefined}
+                  data-testid={on ? "tender-row-highlight" : undefined}
+                >
+                  <th scope="row">{r.row}</th>
+                  <td>{r.article ?? ""}</td>
+                  <td>{r.designation}</td>
+                  <td>{r.quantity ?? ""}</td>
+                  <td>{r.unit ?? ""}</td>
+                  <td>
+                    {r.priceState === null
+                      ? ""
+                      : r.priceState === "mention"
+                        ? (r.priceMention ?? "")
+                        : t(`tender.beside.priceStates.${r.priceState}`)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 function TextSource({ view, onClose }: { view: View<"text">; onClose?: () => void }) {
   const cited = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -434,6 +494,8 @@ export function SourceViewer({
         <PdfSource key={key} view={view} onClose={onClose} overlay={overlay} />
       ) : view.kind === "sheet" ? (
         <SheetSource key={key} view={view} onClose={onClose} />
+      ) : view.kind === "tenderRows" ? (
+        <TenderRowsSource key={key} view={view} onClose={onClose} />
       ) : (
         <TextSource key={key} view={view} onClose={onClose} />
       )}

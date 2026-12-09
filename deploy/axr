@@ -142,6 +142,8 @@ cmd_migrate() {
 
 cmd_up() {
 	install -d -m 700 "$AXR_DATA/storage" "$AXR_DATA/caddy"
+	# Public files only: the proxy serves them to anyone under /media/.
+	install -d -m 755 "$AXR_DATA/media"
 	# Built only when this commit has no image yet (an upgrade), from the pinned inputs.
 	if ! docker image inspect "axiomrivet-app:$AXR_REVISION" >/dev/null 2>&1; then
 		compose build app

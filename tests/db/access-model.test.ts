@@ -302,18 +302,47 @@ function do1Expected(): Record<string, string[]> {
     "tag_occurrence",
     "tag_pattern",
     "tag_reading",
-    // R86, R87: the tender file and its comparison with the signed baseline, never read by an
-    // external account (tender-file.test.ts, tender-compare.test.ts).
+    // R86, R87, R89: the tender file, its comparison with the signed baseline and the statuses of
+    // its findings, never read by an external account (tender-file.test.ts,
+    // tender-compare.test.ts, tender-register.test.ts).
+    // R92b: the exchanges with the assistant that used the offer (tender-assistant.test.ts).
+    "tender_assistant_exchange",
     "tender_finding",
     "tender_finding_source",
+    "tender_finding_triage",
     "tender_fragment",
+    // R90: the offer assumptions register, its runs and the deployment's setting
+    // (tender-items.test.ts).
+    "tender_item",
+    "tender_item_call",
+    "tender_item_fate",
+    "tender_item_run",
+    "tender_item_run_end",
+    "tender_item_run_piece",
+    "tender_item_scan",
+    "tender_item_version",
+    "tender_item_version_work_package",
+    "tender_model_setting",
     "tender_pair",
     "tender_piece",
     "tender_piece_standing",
     "tender_piece_work_package",
+    // R91: the quotes, their links to the equipment lines and their comparisons
+    // (tender-quotes.test.ts).
+    "tender_priced_reference",
+    "tender_quote_call",
+    "tender_quote_comparison",
+    "tender_quote_detail",
+    "tender_quote_line",
+    "tender_quote_row",
     "tender_reader",
     "tender_reading",
     "tender_reading_pair",
+    // R89b: the sampled audit of the tender file's findings (tender-audit.test.ts).
+    "tender_sampled_audit",
+    "tender_sampled_audit_item",
+    "tender_sampled_audit_stratum",
+    "tender_sampled_audit_verdict",
     "thread_link",
     "totp_code_use",
     "validation_decision",

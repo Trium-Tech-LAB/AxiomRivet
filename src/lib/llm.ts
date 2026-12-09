@@ -18,6 +18,8 @@ import { simulatedInterfaces } from "./interfaces/simulated";
 import { simulatedSorts } from "./register/sort-simulated";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
+import { simulatedOfferItems } from "./tender/items-simulated";
+import { TENDER_ITEM_KINDS } from "./tender/kinds";
 
 export { CONTRACT_STATUS, TECHNICAL_MERIT };
 
@@ -296,6 +298,37 @@ export interface SortModel {
 }
 
 /** What the bulk intake needs from a model (R8). */
+/**
+ * R90: what one fragment of a tender piece writes that the works must know, each item with the
+ * exact passage that writes it. The model names a kind and restates; it sets no status and no
+ * work package, and a key the schema does not name refuses the whole answer.
+ */
+export const offerItemsSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            kind: z.enum(TENDER_ITEM_KINDS),
+            text: z.string().max(500),
+            passage: z.string().max(2000),
+            article: z.string().max(100),
+            equipment_tag: z.string().max(100),
+          })
+          .strict(),
+      )
+      .max(5),
+  })
+  .strict();
+export type OfferItemsProposal = z.infer<typeof offerItemsSchema>;
+export type OfferItemsAnswer = OfferItemsProposal & { usage?: TokenUsage };
+
+/** What the offer assumptions register needs from a model (R90). */
+export interface OfferItemModel {
+  readonly model: string;
+  proposeOfferItems(prompt: Prompt, fragment: CandidateFragment): Promise<OfferItemsAnswer>;
+}
+
 export interface ClassificationModel {
   readonly model: string;
   classifyPiece(prompt: Prompt): Promise<PieceClassification & { usage?: TokenUsage }>;
@@ -309,7 +342,8 @@ export type ModelClient = AssessmentModel &
   InterfaceModel &
   InventoryModel &
   AssistantModel &
-  SortModel & {
+  SortModel &
+  OfferItemModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -370,6 +404,10 @@ export class AnthropicModel implements ModelClient {
 
   async proposeRemarkSorts(prompt: Prompt): Promise<RemarkSortAnswer> {
     return this.call(prompt, remarkSortSchema);
+  }
+
+  async proposeOfferItems(prompt: Prompt): Promise<OfferItemsAnswer> {
+    return this.call(prompt, offerItemsSchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -464,6 +502,14 @@ export class SimulatedModel implements ModelClient {
   /** A few words of the remark decide, or nothing: it measures the pipeline, not a model. */
   async proposeRemarkSorts(_prompt: Prompt, remarks: SortRemark[]): Promise<RemarkSortProposal> {
     return simulatedSorts(remarks);
+  }
+
+  /** The sentences that hold a cue word, quoted: it measures the pipeline, not a model. */
+  async proposeOfferItems(
+    _prompt: Prompt,
+    fragment: CandidateFragment,
+  ): Promise<OfferItemsProposal> {
+    return simulatedOfferItems(fragment.text);
   }
 
   /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
@@ -570,6 +616,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.proposeRemarkSorts(...args);
   }
 
+  async proposeOfferItems(
+    ...args: Parameters<ModelClient["proposeOfferItems"]>
+  ): Promise<OfferItemsAnswer> {
+    await this.before();
+    return this.inner.proposeOfferItems(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -621,13 +674,14 @@ export const LLM_TASKS = [
   "interface",
   "assistant",
   "sort",
+  "offer_item",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
  * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
- * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT) for
+ * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM) for
  * one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
@@ -769,6 +823,10 @@ export class OpenAiCompatibleModel implements ModelClient {
 
   async proposeRemarkSorts(prompt: Prompt): Promise<RemarkSortAnswer> {
     return this.call(prompt, remarkSortSchema, schemaInstruction(remarkSortSchema), "sort");
+  }
+
+  async proposeOfferItems(prompt: Prompt): Promise<OfferItemsAnswer> {
+    return this.call(prompt, offerItemsSchema, schemaInstruction(offerItemsSchema), "offer_item");
   }
 
   private async call<T extends z.ZodType>(
