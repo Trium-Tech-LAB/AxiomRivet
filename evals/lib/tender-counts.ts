@@ -27,12 +27,14 @@ export type FindingFacts = {
   reading_id: string;
   pass: string;
   kind: string;
+  object_key: string;
   informative: boolean;
   finding_key: string;
   created_at: string;
 };
 export type TriageFacts = {
-  pass: string;
+  kind: string;
+  object_key: string;
   finding_key: string;
   status: string;
   reason: string | null;
@@ -98,8 +100,10 @@ export type TenderCounts = {
   /** The counts each pass stored with its latest reading, by name (whole numbers only). */
   latestCounts: Record<string, Record<string, number>>;
   /**
-   * R88: the rows of the pricing studies of the latest coverage reading, and those whose number
-   * found its contract article or row (`null` for a reading recorded before R93 stored it).
+   * R88: the rows of the pricing studies of the latest coverage reading, summed over its work
+   * package groups. Of the numbered rows at the lowest level of a study that follows a contract
+   * piece, those whose number found its article or row (`matched`, `null` for a reading recorded
+   * before R93 stored it) and those reported without an article: the share is matched over both.
    */
   pricingRows: {
     rows: number;
@@ -201,28 +205,34 @@ export function countTender(facts: TenderFacts): TenderCounts {
       rows,
       withoutNumber,
       otherNumbering,
-      matched: c.pricing_rows_matched ?? null,
+      // A reading with no group compared nothing: nothing matched, and nothing is missing.
+      matched: c.pricing_rows_matched ?? (c.groups === 0 ? 0 : null),
       withoutArticle: facts.findings.filter(
         (f) => f.reading_id === coverage.id && f.kind === "pricing_line_without_article",
       ).length,
     };
   }
 
-  // --- Findings and their status: one key of a pass is one finding across readings. ---
-  const key = (pass: string, findingKey: string) => `${pass}\u0000${findingKey}`;
+  // --- Findings and their status, as the register states them: one key is one finding across
+  // readings; its status is the latest one set on its object (kind and object key), and holds
+  // only while that status was set on this very key (`tender_register`). ---
+  const object = (kind: string, objectKey: string) => `${kind}\u0000${objectKey}`;
+  const key = (kind: string, objectKey: string, findingKey: string) =>
+    `${object(kind, objectKey)}\u0000${findingKey}`;
   const firstSeen = new Map<string, FindingFacts>();
   const current = new Set<string>();
   for (const f of facts.findings) {
-    const k = key(f.pass, f.finding_key);
+    const k = key(f.kind, f.object_key, f.finding_key);
     const seen = firstSeen.get(k);
     if (!seen || f.created_at < seen.created_at) firstSeen.set(k, f);
     if (latestIds.has(f.reading_id)) current.add(k);
   }
-  const latestStatus = new Map<string, TriageFacts>();
+  const latestOnObject = new Map<string, TriageFacts>();
   const firstSorted = new Map<string, TriageFacts>();
   for (const t of facts.triage) {
-    const k = key(t.pass, t.finding_key);
-    if ((latestStatus.get(k)?.seq ?? -1) < t.seq) latestStatus.set(k, t);
+    const o = object(t.kind, t.object_key);
+    if ((latestOnObject.get(o)?.seq ?? -1) < t.seq) latestOnObject.set(o, t);
+    const k = key(t.kind, t.object_key, t.finding_key);
     if (t.status !== "to_triage" && (firstSorted.get(k)?.seq ?? Number.POSITIVE_INFINITY) > t.seq)
       firstSorted.set(k, t);
   }
@@ -244,7 +254,8 @@ export function countTender(facts: TenderFacts): TenderCounts {
     row.findings++;
     if (f.informative) row.informative++;
     if (current.has(k)) row.inLatestReading++;
-    const now = latestStatus.get(k);
+    const onObject = latestOnObject.get(object(f.kind, f.object_key));
+    const now = onObject?.finding_key === f.finding_key ? onObject : undefined;
     if (now && now.status !== "to_triage") {
       row.triaged++;
       if (now.status === "dismissed") {
@@ -336,7 +347,7 @@ export function formatTender(counts: TenderCounts): string[] {
   const r = counts.pricingRows;
   lines.push(
     r
-      ? `pricing_rows: ${r.rows}, without_number ${r.withoutNumber}, other_numbering ${r.otherNumbering}, without_article ${r.withoutArticle}, matched_by_number ${r.matched === null ? "- (reading older than R93: read the coverage again)" : `${r.matched} (share ${share(r.matched, r.rows)})`}`
+      ? `pricing_rows: ${r.rows}, without_number ${r.withoutNumber}, other_numbering ${r.otherNumbering} (share ${share(r.otherNumbering, r.rows)}), without_article ${r.withoutArticle}, matched_by_number ${r.matched === null ? "- (reading older than R93: read the coverage again)" : `${r.matched} (share of matched and without_article ${share(r.matched, r.matched + r.withoutArticle)})`}`
       : "pricing_rows: no pricing coverage reading yet",
   );
   for (const [name, t] of Object.entries(counts.triage).sort(([a], [b]) => a.localeCompare(b)))
@@ -405,16 +416,25 @@ export async function tenderCounts(db: Db, projectId: string): Promise<TenderCou
         "id, kind, page_count, pages_without_text, source_entry_count, skipped_entries",
         ["seq"],
       ),
-      page<FragmentFacts>("tender_fragment", "piece_id, price_state", ["id"]),
+      // Rows of a sheet only: a paragraph of a document has no price cell.
+      all<FragmentFacts>((from, to) =>
+        db
+          .from("tender_fragment")
+          .select("piece_id, price_state")
+          .eq("project_id", projectId)
+          .not("price_state", "is", null)
+          .order("id")
+          .range(from, to),
+      ),
       page<ReadingFacts>("tender_reading", "id, seq, pass, counts", ["seq"]),
       page<FindingFacts>(
         "tender_finding",
-        "reading_id, pass, kind, informative, finding_key, created_at",
+        "reading_id, pass, kind, object_key, informative, finding_key, created_at",
         ["seq"],
       ),
       page<TriageFacts>(
         "tender_finding_triage",
-        "pass, finding_key, status, reason, decided_at, seq",
+        "kind, object_key, finding_key, status, reason, decided_at, seq",
         ["seq"],
       ),
       page<ItemFacts>("tender_item", "id, origin", ["seq"]),

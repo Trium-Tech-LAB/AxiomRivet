@@ -67,6 +67,7 @@ const facts: TenderFacts = {
       reading_id: "r1",
       pass: "documents_as_priced",
       kind: "article_changed",
+      object_key: "a1",
       informative: false,
       finding_key: "k1",
       created_at: "2026-12-08T08:00:00Z",
@@ -75,6 +76,7 @@ const facts: TenderFacts = {
       reading_id: "r2",
       pass: "pricing_coverage",
       kind: "pricing_line_without_article",
+      object_key: "n:9",
       informative: true,
       finding_key: "k2",
       created_at: "2026-12-08T08:00:00Z",
@@ -83,6 +85,7 @@ const facts: TenderFacts = {
       reading_id: "r3",
       pass: "pricing_coverage",
       kind: "pricing_line_without_article",
+      object_key: "n:9",
       informative: true,
       finding_key: "k2",
       created_at: "2026-12-09T08:00:00Z",
@@ -91,6 +94,7 @@ const facts: TenderFacts = {
       reading_id: "r3",
       pass: "pricing_coverage",
       kind: "pricing_line_without_article",
+      object_key: "n:10",
       informative: true,
       finding_key: "k3",
       created_at: "2026-12-09T08:00:00Z",
@@ -99,14 +103,54 @@ const facts: TenderFacts = {
       reading_id: "r2",
       pass: "pricing_coverage",
       kind: "article_without_pricing_line",
+      object_key: "a4",
       informative: false,
       finding_key: "k4",
       created_at: "2026-12-08T08:00:00Z",
     },
+    {
+      reading_id: "r1",
+      pass: "documents_as_priced",
+      kind: "article_changed",
+      object_key: "a5",
+      informative: false,
+      finding_key: "k5",
+      created_at: "2026-12-08T08:00:00Z",
+    },
+    {
+      reading_id: "r1",
+      pass: "documents_as_priced",
+      kind: "article_changed",
+      object_key: "a5",
+      informative: false,
+      finding_key: "k5b",
+      created_at: "2026-12-08T08:00:00Z",
+    },
   ],
   triage: [
+    // On object a5, k5 was dismissed, then k5b (its text changed) set as a watch point: the
+    // register shows k5 back to triage.
     {
-      pass: "documents_as_priced",
+      kind: "article_changed",
+      object_key: "a5",
+      finding_key: "k5",
+      status: "dismissed",
+      reason: "other",
+      decided_at: "2026-12-08T09:00:00Z",
+      seq: 6,
+    },
+    {
+      kind: "article_changed",
+      object_key: "a5",
+      finding_key: "k5b",
+      status: "watch_point",
+      reason: null,
+      decided_at: "2026-12-08T10:00:00Z",
+      seq: 7,
+    },
+    {
+      kind: "article_changed",
+      object_key: "a1",
       finding_key: "k1",
       status: "question",
       reason: null,
@@ -114,7 +158,8 @@ const facts: TenderFacts = {
       seq: 1,
     },
     {
-      pass: "documents_as_priced",
+      kind: "article_changed",
+      object_key: "a1",
       finding_key: "k1",
       status: "dismissed",
       reason: "covered_elsewhere",
@@ -122,7 +167,8 @@ const facts: TenderFacts = {
       seq: 4,
     },
     {
-      pass: "pricing_coverage",
+      kind: "pricing_line_without_article",
+      object_key: "n:9",
       finding_key: "k2",
       status: "to_triage",
       reason: null,
@@ -130,16 +176,18 @@ const facts: TenderFacts = {
       seq: 2,
     },
     {
-      pass: "pricing_coverage",
+      kind: "pricing_line_without_article",
+      object_key: "n:9",
       finding_key: "k2",
       status: "watch_point",
       reason: null,
       decided_at: "2026-12-08T14:00:00Z",
       seq: 3,
     },
-    // The same key under another pass is another finding.
+    // The same key on another object is another finding.
     {
-      pass: "documents_as_priced",
+      kind: "article_changed",
+      object_key: "a4",
       finding_key: "k4",
       status: "dismissed",
       reason: "other",
@@ -217,12 +265,15 @@ describe("countTender", () => {
     });
   });
 
-  it("counts one finding per key of a pass, with its latest status and its first sorting", () => {
-    expect(counts.triage["documents_as_priced/article_changed"]).toMatchObject({
-      findings: 1,
-      inLatestReading: 1,
-      triaged: 1,
+  it("counts one finding per key, with the status the register gives it and its first sorting", () => {
+    // k1 dismissed; k5 back to triage since its object's latest status is k5b's watch point.
+    expect(counts.triage["documents_as_priced/article_changed"]).toEqual({
+      findings: 3,
+      informative: 0,
+      inLatestReading: 3,
+      triaged: 2,
       dismissed: 1,
+      watchPoint: 1,
       question: 0,
       reasons: { covered_elsewhere: 1 },
     });
@@ -234,14 +285,15 @@ describe("countTender", () => {
       watchPoint: 1,
       dismissed: 0,
     });
-    // k4 of pricing_coverage was never sorted (the dismissal is of another pass's k4).
+    // k4 of pricing_coverage was never sorted (the dismissal is on another object).
     expect(counts.triage["pricing_coverage/article_without_pricing_line"]).toMatchObject({
       findings: 1,
       inLatestReading: 0,
       triaged: 0,
     });
-    // k1: 2 h to its first status; k2: 6 h, the reset to `to_triage` does not count.
-    expect(counts.medianHoursToTriage).toBe(4);
+    // k1: 2 h to its first status; k2: 6 h, the reset to `to_triage` does not count; k5: 1 h;
+    // k5b: 2 h.
+    expect(counts.medianHoursToTriage).toBe(2);
   });
 
   it("counts items by origin and latest status, runs, calls and tokens", () => {
@@ -268,13 +320,13 @@ describe("formatTender", () => {
   it("prints counts and shares only", () => {
     const lines = formatTender(countTender(facts));
     expect(lines).toContain(
-      "pricing_rows: 40, without_number 6, other_numbering 4, without_article 2, matched_by_number 27 (share 0.68)",
+      "pricing_rows: 40, without_number 6, other_numbering 4 (share 0.10), without_article 2, matched_by_number 27 (share of matched and without_article 0.93)",
     );
     expect(lines).toContain("pairs (latest documents_as_priced reading): different 2, identical 1");
     expect(lines).toContain(
-      "findings documents_as_priced/article_changed: 1, in_latest_reading 1, triaged 1, dismissed 1 (share 1.00; covered_elsewhere 1), watch_point 0, question 0",
+      "findings documents_as_priced/article_changed: 3, in_latest_reading 3, triaged 2, dismissed 1 (share 0.50; covered_elsewhere 1), watch_point 1, question 0",
     );
-    expect(lines).toContain("median_hours_to_triage: 4.0");
+    expect(lines).toContain("median_hours_to_triage: 2.0");
     expect(lines).toContain(
       "offer_item_calls: 7, scans none 1, proposed 1, items_proposed 2, items_refused 1, input_tokens 1800, output_tokens 140",
     );
@@ -288,8 +340,14 @@ describe("formatTender", () => {
     });
     expect(old.pricingRows?.matched).toBeNull();
     expect(formatTender(old)).toContain(
-      "pricing_rows: 5, without_number 0, other_numbering 0, without_article 2, matched_by_number - (reading older than R93: read the coverage again)",
+      "pricing_rows: 5, without_number 0, other_numbering 0 (share 0.00), without_article 2, matched_by_number - (reading older than R93: read the coverage again)",
     );
+    // A reading with no group compared nothing: nothing is missing from it.
+    const none = countTender({
+      ...facts,
+      readings: [{ id: "r9", seq: 9, pass: "pricing_coverage", counts: { groups: 0 } }],
+    });
+    expect(none.pricingRows).toMatchObject({ rows: 0, matched: 0, withoutArticle: 0 });
   });
 
   it("says when nothing was imported or read yet", () => {

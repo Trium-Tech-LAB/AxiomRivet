@@ -128,8 +128,13 @@ describe("the M-tender counts", () => {
     expect(Object.values(counts.triage).reduce((n, k) => n + k.dismissed, 0)).toBe(1);
     expect(counts.medianHoursToTriage).not.toBeNull();
     expect(counts.pricingRows?.rows).toBeGreaterThan(0);
-    expect(counts.pricingRows?.matched).toBeGreaterThanOrEqual(0);
-    expect(counts.pricingRows?.matched).toBeLessThanOrEqual(counts.pricingRows?.rows ?? 0);
+    // The count the coverage reading stored, present (the reading is recorded after R93).
+    expect(counts.pricingRows?.matched).toBe(
+      sql(
+        `select (counts ->> 'pricing_rows_matched')::int from public.tender_reading ${where} and pass = 'pricing_coverage'`,
+      ),
+    );
+    expect(counts.pricingRows?.matched).not.toBeNull();
     expect(counts.items).toEqual({ person: { rejected: 1 } });
     expect(counts.runs.runs).toBe(0);
   });

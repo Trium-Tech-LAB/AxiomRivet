@@ -176,6 +176,10 @@ describe("the planted gaps", () => {
       quantities_compared: 10,
       quantities_identical: 6,
       takeoff_rows: 2,
+      // R93: eight of the ten rows of the study find the article or row of their number; the
+      // others are reported without an article or are not at the lowest level.
+      pricing_rows: 10,
+      pricing_rows_matched: 8,
     });
   });
 
