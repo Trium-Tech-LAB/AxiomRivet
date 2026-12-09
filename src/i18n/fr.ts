@@ -695,7 +695,10 @@ export const fr: Messages = {
     },
     result: "Résultat de l’import",
     imported: "{entries} entrées dans la source, {created} commentaires, {skipped} ignorées",
-    alreadyInChain: "cet indice ou ce fichier appartient déjà à une chaîne : rien n’a été modifié",
+    alreadyInChain:
+      "ce fichier est déjà un retour de ce document, ou d’un autre sans remarque qui vise celui-ci : rien n’a été modifié",
+    indexNotOpen:
+      "cet indice ne prend pas de retour : il n’est pas encore déposé, ou sa ligne de registre est passée à un indice suivant. Rien n’a été modifié",
     importFailed: "l’import a échoué : rien n’est connu comme écrit pour ce fichier",
     unmatched: "Fichiers non importés",
     list: "Chaînes du projet",

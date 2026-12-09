@@ -304,6 +304,33 @@ describe("an index returned by several files", () => {
     expect(
       await must(t.office.db.rpc("design_office_work", { p_project_id: t.projectId })),
     ).toEqual([{ entry_id: entry, index_label: "A", holder: "design_office", due: true }]);
+    // Once the office has deposited the next index, index A takes no more file: its remarks
+    // would be listed on no screen of the register and sent in no package.
+    await depositByOffice(entry, "B");
+    const tooLate = await t.owner.db.rpc("import_review_return", {
+      p_project_id: t.projectId,
+      p_file_name: "visa-tardif.xlsx",
+      ...storedAt(t.projectId),
+      p_source_entry_count: 1,
+      p_skipped_entries: [],
+      p_comments: [
+        {
+          ordinal: 1,
+          anchor: { kind: "cell", sheet: "Visa", cell: "C3" },
+          original_text: "Remarque arrivée après l'indice suivant.",
+        },
+      ],
+      p_document_code: "R-6",
+      p_revision: "A",
+      p_review_code: "REF",
+      p_returned_on: TODAY,
+      p_type: "review_sheet",
+    });
+    expect(tooLate.error?.code).toBe(WRONG_STEP);
+    expect(
+      await must(t.owner.db.from("review_return").select("id").eq("document_id", late.documentId)),
+    ).toHaveLength(1);
+    expect(await stateOf(t.owner.db, entry)).toMatchObject({ index_label: "B", step: "visa" });
   });
 
   it("sends in one act the packages of the files not sent yet", async () => {
@@ -387,5 +414,14 @@ describe("an index returned by several files", () => {
       CHECK_VIOLATION,
     );
     expect((await link(a2.comments[0] as string, b.comments[1] as string)).error).toBeNull();
+    // A remark raised again twice keeps both successors in the tracking table.
+    expect((await link(a1.comments[0] as string, b.comments[0] as string)).error).toBeNull();
+    expect((await link(a1.comments[0] as string, b.comments[1] as string)).error).toBeNull();
+    const tracked = await readChainView(t.owner.db, t.projectId, "R-9");
+    expect(tracked?.threads).toEqual([
+      [a1.comments[0], null, b.comments[0]],
+      [a1.comments[0], null, b.comments[1]],
+      [null, a2.comments[0], b.comments[1]],
+    ]);
   });
 });

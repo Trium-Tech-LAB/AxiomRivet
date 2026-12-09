@@ -26,6 +26,50 @@ $$;
 revoke execute on function public.review_meaning_rank from public, anon;
 grant execute on function public.review_meaning_rank to authenticated;
 
+/**
+ * A file is returned for an index the register still holds open: the entry's current index, once
+ * deposited. Until now the single return of an index closed it; with several files per index, a
+ * file attached to an index the entry has left would bring remarks no screen of the register
+ * lists and no package sends. It is refused; an index the register never drafted (a chain
+ * imported from before the register) takes its returns as before.
+ * The entry's row is locked: a file is attached before or after a package is sent or the next
+ * index deposited, never in between.
+ */
+create or replace function public.review_return_after_deposit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_entry uuid;
+  v_revision text;
+  v_drafted boolean;
+  v_deposited boolean;
+  v_current text;
+begin
+  select e.id, s.revision into v_entry, v_revision
+  from public.submission s
+  join public.register_entry e on e.project_id = s.project_id and e.code = s.document_code
+  where s.id = new.submission_id
+  for no key update of e;
+  if v_entry is null then
+    return new;
+  end if;
+  select bool_or(v.kind = 'drafted'), bool_or(v.kind = 'deposited')
+  into v_drafted, v_deposited
+  from public.register_index_event v
+  where v.entry_id = v_entry and v.index_label = v_revision;
+  if v_drafted and not v_deposited then
+    raise exception 'index of submission % is not deposited yet', new.submission_id
+      using errcode = 'AR005';
+  end if;
+  select v.index_label into v_current from public.register_index_event v
+  where v.entry_id = v_entry and v.kind = 'drafted' order by v.seq desc limit 1;
+  if v_drafted and v_current is distinct from v_revision then
+    raise exception 'index % is no longer the current index of its entry: it takes no more return',
+      v_revision using errcode = 'AR005';
+  end if;
+  return new;
+end;
+$$;
+
 -- A package names the index it asks to rework: the design office reads together the packages of
 -- the files returned for one index. Null on a package sent before this migration, read alone.
 alter table public.rework_package add column index_label text

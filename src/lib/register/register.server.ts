@@ -7,6 +7,7 @@ import {
   AlreadyInChainError,
   type CommentImportResult,
   type CommentSource,
+  IndexNotOpenError,
   importCommentFile,
 } from "../comments/import.server";
 import { readCodeCell } from "../comments/mapping.server";
@@ -677,7 +678,8 @@ export async function importIndexReturn(
   try {
     imported = await importCommentFile(supabase, projectId, file, source, chain);
   } catch (error) {
-    if (error instanceof AlreadyInChainError) return { ok: false, error: "notAwaitingReturn" };
+    if (error instanceof AlreadyInChainError || error instanceof IndexNotOpenError)
+      return { ok: false, error: "notAwaitingReturn" };
     throw error;
   }
   // A file imported earlier outside the register is attached as it is: nothing is duplicated.

@@ -326,19 +326,34 @@ function threadRows_(returns: ViewReturn[], confirmed: ThreadLinkView[]): (strin
   returns.forEach((r, i) => {
     for (const m of r.remarks) column.set(m.id, i);
   });
-  const next = new Map(confirmed.map((l) => [l.fromId, l.toId]));
+  // A remark may be raised again in each file of the next index: every successor is kept.
+  const next = new Map<string, string[]>();
+  for (const l of confirmed) next.set(l.fromId, [...(next.get(l.fromId) ?? []), l.toId]);
   const hasPrevious = new Set(confirmed.map((l) => l.toId));
   const rows: (string | null)[][] = [];
+  const walk = (row: (string | null)[], id: string) => {
+    const at = column.get(id);
+    if (at === undefined || row[at] !== null) return;
+    row[at] = id;
+    for (const to of next.get(id) ?? []) {
+      const column_ = column.get(to);
+      if (column_ === undefined) continue;
+      if (row[column_] === null) walk(row, to);
+      else {
+        // Two successors in one file: the second on a row of its own, under its origin.
+        const branch: (string | null)[] = returns.map(() => null);
+        branch[at] = id;
+        rows.push(branch);
+        walk(branch, to);
+      }
+    }
+  };
   for (const ret of returns)
     for (const remark of ret.remarks) {
       if (hasPrevious.has(remark.id)) continue;
       const row: (string | null)[] = returns.map(() => null);
-      for (let id: string | undefined = remark.id; id !== undefined; id = next.get(id)) {
-        const at = column.get(id);
-        if (at === undefined || row[at] !== null) break;
-        row[at] = id;
-      }
       rows.push(row);
+      walk(row, remark.id);
     }
   return rows;
 }

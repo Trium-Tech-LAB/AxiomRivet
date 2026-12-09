@@ -103,8 +103,14 @@ export async function readAsBuilt(db: Db, projectId: string): Promise<AsBuiltInd
   for (const d of deposits) at(d.entry_id, d.index_label).depositedOn = d.occurred_on;
   for (const s of submissions) {
     const entryId = entryOfCode.get(s.document_code);
-    const returned = (s.review_return as { returned_on: string | null }[] | null)?.[0];
-    if (entryId && returned) at(entryId, s.revision).returnedOn = returned.returned_on;
+    // An index may be returned by several files: its return is complete with the last of them.
+    const returned = (s.review_return as { returned_on: string | null }[] | null) ?? [];
+    const last = returned
+      .map((r) => r.returned_on)
+      .filter((d): d is string => d !== null)
+      .sort()
+      .at(-1);
+    if (entryId && returned.length > 0) at(entryId, s.revision).returnedOn = last ?? null;
   }
 
   // The file of each revision as stored: the execution document we imported, else the design

@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { AlreadyInChainError, importCommentFile } from "../comments/import.server";
+import {
+  AlreadyInChainError,
+  IndexNotOpenError,
+  importCommentFile,
+} from "../comments/import.server";
 import type { SkippedEntry } from "../comments/types";
 import type { Database } from "../database.types";
 import type { UploadErrorCode } from "../specification/import.server";
@@ -37,12 +41,14 @@ export type ChainFileResult =
       created: number;
       skipped: SkippedEntry[];
     }
-  | { ok: false; error: UploadErrorCode | "alreadyInChain" };
+  | { ok: false; error: UploadErrorCode | "alreadyInChain" | "indexNotOpen" };
 
-/** SQLSTATE of a unique violation: the revision already has a return, or the file is attached. */
+/** SQLSTATE of a unique violation: the file is already attached, or no remark names the document. */
 const UNIQUE_VIOLATION = "23505";
 /** SQLSTATE of a check violation: the file is in the project as another kind of document. */
 const CHECK_VIOLATION = "23514";
+/** The index is not deposited yet, or its entry has left it for a later index. */
+const INDEX_NOT_OPEN = "AR005";
 /** The file is already the return of another index of this document (audit lot 4b). */
 const OTHER_INDEX = "AR116";
 
@@ -68,6 +74,7 @@ export async function importChainFile(
     );
   } catch (error) {
     if (error instanceof AlreadyInChainError) return { ok: false, error: "alreadyInChain" };
+    if (error instanceof IndexNotOpenError) return { ok: false, error: "indexNotOpen" };
     throw error;
   }
   if (!imported.ok || !imported.duplicate) return imported;
@@ -80,6 +87,7 @@ export async function importChainFile(
   });
   if (attached.error?.code === UNIQUE_VIOLATION || attached.error?.code === OTHER_INDEX)
     return { ok: false, error: "alreadyInChain" };
+  if (attached.error?.code === INDEX_NOT_OPEN) return { ok: false, error: "indexNotOpen" };
   if (attached.error?.code === CHECK_VIOLATION) return { ok: false, error: "unsupportedFormat" };
   if (attached.error) throw new Error(attached.error.message);
   return imported;

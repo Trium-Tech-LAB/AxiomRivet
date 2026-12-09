@@ -689,7 +689,10 @@ export const en = {
     },
     result: "Import result",
     imported: "{entries} entries in the source, {created} comments, {skipped} skipped",
-    alreadyInChain: "this revision or this file already belongs to a chain: nothing was changed",
+    alreadyInChain:
+      "this file is already a return of this document, or of another one without a remark naming this one: nothing was changed",
+    indexNotOpen:
+      "this revision takes no return: it is not deposited yet, or its register entry has moved on to a later one. Nothing was changed",
     importFailed: "the import failed: nothing is known to have been written for this file",
     unmatched: "Files not imported",
     list: "Chains of the project",
