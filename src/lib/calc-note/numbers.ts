@@ -392,10 +392,12 @@ const UNIT_ALTERNATION = WRITTEN_UNITS.map((u) =>
  * no slash, point or middle dot followed by a letter, a degree sign or an opening bracket goes on
  * ("0,012 m/m", "100 W/K", "5 Pa.s", "0,45 W/(m³/h)": another unit; review of 1.6, S2, and the
  * audit of 1.7, which found a specific fan power read as a power), and where no degree sign
- * or kelvin follows, joined or after one space ("4,18 kJ/kg°C", "1,005 kJ/kg K": a specific heat,
+ * or kelvin follows, joined or after one space of any width ("4,18 kJ/kg°C", "1,005 kJ/kg K",
+ * "4,18 kJ/kg °C": a specific heat,
  * not an enthalpy; code review of the calculation models).
  */
-const UNIT_END = "(?![\\p{L}\\p{N}²³°]|[/.·][\\p{L}°(]|[ \\u00a0]?K(?![\\p{L}\\p{N}]))";
+const UNIT_END =
+  "(?![\\p{L}\\p{N}²³°]|[/.·][\\p{L}°(]|[ \\u00a0\\u202f]?(?:°|K(?![\\p{L}\\p{N}])))";
 
 /** A whole cell or text that is only a unit, optionally in brackets: "m³/h", "(Pa)", "[kW]". */
 const UNIT_ONLY = new RegExp(`^[([]?\\s*(${UNIT_ALTERNATION})\\s*[)\\]]?$`, "u");
