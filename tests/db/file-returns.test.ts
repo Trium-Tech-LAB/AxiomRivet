@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readChains } from "@/lib/chains/import.server";
 import { remarkRoutes } from "@/lib/chains/routes.server";
+import { readChainView } from "@/lib/chains/view.server";
 import { readEntry } from "@/lib/register/register.server";
 import { addExternal } from "./access-setup";
 import { type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
@@ -16,6 +17,7 @@ const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";
 const OTHER_INDEX = "AR116";
 const WRONG_STEP = "AR005";
+const FORBIDDEN = "42501";
 
 type Team = Awaited<ReturnType<typeof registerTeam>>;
 type Account = Awaited<ReturnType<typeof newUser>>;
@@ -248,6 +250,23 @@ describe("a returned file answering several documents", () => {
     });
     expect(forged.error).toBeNull();
     expect((await returnOf("Q-2", other.documentId)).first_of_file).toBe(false);
+    // An account that may not insert a return by hand is told so, and nothing about the file:
+    // not whether one of its remarks names the document.
+    const q3 = await must(
+      t.owner.db
+        .from("submission")
+        .insert({ project_id: t.projectId, document_code: "Q-3", revision: "A" })
+        .select("id")
+        .single(),
+    );
+    for (const submissionId of [submission.id, q3.id]) {
+      const byHand = await t.checker.db.from("review_return").insert({
+        project_id: t.projectId,
+        submission_id: submissionId,
+        document_id: other.documentId,
+      });
+      expect(byHand.error?.code).toBe(FORBIDDEN);
+    }
   });
 
   it("gives each remark to the return of the document it names, the others to the first", async () => {
@@ -346,6 +365,31 @@ describe("a returned file answering several documents", () => {
     expect(await list(t.Y)).toEqual([`comment:${t.onP2}`]);
   });
 
+  it("says what a file returns to a member of its project only", async () => {
+    const returns = async (db: Db, documentId: string, code: string) =>
+      (await must(
+        db.rpc("file_returns_code", { p_document_id: documentId, p_code: code }),
+      )) as boolean;
+    expect(await returns(t.owner.db, t.sheet, "p-2")).toBe(true);
+    expect(await returns(t.owner.db, t.sheet, "P-9")).toBe(false);
+    expect(await returns(t.checker.db, t.sheet, "P-2")).toBe(true);
+    expect(await returns(t.outsider.db, t.sheet, "P-1")).toBe(false);
+    expect(await returns(t.outsider.db, t.sheet, "P-2")).toBe(false);
+    // An office is answered about a file returned for one of its entries: the routing of the
+    // remarks it reads there is the routing everyone reads. About another file, nothing.
+    expect(await returns(t.do1.db, t.sheet, "P-2")).toBe(true);
+    const foreign = await importSheet("Q-5", "A", [["Sans rapport avec ce bureau.", null]]);
+    expect(await returns(t.owner.db, foreign.documentId, "Q-5")).toBe(true);
+    expect(await returns(t.do1.db, foreign.documentId, "Q-5")).toBe(false);
+    // The return that holds a remark is told to an internal member, never to an office or to
+    // an account outside the project, whatever identifiers they name.
+    const held = async (db: Db) =>
+      (await must(db.rpc("remark_returns", { p_comment_ids: [t.onP1, t.onP2] }))).length;
+    expect(await held(t.owner.db)).toBe(2);
+    expect(await held(t.do1.db)).toBe(0);
+    expect(await held(t.outsider.db)).toBe(0);
+  });
+
   it("sends an office the remarks to rework about its entry only", async () => {
     const packageId = await must(t.owner.db.rpc("send_rework_package", { p_entry_id: t.p2 }));
     const sent = await must(
@@ -375,9 +419,34 @@ describe("a returned file answering several documents", () => {
     expect(firstSent.map((r) => r.comment_id).sort()).toEqual([t.general, t.onP1].sort());
   });
 
+  it("opens no rework for a remark that names a document the file is not attached to", async () => {
+    const p7 = await newEntry(t.owner.db, t.projectId, "P-7", {
+      work_package_id: t.A,
+      kind: "method_statement",
+    });
+    await must(t.owner.db.rpc("assign_register_entry", { p_entry_id: p7, p_party_id: t.X }));
+    await depositByOffice(t.do1.db, p7, "A");
+    const alone = await importSheet("P-7", "A", [["À voir sur l'autre document.", "P-0"]]);
+    expect(await stateOf(t.owner.db, p7)).toMatchObject({ step: "sort", to_sort: 1 });
+    await must(
+      t.owner.db.rpc("sort_remarks", { p_comment_ids: alone.comments, p_action: "rework" }),
+    );
+    // The remark is never sent to the office: sorted as rework, it asks no new index of P-7,
+    // and no empty package leaves.
+    const after = await stateOf(t.owner.db, p7);
+    expect(after).toMatchObject({ to_sort: 0, next_index: false });
+    expect(after.step).not.toBe("drafting");
+    expect((await t.owner.db.rpc("send_rework_package", { p_entry_id: p7 })).error?.code).toBe(
+      WRONG_STEP,
+    );
+    expect(await must(t.owner.db.from("rework_package").select("id").eq("entry_id", p7))).toEqual(
+      [],
+    );
+  });
+
   it("records a remark not accepted on the entry and index it is about", async () => {
     const other = await importSheet("P-5", "C", [
-      ["Hors sujet pour ce document.", "P-6"],
+      ["Hors sujet pour ce document.", " p-6 "],
       ["Sans document visé.", null],
       ["Autre document, non retourné.", "P-0"],
     ]);
@@ -424,40 +493,141 @@ describe("a returned file answering several documents", () => {
     expect((await link(t.onP2, again)).error).toBeNull();
   });
 
-  it("attaches a reply to a remark of the return its sheet answers, not of another", async () => {
+  it("starts no thread on a remark only held, and lets an earlier one be rejected", async () => {
+    const first = await importSheet("Z-1", "A", [
+      ["Compléter la note du second document.", "Z-2"],
+      ["Reprendre la légende.", null],
+    ]);
+    const next = await importSheet("Z-1", "B", [["La note du second document manque.", null]]);
+    const [held, plain] = first.comments as [string, string];
+    const [later] = next.comments as [string];
+    const link = (from: string, to: string, decision: "confirmed" | "rejected") =>
+      t.owner.db.from("thread_link").insert({
+        project_id: t.projectId,
+        from_comment_id: from,
+        to_comment_id: to,
+        decision,
+      });
+    // The remark names Z-2: the return of Z-1 only holds it, until the file is attached to Z-2.
+    expect((await link(held, later, "confirmed")).error?.code).toBe(CHECK_VIOLATION);
+    expect((await link(held, later, "rejected")).error?.code).toBe(CHECK_VIOLATION);
+    expect((await link(plain, later, "confirmed")).error).toBeNull();
+    // A link confirmed before this rule, on a remark that has since moved to the return of the
+    // document it names: no chain holds both remarks any more, and the link can still be rejected.
+    ownerSql(`set session_replication_role = replica;
+      insert into public.thread_link (project_id, from_comment_id, to_comment_id, decision, author_id)
+      values ('${t.projectId}', '${held}', '${later}', 'confirmed', '${t.owner.userId}')`);
+    await must(attach(t.owner.db, first.documentId, "Z-2", "A"));
+    expect((await link(held, later, "confirmed")).error?.code).toBe(CHECK_VIOLATION);
+    expect((await link(held, later, "rejected")).error).toBeNull();
+  });
+
+  it("attaches the replies of one sheet to the remarks of the file, each listed in its chain", async () => {
+    const first = await returnOf("P-1", t.sheet);
     const second = await returnOf("P-2", t.sheet);
+    const reply = (ordinal: number, remark: string | null, text: string) => ({
+      ordinal,
+      anchor: { kind: "cell", sheet: "Visa", cell: `D${ordinal + 2}` },
+      reference: null,
+      remark_text: remark,
+      reply_text: text,
+    });
+    // One reply sheet answers the returned file: it is imported once, against its first return.
     const replySheet = await must(
       t.owner.db.rpc("import_reply_sheet", {
-        p_review_return_id: second.id,
-        p_file_name: "reponses-P-2.xlsx",
+        p_review_return_id: first.id,
+        p_file_name: "reponses.xlsx",
         ...storedAt(t.projectId),
-        p_source_entry_count: 1,
+        p_source_entry_count: 3,
         p_skipped_entries: [],
         p_replies: [
-          {
-            ordinal: 1,
-            anchor: { kind: "cell", sheet: "Visa", cell: "D5" },
-            reference: "3",
-            remark_text: "Préciser le mode de levage.",
-            reply_text: "Mode de levage précisé à l'indice B.",
-          },
+          reply(1, "Reprendre le phasage du niveau 1.", "Phasage repris à l'indice B."),
+          reply(2, "Préciser le mode de levage.", "Mode de levage précisé à l'indice B."),
+          reply(3, null, "Pris en compte."),
         ],
       }),
     );
-    const reply = await must(
-      t.owner.db.from("reply").select("id").eq("document_id", replySheet).single(),
+    const replies = await must(
+      t.owner.db.from("reply").select("id").eq("document_id", replySheet).order("ordinal"),
     );
-    const link = (commentId: string) =>
+    const [toP1, toP2, toNone] = replies.map((r) => r.id) as [string, string, string];
+    const listed = async (db: Db, code: string) => {
+      const view = await readChainView(db, t.projectId, code);
+      return (view?.replies ?? []).map((r) => ({
+        id: r.id,
+        returnId: r.returnId,
+        remark: r.link?.commentId ?? null,
+        state: r.link?.state ?? null,
+      }));
+    };
+    // Each chain lists the replies to its own remarks; one that answers none stays with the
+    // return the sheet was imported against.
+    expect(await listed(t.owner.db, "P-1")).toEqual([
+      { id: toP1, returnId: first.id, remark: t.onP1, state: "proposed" },
+      { id: toNone, returnId: first.id, remark: null, state: null },
+    ]);
+    expect(await listed(t.owner.db, "P-2")).toEqual([
+      { id: toP2, returnId: second.id, remark: t.onP2, state: "proposed" },
+    ]);
+    const link = (replyId: string, commentId: string) =>
       t.owner.db.from("reply_link").insert({
         project_id: t.projectId,
-        reply_id: reply.id,
+        reply_id: replyId,
         comment_id: commentId,
         method: "similarity",
         decision: "confirmed",
         author_id: t.owner.userId,
       });
-    expect((await link(t.onP1)).error?.code).toBe(CHECK_VIOLATION);
-    expect((await link(t.onP2)).error).toBeNull();
+    expect((await link(toP2, t.onP2)).error).toBeNull();
+    expect((await listed(t.owner.db, "P-2"))[0]).toMatchObject({ id: toP2, state: "confirmed" });
+    const view = await readChainView(t.owner.db, t.projectId, "P-2");
+    expect(view?.returns.find((r) => r.id === second.id)?.replySheets).toBe(1);
+    // Never to a remark of another file.
+    const elsewhere = await importSheet("Q-7", "A", [["Remarque d'un autre fichier.", null]]);
+    expect((await link(toP2, elsewhere.comments[0] as string)).error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("gives an account limited to one work package its return of a shared file, and the replies to it", async () => {
+    const limited = await newUser();
+    const internal = await must(
+      t.owner.db
+        .from("party")
+        .select("id")
+        .eq("project_id", t.projectId)
+        .eq("kind", "internal")
+        .single(),
+    );
+    await must(
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: internal.id,
+        p_email: limited.email,
+        p_work_package_ids: [t.B],
+      }),
+    );
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: limited.email,
+        p_role: "checker",
+      }),
+    );
+    const second = await returnOf("P-2", t.sheet);
+    // The return of its own document, not the one of the other work package's.
+    const returns = await must(
+      limited.db.from("review_return").select("id").eq("document_id", t.sheet),
+    );
+    expect(returns.map((r) => r.id)).toEqual([second.id]);
+    // The return that holds a remark does not depend on who reads it.
+    expect(await routes(limited.db, t.sheet)).toEqual(await routes(t.owner.db, t.sheet));
+    // The reply sheet was imported against the other return: the account reads the reply
+    // attached to its remark, listed in its chain, and no other.
+    const replies = await must(limited.db.from("reply").select("reply_text"));
+    expect(replies.map((r) => r.reply_text)).toEqual(["Mode de levage précisé à l'indice B."]);
+    expect(await readChainView(limited.db, t.projectId, "P-1")).toBeNull();
+    const view = await readChainView(limited.db, t.projectId, "P-2");
+    expect(view?.replies.map((r) => [r.returnId, r.link?.commentId, r.link?.state])).toEqual([
+      [second.id, t.onP2, "confirmed"],
+    ]);
   });
 
   it("lets an office read whole a file whose remarks are all about its entries", async () => {

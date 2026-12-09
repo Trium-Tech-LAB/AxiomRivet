@@ -82,22 +82,63 @@ revoke execute on function public.review_return_of_one_file from public, anon, a
 create trigger review_return_of_one_file before insert on public.review_return
   for each row execute function public.review_return_of_one_file();
 
+/**
+ * A row inserted by hand is refused on its right before the checks above say anything about the
+ * file: they run before the row policy, and their refusals would tell an account that may not
+ * attach a return whether a remark of the file names a document. Runs under the caller's role
+ * (the import functions insert as their owner) and before the trigger above, by its name.
+ */
+create function public.review_return_direct_insert() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if current_user = 'authenticated' and not public.owns_project(new.project_id) then
+    raise exception 'new row violates row-level security policy for table "review_return"'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.review_return_direct_insert from public, anon, authenticated;
+create trigger review_return_direct_insert before insert on public.review_return
+  for each row execute function public.review_return_direct_insert();
+
 -- 2. The routing. -----------------------------------------------------------------------------
 
 /**
  * Whether a file is the return of a document code, whatever the caller reads of its returns: the
  * routing of a remark must not depend on the reader (a limited account does not read the
- * submissions of another work package). A yes or a no about a file the caller names.
+ * submissions of another work package). A yes or a no about a file the caller names, for a member
+ * of its project only; an external design office is answered about the files returned for its
+ * own entries, the only ones whose remarks it reads. A call without an account is the server's.
  */
 create function public.file_returns_code(p_document_id uuid, p_code text) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select public.require_aal2();
-  select exists (
-    select 1 from public.review_return o
-    join public.submission so on so.id = o.submission_id
-    where o.document_id = p_document_id
-      and public.code_key(so.document_code) = public.code_key(p_code)
-  );
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_project uuid;
+  v_level text;
+begin
+  perform public.require_aal2();
+  -- Asked once per remark that names another document: the lookup first, on a kept plan, and
+  -- the caller's place in the project only when the file does return that code.
+  select o.project_id into v_project
+  from public.review_return o
+  join public.submission so on so.id = o.submission_id
+  where o.document_id = p_document_id
+    and public.code_key(so.document_code) = public.code_key(p_code)
+  limit 1;
+  if v_project is null then
+    return false;
+  end if;
+  if (select auth.uid()) is null then
+    return true;
+  end if;
+  v_level := public.access_level(v_project);
+  if v_level = 'external' then
+    return exists (
+      select 1 from public.external_return_entries() e where e.document_id = p_document_id);
+  end if;
+  return v_level is not null;
+end;
 $$;
 revoke execute on function public.file_returns_code from public, anon;
 grant execute on function public.file_returns_code to authenticated;
@@ -129,10 +170,11 @@ from public.return_remark m group by m.return_id, m.project_id;
 grant select on public.return_remark_count to authenticated;
 
 /**
- * The return that holds each of these remarks, for a member of their project: a limited account
- * does not read the submission of another work package, and must still tell a remark held by
- * another document's return from its own. Identifiers only, of remarks the caller names; the
- * return's own row stays under its policy.
+ * The return that holds each of these remarks, for an internal member of their project: a limited
+ * account does not read the submission of another work package, and must still tell a remark held
+ * by another document's return from its own. Identifiers only, of remarks the caller names; the
+ * return's own row stays under its policy. An external design office gets nothing here: what it
+ * reads of a return goes through `external_remarks`.
  */
 create function public.remark_returns(p_comment_ids uuid[])
 returns table (comment_id uuid, return_id uuid, about boolean)
@@ -143,7 +185,7 @@ language sql stable security definer set search_path = '' as $$
     from public.return_remark m where m.comment_id = any (p_comment_ids)
   ), member as materialized (
     select p.project_id from (select distinct r.project_id from routed r) p
-    where public.access_level(p.project_id) is not null
+    where public.access_level(p.project_id) in ('full', 'limited')
   )
   select r.comment_id, r.return_id, r.about
   from routed r join member m on m.project_id = r.project_id;
@@ -248,7 +290,9 @@ with cur as (
   ) ret on true
   left join lateral (
     select count(*) filter (where x.action = 'to_sort') as to_sort,
-      count(*) filter (where x.action = 'rework') as rework
+      -- A remark that names a document the file is not attached to is never sent to the design
+      -- office: sorted as rework, it opens no new index here.
+      count(*) filter (where x.action = 'rework' and m.about) as rework
     from public.return_remark m
     join public.remark_sort_state x on x.comment_id = m.comment_id
     where m.return_id = ret.id
@@ -582,12 +626,22 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- A pair already decided can always be rejected: one of its remarks may have named a document
+  -- its file was not attached to at the time, and be held by that document's return since.
+  if new.decision = 'rejected' and exists (
+    select 1 from public.thread_link t
+    where t.from_comment_id = new.from_comment_id and t.to_comment_id = new.to_comment_id
+  ) then
+    return new;
+  end if;
+  -- Both remarks are about their return's document: one that names a document its file is not
+  -- attached to is only held there, and moves the day the file is attached to that document.
   if not exists (
     select 1
     from public.return_remark mf
     join public.return_remark mt on mt.comment_id = new.to_comment_id
-      and mt.project_id = new.project_id
-    where mf.comment_id = new.from_comment_id and mf.project_id = new.project_id
+      and mt.project_id = new.project_id and mt.about
+    where mf.comment_id = new.from_comment_id and mf.project_id = new.project_id and mf.about
       and mf.document_code = mt.document_code
       and mf.submission_id <> mt.submission_id
   ) then
@@ -775,7 +829,8 @@ begin
     raise exception 'this remark is already recorded as not accepted' using errcode = 'AR005';
   end if;
   -- The remarked document: the code the sheet names, else the revision the return is attached to.
-  select coalesce(nullif(btrim(v_comment.reviewed_document), ''), m.document_code),
+  select case when m.about then m.document_code
+      else coalesce(nullif(btrim(v_comment.reviewed_document), ''), m.document_code) end,
     case when m.about then m.revision end
   into v_code, v_index
   from (select 1) one
@@ -985,23 +1040,8 @@ as $$
   limit least(greatest(p_limit, 1), 100);
 $$;
 
-
--- A reply sheet answers one return: its replies attach to the remarks that return holds, not to
--- those of another document the same file returns (a limited account reads a reply through the
--- remark it is attached to).
-create or replace function public.reply_link_same_return() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  if not exists (
-    select 1
-    from public.reply r
-    join public.return_remark m on m.return_id = r.review_return_id
-    where r.id = new.reply_id and r.project_id = new.project_id
-      and m.comment_id = new.comment_id and m.project_id = new.project_id
-  ) then
-    raise exception 'a reply is attached to a remark of the return it answers'
-      using errcode = 'check_violation';
-  end if;
-  return new;
-end;
-$$;
+-- A reply sheet answers one returned file, imported against one of its returns: its replies
+-- attach to the remarks of that file, whichever of its returns holds them (trigger
+-- `reply_link_same_return`, unchanged). A sheet returned for several documents is answered by one
+-- reply sheet, and the same bytes are imported once; each chain lists the replies attached to its
+-- own remarks. A limited account reads a reply through the remark it is attached to.

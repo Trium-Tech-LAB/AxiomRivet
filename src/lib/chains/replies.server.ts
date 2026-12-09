@@ -129,8 +129,8 @@ async function attachByReference(supabase: Client, projectId: string, documentId
   if (replies.error) throw new Error(replies.error.message);
   const answered = replies.data[0]?.review_return;
   if (!answered) return 0;
-  // The remarks of the return the sheet answers, not those of another document of its file.
-  const remarks = await remarksOf(supabase, answered.document_id, answered.id);
+  // The remarks of the file the sheet answers, whichever of its returns holds them.
+  const remarks = await remarksOf(supabase, answered.document_id);
   const links = attachReplies(
     replies.data.map((r) => ({ id: r.id, reference: r.reference, remarkText: r.remark_text })),
     remarks,
