@@ -6,10 +6,10 @@
 import type { Database } from "../database.types";
 import { estimateBySubject, type ReportRow } from "../sampled-audit/estimate";
 import { validatedFeatures } from "../validation/features";
-import { maskNumbers, maskPassageIn } from "./amounts";
+import { maskNumbers, shownPassage } from "./amounts";
 import { SENT_FRAGMENT_CHARS } from "./kinds";
 import { EXCHANGE_COLUMNS, type OfferExchange, showOfferExchanges } from "./offer-exchanges.server";
-import { allIn, type Client } from "./reading.server";
+import { allIn, type Client, fragmentsAround } from "./reading.server";
 import type { Detail } from "./register";
 import { withSources } from "./register.server";
 
@@ -242,6 +242,11 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
   const shown = await showOfferExchanges(supabase, exchanges);
   const exchange = new Map(shown.exchanges.map((e) => [e.id, e]));
   const fragment = new Map(fragments.map((f) => [f.id, f]));
+  // What the neighbouring fragments write around a proposal's fragment (R92 review).
+  const aroundOf = await fragmentsAround(
+    supabase,
+    proposed.flatMap((p) => (p.fragment_id ? [p.fragment_id] : [])),
+  );
   const piece = new Map(pieces.map((p) => [p.id, p]));
   /** Where a fragment is: its piece and its place in it. */
   const where = (f: (typeof fragments)[number]): DrawnSource => {
@@ -294,7 +299,7 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
                 equipmentTag: w.equipment_tag,
                 // The passage as the register shows it: its amounts masked, read with the text
                 // around it at every place its fragment writes it.
-                passage: maskPassageIn(f.text, p.passage),
+                passage: shownPassage(f.text, p.passage, aroundOf.get(f.id)?.around ?? {}),
                 model: p.model ?? "",
                 source: where(f),
               },

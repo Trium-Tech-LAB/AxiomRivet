@@ -9,7 +9,14 @@ import { offerItems } from "./items.server";
 import { PRICED_EQUIPMENT_PROMPT_VERSION, QUOTE_KINDS } from "./kinds";
 import { shownQuotePassage } from "./quotes";
 import { pricedEquipment } from "./quotes.server";
-import { all, allIn, type Client, type FindingKind, type TenderPass } from "./reading.server";
+import {
+  all,
+  allIn,
+  type Client,
+  type FindingKind,
+  fragmentsAround,
+  type TenderPass,
+} from "./reading.server";
 import {
   COMMON,
   type Detail,
@@ -195,41 +202,16 @@ export async function withSources<T extends { id: string }>(
     pieces.filter((p) => (QUOTE_KINDS as readonly string[]).includes(p.kind)).map((p) => p.id),
   );
   const ofQuote = sources.filter((s) => s.passage !== null && quotes.has(s.piece_id ?? ""));
-  const fragments = await allIn(
-    [...new Set(ofQuote.flatMap((s) => (s.tender_fragment_id ? [s.tender_fragment_id] : [])))],
-    (chunk, from, to) =>
-      supabase
-        .from("tender_fragment")
-        .select("id, piece_id, ordinal, text")
-        .in("id", chunk)
-        .order("id")
-        .range(from, to),
+  // Read with the neighbouring fragments of the piece: an amount split between two fragments is
+  // masked as the comparison masked it (R92 review).
+  const fragmentOf = await fragmentsAround(
+    supabase,
+    ofQuote.flatMap((s) => (s.tender_fragment_id ? [s.tender_fragment_id] : [])),
   );
-  // What the neighbouring fragments of the piece write around each one: an amount split between
-  // two fragments is masked as the comparison masked it (R92 review).
-  const ordinals = [...new Set(fragments.flatMap((f) => [f.ordinal - 1, f.ordinal + 1]))];
-  const near =
-    fragments.length === 0
-      ? []
-      : await allIn([...new Set(fragments.map((f) => f.piece_id))], (chunk, from, to) =>
-          supabase
-            .from("tender_fragment")
-            .select("id, piece_id, ordinal, text")
-            .in("piece_id", chunk)
-            .in("ordinal", ordinals)
-            .order("id")
-            .range(from, to),
-        );
-  const at = new Map(near.map((f) => [`${f.piece_id}:${f.ordinal}`, f.text]));
-  const fragmentOf = new Map(fragments.map((f) => [f.id, f]));
   const shown = (s: (typeof sources)[number]) => {
     if (s.passage === null || !quotes.has(s.piece_id ?? "")) return s.passage;
     const f = fragmentOf.get(s.tender_fragment_id ?? "");
-    if (f === undefined) return "";
-    return shownQuotePassage(f.text, s.passage, {
-      before: `${at.get(`${f.piece_id}:${f.ordinal - 1}`) ?? ""}\n`,
-      after: `\n${at.get(`${f.piece_id}:${f.ordinal + 1}`) ?? ""}`,
-    });
+    return f === undefined ? "" : shownQuotePassage(f.text, s.passage, f.around);
   };
   return rows.map((r) => ({
     ...r,

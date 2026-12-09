@@ -1058,3 +1058,26 @@ describe("the handover sheet", () => {
       ).toEqual([]);
   });
 });
+
+describe("a passage split from its amount's sign by a fragment boundary", () => {
+  it("is shown masked, read with the neighbouring fragment of its piece", async () => {
+    const last = Number(
+      ownerSql(`select max(ordinal) from public.tender_fragment where piece_id = '${memo}'`),
+    );
+    const head = "En option, la supervision est proposée pour 12 500";
+    ownerSql(`insert into public.tender_fragment (project_id, piece_id, ordinal, text) values
+      ('${t.projectId}', '${memo}', ${last + 1}, '${head}'),
+      ('${t.projectId}', '${memo}', ${last + 2}, '€ HT, mise en service comprise.')`);
+    expect(
+      await recordOfferItem(t.owner.db, t.projectId, {
+        ...input({ kind: "option", text: "Supervision proposée en option." }),
+        pieceId: memo,
+        passage: head,
+      }),
+    ).toEqual({ ok: true });
+    const entered = (await items()).find((i) => i.text === "Supervision proposée en option.");
+    expect(entered?.source?.passage).toBe(
+      `En option, la supervision est proposée pour ${AMOUNT_MASK}`,
+    );
+  });
+});

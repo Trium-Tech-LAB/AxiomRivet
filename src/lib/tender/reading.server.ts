@@ -129,3 +129,45 @@ export async function latestReading(
     })),
   };
 }
+
+/**
+ * R92 review: what the neighbouring fragments of their piece write around tender fragments, as
+ * a reading saw them, so that a passage is shown masked with an amount split between two
+ * fragments. Keyed by fragment id; a fragment the caller cannot read is absent.
+ */
+export async function fragmentsAround(supabase: Client, ids: string[]) {
+  const fragments = await allIn([...new Set(ids)], (chunk, from, to) =>
+    supabase
+      .from("tender_fragment")
+      .select("id, piece_id, ordinal, text")
+      .in("id", chunk)
+      .order("id")
+      .range(from, to),
+  );
+  const ordinals = [...new Set(fragments.flatMap((f) => [f.ordinal - 1, f.ordinal + 1]))];
+  const near =
+    fragments.length === 0
+      ? []
+      : await allIn([...new Set(fragments.map((f) => f.piece_id))], (chunk, from, to) =>
+          supabase
+            .from("tender_fragment")
+            .select("id, piece_id, ordinal, text")
+            .in("piece_id", chunk)
+            .in("ordinal", ordinals)
+            .order("id")
+            .range(from, to),
+        );
+  const at = new Map(near.map((f) => [`${f.piece_id}:${f.ordinal}`, f.text]));
+  return new Map(
+    fragments.map((f) => [
+      f.id,
+      {
+        text: f.text,
+        around: {
+          before: `${at.get(`${f.piece_id}:${f.ordinal - 1}`) ?? ""}\n`,
+          after: `\n${at.get(`${f.piece_id}:${f.ordinal + 1}`) ?? ""}`,
+        },
+      },
+    ]),
+  );
+}
