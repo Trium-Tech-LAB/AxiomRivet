@@ -191,6 +191,7 @@ gate, if it has one, has run.
 | 1.7 | Contract baseline review | R79 to R85 | M-baseline |
 | 1.8 | Tender file | R86 to R93 | M-tender |
 | 1.9 | Daily exchanges | R94 to R105 | — (no rule added; R100 and R101 ship `not_validated`) |
+| After the 1.7 audit | Calculation models | R106 to R114 | rules ship `not_validated`; R111 shows possible gaps only until validated |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -2377,6 +2378,183 @@ English and French (E2E).
 - R96 needs the `expert` review of its design before code. R103 leaves the tender file out:
   archiving it is a separate decision.
 
+## Calculation models after the 1.7 audit (maintainer, 2026-12-09)
+
+**Status.** Written on 2026-12-09 from the read-only audit of `main` at 1.7 (2026-12-08), whose
+section "What is forgotten" listed four calculation models built on a simplifying assumption
+and checks that no step names. The maintainer chose on 2026-12-09 to build all of them, "the
+checks that need a standard's table included" (steps R106 to R114); `CLAUDE.md` names them.
+Nothing of it is built when this section is written.
+
+**Purpose.** A correct note must not be reported as a gap because the tool's model is coarser
+than the note's (R106), and the checks a contractor's design office runs every day on fans,
+coils, cables, valves and sprinkler demand must have a rule, not only a human review
+(R107 to R114).
+
+**What it is not.**
+
+- **No value of a protected text.** The NR curves, the factor k of a conductor and the minimum
+  sections of a neutral or a protective conductor come from a standard. As for R51, each
+  deployment imports its tables (R17); a person reads the row that applies and validates it as an
+  input, with its source; the repository holds no such value, and its tests use invented tables
+  under invented references (`FAB-STD-...`).
+- **No new verdict.** Every rule ships `not_validated` with the label of R5a, a feedback button
+  and a place in the sampled audit; R111 is a fire safety rule and shows possible gaps only.
+- **Not a design tool.** Each rule checks a value the note states, or a bound the contract or a
+  validated table sets, against values a person validated; none sizes anything.
+
+**Left out, and why** (the maintainer may reopen any of them): the minimum short-circuit current
+against the magnetic threshold and the longest protected length, and the protection against
+indirect contact (they need the manufacturers' curves and the earthing system's tables, a larger
+import than R17's); the sound level stated against one recomputed from the equipment (R26 sums
+and attenuates, the source data stay with the designer); a pump curve, the domestic hot water
+loop, the NPSH and the linear expansion; the subtype of a quantity (sound power or pressure,
+static or total pressure, Icu or Ics), whose mix-up the dimension check does not catch.
+
+| R | Step | Depends on | Lean | Fire safety |
+|---|---|---|---|---|
+| R106 | The four models corrected: insulation with its surface resistance, heat losses wall by wall, certificates of up to 1000 digits, groups of outlets beyond 100 | R77, R29a, R25b, R75 | as the rules they change | no |
+| R107 | Specific fan power | R24, R19a | rational | no |
+| R108 | Cooling or heating coil by enthalpy | R25, R19a | rational | no |
+| R109 | Voltage drop cumulated from the origin | R52 | square roots bracketed (R25b) | no |
+| R110 | Pressure drop of a valve from its Kv | R73 | rational | no |
+| R111 | Sprinkler demand from the heads in operation | R65 | rational | yes |
+| R112 | Sound levels band by band against an imported NR curve | R26, R17 | rational | no |
+| R113 | Thermal withstand of a conductor | R51, R53, R17 | rational | no |
+| R114 | Sections of the neutral and of the protective conductor against an imported table | R51, R17 | rational | no |
+
+Each step adds or changes a rule of the engine (`engine/`), its Lean statement, its fire safety
+alias (audit fix lot 3), its inputs in the database and on the check screen, the reading of its
+values from a note (R19a) where the note states them, its page in `docs/RULES-*.md` and its
+tests, with a fabricated note.
+
+### R106 — The four models corrected (changed R77, R29a, R75)
+
+- **Insulated pipe** (R77): an optional input, the outer surface coefficient h, in
+  W/(m²·K). With it the loss per metre is q = π ΔT / (ln(De/Di) / (2λ) + 1 / (h De)); without
+  it, the formula of R77 is unchanged. The logarithm is bracketed as in R25b, and q is decreasing
+  in it.
+- **Heat losses of a room** (R29a): an optional temperature on the far side of each wall and of
+  each thermal bridge (unheated room, ground, neighbour), read in the note; a wall without one
+  takes the outdoor temperature as before. The loss is the sum of each conductance times the
+  difference between the inside and its far side, plus the air term against the outdoor
+  temperature; a neighbour warmer than the room reduces it. A heat-up allowance is not
+  recomputed: the stated loss compared is the one before it.
+- **Certificate size**: the integers of a certificate Lean receives may have up to 1000 digits
+  (80 before), so that a gravity flow with three decimals stays provable; beyond, the result is
+  still "not provable" with its own reason.
+- **Domestic water simultaneity** (R75): beside the outlets one by one, groups of identical
+  outlets, each a base flow and a number of outlets; n and the sum of base flows count every
+  outlet of every group, so a building's main is no longer cut at 100 outlets. The list limit of
+  100 items stays, on items, not on outlets.
+
+None of the four changes the result of a check whose new inputs are absent.
+
+**Done when**: on the case of the audit (DN 50, 30 mm of insulation, ΔT 50 K), a loss stated
+with the surface resistance is satisfied with h and violated without it, proved by Lean; a
+room with a wall on an unheated space is satisfied with its far-side temperature and violated
+without it; a gravity flow with three decimals gets a proof; 150 outlets in two groups give the
+probable flow of 150 outlets; earlier checks keep their results (tests).
+
+### R107 — Specific fan power (new)
+
+The specific fan power of a fan or an air handling unit, its electric power over its air flow,
+against the bound of the contract or the regulation, as a maximum: A = P / q, B = the bound. A
+new dimension, power per air flow, read in W/(m³/s), kW/(m³/s), W/(m³/h) and W/(l/s). A note's
+stated specific power, when present, is checked against P / q within the threshold as a
+recomputed result.
+
+**Done when**: on a fabricated note, a fan under the bound and one over, in W/(m³/h) and in
+kW/(m³/s), proved and refuted by Lean; the reader takes "0,45 W/(m3/h)" as a specific power and
+never as a power (test).
+
+### R108 — Coil power by enthalpy (new)
+
+The power of a cooling or heating coil from the air flow, the air density and the specific
+enthalpies of the air entering and leaving it, P = ρ q |h_in − h_out|, against the stated
+power within the threshold (recomputed result). A new dimension, specific enthalpy, read in
+kJ/kg and J/kg. The enthalpies are read in the note or on its psychrometric table, validated by
+a person; the tool computes no enthalpy from a temperature and a humidity.
+
+**Done when**: on a fabricated cooling note with condensation, a coil consistent and one not,
+proved and refuted by Lean, in both languages.
+
+### R109 — Voltage drop cumulated from the origin (new)
+
+The drop at the end of a circuit, summed over the sections from the origin of the installation
+(the feeder, then the sub-feeder, then the final circuit), each section recomputed as in R52
+with its own current, length, cross-section, resistivity, reactance and power factor, under one
+kind of circuit and one nature of voltage (audit fix lot 1), against the bound as a maximum.
+Each section's sine is bracketed by two rationals whose squares Lean checks, as √3 is; a sum too
+close to its bound to be decided is "too close to decide".
+
+**Done when**: three sections whose drops each stay under their own bound and whose sum exceeds
+the cumulated bound, refuted by Lean; the same sections under a higher bound, proved (tests).
+
+### R110 — Pressure drop of a valve from its Kv (new)
+
+The pressure drop of a valve from its flow coefficient and its flow, ΔP = (Q / Kv)² with Q in
+m³/h and ΔP in bar, against the stated drop within the threshold (recomputed result). The flow
+coefficient is a dimension of its own, read in m³/h/bar^0.5 (written "Kv" in a note); it
+converts to no other dimension. Exact rational: Lean.
+
+**Done when**: a balancing valve whose stated drop matches its Kv and one that does not, proved
+and refuted by Lean (tests).
+
+### R111 — Sprinkler demand from the heads in operation (new)
+
+The flow a sprinkler installation must deliver, the sum over groups of heads of the number of
+heads in operation times the flow of one head, plus the allowances of R65, against the stated
+design flow or the supply's flow, as a minimum. The number of heads in operation and the flow of
+one head come from the imported rule book or from the note, through a person. A fire safety
+rule: until a practitioner validates it, it shows possible gaps only.
+
+**Done when**: a demand that covers the heads and one that does not; the first shows no
+`satisfied` while the rule is `not_validated` (tests, English and French E2E).
+
+### R112 — Sound levels band by band against an NR curve (new)
+
+The sound pressure levels of a room, band by band (octave bands), against the limit of each band
+for the NR curve the contract sets, as a maximum in every band: A = the largest excess over the
+bands, B = the threshold. Each band's limit is the value of the deployer's imported table for
+that curve and that band, validated by a person with its source; the tool holds no curve. A band
+without a limit is not checked and is listed so.
+
+**Done when**: on an invented curve `FAB-STD-NR` in the tests, a room under the curve in every
+band and one over it in one band, proved and refuted by Lean, the band in excess named
+(tests, both languages).
+
+### R113 — Thermal withstand of a conductor (new)
+
+The adiabatic check of a conductor during a fault, k² S² ≥ I² t, with S its cross-section, I
+the fault current and t the breaking time, or with the let-through energy I²t the protective
+device's data states in place of I and t. The factor k of the conductor (its material and its
+insulation) is the value of the deployer's imported table, validated by a person. The same rule
+checks a phase conductor and a protective conductor, each with its own k.
+
+**Done when**: on an invented table `FAB-STD-K`, a conductor that withstands and one that does
+not, in both forms (I and t, or I²t), proved and refuted by Lean (tests).
+
+### R114 — Sections of the neutral and of the protective conductor (new)
+
+The cross-section of a neutral or a protective conductor against the minimum the deployer's
+imported table gives for its circuit (the row chosen by the phase cross-section, the material
+and, for the neutral, the harmonic content), as a minimum. The row and its minimum are validated
+by a person with their source; the tool chooses no row.
+
+**Done when**: on an invented table `FAB-STD-PE`, a section under its minimum and one above,
+proved and refuted by Lean; a check without a validated minimum is refused (tests).
+
+### Decisions recorded for this section
+
+- The maintainer's choice of 2026-12-09, "all of it, the standards' tables included", among four
+  options (the four models only; the models and the checks without a standard; all; nothing for
+  now).
+- The checks with a standard's table are as good as the table a deployment imports and as the
+  row a person reads; the tool shows the row's source beside the result.
+- None of these rules is validated by a practitioner; each adds to the set the first sampled
+  audit of its trade (R30, M-CFO, M-sprinkler, M-piping) must cover.
+
 ## Lean feasibility
 
 | Form | Examples | Lean without mathlib |
@@ -2410,6 +2588,8 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
 - The texts each deployment relies on (R17), under its own licence; the sprinkler rule book and
   most standards are protected texts.
 - Whether heat losses and loads (R29) stay in the first package.
+- For R112 to R114, the tables each deployment imports (NR curves, factors k, minimum sections),
+  under its own licence.
 - For 1.9, the six answers listed in "Decisions recorded" of the section "Daily exchanges", and,
   where the project manager imposes one, the layout of a question sheet (R94), of an approval
   request form (R101) and of a snag list (R104), described and never committed.
