@@ -3202,6 +3202,47 @@ export const fr: Messages = {
       invalid: "Refusé : vérifiez l'échéance (aujourd'hui ou plus tard) et les champs.",
     },
   },
+  supplies: {
+    title: "Approvisionnements longs",
+    intro:
+      "Pour un équipement fabriqué à la commande : la date à laquelle il est nécessaire sur le chantier, le délai de fabrication et, une fois passée, la date de la commande. La date limite de commande est la date de besoin moins le délai ; la date limite d'envoi de la fiche technique est cette date moins la durée de visa du maître d'œuvre et la marge de renvoi. Trois dates : ni prix, ni fournisseur, ni bon de commande.",
+    column: "Approvisionnement",
+    lists: {
+      order_late: "Date limite de commande dépassée, aucune commande saisie",
+      to_order_soon: "À commander bientôt, fiche technique non approuvée",
+      to_order_soon_days: {
+        one: "À commander sous {count} jour, fiche technique non approuvée",
+        other: "À commander sous {count} jours, fiche technique non approuvée",
+      },
+    },
+    none: "Aucun.",
+    noSupply: "Aucune date d'approvisionnement.",
+    recorded: "Nécessaire sur le chantier le {needed} · délai {weeks}",
+    orderedOn: "commandé le {date}",
+    notOrdered: "non commandé",
+    latestOrder: "Date limite de commande : {date} (besoin le {needed}, délai {weeks})",
+    latestSend:
+      "Date limite d'envoi de la fiche technique : {date} (visa {review} ; marge {margin})",
+    noDuration: "non renseignée",
+    days: { one: "{count} jour", other: "{count} jours" },
+    weeks: { one: "{count} semaine", other: "{count} semaines" },
+    approved: "Fiche technique {code} approuvée",
+    notApproved: "Fiche technique {code} non approuvée",
+    noDatasheet: "Aucune fiche technique sur la ligne",
+    form: {
+      open: "Dates d'approvisionnement",
+      title: "Dates d'approvisionnement de {tag}",
+      neededOn: "Nécessaire sur le chantier le",
+      leadWeeks: "Délai (semaines)",
+      orderedOn: "Commande passée le (facultatif)",
+      save: "Enregistrer les dates",
+    },
+    errors: {
+      forbidden: "Seul un compte de l'entreprise ayant un rôle sur ce lot les saisit.",
+      futureOrder: "Une date de commande est aujourd'hui ou antérieure.",
+      invalid: "Refusé : vérifiez les dates et le délai (1 à 260 semaines).",
+    },
+  },
   lateReturns: {
     open: "Retours de visa en retard",
     title: "Les retours de visa en retard du maître d'œuvre",
@@ -3631,6 +3672,7 @@ export const fr: Messages = {
       checks: "Vérifications",
       interfaces: "Points d'interface",
       pmQuestions: "Questions au maître d'œuvre",
+      supplies: "Approvisionnements longs",
     },
     figures: {
       title: "Par lot",
@@ -3660,6 +3702,8 @@ export const fr: Messages = {
         "Réponse modifiant le marché, sans fiche modificative",
       pm_questions_waiting: "En attente de réponse",
       pm_questions_overdue: "En retard",
+      supplies_order_late: "Date limite de commande dépassée, non commandé",
+      supplies_to_order_soon: "À commander bientôt, fiche technique non approuvée",
     },
     alerts: {
       title: "Alertes",
@@ -3677,11 +3721,12 @@ export const fr: Messages = {
         retroactive_change_order: "Fiche modificative rétroactive",
         due_date_proposed: "Échéance recalculée proposée",
         out_of_scope_without_change_order: "Hors marché signalé sans fiche modificative",
+        supply_order_late: "Date limite de commande dépassée, non commandé",
       },
     },
     settings: {
       title: "Fenêtres de ce projet",
-      dueSoonDays: "Remarques à rendre sous (jours)",
+      dueSoonDays: "Fenêtre « bientôt », remarques et approvisionnements (jours)",
       outOfScopeDays: "Alerte hors marché après (jours)",
       save: "Enregistrer",
       errors: {
