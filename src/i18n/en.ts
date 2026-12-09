@@ -628,6 +628,32 @@ export const en = {
     name: "Project name",
     create: "Create project",
     empty: "No project yet. Create one to import contract documents.",
+    settingsFrom: {
+      title: "Settings taken from an earlier project",
+      intro:
+        "Take, one by one, settings of a project you administer. Each is written in the new project in your name; nothing links the two projects afterwards.",
+      source: "Earlier project",
+      none: "None",
+      settings: {
+        review_codes: "Meanings of the review codes",
+        review_sheet_mapping: "Mapping of the review sheet",
+        reply_sheet_template: "Template of the reply sheet",
+        tag_pattern: "Equipment tag pattern",
+        durations: "Durations entered by a person",
+        remark_due_rule: "Rule for remark due dates",
+        steering_windows: "Steering windows",
+        calibration: "Calibration settings",
+      },
+      never:
+        "Never taken: documents, requirements, parties, accounts, tender pieces, a duration read in that project's contract or calibrated from its history, and the codes and mappings of a named reviewer.",
+      taken: "Project {name} created. Settings taken:",
+      separator: ": ",
+      rows: "taken ({count})",
+      notSet: "not set in the earlier project, nothing taken",
+      failed:
+        "Project {name} created, but its settings could not be taken. Open it and set them on its pages.",
+      open: "Open the project",
+    },
   },
   appearance: {
     title: "Appearance",

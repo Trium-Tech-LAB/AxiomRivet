@@ -632,6 +632,32 @@ export const fr: Messages = {
     name: "Nom du projet",
     create: "Créer le projet",
     empty: "Aucun projet. Créez-en un pour importer les pièces du marché.",
+    settingsFrom: {
+      title: "Réglages repris d'un projet précédent",
+      intro:
+        "Reprenez, un par un, des réglages d'un projet que vous administrez. Chacun est écrit dans le nouveau projet à votre nom ; rien ne relie ensuite les deux projets.",
+      source: "Projet précédent",
+      none: "Aucun",
+      settings: {
+        review_codes: "Signification des codes de visa",
+        review_sheet_mapping: "Association de la fiche de visa",
+        reply_sheet_template: "Modèle de la fiche du maître d'œuvre",
+        tag_pattern: "Modèle de repère d'équipement",
+        durations: "Durées saisies par une personne",
+        remark_due_rule: "Règle d'échéance des remarques",
+        steering_windows: "Fenêtres du pilotage",
+        calibration: "Réglages du calibrage",
+      },
+      never:
+        "Jamais repris : documents, exigences, intervenants, comptes, pièces du dossier de chiffrage, une durée lue dans le marché de ce projet ou calibrée sur son historique, et les codes et associations d'un viseur nommé.",
+      taken: "Projet {name} créé. Réglages repris :",
+      separator: " : ",
+      rows: "repris ({count})",
+      notSet: "non réglé dans le projet précédent, rien de repris",
+      failed:
+        "Projet {name} créé, mais ses réglages n'ont pas pu être repris. Ouvrez-le et réglez-les sur ses pages.",
+      open: "Ouvrir le projet",
+    },
   },
   appearance: {
     title: "Apparence",
