@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { type Locale, translate } from "../../src/i18n";
+import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { importExecutionFile } from "../../src/lib/execution/import.server";
 import { projectWithAirVelocity } from "../db/checks-setup";
 import { newUser } from "../db/helpers";
@@ -41,7 +41,7 @@ for (const locale of ["en", "fr"] as const) {
 
     const owner = await newUser();
     const { projectId } = await projectWithAirVelocity(owner.db);
-    const entryId = await newEntry(owner.db, projectId, "NDC-E2E");
+    const entryId = await newEntry(owner.db, projectId, "NDC-E2E", { kind: "calculation_note" });
     const drafted = await event(owner.db, entryId, "drafted", { index: "A" });
     if (drafted.error) throw new Error(drafted.error.message);
     const bytes = new Uint8Array(
@@ -66,6 +66,8 @@ for (const locale of ["en", "fr"] as const) {
     await expect(note.getByTestId("inventory-run")).toBeVisible();
     await expect(note.getByTestId("item-proposed").first()).toBeVisible();
     await expect(note.getByText(t("notes.pendingBlock"))).toBeVisible();
+    // Audit lot 4 (J8): the passages with a number, and those the run examined.
+    await expect(note.getByTestId("note-coverage")).toContainText(/\d+/);
 
     const item = note.getByRole("listitem", { name: VELOCITY });
     await item.getByRole("button", { name: t("notes.validate"), exact: true }).click();
@@ -106,6 +108,18 @@ for (const locale of ["en", "fr"] as const) {
       rejected: 0,
     }).split(" \u00b7 ");
     await expect(note.getByTestId("note-counts")).toContainText(checkedCount);
+
+    // Audit lot 4 (J7): the register entry of the note counts its checks by the state they show
+    // and says what its approval waits for.
+    await page.goto(`/projects/${projectId}/register?entry=${entryId}`);
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    const checks = page.getByTestId("note-checks");
+    await expect(checks.getByTestId("note-checks-violated")).toHaveText(
+      `${t("checks.states.violated")}${t("register.noteChecks.count", { count: 1 })}`,
+    );
+    await expect(checks.getByTestId("note-checks-blocking")).toHaveText(
+      translatePlural(locale, "register.noteChecks.blocking", 1),
+    );
   });
 
   test(`a calculation the model missed is added by hand (${locale})`, async ({ page }) => {

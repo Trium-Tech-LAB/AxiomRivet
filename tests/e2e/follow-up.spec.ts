@@ -25,6 +25,10 @@ const SECOND = "Coter les gaines de reprise du hall.";
 async function reviewSheet(): Promise<string> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Visa");
+  // A title block above the headers: the form starts from the row that names the remarks, and
+  // a person may pick another (audit lot 4).
+  sheet.addRow(["Fiche de suivi"]);
+  sheet.addRow(["Projet", "Tour fabriquee"]);
   sheet.addRow(["Repere", "Lot", "Remarque", "Echeance"]);
   sheet.addRow(["R1", "cvc", FIRST, new Date(Date.UTC(2026, 2, 15))]);
   sheet.addRow(["R2", "XX", SECOND, "fin mars"]);
@@ -85,6 +89,13 @@ for (const [locale, c] of [
     await go(page, `/projects/${project.id}`);
     await page.getByLabel(c.comments.file).setInputFiles(await reviewSheet());
     const mapping = page.getByRole("group", { name: c.comments.mapping });
+    await expect(mapping.getByLabel(c.comments.columns.comment, { exact: true })).toHaveValue("C");
+    const headerRow = mapping.getByLabel(c.comments.headerRow, { exact: true });
+    await expect(headerRow).toHaveValue("3");
+    // The line of the title block read as headers offers its own two columns.
+    await headerRow.selectOption("2");
+    await expect(mapping.getByLabel(c.comments.columns.comment, { exact: true })).toHaveValue("A");
+    await headerRow.selectOption("3");
     await expect(mapping.getByLabel(c.comments.columns.comment, { exact: true })).toHaveValue("C");
     await mapping.getByLabel(c.comments.columns.workPackage, { exact: true }).selectOption("B");
     await mapping.getByLabel(c.comments.columns.dueDate, { exact: true }).selectOption("D");

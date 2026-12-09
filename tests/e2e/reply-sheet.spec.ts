@@ -102,5 +102,22 @@ for (const [locale, c] of [
     for (const row of [4, 5, 7, 8])
       expect(sheet?.getCell(`D${row}`).value).toBe(c.export.status.notValidated);
     expect(sheet?.getCell("C3").value).toBe(TEMPLATE.remarks[3]);
+
+    // The remark the export wrote a reply for is still open in the follow-up: proposed as
+    // answered, recorded only once the person says the file was sent (audit lot 4).
+    const sent = page.getByTestId("replies-sent");
+    await expect(sent).toContainText(translatePlural(locale, "followUp.repliesSent.proposal", 1));
+    await sent
+      .getByRole("button", { name: translatePlural(locale, "followUp.repliesSent.record", 1) })
+      .click();
+    await expect(sent.getByRole("status")).toHaveText(
+      translatePlural(locale, "followUp.repliesSent.recorded", 1),
+    );
+    // The next export has nothing left to propose.
+    const again = page.waitForEvent("download");
+    await page.getByRole("button", { name: c.replySheet.fill.replace("{file}", FILE) }).click();
+    await again;
+    await expect(page.getByTestId("replies-written")).toHaveText("1");
+    await expect(page.getByTestId("replies-sent")).toHaveCount(0);
   });
 }

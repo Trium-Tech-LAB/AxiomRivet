@@ -9,7 +9,7 @@ import { parseBcf } from "./bcf";
 import { saveMapping } from "./mapping.server";
 import { parseAnnotatedPdf } from "./pdf";
 import type { Reconciliation, SkippedEntry } from "./types";
-import { type ColumnMapping, parseReviewSheet, previewSheets } from "./xlsx";
+import { type ColumnMapping, parseReviewSheet, previewSheets, withHeaderRow } from "./xlsx";
 
 type Client = SupabaseClient<Database>;
 
@@ -30,6 +30,8 @@ export const commentSourceSchema = z.discriminatedUnion("type", [
       workPackage: column,
       dueDate: column,
     }),
+    /** The header row a person chose in place of the detected one. */
+    headerRow: z.number().int().min(1).max(1_048_576).nullish(),
     /** The cell holding the return's review code, saved with the mapping. */
     codeCell: z
       .string()
@@ -54,7 +56,7 @@ export type CommentImportResult =
 
 async function parse(bytes: Uint8Array, source: CommentSource): Promise<Reconciliation> {
   if (source.type === "review_sheet")
-    return parseReviewSheet(bytes, source.sheet, source.mapping as ColumnMapping);
+    return parseReviewSheet(bytes, source.sheet, source.mapping as ColumnMapping, source.headerRow);
   if (source.type === "annotated_pdf") return parseAnnotatedPdf(bytes);
   return parseBcf(bytes);
 }
@@ -165,7 +167,7 @@ export async function importCommentFile(
   if (source.type === "review_sheet") {
     const sheet = (await previewSheets(file.bytes)).find((s) => s.name === source.sheet);
     if (sheet)
-      await saveMapping(supabase, projectId, sheet, {
+      await saveMapping(supabase, projectId, withHeaderRow(sheet, source.headerRow), {
         sheet: source.sheet,
         mapping: source.mapping,
         codeCell: source.codeCell ?? null,

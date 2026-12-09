@@ -7,7 +7,7 @@ import { findBannedWords } from "@/i18n/banned-words";
 import { assessProject } from "@/lib/assessment/assess.server";
 import { importCommentFile } from "@/lib/comments/import.server";
 import type { Anchor } from "@/lib/comments/types";
-import { buildResponseSheet } from "@/lib/export.server";
+import { buildResponseExport, buildResponseSheet } from "@/lib/export.server";
 import { SimulatedModel } from "@/lib/llm";
 import { importSpecificationFile } from "@/lib/specification/import.server";
 import { type Db, newUser, storedAt } from "./helpers";
@@ -265,6 +265,29 @@ describe("response sheet export", () => {
       "[1] \n[2] 4",
       "[1] Second passage\n[2] Premier passage",
     ]);
+
+    // The remarks whose validated reply the file holds are named to the caller: only those are
+    // proposed as sent.
+    expect((await buildResponseExport(db, project.id, "en")).written).toEqual([comment.id]);
+
+    // Audit lot 4 (expert review): a reply recorded around the screen with a verdict word is
+    // never written (invariant 1); its cell says so, and the remark is named to the caller.
+    const around = await db.rpc("record_assessment", {
+      p_comment_id: comment.id,
+      p_technical_merit: "justified",
+      p_contract_status: "in_scope",
+      p_proposed_reply: "Le réseau est conforme au CCTP.",
+      p_origin: "human",
+      p_status: "validated",
+      p_citations: [{ fragment_id: fragments[0]?.id, passage: "Premier passage" }],
+    });
+    expect(around.error).toBeNull();
+    const exported = await buildResponseExport(db, project.id, "fr");
+    expect(exported.withheld).toEqual([comment.id]);
+    expect(exported.written).toEqual([]);
+    const cells = (await readSheet(exported.bytes)).rows[1]?.map(String) ?? [];
+    expect(cells).toContain(translate("fr", "export.replyWithheld"));
+    expect(cells.join(" ")).not.toMatch(/conforme/i);
   });
 
   it("writes the cells a person reading the sheet expects, from values written by hand", async () => {
