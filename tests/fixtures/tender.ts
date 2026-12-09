@@ -289,3 +289,102 @@ export async function buildTenderFile() {
   );
   return { files, zip };
 }
+
+// --- R88: the pricing coverage ----------------------------------------------------------------
+
+/**
+ * A signed DPGF, a pricing study and a take-off with planted gaps. The signed DPGF writes each
+ * number in front of its designation, as the contract import reads it (it maps no number
+ * column). The amounts are planted in the price cells only: none may come out.
+ */
+export const COVERAGE = {
+  dpgf: "DPGF CVC marché.xlsx",
+  dpgfSheet: "DPGF",
+  dpgfMapping: { designation: "A", unit: "B", quantity: "C" },
+  study: "Chiffrage/Etude de prix marché.xlsx",
+  studySheet: "Etude",
+  studyMapping: { designation: "B", article: "A", unit: "C", quantity: "D", price: "E" },
+  takeoff: "Chiffrage/Métré marché.xlsx",
+  takeoffSheet: "Métré",
+  takeoffMapping: { designation: "A", unit: "B", quantity: "C" },
+  /** A pricing study that follows no numbering: the same rows, without their numbers. */
+  unnumbered: "Chiffrage/Etude sans numéros.xlsx",
+  unnumberedMapping: { designation: "B", unit: "C", quantity: "D", price: "E" },
+  amounts: ["54321", "43 210", "32109", "21098"],
+  withoutPricingLine: "3.7",
+  withoutPrice: "3.3",
+  mention: { article: "3.5", text: "PM" },
+  differs: { article: "3.2", designation: "Gaine acier galvanisé Ø250", tender: "85", baseline: "92" },
+  otherUnitKind: { article: "3.8", tender: "4 u", baseline: "6 m2" },
+  notRead: { article: "3.6", tender: "env. 2" },
+  withoutArticle: "9.1",
+} as const;
+
+const COVERAGE_ROWS: [string, string, string | null, number | string | null][] = [
+  ["3", "VENTILATION", null, null],
+  ["3.1", "Centrale de traitement d'air double flux", "u", 1],
+  ["3.2", COVERAGE.differs.designation, "ml", 92],
+  ["3.3", "Clapet coupe-feu circulaire Ø200", "u", 12],
+  ["3.4", "Bouche autoréglable", "u", 24],
+  ["3.5", "Calorifuge des réseaux en chaufferie", "ens", 1],
+  ["3.6", "Piège à son", "u", 2],
+  ["3.7", "Registre motorisé", "u", 2],
+  ["3.8", "Grilles extérieures", "m2", 6],
+  ["3.9", "Essais et mise en service", "ens", 1],
+];
+
+export async function buildCoverageFile() {
+  const signed = workbook();
+  const dpgf = signed.addWorksheet(COVERAGE.dpgfSheet);
+  dpgf.addRow(["Désignation", "Unité", "Quantité", "Prix unitaire HT"]);
+  for (const [number, designation, unit, quantity] of COVERAGE_ROWS)
+    dpgf.addRow([`${number} ${designation}`, unit, quantity]);
+  dpgf.addRow(["Total lot CVC"]);
+  // The same rows signed for a second work package: other bytes, the same numbers.
+  const signedTwin = workbook();
+  const twin = signedTwin.addWorksheet(COVERAGE.dpgfSheet);
+  twin.addRow(["Désignation", "Unité", "Quantité", "Prix unitaire HT"]);
+  for (const [number, designation, unit, quantity] of COVERAGE_ROWS)
+    twin.addRow([`${number} ${designation}`, unit, quantity]);
+  twin.addRow(["Total lot CVC bis"]);
+
+  // What the estimator priced: 3.7 is missing, 3.3 has no price, 3.5 is "PM", the quantity of
+  // 3.2 is another, 3.6 is not one number, 3.8 is counted in units, 9.1 is the estimator's own.
+  const priced: [string, string, string | null, number | string | null, number | string | null][] =
+    [
+      ["3", "VENTILATION", null, null, null],
+      ["3.1", "Centrale de traitement d'air double flux", "u", 1, 54321.09],
+      ["3.2", COVERAGE.differs.designation, "ml", 85, "43 210,98 €"],
+      ["3.3", "Clapet coupe-feu circulaire Ø200", "u", 12, null],
+      ["3.4", "Bouche autoréglable", "u", 24, 32109.87],
+      ["3.5", "Calorifuge des réseaux en chaufferie", "ens", 1, "PM"],
+      ["3.6", "Piège à son", "u", "env. 2", 21098.76],
+      ["3.8", "Grilles extérieures", "u", 4, 120],
+      ["3.9", "Essais et mise en service", "ens", 1, 500],
+      ["9.1", "Variante acoustique", "ens", 1, 1234],
+    ];
+  const header = ["N°", "Désignation", "Unité", "Quantité", "Prix unitaire"];
+  const study = workbook();
+  const numbered = study.addWorksheet(COVERAGE.studySheet);
+  numbered.addRow(header);
+  for (const row of priced) numbered.addRow(row);
+  const plain = workbook();
+  const unnumbered = plain.addWorksheet(COVERAGE.studySheet);
+  unnumbered.addRow(header);
+  for (const [, ...rest] of priced) unnumbered.addRow([null, ...rest]);
+
+  const measured = workbook();
+  const takeoff = measured.addWorksheet(COVERAGE.takeoffSheet);
+  takeoff.addRow(["Désignation", "Unité", "Quantité"]);
+  takeoff.addRow([COVERAGE.differs.designation, "ml", 85]);
+  takeoff.addRow(["Clapet coupe-feu circulaire Ø200", "u", 12]);
+
+  const bytes = async (wb: ExcelJS.Workbook) => new Uint8Array(await wb.xlsx.writeBuffer());
+  return {
+    dpgf: await bytes(signed),
+    dpgfTwin: await bytes(signedTwin),
+    study: await bytes(study),
+    unnumbered: await bytes(plain),
+    takeoff: await bytes(measured),
+  };
+}

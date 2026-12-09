@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 import { TenderComparison } from "@/components/tender/TenderComparison";
+import { TenderCoverage } from "@/components/tender/TenderCoverage";
 import { TenderDrop } from "@/components/tender/TenderDrop";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import { TENDER_STANDINGS, type TenderStanding } from "@/lib/tender/kinds";
 import {
   downloadTenderPieceFn,
   getTenderComparison,
+  getTenderCoverage,
   getTenderFile,
   grantTenderReaderFn,
   recordTenderStandingFn,
@@ -32,18 +34,20 @@ export const Route = createFileRoute("/_app/projects/$projectId_/tender")({
   }),
   loaderDeps: ({ search }) => ({ day: search.day }),
   loader: async ({ params, deps }) => {
-    const [tender, comparison] = await Promise.all([
+    const [tender, comparison, coverage] = await Promise.all([
       getTenderFile({ data: { projectId: params.projectId } }),
       getTenderComparison({ data: { projectId: params.projectId, effectiveOn: deps.day } }),
+      getTenderCoverage({ data: { projectId: params.projectId } }),
     ]);
-    if (!tender || !comparison) throw notFound();
-    return { tender, comparison };
+    if (!tender || !comparison || !coverage) throw notFound();
+    return { tender, comparison, coverage };
   },
   component: TenderFile,
 });
 
 type Tender = NonNullable<Awaited<ReturnType<typeof getTenderFile>>>;
-// R87 adds the comparison with the signed baseline below the pieces, read with the same access.
+// R87 adds the comparison with the signed baseline below the pieces, and R88 the pricing
+// coverage below it, both read with the same access.
 
 function Readers({ projectId, readers }: { projectId: string; readers: Tender["readers"] }) {
   const t = useT();
@@ -282,7 +286,7 @@ function Pieces({ tender }: { tender: Tender }) {
 function TenderFile() {
   const t = useT();
   const { projectId } = Route.useParams();
-  const { tender, comparison } = Route.useLoaderData();
+  const { tender, comparison, coverage } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pt-2 pb-10">
@@ -311,6 +315,12 @@ function TenderFile() {
         comparison={comparison}
         canWrite={tender.canWrite}
         showDay={(day) => void navigate({ search: { day }, replace: true })}
+      />
+      <TenderCoverage
+        projectId={projectId}
+        coverage={coverage}
+        canWrite={tender.canWrite}
+        effectiveOn={comparison.effectiveOn}
       />
     </section>
   );
