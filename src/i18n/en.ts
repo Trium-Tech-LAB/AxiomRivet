@@ -3854,6 +3854,86 @@ export const en = {
       invalid: "Refused.",
     },
   },
+  approvalForm: {
+    open: "Approval request form",
+    title: "Approval request form",
+    intro:
+      "The project manager's form for a datasheet, filled from the comparison with the contract. Each proposed line is yours to validate with your own text, or to drop: only validated lines are written, and nothing else of the form changes. The tool fills no opinion cell.",
+    noTemplate:
+      "The project's form is not mapped yet: an administrator or a change manager maps it once.",
+    toComparison: "See the comparison of this datasheet",
+    lines: "Lines of the form",
+    noLines: "No line to propose: compare the datasheet first, or no requirement applies.",
+    validate: "Validate this line",
+    drop: "Leave this line out",
+    statuses: {
+      toDecide: "To decide",
+      validated: "Validated",
+      dropped: "Left out",
+    },
+    cells: {
+      designation: "Designation",
+      makeModel: "Make and model",
+      reference: "Our reference (cell)",
+    },
+    columns: {
+      article: "Contract article",
+      required: "Required characteristic",
+      proposed: "Proposed characteristic",
+      difference: "Difference",
+    },
+    template: {
+      title: "Map the project's form",
+      intro:
+        "Give the blank form, the sheet, the cells of the header and the columns of the lines between their first and last row. The header of each column is read on the row above the first line.",
+      change: "Map the form again",
+      file: "Blank form (.xlsx)",
+      sheet: "Sheet",
+      firstRow: "First line row",
+      lastRow: "Last line row",
+      save: "Save the mapping",
+      saved: "Mapping saved.",
+    },
+    request: {
+      title: "Datasheet details",
+      save: "Save the details",
+      saved: "Details saved",
+    },
+    export: {
+      title: "Fill the form",
+      intro:
+        "Give the blank form: the validated lines and the details are written into it, and you download it. The tool sends nothing.",
+      file: "Blank form (.xlsx)",
+      button: "Fill and download",
+    },
+    errors: {
+      invalid: "This could not be saved: check the values.",
+      forbidden: "Your role does not allow this.",
+      notALine: "This line is no longer part of the form: reload the page.",
+      stale: "The requirement of this line was decided again: compare the datasheet again.",
+      missingText: "A validated line needs the article and the required characteristic.",
+      verdictWords:
+        "A line or a detail holds a verdict word: write the difference without a verdict.",
+      cellInLines: "A header cell lies inside the line area: choose another cell.",
+      unknownSheet: "This sheet is not in the form.",
+      headerMissing: "A mapped column has no header on the row above the first line.",
+      verdictHeader: "A mapped column asks for a verdict: the tool never fills such a column.",
+      unreadable: "This file cannot be read as an Excel workbook.",
+      missingFile: "Choose a file.",
+      fileTooLarge: "This file is too large.",
+      unsupportedFormat: "This file is not an Excel workbook.",
+      noTemplate: "Map the project's form first.",
+      noRequest: "Save the datasheet details first.",
+      layoutChanged: "This form does not have the mapped sheet or headers: map it again.",
+      noLines: "No validated line: nothing to write.",
+      linesUnread:
+        "Validated lines in work packages you do not read: {count}. Someone with access to them fills the form.",
+      linesOutdated:
+        "Validated lines no longer shown by the comparison: {count}. Decide the lines again.",
+      formTooShort: "The form holds {count} lines, fewer than the validated lines.",
+      cellsNotEmpty: "Cells of the form already hold something: use a blank form.",
+    },
+  },
   datasheets: {
     open: "Datasheets",
     title: "Datasheets compared with the contract",

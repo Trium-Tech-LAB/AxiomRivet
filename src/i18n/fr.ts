@@ -3910,6 +3910,91 @@ export const fr: Messages = {
       invalid: "Refusé.",
     },
   },
+  approvalForm: {
+    open: "Demande d'agrément",
+    title: "Formulaire de demande d'agrément",
+    intro:
+      "Le formulaire du maître d'œuvre pour une fiche technique, rempli depuis la comparaison avec le marché. Chaque ligne proposée est à valider avec votre propre texte, ou à écarter : seules les lignes validées sont écrites, et rien d'autre du formulaire ne change. L'outil ne remplit aucune case d'avis.",
+    noTemplate:
+      "Le formulaire du projet n'est pas encore cartographié : un administrateur ou un gestionnaire des modifications le fait une fois.",
+    toComparison: "Voir la comparaison de cette fiche",
+    lines: "Lignes du formulaire",
+    noLines:
+      "Aucune ligne à proposer : comparez d'abord la fiche, ou aucune exigence ne la concerne.",
+    validate: "Valider cette ligne",
+    drop: "Écarter cette ligne",
+    statuses: {
+      toDecide: "À décider",
+      validated: "Validée",
+      dropped: "Écartée",
+    },
+    cells: {
+      designation: "Désignation",
+      makeModel: "Marque et modèle",
+      reference: "Notre référence (cellule)",
+    },
+    columns: {
+      article: "Article du marché",
+      required: "Caractéristique demandée",
+      proposed: "Caractéristique proposée",
+      difference: "Écart",
+    },
+    template: {
+      title: "Cartographier le formulaire du projet",
+      intro:
+        "Donnez le formulaire vierge, la feuille, les cellules de l'en-tête et les colonnes des lignes entre leur première et leur dernière ligne. L'en-tête de chaque colonne est lu sur la ligne au-dessus de la première.",
+      change: "Cartographier à nouveau le formulaire",
+      file: "Formulaire vierge (.xlsx)",
+      sheet: "Feuille",
+      firstRow: "Première ligne",
+      lastRow: "Dernière ligne",
+      save: "Enregistrer la cartographie",
+      saved: "Cartographie enregistrée.",
+    },
+    request: {
+      title: "Informations de la fiche",
+      save: "Enregistrer les informations",
+      saved: "Informations enregistrées",
+    },
+    export: {
+      title: "Remplir le formulaire",
+      intro:
+        "Donnez le formulaire vierge : les lignes validées et les informations y sont écrites, et vous le téléchargez. L'outil n'envoie rien.",
+      file: "Formulaire vierge (.xlsx)",
+      button: "Remplir et télécharger",
+    },
+    errors: {
+      invalid: "Enregistrement impossible : vérifiez les valeurs.",
+      forbidden: "Votre rôle ne le permet pas.",
+      notALine: "Cette ligne ne fait plus partie du formulaire : rechargez la page.",
+      stale: "L'exigence de cette ligne a été décidée à nouveau : comparez à nouveau la fiche.",
+      missingText: "Une ligne validée demande l'article et la caractéristique demandée.",
+      verdictWords:
+        "Une ligne ou une information contient un mot de verdict : écrivez l'écart sans verdict.",
+      cellInLines: "Une cellule d'en-tête est dans la zone des lignes : choisissez-en une autre.",
+      unknownSheet: "Cette feuille n'est pas dans le formulaire.",
+      headerMissing:
+        "Une colonne cartographiée n'a pas d'en-tête sur la ligne au-dessus de la première.",
+      verdictHeader:
+        "Une colonne cartographiée demande un avis : l'outil ne remplit jamais une telle colonne.",
+      unreadable: "Ce fichier ne se lit pas comme un classeur Excel.",
+      missingFile: "Choisissez un fichier.",
+      fileTooLarge: "Ce fichier est trop volumineux.",
+      unsupportedFormat: "Ce fichier n'est pas un classeur Excel.",
+      noTemplate: "Cartographiez d'abord le formulaire du projet.",
+      noRequest: "Enregistrez d'abord les informations de la fiche.",
+      layoutChanged:
+        "Ce formulaire n'a pas la feuille ou les en-têtes cartographiés : cartographiez-le à nouveau.",
+      noLines: "Aucune ligne validée : rien à écrire.",
+      linesUnread:
+        "Lignes validées dans des lots que vous ne lisez pas : {count}. Une personne qui y a accès remplit le formulaire.",
+      linesOutdated:
+        "Lignes validées que la comparaison ne montre plus : {count}. Décidez à nouveau les lignes.",
+      formTooShort: "Le formulaire compte {count} lignes, moins que les lignes validées.",
+      cellsNotEmpty:
+        "Des cellules du formulaire sont déjà remplies : utilisez un formulaire vierge.",
+    },
+  },
   datasheets: {
     open: "Fiches techniques",
     title: "Fiches techniques comparées au marché",
