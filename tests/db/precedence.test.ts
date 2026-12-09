@@ -352,20 +352,20 @@ describe("the rule of precedence (maintainer, 2026-12-04)", () => {
     expect(await outcome(min)).toEqual({ applies: higher.requirementId, reason: "more_demanding" });
   });
 
-  it("refuses a group without a reference text, with two contract requirements, or to an outsider", async () => {
+  it("groups several requirements of the signed pieces (audit J16), and refuses an outsider", async () => {
     const projectId = await newProject();
     const a = await contract(projectId, "Air velocity is at most 4 m/s.", { threshold: "4" });
     const b = await contract(projectId, "Air velocity is at most 5 m/s.", { threshold: "5" });
     const regulation = await reference(projectId, "regulation", "FAB-REG-0801", {
       threshold: "5",
     });
-    expect((await group(projectId, [a.requirementId, b.requirementId])).error?.code).toBe(
-      CHECK_VIOLATION,
-    );
+    // Two signed pieces, with or without a reference text: the order of precedence decides
+    // between them (tests/db/change-order-corrections.test.ts).
+    expect((await group(projectId, [a.requirementId, b.requirementId])).error).toBeNull();
     expect(
-      (await group(projectId, [a.requirementId, b.requirementId, regulation.requirementId])).error
-        ?.code,
-    ).toBe(CHECK_VIOLATION);
+      (await group(projectId, [a.requirementId, b.requirementId, regulation.requirementId])).error,
+    ).toBeNull();
+    expect((await group(projectId, [a.requirementId])).error?.code).not.toBeUndefined();
     expect(
       (await group(projectId, [a.requirementId, regulation.requirementId], stranger.db)).error
         ?.code,

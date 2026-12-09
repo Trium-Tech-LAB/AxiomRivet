@@ -98,6 +98,9 @@ for (const locale of ["en", "fr"] as const) {
         t("checks.rules.breaking_capacity_vs_short_circuit"),
         t("checks.rules.breaking_capacity_vs_impedance"),
         t("checks.rules.emergency_illuminance"),
+        t("checks.rules.cumulated_voltage_drop"),
+        t("checks.rules.conductor_thermal_withstand"),
+        t("checks.rules.conductor_section_vs_table"),
       ]);
       const select = section.getByLabel(t("checks.requirement"));
       const option = select.locator("option").filter({ hasText: "Transformer reserve" });

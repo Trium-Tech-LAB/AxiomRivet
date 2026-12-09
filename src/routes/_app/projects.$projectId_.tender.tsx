@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
@@ -294,6 +294,22 @@ function TenderFile() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("tender.title")}</h1>
         <p className="font-medium">{t("tender.statement")}</p>
         <p className="text-sm text-muted-foreground">{t("tender.intro")}</p>
+        <p className="flex flex-wrap gap-4 text-sm">
+          <Link
+            to="/projects/$projectId/tender-register"
+            params={{ projectId }}
+            className="text-link hover:underline"
+          >
+            {t("tender.register.open")}
+          </Link>
+          <Link
+            to="/projects/$projectId/tender-handover"
+            params={{ projectId }}
+            className="text-link hover:underline"
+          >
+            {t("tender.handover.open")}
+          </Link>
+        </p>
       </div>
       <Readers projectId={projectId} readers={tender.readers} />
       <section className="flex flex-col gap-3" aria-labelledby="tender-drop">

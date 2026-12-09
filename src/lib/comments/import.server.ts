@@ -64,6 +64,9 @@ async function parse(bytes: Uint8Array, source: CommentSource): Promise<Reconcil
 /** Thrown when a returned drawing cannot join its chain; the transaction wrote nothing. */
 export class AlreadyInChainError extends Error {}
 
+/** Thrown when the index takes no return: not deposited yet, or left for a later index. */
+export class IndexNotOpenError extends Error {}
+
 /** Imports one comment source as the given user and returns its reconciliation. */
 export async function importCommentFile(
   supabase: Client,
@@ -160,8 +163,10 @@ export async function importCommentFile(
         p_type: source.type,
       })
     : await supabase.rpc("import_comments", { ...args, p_type: source.type });
-  // The revision already has its return, or the file is attached: nothing was written.
+  // The file is already attached, or none of its remarks names the document: nothing was written.
   if (chain && imported.error?.code === "23505") throw new AlreadyInChainError();
+  // The register does not hold this index open: nothing was written.
+  if (chain && imported.error?.code === "AR005") throw new IndexNotOpenError();
   if (imported.error) throw new Error(imported.error.message);
   // The mapping is set once per project and reused for every later return whose headers match.
   if (source.type === "review_sheet") {

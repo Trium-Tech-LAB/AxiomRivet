@@ -73,7 +73,7 @@ function ChainLoaded({ view }: { view: View }) {
   const [thread, setThread] = useState<number | null>(null);
   const remarks = new Map(view.returns.flatMap((r) => r.remarks.map((m) => [m.id, m])));
   const revisionOf = new Map(
-    view.returns.flatMap((r) => r.remarks.map((m) => [m.id, r.revision] as const)),
+    view.returns.flatMap((r) => r.remarks.map((m) => [m.id, r.label] as const)),
   );
 
   return (
@@ -123,7 +123,7 @@ function Tracking({ view, open }: { view: View; open: (row: number) => void }) {
             <tr>
               {view.returns.map((r) => (
                 <th key={r.id} scope="col" className="min-w-56 px-3 py-2 font-medium">
-                  <div>{t("chains.revisionHeader", { revision: r.revision })}</div>
+                  <div>{t("chains.revisionHeader", { revision: r.label })}</div>
                   <div
                     className="text-xs font-normal text-muted-foreground"
                     data-testid="review-code"
@@ -227,7 +227,7 @@ function ThreadDetail({
             <figure key={ret.id} className="flex flex-col gap-2">
               <figcaption className="text-sm">
                 <span className="font-medium">
-                  {t("chains.thread.atRevision", { revision: ret.revision })}
+                  {t("chains.thread.atRevision", { revision: ret.label })}
                 </span>
                 {remark ? (
                   <span className="mt-1 block">{remark.text}</span>
@@ -449,7 +449,7 @@ function Replies({
           >
             {view.returns.map((r) => (
               <option key={r.id} value={r.id}>
-                {t("chains.revisionHeader", { revision: r.revision })}
+                {t("chains.revisionHeader", { revision: r.label })}
               </option>
             ))}
           </select>

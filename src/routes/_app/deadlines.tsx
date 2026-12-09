@@ -37,6 +37,12 @@ function DeadlinesPage() {
       title: t("deadlines.questionsOverdue"),
       lines: lines.filter((l) => "question" in l.source),
     },
+    // R91: only an account that reads the tender file is given such a line.
+    {
+      key: "quotes",
+      title: t("deadlines.quotesValidity"),
+      lines: lines.filter((l) => "quote" in l.source),
+    },
   ].filter((s) => s.lines.length > 0);
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
@@ -70,6 +76,9 @@ function DeadlinesPage() {
                   <ItemLink item={l} projectId={l.projectId}>
                     {l.label}
                   </ItemLink>
+                  {"quote" in l.source && (
+                    <span className="text-muted-foreground">{t("deadlines.quoteValidUntil")}</span>
+                  )}
                   {l.on && <span className="text-muted-foreground tabular-nums">{l.on}</span>}
                   {l.detail && <span className="text-muted-foreground">{l.detail}</span>}
                 </li>

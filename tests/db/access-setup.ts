@@ -20,7 +20,7 @@ export type Account = Awaited<ReturnType<typeof newUser>>;
 export async function piece(
   owner: Db,
   projectId: string,
-  kind: "cctp" | "ccap" | "dpgf" | "drawing" | "technical_note" | "schedule",
+  kind: "cctp" | "ccap" | "dpgf" | "drawing" | "technical_note" | "schedule" | "equipment_schedule",
   packages: string[],
   text: string,
 ) {

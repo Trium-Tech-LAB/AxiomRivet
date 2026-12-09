@@ -7,6 +7,11 @@ const characteristic = z.object({
   passage: z.string(),
   value: z.string().nullable(),
   unit: z.string().nullable(),
+  /**
+   * R91: the cited passage as the screen shows it, for a quote of the tender file: the same
+   * words, its amounts of money replaced. Absent for a datasheet, whose passage is shown as cited.
+   */
+  shown: z.string().optional(),
 });
 
 const requirement = z.object({ requirement_id: z.string(), passage: z.string() });

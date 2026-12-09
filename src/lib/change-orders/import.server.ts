@@ -62,6 +62,7 @@ export async function importChangeOrderFile(
       documentId: existing.data.id,
       duplicate: true,
       fragmentCount,
+      unread: false,
       pendingLinks: await linkMissing(supabase, existing.data.id, order.workPackageIds),
     };
   }
@@ -113,6 +114,7 @@ export async function importChangeOrderFile(
     documentId: imported.data,
     duplicate: false,
     fragmentCount: fragments.length,
+    unread: false,
     pendingLinks,
   };
 }

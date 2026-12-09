@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyTenderFile } from "@/lib/tender/classify";
+import { TENDER_PIECE_KINDS } from "@/lib/tender/kinds";
 import { TENDER_FILES } from "../fixtures/tender";
 
 // R86: the rules' proposal for a file of the tender file. No model is ever asked.
@@ -9,6 +10,13 @@ describe("tender file classification by rules", () => {
     expect(proposal.kind).toBe(expected.kind);
     expect(proposal.pieceKind).toBe(expected.pieceKind);
     expect(proposal.index).toBe(expected.index);
+  });
+
+  it("proposes only a piece kind the tender file accepts, an equipment schedule included", () => {
+    const proposal = classifyTenderFile("Tableau des equipements CVC.xlsx", "", []);
+    expect(proposal.kind).toBe("tender_document");
+    expect(proposal.pieceKind).toBe("equipment_schedule");
+    expect(TENDER_PIECE_KINDS).toContain(proposal.pieceKind);
   });
 
   it("links the work package named in the file name", () => {
