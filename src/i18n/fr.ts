@@ -2700,6 +2700,20 @@ export const fr: Messages = {
     },
   },
   register: {
+    otherRemarks: {
+      elsewhere: {
+        one: "{count} autre remarque de ce fichier de retour porte sur un autre document que le fichier retourne : elle figure sur l'entrée de ce document.",
+        other:
+          "{count} autres remarques de ce fichier de retour portent sur d'autres documents que le fichier retourne : chacune figure sur l'entrée de son document.",
+      },
+      withFirst: {
+        one: "{count} autre remarque de ce fichier ne vise aucun document, ou un document auquel le fichier n'est pas rattaché : elle reste avec le premier document pour lequel le fichier a été retourné.",
+        other:
+          "{count} autres remarques de ce fichier ne visent aucun document, ou un document auquel le fichier n'est pas rattaché : elles restent avec le premier document pour lequel le fichier a été retourné.",
+      },
+      names:
+        "Vise « {document} », un document dont ce fichier n'est pas le retour : la remarque est gardée ici et n'est pas envoyée au bureau d'études. Importer le fichier comme retour de ce document l'y déplace.",
+    },
     noteChecks: {
       title: "Vérifications de la note lue à l'indice {index}",
       count: " : {count}",

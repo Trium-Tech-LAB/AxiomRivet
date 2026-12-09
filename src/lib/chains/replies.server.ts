@@ -6,6 +6,7 @@ import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
+import { all } from "../tags/tags.server";
 import { attachReplies, type Remark } from "./threads";
 
 type Client = SupabaseClient<Database>;
@@ -123,12 +124,13 @@ export async function importReplySheet(
 async function attachByReference(supabase: Client, projectId: string, documentId: string) {
   const replies = await supabase
     .from("reply")
-    .select("id, reference, remark_text, review_return(document_id)")
+    .select("id, reference, remark_text, review_return(id, document_id)")
     .eq("document_id", documentId);
   if (replies.error) throw new Error(replies.error.message);
-  const returnDocument = replies.data[0]?.review_return?.document_id;
-  if (!returnDocument) return 0;
-  const remarks = await remarksOf(supabase, returnDocument);
+  const answered = replies.data[0]?.review_return;
+  if (!answered) return 0;
+  // The remarks of the file the sheet answers, whichever of its returns holds them.
+  const remarks = await remarksOf(supabase, answered.document_id);
   const links = attachReplies(
     replies.data.map((r) => ({ id: r.id, reference: r.reference, remarkText: r.remark_text })),
     remarks,
@@ -153,13 +155,17 @@ export async function remarksOf(
   supabase: Client,
   documentId: string,
 ): Promise<(Remark & { ordinal: number })[]> {
-  const rows = await supabase
-    .from("comment")
-    .select("id, ordinal, anchor, original_text")
-    .eq("document_id", documentId)
-    .order("ordinal");
-  if (rows.error) throw new Error(rows.error.message);
-  return rows.data.map((c) => {
+  // Page by page: the chain view partitions a file's remarks by the return that holds them.
+  const rows = await all((from, to) =>
+    supabase
+      .from("comment")
+      .select("id, ordinal, anchor, original_text")
+      .eq("document_id", documentId)
+      .order("ordinal")
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map((c) => {
     const anchor = (c.anchor ?? {}) as { page?: unknown; rect?: unknown };
     return {
       id: c.id,

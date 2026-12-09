@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { allIn } from "../tags/tags.server";
 import { readChains } from "./import.server";
 import { remarksOf } from "./replies.server";
+import { remarkRoutes } from "./routes.server";
 import {
   attachReplies,
   type LinkEvidence,
@@ -12,6 +14,17 @@ import {
 } from "./threads";
 
 type Client = SupabaseClient<Database>;
+type ReplyRow = Pick<
+  Database["public"]["Tables"]["reply"]["Row"],
+  | "id"
+  | "review_return_id"
+  | "document_id"
+  | "ordinal"
+  | "anchor"
+  | "reference"
+  | "remark_text"
+  | "reply_text"
+>;
 
 /** Signals of a remark, stored as identifiers; labels live in the catalogs. None says that a
  * remark is addressed: they report what the returns and the replies show. */
@@ -89,31 +102,75 @@ export async function readChainView(
     (c) => c.documentCode === documentCode,
   );
   if (!chain) return null;
-  const remarks = await Promise.all(chain.returns.map((r) => remarksOf(supabase, r.documentId)));
-  const returnIds = chain.returns.map((r) => r.id);
-
-  const [threadRows, replyRows, replyLinkRows] = await Promise.all([
+  // Each returned file whole, and the return of it that holds each remark: a chain shows the
+  // remarks its own returns hold, and a reply sheet answers the file, whichever return holds the
+  // remark a reply is attached to.
+  const documentIds = chain.returns.map((r) => r.documentId);
+  const [fileRemarks, routes, fileReturns, threadRows, replyLinkRows] = await Promise.all([
+    Promise.all(documentIds.map((id) => remarksOf(supabase, id))),
+    Promise.all(documentIds.map((id) => remarkRoutes(supabase, id))),
+    allIn<{ id: string; document_id: string }>(documentIds, (chunk, from, to) =>
+      supabase
+        .from("review_return")
+        .select("id, document_id")
+        .in("document_id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
     supabase
       .from("thread_link")
       .select("from_comment_id, to_comment_id, decision, seq")
       .eq("project_id", projectId)
       .order("seq"),
     supabase
-      .from("reply")
-      .select(
-        "id, review_return_id, document_id, ordinal, anchor, reference, remark_text, reply_text",
-      )
-      .in("review_return_id", returnIds)
-      .order("document_id")
-      .order("ordinal"),
-    supabase
       .from("reply_link")
       .select("reply_id, comment_id, method, decision, seq")
       .eq("project_id", projectId)
       .order("seq"),
   ]);
-  for (const result of [threadRows, replyRows, replyLinkRows])
+  for (const result of [threadRows, replyLinkRows])
     if (result.error) throw new Error(result.error.message);
+  const remarks = chain.returns.map((ret, i) =>
+    (fileRemarks[i] ?? []).filter((c) => routes[i]?.get(c.id)?.returnId === ret.id),
+  );
+  const held = new Set(remarks.flat().map((r) => r.id));
+
+  // The replies of the sheets imported against a return of these files, and those attached to a
+  // remark of this chain: an account limited to a work package reads a reply through the remark
+  // it is attached to, and not the return of another work package the sheet was imported against.
+  const REPLY =
+    "id, review_return_id, document_id, ordinal, anchor, reference, remark_text, reply_text";
+  const fileOfReturn = new Map(fileReturns.map((r) => [r.id, r.document_id]));
+  for (const ret of chain.returns) fileOfReturn.set(ret.id, ret.documentId);
+  const ofFiles = await allIn<ReplyRow>([...fileOfReturn.keys()], (chunk, from, to) =>
+    supabase
+      .from("reply")
+      .select(REPLY)
+      .in("review_return_id", chunk)
+      .order("document_id")
+      .order("ordinal")
+      .range(from, to),
+  );
+  const known = new Set(ofFiles.map((r) => r.id));
+  const attachedIds = [
+    ...new Set(
+      (replyLinkRows.data ?? [])
+        .filter((l) => held.has(l.comment_id) && !known.has(l.reply_id))
+        .map((l) => l.reply_id),
+    ),
+  ];
+  const attachedRows = await allIn<ReplyRow>(attachedIds, (chunk, from, to) =>
+    supabase
+      .from("reply")
+      .select(REPLY)
+      .in("id", chunk)
+      .order("document_id")
+      .order("ordinal")
+      .range(from, to),
+  );
+  const replyRows = [...ofFiles, ...attachedRows].sort(
+    (a, b) => a.document_id.localeCompare(b.document_id) || a.ordinal - b.ordinal,
+  );
 
   // Latest decision per pair (invariant 6: decisions are inserted, never updated).
   const threadDecision = new Map<string, "confirmed" | "rejected">();
@@ -127,8 +184,11 @@ export async function readChainView(
   const links: ThreadLinkView[] = [];
   const byId = new Map(remarks.flat().map((r) => [r.id, r]));
   const listed = new Set<string>();
-  for (let i = 0; i + 1 < remarks.length; i++)
-    for (const p of proposeLinks(remarks[i] ?? [], remarks[i + 1] ?? [])) {
+  // A remark that names a document its file is not attached to is only held here: it starts and
+  // follows no thread of this chain.
+  const about = remarks.map((list, i) => list.filter((c) => routes[i]?.get(c.id)?.about));
+  for (let i = 0; i + 1 < about.length; i++)
+    for (const p of proposeLinks(about[i] ?? [], about[i + 1] ?? [])) {
       const key = pairKey(p.fromId, p.toId);
       listed.add(key);
       links.push({ ...p, state: threadDecision.get(key) ?? "proposed" });
@@ -143,15 +203,36 @@ export async function readChainView(
   }
 
   const replies: ReplyView[] = [];
+  const sheetsOf = new Map<string, Set<string>>();
   for (const [index, ret] of chain.returns.entries()) {
-    const rows = (replyRows.data ?? []).filter((r) => r.review_return_id === ret.id);
+    const ofFile = new Set((fileRemarks[index] ?? []).map((c) => c.id));
+    // The replies to this file: by the return their sheet was imported against, or, when the
+    // caller does not read that return, by the remark of the file they are attached to.
+    const rows = replyRows.filter((r) => {
+      const file = fileOfReturn.get(r.review_return_id);
+      if (file) return file === ret.documentId;
+      return (replyLinkRows.data ?? []).some(
+        (l) => l.reply_id === r.id && ofFile.has(l.comment_id),
+      );
+    });
     const attachments = attachReplies(
       rows.map((r) => ({ id: r.id, reference: r.reference, remarkText: r.remark_text })),
-      remarks[index] ?? [],
+      fileRemarks[index] ?? [],
     );
+    // A reply sheet answers the whole returned file: each of its returns has it, the one
+    // whose remarks it answers nowhere included, so that those are told unanswered.
+    if (rows.length > 0) sheetsOf.set(ret.id, new Set(rows.map((r) => r.document_id)));
     for (const row of rows) {
-      const found = attachments.find((a) => a.replyId === row.id);
-      const decided = found && replyDecision.get(pairKey(row.id, found.commentId));
+      const matched = attachments.find((a) => a.replyId === row.id);
+      const matchedDecision = matched && replyDecision.get(pairKey(row.id, matched.commentId));
+      // A reply is listed with the return that holds the remark it answers; one that answers no
+      // remark, or whose attachment was rejected, with the return its sheet was imported against.
+      const elsewhere = matched && !held.has(matched.commentId);
+      if (elsewhere && matchedDecision !== "rejected") continue;
+      const own = matched && routes[index]?.get(matched.commentId)?.returnId === ret.id;
+      if (!own && row.review_return_id !== ret.id) continue;
+      const found = own ? matched : undefined;
+      const decided = found && matchedDecision;
       let link: ReplyView["link"] = null;
       if (found?.method === "reference")
         link = {
@@ -183,9 +264,7 @@ export async function readChainView(
   const confirmed = links.filter((l) => l.state === "confirmed");
   const returns: ViewReturn[] = chain.returns.map((ret, index) => {
     const isLast = index === chain.returns.length - 1;
-    const sheets = new Set(
-      (replyRows.data ?? []).filter((r) => r.review_return_id === ret.id).map((r) => r.document_id),
-    ).size;
+    const sheets = sheetsOf.get(ret.id)?.size ?? 0;
     return {
       id: ret.id,
       documentId: ret.documentId,
@@ -195,9 +274,12 @@ export async function readChainView(
       replySheets: sheets,
       remarks: (remarks[index] ?? []).map((remark) => {
         const outgoing = links.filter((l) => l.fromId === remark.id);
+        // A remark only held here (it names a document its file is not attached to) follows no
+        // thread of this chain, so its absence from the next return says nothing.
+        const heldOnly = routes[index]?.get(remark.id)?.about === false;
         const threadSignal: ThreadSignal | null = confirmed.some((l) => l.fromId === remark.id)
           ? "raised_again"
-          : isLast || outgoing.some((l) => l.state === "proposed")
+          : isLast || heldOnly || outgoing.some((l) => l.state === "proposed")
             ? null
             : "not_raised_again";
         const mine = replies.filter((r) => r.link?.commentId === remark.id);
