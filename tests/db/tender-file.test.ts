@@ -631,10 +631,12 @@ describe("the first separation: the offer and the contract", () => {
     // No view reads a tender table, and no function but the tender file's own names one.
     expect(count(`pg_views where schemaname = 'public' and definition like '%tender\\_%'`)).toBe(0);
     const functions = ownerSql(`select p.proname from pg_proc p
-      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding)'
+      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding|sampled)'
       order by 1`).split("\n");
     expect(functions).toEqual([
       "account_reads_tender",
+      // R89b: a campaign of the sampled audit of the tender file's findings.
+      "create_tender_sampled_audit",
       // R89: the export of feedback leaves the rows on a finding of the tender file out for an
       // account that does not read it; it names the kind and reads no tender table.
       "feedback_export",
@@ -645,11 +647,15 @@ describe("the first separation: the offer and the contract", () => {
       // R87: the pairs and the readings of the comparison with the signed baseline.
       "record_tender_pair",
       "record_tender_reading",
+      // R89b: a verdict on a drawn finding.
+      "record_tender_sampled_audit_verdict",
       "record_tender_standing",
       // R89: feedback on a finding (R5a) reads its project and its pass, and nothing else of
       // it, for an account that reads the tender file.
       "require_scope_of",
       "send_feedback",
+      // R89b: the findings a campaign draws from, each once.
+      "tender_audit_population",
       // R89: whether a finding cites the contract side, the register and the status of a finding.
       "tender_finding_contract_sided",
       "tender_pairs_at",
@@ -659,6 +665,8 @@ describe("the first separation: the offer and the contract", () => {
       "tender_reader_recheck",
       "tender_readers",
       "tender_register",
+      // R89b: the counts of a campaign.
+      "tender_sampled_audit_report",
       "triage_tender_finding",
       "withdraw_tender_reader",
     ]);
@@ -865,7 +873,7 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(7);
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(9);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the

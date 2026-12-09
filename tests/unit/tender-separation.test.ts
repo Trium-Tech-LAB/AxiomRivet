@@ -9,7 +9,7 @@ const SRC = join(import.meta.dirname, "../../src");
 const OWN = [
   /^lib\/tender\//,
   /^components\/tender\//,
-  /^routes\/_app\/projects\.\$projectId_\.tender(-register|-handover)?\.tsx$/,
+  /^routes\/_app\/projects\.\$projectId_\.tender(-register|-handover|-audit)?\.tsx$/,
 ];
 /** Generated types, and the two lines that show or hide the menu entry. */
 const ALLOWED = new Set(["lib/database.types.ts", "routeTree.gen.ts", "lib/shell.server.ts"]);
@@ -43,7 +43,7 @@ describe("the tender file in the source", () => {
     const naming = files
       .filter((f) => !OWN.some((rule) => rule.test(f.name)) && !ALLOWED.has(f.name))
       .filter((f) =>
-        /tender_(piece|fragment|reader|pair|reading|finding)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|lib\/tender\//.test(
+        /tender_(piece|fragment|reader|pair|reading|finding|sampled)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|lib\/tender\//.test(
           /^i18n\/[a-z]+\.ts$/.test(f.name) ? f.text.replace(labels, "") : f.text,
         ),
       )

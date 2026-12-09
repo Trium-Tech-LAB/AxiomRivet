@@ -6,6 +6,7 @@ import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { INTAKE_LIMITS } from "../intake/archive";
 import { requireUser } from "../supabase.server";
+import { createTenderAudit, readTenderAudits, recordTenderVerdict } from "./audit.server";
 import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
 import { readTenderCoverage, runTenderCoverage } from "./coverage.server";
 import {
@@ -294,3 +295,29 @@ export const exportTenderHandoverFn = createServerFn({ method: "POST" })
     const file = await exportTenderHandover(supabase, data.projectId, activeLocale());
     return { ok: true as const, ...file };
   });
+
+export const TENDER_AUDIT_VERDICTS = ["agreed", "wrong", "missed"] as const;
+
+/**
+ * R89b: the sampled audit of the tender file's findings. Null for an account that does not read
+ * the tender file; `allowed: false` for a reader who does not run audits.
+ */
+export const getTenderAudits = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid(), auditId: z.uuid().optional() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderAudits(supabase, data.projectId, data.auditId);
+  });
+
+/** Draws a campaign: neither its period nor its seed is the caller's. */
+export const createTenderAuditFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => createTenderAudit((await requireUser()).supabase, data.projectId));
+
+export const recordTenderVerdictFn = createServerFn({ method: "POST" })
+  .validator(z.object({ itemId: z.uuid(), verdict: z.enum(TENDER_AUDIT_VERDICTS) }))
+  .handler(async ({ data }) =>
+    recordTenderVerdict((await requireUser()).supabase, data.itemId, data.verdict),
+  );

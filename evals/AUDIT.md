@@ -43,6 +43,53 @@ The population of each (subject, stratum) is counted at the draw and stored with
 (`sampled_audit_stratum`): the report never reads the live population, so it stays the same once a
 subject is disabled or results are added.
 
+## The tender file (R89b)
+
+**Status of this section: reviewed by expert 2026-12-09** (method and access boundary; one
+blocking finding, a period given by hand, fixed before the step was proposed). The status at the
+top of this document does not cover it.
+
+The findings of the tender file (R87, R88) are **not** in this population. A regulatory officer
+reads the campaigns above and may not read the tender file, and the operator's key, which draws
+and reports them, never does. They have campaigns of their own (`create_tender_sampled_audit`),
+in tables of the tender file, drawn and reviewed on the screen `tender-audit` only by the
+administrators and regulatory officers who read the tender file. `pnpm audit:sample` neither
+draws nor reports them.
+
+| Result | Subject | Stratum |
+|---|---|---|
+| Finding of the comparison with the signed baseline (R87) | `tender_documents_as_priced`, version 1 | `finding`: a gap; `other`: a line listed for information |
+| Finding of the pricing coverage (R88) | `tender_pricing_coverage`, version 1 | the same |
+
+- A reading records its findings again each time it runs. Findings of the same kind, object and
+  key (the same object on the same text) are one result, drawn once: the first one recorded, in
+  the campaign whose period holds the instant of its reading.
+- **Nobody chooses the period or the seed.** A campaign runs from the end of the project's
+  previous campaign of the tender file (the project's creation for the first one) to the instant
+  of the draw, taken under the lock the readings take. The campaigns of a project follow one
+  another without a hole or an overlap, a finding is in the population of one campaign only, and
+  the same findings cannot be drawn again until a convenient sample comes up. So every campaign
+  counts, and there is no overlap to report.
+- Sizes: 15 `finding`, 5 `other`, per pass and campaign, cut in the order of the seed
+  (`tests/db/tender-audit.test.ts` works the sample out again from the recorded period and seed).
+- **What these sizes can show.** With no false alarm among 15 reviewed gaps, the upper bound of
+  the 95 % Wilson interval is 20.4 %; among 5 lines listed for information, 43.4 %. The draw is
+  uniform over a pass's findings, so a rare kind of finding may never be drawn. The first
+  campaign of a project samples a few of many findings and the later ones review nearly all of
+  the few that appeared since: adding their counts up estimates nothing. Read each campaign on
+  its own.
+- **No `no_gap` stratum, so no miss rate.** A reading keeps counts of what it found nothing on
+  (pairs recorded identical, articles matched to a priced row), not one row per article, and a
+  count cannot be drawn. This audit estimates the false-alarm rate of the gaps, and on the lines
+  listed for information the share that should have been gaps (the screen words it so, not as
+  a rate of misses). A `missed` verdict on a gap is counted and enters no rate, as above. The guideline for the validator below cannot be met by
+  this audit: the maintainer decides whether a pass can be considered on false alarms alone, or
+  whether the readings must first keep a row per matched article.
+- The subject is version 1 of each pass: the readings do not record a version yet. A second
+  version of a pass has to be recorded on its readings before its findings can be drawn apart.
+- The audit trail holds one row per campaign, with a digest of its period, seed, populations and
+  drawn findings, and one row per verdict; never which finding was drawn or what a verdict says.
+
 ## Sample sizes, per subject and stratum
 
 | Stratum | Default | Why |

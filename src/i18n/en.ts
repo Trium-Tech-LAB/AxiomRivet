@@ -5318,6 +5318,32 @@ export const en = {
         },
       },
     },
+    audit: {
+      open: "Tender file audit",
+      title: "Sampled audit of the tender file's findings",
+      intro:
+        "A random sample of the findings of the tender file, drawn with a seed the database draws and records, so that a competent person can count the false alarms. A finding that later readings find again on the same text is drawn once, where it first appeared.",
+      noMisses:
+        "This audit does not measure what a reading missed: a reading keeps only counts of what it found nothing on, and a count cannot be drawn. On a gap, the rate is the share of false alarms; a “missed” verdict there is counted and enters no rate. On a line listed for information, the rate is the share that should have been reported as gaps.",
+      apart:
+        "These campaigns are kept apart from the project's sampled audit: only the administrators and regulatory officers who read the tender file draw them, see them and record a verdict.",
+      drawHint:
+        "A campaign takes the findings that first appeared since the previous campaign, up to now. Its period and its seed are the database's: nobody chooses them, so no finding is drawn from twice.",
+      shouldBeGaps: "should have been gaps",
+      forbidden:
+        "Only the project's administrators and regulatory officers who read the tender file run this audit.",
+      empty: "No finding of the tender file first appeared in this period.",
+      items: "Drawn findings",
+      item: "Finding {order}",
+      strata: { finding: "Gap", other: "Listed for information", all: "All" },
+      verdictHints: {
+        agreed: "The finding is right.",
+        wrong:
+          "A false alarm: the two sides do not differ as the finding says. On a line listed for information: it is wrongly read.",
+        missed:
+          "The finding is right, but another gap on the same article or row was not reported. On a line listed for information: it should have been reported as a gap.",
+      },
+    },
     errors: {
       forbidden:
         "Your account may not add pieces to the tender file: the owner, an administrator, or a named reader with the change manager or producer role does.",

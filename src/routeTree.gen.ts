@@ -64,6 +64,7 @@ import { Route as AppProjectsProjectIdSprinklerRouteImport } from './routes/_app
 import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
 import { Route as AppProjectsProjectIdTenderRouteImport } from './routes/_app/projects.$projectId_.tender'
+import { Route as AppProjectsProjectIdTenderAuditRouteImport } from './routes/_app/projects.$projectId_.tender-audit'
 import { Route as AppProjectsProjectIdTenderHandoverRouteImport } from './routes/_app/projects.$projectId_.tender-handover'
 import { Route as AppProjectsProjectIdTenderRegisterRouteImport } from './routes/_app/projects.$projectId_.tender-register'
 import { Route as AppProjectsProjectIdTodayRouteImport } from './routes/_app/projects.$projectId_.today'
@@ -379,6 +380,12 @@ const AppProjectsProjectIdTenderRoute =
     path: '/projects/$projectId/tender',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdTenderAuditRoute =
+  AppProjectsProjectIdTenderAuditRouteImport.update({
+    id: '/projects/$projectId_/tender-audit',
+    path: '/projects/$projectId/tender-audit',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdTenderHandoverRoute =
   AppProjectsProjectIdTenderHandoverRouteImport.update({
     id: '/projects/$projectId_/tender-handover',
@@ -453,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
   '/projects/$projectId/tender': typeof AppProjectsProjectIdTenderRoute
+  '/projects/$projectId/tender-audit': typeof AppProjectsProjectIdTenderAuditRoute
   '/projects/$projectId/tender-handover': typeof AppProjectsProjectIdTenderHandoverRoute
   '/projects/$projectId/tender-register': typeof AppProjectsProjectIdTenderRegisterRoute
   '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
@@ -512,6 +520,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
   '/projects/$projectId/tender': typeof AppProjectsProjectIdTenderRoute
+  '/projects/$projectId/tender-audit': typeof AppProjectsProjectIdTenderAuditRoute
   '/projects/$projectId/tender-handover': typeof AppProjectsProjectIdTenderHandoverRoute
   '/projects/$projectId/tender-register': typeof AppProjectsProjectIdTenderRegisterRoute
   '/projects/$projectId/today': typeof AppProjectsProjectIdTodayRoute
@@ -573,6 +582,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
   '/_app/projects/$projectId_/tender': typeof AppProjectsProjectIdTenderRoute
+  '/_app/projects/$projectId_/tender-audit': typeof AppProjectsProjectIdTenderAuditRoute
   '/_app/projects/$projectId_/tender-handover': typeof AppProjectsProjectIdTenderHandoverRoute
   '/_app/projects/$projectId_/tender-register': typeof AppProjectsProjectIdTenderRegisterRoute
   '/_app/projects/$projectId_/today': typeof AppProjectsProjectIdTodayRoute
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
     | '/projects/$projectId/tender'
+    | '/projects/$projectId/tender-audit'
     | '/projects/$projectId/tender-handover'
     | '/projects/$projectId/tender-register'
     | '/projects/$projectId/today'
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
     | '/projects/$projectId/tender'
+    | '/projects/$projectId/tender-audit'
     | '/projects/$projectId/tender-handover'
     | '/projects/$projectId/tender-register'
     | '/projects/$projectId/today'
@@ -753,6 +765,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/steering'
     | '/_app/projects/$projectId_/tags'
     | '/_app/projects/$projectId_/tender'
+    | '/_app/projects/$projectId_/tender-audit'
     | '/_app/projects/$projectId_/tender-handover'
     | '/_app/projects/$projectId_/tender-register'
     | '/_app/projects/$projectId_/today'
@@ -1156,6 +1169,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdTenderRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/tender-audit': {
+      id: '/_app/projects/$projectId_/tender-audit'
+      path: '/projects/$projectId/tender-audit'
+      fullPath: '/projects/$projectId/tender-audit'
+      preLoaderRoute: typeof AppProjectsProjectIdTenderAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/tender-handover': {
       id: '/_app/projects/$projectId_/tender-handover'
       path: '/projects/$projectId/tender-handover'
@@ -1228,6 +1248,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
   AppProjectsProjectIdTenderRoute: typeof AppProjectsProjectIdTenderRoute
+  AppProjectsProjectIdTenderAuditRoute: typeof AppProjectsProjectIdTenderAuditRoute
   AppProjectsProjectIdTenderHandoverRoute: typeof AppProjectsProjectIdTenderHandoverRoute
   AppProjectsProjectIdTenderRegisterRoute: typeof AppProjectsProjectIdTenderRegisterRoute
   AppProjectsProjectIdTodayRoute: typeof AppProjectsProjectIdTodayRoute
@@ -1283,6 +1304,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,
   AppProjectsProjectIdTenderRoute: AppProjectsProjectIdTenderRoute,
+  AppProjectsProjectIdTenderAuditRoute: AppProjectsProjectIdTenderAuditRoute,
   AppProjectsProjectIdTenderHandoverRoute:
     AppProjectsProjectIdTenderHandoverRoute,
   AppProjectsProjectIdTenderRegisterRoute:

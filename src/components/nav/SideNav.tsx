@@ -159,6 +159,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("tender", "tender.open", FolderLock, { tender: true }),
       p("tender-register", "tender.register.open", ListFilter, { tender: true }),
       p("tender-handover", "tender.handover.open", Handshake, { tender: true }),
+      p("tender-audit", "tender.audit.open", ListChecks, { tender: true }),
       p("", "nav.project", FolderUp, { exact: true }),
     ],
   },
