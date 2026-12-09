@@ -44,8 +44,8 @@ export type ApprovalMapping = z.infer<typeof approvalMappingSchema>;
 /** The mapping as stored: each column with the header it had on the row above the first line. */
 export const storedTemplateSchema = z.object({
   sheet: z.string(),
-  header_cells: z.record(z.enum(APPROVAL_HEADER_FIELDS), z.object({ cell })),
-  columns: z.record(z.enum(APPROVAL_LINE_FIELDS), z.object({ column, header: z.string() })),
+  header_cells: z.partialRecord(z.enum(APPROVAL_HEADER_FIELDS), z.object({ cell })),
+  columns: z.partialRecord(z.enum(APPROVAL_LINE_FIELDS), z.object({ column, header: z.string() })),
   first_row: z.number().int(),
   last_row: z.number().int(),
 });
