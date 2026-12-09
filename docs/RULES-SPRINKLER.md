@@ -122,6 +122,15 @@ that need more.
   as a `Term.linear` of dimension volume (`volume` is allowed among the dimensions of `covers`).
   Requirement kinds: `volume` or `ratio`.
 
+### Sprinkler demand from the heads in operation (R111, 2026-12-09)
+
+`sprinkler_heads_flow`: A = the stated design flow (or the supply's), B = Σ over groups of the
+flow of one head × the number of heads in operation (`head_group.N.flow`, `head_group.N.heads`, a
+whole number), plus the allowances of R65 (`allowance.N`), plus the reserve (a flow or a ratio);
+minimum. The number of heads and the flow of one come from the imported rule book or the note,
+through a person. A fire safety rule: until validated, a demand the design flow covers is never
+shown, one it does not cover is a possible gap. Lean checks each group as a flow times a number.
+
 ## Choices
 
 The most cautious, which a practitioner may revise:

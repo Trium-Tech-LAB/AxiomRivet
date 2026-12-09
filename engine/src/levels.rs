@@ -267,3 +267,51 @@ pub(crate) fn chain(request: &Request, inputs: &Inputs) -> Result<Computed, Stri
         interval: None,
     })
 }
+
+/// R112: each band's sound pressure level against the limit the deployer's NR curve gives for
+/// that band (a value a person validated with its source), both in decibels. A = the largest
+/// excess of a level over its limit, zero when every band is within; B = the threshold, a margin
+/// in decibels, at most (`le` only: a strict comparison would fail on a room within every band
+/// with a margin of zero). Only the excess is shown: the band in excess the most is not named.
+pub(crate) fn band_excess(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let n = inputs.count("band", false)?;
+    let mut largest = zero();
+    for i in 1..=n {
+        let level_name = format!("band.{i}.level");
+        let limit_name = format!("band.{i}.limit");
+        // A curve is read in unweighted decibels, band by band: an A-weighted level is no
+        // band level.
+        let (lq, mq) = (inputs.get(&level_name)?, inputs.get(&limit_name)?);
+        let l = level(lq, &level_name, false)?;
+        let m = level(mq, &limit_name, false)?;
+        if fold(&lq.unit) != "db" {
+            return Err(format!("dimension_mismatch:{level_name}"));
+        }
+        if fold(&mq.unit) != "db" {
+            return Err(format!("dimension_mismatch:{limit_name}"));
+        }
+        if l > m && &l - &m > largest {
+            largest = &l - &m;
+        }
+    }
+    let q = request
+        .requirement
+        .threshold
+        .as_ref()
+        .ok_or("missing_threshold")?;
+    if fold(&q.unit) != "db" {
+        // A margin over a curve is in unweighted decibels.
+        return Err("dimension_mismatch:threshold".into());
+    }
+    let bound = level(q, "threshold", false)?;
+    Ok(Computed {
+        a: largest,
+        b: bound,
+        unit: "dB",
+        computed: None,
+        ranks: None,
+        shown: None,
+        witnesses: None,
+        interval: None,
+    })
+}

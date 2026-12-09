@@ -96,6 +96,7 @@ for (const locale of ["en", "fr"] as const) {
         t("checks.rules.domestic_simultaneity"),
         t("checks.rules.gravity_flow"),
         t("checks.rules.insulation_heat_loss_consistency"),
+        t("checks.rules.valve_pressure_drop_consistency"),
       ]);
       const select = section.getByLabel(t("checks.requirement"));
       const option = select.locator("option").filter({ hasText: "Pump reserve" });
