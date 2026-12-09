@@ -6,6 +6,7 @@ import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
+import { all } from "../tags/tags.server";
 import { attachReplies, type Remark } from "./threads";
 
 type Client = SupabaseClient<Database>;
@@ -154,13 +155,17 @@ export async function remarksOf(
   supabase: Client,
   documentId: string,
 ): Promise<(Remark & { ordinal: number })[]> {
-  const rows = await supabase
-    .from("comment")
-    .select("id, ordinal, anchor, original_text")
-    .eq("document_id", documentId)
-    .order("ordinal");
-  if (rows.error) throw new Error(rows.error.message);
-  return rows.data.map((c) => {
+  // Page by page: the chain view partitions a file's remarks by the return that holds them.
+  const rows = await all((from, to) =>
+    supabase
+      .from("comment")
+      .select("id, ordinal, anchor, original_text")
+      .eq("document_id", documentId)
+      .order("ordinal")
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map((c) => {
     const anchor = (c.anchor ?? {}) as { page?: unknown; rect?: unknown };
     return {
       id: c.id,
