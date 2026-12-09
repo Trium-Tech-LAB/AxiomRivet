@@ -587,6 +587,42 @@ describe("a returned file answering several documents", () => {
     expect((await link(toP2, elsewhere.comments[0] as string)).error?.code).toBe(CHECK_VIOLATION);
   });
 
+  it("tells a document of the file that the reply sheet answers none of its remarks", async () => {
+    const file = await importSheet("S-1", "A", [
+      ["Reprendre la coupe du local technique.", "S-1"],
+      ["Compléter la nomenclature des clapets.", "S-2"],
+    ]);
+    await must(attach(t.owner.db, file.documentId, "S-2", "A"));
+    const first = await returnOf("S-1", file.documentId);
+    const second = await returnOf("S-2", file.documentId);
+    // The reply sheet of the file answers the remark on S-1 only.
+    await must(
+      t.owner.db.rpc("import_reply_sheet", {
+        p_review_return_id: first.id,
+        p_file_name: "reponses-s.xlsx",
+        ...storedAt(t.projectId),
+        p_source_entry_count: 1,
+        p_skipped_entries: [],
+        p_replies: [
+          {
+            ordinal: 1,
+            anchor: { kind: "cell", sheet: "Visa", cell: "D3" },
+            reference: null,
+            remark_text: "Reprendre la coupe du local technique.",
+            reply_text: "Coupe reprise à l'indice B.",
+          },
+        ],
+      }),
+    );
+    // The sheet answers the whole file: S-2 has it too, and its remark is told unanswered
+    // rather than left without a signal as if no reply had come.
+    const view = await readChainView(t.owner.db, t.projectId, "S-2");
+    const ret = view?.returns.find((r) => r.id === second.id);
+    expect(ret?.replySheets).toBe(1);
+    expect(ret?.remarks.map((r) => r.replySignal)).toEqual(["no_reply_found"]);
+    expect(view?.replies).toEqual([]);
+  });
+
   it("gives an account limited to one work package its return of a shared file, and the replies to it", async () => {
     const limited = await newUser();
     const internal = await must(

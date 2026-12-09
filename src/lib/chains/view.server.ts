@@ -219,6 +219,9 @@ export async function readChainView(
       rows.map((r) => ({ id: r.id, reference: r.reference, remarkText: r.remark_text })),
       fileRemarks[index] ?? [],
     );
+    // A reply sheet answers the whole returned file: each of its returns has it, the one
+    // whose remarks it answers nowhere included, so that those are told unanswered.
+    if (rows.length > 0) sheetsOf.set(ret.id, new Set(rows.map((r) => r.document_id)));
     for (const row of rows) {
       const matched = attachments.find((a) => a.replyId === row.id);
       const matchedDecision = matched && replyDecision.get(pairKey(row.id, matched.commentId));
@@ -230,8 +233,6 @@ export async function readChainView(
       if (!own && row.review_return_id !== ret.id) continue;
       const found = own ? matched : undefined;
       const decided = found && matchedDecision;
-      const sheets = sheetsOf.get(ret.id) ?? new Set<string>();
-      sheetsOf.set(ret.id, sheets.add(row.document_id));
       let link: ReplyView["link"] = null;
       if (found?.method === "reference")
         link = {
