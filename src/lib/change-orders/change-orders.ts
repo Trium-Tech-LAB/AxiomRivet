@@ -102,15 +102,16 @@ export const getChangeOrders = createServerFn({ method: "GET" })
           .select("comment_id, document_id, linked, seq")
           .eq("project_id", data.projectId)
           .order("seq"),
-        // Every validated requirement, with or without a value (audit J15), page by page.
+        // Every validated requirement, with or without a value (audit J15), page by page; and
+        // the ones a change order withdrew, which a later change order may bring back.
         all((from, to) =>
           supabase
             .from("current_requirement")
             .select(
-              "id, requirement_id, text, quantity_kind, comparator, threshold, tolerance, unit, cause",
+              "id, requirement_id, status, text, quantity_kind, comparator, threshold, tolerance, unit, cause",
             )
             .eq("project_id", data.projectId)
-            .eq("status", "validated")
+            .in("status", ["validated", "withdrawn"])
             .order("requirement_id")
             .range(from, to),
         ).then((rows) => ({ data: rows, error: null })),
@@ -210,6 +211,8 @@ export const getChangeOrders = createServerFn({ method: "GET" })
             versionId: v.id as string,
             requirementId: v.requirement_id as string,
             text: v.text as string,
+            /** Withdrawn by a change order: amending it brings it back, it is not withdrawn twice. */
+            withdrawn: v.status === "withdrawn",
             quantityKind: v.quantity_kind,
             comparator: v.comparator,
             threshold: v.threshold,

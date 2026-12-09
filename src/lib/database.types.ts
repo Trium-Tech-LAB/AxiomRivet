@@ -7312,6 +7312,9 @@ isOneToOne: false
 "revisions_of_requirement":
 { Args: { "p_requirement_id": string }; Returns: string[]
                            },
+"revised_pieces":
+{ Args: { "p_project_id": string }; Returns: string[]
+                           },
 "revoke_party_member":
 { Args: { "p_project_id": string,"p_user_id": string }; Returns: undefined
                            },

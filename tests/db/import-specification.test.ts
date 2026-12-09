@@ -112,6 +112,14 @@ describe("specification import", () => {
       acceptUnread: true,
     });
     expect(read).toMatchObject({ ok: true, unread: false });
+    // A price schedule that came as a scan has no workbook to map: received unread the same way.
+    const scannedDpgf = await importSpecificationFile(
+      db,
+      await newProject(db),
+      pdfFile(SCAN_PDF.file),
+      { kind: "dpgf", acceptUnread: true },
+    );
+    expect(scannedDpgf).toMatchObject({ ok: true, unread: true, fragmentCount: 0 });
   });
 
   it("imports a .docx with null pages", async () => {

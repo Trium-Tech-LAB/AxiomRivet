@@ -391,12 +391,14 @@ describe("the catalog (design test 2)", () => {
         "send_rework_package",
       ],
       // R13: our role and every work package, or an account of the order's party; the alert reads
-      // the caller's level and party.
+      // the caller's level and party. Audit lot 5: the pieces a later index replaces today, among
+      // the revisions the caller reads (the reading of piece_revision itself).
       orders: [
         "acknowledge_order",
         "decide_hours_clause",
         "order_input_changes",
         "record_piece_revision",
+        "revised_pieces",
         "send_order",
       ],
       // R14: an account of the question's party, or one of ours with every work package and a role.

@@ -471,13 +471,18 @@ function AmendForm({
             className={`${selectClass} max-w-md`}
             value={versionId}
             required
-            onChange={(event) => setVersionId(event.target.value)}
+            onChange={(event) => {
+              setVersionId(event.target.value);
+              // A withdrawn requirement is brought back, never withdrawn again.
+              setAction("amend");
+            }}
           >
             <option value="">{t("changeOrders.choose")}</option>
             {data.requirements.map((r) => (
               <option key={r.versionId} value={r.versionId}>
                 {r.text}
                 {r.threshold ? ` (${r.threshold} ${r.unit})` : ""}
+                {r.withdrawn ? ` · ${t("changeOrders.withdrawnMark")}` : ""}
               </option>
             ))}
           </select>
@@ -500,21 +505,27 @@ function AmendForm({
       </div>
       {requirement && (
         <>
-          <fieldset className="flex flex-wrap gap-4 text-sm">
-            <legend className="mb-1 font-medium">{t("changeOrders.effect")}</legend>
-            {(["amend", "withdraw"] as const).map((a) => (
-              <label key={a} className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="action"
-                  value={a}
-                  checked={action === a}
-                  onChange={() => setAction(a)}
-                />
-                {t(`changeOrders.effects.${a}`)}
-              </label>
-            ))}
-          </fieldset>
+          {requirement.withdrawn ? (
+            <p className="text-sm text-muted-foreground" data-testid="amend-brings-back">
+              {t("changeOrders.bringsBack")}
+            </p>
+          ) : (
+            <fieldset className="flex flex-wrap gap-4 text-sm">
+              <legend className="mb-1 font-medium">{t("changeOrders.effect")}</legend>
+              {(["amend", "withdraw"] as const).map((a) => (
+                <label key={a} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="action"
+                    value={a}
+                    checked={action === a}
+                    onChange={() => setAction(a)}
+                  />
+                  {t(`changeOrders.effects.${a}`)}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-passage`}>{t("changeOrders.passage")}</Label>
             <Textarea

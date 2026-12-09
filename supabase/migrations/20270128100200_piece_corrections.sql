@@ -576,3 +576,65 @@ revoke execute on function public.replace_piece, public.unlink_document_work_pac
 grant execute on function public.replace_piece, public.unlink_document_work_package,
   public.kind_exposure, public.correct_piece_kind, public.correct_work_package_trade
   to authenticated;
+
+-- The orders screen and the alert on a packaged piece read the rows of piece_revision as they
+-- were written: a piece whose replacement was undone stayed out of the choices of an order and
+-- kept its alert. Both read the replacement as piece_revised does.
+
+/**
+ * The pieces of a project a later index replaces today, among the revisions the caller reads
+ * (the reading of piece_revision itself): a replacement undone by a put-back is not listed.
+ */
+create function public.revised_pieces(p_project_id uuid) returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select r.document_id from public.piece_revision r
+  where r.project_id = p_project_id
+    and (r.project_id in (select public.full_projects())
+      or (r.project_id in (select public.limited_projects())
+        and r.document_id in (select public.readable_documents())
+        and r.revised_by_document_id in (select public.readable_documents())))
+    and public.piece_revised(r.document_id)
+  order by r.document_id;
+$$;
+revoke execute on function public.revised_pieces from public, anon;
+grant execute on function public.revised_pieces to authenticated;
+
+create or replace function public.order_input_changes(p_project_id uuid)
+returns table (order_id uuid, document_id uuid, file_name text, revised_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select x.order_id, x.document_id, x.file_name, x.revised_at from (
+    select p.order_id, p.document_id, p.file_name, r.created_at as revised_at, o.seq
+    from public.party_order_piece p
+    join public.party_order o on o.id = p.order_id
+    join public.piece_revision r on r.document_id = p.document_id
+      and public.piece_revised(p.document_id)
+    cross join lateral (select public.access_level(p_project_id) as level) l
+    where p.project_id = p_project_id
+      and (l.level = 'full'
+        or (l.level = 'external' and o.party_id = public.my_party(p_project_id)))
+    union all
+    select o.id, d.id, d.file_name, s.recorded_at, o.seq
+    from public.party_order o
+    join public.change_order c on c.project_id = o.project_id
+    join public.document d on d.id = c.document_id
+    -- In force today as now recorded, but not as recorded when the order was sent (or the
+    -- reverse: withdrawn since); dated by the latest status recorded after the order.
+    join lateral (
+      select t.recorded_at from public.change_order_status_entry t
+      where t.document_id = c.document_id and t.recorded_at > o.created_at
+      order by t.seq desc limit 1
+    ) s on public.change_order_in_force(c.document_id, (now() at time zone 'utc')::date, now())
+      is distinct from public.change_order_in_force(c.document_id,
+        (now() at time zone 'utc')::date, o.created_at)
+    where o.project_id = p_project_id and public.access_level(p_project_id) = 'full'
+      and (not exists (select 1 from public.document_work_package w
+          where w.document_id = c.document_id)
+        or exists (select 1 from public.document_work_package w
+          join public.party_order_entry e on e.order_id = o.id
+          join public.register_entry r on r.id = e.entry_id
+          where w.document_id = c.document_id and w.work_package_id = r.work_package_id))
+  ) x
+  order by x.seq, x.file_name;
+$$;

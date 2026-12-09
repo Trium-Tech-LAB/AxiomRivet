@@ -178,7 +178,7 @@ export function SpecificationPanel({
             <Label htmlFor={`${id}-on`}>{t("specification.effectiveOn")}</Label>
             <Input id={`${id}-on`} name="effectiveOn" type="date" className="w-auto" />
           </div>
-          {kind !== "drawing" && kind !== "dpgf" && (
+          {kind !== "drawing" && !workbook && (
             <label className="flex h-9 items-center gap-2 self-end text-sm">
               <input type="checkbox" name="acceptUnread" />
               {t("specification.acceptUnread")}

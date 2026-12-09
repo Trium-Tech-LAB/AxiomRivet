@@ -2260,6 +2260,9 @@ export const en = {
     withdrawHint:
       "From the effective date of this change order the requirement no longer applies: no check runs on it and its results turn to revalidate. Its earlier versions stay readable, and a later change order may bring it back.",
     withdrawSubmit: "Record the withdrawal",
+    withdrawnMark: "withdrawn",
+    bringsBack:
+      "A change order withdrew this requirement. Validating a version from this change order brings it back from its effective date.",
     withdrawn:
       "Requirement withdrawn. Its checks are to revalidate and no new check can use it while this change order is in force.",
     requiredClass: "Required class, scale {rank}",
@@ -2272,7 +2275,7 @@ export const en = {
     tolerance: "Tolerance",
     amendSubmit: "Validate the amended version",
     amended: "Requirement amended. The checks that used the earlier value are to revalidate.",
-    noRequirement: "No validated requirement of the contract to amend.",
+    noRequirement: "No validated or withdrawn requirement of the contract to amend.",
     remarksTitle: "Remarks flagged possibly outside the contract",
     remarksIntro: "Link a remark to the change order it led to.",
     remarksNone: "No remark validated as possibly outside the contract.",

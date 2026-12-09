@@ -359,6 +359,24 @@ describe("sending an order", () => {
         })
       ).error?.code,
     ).toBe(ORDER_RULE);
+
+    // A revision recorded by mistake is undone by taking the piece out of the baseline and
+    // putting it back (audit lot 5): the alert goes, and the piece is the latest index again.
+    const revised = () => must(t.owner.db.rpc("revised_pieces", { p_project_id: t.projectId }));
+    expect(await revised()).toEqual([t.docs.cctpA]);
+    expect(await must(t.do1.db.rpc("revised_pieces", { p_project_id: t.projectId }))).toEqual([]);
+    for (const inBaseline of [false, true])
+      await must(
+        t.owner.db.rpc("record_baseline_entry", {
+          p_document_id: t.docs.cctpA,
+          p_in_baseline: inBaseline,
+          p_effective_on: inBaseline ? inDays(0) : (null as unknown as string),
+          p_reason: "Revision recorded by mistake",
+        }),
+      );
+    expect(await revised()).toEqual([]);
+    for (const db of [t.owner.db, t.do1.db])
+      expect(await must(db.rpc("order_input_changes", { p_project_id: t.projectId }))).toEqual([]);
   });
 });
 

@@ -2294,6 +2294,9 @@ export const fr: Messages = {
     withdrawHint:
       "À partir de la date d'effet de cette fiche, l'exigence ne s'applique plus : aucune vérification ne porte sur elle et ses résultats passent à revalider. Ses versions antérieures restent lisibles, et une fiche ultérieure peut la rétablir.",
     withdrawSubmit: "Enregistrer la suppression",
+    withdrawnMark: "supprimée",
+    bringsBack:
+      "Une fiche modificative a supprimé cette exigence. Valider une version depuis cette fiche la rétablit à partir de sa date d'effet.",
     withdrawn:
       "Exigence supprimée. Ses vérifications sont à revalider et aucune nouvelle vérification ne peut l'utiliser tant que cette fiche est en vigueur.",
     requiredClass: "Classe exigée, échelle {rank}",
@@ -2307,7 +2310,7 @@ export const fr: Messages = {
     amendSubmit: "Valider la version modifiée",
     amended:
       "Exigence modifiée. Les vérifications qui utilisaient l'ancienne valeur sont à revalider.",
-    noRequirement: "Aucune exigence validée du marché à modifier.",
+    noRequirement: "Aucune exigence validée ou supprimée du marché à modifier.",
     remarksTitle: "Remarques signalées possiblement hors marché",
     remarksIntro: "Reliez une remarque à la fiche modificative qu'elle a entraînée.",
     remarksNone: "Aucune remarque validée comme possiblement hors marché.",
