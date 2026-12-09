@@ -836,7 +836,10 @@ export const fr: Messages = {
     },
     result: "Résultat de l’import",
     imported: "{entries} entrées dans la source, {created} commentaires, {skipped} ignorées",
-    alreadyInChain: "cet indice ou ce fichier appartient déjà à une chaîne : rien n’a été modifié",
+    alreadyInChain:
+      "ce fichier est déjà un retour de ce document, ou d’un autre sans remarque qui vise celui-ci : rien n’a été modifié",
+    indexNotOpen:
+      "cet indice ne prend pas de retour : il n’est pas encore déposé, ou sa ligne de registre est passée à un indice suivant. Rien n’a été modifié",
     importFailed: "l’import a échoué : rien n’est connu comme écrit pour ce fichier",
     unmatched: "Fichiers non importés",
     list: "Chaînes du projet",
@@ -2841,6 +2844,18 @@ export const fr: Messages = {
     },
   },
   register: {
+    indexReturns: {
+      title: {
+        one: "Fichier retourné pour cet indice",
+        other: "{count} fichiers retournés pour cet indice",
+      },
+      code: "code {code}",
+      noCode: "sans code",
+      deciding: "décide pour l’indice",
+      rule: "Le fichier reçu en dernier décide pour l’indice, même si un fichier antérieur le refusait : la date de retour la plus récente, puis le fichier ajouté en dernier. Les fichiers antérieurs restent listés avec leurs codes et leurs remarques.",
+      add: "Ajouter un autre fichier retourné pour cet indice",
+      from: "Fichier : {file}",
+    },
     otherRemarks: {
       elsewhere: {
         one: "{count} autre remarque de ce fichier de retour porte sur un autre document que le fichier retourne : elle figure sur l'entrée de ce document.",
@@ -3189,7 +3204,8 @@ export const fr: Messages = {
       noAccount: "Refusé.",
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
-      notAwaitingReturn: "Cet indice n'attend pas de retour.",
+      notAwaitingReturn:
+        "Cet indice ne prend pas de retour : il n’est pas déposé, l’entrée est passée à un indice suivant, ou ce fichier est déjà l’un de ses retours.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",

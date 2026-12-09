@@ -829,7 +829,10 @@ export const en = {
     },
     result: "Import result",
     imported: "{entries} entries in the source, {created} comments, {skipped} skipped",
-    alreadyInChain: "this revision or this file already belongs to a chain: nothing was changed",
+    alreadyInChain:
+      "this file is already a return of this document, or of another one without a remark naming this one: nothing was changed",
+    indexNotOpen:
+      "this revision takes no return: it is not deposited yet, or its register entry has moved on to a later one. Nothing was changed",
     importFailed: "the import failed: nothing is known to have been written for this file",
     unmatched: "Files not imported",
     list: "Chains of the project",
@@ -2798,6 +2801,18 @@ export const en = {
     },
   },
   register: {
+    indexReturns: {
+      title: {
+        one: "File returned for this index",
+        other: "{count} files returned for this index",
+      },
+      code: "code {code}",
+      noCode: "no code",
+      deciding: "decides for the index",
+      rule: "The file received last decides for the index, even when an earlier file refused it: the latest date of return, then the file added last. The earlier files stay listed with their codes and their remarks.",
+      add: "Add another file returned for this index",
+      from: "File: {file}",
+    },
     otherRemarks: {
       elsewhere: {
         one: "{count} other remark of this returned file is about another document the file returns: it is on that document's entry.",
@@ -3146,7 +3161,8 @@ export const en = {
       noAccount: "Refused.",
       invalid: "Refused.",
       duplicate: "This code is already in the register.",
-      notAwaitingReturn: "This index is not awaiting its return.",
+      notAwaitingReturn:
+        "This index takes no return: it is not deposited, the entry has moved on to a later index, or this file is already one of its returns.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
       prerequisiteSelf: "A document cannot wait on itself.",
       prerequisiteDuplicate: "This prerequisite is already recorded.",

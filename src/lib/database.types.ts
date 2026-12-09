@@ -4771,14 +4771,14 @@ isOneToOne: false
                   ]
                 },"rework_package": {
                   Row: {
-                    "author_id": string,"created_at": string,"entry_id": string,"id": string,"project_id": string,"return_document_id": string
+                    "author_id": string,"created_at": string,"entry_id": string,"id": string,"index_label": string | null,"project_id": string,"return_document_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"created_at"?: string,"entry_id": string,"id"?: string,"project_id": string,"return_document_id": string
+                    "author_id": string,"created_at"?: string,"entry_id": string,"id"?: string,"index_label"?: string | null,"project_id": string,"return_document_id": string
                   }
                   Update: {
-                    "author_id"?: string,"created_at"?: string,"entry_id"?: string,"id"?: string,"project_id"?: string,"return_document_id"?: string
+                    "author_id"?: string,"created_at"?: string,"entry_id"?: string,"id"?: string,"index_label"?: string | null,"project_id"?: string,"return_document_id"?: string
                   }
                   Relationships: [
                     {
@@ -6770,7 +6770,7 @@ isOneToOne: false
                   ]
                 },"register_entry_state": {
                   Row: {
-                    "code": string,"created_at": string,"deposited_on": string | null,"derived_reason": string | null,"derived_status": Database["public"]['Enums']["register_status"] | null,"entry_id": string,"holder": string | null,"index_label": string | null,"kind": Database["public"]['Enums']["register_kind"],"last_event": Database["public"]['Enums']["index_event_kind"] | null,"latest_code": string | null,"latest_revision": string | null,"next_index": boolean | null,"open_rework": number | null,"pin_reason": string | null,"pinned_by": string | null,"pinned_position": number | null,"planned_on": string | null,"planned_source": string | null,"project_id": string,"recorded_by": string | null,"recorded_reason": string | null,"recorded_status": Database["public"]['Enums']["register_status"] | null,"return_document_id": string | null,"return_id": string | null,"step": string | null,"title": string,"to_sort": number | null,"work_package_id": string | null
+                    "code": string,"created_at": string,"deposited_on": string | null,"derived_reason": string | null,"derived_status": Database["public"]['Enums']["register_status"] | null,"entry_id": string,"holder": string | null,"index_label": string | null,"kind": Database["public"]['Enums']["register_kind"],"last_event": Database["public"]['Enums']["index_event_kind"] | null,"latest_code": string | null,"latest_revision": string | null,"next_index": boolean | null,"open_rework": number | null,"pin_reason": string | null,"pinned_by": string | null,"pinned_position": number | null,"planned_on": string | null,"planned_source": string | null,"project_id": string,"recorded_by": string | null,"recorded_reason": string | null,"recorded_status": Database["public"]['Enums']["register_status"] | null,"return_count": number | null,"return_document_id": string | null,"return_id": string | null,"returns_to_send": number | null,"step": string | null,"title": string,"to_sort": number | null,"work_package_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [

@@ -34,7 +34,7 @@ export const getRegister = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const calibrationRead = readCalibration(supabase, data.projectId);
-    const [rows, packages, roles, codes, entry, assigned, sent, parties, calibration, level] =
+    const [rows, packages, roles, codes, entry, assigned, parties, calibration, level] =
       await Promise.all([
         readRegister(supabase, data.projectId, calibrationRead),
         supabase
@@ -55,10 +55,6 @@ export const getRegister = createServerFn({ method: "GET" })
           .eq("project_id", data.projectId)
           .order("seq"),
         supabase
-          .from("rework_package")
-          .select("entry_id, return_document_id")
-          .eq("project_id", data.projectId),
-        supabase
           .from("party")
           .select("id, kind, name")
           .eq("project_id", data.projectId)
@@ -71,17 +67,13 @@ export const getRegister = createServerFn({ method: "GET" })
     const waiting = internalAccount
       ? await readWaitingEntries(supabase, data.projectId)
       : new Set();
-    for (const r of [packages, roles, codes, assigned, sent, parties, level])
+    for (const r of [packages, roles, codes, assigned, parties, level])
       if (r.error) throw new Error(r.error.message);
     // R12: the design office producing each entry (latest assignment), and whether the remarks to
     // rework of its last return are sent to it.
     const officeOf = new Map<string, string | null>();
     for (const a of assigned.data ?? [])
       officeOf.set(a.entry_id, a.party?.kind === "internal" ? null : (a.party?.name ?? null));
-    // A package is the one of an entry: one file may be the return of several entries.
-    const sentReturns = new Set(
-      (sent.data ?? []).map((p) => `${p.entry_id}|${p.return_document_id}`),
-    );
     const offices = Object.fromEntries(
       rows
         .filter((r) => officeOf.get(r.entryId))
@@ -89,10 +81,8 @@ export const getRegister = createServerFn({ method: "GET" })
           r.entryId,
           {
             name: officeOf.get(r.entryId) ?? "",
-            toSend:
-              r.step === "drafting" &&
-              r.nextIndex &&
-              !sentReturns.has(`${r.entryId}|${r.returnDocumentId ?? ""}`),
+            // A package per file returned for the index: some file is not sent yet.
+            toSend: r.step === "drafting" && r.nextIndex && (r.returnsToSend ?? 0) > 0,
           },
         ]),
     );
