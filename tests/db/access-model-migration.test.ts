@@ -453,7 +453,13 @@ describe("the catalog (design test 2)", () => {
       // R68: the same, on a document of a sprinkler package (the note or the valve set schedule).
       sprinklerInstallations: ["record_sprinkler_installation_row"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
-      equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
+      // R98: the supply dates of a piece of equipment, by the same writers.
+      equipment: [
+        "clear_equipment_flag",
+        "place_equipment_tag",
+        "record_equipment_line",
+        "record_equipment_supply",
+      ],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
       fireSafety: [
         "set_fire_safety_equipment",

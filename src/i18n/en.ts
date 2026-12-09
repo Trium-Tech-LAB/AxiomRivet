@@ -3490,6 +3490,48 @@ export const en = {
       invalid: "Refused: check the due date (today or later) and the fields.",
     },
   },
+  supplies: {
+    title: "Long-lead supplies",
+    intro:
+      "For equipment made to order: the day it is needed on site, the lead time and, once placed, the day of the order. The latest day to order is the day needed minus the lead time; the latest day to send the datasheet is that day minus the project manager's review duration and the resubmission margin. Three dates: no price, no supplier, no order document.",
+    column: "Supply",
+    lists: {
+      order_late: "Latest day to order passed, no order recorded",
+      to_order_soon: "To order soon, datasheet not approved",
+      to_order_soon_days: {
+        one: "To order within {count} day, datasheet not approved",
+        other: "To order within {count} days, datasheet not approved",
+      },
+    },
+    none: "None.",
+    noSupply: "No supply dates.",
+    recorded: "Needed on site on {needed} · lead time {weeks}",
+    orderedOn: "ordered on {date}",
+    notOrdered: "not ordered",
+    latestOrder: "Latest day to order: {date} (needed on {needed}, lead time {weeks})",
+    latestSend: "Latest day to send the datasheet: {date} (review {review}; margin {margin})",
+    noDuration: "none set",
+    days: { one: "{count} day", other: "{count} days" },
+    weeks: { one: "{count} week", other: "{count} weeks" },
+    approved: "Datasheet {code} approved",
+    notApproved: "Datasheet {code} not approved",
+    noDatasheet: "No datasheet on the line",
+    datasheetHidden: "Datasheet outside your access: counted as not approved",
+    form: {
+      open: "Supply dates",
+      title: "Supply dates of {tag}",
+      neededOn: "Needed on site on",
+      leadWeeks: "Lead time (weeks)",
+      orderedOn: "Order placed on (optional)",
+      save: "Save the dates",
+    },
+    errors: {
+      forbidden:
+        "Only one of the contractor's accounts with a role on this work package records them.",
+      futureOrder: "The order date must be today or earlier.",
+      invalid: "Refused: check the dates and the lead time (1 to 260 weeks).",
+    },
+  },
   lateReturns: {
     open: "Late review returns",
     title: "The project manager's late review returns",
@@ -3919,6 +3961,7 @@ export const en = {
       checks: "Checks",
       interfaces: "Interface items",
       pmQuestions: "Questions to the project manager",
+      supplies: "Long-lead supplies",
     },
     figures: {
       title: "Per work package",
@@ -3948,6 +3991,8 @@ export const en = {
         "Answer changing the contract, no change order",
       pm_questions_waiting: "Waiting for an answer",
       pm_questions_overdue: "Overdue",
+      supplies_order_late: "Latest day to order passed, not ordered",
+      supplies_to_order_soon: "To order soon, datasheet not approved",
     },
     alerts: {
       title: "Alerts",
@@ -3965,11 +4010,12 @@ export const en = {
         retroactive_change_order: "Retroactive change order",
         due_date_proposed: "Recalibrated due date proposed",
         out_of_scope_without_change_order: "Out-of-scope flag with no change order",
+        supply_order_late: "Latest day to order passed, not ordered",
       },
     },
     settings: {
       title: "Windows of this project",
-      dueSoonDays: "Remarks due within (days)",
+      dueSoonDays: "Due soon window, remarks and supplies (days)",
       outOfScopeDays: "Out-of-scope alert after (days)",
       save: "Save",
       errors: {
@@ -5300,6 +5346,8 @@ export const en = {
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",
       pm_questions_overdue: "Overdue questions to the project manager",
+      supplies_to_order_soon:
+        "Supplies to order soon, datasheet not approved (each project's window)",
     },
   },
   library: {

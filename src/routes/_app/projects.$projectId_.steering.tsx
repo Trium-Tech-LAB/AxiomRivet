@@ -63,7 +63,9 @@ function useFigureLabel() {
   return (f: Figure, days: number) =>
     f === "remarks_due_soon"
       ? t.plural("steering.dueSoon", days)
-      : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
+      : f === "supplies_to_order_soon"
+        ? t.plural("supplies.lists.to_order_soon_days", days)
+        : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
 }
 
 function SteeringPage() {

@@ -1,5 +1,6 @@
 import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useId, useState } from "react";
+import { SupplyCell, SupplyLists } from "@/components/equipment/Supplies";
 import type { PageTarget } from "@/components/review/PdfPage";
 import { SourceButton, SourceViewer } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
@@ -17,10 +18,17 @@ import {
   recordLine,
 } from "@/lib/equipment/equipment";
 import { linesForTag } from "@/lib/equipment/lines";
+import { getSupplies, type SuppliesRead } from "@/lib/supplies/supplies";
 import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/equipment")({
-  loader: ({ params }) => getEquipment({ data: { projectId: params.projectId } }),
+  loader: async ({ params }) => {
+    const [equipment, supplies] = await Promise.all([
+      getEquipment({ data: { projectId: params.projectId } }),
+      getSupplies({ data: { projectId: params.projectId } }),
+    ]);
+    return { equipment, supplies };
+  },
   component: EquipmentPage,
 });
 
@@ -30,7 +38,7 @@ const refusalKey = (error: Refusal): MessageKey => `equipment.errors.${error}`;
 
 function EquipmentPage() {
   const t = useT();
-  const data = Route.useLoaderData();
+  const { equipment: data, supplies } = Route.useLoaderData();
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <section className="mx-auto flex max-w-7xl flex-col gap-6 px-6 pt-2 pb-10">
@@ -40,7 +48,8 @@ function EquipmentPage() {
         <p className="text-sm">{t("equipment.external")}</p>
       ) : (
         <>
-          <LinesTable data={data} onOpen={setSelected} />
+          <LinesTable data={data} supplies={supplies} onOpen={setSelected} />
+          {supplies && <SupplyLists read={supplies} packageCode={(id) => packageCode(data, id)} />}
           {data.canWrite && <LineForm data={data} />}
           {data.canWrite && <Proposals data={data} />}
           <Drawings data={data} selected={selected} setSelected={setSelected} />
@@ -103,7 +112,15 @@ function Flags({ line, canWrite }: { line: EquipmentLine; canWrite: boolean }) {
   );
 }
 
-function LinesTable({ data, onOpen }: { data: Data; onOpen: (id: string) => void }) {
+function LinesTable({
+  data,
+  supplies,
+  onOpen,
+}: {
+  data: Data;
+  supplies: SuppliesRead | null;
+  onOpen: (id: string) => void;
+}) {
   const t = useT();
   const dateTime = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const hydrated = useHydrated();
@@ -124,6 +141,7 @@ function LinesTable({ data, onOpen }: { data: Data; onOpen: (id: string) => void
               <th className="py-1 pr-3">{t("equipment.columns.workPackage")}</th>
               <th className="py-1 pr-3">{t("equipment.columns.datasheet")}</th>
               <th className="py-1 pr-3">{t("equipment.columns.remarks")}</th>
+              <th className="py-1 pr-3">{t("supplies.column")}</th>
               <th className="py-1" />
             </tr>
           </thead>
@@ -131,6 +149,7 @@ function LinesTable({ data, onOpen }: { data: Data; onOpen: (id: string) => void
             {data.lines.map((l) => (
               <tr
                 key={l.id}
+                id={`item-${l.id}`}
                 aria-label={`${l.tag} ${packageCode(data, l.workPackageId)}`}
                 data-testid="equipment-row"
                 className="border-b align-top"
@@ -162,6 +181,14 @@ function LinesTable({ data, onOpen }: { data: Data; onOpen: (id: string) => void
                   <Datasheet line={l} />
                 </td>
                 <td className="py-1 pr-3 tabular-nums">{l.datasheet?.openRemarks ?? 0}</td>
+                <td className="py-1 pr-3">
+                  <SupplyCell
+                    equipmentId={l.id}
+                    tag={l.tag}
+                    supply={supplies?.supplies.find((s) => s.equipmentId === l.id)}
+                    canWrite={data.canWrite}
+                  />
+                </td>
                 <td className="flex gap-1 py-1">
                   <Button
                     size="sm"

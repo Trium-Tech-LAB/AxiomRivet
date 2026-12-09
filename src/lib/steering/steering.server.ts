@@ -11,6 +11,7 @@ import { countQuestions } from "../questions/state";
 import { readRefusals } from "../refusals/refusals.server";
 import { parisToday, statusOf } from "../register/rank";
 import { readCalibration, readRegister } from "../register/register.server";
+import { readSupplies } from "../supplies/supplies.server";
 import { all, allIn } from "../tags/tags.server";
 import {
   type ChangeOrderIn,
@@ -223,11 +224,20 @@ export async function readSteeringInput(
     }),
   );
 
+  // R98: the supplies of the equipment the reader reads (none for a limited account outside the
+  // packages, the policies return no row), with the register and calibration already read; read
+  // beside the interface items and the questions.
+  const suppliesRead = calibration.then((c) =>
+    readSupplies(supabase, projectId, { register, calibration: c }),
+  );
+  // Awaited below; a handler now keeps a failure from being reported as unhandled meanwhile.
+  suppliesRead.catch(() => undefined);
   // Interface items: validated ones, open until their latest status is `done`.
   const interfaces = await readInterfaces(supabase, projectId);
   // R94: the questions to the project manager the reader reads (none for an account without a
   // role that raises them: the policies return no row).
   const pmQuestions = await readPmQuestions(supabase, projectId, today);
+  const supplies = await suppliesRead;
 
   return {
     today,
@@ -285,6 +295,7 @@ export async function readSteeringInput(
       dueOn: q.dueOn,
       changesContractWithoutOrder: changesContractWithoutOrder(q),
     })),
+    supplies,
   };
 }
 

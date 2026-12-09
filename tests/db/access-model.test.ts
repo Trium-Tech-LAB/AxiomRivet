@@ -130,6 +130,8 @@ function do1Expected(): Record<string, string[]> {
     "equipment_flag_clearance",
     "equipment_line",
     "equipment_placement",
+    // R98: the supply dates of the equipment, likewise (supplies.test.ts).
+    "equipment_supply",
     "feedback",
     "feedback_triage",
     "checklist_item",

@@ -38,14 +38,15 @@ export function digestProject(projectId: string, input: SteeringInput): DigestPr
 }
 
 /**
- * A project is in the digest when something needs attention: an alert, a remark due soon, or a
- * question to the project manager overdue (R94).
+ * A project is in the digest when something needs attention: an alert, a remark due soon, a
+ * question to the project manager overdue (R94), or a supply to order soon (R98).
  * A project where nothing moves sends nothing, rather than the same figures every morning.
  */
 export const needsAttention = (p: DigestProject) =>
   ALERTS.some((k) => p.alerts[k] > 0) ||
   p.figures.remarks_due_soon > 0 ||
-  p.figures.pm_questions_overdue > 0;
+  p.figures.pm_questions_overdue > 0 ||
+  p.figures.supplies_to_order_soon > 0;
 
 /** The figures listed under a project: the non-zero ones, in the view's order. */
 const shownFigures = (p: DigestProject) => FIGURES.filter((f) => p.figures[f] > 0);
@@ -65,7 +66,9 @@ export function renderDigest(
   const label = (p: DigestProject, f: Figure) =>
     f === "remarks_due_soon"
       ? translatePlural(locale, "steering.dueSoon", p.dueSoonDays)
-      : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
+      : f === "supplies_to_order_soon"
+        ? translatePlural(locale, "supplies.lists.to_order_soon_days", p.dueSoonDays)
+        : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
   const group = (f: Figure) => t(`steering.groups.${groupOf(f)}`);
   const sections = projects.map((p, i) => {
     const lines = [

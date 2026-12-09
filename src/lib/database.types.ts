@@ -1753,6 +1753,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"equipment_supply": {
+                  Row: {
+                    "author_id": string,"created_at": string,"equipment_id": string,"id": string,"lead_weeks": number,"needed_on": string,"ordered_on": string | null,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"equipment_id": string,"id"?: string,"lead_weeks": number,"needed_on": string,"ordered_on"?: string | null,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"equipment_id"?: string,"id"?: string,"lead_weeks"?: number,"needed_on"?: string,"ordered_on"?: string | null,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "equipment_supply_equipment_id_project_id_fkey"
+      columns: ["equipment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "equipment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "equipment_supply_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"feedback": {
                   Row: {
                     "author_id": string,"category": Database["public"]['Enums']["feedback_category"],"comment": string | null,"created_at": string,"detail": Json | null,"id": string,"project_id": string,"seq": number,"subject_id": string,"subject_key": string,"subject_kind": Database["public"]['Enums']["result_kind"],"subject_version": number | null,"validation_kind": Database["public"]['Enums']["subject_kind"] | null
@@ -8407,6 +8433,9 @@ isOneToOne: false
                            },
 "record_equipment_line":
 { Args: { "p_datasheet_entry_id"?: string,"p_designation": string,"p_origin"?: Database["public"]['Enums']["equipment_origin"],"p_source_id"?: string,"p_tag": string,"p_work_package_id": string }; Returns: string
+                           },
+"record_equipment_supply":
+{ Args: { "p_equipment_id": string,"p_lead_weeks": number,"p_needed_on": string,"p_ordered_on"?: string }; Returns: string
                            },
 "record_index_event":
 { Args: { "p_entry_id": string,"p_index"?: string,"p_kind": Database["public"]['Enums']["index_event_kind"],"p_occurred_on"?: string,"p_reason"?: string }; Returns: string

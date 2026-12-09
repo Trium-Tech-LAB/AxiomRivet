@@ -9,6 +9,7 @@ import type { FollowStatus } from "../follow-up/follow-up";
 import type { LateReturn, ReviewSource } from "../late-returns/build";
 import { CAUSES, filterRefusals, type RefusalFilter, type RefusalRow } from "../refusals/list";
 import type { Status } from "../register/rank";
+import { type Supply, supplyLists } from "../supplies/build";
 
 /** The figures per work package, in the order of decision D6. */
 export const FIGURES = [
@@ -34,6 +35,8 @@ export const FIGURES = [
   "interfaces_overdue",
   "pm_questions_waiting",
   "pm_questions_overdue",
+  "supplies_order_late",
+  "supplies_to_order_soon",
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
@@ -45,6 +48,7 @@ export const FIGURE_GROUPS = [
   { group: "checks", figures: FIGURES.slice(17, 18) },
   { group: "interfaces", figures: FIGURES.slice(18, 20) },
   { group: "pmQuestions", figures: FIGURES.slice(20, 22) },
+  { group: "supplies", figures: FIGURES.slice(22, 24) },
 ] as const satisfies readonly { group: string; figures: readonly Figure[] }[];
 
 /** The section a figure is under. */
@@ -62,6 +66,7 @@ export const ALERTS = [
   "retroactive_change_order",
   "due_date_proposed",
   "out_of_scope_without_change_order",
+  "supply_order_late",
 ] as const;
 export type AlertKind = (typeof ALERTS)[number];
 
@@ -72,7 +77,8 @@ export type ItemKind =
   | "change_order"
   | "check"
   | "interface"
-  | "pm_question";
+  | "pm_question"
+  | "equipment";
 
 /**
  * One line of a list. `workPackageIds` are the packages it is counted under; empty means it
@@ -190,6 +196,8 @@ export type SteeringInput = {
   pmQuestions: PmQuestionIn[];
   /** R95: the indices whose review return by the project manager is overdue. */
   lateReturns: LateReturn[];
+  /** R98: the supplies in force of the equipment the reader reads. */
+  supplies: Supply[];
 };
 
 /** `day` (yyyy-mm-dd) moved by `days`, in UTC calendar arithmetic. */
@@ -245,6 +253,16 @@ const pmQuestionItem = (q: PmQuestionIn): Item => ({
   workPackageIds: q.workPackageIds,
 });
 
+/** R98: a piece of equipment, placed by its latest day to order. */
+const supplyItem = (s: Supply): Item => ({
+  kind: "equipment",
+  id: s.equipmentId,
+  label: s.designation ? `${s.tag} ${s.designation}`.slice(0, 200) : s.tag,
+  detail: null,
+  on: s.latestOrderOn,
+  workPackageIds: [s.workPackageId],
+});
+
 const lateReturnItem = (r: LateReturn): Item => ({
   kind: "document",
   id: r.entryId,
@@ -277,6 +295,7 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
     input.documents.filter((d) => d.status === status).map(documentItem);
   const orders = (status: ChangeOrderStatus | null) =>
     input.changeOrders.filter((o) => o.status === status).map(changeOrderItem);
+  const supplies = supplyLists(input.supplies, today, input.dueSoonDays);
   return {
     documents_to_do: docs("to_do"),
     documents_in_progress: docs("in_progress"),
@@ -330,6 +349,8 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
     pm_questions_overdue: input.pmQuestions
       .filter((q) => q.waiting && q.dueOn !== null && q.dueOn < today)
       .map(pmQuestionItem),
+    supplies_order_late: supplies.order_late.map(supplyItem),
+    supplies_to_order_soon: supplies.to_order_soon.map(supplyItem),
   };
 }
 
@@ -343,7 +364,8 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
  * - retroactive change order: decisions were recorded on a baseline now known to differ;
  * - recalibrated date proposed for a communicated due date (R40), until a person accepts it or
  *   the remark stops waiting on us;
- * - out-of-scope flag older than N days with no change order linked.
+ * - out-of-scope flag older than N days with no change order linked;
+ * - supply whose latest day to order has passed with no order day (R98).
  */
 export function steeringAlerts(input: SteeringInput): Alert[] {
   const { today } = input;
@@ -384,6 +406,8 @@ export function steeringAlerts(input: SteeringInput): Alert[] {
         workPackageIds: one(o.workPackageId),
         alert: "out_of_scope_without_change_order",
       });
+  for (const s of supplyLists(input.supplies, today, input.dueSoonDays).order_late)
+    alerts.push({ ...supplyItem(s), alert: "supply_order_late" });
   return alerts;
 }
 
