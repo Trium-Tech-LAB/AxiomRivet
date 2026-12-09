@@ -248,29 +248,38 @@ inductive Term where
   | fitting (zeta v : Qty)
   | weighted (p u s : Qty)
   | band (l c : Qty)
+  /-- R106: a conductance (U A or psi L) and the temperature on its far side. -/
+  | linearAt (r l t : Qty)
+
+/-- The dimension of a product of two quantities (`Term.linear`), or none when they do not fit. -/
+def linearDim (r l : Qty) : Option Dim :=
+  if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure
+  -- R29a: U times an area, or psi times a length: a conductance in W/K.
+  else if r.hasDim .thermalTransmittance && l.hasDim .area then some .conductance
+  else if r.hasDim .linearTransmittance && l.hasDim .length then some .conductance
+  -- R58: a consumption, in watts or amperes, times a number of devices.
+  else if (r.hasDim .power || r.hasDim .current) && l.hasDim .number then some r.unit.dim
+  -- R106: the base flow of a group of identical outlets times their number.
+  else if r.hasDim .volumeFlow && l.hasDim .number then some .volumeFlow
+  -- R59: a current times a duration, a charge in ampere-hours.
+  else if r.hasDim .current && l.hasDim .duration then some .charge
+  -- R65: a density (a flow per square metre) times a design area, a volume flow.
+  else if r.hasDim .flowPerArea && l.hasDim .area then some .volumeFlow
+  -- R67: a flow times the duration the rule book sets (in hours), a volume.
+  else if r.hasDim .volumeFlow && l.hasDim .duration then some .volume
+  else none
 
 /-- The dimension of a term, or none when its parts do not fit. -/
 def Term.dim : Term → Option Dim
   | .q x => some x.unit.dim
-  | .linear r l =>
-    if r.hasDim .pressurePerLength && l.hasDim .length then some .pressure
-    -- R29a: U times an area, or psi times a length: a conductance in W/K.
-    else if r.hasDim .thermalTransmittance && l.hasDim .area then some .conductance
-    else if r.hasDim .linearTransmittance && l.hasDim .length then some .conductance
-    -- R58: a consumption, in watts or amperes, times a number of devices.
-    else if (r.hasDim .power || r.hasDim .current) && l.hasDim .number then some r.unit.dim
-    -- R59: a current times a duration, a charge in ampere-hours.
-    else if r.hasDim .current && l.hasDim .duration then some .charge
-    -- R65: a density (a flow per square metre) times a design area, a volume flow.
-    else if r.hasDim .flowPerArea && l.hasDim .area then some .volumeFlow
-    -- R67: a flow times the duration the rule book sets (in hours), a volume.
-    else if r.hasDim .volumeFlow && l.hasDim .duration then some .volume
-    else none
+  | .linear r l => linearDim r l
   | .fitting z v => if z.hasDim .ratio && v.hasDim .velocity then some .pressure else none
   | .weighted p u s =>
     if (p.hasDim .power || p.hasDim .apparentPower) && u.hasDim .ratio && s.hasDim .ratio
     then some p.unit.dim else none
   | .band l c => if l.isLevel && c.isLevel then some .soundLevel else none
+  | .linearAt r l t =>
+    if t.hasDim .temperature then linearDim r l else none
 
 def Term.isFitting : Term → Bool
   | .fitting _ _ => true
@@ -300,6 +309,7 @@ def Term.valid : Term → Bool
   | .weighted p u s => p.valid && u.valid && s.valid
   -- A band's correction may be negative (`dBNeg`); its level may not.
   | .band l c => l.valid && (c.valid || c.unit == .dBNeg)
+  | .linearAt r l t => r.valid && l.valid && (t.valid || t.unit == .degCNeg)
 
 /-- The value of a term in SI, the density `rho` used by fittings only. -/
 def Term.val (rho : Qty) : Term → Nat × Nat
@@ -311,6 +321,7 @@ def Term.val (rho : Qty) : Term → Nat × Nat
   | .fitting z v => fmul (fmul z.si (fmul rho.si (fmul v.si v.si))) (1, 2)
   | .weighted p u s => fmul p.si (fmul u.si s.si)
   | .band l _ => l.si
+  | .linearAt r l _ => fmul r.si l.si
 
 /-- Stated rank, required rank, for each component of a class. -/
 def rankPairs : List Qty → List (Nat × Nat)
@@ -418,13 +429,38 @@ def Problem.coilPowerSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
 
 /-- R29a: (sum of U A and psi L over `xs` + air flow x volumetric heat capacity when given) x
 |t_inside - t_outside|, against the stated loss. The fixed inputs are the inside and outside
-temperatures and the stated loss, then the air flow and its heat capacity. -/
-def Problem.heatLossValue (p : Problem) : Nat × Nat :=
+temperatures and the stated loss, then the air flow and its heat capacity.
+
+R106 (version 2): a wall or a bridge written `linearAt` gives the temperature on its far side; its
+term is its conductance times t_inside less that temperature, the others and the air term taking
+the outdoor temperature. The loss is the absolute value of the signed sum: the terms whose far
+side is not warmer than the room are added (`heatGain` false), the others subtracted, each with a
+difference of natural numbers. -/
+def Problem.heatConductance (p : Problem) : Nat × Nat :=
   let walls := fsum (p.xs.map (Term.val p.a))
-  let h := match p.ins with
+  match p.ins with
     | [_, _, _, q, c] => fadd walls (fmul q.si c.si)
     | _ => walls
-  fmul h (fdist (p.ins.getD 0 p.a).si (p.ins.getD 1 p.a).si)
+
+/-- The far side of a term: its own temperature, or the outdoor one. -/
+def Problem.farSide (p : Problem) : Term → Nat × Nat
+  | .linearAt _ _ t => t.si
+  | _ => (p.ins.getD 1 p.a).si
+
+/-- The terms whose far side is warmer than the inside (`warmer`), or not, with the air term, as
+conductance times the difference, each a natural number. -/
+def Problem.heatSide (p : Problem) (warmer : Bool) : Nat × Nat :=
+  let ti := (p.ins.getD 0 p.a).si
+  let te := (p.ins.getD 1 p.a).si
+  let side (g tb : Nat × Nat) : Nat × Nat :=
+    if flt ti tb == warmer then fmul g (fdist ti tb) else (0, 1)
+  let walls := fsum (p.xs.map (fun t => side (Term.val p.a t) (p.farSide t)))
+  match p.ins with
+    | [_, _, _, q, c] => fadd walls (side (fmul q.si c.si) te)
+    | _ => walls
+
+def Problem.heatLossValue (p : Problem) : Nat × Nat :=
+  fdist (p.heatSide false) (p.heatSide true)
 
 def Problem.heatLossSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
   let c := p.heatLossValue
@@ -757,10 +793,23 @@ def Problem.probableRoundedUp (p : Problem) : Bool :=
   d.unit == .m3_s && d.scale == 12 &&
     leastUpperRoot d.num (fdiv (fmul p.simCS p.simCS) p.simNLessOne)
 
+/-- R106: the number of outlets of a term: one, or the number of a group. -/
+def Term.outlets : Term → Nat × Nat
+  | .linear _ l => l.si
+  | _ => (1, 1)
+
 /-- R75: the whole number of units equal to the outlets listed, two at least. -/
+
 def Problem.simCount (p : Problem) : Bool :=
   let n := (p.ins.getD 2 p.a).si
-  n.1 == p.xs.length * n.2 && 2 * n.2 ≤ n.1
+  -- R106: a group (`linear`, a base flow times a whole number) counts its number of outlets.
+  feq n (fsum (p.xs.map Term.outlets)) && 2 * n.2 ≤ n.1
+
+/-- R106: an outlet is a plain flow, or a group whose number is a positive whole number. -/
+def Term.isOutlet : Term → Bool
+  | .q _ => true
+  | .linear _ l => l.num > 0 && (l.si.1 % l.si.2 == 0)
+  | _ => false
 
 /-- The flow plus the threshold, or times one plus it (R76): the demand a gravity pipe carries. -/
 def Problem.gravityDemand (p : Problem) : Nat × Nat := p.margin (p.ins.getD 0 p.a).si
@@ -808,11 +857,18 @@ def Problem.logBelow (p : Problem) (w : Nat × Nat) : Bool :=
 def Problem.logAbove (p : Problem) (w : Nat × Nat) : Bool :=
   fle (fpow p.insRatio w.2) (fpow eLow w.1)
 
+/-- R106 (version 2): with the outer surface coefficient h (sixth fixed input), the loss is
+2 pi lambda dT / (ln r + 2 lambda / (h De)); without it the shift is zero. -/
+def Problem.insShift (p : Problem) : Nat × Nat :=
+  match p.ins with
+  | [lam, _, de, _, _, h] => fdiv (fmul (2, 1) lam.si) (fmul h.si de.si)
+  | _ => (0, 1)
+
 /-- The lower and the upper loss of the bracket, in watts per metre. -/
 def Problem.insLossLo (p : Problem) : Nat × Nat :=
-  fdiv (fmul p.insTwoLambdaDt (333, 106)) p.logHi
+  fdiv (fmul p.insTwoLambdaDt (333, 106)) (fadd p.logHi p.insShift)
 def Problem.insLossHi (p : Problem) : Nat × Nat :=
-  fdiv (fmul p.insTwoLambdaDt (355, 113)) p.logLo
+  fdiv (fmul p.insTwoLambdaDt (355, 113)) (fadd p.logLo p.insShift)
 
 /-- |S - q|, or |S - q| / q against a relative threshold. -/
 def Problem.insDeviation (p : Problem) (j : Nat × Nat) : Nat × Nat :=
@@ -1001,7 +1057,10 @@ def Problem.hazenWitnesses (p : Problem) : Bool :=
 outer diameter above the inner one, a threshold in W/m or a ratio. -/
 def Problem.insulationInputs (p : Problem) : Bool :=
   p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
-    dimsAre p.ins [.linearTransmittance, .temperature, .length, .length, .powerPerLength] &&
+    (dimsAre p.ins [.linearTransmittance, .temperature, .length, .length, .powerPerLength] ||
+      (dimsAre p.ins [.linearTransmittance, .temperature, .length, .length, .powerPerLength,
+        .thermalTransmittance] && (p.ins.getD 5 p.a).num > 0 &&
+        Nat.ble (p.ins.getD 5 p.a).scale 12 && (p.ins.getD 5 p.a).num < 10 ^ 24)) &&
     (p.ins.take 4).all (fun q => q.num > 0 && Nat.ble q.scale 12 && q.num < 10 ^ 24) &&
     (p.ins.getD 1 p.a).unit != .degCNeg && flt (p.inSi 3) (p.inSi 2) &&
     (p.bound.hasDim .ratio || p.bound.hasDim .powerPerLength)
@@ -1171,7 +1230,7 @@ def Problem.wellFormed (p : Problem) : Bool :=
   | .simultaneity =>
     -- A minimum; the outlets' flows positive, as many as the count, two at least; a positive
     -- coefficient; the probable flow shown rounded up.
-    p.tol.num == 0 && !p.cmp.isMax && p.ys.isEmpty && !p.xs.isEmpty && p.xs.all Term.isPlain &&
+    p.tol.num == 0 && !p.cmp.isMax && p.ys.isEmpty && !p.xs.isEmpty && p.xs.all Term.isOutlet &&
       termsAre p.xs .volumeFlow && p.xs.all (fun t => (Term.val p.a t).1 > 0) &&
       dimsAre p.ins [.volumeFlow, .ratio, .number, .volumeFlow] &&
       (p.ins.getD 1 p.a).num > 0 && p.simCount && boundOf p.bound .volumeFlow &&

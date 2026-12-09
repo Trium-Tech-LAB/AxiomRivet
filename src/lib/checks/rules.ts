@@ -388,9 +388,10 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
   sound_level_sum: [["band", ["level", "weighting"]]],
   sound_room_level: [["band", ["level", "weighting"]]],
   sound_attenuation_chain: [["attenuation", []]],
+  // R106: each with the temperature on its far side, optional.
   heat_loss_consistency: [
-    ["wall", ["transmittance", "area"]],
-    ["bridge", ["transmittance", "length"]],
+    ["wall", ["transmittance", "area", "temperature_beyond"]],
+    ["bridge", ["transmittance", "length", "temperature_beyond"]],
   ],
   power_budget: [["device", ["consumption", "count"]]],
   battery_autonomy: [["load", ["current", "duration"]]],
@@ -410,7 +411,11 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["component", []],
   ],
   transported_power_vs_emitters: [["emitter", []]],
-  domestic_simultaneity: [["outlet", []]],
+  // R106: groups of identical outlets, a base flow and a number each.
+  domestic_simultaneity: [
+    ["outlet", []],
+    ["group", ["flow", "outlets"]],
+  ],
 };
 
 /**
@@ -482,6 +487,8 @@ const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   voltage_drop: ["phase_to_neutral_voltage", "line_voltage"],
   heat_loss_consistency: ["air_flow", "air_heat_capacity"],
   pump_pressure_vs_network: ["density"],
+  // R106: the outer surface coefficient of an insulated pipe.
+  insulation_heat_loss_consistency: ["surface_coefficient"],
 };
 
 /** Optional single inputs of which exactly one is given: shown as such, not as optional. */
@@ -607,6 +614,10 @@ export const INPUT_NAMES = [
   "conductivity",
   "outer_diameter",
   "inner_diameter",
+  "surface_coefficient",
+  "temperature_beyond",
+  "group",
+  "outlets",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 

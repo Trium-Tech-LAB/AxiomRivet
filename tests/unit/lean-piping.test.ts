@@ -90,6 +90,31 @@ const insulated = (stated: string): Record<string, Q> => ({
   stated: q(stated, "W/m"),
 });
 
+/**
+ * R106: the case of the audit, a 60.3 mm pipe under 30 mm of insulation of 0.035 W/(m.K), 50 K and
+ * h = 9 W/(m2.K): pi x 50 / (ln(120.3 / 60.3) / 0.07 + 1 / (9 x 0.1203)) = 14.5577 W/m.
+ */
+const surface = (stated: string): Record<string, Q> => ({
+  conductivity: q("0,035", "W/(m.K)"),
+  temperature_difference: q("50", "K"),
+  outer_diameter: q("120,3", "mm"),
+  inner_diameter: q("60,3", "mm"),
+  stated: q(stated, "W/m"),
+  surface_coefficient: q("9", "W/(m2.K)"),
+});
+
+/** R106: 150 outlets in two groups and one apart: 0.7 x 20.15 / sqrt(150) = 1.15167 l/s. */
+const groups = (design: string): Record<string, Q> => ({
+  design_flow: q(design, "l/s"),
+  coefficient: q("0,7", "1"),
+  count: q("151", "u"),
+  "outlet.1": q("0,15", "l/s"),
+  "group.1.flow": q("0,1", "l/s"),
+  "group.1.outlets": q("100", "u"),
+  "group.2.flow": q("0,2", "l/s"),
+  "group.2.outlets": q("50", "u"),
+});
+
 const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
   [
     "transported power, absolute reserve",
@@ -191,7 +216,24 @@ const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
     request("insulation_heat_loss_consistency", insulated("17,53"), q("0,011", "W/m"), "le"),
     request("insulation_heat_loss_consistency", insulated("17,53"), q("0,005", "W/m"), "le"),
   ],
+  [
+    "insulation loss with the surface resistance (R106)",
+    request("insulation_heat_loss_consistency", surface("14,56"), q("5", "%"), "le"),
+    request("insulation_heat_loss_consistency", surface("15,92"), q("5", "%"), "le"),
+  ],
+  [
+    "domestic simultaneity, groups of outlets beyond a hundred (R106)",
+    request("domestic_simultaneity", groups("1,16"), q("0", "l/s")),
+    request("domestic_simultaneity", groups("1,15"), q("0", "l/s")),
+  ],
 ];
+
+/** The satisfied request of a named example (never by index: examples are added in the middle). */
+function example(name: string): EngineRequest {
+  const found = EXAMPLES.find(([n]) => n === name);
+  if (!found) throw new Error(`no example ${name}`);
+  return found[1];
+}
 
 async function leanInput(r: EngineRequest) {
   const outcome = await runEngine(r);
@@ -227,7 +269,7 @@ describe("piping rules in Lean (R72 to R77)", () => {
   it("rejects a probable flow shown rounded down, up by one, or taken for other outlets", {
     timeout: 180_000,
   }, async () => {
-    const { input } = await leanInput(EXAMPLES[6]?.[1] as EngineRequest);
+    const { input } = await leanInput(example("domestic simultaneity, absolute reserve"));
     const shown = input.ins?.[3];
     if (!shown || !input.ins) throw new Error("no probable flow");
     // 0.7 x 0.0011 / sqrt(5) = 0.000344354468535... m3/s, rounded up to twelve decimals.
@@ -270,7 +312,7 @@ describe("piping rules in Lean (R72 to R77)", () => {
   it("rejects a capacity shown rounded up, or by one, and a bare slope", {
     timeout: 180_000,
   }, async () => {
-    const { input } = await leanInput(EXAMPLES[9]?.[1] as EngineRequest);
+    const { input } = await leanInput(example("gravity flow, absolute reserve"));
     const shown = input.ins?.[5];
     if (!shown || !input.ins) throw new Error("no capacity");
     // 0.0282297470515... m3/s, rounded down to twelve decimals.
@@ -312,10 +354,53 @@ describe("piping rules in Lean (R72 to R77)", () => {
     expect([zero.status, zero.reason]).toEqual(["rejected", "not_proved"]);
   });
 
+  it("rejects a surface coefficient dropped or changed, and a group counted as one outlet (R106)", {
+    timeout: 300_000,
+  }, async () => {
+    const insulation = (
+      await leanInput(example("insulation loss with the surface resistance (R106)"))
+    ).input;
+    const ins = insulation.ins ?? [];
+    const status = async (input: LeanInput) => {
+      const r = await checkWithLean({ ...input, shown: undefined });
+      return [r.status, r.reason];
+    };
+    const rejected = ["rejected", "not_proved"];
+    expect(await status(insulation)).toEqual(["proved", null]);
+    // Without h the model of version 1 expects 15.92 W/m: 14.56 W/m is 8.5 % off.
+    expect(await status({ ...insulation, ins: ins.slice(0, 5) })).toEqual(rejected);
+    // h of zero, or of another dimension.
+    expect(await status({ ...insulation, ins: [...ins.slice(0, 5), q("0", "W/(m2.K)")] })).toEqual(
+      rejected,
+    );
+    expect(await status({ ...insulation, ins: [...ins.slice(0, 5), q("9", "W/(m.K)")] })).toEqual(
+      rejected,
+    );
+    const simultaneity = (
+      await leanInput(example("domestic simultaneity, groups of outlets beyond a hundred (R106)"))
+    ).input;
+    expect(await status(simultaneity)).toEqual(["proved", null]);
+    // A group taken as one outlet: the count no longer matches.
+    const xs = simultaneity.xs ?? [];
+    expect(
+      await status({
+        ...simultaneity,
+        xs: xs.map((t) => (t.kind === "linear" ? { kind: "q", x: t.r } : t)),
+      }),
+    ).toEqual(rejected);
+    // A group of a fractional number of outlets.
+    expect(
+      await status({
+        ...simultaneity,
+        xs: xs.map((t) => (t.kind === "linear" ? { ...t, l: q("49,5", "u") } : t)),
+      }),
+    ).toEqual(rejected);
+  });
+
   it("rejects witnesses that do not hold, are too large, or belong to other diameters", {
     timeout: 300_000,
   }, async () => {
-    const { input } = await leanInput(EXAMPLES[11]?.[1] as EngineRequest);
+    const { input } = await leanInput(example("insulation loss, absolute threshold"));
     const [lo, hi] = input.wit ?? [];
     if (!lo || !hi || !input.ins) throw new Error("no witnesses");
     const status = async (patch: Partial<LeanInput>) => {

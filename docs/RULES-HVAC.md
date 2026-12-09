@@ -253,6 +253,18 @@ rational: Lean checks the dimensions of every term (U with an area, psi with a l
 term and the certificate. The volumetric heat capacity of air is written as the note gives it
 (`J/(m3.K)`, `kJ/(m3.K)` or `Wh/(m3.K)`); no conventional value is in the code.
 
+**Version 2 (R106, 2026-12-09)**: a wall or a bridge may give the temperature on its far side,
+`wall.N.temperature_beyond` or `bridge.N.temperature_beyond` (an unheated room, the ground, a
+neighbour), read in the note through a person; the others and the air term face
+`temperature_outside`. Recomputed loss = |Σ G_i (t_inside − t_i) + Q c (t_inside − t_outside)|,
+G_i the conductance of the wall or bridge (U A or psi L) and t_i its far side: a neighbour warmer
+than the room reduces the loss. Version 1 took one Δt for every wall, which reported as a gap a
+note that took a wall onto an unheated space at its own temperature. Without any far-side
+temperature, the result of version 1. Lean receives such a wall as a `linearAt` term and adds the
+terms whose far side is not warmer than the room, then subtracts the others, each a difference of
+natural numbers. A heat-up allowance is not recomputed: the stated loss compared is the one
+before it.
+
 ## Units added for R23
 
 | Dimension | Units as written | SI |

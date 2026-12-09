@@ -233,7 +233,7 @@ pub const RULES: &[KindDef] = &[
     },
     KindDef {
         id: "heat_loss_consistency",
-        version: 1,
+        version: 2,
         kind: Kind::Consistency,
         comparators: MAX,
     },
@@ -303,7 +303,7 @@ pub const RULES: &[KindDef] = &[
     },
     KindDef {
         id: "domestic_simultaneity",
-        version: 1,
+        version: 2,
         kind: Kind::Simultaneity,
         comparators: MIN,
     },
@@ -315,7 +315,7 @@ pub const RULES: &[KindDef] = &[
     },
     KindDef {
         id: "insulation_heat_loss_consistency",
-        version: 1,
+        version: 2,
         kind: Kind::Insulation,
         comparators: MAX,
     },
@@ -365,6 +365,7 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "outer_diameter",
             "inner_diameter",
             "stated",
+            "surface_coefficient",
         ],
         "device_rating_vs_design_current" => &["device_rating", "design_current"],
         "permissible_current_vs_device" => &["tabulated_current", "device_rating", "device_factor"],
@@ -455,9 +456,10 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
         "sound_level_sum" | "sound_room_level" => &[("band", &["level", "weighting"])],
         "sound_attenuation_chain" => &[("attenuation", &[])],
         // R29a: walls (U, area) and thermal bridges (psi, length), the latter optional.
+        // R106: each with the temperature on its far side, optional.
         "heat_loss_consistency" => &[
-            ("wall", &["transmittance", "area"]),
-            ("bridge", &["transmittance", "length"]),
+            ("wall", &["transmittance", "area", "temperature_beyond"]),
+            ("bridge", &["transmittance", "length", "temperature_beyond"]),
         ],
         // R65: each design area's density and area, and the allowances (hose streams) added to it.
         "sprinkler_design_flow" => &[
@@ -467,7 +469,8 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
         // R72: the power of each emitter or unit the flow feeds.
         "transported_power_vs_emitters" => &[("emitter", &[])],
         // R75: the base flow of each outlet.
-        "domestic_simultaneity" => &[("outlet", &[])],
+        // R106: groups of identical outlets, a base flow and a number each.
+        "domestic_simultaneity" => &[("outlet", &[]), ("group", &["flow", "outlets"])],
         "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" | "pump_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -1102,36 +1105,52 @@ fn permissible_current(inputs: &Inputs) -> Result<(BigRational, BigRational, Dim
 /// thermal bridges + air flow x volumetric heat capacity of air) x |t_inside - t_outside|. The air
 /// term is taken when the flow is given, with its heat capacity; base temperatures and
 /// conventional values come from the note or the imported text through a person.
+///
+/// Version 2 (R106): a wall or a bridge may give the temperature on its far side (an unheated
+/// room, the ground, a neighbour); its term is then its conductance times t_inside less that
+/// temperature, the others and the air term taking the outdoor temperature. The loss is the
+/// absolute value of the sum, signed terms included: a neighbour warmer than the room reduces it.
+/// Without any far-side temperature, it is the loss of version 1.
 fn heat_loss(inputs: &Inputs) -> Result<BigRational, String> {
     let walls = inputs.count("wall", false)?;
     let bridges = inputs.count("bridge", true)?;
-    let mut conductance = zero();
+    let inside = inputs.read("temperature_inside", Dimension::Temperature)?;
+    let outside = inputs.read("temperature_outside", Dimension::Temperature)?;
+    let beyond = |name: String| -> Result<BigRational, String> {
+        if inputs.map.contains_key(&name) {
+            inputs.read(&name, Dimension::Temperature)
+        } else {
+            Ok(outside.clone())
+        }
+    };
+    let mut total = zero();
     for i in 1..=walls {
-        conductance += inputs.read(
+        let conductance = inputs.read(
             &format!("wall.{i}.transmittance"),
             Dimension::ThermalTransmittance,
         )? * inputs.read(&format!("wall.{i}.area"), Dimension::Area)?;
+        total += conductance * (&inside - beyond(format!("wall.{i}.temperature_beyond"))?);
     }
     for i in 1..=bridges {
-        conductance += inputs.read(
+        let conductance = inputs.read(
             &format!("bridge.{i}.transmittance"),
             Dimension::LinearTransmittance,
         )? * inputs.read(&format!("bridge.{i}.length"), Dimension::Length)?;
+        total += conductance * (&inside - beyond(format!("bridge.{i}.temperature_beyond"))?);
     }
     match (
         inputs.map.contains_key("air_flow"),
         inputs.map.contains_key("air_heat_capacity"),
     ) {
         (true, _) => {
-            conductance += inputs.read("air_flow", Dimension::VolumeFlow)?
-                * inputs.positive("air_heat_capacity", Dimension::VolumetricHeatCapacity)?;
+            total += inputs.read("air_flow", Dimension::VolumeFlow)?
+                * inputs.positive("air_heat_capacity", Dimension::VolumetricHeatCapacity)?
+                * (&inside - &outside);
         }
         (false, true) => return Err("unexpected_input:air_heat_capacity".into()),
         (false, false) => {}
     }
-    let inside = inputs.read("temperature_inside", Dimension::Temperature)?;
-    let outside = inputs.read("temperature_outside", Dimension::Temperature)?;
-    let loss = conductance * abs_diff(&inside, &outside);
+    let loss = total.abs();
     if loss.is_zero() {
         // Nothing to compare a stated loss with, absolutely or relatively.
         return Err("zero_heat_loss".into());

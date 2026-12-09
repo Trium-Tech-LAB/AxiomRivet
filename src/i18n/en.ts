@@ -1517,7 +1517,7 @@ export const en = {
       friction_loss_consistency:
         "Stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
       heat_loss_consistency:
-        "Stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+        "Stated heat loss of a room, recomputed (Σ U A × Δt + Σ ψ L × Δt + air flow × heat capacity × Δt, a Δt per wall when its far side is given)",
       power_budget:
         "Power budget of a PoE switch or a power supply against the consumptions of its devices",
       battery_autonomy:
@@ -1540,11 +1540,11 @@ export const en = {
       expansion_vessel:
         "Expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
       domestic_simultaneity:
-        "Design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+        "Design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1), outlets one by one or in groups), decided by squaring",
       gravity_flow:
         "Flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
       insulation_heat_loss_consistency:
-        "Stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
+        "Stated heat loss per metre of an insulated pipe recomputed (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h when given, bounded by rationals)",
       fire_safety_threshold: "Fire safety: value against the threshold",
       fire_safety_ratio_min: "Fire safety: ratio at least a minimum",
       fire_safety_ratio_max: "Fire safety: ratio at most a maximum",
@@ -1587,7 +1587,7 @@ export const en = {
       fire_safety_friction_loss_consistency:
         "Fire safety: stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
       fire_safety_heat_loss_consistency:
-        "Fire safety: stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+        "Fire safety: stated heat loss of a room, recomputed (Σ U A × Δt + Σ ψ L × Δt + air flow × heat capacity × Δt, a Δt per wall when its far side is given)",
       fire_safety_transported_power_vs_emitters:
         "Fire safety: power carried by the water flow (ρ × c × Q × Δt) against the power of the emitters it feeds",
       fire_safety_pump_pressure_vs_network:
@@ -1595,11 +1595,11 @@ export const en = {
       fire_safety_expansion_vessel:
         "Fire safety: expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
       fire_safety_domestic_simultaneity:
-        "Fire safety: design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+        "Fire safety: design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1), outlets one by one or in groups), decided by squaring",
       fire_safety_gravity_flow:
         "Fire safety: flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
       fire_safety_insulation_heat_loss_consistency:
-        "Fire safety: stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
+        "Fire safety: stated heat loss per metre of an insulated pipe recomputed (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h when given, bounded by rationals)",
     },
     ruleGroups: {
       general: "General",
@@ -1750,6 +1750,11 @@ export const en = {
       conductivity: "Thermal conductivity of the insulation (W/(m.K))",
       outer_diameter: "Outer diameter, insulation included",
       inner_diameter: "Inner diameter of the insulation (outside of the pipe)",
+      surface_coefficient: "Outer surface coefficient h (W/(m².K)), if the note uses one",
+      temperature_beyond:
+        "Temperature on the far side (unheated room, ground, neighbour), if not the outdoor one",
+      group: "Group of identical outlets",
+      outlets: "Number of outlets",
     },
     item: "{name} {n}",
     optional: "optional",

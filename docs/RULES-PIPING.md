@@ -144,7 +144,14 @@ whose margin is its threshold.
   rounded up** to 12 decimals in m3/s (a demand is never understated), the least n/10^12 whose
   square reaches (c S)² / (n − 1); Lean receives it as a fourth fixed input (scale 12) and checks
   it itself (`leastUpperRoot`), so that a proof never stands beside a wrong displayed value. Lean
-  method `simultaneity`. Requirement kinds: `volume_flow` or `ratio`.
+  method `simultaneity`. Requirement kinds: `volume_flow` or `ratio`. **Version 2 (R106,
+  2026-12-09)**: beside the outlets one by one, groups of identical outlets, `group.N.flow` (the
+  base flow of one outlet) and `group.N.outlets` (their number, a positive whole number with the
+  unit `u`); either list may be empty, not both. n counts every outlet of every group and S adds
+  each group's flow times its number, so that a building's main is no longer cut at the 100 items
+  of a list (the limit stays on items). Lean receives a group as a `linear` term (a flow times a
+  number) and checks that the count is the sum of the outlets. Without a group, the result of
+  version 1.
 - **`gravity_flow` (R76)**: the flow a gravity pipe carries by Manning-Strickler, Qc = K · S ·
   Rh^(2/3) · i^(1/2), K the Strickler coefficient the note states (a pure number, the formula in
   SI), S the wetted area, Rh the hydraulic radius, i the slope, against the flow it must carry
@@ -162,7 +169,12 @@ whose margin is its threshold.
   maximum only (`le`, `lt`) on the deviation |S − q|, or |S − q| / q against a ratio. Requirement
   kinds: `power_per_length` or `ratio`. Decided as the Hazen-Williams rule of R66 is, see below.
   The stated insulation **thickness** against a required minimum is a plain `threshold`
-  (R77 in the roadmap), not a rule of this file.
+  (R77 in the roadmap), not a rule of this file. **Version 2 (R106, 2026-12-09)**: an optional
+  input `surface_coefficient`, the outer surface coefficient h in `W/(m2.K)` (positive), for a
+  note that adds the surface resistance: q = π · ΔT / (ln(De / Di) / (2λ) + 1 / (h · De)),
+  written q = 2π · λ · ΔT / (ln(De / Di) + 2λ / (h · De)). The case of the 1.7 audit (DN 50 under
+  30 mm, λ = 0,035, ΔT = 50 K) gives 15,92 W/m without h and 14,56 W/m with h = 9: a note stating
+  14,56 W/m was reported as a gap by version 1. Without h, the result of version 1.
 
 ### How R77 is decided
 
@@ -171,7 +183,10 @@ each certified with integer powers: p/q ≤ ln r when e_hi^p ≤ r^q, and ln r �
 e_lo^p', with e_lo = 2718281828459045 / 10^15 and e_hi = 2718281828459046 / 10^15 (the two
 rationals are written once in the engine and once in Lean, which does not read the engine's).
 pi is bracketed by 333/106 < π < 355/113, as the pipe rule of R20 brackets it. The loss then
-lies in [q_lo, q_hi] with q_lo = 2 λ ΔT π_lo / p'/q and q_hi = 2 λ ΔT π_hi / (p/q).
+lies in [q_lo, q_hi] with q_lo = 2 λ ΔT π_lo / p'/q and q_hi = 2 λ ΔT π_hi / (p/q). With h
+(version 2), the shift s = 2λ / (h De) is added to both ends of the bracket of the logarithm:
+q_lo = 2 λ ΔT π_lo / (p'/q + s) and q_hi = 2 λ ΔT π_hi / (p/q + s); Lean computes s from the
+sixth fixed input.
 
 The stated loss is compared with every q of the bracket: a deviation at most the threshold for the
 largest deviation of the bracket proves that the maximum holds; above it for the smallest (zero

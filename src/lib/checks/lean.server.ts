@@ -72,7 +72,9 @@ export type LeanTerm =
   | { kind: "linear"; r: Written; l: Written }
   | { kind: "fitting"; zeta: Written; v: Written }
   | { kind: "weighted"; p: Written; u: Written; s: Written }
-  | { kind: "band"; l: Written; c: Written };
+  | { kind: "band"; l: Written; c: Written }
+  /** R106: a conductance (U A or psi L) and the temperature on its far side. */
+  | { kind: "linearAt"; r: Written; l: Written; t: Written };
 
 export type LeanInput = {
   method: LeanMethod;
@@ -129,7 +131,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "441ab4fa7a74bb211663ff530c3cf9af0d6612d8ff2f75e02e42173370fcd83f",
+  "Check/Rules.lean": "2c3515f4fdffaeb404292f8e77cc182f6ce50c1287b7d1d1b5c25f515fa5115d",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -146,7 +148,7 @@ const MAX_OUTPUT_BYTES = 256 * 1024;
  * flow compares sixth powers: values written with four decimals already take 82 digits, with
  * twelve decimals about 300, and Lean compares integers of that size in no measurable time.
  */
-const MAX_CERTIFICATE_DIGITS = 1000;
+export const MAX_CERTIFICATE_DIGITS = 1000;
 
 /** Unit as written (folded) to the constructor of `Check.U`. */
 const UNIT_CONSTRUCTORS: Record<string, string> = {
@@ -405,7 +407,7 @@ function qty(q: Written): string | null {
 const ZERO = "{ num := 0, scale := 0, unit := .m }";
 const RANK_LIMIT = 1000;
 
-const TERM_KINDS = ["q", "linear", "fitting", "weighted", "band"] as const;
+const TERM_KINDS = ["q", "linear", "fitting", "weighted", "band", "linearAt"] as const;
 
 function term(t: LeanTerm): string | null {
   if (!(TERM_KINDS as readonly string[]).includes(t.kind)) return null;
@@ -418,7 +420,9 @@ function term(t: LeanTerm): string | null {
           ? [t.zeta, t.v]
           : t.kind === "band"
             ? [t.l, t.c]
-            : [t.p, t.u, t.s];
+            : t.kind === "linearAt"
+              ? [t.r, t.l, t.t]
+              : [t.p, t.u, t.s];
   const written = parts.map(qty);
   if (written.some((w) => w === null)) return null;
   return `.${t.kind} ${written.map((w) => `(${w})`).join(" ")}`;
@@ -1023,7 +1027,14 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         method: "simultaneity",
         a: null,
         b: null,
-        xs: plain("outlet"),
+        // R106: the single outlets, then each group as its base flow times its number.
+        xs: [
+          ...plain("outlet"),
+          ...listItems<LeanTerm>((i) => {
+            const [r, l] = [input(`group.${i}.flow`), input(`group.${i}.outlets`)];
+            return r && l ? { kind: "linear", r, l } : null;
+          }),
+        ],
         ins: [design, coefficient, count, { value: probable, unit: "m3/s" }],
       };
     }
@@ -1044,7 +1055,10 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
     // R77 with R25b: the bracket of ln(De / Di) the engine found, checked with integer powers of
     // e; the largest deviation proves a maximum holds, the smallest that it fails.
     case "insulation_heat_loss_consistency": {
-      const ins = fixed();
+      // R106: the outer surface coefficient, when given, is the sixth fixed input.
+      const fixedIns = fixed();
+      const surface = input("surface_coefficient");
+      const ins = fixedIns && (surface ? [...fixedIns, surface] : fixedIns);
       const wit = outcome.witnesses;
       if (!ins || !wit) return null;
       return {
@@ -1235,10 +1249,13 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
       ];
       const [flow, capacity] = [input("air_flow"), input("air_heat_capacity")];
       if (!inside || !outside || !stated || (flow === null) !== (capacity === null)) return null;
+      // R106: a wall or a bridge with the temperature on its far side is a `linearAt` term.
       const terms = (prefix: string, field: string) =>
         listItems<LeanTerm>((i) => {
           const [r, l] = [input(`${prefix}.${i}.transmittance`), input(`${prefix}.${i}.${field}`)];
-          return r && l ? { kind: "linear", r, l } : null;
+          const t = input(`${prefix}.${i}.temperature_beyond`);
+          if (!r || !l) return null;
+          return t ? { kind: "linearAt", r, l, t } : { kind: "linear", r, l };
         });
       return {
         ...base,

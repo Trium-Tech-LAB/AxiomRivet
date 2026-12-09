@@ -1538,7 +1538,7 @@ export const fr: Messages = {
       friction_loss_consistency:
         "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       heat_loss_consistency:
-        "Déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+        "Déperditions annoncées d'un local, recalculées (Σ U A × Δt + Σ ψ L × Δt + débit d'air × capacité thermique × Δt, un Δt par paroi quand son autre côté est indiqué)",
       power_budget:
         "Budget de puissance d'un switch PoE ou d'une alimentation face aux consommations de ses équipements",
       battery_autonomy:
@@ -1562,11 +1562,11 @@ export const fr: Messages = {
       expansion_vessel:
         "Volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
       domestic_simultaneity:
-        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1), points de puisage un par un ou par groupes), tranché par élévation au carré",
       gravity_flow:
         "Débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
       insulation_heat_loss_consistency:
-        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h s'il est indiqué, encadrée par des rationnels)",
       fire_safety_threshold: "Sécurité incendie : valeur face au seuil",
       fire_safety_ratio_min: "Sécurité incendie : rapport au moins égal à un minimum",
       fire_safety_ratio_max: "Sécurité incendie : rapport au plus égal à un maximum",
@@ -1612,7 +1612,7 @@ export const fr: Messages = {
       fire_safety_friction_loss_consistency:
         "Sécurité incendie : perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       fire_safety_heat_loss_consistency:
-        "Sécurité incendie : déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+        "Sécurité incendie : déperditions annoncées d'un local, recalculées (Σ U A × Δt + Σ ψ L × Δt + débit d'air × capacité thermique × Δt, un Δt par paroi quand son autre côté est indiqué)",
       fire_safety_transported_power_vs_emitters:
         "Sécurité incendie : puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
       fire_safety_pump_pressure_vs_network:
@@ -1620,11 +1620,11 @@ export const fr: Messages = {
       fire_safety_expansion_vessel:
         "Sécurité incendie : volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
       fire_safety_domestic_simultaneity:
-        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1), points de puisage un par un ou par groupes), tranché par élévation au carré",
       fire_safety_gravity_flow:
         "Sécurité incendie : débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
       fire_safety_insulation_heat_loss_consistency:
-        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h s'il est indiqué, encadrée par des rationnels)",
     },
     ruleGroups: {
       general: "Général",
@@ -1776,6 +1776,12 @@ export const fr: Messages = {
       conductivity: "Conductivité thermique du calorifuge (W/(m.K))",
       outer_diameter: "Diamètre extérieur, calorifuge compris",
       inner_diameter: "Diamètre intérieur du calorifuge (extérieur de la canalisation)",
+      surface_coefficient:
+        "Coefficient d'échange superficiel extérieur h (W/(m².K)), si la note en utilise un",
+      temperature_beyond:
+        "Température de l'autre côté (local non chauffé, sol, voisin), si ce n'est pas l'extérieure",
+      group: "Groupe de points de puisage identiques",
+      outlets: "Nombre de points de puisage",
     },
     item: "{name} {n}",
     optional: "facultatif",
