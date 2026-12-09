@@ -2695,6 +2695,18 @@ export const fr: Messages = {
     },
   },
   register: {
+    indexReturns: {
+      title: {
+        one: "Fichier retourné pour cet indice",
+        other: "{count} fichiers retournés pour cet indice",
+      },
+      code: "code {code}",
+      noCode: "sans code",
+      deciding: "décide pour l’indice",
+      rule: "Le code le plus sévère décide : refusé, puis à reprendre, puis un code non lu, puis accepté. L’indice n’est clos que si chaque fichier se lit comme accepté.",
+      add: "Ajouter un autre fichier retourné pour cet indice",
+      from: "Fichier : {file}",
+    },
     otherRemarks: {
       elsewhere: {
         one: "{count} autre remarque de ce fichier de retour porte sur un autre document que le fichier retourne : elle figure sur l'entrée de ce document.",
@@ -3043,7 +3055,8 @@ export const fr: Messages = {
       noAccount: "Refusé.",
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
-      notAwaitingReturn: "Cet indice n'attend pas de retour.",
+      notAwaitingReturn:
+        "Cet indice ne prend pas de retour : il n’est pas déposé, ou ce fichier est déjà l’un de ses retours.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",

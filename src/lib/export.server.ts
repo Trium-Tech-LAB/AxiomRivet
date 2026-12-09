@@ -305,7 +305,7 @@ async function addChainSheets(
       views: [{ state: "frozen", ySplit: 2 }],
     });
     sheet.columns = view.returns.map(() => ({ width: 50 }));
-    sheet.addRow(view.returns.map((r) => t("chains.revisionHeader", { revision: r.revision })));
+    sheet.addRow(view.returns.map((r) => t("chains.revisionHeader", { revision: r.label })));
     sheet.addRow(
       view.returns.map((r) =>
         r.reviewCode

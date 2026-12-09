@@ -2653,6 +2653,18 @@ export const en = {
     },
   },
   register: {
+    indexReturns: {
+      title: {
+        one: "File returned for this index",
+        other: "{count} files returned for this index",
+      },
+      code: "code {code}",
+      noCode: "no code",
+      deciding: "decides for the index",
+      rule: "The most severe code decides: refused, then to resubmit, then a code not read, then accepted. The index is closed only when every file reads as accepted.",
+      add: "Add another file returned for this index",
+      from: "File: {file}",
+    },
     otherRemarks: {
       elsewhere: {
         one: "{count} other remark of this returned file is about another document the file returns: it is on that document's entry.",
@@ -3001,7 +3013,8 @@ export const en = {
       noAccount: "Refused.",
       invalid: "Refused.",
       duplicate: "This code is already in the register.",
-      notAwaitingReturn: "This index is not awaiting its return.",
+      notAwaitingReturn:
+        "This index takes no return: it is not deposited, or this file is already one of its returns.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
       prerequisiteSelf: "A document cannot wait on itself.",
       prerequisiteDuplicate: "This prerequisite is already recorded.",

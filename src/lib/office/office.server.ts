@@ -43,7 +43,8 @@ export type Exchange = {
       replies: { id: string; body: string; at: string }[];
     }[];
   }[];
-  /** The latest package of the project manager's remarks to rework. */
+  /** The latest package of the project manager's remarks to rework, with the packages of the
+   * other files returned for the same index. */
   rework: {
     id: string;
     returnDocumentId: string;
@@ -100,7 +101,9 @@ export async function readExchanges(
       .order("seq"),
     supabase
       .from("rework_package")
-      .select("id, entry_id, return_document_id, created_at, rework_package_remark(comment_id)")
+      .select(
+        "id, entry_id, return_document_id, index_label, created_at, rework_package_remark(comment_id)",
+      )
       .in("entry_id", entryIds)
       .order("created_at"),
     links
@@ -215,25 +218,34 @@ export async function readExchanges(
             .map((x) => ({ id: x.id, body: x.body, at: x.created_at })),
         })),
     });
+  // The latest package of each entry, with the packages of the other files returned for the same
+  // index: one package per file, read together (audit lot 4b, part 2).
+  const latestIndex = new Map<string, string | null>();
+  for (const p of must(packages)) latestIndex.set(p.entry_id, p.index_label);
   for (const p of must(packages)) {
     const exchange = out.get(p.entry_id);
-    if (exchange)
+    const index = latestIndex.get(p.entry_id) ?? null;
+    const together =
+      index !== null && p.index_label === index && exchange?.rework ? exchange.rework.remarks : [];
+    if (exchange && (index === null || p.index_label === index))
       exchange.rework = {
         id: p.id,
         returnDocumentId: p.return_document_id,
         at: p.created_at,
-        remarks: p.rework_package_remark.map((r) => ({
-          id: r.comment_id,
-          text: textOf.get(r.comment_id) ?? "",
-          impacts: must(impacts)
-            .filter((i) => i.package_id === p.id && i.comment_id === r.comment_id)
-            .map((i) => ({
-              entryId: i.impacted_entry_id,
-              code: entryOf.get(i.impacted_entry_id)?.code ?? "",
-              title: entryOf.get(i.impacted_entry_id)?.title ?? "",
-              kind: i.link_kind,
-            })),
-        })),
+        remarks: together.concat(
+          p.rework_package_remark.map((r) => ({
+            id: r.comment_id,
+            text: textOf.get(r.comment_id) ?? "",
+            impacts: must(impacts)
+              .filter((i) => i.package_id === p.id && i.comment_id === r.comment_id)
+              .map((i) => ({
+                entryId: i.impacted_entry_id,
+                code: entryOf.get(i.impacted_entry_id)?.code ?? "",
+                title: entryOf.get(i.impacted_entry_id)?.title ?? "",
+                kind: i.link_kind,
+              })),
+          })),
+        ),
       };
   }
   if (links) {

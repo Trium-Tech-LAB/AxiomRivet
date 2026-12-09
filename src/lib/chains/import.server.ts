@@ -104,7 +104,10 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
     .select(
       "id, document_id, review_code, returned_on, submission(id, document_code, revision), review_return_code(code, seq)",
     )
-    .eq("project_id", projectId);
+    .eq("project_id", projectId)
+    // The files returned for one index, in the order they came.
+    .order("created_at")
+    .order("id");
   if (result.error) throw new Error(result.error.message);
   // The remarks each return holds: its file may be the return of other documents too.
   const counts = await all((from, to) =>

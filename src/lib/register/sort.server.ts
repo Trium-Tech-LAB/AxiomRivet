@@ -207,9 +207,9 @@ export async function startSortProposals(
 
 /**
  * After a return is imported (from the register or a chain): for each register entry the caller
- * reads whose current return this file is, starts the model's sort of the remarks routed to that
- * return, with that entry as their document. A remark routed nowhere is proposed nothing. Never
- * fails the import: a failure here leaves the remarks to sort by a person.
+ * reads whose current index this file returns, starts the model's sort of the remarks that
+ * return holds, with that entry as their document. Never fails the import: a failure here leaves
+ * the remarks to sort by a person.
  */
 export async function sortReturnInBackground(
   supabase: Client,
@@ -217,21 +217,36 @@ export async function sortReturnInBackground(
   documentId: string,
 ): Promise<void> {
   try {
+    // The file may be the return of several documents, and one of several files of an index:
+    // each of its returns that is of an entry's current index.
+    const returns = await supabase
+      .from("review_return")
+      .select("id, submission(document_code, revision)")
+      .eq("project_id", projectId)
+      .eq("document_id", documentId);
+    if (returns.error) throw new Error(returns.error.message);
+    const codes = [...new Set(returns.data.flatMap((r) => r.submission?.document_code ?? []))];
+    if (codes.length === 0) return;
     const entries = await supabase
       .from("register_entry_state")
-      .select("code, title, return_id")
+      .select("code, title, index_label")
       .eq("project_id", projectId)
-      .eq("return_document_id", documentId)
+      .in("code", codes)
       .order("code");
     if (entries.error) throw new Error(entries.error.message);
-    for (const entry of entries.data)
-      if (entry.code && entry.return_id)
+    for (const entry of entries.data) {
+      const ret = returns.data.find(
+        (r) =>
+          r.submission?.document_code === entry.code && r.submission.revision === entry.index_label,
+      );
+      if (entry.code && ret)
         await startSortProposals(
           projectId,
           documentId,
           { code: entry.code, title: entry.title ?? "" },
-          entry.return_id,
+          ret.id,
         );
+    }
   } catch (error) {
     console.warn(`remark sort: not started: ${(error as Error).message}`);
   }
