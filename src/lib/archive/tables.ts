@@ -1544,7 +1544,6 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "project_id",
     "deliverable_id",
     "label",
-    "content",
     "content_digest",
     "submitted_by",
     "created_at",
@@ -1807,4 +1806,7 @@ export const OMITTED_COLUMNS: Record<string, Record<string, LeftOutReason>> = {
   fragment: { search: "derivedIndex", search_english: "derivedIndex" },
   intake_file: { sheets: "stagedPreview" },
   invitation: { token_hash: "secret" },
+  // The states as they were at submission, which the fire safety masking hides: archived as
+  // revision_checks shows them instead (project_archive_revision_checks).
+  revision: { content: "displayedInstead" },
 };

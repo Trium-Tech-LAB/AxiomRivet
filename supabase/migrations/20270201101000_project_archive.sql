@@ -1,10 +1,10 @@
 -- R103 (docs/ROADMAP.md, "Daily exchanges"): the archive of a whole project.
 --
 -- The owner of a project or a deployment administrator asks for one archive. The request freezes
--- the plan of its parts: part 0 holds the project's rows (JSON lines, and workbooks for the
--- registers), its rows of the audit chain up to the chain's head at the request, and the
--- manifest; parts 1 and after hold the stored files, grouped by work package and cut so that no
--- part exceeds 100 MiB (a larger file is a part of its own). Each download of a part is recorded.
+-- the plan of its files: parts 1 and after hold the stored files, grouped by work package and
+-- cut so that no part exceeds 100 MiB (a larger file is named in the manifest only). Part 0
+-- holds the project's rows (JSON lines, and workbooks for the registers), its rows of the audit
+-- chain and the manifest, all read when part 0 is downloaded. Each download of a part is recorded.
 -- Both are insert-only and audited (audit_row), so the request and every download are audit
 -- events of the project.
 --
@@ -136,11 +136,13 @@ language sql stable security definer set search_path = '' as $$
         where dw.document_id = c.document_id)
     from public.comment c where c.project_id = p_project_id and c.snapshot_path is not null
   )
+  -- Only an object that exists, under the project, named as the importers name it (its digest,
+  -- or a BCF snapshot of it): a row's path is never trusted to stay under the project.
   select distinct on (f.name) f.name, f.sha256, f.source, (o.metadata ->> 'size')::bigint,
     f.package
   from files f
-  left join storage.objects o on o.bucket_id = 'documents' and o.name = f.name
-  where starts_with(f.name, p_project_id::text || '/')
+  join storage.objects o on o.bucket_id = 'documents' and o.name = f.name
+  where f.name ~ ('^' || p_project_id::text || '/[0-9a-f]{64}(-snapshot-[0-9]{1,9}\.(png|jpg))?$')
     and f.name not in (select public.project_archive_standard_objects(p_project_id))
   order by f.name, f.package nulls last, f.source;
 $$;
@@ -264,12 +266,74 @@ begin
 end;
 $$;
 
--- 6. The check results, as the screens show them ----------------------------------------------
+-- 6. The check results and the submitted revisions, as the screens show them ---------------------
 
--- The rows of displayed_check_result for every check of the archive's project, for its current
--- owner or a deployment administrator: the same state, masking and validation status as
--- shown_result, without the member's scope (reads_check), which an administrator who is no
--- member does not have and which the archive does not narrow.
+-- A result as shown_result shows it (state, fire safety masking, the result a not-applicable one
+-- replaced), without the member's scope (reads_check), which a deployment administrator who is
+-- no member does not have. Called only by the two functions below.
+create function public.project_archive_shown(p_result_id uuid)
+returns table (displayed_state text, assurance public.assurance_level, reason text,
+  snapshot jsonb, value_num text, value_den text, value_decimal text, unit text,
+  certificate jsonb, engine_output jsonb, proof jsonb, displayed_computed_state text,
+  computed_indicative boolean, computed_assurance public.assurance_level)
+language sql stable security definer set search_path = '' as $$
+  select d.displayed_state,
+    case when m.masked then null else r.assurance end,
+    case when m.masked then null else r.reason end,
+    case when m.masked then null else r.snapshot end,
+    case when m.masked then null else r.value_num end,
+    case when m.masked then null else r.value_den end,
+    case when m.masked then null else r.value_decimal end,
+    case when m.masked then null else r.unit end,
+    case when m.masked then null else r.certificate end,
+    case when m.masked then null else r.engine_output end,
+    case when m.masked then null else r.proof end,
+    k.displayed_state, k.indicative,
+    case when k.displayed_state = 'not_shown_fire_safety' then null else k.assurance end
+  from public.check_result r
+  cross join lateral (
+    select public.displayed_result_state(r.check_id, r.state::text, r.rule, r.rule_version,
+      r.requirement_version_id) as displayed_state
+    offset 0
+  ) d
+  cross join lateral (select d.displayed_state = 'not_shown_fire_safety' as masked) m
+  left join lateral (
+    select public.displayed_result_state(x.check_id, x.state::text, x.rule, x.rule_version,
+        x.requirement_version_id) as displayed_state,
+      x.rule_version is not null and public.subject_status('rule', x.rule::text, x.rule_version)
+        <> 'validated' as indicative,
+      x.assurance
+    from public.check_result x
+    where r.state = 'not_applicable' and x.check_id = r.check_id and x.seq < r.seq
+      and x.state <> 'not_applicable'
+    order by x.seq desc limit 1
+  ) k on true
+  where r.id = p_result_id;
+$$;
+
+-- The project of an archive whose part 0 the caller downloaded in the last 15 minutes: the rows
+-- below are read only while that part is built, never without its download recorded.
+create function public.require_archive_reader(p_archive_id uuid) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_project uuid;
+begin
+  perform public.require_aal2();
+  select a.project_id into v_project from public.project_archive a where a.id = p_archive_id;
+  perform public.require_project_archiver(v_project);
+  if not exists (
+    select 1 from public.project_archive_download d
+    where d.archive_id = p_archive_id and d.part = 0 and d.actor_id = auth.uid()
+      and d.created_at > now() - interval '15 minutes'
+  ) then
+    raise exception 'part 0 of archive % was not downloaded', p_archive_id
+      using errcode = 'insufficient_privilege';
+  end if;
+  return v_project;
+end;
+$$;
+
+-- The rows of displayed_check_result for every check of the archive's project.
 create function public.project_archive_results(p_archive_id uuid)
 returns table (id uuid, seq bigint, project_id uuid, check_id uuid,
   assurance public.assurance_level, requirement_version_id uuid, input_ids uuid[],
@@ -283,57 +347,76 @@ declare
   v_project uuid;
 begin
   perform public.require_aal2();
-  select a.project_id into v_project from public.project_archive a where a.id = p_archive_id;
-  perform public.require_project_archiver(v_project);
+  v_project := public.require_archive_reader(p_archive_id);
   return query
-  select r.id, r.seq, r.project_id, r.check_id,
-    case when m.masked then null else r.assurance end,
-    r.requirement_version_id, r.input_ids, r.snapshot_digest, r.rule, r.rule_version,
-    r.actor_id, r.created_at,
-    case when m.masked then null else r.reason end,
-    case when m.masked then null else r.snapshot end,
-    case when m.masked then null else r.value_num end,
-    case when m.masked then null else r.value_den end,
-    case when m.masked then null else r.value_decimal end,
-    case when m.masked then null else r.unit end,
-    case when m.masked then null else r.certificate end,
-    case when m.masked then null else r.engine_output end,
-    case when m.masked then null else r.proof end,
+  select r.id, r.seq, r.project_id, r.check_id, s.assurance, r.requirement_version_id,
+    r.input_ids, r.snapshot_digest, r.rule, r.rule_version, r.actor_id, r.created_at,
+    s.reason, s.snapshot, s.value_num, s.value_den, s.value_decimal, s.unit, s.certificate,
+    s.engine_output, s.proof,
     case when r.rule_version is not null
       then public.subject_status('rule', r.rule::text, r.rule_version) end,
     r.rule_version is not null
       and public.subject_status('rule', r.rule::text, r.rule_version) <> 'validated',
-    d.displayed_state, k.displayed_state, k.indicative,
+    s.displayed_state, s.displayed_computed_state, s.computed_indicative,
     not exists (select 1 from public.check_result y where y.check_id = r.check_id
       and y.seq > r.seq)
   from public.check_result r
-  cross join lateral (
-    select public.displayed_result_state(r.check_id, r.state::text, r.rule, r.rule_version,
-      r.requirement_version_id) as displayed_state
-    offset 0
-  ) d
-  cross join lateral (select d.displayed_state = 'not_shown_fire_safety' as masked) m
-  left join lateral (
-    select public.displayed_result_state(x.check_id, x.state::text, x.rule, x.rule_version,
-        x.requirement_version_id) as displayed_state,
-      x.rule_version is not null and public.subject_status('rule', x.rule::text, x.rule_version)
-        <> 'validated' as indicative
-    from public.check_result x
-    where r.state = 'not_applicable' and x.check_id = r.check_id and x.seq < r.seq
-      and x.state <> 'not_applicable'
-    order by x.seq desc limit 1
-  ) k on true
+  left join lateral public.project_archive_shown(r.id) s on true
   where r.project_id = v_project
   order by r.id;
 end;
 $$;
 
+-- The checks of each submitted revision as revision_checks shows them: revision.content keeps
+-- the states as they were, which the fire safety masking hides, so it is never archived.
+create function public.project_archive_revision_checks(p_archive_id uuid)
+returns table (revision_id uuid, ordinal integer, check_id uuid, object text, result_id uuid,
+  state text, assurance public.assurance_level, computed_state text,
+  computed_assurance public.assurance_level, indicative boolean, computed_indicative boolean,
+  unstated boolean, acknowledged boolean)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_project uuid;
+begin
+  perform public.require_aal2();
+  v_project := public.require_archive_reader(p_archive_id);
+  return query
+  select r.id, c.ordinal::integer, (c.item ->> 'check_id')::uuid, c.item ->> 'object', x.id,
+    s.displayed_state, s.assurance, s.displayed_computed_state, s.computed_assurance,
+    coalesce(x.rule_version is not null
+      and public.subject_status('rule', x.rule::text, x.rule_version) <> 'validated', false),
+    coalesce(s.computed_indicative, false),
+    x.id is not null and x.id = any (unstated.ids),
+    x.id is not null and x.id = any (acknowledged.ids)
+  from public.revision r
+  cross join lateral (
+    select coalesce(array_agg(u.result_id), '{}') as ids from public.revision_unstated(r.id) u
+  ) unstated
+  cross join lateral (
+    select coalesce(array_agg(i), '{}') as ids from public.revision_acknowledged(r.id) i
+  ) acknowledged
+  cross join lateral jsonb_array_elements(r.content) with ordinality c (item, ordinal)
+  left join public.check_result x on x.id = (c.item ->> 'result_id')::uuid
+  left join lateral public.project_archive_shown(x.id) s on true
+  where r.project_id = v_project
+  order by r.seq, c.ordinal;
+end;
+$$;
+
+-- A BCF snapshot is stored under its project, named after its digest (the importer's name): a
+-- path of any other shape is refused from now on (rows already written are not checked again).
+alter table public.comment add constraint comment_snapshot_name check (
+  snapshot_path is null
+  or snapshot_path ~ ('^' || project_id::text || '/[0-9a-f]{64}-snapshot-[0-9]{1,9}\.(png|jpg)$')
+) not valid;
+
 -- 7. Grants ---------------------------------------------------------------------------------------
 
 revoke execute on function public.require_project_archiver, public.project_archive_standard_objects,
   public.project_archive_files, public.request_project_archive, public.project_archive_part,
-  public.project_archive_results
+  public.project_archive_shown, public.require_archive_reader, public.project_archive_results,
+  public.project_archive_revision_checks
   from public, anon, authenticated;
 grant execute on function public.request_project_archive, public.project_archive_part,
-  public.project_archive_results
+  public.project_archive_results, public.project_archive_revision_checks
   to authenticated;

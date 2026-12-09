@@ -39,7 +39,12 @@ export const COPIES: readonly {
     columns: ["citation_passage"],
   },
   { table: "question", via: { fragment: "fragment_id" }, columns: ["passage"] },
-  { table: "requirement_version", via: { fragment: "fragment_id" }, columns: ["passage"] },
+  // `text` restates the passage in one sentence: a paraphrase of a standard is left out too.
+  {
+    table: "requirement_version",
+    via: { fragment: "fragment_id" },
+    columns: ["passage", "text"],
+  },
   { table: "smoke_zone", via: { fragment: "fragment_id" }, columns: ["passage"] },
   { table: "sprinkler_installation_row", via: { fragment: "fragment_id" }, columns: ["passage"] },
 ];
@@ -75,6 +80,23 @@ export const DISPLAYED_CHECK_RESULT = [
   "is_current",
 ] as const;
 
+/** The checks of each submitted revision, as the screens show them (revision_checks). */
+export const REVISION_CHECKS = [
+  "revision_id",
+  "ordinal",
+  "check_id",
+  "object",
+  "result_id",
+  "state",
+  "assurance",
+  "computed_state",
+  "computed_assurance",
+  "indicative",
+  "computed_indicative",
+  "unstated",
+  "acknowledged",
+] as const;
+
 /**
  * The registers, as workbooks of one sheet per table (header: the columns' identifiers). Every
  * other archived table is in the JSON lines only.
@@ -108,6 +130,7 @@ export const REGISTERS: Record<string, readonly string[]> = {
     "rule_check",
     "check_input",
     "displayed_check_result",
+    "revision_check",
   ],
   changeOrders: ["change_order", "change_order_status_entry", "change_order_remark"],
   questions: ["question", "question_event", "pm_question", "pm_question_event"],

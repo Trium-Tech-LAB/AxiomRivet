@@ -8710,6 +8710,16 @@ isOneToOne: false
               "actor_id": string,"assurance": Database["public"]['Enums']["assurance_level"],"certificate": Json,"check_id": string,"computed_indicative": boolean,"created_at": string,"displayed_computed_state": string,"displayed_state": string,"engine_output": Json,"id": string,"indicative": boolean,"input_ids": (string)[],"is_current": boolean,"project_id": string,"proof": Json,"reason": string,"requirement_version_id": string,"rule": Database["public"]['Enums']["check_rule"],"rule_version": number,"seq": number,"snapshot": Json,"snapshot_digest": string,"unit": string,"validation_status": Database["public"]['Enums']["validation_status"],"value_decimal": string,"value_den": string,"value_num": string
             }[]
                            },
+"project_archive_revision_checks":
+{ Args: { "p_archive_id": string }; Returns: {
+              "acknowledged": boolean,"assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"computed_assurance": Database["public"]['Enums']["assurance_level"],"computed_indicative": boolean,"computed_state": string,"indicative": boolean,"object": string,"ordinal": number,"result_id": string,"revision_id": string,"state": string,"unstated": boolean
+            }[]
+                           },
+"project_archive_shown":
+{ Args: { "p_result_id": string }; Returns: {
+              "assurance": Database["public"]['Enums']["assurance_level"],"certificate": Json,"computed_assurance": Database["public"]['Enums']["assurance_level"],"computed_indicative": boolean,"displayed_computed_state": string,"displayed_state": string,"engine_output": Json,"proof": Json,"reason": string,"snapshot": Json,"unit": string,"value_decimal": string,"value_den": string,"value_num": string
+            }[]
+                           },
 "project_archive_standard_objects":
 { Args: { "p_project_id": string }; Returns: string[]
                            },
@@ -9055,6 +9065,9 @@ isOneToOne: false
                            },
 "require_approval_form_actor":
 { Args: { "p_project_id": string }; Returns: undefined
+                           },
+"require_archive_reader":
+{ Args: { "p_archive_id": string }; Returns: string
                            },
 "require_confirmed_list":
 { Args: { "p_confirmed_ids": (string)[],"p_party_id": string,"p_work_package_ids": (string)[] }; Returns: undefined

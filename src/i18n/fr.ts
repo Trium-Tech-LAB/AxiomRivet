@@ -4015,6 +4015,8 @@ export const fr: Messages = {
         deployment:
           "ce qui relève du déploiement plutôt que du projet (comptes, réglages, envois d'e-mails).",
       },
+      quotes:
+        "Une réponse, une proposition ou une note écrite par une personne ou proposée par le modèle peut citer un passage qu'elle cite en source, celui d'une norme compris : ce texte est gardé tel qu'il a été écrit.",
       listsTitle: "Fichiers listés à part",
       unlisted:
         "Stockés sous le projet mais nommés par aucune ligne (un dépôt que personne n'a confirmé, par exemple), non inclus : {count}. Ils sont nommés dans manifest.json.",

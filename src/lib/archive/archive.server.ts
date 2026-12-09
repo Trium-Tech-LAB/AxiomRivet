@@ -21,6 +21,7 @@ import {
   DISPLAYED_CHECK_RESULT,
   dropTenderChildren,
   REGISTERS,
+  REVISION_CHECKS,
   type Row,
   type Scope,
 } from "./rules";
@@ -33,6 +34,8 @@ type AnyClient = SupabaseClient;
 /** A part holds at most this many bytes of files; a larger file is a part of its own. */
 export const PART_MAX_BYTES = 100 * 1024 * 1024;
 const PAGE = 1000;
+/** A stored object's name, as the importers write it: the project, then the digest. */
+const STORED_NAME = /^[0-9a-f-]{36}\/[0-9a-f]{64}(-snapshot-\d{1,9}\.(png|jpg))?$/;
 
 const planItem = (v: unknown) => {
   const i = v as { name: string; sha256: string | null; source: string; bytes: number | null };
@@ -102,16 +105,23 @@ async function every(
   query: (
     from: number,
     to: number,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null; count: number | null }>,
 ): Promise<Row[]> {
   const out: Row[] = [];
+  let total: number | null = null;
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await query(from, from + PAGE - 1);
+    const { data, error, count } = await query(from, from + PAGE - 1);
     if (error) throw new Error(error.message);
+    total ??= count;
     const rows = (data ?? []) as Row[];
     out.push(...rows);
-    if (rows.length < PAGE) return out;
+    if (rows.length < PAGE) break;
   }
+  // A server that serves fewer rows per page than asked would end the loop early: never a
+  // silently short archive.
+  if (total === null || out.length !== total)
+    throw new Error(`archive: read ${out.length} rows of ${total ?? "an unknown count"}`);
+  return out;
 }
 
 /** One archived table's rows, with only its listed columns, in a stable order. */
@@ -124,7 +134,7 @@ function readTable(
   return every((from, to) => {
     let q = service
       .from(table)
-      .select(columns.join(","))
+      .select(columns.join(","), { count: "exact" })
       .eq(table === "project" ? "id" : "project_id", projectId);
     // `id` where there is one; else every column, so that pages neither repeat nor skip a row.
     for (const c of columns.includes("id") ? ["id"] : columns) q = q.order(c);
@@ -140,9 +150,9 @@ const jsonLines = (rows: Row[]) =>
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /**
- * Part 0: every archived table as JSON lines, the registers as workbooks, the project's rows of
- * the audit chain up to the head frozen at the request, the anchors after them, and the manifest
- * in the locale active now.
+ * Part 0, read when it is downloaded: every archived table as JSON lines, the registers as
+ * workbooks, the project's rows of the audit chain read after them, the anchors after those, and
+ * the manifest in the locale active now. The files are those the request planned.
  */
 async function rowsPart(
   supabase: Client,
@@ -188,10 +198,18 @@ async function rowsPart(
   tables.displayed_check_result = archiveRows(
     "displayed_check_result",
     await every((from, to) =>
-      supabase.rpc("project_archive_results", { p_archive_id: frame.archiveId }).range(from, to),
+      supabase
+        .rpc("project_archive_results", { p_archive_id: frame.archiveId }, { count: "exact" })
+        .range(from, to),
     ),
     scope,
   ).rows;
+  // The checks of each submitted revision, as revision_checks shows them.
+  tables.revision_check = await every((from, to) =>
+    supabase
+      .rpc("project_archive_revision_checks", { p_archive_id: frame.archiveId }, { count: "exact" })
+      .range(from, to),
+  );
   for (const [table, rows] of Object.entries(tables)) {
     entries[`data/${table}.jsonl`] = jsonLines(rows);
     counts[table] = rows.length;
@@ -206,6 +224,7 @@ async function rowsPart(
         .from("audit_event")
         .select(
           "seq, project_id, actor_id, action, table_name, row_id, snapshot_digest, created_at, payload, prev_hash, hash",
+          { count: "exact" },
         )
         .eq("project_id", projectId)
         .order("seq")
@@ -234,7 +253,11 @@ async function rowsPart(
     for (const name of names) {
       const rows = tables[name] ?? [];
       const columns =
-        name === "displayed_check_result" ? DISPLAYED_CHECK_RESULT : (ARCHIVED[name] ?? []);
+        name === "displayed_check_result"
+          ? DISPLAYED_CHECK_RESULT
+          : name === "revision_check"
+            ? REVISION_CHECKS
+            : (ARCHIVED[name] ?? []);
       const sheet = workbook.addWorksheet(name.slice(0, 31));
       sheet.addRow([...columns]).font = { bold: true };
       for (const r of rows) sheet.addRow(columns.map((c) => cell(r[c])));
@@ -369,6 +392,8 @@ export function manifestText(
     `- ${t("archive.manifest.leftOut.secrets")}`,
     `- ${t("archive.manifest.leftOut.deployment")}`,
     "",
+    t("archive.manifest.quotes"),
+    "",
     `## ${t("archive.manifest.listsTitle")}`,
     "",
     t("archive.manifest.unlisted", { count: v.unlisted }),
@@ -387,8 +412,8 @@ async function filesPart(service: Client, projectId: string, items: Item[]) {
   const missing: string[] = [];
   const mismatched: string[] = [];
   for (const item of items) {
-    // The name comes from the database; it is still checked to lie under the project.
-    if (!item.name.startsWith(`${projectId}/`)) {
+    // The name comes from the database; it is still checked to be a stored name of the project.
+    if (!STORED_NAME.test(item.name) || !item.name.startsWith(`${projectId}/`)) {
       missing.push(item.name);
       continue;
     }

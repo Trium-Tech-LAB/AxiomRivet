@@ -3954,6 +3954,8 @@ export const en = {
         deployment:
           "what belongs to the deployment rather than to the project (accounts, settings, e-mail deliveries).",
       },
+      quotes:
+        "A reply, a proposal or a note written by a person or proposed by the model may quote a passage it cites, a standard's included: such text is kept as it was written.",
       listsTitle: "Files listed apart",
       unlisted:
         "Stored under the project but named by no row (a drop nobody confirmed, for instance), not included: {count}. They are named in manifest.json.",

@@ -311,7 +311,7 @@ describe("the catalog (design test 2)", () => {
         'name_file_reviewer', 'start_reviewer_codes', 'save_approval_form_template',
         'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread',
         'require_project_archiver', 'request_project_archive', 'project_archive_part',
-        'project_archive_results'])
+        'project_archive_results', 'require_archive_reader', 'project_archive_revision_checks'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -769,6 +769,7 @@ describe("the catalog (design test 2)", () => {
       projectArchive: [
         "project_archive_part",
         "project_archive_results",
+        "project_archive_revision_checks",
         "request_project_archive",
       ],
       // Deployment-wide, or no project data.

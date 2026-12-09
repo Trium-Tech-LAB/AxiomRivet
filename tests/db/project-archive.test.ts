@@ -168,6 +168,28 @@ describe("the tables the archive reads", () => {
       expect(["tender", "deployment"], table).toContain(LEFT_OUT[table]);
   });
 
+  it("archives no column a member may not select, but the ones named here", () => {
+    // Columns the server reads for the archive although a session reads them only through a
+    // function: the invitations of the project (their e-mail addresses), the e-mail events and
+    // the citations of a duration value.
+    const allowed = new Set([
+      ...(ARCHIVED.invitation ?? []).map((c) => `invitation.${c}`),
+      ...(ARCHIVED.mail_event ?? []).map((c) => `mail_event.${c}`),
+      "project_duration_value.citation_fragment_id",
+      "project_duration_value.citation_passage",
+    ]);
+    const refused = ownerSql(`select string_agg(c.table_name || '.' || c.column_name, ',')
+      from information_schema.columns c where c.table_schema = 'public'
+      and not has_column_privilege('authenticated',
+        format('public.%I', c.table_name), c.column_name, 'select')`)
+      .split(",")
+      .filter((c) => {
+        const [table, column] = c.split(".");
+        return (ARCHIVED[table ?? ""] ?? []).includes(column ?? "") && !allowed.has(c);
+      });
+    expect(refused).toEqual([]);
+  });
+
   it("gives the service role no read of the tender file", () => {
     expect(
       ownerSql(`select bool_or(has_table_privilege('service_role', c.oid, 'select'))
@@ -194,6 +216,43 @@ describe("who archives a project", () => {
     expect(asked.ok).toBe(true);
     const archives = await listArchives(admin.db, t.projectId);
     expect(archives.length).toBeGreaterThan(0);
+  });
+
+  it("reads the check results only for a part 0 its reader downloaded", async () => {
+    const asked = await requestArchive(t.owner.db, t.projectId);
+    if (!asked.ok) throw new Error(asked.error);
+    const before = await t.owner.db.rpc("project_archive_results", {
+      p_archive_id: asked.archiveId,
+    });
+    expect(before.error?.code).toBe("42501");
+    const zero = await buildPart(t.owner.db, asked.archiveId, 0, "en");
+    expect(zero.ok).toBe(true);
+    const after = await t.owner.db.rpc("project_archive_results", {
+      p_archive_id: asked.archiveId,
+    });
+    expect(after.error).toBeNull();
+    const other = await admin.db.rpc("project_archive_revision_checks", {
+      p_archive_id: asked.archiveId,
+    });
+    expect(other.error?.code).toBe("42501");
+  });
+
+  it("refuses a BCF snapshot stored outside the project's own names", async () => {
+    const other = randomUUID();
+    const refused = await t.owner.db.from("comment").insert({
+      project_id: t.projectId,
+      document_id: randomUUID(),
+      ordinal: 999,
+      snapshot_path: `${t.projectId}/../${other}/${"a".repeat(64)}-snapshot-0.png`,
+    } as never);
+    expect(refused.error).not.toBeNull();
+    expect(() =>
+      ownerSql(`insert into public.comment (project_id, document_id, ordinal, anchor,
+          original_text, snapshot_path)
+        select '${t.projectId}', d.id, 999, '{"kind": "bcf"}', 'A remark',
+          '${t.projectId}/../${other}/${"a".repeat(64)}-snapshot-0.png'
+        from public.document d where d.project_id = '${t.projectId}' limit 1`),
+    ).toThrow(/comment_snapshot_name/);
   });
 
   it("refuses a part to a member who is not the owner, and a part that does not exist", async () => {
