@@ -19,14 +19,17 @@ export type SavedMapping = {
   sheet: string;
   mapping: { comment: string } & Partial<Record<Exclude<MappedField, "comment">, string | null>>;
   codeCell: string | null;
+  /** Set when the mapping fits a row other than the detected header row of this file. */
+  headerRow?: number;
 };
 
 type StoredColumns = Partial<Record<MappedField, { column: string; header: string }>>;
 
 /**
  * The project's latest mapping that fits this file: same sheet name and, for every mapped column,
- * the header the column had when the mapping was saved. A file whose layout changed gets none and
- * goes through the mapping screen again.
+ * the header the column had when the mapping was saved, on the detected header row or else on
+ * another of the first rows (a title block the detection reads as headers). A file whose layout
+ * changed gets none and goes through the mapping screen again.
  */
 export async function findSavedMapping(
   supabase: Client,
@@ -44,10 +47,17 @@ export async function findSavedMapping(
     const sheet = sheets.find((s) => s.name === row.sheet);
     if (!sheet) continue;
     const columns = row.columns as StoredColumns;
-    const headers = new Map(sheet.columns.map((c) => [c.letter, c.header]));
-    const fits = Object.values(columns).every((c) => c && headers.get(c.column) === c.header);
-    if (!fits || !columns.comment) continue;
+    if (!columns.comment) continue;
+    const fits = (candidate: SheetPreview["columns"]) => {
+      const headers = new Map(candidate.map((c) => [c.letter, c.header]));
+      return Object.values(columns).every((c) => c && headers.get(c.column) === c.header);
+    };
+    const other = fits(sheet.columns)
+      ? undefined
+      : sheet.rows?.find((r) => r.row !== sheet.headerRow && fits(r.columns))?.row;
+    if (!fits(sheet.columns) && other === undefined) continue;
     return {
+      ...(other !== undefined && { headerRow: other }),
       sheet: row.sheet,
       mapping: {
         comment: columns.comment.column,

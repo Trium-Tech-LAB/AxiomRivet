@@ -638,6 +638,8 @@ export const fr: Messages = {
     },
     import: "Importer les remarques",
     codeCell: "Cellule du code de visa (ex. B1)",
+    headerRow: "Ligne des en-têtes de colonnes",
+    headerRowOption: "Ligne {row} : {headers}",
     savedMapping: "Correspondance du projet utilisée.",
     changeMapping: "Modifier",
     duplicate: "Ce fichier a déjà été importé. Rien n'a été dupliqué.",
@@ -1107,6 +1109,24 @@ export const fr: Messages = {
       written_acceptance: "Acceptation écrite",
       meeting_minutes: "Compte rendu de réunion",
       note: "Note",
+      reply_sent: "Réponse validée envoyée",
+    },
+    repliesSent: {
+      proposal: {
+        one: "{count} remarque dont la réponse validée figure dans cet export est encore ouverte dans le suivi. Une fois le fichier envoyé au maître d'œuvre, enregistrez-la comme répondue.",
+        other:
+          "{count} remarques dont la réponse validée figure dans cet export sont encore ouvertes dans le suivi. Une fois le fichier envoyé au maître d'œuvre, enregistrez-les comme répondues.",
+      },
+      record: {
+        one: "Fichier envoyé : enregistrer {count} remarque comme répondue",
+        other: "Fichier envoyé : enregistrer {count} remarques comme répondues",
+      },
+      recorded: {
+        one: "{count} remarque enregistrée comme répondue.",
+        other: "{count} remarques enregistrées comme répondues.",
+      },
+      refused:
+        "Non enregistré : le suivi de ces remarques ne relève pas de votre rôle ou de vos lots.",
     },
     recorded: "Enregistré par {who} le {date} : {source}",
     notRecorded: "Aucun statut enregistré : ouverte.",
@@ -1246,6 +1266,8 @@ export const fr: Messages = {
       callCap:
         "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
+      verdictWord:
+        "Non validée : la réponse énonce un verdict (relevé : {words}). L'outil signale des écarts et ne certifie rien, il n'écrit donc pas ce mot dans une réponse. Reformulez-la (dites ce qui a été vérifié et sur quel passage), puis validez.",
     },
     progress: "{done} sur {total} remarques qualifiées",
     searchFallback: {
@@ -1267,6 +1289,12 @@ export const fr: Messages = {
     reject: "Rejeter",
   },
   export: {
+    replyWithheld: "Réponse non écrite : sa formulation est à reprendre sur l'écran de relecture.",
+    withheld: {
+      one: "{count} réponse n'a pas été écrite : sa formulation contient un mot que l'outil n'écrit jamais. Reprenez-la sur l'écran de relecture, puis exportez de nouveau.",
+      other:
+        "{count} réponses n'ont pas été écrites : leur formulation contient un mot que l'outil n'écrit jamais. Reprenez-les sur l'écran de relecture, puis exportez de nouveau.",
+    },
     checksSheet: "Vérifications",
     checkHeaders: {
       deliverable: "Livrable",
@@ -1423,6 +1451,10 @@ export const fr: Messages = {
         "La liste des vérifications de sécurité incendie à acquitter a changé depuis votre lecture : relisez-la.",
       wrongStage:
         "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       noAccount: "Aucun compte n'a cet e-mail.",
@@ -2663,6 +2695,23 @@ export const fr: Messages = {
     },
   },
   register: {
+    noteChecks: {
+      title: "Vérifications de la note lue à l'indice {index}",
+      count: " : {count}",
+      none: "Aucune vérification sur la note lue à cet indice.",
+      blocking: {
+        one: "{count} vérification retient l'approbation de cet indice : elle montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart ou une règle révisée depuis. L'approbation l'attend, sauf si la dernière révision de la note a été approuvée dans le circuit des vérifications et que rien n'a changé depuis.",
+        other:
+          "{count} vérifications retiennent l'approbation de cet indice : chacune montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart ou une règle révisée depuis. L'approbation les attend, sauf si la dernière révision de la note a été approuvée dans le circuit des vérifications et que rien n'a changé depuis.",
+      },
+      earlierIndex: {
+        one: "Indice {index} : {count} vérification",
+        other: "Indice {index} : {count} vérifications",
+      },
+      earlier:
+        "Ces vérifications d'un indice antérieur montraient un écart ou étaient à relancer, et aucune révision approuvée ne les couvre. Elles ne retiennent pas l'approbation de cet indice : assurez-vous qu'il y répond.",
+      open: "Ouvrir les vérifications",
+    },
     open: "Livrables",
     title: "Livrables",
     empty: "Aucun document : ajoutez-en un ou importez une liste.",
@@ -2707,7 +2756,7 @@ export const fr: Messages = {
       deposit: "À déposer",
       visa: "Visa",
       sort: "Tri",
-      code: "Code à associer",
+      code: "Code de visa à saisir ou à associer",
       done: "Cycle terminé",
     },
     statuses: { to_do: "À faire", in_progress: "En cours", validated: "Validé" },
@@ -2758,6 +2807,9 @@ export const fr: Messages = {
       indexFile: "Fichier de l'indice (facultatif)",
       indexFileHint:
         "Importé comme document d'exécution de cet indice, pour être lu : une note de calcul n'est vérifiée qu'une fois son inventaire réglé.",
+      verifyReason: "Motif pour vérifier sans les passages non examinés",
+      returnCode: "Code du visa reçu",
+      recordReturnCode: "Enregistrer le code",
       verify: "Vérifié",
       approve: "Approuver",
       returnIt: "Renvoyer",
@@ -2787,6 +2839,12 @@ export const fr: Messages = {
       drop: "Écarter",
       kept: "gardé",
       dropped: "écarté",
+      contract: "Statut contractuel : {status} ({basis})",
+      contractValidated: "validé par une personne",
+      contractProposed: "proposé, non validé",
+      contractRework:
+        "Envoyée en reprise : vérifiez qui la supporte avant que le bureau d'études ne reprenne le document.",
+      contractBeforeRework: "À trancher avant toute reprise demandée au bureau d'études.",
     },
     add: {
       open: "Ajouter un document",
@@ -2959,6 +3017,10 @@ export const fr: Messages = {
       stale: "Refusé.",
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
@@ -3185,6 +3247,10 @@ export const fr: Messages = {
     errors: {
       forbidden: "Votre rôle ne permet pas cette action.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       linkRule: "Refusé : ces documents sont déjà liés ainsi, ou c'était déjà retiré ou levé.",
@@ -4378,6 +4444,14 @@ export const fr: Messages = {
     counts:
       "{checked} vérifiés par le moteur \u00b7 {reviewed} revus par une personne \u00b7 {notApplicable} sans objet \u00b7 {pending} en attente \u00b7 {rejected} rejetés",
     noVerdict: "Des décomptes seulement, jamais un verdict unique sur la note.",
+    coverageLeft:
+      "{examined} passages chiffrés examinés sur {total}. La vérification de l'indice attend le reste, ou le motif du vérificateur pour le laisser de côté.",
+    coverageDone: "{total} passages chiffrés, tous examinés.",
+    coverageWithoutItem: {
+      one: "{count} passage examiné n'a donné aucun élément : le passage n'a rien proposé à vérifier, ou sa proposition a été refusée. Relisez-le en cas de doute sur la note, et ajoutez à la main ce qui manque.",
+      other:
+        "{count} passages examinés n'ont donné aucun élément : le passage n'a rien proposé à vérifier, ou sa proposition a été refusée. Relisez-les en cas de doute sur la note, et ajoutez à la main ce qui manque.",
+    },
     pendingBlock:
       "Tant qu'un élément est en attente, la note ne sort pas de la vérification interne.",
     noInventory:
