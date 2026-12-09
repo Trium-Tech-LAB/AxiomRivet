@@ -1097,6 +1097,23 @@ export const en = {
       written_acceptance: "Written acceptance",
       meeting_minutes: "Meeting minutes",
       note: "Note",
+      reply_sent: "Validated reply sent",
+    },
+    repliesSent: {
+      proposal: {
+        one: "{count} remark with a validated reply in this export is still open in the follow-up. Once the file is sent to the project manager, record it as answered.",
+        other:
+          "{count} remarks with a validated reply in this export are still open in the follow-up. Once the file is sent to the project manager, record them as answered.",
+      },
+      record: {
+        one: "File sent: record {count} remark as answered",
+        other: "File sent: record {count} remarks as answered",
+      },
+      recorded: {
+        one: "{count} remark recorded as answered.",
+        other: "{count} remarks recorded as answered.",
+      },
+      refused: "Not recorded: following these remarks is not within your role or work packages.",
     },
     recorded: "Recorded by {who} on {date}: {source}",
     notRecorded: "No status recorded: open.",

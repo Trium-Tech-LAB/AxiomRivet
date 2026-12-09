@@ -14,6 +14,11 @@ export const STATUS_SOURCES = [
   "note",
 ] as const;
 export type StatusSource = (typeof STATUS_SOURCES)[number];
+/**
+ * The sources a recorded status may show: those a person picks, and `reply_sent`, written when a
+ * person confirms after an export that the validated replies were sent (audit lot 4).
+ */
+export type RecordedSource = StatusSource | "reply_sent";
 export const DUE_SOURCES = ["manual", "sheet", "delay", "calibrated", "frozen"] as const;
 /** How a frozen due date came to be (R40): communicated by an export, confirmed, or accepted. */
 export const DUE_ORIGINS = ["exported", "confirmed", "accepted"] as const;
@@ -170,4 +175,17 @@ export const acceptDueProposalFn = createServerFn({ method: "POST" })
       p_expected_on: data.expectedOn,
     });
     return outcome(error);
+  });
+
+/**
+ * Records as answered the remarks an export wrote a validated reply for, once a person says the
+ * sheet was sent. Returns how many were recorded: a remark answered or closed meanwhile is left.
+ */
+export const recordRepliesSentFn = createServerFn({ method: "POST" })
+  .validator(z.object({ commentIds: z.array(z.uuid()).min(1).max(5000) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const recorded = await supabase.rpc("record_replies_sent", { p_comment_ids: data.commentIds });
+    if (recorded.error) return { ...outcome(recorded.error), recorded: 0 };
+    return { ok: true as const, recorded: recorded.data };
   });

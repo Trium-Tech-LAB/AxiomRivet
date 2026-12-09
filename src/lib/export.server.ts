@@ -196,6 +196,7 @@ function followColumns(
     | "written_acceptance"
     | "meeting_minutes"
     | "note"
+    | "reply_sent"
     | null;
   return {
     workPackage: row.work_package_id

@@ -1109,6 +1109,24 @@ export const fr: Messages = {
       written_acceptance: "Acceptation écrite",
       meeting_minutes: "Compte rendu de réunion",
       note: "Note",
+      reply_sent: "Réponse validée envoyée",
+    },
+    repliesSent: {
+      proposal: {
+        one: "{count} remarque dont la réponse validée figure dans cet export est encore ouverte dans le suivi. Une fois le fichier envoyé au maître d'œuvre, enregistrez-la comme répondue.",
+        other:
+          "{count} remarques dont la réponse validée figure dans cet export sont encore ouvertes dans le suivi. Une fois le fichier envoyé au maître d'œuvre, enregistrez-les comme répondues.",
+      },
+      record: {
+        one: "Fichier envoyé : enregistrer {count} remarque comme répondue",
+        other: "Fichier envoyé : enregistrer {count} remarques comme répondues",
+      },
+      recorded: {
+        one: "{count} remarque enregistrée comme répondue.",
+        other: "{count} remarques enregistrées comme répondues.",
+      },
+      refused:
+        "Non enregistré : le suivi de ces remarques ne relève pas de votre rôle ou de vos lots.",
     },
     recorded: "Enregistré par {who} le {date} : {source}",
     notRecorded: "Aucun statut enregistré : ouverte.",
