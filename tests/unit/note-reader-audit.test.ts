@@ -113,6 +113,11 @@ describe("a compound unit that goes on in brackets", () => {
     expect(read("I²t 12 kA²s")).toEqual([["12", "ka2s", "let_through_energy", "12 kA²s"]]);
     // A specific heat goes on: not an enthalpy.
     expect(read("cp 1,005 kJ/kg.K").map((r) => r[2])).not.toContain("specific_enthalpy");
+    for (const heat of ["cp 4,18 kJ/kg°C", "cp 1,005 kJ/kg K", "cp 4180 J/kg°C", "cp 1005 J/kgK"])
+      expect(
+        read(heat).map((r) => r[2]),
+        heat,
+      ).not.toContain("specific_enthalpy");
   });
 
   it("reads the flows per area the engine converts", () => {

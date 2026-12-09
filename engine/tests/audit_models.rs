@@ -230,11 +230,11 @@ fn nr_curve_band_by_band() {
     assert_eq!(state(&out), "not_verifiable", "{out}");
 }
 
-// R113: an invented k = 115 A.s^0.5/mm2 on 2.5 mm2: (k S)^2 = 287.5^2 = 82656.25 A2s; 1000 A for
+// R113: an invented k = 101 A.s^0.5/mm2 (FAB-STD) on 2.5 mm2: (k S)^2 = 252.5^2 = 63756.25 A2s; 1000 A for
 // 0.04 s is 40 000 A2s.
 fn conductor() -> Value {
     json!({
-        "adiabatic_factor": q("115", "A.s^0.5/mm2"),
+        "adiabatic_factor": q("101", "A.s^0.5/mm2"),
         "cross_section": q("2,5", "mm2"),
         "fault_current": q("1000", "A"),
         "breaking_time": q("0,04", "s"),
@@ -245,14 +245,14 @@ fn conductor() -> Value {
 fn thermal_withstand_of_a_conductor() {
     let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("0", "%")));
     assert_eq!(state(&out), "satisfied", "{out}");
-    assert_eq!(rat(&out["value"]), r(330_625, 4));
+    assert_eq!(rat(&out["value"]), r(255_025, 4));
     assert_eq!(rat(&out["effective_bound"]), r(40_000, 1));
-    // A margin of 100 % (80 000 A2s) holds, 110 % (84 000 A2s) does not.
-    let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("100", "%")));
+    // A margin of 50 % (60 000 A2s) holds, 60 % (64 000 A2s) does not.
+    let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("50", "%")));
     assert_eq!(state(&out), "satisfied", "{out}");
-    let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("110", "%")));
+    let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("60", "%")));
     assert_eq!(state(&out), "violated", "{out}");
-    let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("0,04", "kA2s")));
+    let out = eval(req("conductor_thermal_withstand", "ge", conductor(), q("0,02", "kA2s")));
     assert_eq!(state(&out), "satisfied", "{out}");
     // The let-through energy the device's data states, instead of I^2 t.
     let energy = with(without(without(conductor(), "fault_current"), "breaking_time"), "let_through_energy", q("0,09", "kA²s"));
@@ -263,6 +263,10 @@ fn thermal_withstand_of_a_conductor() {
     let both = with(conductor(), "let_through_energy", q("30", "kA2s"));
     let out = eval(req("conductor_thermal_withstand", "ge", both, q("0", "%")));
     assert_eq!(reason(&out), "unexpected_input:fault_current");
+    // The energy with a breaking time but no current names the input given.
+    let timed = with(energy.clone(), "breaking_time", q("40", "ms"));
+    let out = eval(req("conductor_thermal_withstand", "ge", timed, q("0", "%")));
+    assert_eq!(reason(&out), "unexpected_input:breaking_time");
     let out = eval(req("conductor_thermal_withstand", "ge", without(conductor(), "breaking_time"), q("0", "%")));
     assert_eq!(reason(&out), "missing_input:breaking_time");
     let neither = without(without(conductor(), "fault_current"), "breaking_time");
@@ -272,10 +276,10 @@ fn thermal_withstand_of_a_conductor() {
     let ms = with(conductor(), "breaking_time", q("40", "ms"));
     let out = eval(req("conductor_thermal_withstand", "ge", ms, q("0", "%")));
     assert_eq!(rat(&out["effective_bound"]), r(40_000, 1), "{out}");
-    // k per square metre: 115e6 A.s^0.5/m2 is the same factor.
-    let si = with(conductor(), "adiabatic_factor", q("115000000", "A.s^0.5/m2"));
+    // k per square metre: 101e6 A.s^0.5/m2 is the same factor.
+    let si = with(conductor(), "adiabatic_factor", q("101000000", "A.s^0.5/m2"));
     let out = eval(req("conductor_thermal_withstand", "ge", si, q("0", "%")));
-    assert_eq!(rat(&out["value"]), r(330_625, 4), "{out}");
+    assert_eq!(rat(&out["value"]), r(255_025, 4), "{out}");
 }
 
 // R114: a neutral or protective conductor against the minimum of an invented table.

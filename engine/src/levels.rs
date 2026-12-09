@@ -272,7 +272,7 @@ pub(crate) fn chain(request: &Request, inputs: &Inputs) -> Result<Computed, Stri
 /// that band (a value a person validated with its source), both in decibels. A = the largest
 /// excess of a level over its limit, zero when every band is within; B = the threshold, a margin
 /// in decibels, at most (`le` only: a strict comparison would fail on a room within every band
-/// with a margin of zero). The band in excess the most is named by the value shown.
+/// with a margin of zero). Only the excess is shown: the band in excess the most is not named.
 pub(crate) fn band_excess(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
     let n = inputs.count("band", false)?;
     let mut largest = zero();

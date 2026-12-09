@@ -64,17 +64,17 @@ const bands = {
   "band.3.limit": q("34,5", "dB"),
 };
 
-/** (115 x 2.5)^2 = 82 656.25 A2s against 1000 A for 0.04 s, 40 000 A2s. */
+/** An invented k (FAB-STD): (101 x 2.5)^2 = 63 756.25 A2s against 1000 A for 0.04 s, 40 000 A2s. */
 const conductor = {
-  adiabatic_factor: q("115", "A.s^0.5/mm2"),
+  adiabatic_factor: q("101", "A.s^0.5/mm2"),
   cross_section: q("2,5", "mm2"),
   fault_current: q("1000", "A"),
   breaking_time: q("0,04", "s"),
 };
 const deviceEnergy = {
-  adiabatic_factor: q("115", "A.s^0.5/mm2"),
+  adiabatic_factor: q("101", "A.s^0.5/mm2"),
   cross_section: q("2,5", "mm2"),
-  let_through_energy: q("0,08", "kA²s"),
+  let_through_energy: q("0,062", "kA²s"),
 };
 
 const section = (s: string) => ({
@@ -115,8 +115,8 @@ const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
   ],
   [
     "thermal withstand from the current and the time (R113)",
-    request("conductor_thermal_withstand", conductor, q("100", "%"), "ge"),
-    request("conductor_thermal_withstand", conductor, q("110", "%"), "ge"),
+    request("conductor_thermal_withstand", conductor, q("50", "%"), "ge"),
+    request("conductor_thermal_withstand", conductor, q("60", "%"), "ge"),
   ],
   [
     "thermal withstand from the let-through energy (R113)",

@@ -283,7 +283,11 @@ indicative result". Every example below is fabricated, every curve invented.
   h_out||, B = the threshold (a power, or a ratio of the recomputed power), maximum. The
   enthalpies are read in kJ/kg or J/kg (a dimension of its own, `specific_enthalpy`) from the note
   or its psychrometric table, validated by a person: the tool computes no enthalpy from a
-  temperature and a humidity. Example: 3600 m³/h × 1.2 kg/m³ × (50 − 30) kJ/kg = 24 kW.
+  temperature and a humidity. Example: 3600 m³/h × 1.2 kg/m³ × (50 − 30) kJ/kg = 24 kW. An
+  enthalpy is entered as a number of zero or more: outdoor air below about 0 °C, whose enthalpy is
+  negative on the usual reference, cannot be entered, so a heating coil on fresh air in winter is
+  not checked by this rule (a limit, not a refusal stated by the engine). A specific heat written
+  next to it ("kJ/kg°C", "kJ/kg K") is not read as an enthalpy.
 - **NR curve band by band (`nr_band_limit`, R112).** Inputs `band.N.level` and `band.N.limit`,
   each in unweighted dB (a level in dB(A) is refused: `dimension_mismatch`), the limit being the
   value of the curve the deployment imported (R17) for that band, validated by a person with its

@@ -189,15 +189,15 @@ const CASES: Case[] = [
     },
     violated: { "band.2.level": ["41", "dB"] },
   },
-  // R113: (115 x 2.5)^2 = 82 656.25 A2s against 1000 A for 0.04 s plus 100 %, 80 000 A2s; for
-  // 0.05 s, 100 000 A2s.
+  // R113: an invented k (FAB-STD), (101 x 2.5)^2 = 63 756.25 A2s, against 1000 A for 0.04 s plus
+  // 50 %, 60 000 A2s; for 0.05 s, 75 000 A2s.
   {
     name: "thermal withstand",
     rule: "conductor_thermal_withstand",
     trade: "electrical_power",
-    quantity: R("ratio", "ge", "100", "%"),
+    quantity: R("ratio", "ge", "50", "%"),
     satisfied: {
-      adiabatic_factor: ["115", "A.s^0.5/mm2"],
+      adiabatic_factor: ["101", "A.s^0.5/mm2"],
       cross_section: ["2,5", "mm2"],
       fault_current: ["1000", "A"],
       breaking_time: ["0,04", "s"],
@@ -242,7 +242,7 @@ describe("the calculation models after the 1.7 audit, through the database, the 
       "electrical_power",
     );
     await enterAll(id, {
-      adiabatic_factor: ["115", "A.s^0.5/mm2"],
+      adiabatic_factor: ["101", "A.s^0.5/mm2"],
       cross_section: ["2,5", "mm2"],
       let_through_energy: ["0,09", "kA²s"],
     });

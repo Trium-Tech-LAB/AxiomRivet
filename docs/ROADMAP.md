@@ -2416,7 +2416,7 @@ static or total pressure, Icu or Ics), whose mix-up the dimension check does not
 | R106 | The four models corrected: insulation with its surface resistance, heat losses wall by wall, certificates of up to 1000 digits, groups of outlets beyond 100 | R77, R29a, R25b, R75 | as the rules they change | no |
 | R107 | Specific fan power | R24, R19a | rational | no |
 | R108 | Cooling or heating coil by enthalpy | R25, R19a | rational | no |
-| R109 | Voltage drop cumulated from the origin | R52 | square roots bracketed (R25b) | no |
+| R109 | Voltage drop cumulated from the origin | R52 | exact sum (rational) | no |
 | R110 | Pressure drop of a valve from its Kv | R73 | rational | no |
 | R111 | Sprinkler demand from the heads in operation | R65 | rational | yes |
 | R112 | Sound levels band by band against an imported NR curve | R26, R17 | rational | no |

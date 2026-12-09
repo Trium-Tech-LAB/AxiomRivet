@@ -1177,7 +1177,8 @@ fn withstand(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
             &current * &current * time * BigRational::from_integer(BigInt::from(3600))
         }
         // Either the energy, or the current and the time; never both, never a part.
-        (true, _, _) => return Err("unexpected_input:fault_current".into()),
+        (true, true, _) => return Err("unexpected_input:fault_current".into()),
+        (true, false, true) => return Err("unexpected_input:breaking_time".into()),
         (false, false, _) => return Err("missing_input:let_through_energy".into()),
         (false, true, false) => return Err("missing_input:breaking_time".into()),
     };
