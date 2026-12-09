@@ -361,13 +361,37 @@ const CHECK_COLUMNS = [
  * One sheet of checks: one row per check, its latest result. Each row speaks of one requirement
  * on one object; the sheet states nothing about a document or the project as a whole.
  */
+/** R96: the index each check set up again was carried from, by the check's id. */
+async function carriedIndices(
+  supabase: SupabaseClient<Database>,
+  checks: { id: string; deliverable_id: string | null }[],
+  deliverables: { id: string; note_document_id: string | null }[],
+  carried: { check_id: string; earlier_check_id: string }[],
+) {
+  const noteOf = new Map(deliverables.map((d) => [d.id, d.note_document_id]));
+  const earlierNote = new Map(
+    carried.map((c) => [
+      c.check_id,
+      noteOf.get(checks.find((k) => k.id === c.earlier_check_id)?.deliverable_id ?? "") ?? null,
+    ]),
+  );
+  const ids = [...new Set([...earlierNote.values()].filter((d): d is string => !!d))];
+  if (ids.length === 0) return new Map<string, string>();
+  const documents = await supabase.from("document").select("id, index_label").in("id", ids);
+  if (documents.error) throw new Error(documents.error.message);
+  const labelOf = new Map((documents.data ?? []).map((d) => [d.id, d.index_label ?? ""]));
+  return new Map(
+    [...earlierNote].flatMap(([check, note]) => (note ? [[check, labelOf.get(note) ?? ""]] : [])),
+  );
+}
+
 async function addChecksSheet(
   workbook: ExcelJS.Workbook,
   supabase: SupabaseClient<Database>,
   projectId: string,
   locale: Locale,
 ) {
-  const [checks, inputs, results, decisions, deliverables, clauses, states, settings] =
+  const [checks, inputs, results, decisions, deliverables, clauses, states, settings, carried] =
     await Promise.all([
       supabase
         .from("rule_check")
@@ -382,14 +406,22 @@ async function addChecksSheet(
         .eq("project_id", projectId)
         .eq("is_current", true),
       supabase.from("requirement_decision").select("*").eq("project_id", projectId),
-      supabase.from("deliverable").select("id, title").eq("project_id", projectId),
+      supabase
+        .from("deliverable")
+        .select("id, title, note_document_id")
+        .eq("project_id", projectId),
       supabase.from("reference_clause").select("id, clause").eq("project_id", projectId),
       // The state the checks screen shows now: a result whose requirement version, input value or
       // rule version has since changed is to revalidate, and the sheet says so (the audit of 1.7).
       supabase.rpc("checks_as_of", { p_project_id: projectId }),
       readReferenceSettings(supabase),
+      // R96: a check of a note set up again from the previous index's check.
+      supabase
+        .from("note_check_carry")
+        .select("check_id, earlier_check_id")
+        .eq("project_id", projectId),
     ]);
-  for (const r of [checks, inputs, results, decisions, deliverables, clauses, states])
+  for (const r of [checks, inputs, results, decisions, deliverables, clauses, states, carried])
     if (r.error) throw new Error(r.error.message);
   if ((checks.data ?? []).length === 0) return;
   const t = (key: MessageKey) => translate(locale, key);
@@ -404,6 +436,12 @@ async function addChecksSheet(
   const titleOf = new Map((deliverables.data ?? []).map((d) => [d.id, d.title]));
   const clauseOf = new Map((clauses.data ?? []).map((c) => [c.id, c.clause]));
   const stateNow = new Map((states.data ?? []).map((s) => [s.check_id, s]));
+  const carriedIndex = await carriedIndices(
+    supabase,
+    checks.data ?? [],
+    deliverables.data ?? [],
+    carried.data ?? [],
+  );
   for (const check of checks.data ?? []) {
     const result = (results.data ?? []).find((r) => r.check_id === check.id);
     const now = stateNow.get(check.id);
@@ -468,7 +506,13 @@ async function addChecksSheet(
       // A result recorded under the emergency illuminance rule names it (a check set up before its
       // requirement became an emergency lighting one).
       rule: translate(locale, `checks.rules.${result?.rule ?? check.rule}`),
-      inputs: values.join("\n"),
+      inputs: [
+        carriedIndex.has(check.id) &&
+          translate(locale, "export.carriedInputs", { index: carriedIndex.get(check.id) ?? "" }),
+        ...values,
+      ]
+        .filter(Boolean)
+        .join("\n"),
       value: result?.value_num
         ? `${result.value_num}/${result.value_den} (${result.value_decimal} ${result.unit})`
         : "",

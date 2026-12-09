@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { NoteCarryPanel } from "@/components/notes/NoteCarryPanel";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -172,6 +173,14 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
       )}
       {errorAlert}
       {data.canDecide && <AddItemForm documentId={note.document_id} />}
+      {data.canDecide && earlierIndex(note, data) && (
+        <NoteCarryPanel
+          documentId={note.document_id}
+          earlierIndex={earlierIndex(note, data)}
+          lines={note.items.filter((i) => i.status !== "rejected")}
+          canCheck={data.canCheck}
+        />
+      )}
       <ul className="flex flex-col gap-3">
         {note.items.map((item) => (
           <ItemCard key={item.item_id} item={item} data={data} checks={noteChecks(note)} />
@@ -179,6 +188,20 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
       </ul>
     </section>
   );
+}
+
+/**
+ * R96: the index of the note of the same register entry imported just before this one, at another
+ * index, as a hint for the carry-over button; the server decides which note is the previous one.
+ */
+function earlierIndex(note: Note, data: Data): string | null {
+  const earlier = data.notes.filter(
+    (n) =>
+      n.entry_id === note.entry_id &&
+      n.index_label !== note.index_label &&
+      n.imported_at < note.imported_at,
+  );
+  return earlier.at(-1)?.index_label ?? null;
 }
 
 /** The checks items of this note opened, once each: the checks another item may fill (R19a). */
@@ -218,6 +241,12 @@ function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: Note
         {item.origin === "llm" && (
           <span className="text-xs text-muted-foreground">
             {t("notes.fromModel")} &middot; {t("notes.indicative")}
+          </span>
+        )}
+        {item.carried_from_index && (
+          <span data-testid="item-carried" className="text-xs text-muted-foreground">
+            {t("notes.carriedFrom", { index: item.carried_from_index })} &middot;{" "}
+            {t("notes.indicative")}
           </span>
         )}
         {item.decidedBy && (
@@ -269,6 +298,9 @@ function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: Note
           {item.indicative && ` · ${t("notes.indicative")}`}
           {item.input_name && ` · ${t("notes.fills", { input: inputLabel(t, item.input_name) })}`}
         </p>
+      )}
+      {item.carried_from_index && !data.external && (
+        <FeedbackButton kind="note_item" subjectId={item.row_id} />
       )}
       {item.origin === "llm" && !data.external && item.proposalId && (
         <FeedbackButton kind="note_item" subjectId={item.proposalId} />
