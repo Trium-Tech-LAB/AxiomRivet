@@ -57,7 +57,7 @@ export const getSnags = createServerFn({ method: "GET" })
       supabase
         .from("snag_list")
         .select(
-          "id, file_name, created_at, source_rows, read_rows, unread, snag_sheet_mapping(columns)",
+          "id, file_name, created_at, source_rows, read_rows, unread, snag_sheet_mapping(id, sheet_name, header_row, columns)",
         )
         .eq("project_id", data.projectId)
         .order("seq", { ascending: false })
@@ -103,7 +103,17 @@ export const getSnags = createServerFn({ method: "GET" })
             writesBack: Boolean(listColumns?.success && listColumns.data.status),
           }
         : null,
-      mapping,
+      // The mapping offered for the next list: the latest imported list's (a mapping saved by an
+      // import that then failed is not offered), else the latest saved.
+      mapping:
+        latest?.snag_sheet_mapping && listColumns?.success
+          ? {
+              id: latest.snag_sheet_mapping.id,
+              sheetName: latest.snag_sheet_mapping.sheet_name,
+              headerRow: latest.snag_sheet_mapping.header_row,
+              columns: listColumns.data,
+            }
+          : mapping,
     };
   });
 
@@ -142,7 +152,13 @@ export const importSnagListFn = createServerFn({ method: "POST" })
   .validator(formData)
   .handler(async ({ data }): Promise<SnagImportResult> => {
     const { supabase } = await requireUser();
-    const parsed = snagMappingSchema.safeParse(JSON.parse(String(data.get("mapping") ?? "{}")));
+    let raw: unknown;
+    try {
+      raw = JSON.parse(String(data.get("mapping") ?? "{}"));
+    } catch {
+      return { ok: false, error: "invalid" };
+    }
+    const parsed = snagMappingSchema.safeParse(raw);
     if (!parsed.success) return { ok: false, error: "invalid" };
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false, error: upload.error };

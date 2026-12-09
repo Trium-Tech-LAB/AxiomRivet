@@ -68,7 +68,6 @@ export type SnagImportResult =
         | "unknownSheet"
         | "layoutChanged"
         | "tooManyRows"
-        | "sameHeader"
         | ReturnType<typeof snagRefusal>;
     };
 
@@ -85,8 +84,6 @@ export async function importSnagList(
   bytes: Uint8Array,
   mapping: SnagMapping,
 ): Promise<SnagImportResult> {
-  const headers = Object.values(mapping.columns).map((c) => c.header.trim());
-  if (new Set(headers).size < headers.length) return { ok: false, error: "sameHeader" };
   // The object's folder is the project id as the database writes it.
   if (projectId !== projectId.toLowerCase()) return { ok: false, error: "forbidden" };
   const allowed = await supabase.rpc("snag_may_import", { p_project_id: projectId });

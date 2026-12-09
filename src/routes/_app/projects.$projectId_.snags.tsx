@@ -54,10 +54,16 @@ function download(fileName: string, base64: string) {
   URL.revokeObjectURL(url);
 }
 
+/** A calendar day as written, or the Paris day of an instant, as every date of the view. */
 function useDay() {
   const locale = useLocale();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone: "UTC" });
-  return (iso: string) => date.format(new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso));
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone: "UTC" });
+  const instant = new Intl.DateTimeFormat(locale, {
+    dateStyle: "short",
+    timeZone: "Europe/Paris",
+  });
+  return (iso: string) =>
+    iso.length === 10 ? day.format(new Date(`${iso}T00:00:00Z`)) : instant.format(new Date(iso));
 }
 
 const refusalKey = (e: SnagRefusal): MessageKey => `snags.errors.${e}`;
@@ -400,7 +406,12 @@ function ListPanel({ loaded }: { loaded: Loaded }) {
                 onClick={async () => {
                   setMessage(null);
                   setFailure(null);
-                  const done = await writeBack({ data: { listId: list.id } });
+                  let done: Awaited<ReturnType<typeof writeBack>>;
+                  try {
+                    done = await writeBack({ data: { listId: list.id } });
+                  } catch {
+                    return setFailure(t("snags.errors.failed"));
+                  }
                   if (!done.ok) return setFailure(t(`snags.errors.${done.error}`));
                   download(done.fileName, done.base64);
                   setMessage(
@@ -445,7 +456,6 @@ const IMPORT_ERRORS = new Set<string>([
   "unknownSheet",
   "layoutChanged",
   "tooManyRows",
-  "sameHeader",
   "missingFile",
   "fileTooLarge",
   "unsupportedFormat",
@@ -469,7 +479,10 @@ function ImportPanel({ loaded }: { loaded: Loaded }) {
   const [pending, setPending] = useState(false);
   const projectId = loaded.project.id;
   const sheet = sheets?.[sheetIndex];
-  const headers = sheet?.rows?.find((r) => r.row === headerRow)?.columns ?? sheet?.columns ?? [];
+  // The headers of the chosen row only: never another row's, which the server would refuse.
+  const headers =
+    sheet?.rows?.find((r) => r.row === headerRow)?.columns ??
+    (sheet && headerRow === sheet.headerRow ? sheet.columns : []);
   const form = (f: File) => {
     const body = new FormData();
     body.set("projectId", projectId);
@@ -481,8 +494,11 @@ function ImportPanel({ loaded }: { loaded: Loaded }) {
   // The saved mapping, offered again when the chosen sheet still has its headers.
   const prefill = (s: SheetPreview) => {
     const saved = loaded.mapping;
-    if (saved && saved.sheetName === s.name) {
-      const row = s.rows?.find((r) => r.row === saved.headerRow);
+    const row =
+      saved && saved.sheetName === s.name
+        ? s.rows?.find((r) => r.row === saved.headerRow)
+        : undefined;
+    if (saved && row) {
       const found = Object.fromEntries(
         Object.entries(saved.columns).flatMap(([field, c]) =>
           row?.columns.some((h) => h.letter === c.column && h.header === c.header)

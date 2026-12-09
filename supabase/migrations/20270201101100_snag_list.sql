@@ -15,7 +15,10 @@
 -- Its states are inserted rows written by a person (no row: open): `cleared` as we state it,
 -- `accepted` or `refused` as the project manager answered, `reopened`. Each has the date the
 -- person states. Its work package, assignee and due date are set by a person, each assignment
--- row stating all three (an imported work package and due date stand until one is recorded).
+-- row stating all three. The work package and the due date in force are those of the latest
+-- assignment, unless a list imported after it gives another than the list the assignment was
+-- made on (the project manager moved the date or the package since): then that list's. The
+-- assignee is the latest assignment's.
 -- The states are written back into the stored sheet through the list's own mapping, every
 -- other cell untouched (src/lib/snags/writeback.server.ts).
 --
@@ -206,20 +209,43 @@ language sql stable security definer set search_path = '' as $$
       array['administrator', 'change_manager']::public.project_role[]);
 $$;
 
-/** The work package in force for a snag: the latest assignment's, else its latest line's. */
+/**
+ * A value in force for a snag: its latest line's when no assignment exists; else the latest
+ * assignment's (null there means none), unless the latest line, imported after it, gives a value
+ * other than the line in force when the assignment was made (the project manager changed it).
+ */
+create function public.snag_value_in_force(
+  p_assigned boolean, p_assigned_at timestamptz, p_assigned_value anyelement,
+  p_line_at timestamptz, p_line_value anyelement, p_line_then anyelement
+) returns anyelement
+language sql immutable set search_path = '' as $$
+  select case
+    when not p_assigned then p_line_value
+    when p_line_value is not null and p_line_at > p_assigned_at
+      and p_line_value is distinct from p_line_then then p_line_value
+    else p_assigned_value
+  end;
+$$;
+
+/** The work package in force for a snag (snag_value_in_force). */
 create function public.snag_package(p_snag_id uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
-  select case when a.id is not null then a.work_package_id else l.work_package_id end
+  select public.snag_value_in_force(a.id is not null, a.created_at, a.work_package_id,
+    l.created_at, l.work_package_id, b.work_package_id)
   from public.snag s
   left join lateral (
-    select x.id, x.work_package_id from public.snag_assignment x
+    select x.id, x.created_at, x.work_package_id from public.snag_assignment x
     where x.snag_id = s.id order by x.seq desc limit 1
   ) a on true
   left join lateral (
-    select y.work_package_id from public.snag_line y
+    select y.created_at, y.work_package_id from public.snag_line y
     where y.snag_id = s.id order by y.seq desc limit 1
   ) l on true
+  left join lateral (
+    select y.work_package_id from public.snag_line y
+    where y.snag_id = s.id and y.created_at <= a.created_at order by y.seq desc limit 1
+  ) b on true
   where s.id = p_snag_id;
 $$;
 
@@ -237,9 +263,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 create policy snag_sheet_mapping_select on public.snag_sheet_mapping for select to authenticated
-  using ((select public.access_level(project_id)) = 'full');
+  using (project_id in (select public.full_projects()));
 create policy snag_list_select on public.snag_list for select to authenticated
-  using ((select public.access_level(project_id)) = 'full');
+  using (project_id in (select public.full_projects()));
 create policy snag_select on public.snag for select to authenticated
   using (public.snag_readable(id));
 create policy snag_line_select on public.snag_line for select to authenticated
@@ -485,19 +511,26 @@ language sql stable security definer set search_path = '' as $$
     select s.id, s.reference, y.description, y.location, y.work_package_text, y.due_text,
       y.due_on as imported_due_on, y.list_id, y.row_number,
       y.list_id = (select id from latest) as in_latest_list,
-      case when a.id is not null then a.work_package_id else y.work_package_id end
-        as work_package_id,
+      public.snag_value_in_force(a.id is not null, a.created_at, a.work_package_id,
+        y.created_at, y.work_package_id, b.work_package_id) as work_package_id,
       a.assignee_id,
-      case when a.id is not null then a.due_on else y.due_on end as due_on,
+      public.snag_value_in_force(a.id is not null, a.created_at, a.due_on, y.created_at,
+        y.due_on, b.due_on) as due_on,
       coalesce(c.state::text, 'open') as state, c.stated_on
     from public.snag s
     join lateral (
       select z.* from public.snag_line z where z.snag_id = s.id order by z.seq desc limit 1
     ) y on true
     left join lateral (
-      select x.id, x.work_package_id, x.assignee_id, x.due_on from public.snag_assignment x
+      select x.id, x.created_at, x.work_package_id, x.assignee_id, x.due_on
+      from public.snag_assignment x
       where x.snag_id = s.id order by x.seq desc limit 1
     ) a on true
+    -- The line in force when the latest assignment was made.
+    left join lateral (
+      select z.work_package_id, z.due_on from public.snag_line z
+      where z.snag_id = s.id and z.created_at <= a.created_at order by z.seq desc limit 1
+    ) b on true
     left join lateral (
       select x.state, x.stated_on from public.snag_state x
       where x.snag_id = s.id order by x.seq desc limit 1
@@ -586,7 +619,8 @@ $$;
 
 -- 7. Grants ---------------------------------------------------------------------------------------
 
-revoke execute on function public.snag_sheet_columns_valid, public.snag_reader,
+revoke execute on function public.snag_sheet_columns_valid, public.snag_value_in_force,
+  public.snag_reader,
   public.snag_actor, public.snag_importer, public.snag_package, public.snag_readable,
   public.save_snag_sheet_mapping, public.snag_may_import, public.record_snag_list,
   public.snag_assignable, public.assign_snag, public.snag_status_of, public.record_snag_state,

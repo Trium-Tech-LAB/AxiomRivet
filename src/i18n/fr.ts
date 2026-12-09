@@ -4061,7 +4061,7 @@ export const fr: Messages = {
       layoutChanged:
         "L'en-tête d'une colonne associée diffère de l'association : associez à nouveau les colonnes.",
       tooManyRows: "La feuille contient plus de réserves qu'une liste ne peut en tenir.",
-      sameHeader: "Deux colonnes associées ont le même en-tête.",
+      failed: "Le fichier n'a pas pu être produit. Réessayez.",
       noStatusColumn: "L'association de cette liste n'a pas de colonne d'état.",
       fileChanged: "La feuille conservée n'est pas celle qui a été importée.",
       missingFile: "Choisissez un fichier.",
@@ -5895,6 +5895,7 @@ export const fr: Messages = {
       remarks_due_soon: "Remarques à échéance proche (fenêtre de chaque projet)",
       interfaces_overdue: "Éléments d'interface en retard",
       pm_questions_overdue: "Questions au maître d'œuvre en retard",
+      snags_overdue: "Réserves de réception en retard",
       supplies_to_order_soon:
         "Approvisionnements à commander bientôt, fiche technique non approuvée (fenêtre de chaque projet)",
     },

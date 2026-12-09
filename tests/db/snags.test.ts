@@ -370,6 +370,15 @@ describe("R104 writing the states back", () => {
 
 describe("R104 a list issued again", () => {
   it("keeps the states of the snags it names again and lists apart those it drops", async () => {
+    // A person moves R-1's due date before the list is issued again with the same date.
+    const r1 = await snagOf(t.owner.db, "R-1");
+    await must(
+      t.owner.db.rpc("assign_snag", {
+        p_snag_id: r1.id,
+        p_work_package_id: t.A,
+        p_due_on: inDays(30),
+      }),
+    );
     const second = await workbook([
       ["R-1", "Grille non fixée", "CVC", "31/01/2027"],
       ["R-3", "Tableau non repéré", "ELEC", null],
@@ -379,7 +388,12 @@ describe("R104 a list issued again", () => {
     expect(done).toMatchObject({ ok: true, read: 3, carried: 2, added: 1, absent: 2 });
     const rows = await readSnags(t.owner.db, t.projectId);
     const byRef = new Map(rows.map((r) => [r.reference, r]));
-    expect(byRef.get("R-1")).toMatchObject({ state: "accepted", inLatestList: true });
+    // The person's date stands: the project manager did not change R-1's.
+    expect(byRef.get("R-1")).toMatchObject({
+      state: "accepted",
+      inLatestList: true,
+      dueOn: inDays(30),
+    });
     expect(byRef.get("R-3")).toMatchObject({ state: "cleared", inLatestList: true });
     expect(byRef.get("R-2")).toMatchObject({ inLatestList: false, assigneeId: t.limitedA.userId });
     expect(byRef.get("R-7")).toMatchObject({ state: "open", inLatestList: true });
@@ -387,6 +401,19 @@ describe("R104 a list issued again", () => {
     const counts = countSnags(rows, TODAY);
     expect(counts.absent).toBe(2);
     expect(counts.overdue).toBe(0);
+    // A list that moves R-1's date: the project manager's new date is in force.
+    const third = await workbook([
+      ["R-1", "Grille non fixée", "CVC", "28/02/2027"],
+      ["R-3", "Tableau non repéré", "ELEC", null],
+      ["R-7", "Nouvelle réserve", "CVC", null],
+    ]);
+    expect(
+      await importSnagList(t.owner.db, t.projectId, "opr-3.xlsx", third, mapping),
+    ).toMatchObject({ ok: true, carried: 3, added: 0, absent: 0 });
+    expect(await snagOf(t.owner.db, "R-1")).toMatchObject({
+      dueOn: "2027-02-28",
+      workPackageId: t.A,
+    });
     // The same mapping is used again, not saved twice.
     expect(
       await must(t.owner.db.from("snag_sheet_mapping").select("id").eq("project_id", t.projectId)),

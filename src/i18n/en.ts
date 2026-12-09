@@ -4002,7 +4002,7 @@ export const en = {
       unknownSheet: "This sheet is not in the file.",
       layoutChanged: "A mapped column's header differs from the mapping: map the columns again.",
       tooManyRows: "The sheet holds more snags than one list can.",
-      sameHeader: "Two mapped columns have the same header.",
+      failed: "The file could not be produced. Try again.",
       noStatusColumn: "The mapping of this list has no state column.",
       fileChanged: "The stored sheet is not the one imported.",
       missingFile: "Choose a file.",
@@ -5811,6 +5811,7 @@ export const en = {
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",
       pm_questions_overdue: "Overdue questions to the project manager",
+      snags_overdue: "Overdue handover snags",
       supplies_to_order_soon:
         "Supplies to order soon, datasheet not approved (each project's window)",
     },

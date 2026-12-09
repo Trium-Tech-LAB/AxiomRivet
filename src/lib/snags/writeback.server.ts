@@ -39,7 +39,7 @@ export type SnagWriteBack =
       ok: true;
       bytes: Uint8Array;
       fileName: string;
-      /** Snags whose state was written. */
+      /** Snags whose state cell was written. */
       written: number;
       /** Snags with no state recorded: their row is left as the project manager wrote it. */
       untouched: number;
@@ -77,29 +77,32 @@ export async function writeBackSnagSheet(
     throw error;
   }
 
-  const writes: CellWrite[] = [];
-  let written = 0;
-  let untouched = 0;
-  for (const r of list.rows) {
-    if (r.state === "open") {
-      untouched++;
-      continue;
-    }
-    written++;
-    writes.push({
-      cell: `${status.column}${r.row}`,
-      text: translate(locale, `snags.states.${r.state}`),
-    });
-    const date = list.columns.statusDate;
-    if (date && r.statedOn) writes.push({ cell: `${date.column}${r.row}`, text: r.statedOn });
-  }
-  const filled = fillCells(bytes, list.sheetName, writes, { replace: true });
+  // The state cells first; a row whose state cell is blocked (a formula, a merged cell) gets no
+  // date either, so that no row shows a date without its state.
+  const stated = list.rows.filter((r) => r.state !== "open");
+  const states: CellWrite[] = stated.map((r) => ({
+    cell: `${status.column}${r.row}`,
+    text: translate(locale, `snags.states.${r.state}`),
+  }));
+  const first = fillCells(bytes, list.sheetName, states, { replace: true });
+  const blocked = new Set(first.blocked);
+  const kept = stated.filter((r) => !blocked.has(`${status.column}${r.row}`));
+  const date = list.columns.statusDate;
+  const dates: CellWrite[] = date
+    ? kept.flatMap((r) =>
+        r.statedOn ? [{ cell: `${date.column}${r.row}`, text: r.statedOn }] : [],
+      )
+    : [];
+  const second =
+    dates.length > 0
+      ? fillCells(first.bytes, list.sheetName, dates, { replace: true })
+      : { bytes: first.bytes, blocked: [] as string[] };
   return {
     ok: true,
-    bytes: filled.bytes,
+    bytes: second.bytes,
     fileName: list.fileName,
-    written,
-    untouched,
-    notWritten: filled.blocked,
+    written: kept.length,
+    untouched: list.rows.length - stated.length,
+    notWritten: [...first.blocked, ...second.blocked],
   };
 }

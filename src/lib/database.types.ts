@@ -9646,6 +9646,9 @@ isOneToOne: false
               "state": Database["public"]['Enums']["snag_status"],"stated_on": string
             }[]
                            },
+"snag_value_in_force":
+{ Args: { "p_assigned": boolean,"p_assigned_at": string,"p_assigned_value": unknown,"p_line_at": string,"p_line_then": unknown,"p_line_value": unknown }; Returns: unknown
+                           },
 "snapshot_digest":
 { Args: { "p_snapshot": Json }; Returns: string
                            },
