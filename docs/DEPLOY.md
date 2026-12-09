@@ -125,6 +125,16 @@ Other traffic, none of it carrying content:
 - With the domain option and Let's Encrypt, the certificate authority learns the domain name.
 - Backups leave only if you copy them off, which you should (see [Backups](#backups-and-restore)).
 
+**The tender file is apart.** The file an offer was priced from (version 1.8) holds prices. Its
+text goes to the LLM provider only when a deployment administrator turns on "Tender file: text
+sent to the model" on the model settings screen; the setting is off after an install or an
+upgrade, and each change is a row of the audit trail. Once on, a member who writes the tender
+file may start a run on the tender pieces they choose: one call per fragment of those pieces,
+the fragment's text as written, amounts included, up to the cap that member confirmed after the
+estimate. Nothing of the tender file is sent by any other task. Turning the setting off stops
+the runs at their next call; a call already sent is not recalled. Read the provider's terms
+(next section) with those prices in mind before turning it on.
+
 Safe default: no LLM key at all. The tool then refuses to assess (`NoProviderError`) rather than
 send anything; `LLM_PROVIDER=simulated` gives a deterministic stand-in for a trial with fabricated
 documents.
@@ -509,7 +519,9 @@ several more; each upgrade builds a new image beside the earlier ones, which
 
 Two rights concern the whole deployment rather than a project: a **validator** records that a
 rule or a model-based feature was reviewed (`validated`, `withdrawn`), and a **deployment
-administrator** changes the model provider on the settings screen. The application holds the
+administrator** changes the model provider on the settings screen and decides there whether
+the text of a tender file may go to it (off by default, see
+[What leaves the server](#what-leaves-the-server)). The application holds the
 service-role key while it runs, so neither it nor any account can grant these rights: only the
 database owner does, in SQL, on the server. Each grant is an inserted row in the audit trail; the
 latest row of an account wins, and the same statement with `'revoke'` withdraws the right. Open

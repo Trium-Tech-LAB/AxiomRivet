@@ -28,8 +28,8 @@
 -- Error codes: 42501 refusal, in the same words for an unknown row and a row of a project the
 -- caller does not write; AR124 the deployment's setting is off; AR125 nothing is left to
 -- examine, or the cap is outside what is left; AR126 a fate is recorded on a validated variant
--- or option only; 23514 a passage that is not found word for word, or a text that holds an
--- amount.
+-- or option only; AR127 a passage that is not found word for word; 23514 a text, an article
+-- or a tag that holds an amount or is not one line of the allowed length.
 
 -- 1. The deployment's setting ---------------------------------------------------------------------
 

@@ -171,7 +171,8 @@ for (const locale of ["en", "fr"] as const) {
     await expect(figure("questions").getByTestId("tender-handover-count")).toHaveText("1");
     // Every figure of the sheet opens the list it counts: as many items as it says.
     const figures = await page.locator("details[data-figure]").all();
-    expect(figures.length).toBe(16);
+    // Two groups, nine figures each (the ninth: the offer assumptions of R90).
+    expect(figures.length).toBe(18);
     for (const each of figures) {
       await each.locator("summary").click();
       const said = Number(await each.getByTestId("tender-handover-count").textContent());
@@ -196,7 +197,7 @@ for (const locale of ["en", "fr"] as const) {
       page.getByRole("button", { name: t("tender.handover.export.button") }).click(),
     );
     expect(sheet.book.worksheets.map((s) => s.name)).toEqual(
-      (["figures", "pieces", "pairs", "watchPoints", "questions"] as const).map((name) =>
+      (["figures", "pieces", "pairs", "watchPoints", "questions", "items"] as const).map((name) =>
         t(`tender.handover.export.sheets.${name}`),
       ),
     );
