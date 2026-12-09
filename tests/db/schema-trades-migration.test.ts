@@ -107,7 +107,9 @@ select jsonb_build_object(
   'current_requirement', ${rows("public.current_requirement", NEW_VERSION_COLUMNS)},
   'rule_check', ${rows("public.rule_check")},
   'check_result', ${rows("public.check_result")},
-  'current_check_result', ${rows("public.current_check_result")},
+  'latest_check_result', ${rows(
+    "(select distinct on (r.check_id) r.* from public.check_result r order by r.check_id, r.seq desc)",
+  )},
   'search_fragments', ${rows(
     `public.search_fragments('${P}', 'vitesse air gaines désenfumage', array['3.2'])`,
     " - 'piece_kind' - 'sheet' - 'row_number'",

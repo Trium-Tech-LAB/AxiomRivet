@@ -40,7 +40,7 @@ export const getNotes = createServerFn({ method: "GET" })
     const access = await supabase.rpc("my_access", { p_project_id: data.projectId });
     if (access.error) throw new Error(access.error.message);
     const external = (access.data ?? []).some((a) => a.party_kind !== "internal");
-    const [notes, roles, decisions, members] = await Promise.all([
+    const [notes, roles, decisions, members, coverage] = await Promise.all([
       supabase.rpc("note_list", { p_project_id: data.projectId }),
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
       // A design office reads no requirement: it checks nothing here.
@@ -52,8 +52,10 @@ export const getNotes = createServerFn({ method: "GET" })
             .eq("project_id", data.projectId)
             .eq("status", "validated"),
       supabase.rpc("project_members", { p_project_id: data.projectId }),
+      // The passages of each note that hold a number, and those a run examined (audit lot 4).
+      supabase.rpc("note_coverage", { p_project_id: data.projectId }),
     ]);
-    for (const r of [notes, roles, decisions, members])
+    for (const r of [notes, roles, decisions, members, coverage])
       if (r.error) throw new Error(r.error.message);
     const emailOf = new Map((members.data ?? []).map((m) => [m.user_id, m.email]));
     // The model's own proposal of each item, the result a person reports on (a design office
@@ -75,8 +77,14 @@ export const getNotes = createServerFn({ method: "GET" })
       (notes.data ?? []).map(async (note) => {
         const items = await supabase.rpc("note_items", { p_document_id: note.document_id });
         if (items.error) throw new Error(items.error.message);
+        const passages = (coverage.data ?? []).find((c) => c.document_id === note.document_id);
         return {
           ...note,
+          passages: {
+            withNumber: passages?.with_number ?? 0,
+            examined: passages?.examined ?? 0,
+            withoutItem: passages?.without_item ?? 0,
+          },
           items: (items.data ?? []).map((i) => ({
             ...i,
             proposalId: i.item_id ? (proposalOf.get(i.item_id) ?? null) : null,

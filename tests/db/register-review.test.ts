@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { saveMapping } from "@/lib/comments/mapping.server";
-import { serviceClient, storedAt } from "./helpers";
+import { newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 import {
   deposit,
   event,
@@ -54,7 +54,135 @@ describe("review of the register (R10)", () => {
     await importReturn(t.owner.db, t.projectId, "NO-ENTRY", "A", null, []);
     expect((await event(t.owner.db, entryId, "deposited", { on: TODAY })).error).toBeNull();
     await importReturn(t.owner.db, t.projectId, "REV-001", "A", null, []);
-    expect((await stateOf(t.owner.db, entryId)).step).toBe("done");
+    // Without its code the return does not end the cycle (audit lot 4, J9).
+    expect((await stateOf(t.owner.db, entryId)).step).toBe("code");
+  });
+
+  it("waits for the code of a return imported without one, entered by a person", async () => {
+    const t = await registerTeam();
+    const code = (db: typeof t.owner.db, entry: string, value: string) =>
+      db.rpc("record_return_code", { p_entry_id: entry, p_code: value });
+    await must(
+      t.owner.db
+        .from("review_code_meaning")
+        .insert({ project_id: t.projectId, code: "VSO", meaning: "accepted" })
+        .select("id"),
+    );
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-020", { kind: "drawing" });
+    await deposit(t, entryId, "A");
+    // Before the return, the entry does not wait for a code.
+    expect((await code(t.owner.db, entryId, "VSO")).error?.code).toBe(WRONG_STEP);
+    await importReturn(t.owner.db, t.projectId, "REV-020", "A", null, []);
+    let s = await stateOf(t.owner.db, entryId);
+    expect([s.step, s.holder, s.derived_status, s.derived_reason]).toEqual([
+      "code",
+      "us",
+      "in_progress",
+      "no_code",
+    ]);
+    // A checker does not import a client's return, an outsider reads nothing of the project.
+    expect((await code(t.checker.db, entryId, "VSO")).error?.code).toBe(PERMISSION_DENIED);
+    expect((await code(t.outsider.db, entryId, "VSO")).error?.code).toBe(PERMISSION_DENIED);
+    expect((await code(t.owner.db, entryId, "  ")).error?.code).toBe("22023");
+    // A code the project does not map is kept, and the entry still waits.
+    expect((await code(t.owner.db, entryId, "ZZ")).error).toBeNull();
+    s = await stateOf(t.owner.db, entryId);
+    expect([s.step, s.latest_code, s.derived_reason]).toEqual(["code", "ZZ", "code_not_mapped"]);
+    const entered = await code(t.owner.db, entryId, " VSO ");
+    expect(entered.error).toBeNull();
+    s = await stateOf(t.owner.db, entryId);
+    expect([s.step, s.holder, s.derived_status, s.latest_code]).toEqual([
+      "done",
+      null,
+      "validated",
+      "VSO",
+    ]);
+    // Once read as accepted, the cycle is ended and no code is entered any more.
+    expect((await code(t.owner.db, entryId, "ZZ")).error?.code).toBe(WRONG_STEP);
+    // The import's own row is untouched, each entry of a code is a row nobody rewrites.
+    const rows = await must(
+      t.owner.db
+        .from("review_return_code")
+        .select("id, return_id, code, author_id, review_return(review_code)")
+        .eq("project_id", t.projectId)
+        .order("seq"),
+    );
+    expect(rows.map((r) => [r.code, r.author_id, r.review_return?.review_code])).toEqual([
+      ["ZZ", t.owner.userId, null],
+      ["VSO", t.owner.userId, null],
+    ]);
+    expect(
+      (
+        await t.owner.db
+          .from("review_return_code")
+          .update({ code: "X" })
+          .eq("project_id", t.projectId)
+          .select("id")
+      ).error?.code,
+    ).toBe(PERMISSION_DENIED);
+    expect(
+      (
+        await t.owner.db.from("review_return_code").insert({
+          project_id: t.projectId,
+          return_id: rows.map((r) => r.return_id)[0] ?? "",
+          code: "X",
+          author_id: t.owner.userId,
+        })
+      ).error?.code,
+    ).toBe(PERMISSION_DENIED);
+    expect(await must(t.outsider.db.from("review_return_code").select("id"))).toEqual([]);
+    const audited = await must(
+      serviceClient()
+        .from("audit_event")
+        .select("row_id")
+        .eq("project_id", t.projectId)
+        .eq("table_name", "review_return_code"),
+    );
+    expect(audited.map((a) => a.row_id).sort()).toEqual(rows.map((r) => r.id).sort());
+
+    // Expert review of the lot: a producer imports a client's return and enters the code of one
+    // that came without, but over a code the import carried and the project does not map, only
+    // who maps the codes of the project enters another.
+    const producer = await newUser();
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: producer.email,
+        p_role: "producer",
+      }),
+    );
+    const without = await newEntry(t.owner.db, t.projectId, "REV-021", { kind: "drawing" });
+    const unmapped = await newEntry(t.owner.db, t.projectId, "REV-022", { kind: "drawing" });
+    for (const id of [without, unmapped]) await deposit(t, id, "A");
+    await importReturn(t.owner.db, t.projectId, "REV-021", "A", null, []);
+    await importReturn(t.owner.db, t.projectId, "REV-022", "A", "OBS", []);
+    expect((await stateOf(t.owner.db, unmapped)).derived_reason).toBe("code_not_mapped");
+    expect((await code(producer.db, without, "VSO")).error).toBeNull();
+    expect((await code(producer.db, unmapped, "VSO")).error?.code).toBe(PERMISSION_DENIED);
+    expect((await stateOf(t.owner.db, unmapped)).step).toBe("code");
+    expect((await code(t.owner.db, unmapped, "VSO")).error).toBeNull();
+    expect((await stateOf(t.owner.db, unmapped)).step).toBe("done");
+  });
+
+  it("counts the cycle a code entered by a person calls for", async () => {
+    const t = await registerTeam();
+    await must(
+      t.owner.db
+        .from("review_code_meaning")
+        .insert({ project_id: t.projectId, code: "VAR", meaning: "resubmit" })
+        .select("id"),
+    );
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-025", { kind: "drawing" });
+    await deposit(t, entryId, "A");
+    await importReturn(t.owner.db, t.projectId, "REV-025", "A", null, []);
+    const cycles = () =>
+      ownerSql(`select value from public.duration_observation_rows('${t.projectId}', current_date)
+        where duration = 'review_cycles' and source_id = '${entryId}'`).trim();
+    // One index deposited, and nothing read of its return yet.
+    expect(cycles()).toBe("1");
+    await must(t.owner.db.rpc("record_return_code", { p_entry_id: entryId, p_code: "VAR" }));
+    // The entered code reads as "to resubmit": one more index is to come.
+    expect(cycles()).toBe("2");
   });
 
   it("records a deposit and a visa in the audit trail", async () => {

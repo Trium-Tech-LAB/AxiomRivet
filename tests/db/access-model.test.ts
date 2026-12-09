@@ -104,6 +104,15 @@ function do1Expected(): Record<string, string[]> {
     "deployment_admin_grant",
     "derogation",
     "document_share",
+    // Audit lot 3: nor a signed acknowledgement of a revision (masked-results.test.ts).
+    "fire_safety_acknowledgement",
+    // Audit lot 4: the passages of its own notes a run examined (note-inventory.test.ts), none
+    // in this fixture.
+    "note_examination",
+    "note_fragment_examined",
+    "review_return_code",
+    // Audit lot 2b: nor a change of owner (ownership-transfer.test.ts).
+    "project_owner_change",
     // R12a: an external account reads no link, flag or impact decision; the kept impacts of its
     // packages in its scope only (linked-documents.test.ts), none in this fixture.
     "entry_flag",
@@ -230,6 +239,8 @@ function do1Expected(): Record<string, string[]> {
     "refusal_withdrawal",
     "requirement",
     "requirement_class",
+    // Audit lot 3: nor the mark of a fire safety requirement (fire-safety-requirement.test.ts).
+    "requirement_fire_safety",
     "requirement_scan",
     "requirement_version",
     "review_code_meaning",
@@ -310,7 +321,6 @@ function do1Expected(): Record<string, string[]> {
     // Views.
     "current_assessment",
     "current_check_input",
-    "current_check_result",
     "current_feedback_triage",
     "current_requirement",
     "current_sampled_audit_verdict",

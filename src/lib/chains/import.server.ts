@@ -98,7 +98,7 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
   const result = await supabase
     .from("review_return")
     .select(
-      "id, document_id, review_code, returned_on, submission(id, document_code, revision), document(comment(count))",
+      "id, document_id, review_code, returned_on, submission(id, document_code, revision), document(comment(count)), review_return_code(code, seq)",
     )
     .eq("project_id", projectId);
   if (result.error) throw new Error(result.error.message);
@@ -111,7 +111,9 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
       submissionId: row.submission.id,
       documentId: row.document_id,
       revision: row.submission.revision,
-      reviewCode: row.review_code,
+      // The latest code a person entered for it, else the import's (audit lot 4).
+      reviewCode:
+        [...row.review_return_code].sort((a, b) => b.seq - a.seq)[0]?.code ?? row.review_code,
       returnedOn: row.returned_on,
       comments: row.document?.comment[0]?.count ?? 0,
     });
