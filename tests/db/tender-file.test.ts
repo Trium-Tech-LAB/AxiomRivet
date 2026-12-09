@@ -674,6 +674,10 @@ describe("the first separation: the offer and the contract", () => {
       "set_tender_model_setting",
       "set_tender_quote_line",
       "start_tender_item_run",
+      // R92b: the offer's passages a question finds, and the check of an exchange with the
+      // assistant that used them.
+      "tender_assistant_exchange_check",
+      "tender_assistant_search",
       // R89b: the findings a campaign draws from, each once.
       "tender_audit_population",
       // R89: whether a finding cites the contract side, the register and the status of a finding.
@@ -912,7 +916,7 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(22);
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(23);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the

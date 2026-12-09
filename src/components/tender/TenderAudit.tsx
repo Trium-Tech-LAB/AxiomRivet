@@ -6,6 +6,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useState } from "react";
+import { OfferAnswer } from "@/components/tender/OfferAssistant";
 import { Side } from "@/components/tender/TenderComparison";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +31,8 @@ type DrawnOffer = Drawn | "no_gap";
 type Stratum = DrawnOffer | "all";
 type Verdict = (typeof TENDER_AUDIT_VERDICTS)[number];
 const OFFER_ITEMS = "tender_offer_items";
+/** R92b: the answers of the assistant that used the offer. */
+const ASSISTANT = "tender_assistant";
 
 const day = (iso: string) => iso.slice(0, 10);
 /** The pass a subject of the validation catalog stands for: `tender_<pass>`. */
@@ -56,6 +59,7 @@ export function TenderAudit({
             <p>{t("tender.audit.intro")}</p>
             <p data-testid="tender-audit-no-misses">{t("tender.audit.noMisses")}</p>
             <p data-testid="tender-audit-with-misses">{t("tender.audit.withMisses")}</p>
+            <p data-testid="tender-audit-with-answers">{t("tender.audit.withAnswers")}</p>
             <p>{t("tender.audit.apart")}</p>
           </div>
           <DrawForm projectId={projectId} />
@@ -184,6 +188,8 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
             <FindingCard key={item.id} item={item} />
           ) : item.type === "proposal" ? (
             <ProposalCard key={item.id} item={item} />
+          ) : item.type === "exchange" ? (
+            <ExchangeCard key={item.id} item={item} />
           ) : (
             <FragmentCard key={item.id} item={item} />
           ),
@@ -208,7 +214,8 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
           </thead>
           <tbody>
             {campaign.subjects.flatMap((s) => {
-              const offer = s.key === OFFER_ITEMS;
+              // A subject of a model with misses to count: the offer items, the assistant's answers.
+              const offer = s.key === OFFER_ITEMS || s.key === ASSISTANT;
               const row = (stratum: Stratum, c: Counts, e: Estimate | null) => (
                 <tr
                   key={`${s.key}/${s.version}/${stratum}`}
@@ -217,14 +224,18 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
                   data-stratum={stratum}
                 >
                   <td className="py-1 pr-3">
-                    {offer
-                      ? t("tender.audit.offerItems")
-                      : t(`tender.register.passes.${passOf(s.key)}`)}
+                    {s.key === ASSISTANT
+                      ? t("tender.audit.assistant")
+                      : offer
+                        ? t("tender.audit.offerItems")
+                        : t(`tender.register.passes.${passOf(s.key)}`)}
                   </td>
                   <td className="pr-3">
-                    {offer
-                      ? t(`tender.audit.itemStrata.${stratum}`)
-                      : t(`tender.audit.strata.${stratum as Drawn | "all"}`)}
+                    {s.key === ASSISTANT
+                      ? t(`tender.audit.exchangeStrata.${stratum}`)
+                      : offer
+                        ? t(`tender.audit.itemStrata.${stratum}`)
+                        : t(`tender.audit.strata.${stratum as Drawn | "all"}`)}
                   </td>
                   <td className="pr-3 text-right">{c.population}</td>
                   <td className="pr-3 text-right">{c.drawn}</td>
@@ -465,6 +476,37 @@ function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
       <p className="text-xs text-muted-foreground">
         {t("tender.items.byModel", { model: modelName(t, proposal.model) })}
       </p>
+    </Card>
+  );
+}
+
+/**
+ * R92b: an answer of the assistant that used the offer, as its asker read it: the question, its
+ * sentences and citations, the amounts of the offer masked.
+ */
+function ExchangeCard({ item }: { item: Extract<Item, { type: "exchange" }> }) {
+  const t = useT();
+  const { exchange } = item;
+  const nothing = item.stratum === "no_gap";
+  return (
+    <Card
+      item={item}
+      label={t("tender.audit.exchange", { order: item.order })}
+      title={t("tender.audit.assistant")}
+      stratum={t(`tender.audit.exchangeStrata.${item.stratum as DrawnOffer}`)}
+      // On an answer that found nothing the question is one: did the sources hold an answer.
+      verdicts={nothing ? ["agreed", "missed"] : TENDER_AUDIT_VERDICTS}
+      hint={(verdict) =>
+        nothing
+          ? t(`tender.audit.notFoundHints.${verdict === "missed" ? "missed" : "agreed"}`)
+          : t(`tender.audit.exchangeHints.${verdict}`)
+      }
+      kind={item.stratum}
+    >
+      <p className="font-medium wrap-anywhere" data-testid="tender-audit-question">
+        {exchange.question}
+      </p>
+      <OfferAnswer exchange={exchange} fileOf={item.fileOfFragment} />
     </Card>
   );
 }

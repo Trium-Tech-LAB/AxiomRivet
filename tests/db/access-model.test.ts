@@ -289,6 +289,8 @@ function do1Expected(): Record<string, string[]> {
     // R86, R87, R89: the tender file, its comparison with the signed baseline and the statuses of
     // its findings, never read by an external account (tender-file.test.ts,
     // tender-compare.test.ts, tender-register.test.ts).
+    // R92b: the exchanges with the assistant that used the offer (tender-assistant.test.ts).
+    "tender_assistant_exchange",
     "tender_finding",
     "tender_finding_source",
     "tender_finding_triage",

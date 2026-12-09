@@ -40,12 +40,59 @@ export const AMOUNT_MASK = "[…]";
 
 const mask = (text: string) => text.replace(new RegExp(AMOUNT, "giu"), AMOUNT_MASK);
 
+/** A range of a text, from its first code unit to the one after its last. */
+type Range = readonly [number, number];
+
+/**
+ * The ranges of a text that hold an amount (every number too when `numbers` is set), read on
+ * its shadow with what is written just before and just after it: an amount that starts or ends
+ * outside the text, or that mixes full-width and ASCII digits, is seen whole.
+ */
+function amountRanges(
+  text: string,
+  around: { before?: string; after?: string } = {},
+  options: { numbers?: boolean } = {},
+): Range[] {
+  const before = around.before ?? "";
+  const whole = shadow(`${before}${text}${around.after ?? ""}`);
+  const rule = options.numbers ? `${AMOUNT}|${NUMBER}` : AMOUNT;
+  const ranges: Range[] = [];
+  for (const found of whole.matchAll(new RegExp(rule, "giu"))) {
+    const from = Math.max(found.index - before.length, 0);
+    const to = Math.min(found.index + found[0].length - before.length, text.length);
+    if (to > from) ranges.push([from, to]);
+  }
+  return ranges;
+}
+
+/**
+ * A text with every range given masked, ranges that overlap or touch as one mask. An amount
+ * left that only its compatibility form shows is masked on that form, rather than shown.
+ */
+function withMasks(text: string, ranges: Range[]) {
+  let out = "";
+  let at = 0;
+  let open: [number, number] | null = null;
+  for (const [from, to] of [...ranges].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    if (open && from <= open[1]) open[1] = Math.max(open[1], to);
+    else {
+      if (open) {
+        out += text.slice(at, open[0]) + AMOUNT_MASK;
+        at = open[1];
+      }
+      open = [from, to];
+    }
+  }
+  if (open) {
+    out += text.slice(at, open[0]) + AMOUNT_MASK;
+    at = open[1];
+  }
+  out += text.slice(at);
+  return holdsAmount(out) ? mask(out.normalize("NFKC")) : out;
+}
+
 /** A text as it is shown or exported: its amounts replaced, the rest word for word. */
-export const maskAmounts = (text: string) => {
-  const masked = mask(text);
-  // An amount only its compatibility form shows: the form is masked, rather than shown.
-  return holdsAmount(masked) ? mask(masked.normalize("NFKC")) : masked;
-};
+export const maskAmounts = (text: string) => withMasks(text, amountRanges(text));
 
 /** Characters of the fragment read on each side of a passage to mask it. */
 export const AMOUNT_CONTEXT = 32;
@@ -55,42 +102,37 @@ export const AMOUNT_CONTEXT = 32;
  * just after it: an amount that starts or ends outside the passage is masked in it too.
  */
 export function maskPassage(passage: string, before = "", after = "") {
-  const whole = `${before}${passage}${after}`;
-  const start = before.length;
-  const end = start + passage.length;
-  let out = "";
-  let at = start;
-  // Read on the shadow of the text (same length), so that full-width digits and other
-  // scripts' digits are seen at their own place, as `maskForReading` reads them.
-  for (const found of shadow(whole).matchAll(new RegExp(AMOUNT, "giu"))) {
-    const from = found.index;
-    const to = from + found[0].length;
-    if (to <= start || from >= end) continue;
-    out += whole.slice(at, Math.max(from, start)) + AMOUNT_MASK;
-    at = Math.min(to, end);
-  }
-  return maskAmounts(out + whole.slice(at, end));
+  return withMasks(passage, [
+    ...amountRanges(passage),
+    ...amountRanges(passage, { before, after }),
+  ]);
 }
 
-const masks = (text: string) => text.split(AMOUNT_MASK).length - 1;
+/** Every place a fragment writes a passage at, by the passage's first code unit. */
+function placesOf(fragment: string, passage: string) {
+  const places: number[] = [];
+  if (passage === "") return places;
+  for (let at = fragment.indexOf(passage); at >= 0; at = fragment.indexOf(passage, at + 1))
+    places.push(at);
+  return places;
+}
 
 /**
  * A passage as it is shown or exported, read in the fragment that writes it. A fragment may
- * write the passage more than once: it is read at every place, and the reading that masks the
- * most is the one shown, so that an amount one place makes of it is never shown.
+ * write the passage more than once: it is read at every place, and what any place makes an
+ * amount of is masked, so that two places each making a different number of it an amount show
+ * neither.
  */
 export function maskPassageIn(fragment: string, passage: string) {
-  let shown = maskPassage(passage);
-  if (passage === "") return shown;
-  for (let at = fragment.indexOf(passage); at >= 0; at = fragment.indexOf(passage, at + 1)) {
-    const here = maskPassage(
-      passage,
-      fragment.slice(Math.max(0, at - AMOUNT_CONTEXT), at),
-      fragment.slice(at + passage.length, at + passage.length + AMOUNT_CONTEXT),
-    );
-    if (masks(here) > masks(shown)) shown = here;
-  }
-  return shown;
+  return withMasks(passage, [
+    ...amountRanges(passage),
+    ...placesOf(fragment, passage).flatMap((at) =>
+      amountRanges(passage, {
+        before: fragment.slice(Math.max(0, at - AMOUNT_CONTEXT), at),
+        after: fragment.slice(at + passage.length, at + passage.length + AMOUNT_CONTEXT),
+      }),
+    ),
+  ]);
 }
 
 /** A decimal digit of any script, and the digits that follow it across at most two separators. */
@@ -129,6 +171,7 @@ export function shadow(text: string): string {
 export function maskForReading(
   text: string,
   around: { before?: string; after?: string } = {},
+  options: { numbers?: boolean } = {},
 ): {
   text: string;
   span: (start: number, end: number) => [number, number];
@@ -145,12 +188,10 @@ export function maskForReading(
   };
   // Read with what the neighbouring fragments write (an amount split between two of them is
   // masked on both sides) and on its shadow, so that compatibility and other scripts' digits are
-  // seen at their own place.
-  const before = around.before ?? "";
-  const whole = shadow(`${before}${text}${around.after ?? ""}`);
-  for (const found of whole.matchAll(new RegExp(AMOUNT, "giu"))) {
-    const from = Math.max(found.index - before.length, at);
-    const to = Math.min(found.index + found[0].length - before.length, text.length);
+  // seen at their own place. R92b: a price table read as text writes its amounts with no sign:
+  // there every number goes.
+  for (const [start, to] of amountRanges(text, around, options)) {
+    const from = Math.max(start, at);
     if (to <= from) continue;
     push(at, from, false);
     push(from, to, true);
@@ -173,4 +214,33 @@ export function maskForReading(
       return [from, end > start ? Math.max(from, original(end, true)) : from];
     },
   };
+}
+
+/**
+ * R92b: a stored passage as a screen shows it, masked by the very rule it was read under
+ * (`maskForReading`): on the shadow of the text, with what its fragment and the neighbouring
+ * fragments write around it, every number gone when `numbers` is set. A passage the fragment
+ * writes more than once is read at every place, and what any place masks is masked.
+ */
+export function shownPassage(
+  fragment: string,
+  passage: string,
+  around: { before?: string; after?: string } = {},
+  options: { numbers?: boolean } = {},
+) {
+  const read = (before: string, after: string) =>
+    amountRanges(
+      passage,
+      { before: before.slice(-2 * AMOUNT_CONTEXT), after: after.slice(0, 2 * AMOUNT_CONTEXT) },
+      options,
+    );
+  return withMasks(passage, [
+    ...read("", ""),
+    ...placesOf(fragment, passage).flatMap((at) =>
+      read(
+        `${around.before ?? ""}${fragment.slice(0, at)}`,
+        `${fragment.slice(at + passage.length)}${around.after ?? ""}`,
+      ),
+    ),
+  ]);
 }

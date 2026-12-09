@@ -284,6 +284,7 @@ describe("a run of the model", () => {
       pieces: 3,
       fragments,
       examined: 0,
+      cut: 0,
       calls: fragments,
       cost: null,
     });
@@ -292,6 +293,11 @@ describe("a run of the model", () => {
     expect(first.sent).toEqual([]);
     for (const table of ["tender_item_run", "tender_item_call", "tender_item_scan"])
       expect(count(`public.${table} where project_id = '${t.projectId}'`)).toBe(0);
+    // A model other than the one estimated starts nothing.
+    expect(
+      await startOfferRun(t.owner.db, t.projectId, [memo, quote, qa], 1, first.resolve, "other"),
+    ).toEqual({ ok: false, error: "modelChanged" });
+    expect(count(`public.tender_item_run where project_id = '${t.projectId}'`)).toBe(0);
     // A cap above what is left, or below one call, is refused.
     for (const cap of [fragments + 1, 0])
       expect(
@@ -1056,5 +1062,44 @@ describe("the handover sheet", () => {
       expect(
         (await readTenderHandover(who.db, t.projectId)).groups.flatMap((g) => g.items),
       ).toEqual([]);
+  });
+});
+
+describe("a passage split from its amount's sign by a fragment boundary", () => {
+  it("is shown masked, read with the neighbouring fragment of its piece", async () => {
+    const last = Number(
+      ownerSql(`select max(ordinal) from public.tender_fragment where piece_id = '${memo}'`),
+    );
+    const head = "En option, la supervision est proposée pour 12 500";
+    ownerSql(`insert into public.tender_fragment (project_id, piece_id, ordinal, text) values
+      ('${t.projectId}', '${memo}', ${last + 1}, '${head}'),
+      ('${t.projectId}', '${memo}', ${last + 2}, '€ HT, mise en service comprise.')`);
+    expect(
+      await recordOfferItem(t.owner.db, t.projectId, {
+        ...input({ kind: "option", text: "Supervision proposée en option." }),
+        pieceId: memo,
+        passage: head,
+      }),
+    ).toEqual({ ok: true });
+    const entered = (await items()).find((i) => i.text === "Supervision proposée en option.");
+    expect(entered?.source?.passage).toBe(
+      `En option, la supervision est proposée pour ${AMOUNT_MASK}`,
+    );
+  });
+});
+
+describe("a fragment longer than what the model reads", () => {
+  it("is counted on the quote, its rest examined by no run", async () => {
+    await setting(true);
+    const model = stub("stub-offer-long");
+    const last = Number(
+      ownerSql(`select max(ordinal) from public.tender_fragment where piece_id = '${memo}'`),
+    );
+    ownerSql(`insert into public.tender_fragment (project_id, piece_id, ordinal, text) values
+      ('${t.projectId}', '${memo}', ${last + 1}, repeat('Les essais sont inclus. ', 400))`);
+    const quoted = await quoteOfferItems(t.owner.db, t.projectId, [memo], model.resolve);
+    if (!quoted.ok) throw new Error(quoted.error);
+    expect(quoted.cut).toBe(1);
+    expect(model.sent).toEqual([]);
   });
 });

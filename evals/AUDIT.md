@@ -164,6 +164,38 @@ Limits.
 - The masking of a passage reads 32 characters on each side, at every place its fragment
   writes it.
 
+### The answers of the assistant that used the offer (R92b)
+
+The same campaigns draw, for the feature `tender_assistant` under the number of its prompt
+version (`assistantoffer-1` is 1), the answers of the assistant to a question that included the
+offer as a source group, as the audit of R5b draws R43's answers.
+
+| Result | Stratum | Size |
+|---|---|---:|
+| An answer with at least one sentence kept | `finding` | 15 |
+| An answer that found nothing (no passage, or every sentence removed) | `no_gap` | 30 |
+| The fixed "no opinion" answer to a question asking for a verdict | `other` | 5 |
+
+An answer that failed (the provider gave none) is not a result and is not drawn. An answer is
+dated by the instant it was asked, under the lock a draw takes before its own instant: it is
+wholly before a draw or after it.
+
+Verdicts. On an answer with sentences: `wrong` when a sentence states what its citations do not
+state, or presents a passage of the offer as the contract; `missed` when the answer is right but
+the passages sent held more of it. On an answer that found nothing the question is one, did the
+passages searched hold an answer: `agreed` (no) or `missed` (yes); `wrong` is refused by the
+database. The reviewer sees the answer as its asker read it: the question, the sentences, each
+citation with its labels, the passages of the offer with their amounts masked.
+
+What the rates mean: on `finding`, the share of false alarms among the answers; on `no_gap`,
+the share of the answers that found nothing although the sources held something. It is not a
+recall of the assistant: an answer that gave one point and missed another is counted only
+through `missed` on `finding`, which enters no rate.
+
+Who reads them: an answer with the offer is read by its asker while that account reads the
+tender file, and by the accounts that audit the tender file (an administrator or a regulatory
+officer who reads it), the reviewers of these campaigns.
+
 ## Sample sizes, per subject and stratum
 
 | Stratum | Default | Why |

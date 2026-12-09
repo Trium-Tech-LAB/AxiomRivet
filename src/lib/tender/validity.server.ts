@@ -1,7 +1,7 @@
 // R91: the day a quote's prices hold until, for the deadlines (R46). Read through the caller's
 // own session: the database gives a row only to an account that reads the tender file, so the
 // deadlines of any other account hold nothing of a quote, not even that there is one.
-import type { Client } from "./reading.server";
+import { all, type Client } from "./reading.server";
 import { QUOTE_VALIDITY_WINDOW_DAYS } from "./validity";
 
 export type QuoteValidity = {
@@ -26,18 +26,21 @@ export async function readQuoteValidity(
   projectId: string,
   today: string,
 ): Promise<QuoteValidity[]> {
-  const { data, error } = await supabase.rpc("tender_quote_validity", { p_project_id: projectId });
-  if (error) throw new Error(`tender file: ${error.code ?? "read"}`);
   const until = daysAfter(today, QUOTE_VALIDITY_WINDOW_DAYS);
-  return (data ?? [])
-    .filter((q) => q.valid_until <= until)
-    .sort(
-      (a, b) => a.valid_until.localeCompare(b.valid_until) || a.piece_id.localeCompare(b.piece_id),
-    )
-    .map((q) => ({
-      pieceId: q.piece_id,
-      fileName: q.file_name,
-      supplierReference: q.supplier_reference,
-      validUntil: q.valid_until,
-    }));
+  // The window applied by the database and every page read: a project may hold more quotes
+  // than one response gives.
+  const data = await all((from, to) =>
+    supabase
+      .rpc("tender_quote_validity", { p_project_id: projectId })
+      .lte("valid_until", until)
+      .order("valid_until")
+      .order("piece_id")
+      .range(from, to),
+  );
+  return data.map((q) => ({
+    pieceId: q.piece_id,
+    fileName: q.file_name,
+    supplierReference: q.supplier_reference,
+    validUntil: q.valid_until,
+  }));
 }
