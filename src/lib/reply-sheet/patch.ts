@@ -61,12 +61,14 @@ const CELL = /<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g;
  * Writes the given texts into a copy of an .xlsx file and touches nothing else: every other part
  * of the archive keeps its bytes, and in the worksheet only the written cells change (their style
  * is kept). Nothing is evaluated. A cell holding a formula or a value, inside a merged range or on a row the
- * worksheet does not list is never written: it comes back in `blocked`.
+ * worksheet does not list is never written: it comes back in `blocked`, unless `createRows` is set
+ * (R94: questions appended below the last row of a sheet), when such a row is added empty first.
  */
 export function fillCells(
   bytes: Uint8Array,
   sheetName: string,
   writes: CellWrite[],
+  options: { createRows?: boolean } = {},
 ): { bytes: Uint8Array; blocked: string[] } {
   requireZip(bytes);
   requireZipWithinLimits(bytes);
@@ -102,6 +104,7 @@ export function fillCells(
 
   for (const [row, rowWrites] of byRow) {
     const rowPattern = new RegExp(`<row\\b[^>]*?\\sr="${row}"[^>]*?(?:/>|>([\\s\\S]*?)</row>)`);
+    if (options.createRows && !rowPattern.test(xml)) xml = insertRow(xml, row);
     const found = rowPattern.exec(xml);
     if (!found) {
       blocked.push(...rowWrites.map((w) => w.cell));
@@ -147,4 +150,15 @@ export function fillCells(
   for (const [name, content] of Object.entries(files))
     out[name] = name === part ? strToU8(xml) : content;
   return { bytes: zipSync(out), blocked };
+}
+
+/** An empty row `row` placed in order in the sheet data, or the worksheet unchanged without one. */
+function insertRow(xml: string, row: number): string {
+  const empty = `<row r="${row}"></row>`;
+  if (/<sheetData\s*\/>/.test(xml))
+    return xml.replace(/<sheetData\s*\/>/, `<sheetData>${empty}</sheetData>`);
+  const after = [...xml.matchAll(/<row\b[^>]*?\sr="(\d+)"/g)].find((m) => Number(m[1]) > row);
+  if (after?.index !== undefined) return xml.slice(0, after.index) + empty + xml.slice(after.index);
+  const end = xml.indexOf("</sheetData>");
+  return end < 0 ? xml : xml.slice(0, end) + empty + xml.slice(end);
 }
