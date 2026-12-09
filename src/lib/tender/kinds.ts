@@ -69,5 +69,30 @@ export const QUOTE_KINDS = ["supplier_quote", "subcontractor_quote"] as const;
  */
 export const PRICED_EQUIPMENT_PROMPT_VERSION = "pricedequipment-1";
 
+/**
+ * R92b: the version of the assistant's pipeline when a question includes the offer, the version
+ * of the feature `tender_assistant` in the validation catalog. Here, not in the prompt's module:
+ * the screen and the audit name it without holding a prompt.
+ */
+export const OFFER_ASSISTANT_VERSION = "assistantoffer-1";
+
+/** R92b: the most passages of the offer one question sends, beside the contract's eight. */
+export const MAX_OFFER_PASSAGES = 4;
+
+/**
+ * R92b: a fragment of a price table read as text (a pricing study or a take-off that is not a
+ * mapped row, a priced DPGF of the tender documents): its amounts carry no sign, so wherever such
+ * a fragment is sent or shown with the assistant, every number of it is masked.
+ */
+export const priceTableText = (
+  kind: TenderKind,
+  pieceKind: string | null,
+  rowNumber: number | null,
+) =>
+  rowNumber === null &&
+  (kind === "pricing_study" ||
+    kind === "takeoff" ||
+    (kind === "tender_document" && pieceKind === "dpgf"));
+
 /** The deployment's setting is off: no prompt holds a character of a tender piece (R90, R91). */
 export class TenderTextWithheld extends Error {}

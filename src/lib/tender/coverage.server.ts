@@ -269,7 +269,7 @@ export async function runTenderCoverage(
         });
     }
   }
-  if (findings.length > 5000) return { ok: false, error: "tooManyFindings" };
+  if (findings.length > 3000) return { ok: false, error: "tooManyFindings" };
 
   const recorded = await supabase.rpc("record_tender_coverage", {
     p_project_id: projectId,

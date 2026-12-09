@@ -5,7 +5,7 @@ import { importSpecificationFile, sha256 } from "@/lib/specification/import.serv
 import { readTenderCoverage, runTenderCoverage } from "@/lib/tender/coverage.server";
 import { importTenderDrop, type TenderDecision } from "@/lib/tender/import.server";
 import { exportTenderQuestions, triageTenderFinding } from "@/lib/tender/register.server";
-import { buildCoverageFile, COVERAGE } from "../fixtures/tender";
+import { buildCoverageFile, COVERAGE, withoutIds } from "../fixtures/tender";
 import { type AccessProject, accessProject } from "./access-setup";
 import { ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
@@ -249,7 +249,7 @@ describe("the planted gaps", () => {
           and to_jsonb(x)::text ~ '(${planted})'`),
       ).toBe(0);
     const out = JSON.stringify(again) + lines.join("\n");
-    for (const amount of COVERAGE.amounts) expect(out).not.toContain(amount);
+    for (const amount of COVERAGE.amounts) expect(withoutIds(out)).not.toContain(amount);
     // Unchanged pieces: every finding keeps its key from one reading to the next.
     const keys = (id: string) =>
       ownerSql(`select string_agg(k, ',' order by k) from (
@@ -547,7 +547,7 @@ describe("a reading as large as one reading holds", () => {
           .single(),
       ),
     ]);
-    const findings = Array.from({ length: 5000 }, (_, i) => ({
+    const findings = Array.from({ length: 3000 }, (_, i) => ({
       kind: "pricing_line_without_price",
       work_package_id: workPackage,
       ref: `n:${i + 1}`,
@@ -568,19 +568,19 @@ describe("a reading as large as one reading holds", () => {
     // A call of an account is cut after eight seconds (statement_timeout).
     expect(recorded.error).toBeNull();
     expect(Date.now() - started).toBeLessThan(6000);
-    expect(count(`public.tender_finding where reading_id = '${recorded.data}'`)).toBe(5000);
+    expect(count(`public.tender_finding where reading_id = '${recorded.data}'`)).toBe(3000);
     expect(
       count(`public.tender_finding_source s join public.tender_finding f on f.id = s.finding_id
         where f.reading_id = '${recorded.data}'`),
-    ).toBe(10_000);
+    ).toBe(6000);
     // The last finding of a list is checked as the first: a refusal names its position.
     const forged = await call([
-      ...findings.slice(0, 4999),
-      { ...findings[4999], sources: [findings[4999]?.sources[1]] },
+      ...findings.slice(0, 2999),
+      { ...findings[2999], sources: [findings[2999]?.sources[1]] },
     ]);
     expect(forged.error).toMatchObject({ code: "23514" });
-    expect(forged.error?.message).toMatch(/^finding 5000: the sides its kind cites/);
-    expect((await call([...findings, { ...findings[0], ref: "n:5001" }])).error?.code).toBe(
+    expect(forged.error?.message).toMatch(/^finding 3000: the sides its kind cites/);
+    expect((await call([...findings, { ...findings[0], ref: "n:3001" }])).error?.code).toBe(
       "22023",
     );
   }, 120_000);

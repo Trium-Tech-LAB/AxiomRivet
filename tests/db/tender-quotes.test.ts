@@ -688,6 +688,50 @@ describe("the comparison of a quote", () => {
     expect(again?.status).toBe("watch_point");
   });
 
+  it("masks an amount split between two fragments of a quote, on the register as in the comparison", async () => {
+    // Two fragments of the quote: the first ends on a number, the next opens with its sign.
+    const last = Number(
+      ownerSql(`select max(ordinal) from public.tender_fragment where piece_id = '${quoteCta}'`),
+    );
+    const head = "Centrale double flux AF-3000, débit de 800 m3/h pour 12 500";
+    ownerSql(`insert into public.tender_fragment (project_id, piece_id, ordinal, text) values
+      ('${projectId}', '${quoteCta}', ${last + 1}, '${head}'),
+      ('${projectId}', '${quoteCta}', ${last + 2}, '€ HT, livraison comprise.')`);
+    const model: DatasheetModel = {
+      model: "scripted-split-amount",
+      async compareDatasheet(_prompt, input) {
+        const fragment = input.fragments.find((f) => f.text.includes("débit de 800"));
+        const r = input.requirements.find((x) => x.passage === passageOf("R07"));
+        return {
+          rows: [
+            {
+              characteristic: {
+                fragment_id: fragment?.id ?? "",
+                passage: fragment?.text ?? "",
+                value: "",
+                unit: "",
+              },
+              requirement: { requirement_id: r?.id ?? "", passage: r?.passage ?? "" },
+            },
+          ],
+        };
+      },
+    };
+    expect(await runQuoteComparison(owner.db, quoteCta, async () => model)).toEqual({
+      ok: true,
+      outcome: "compared",
+      rows: 1,
+    });
+    const shown = `Centrale double flux AF-3000, débit de 800 m3/h pour ${AMOUNT_MASK}`;
+    expect((await quoteOf(quoteCta)).comparison?.rows.map((r) => r.passage)).toEqual([shown]);
+    const found = await findings();
+    expect(found[0]?.sources[0]?.passage).toBe(shown);
+    expect(JSON.stringify(found)).not.toContain("12 500");
+    expect((await runQuoteComparison(owner.db, quoteCta, scripted("dv-cta-01").resolve)).ok).toBe(
+      true,
+    );
+  });
+
   it("keeps the earlier comparison when a call fails, and records nothing of it", async () => {
     const comparisons = () =>
       count(`public.tender_quote_comparison where piece_id = '${quoteCta}'`);

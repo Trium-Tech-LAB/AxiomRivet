@@ -2012,6 +2012,7 @@ export const fr: Messages = {
       tender_finding: "Constat du dossier d'offre",
       tender_item: "Élément proposé du registre des hypothèses de l'offre",
       tender_quote_row: "Ligne de la comparaison d'un devis du dossier d'offre",
+      tender_assistant_exchange: "Réponse de l'assistant qui a utilisé l'offre",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -3569,6 +3570,7 @@ export const fr: Messages = {
       tender_pricing_coverage: "Dossier d'offre : couverture du chiffrage",
       tender_offer_items: "Dossier d'offre : hypothèses de l'offre proposées",
       tender_priced_equipment: "Dossier d'offre : matériel chiffré face aux exigences",
+      tender_assistant: "Dossier de chiffrage : l'assistant avec l'offre pour source",
     },
   },
   steering: {
@@ -5421,6 +5423,59 @@ export const fr: Messages = {
         },
       },
     },
+    offerAssistant: {
+      include: "Inclure l'offre (interne, non contractuelle)",
+      includeHint:
+        "Pour cette question seulement. Les passages du dossier de chiffrage qu'elle trouve, montants masqués, sont envoyés au fournisseur du modèle ; la réponse est gardée à part de vos autres questions.",
+      title: "Questions avec l'offre : interne, non contractuel",
+      intro:
+        "Gardées à part de vos autres questions : lues par vous tant que vous lisez le dossier de chiffrage, et par les comptes qui l'auditent. Une citation de l'offre n'est jamais une source contractuelle et n'est jamais citée au client. Aucun montant n'est affiché.",
+      none: "Aucune question avec l'offre pour l'instant.",
+      label: {
+        internal: "Offre, interne",
+        submitted: "Offre, remise",
+      },
+      dated: "datée du {date}",
+      offerSent: {
+        one: "{count} passage de l'offre a été envoyé avec la question",
+        other: "{count} passages de l'offre ont été envoyés avec la question",
+      },
+      noOffer: "Aucun passage de l'offre ne contient les mots de la question.",
+      settingOff:
+        "Le réglage du déploiement qui envoie le dossier de chiffrage au modèle est désactivé : l'offre ne peut pas être incluse.",
+      errors: {
+        settingOff: "Le réglage du déploiement est désactivé : rien n'a été envoyé ni enregistré.",
+      },
+    },
+    beside: {
+      title: "Selon l'offre : interne, non contractuel",
+      intro:
+        "Ce que le dossier d'offre contient sur les mêmes numéros d'article ou repères d'équipement que le côté contractuel. Lu par les lecteurs du dossier d'offre seulement : rien n'entre dans une réponse proposée, une fiche réponse ou un export au client. Aucun montant n'est affiché.",
+      noKey:
+        "Le côté contractuel ne nomme aucun numéro d'article ni repère d'équipement : rien à rapprocher.",
+      nothing: "Rien de l'offre ne partage {keys}.",
+      items: "Éléments validés des hypothèses de l'offre ({count})",
+      rows: "Lignes des études de prix ({count})",
+      byArticle: "article {article}",
+      byTag: "repère {tag}",
+      row: "ligne {row}",
+      mention: "case prix : {mention}",
+      priceStates: {
+        filled: "case prix remplie",
+        empty: "case prix vide",
+        unread: "case prix non lue",
+      },
+      viewer:
+        "Les lignes de l'étude de prix telles que le dossier d'offre les garde : la colonne prix dit ce que contient sa case, jamais sa valeur.",
+      columns: {
+        row: "Ligne",
+        article: "N°",
+        designation: "Désignation",
+        quantity: "Quantité",
+        unit: "Unité",
+        price: "Case prix",
+      },
+    },
     quotes: {
       open: "Matériel chiffré",
       title: "Matériel chiffré dans les devis",
@@ -5612,6 +5667,11 @@ export const fr: Messages = {
         cost: "Coût des appels : {low} à {high} {currency}, d'après les prix enregistrés pour ce modèle.",
         noCost: "Aucun prix n'est enregistré pour ce modèle : aucun coût n'est affiché.",
         nothingLeft: "Tous les fragments de ces pièces ont déjà été examinés avec ce modèle.",
+        cut: {
+          one: "{count} fragment dépasse {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+          other:
+            "{count} fragments dépassent {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+        },
         cap: "Plafond d'appels de ce lancement",
         confirm: "Confirmer et lancer",
         running: "Lancement en cours : {calls} appels faits sur {cap}. Gardez cet écran ouvert.",
@@ -5639,6 +5699,8 @@ export const fr: Messages = {
           settingOff: "Le réglage du déploiement est désactivé : rien n'est envoyé à un modèle.",
           noProvider: "Aucun fournisseur de modèle n'est configuré.",
           nothingLeft: "Il ne reste rien à examiner.",
+          modelChanged:
+            "Le modèle configuré a changé depuis l'estimation : rien n'a été lancé. Estimez de nouveau les appels.",
           cap: "Le plafond est compris entre un appel et le nombre d'appels de l'estimation.",
           failed: "Le lancement n'a pas pu continuer.",
         },
@@ -5673,6 +5735,27 @@ export const fr: Messages = {
       shouldBeGaps: "auraient dû être des écarts",
       withMisses:
         "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces fragments qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un fragment où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
+      assistant: "Réponses de l'assistant qui ont utilisé l'offre",
+      exchange: "Réponse {order}",
+      withAnswers:
+        "Pour les réponses de l'assistant qui ont utilisé l'offre, l'échantillon contient aussi des réponses qui n'ont rien trouvé. Le taux y est la part de ces réponses dont les sources contenaient une réponse. Une réponse est jugée telle que son auteur l'a lue.",
+      exchangeStrata: {
+        finding: "Réponse avec citations",
+        no_gap: "Réponse sans résultat",
+        other: "Réponse sans avis",
+        all: "Tous",
+      },
+      exchangeHints: {
+        agreed:
+          "Chaque phrase dit ce que disent ses citations, et une citation de l'offre n'est pas présentée comme le marché.",
+        wrong:
+          "Une fausse alerte : une phrase dit ce que ses citations ne disent pas, ou présente l'offre comme le marché.",
+        missed: "La réponse est juste, mais les passages envoyés en contenaient davantage.",
+      },
+      notFoundHints: {
+        agreed: "Les passages cherchés ne contiennent pas de réponse à la question.",
+        missed: "Les passages cherchés contiennent une réponse qui n'a pas été donnée.",
+      },
       offerItems: "Hypothèses de l'offre proposées par un modèle",
       proposal: "Proposition {order}",
       fragment: "Fragment {order}",
