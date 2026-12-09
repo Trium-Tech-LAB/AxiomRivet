@@ -239,6 +239,147 @@ export const fr: Messages = {
         text: "Le temps gagné n'a pas été mesuré.",
       },
     },
+    view: {
+      label: "Niveau de détail",
+      simple: "Version simple",
+      expert: "Version experte",
+      expertHint: "Le fonctionnement en détail : modèle de langage, moteur de calcul et preuve.",
+      simpleHint: "Revenir à l'explication courte, avec la vidéo.",
+    },
+    simple: {
+      intro:
+        "AxiomRivet relit les documents de vos chantiers et les compare au marché signé. Il vous montre les écarts possibles, chacun avec sa source. C'est toujours vous qui décidez.",
+      nav: {
+        problem: "Le problème",
+        solution: "Ce qu'il fait",
+        how: "Comment",
+        examples: "Exemples",
+        benefits: "Ce que vous y gagnez",
+        trades: "Métiers",
+        limits: "Limites",
+      },
+      video: {
+        title: "L'outil en trois minutes",
+        label: "Vidéo de présentation d'AxiomRivet",
+        note: "Vidéo en français, sous-titrée à l'écran. Le texte de cette page reprend son contenu.",
+        unsupported: "Votre navigateur ne peut pas lire cette vidéo.",
+      },
+      problem: {
+        title: "Le problème : des piles de documents, tout à vérifier à la main",
+        pile: {
+          title: "Les documents s'empilent",
+          text: "Pièces du marché, notes de calcul, fiches techniques, plans, remarques du client.",
+        },
+        recompute: {
+          title: "Des calculs refaits à la main",
+          text: "Vérifier une note de calcul, c'est souvent refaire chaque calcul.",
+        },
+        article: {
+          title: "Le bon article à retrouver",
+          text: "Répondre à une remarque du client, c'est retrouver le passage des pièces du marché sur lequel s'appuyer.",
+        },
+        tables: {
+          title: "Des tableaux de suivi à tenir à jour",
+          text: "Qui a quoi, entre vous, le bureau d'études et la maîtrise d'œuvre.",
+        },
+        rework: {
+          title: "Une reprise sur le chantier",
+          text: "Un écart qui passe au visa se paie plus tard, sur le chantier.",
+        },
+      },
+      solution: {
+        title: "Ce que fait AxiomRivet",
+        source: "Il retrouve chaque exigence du marché, avec sa source.",
+        compute: "Il refait les calculs et vous signale les écarts possibles.",
+        reply: "Il prépare les réponses aux remarques et tient le suivi à jour.",
+        decide: "Et c'est toujours vous qui décidez.",
+      },
+      how: {
+        title: "Comment ça marche, en trois étapes",
+        upload: {
+          title: "Vous déposez vos documents",
+          text: "Pièces du marché, notes de calcul, fiches techniques, remarques du client.",
+        },
+        read: {
+          title: "L'outil lit et refait les calculs",
+          ai: "Une intelligence artificielle les lit, repère les exigences et les valeurs, et cite le passage exact.",
+          program:
+            "Les calculs, eux, sont refaits par un programme qui ne devine rien, puis contre-vérifiés automatiquement.",
+        },
+        decide: {
+          title: "Vous relisez et décidez",
+          text: "Valider, corriger ou rejeter. Rien ne part sans vous.",
+        },
+        safeguard:
+          "L'intelligence artificielle peut se tromper : chaque passage qu'elle cite est recherché mot pour mot dans le document, et vous relisez chaque ligne.",
+      },
+      examples: {
+        title: "Trois exemples",
+        fictional: "Sur un projet inventé",
+        note: {
+          title: "Une note de calcul du bureau d'études",
+          requirement: "Les pièces du marché",
+          requirementText: "Vitesse de l'air dans les gaines principales : 3 m/s au plus",
+          values: "La note, gaine G3",
+          valuesText: "2 000 m³/h · section 0,18 m²",
+          result: "Calcul refait",
+          resultText: "3,09 m/s",
+          gap: "Au-dessus de la limite : écart possible",
+          decide:
+            "À vous de décider : interroger le bureau d'études, ou accepter avec une justification.",
+        },
+        comment: {
+          title: "Une remarque du client",
+          propose:
+            "L'outil propose une réponse, et montre le passage des pièces du marché sur lequel elle s'appuie.",
+          remark: "La remarque",
+          remarkText: "« Préciser la classe d'étanchéité des gaines. »",
+          reply: "Réponse proposée",
+          replyText: "La classe d'étanchéité est fixée à l'article 3.2 des clauses techniques.",
+          passage: "Passage cité, article 3.2",
+          passageText: "« Les réseaux de gaines sont de classe d'étanchéité C. »",
+          decide: "Vous la validez, la corrigez ou la rejetez.",
+        },
+        daily: {
+          title: "Le suivi au quotidien",
+          text: "Un écran vous montre ce qui est chez vous, chez le bureau d'études ou chez la maîtrise d'œuvre, et ce qui est en retard.",
+          us: "Chez vous",
+          office: "Chez le bureau d'études",
+          manager: "Chez la maîtrise d'œuvre",
+          late: "En retard",
+        },
+      },
+      benefits: {
+        title: "Ce que vous y gagnez",
+        source: "Chaque réponse cite sa source.",
+        early: "Les écarts peuvent être repérés avant le visa, plutôt que sur le chantier.",
+        trace: "Chaque décision est tracée : qui, quand et pourquoi.",
+      },
+      trades: {
+        title: "Les métiers couverts",
+        hvac: "Ventilation, chauffage et désenfumage",
+        power: "Électricité",
+        lowCurrent: "Courants faibles",
+        sprinkler: "Sprinklage",
+        piping: "Plomberie et tuyauterie",
+        fire: "En sécurité incendie, l'outil signale seulement des écarts possibles, jamais un avis de sécurité.",
+      },
+      limits: {
+        title: "En toute transparence : une préversion, pas une certification",
+        certify: {
+          title: "Il ne certifie rien",
+          text: "Il signale des écarts possibles. Vous gardez le dernier mot.",
+        },
+        rules: {
+          title: "Des règles encore à relire",
+          text: "Tant qu'un praticien ne les a pas relues, les résultats sont indicatifs.",
+        },
+        measured: {
+          title: "Pas encore mesuré",
+          text: "Le temps gagné n'a pas encore été mesuré sur de vrais chantiers.",
+        },
+      },
+    },
     ctaTitle: "Chaque exigence, sa source. Chaque décision, la vôtre.",
   },
   auth: {

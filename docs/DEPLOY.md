@@ -447,6 +447,25 @@ not, nothing is claimed or sent and the command fails, so the next run sends tha
   due date, which may come from the calibrated reply time (R40, not validated), as on the
   steering screen.
 
+### Presentation video
+
+The public page (`/`) opens on a simple version for people who do not work with software, and
+shows a presentation video there when the deployment has one. The video is not in the
+repository: it would weigh on every clone for good. To show it:
+
+1. Put the files in `/var/lib/axiomrivet/media/` (`AXR_DATA/media`, created by `axr up`), for
+   example `presentation-fr.mp4` (H.264 and AAC, with `-movflags +faststart` so that it starts
+   before it is fully loaded) and a poster image `presentation-fr.jpg`. Everything in this folder
+   is public: the HTTPS proxy serves it to anyone at `/media/`, without a listing.
+2. Name them in `/etc/axiomrivet/app.env`:
+   `AXR_PRESENTATION_VIDEO=/media/presentation-fr.mp4` and
+   `AXR_PRESENTATION_POSTER=/media/presentation-fr.jpg`, then `sudo axr up`.
+
+A path on the site or an `https` address is accepted; anything else is ignored, and without
+`AXR_PRESENTATION_VIDEO` the page has no video block. The browser loads nothing of the video
+before the visitor presses play. Like the rest of the site, it is read through whatever sits in
+front of the server (a CDN proxy included).
+
 ### Second factor
 
 **Operator choice; default: required.** Every account signs in with its password, or a code sent
