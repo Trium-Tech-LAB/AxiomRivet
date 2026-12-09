@@ -181,7 +181,7 @@ export async function recordPointsReading(
     .eq("id", input.documentId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!document || document.register_entry?.kind !== "points_list" || !document.storage_path)
+  if (document?.register_entry?.kind !== "points_list" || !document.storage_path)
     return { ok: false, error: "forbidden" };
   const file = await db.storage.from("documents").download(document.storage_path);
   if (file.error || !file.data) return { ok: false, error: "unreadableFile" };
