@@ -69,7 +69,7 @@ export async function tagsProject() {
     note: await imported(owner.db, entries.note, NOTE_PDF.file),
     dpgfCvc: await piece(owner.db, projectId, "dpgf", [CVC], TAGS_FIXTURE.dpgfCvc),
     dpgfDes: await piece(owner.db, projectId, "dpgf", [DES], TAGS_FIXTURE.dpgfDes),
-    schedule: await piece(owner.db, projectId, "schedule", [], TAGS_FIXTURE.schedule),
+    schedule: await piece(owner.db, projectId, "equipment_schedule", [], TAGS_FIXTURE.schedule),
   };
   // The note's items name the equipment they compute; the passage is cited from the note.
   const fragment = await must(

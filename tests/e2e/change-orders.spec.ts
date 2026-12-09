@@ -169,5 +169,32 @@ for (const [locale, c] of [
       c.contract.no,
     );
     await expect(page.getByRole("status").filter({ hasText: "UTC" })).toBeVisible();
+
+    // 8. The change order withdraws the requirement; withdrawn, it is still offered, marked,
+    // and validating a version from a change order brings it back (it is not withdrawn twice).
+    await go(page, `${project}/change-orders`);
+    const cite = async () => {
+      await requirement.selectOption({ index: 1 });
+      await fragment.selectOption((await option.first().getAttribute("value")) ?? "");
+      await amend.getByLabel(c.changeOrders.passage).fill(CHANGE_ORDER_DOCX.passage);
+    };
+    await cite();
+    await amend.getByLabel(c.changeOrders.effects.withdraw).check();
+    await amend.getByRole("button", { name: c.changeOrders.withdrawSubmit }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: c.changeOrders.withdrawn }),
+    ).toBeVisible();
+    await expect(requirement.locator("option").nth(1)).toContainText(c.changeOrders.withdrawnMark);
+    await cite();
+    await expect(amend.getByTestId("amend-brings-back")).toBeVisible();
+    await expect(amend.getByLabel(c.changeOrders.effects.withdraw)).toHaveCount(0);
+    await amend.getByLabel(new RegExp(`^${c.changeOrders.threshold}`)).fill("2,5");
+    await amend.getByRole("button", { name: c.changeOrders.amendSubmit }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: c.changeOrders.amended }),
+    ).toBeVisible();
+    await expect(requirement.locator("option").nth(1)).not.toContainText(
+      c.changeOrders.withdrawnMark,
+    );
   });
 }

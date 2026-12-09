@@ -745,6 +745,13 @@ export const fr: Messages = {
     },
     location: "{sheet}, ligne {row}",
     notRead: "Listée, non lue.",
+    receivedNotRead:
+      "Reçue, non lue : ce PDF n'a pas de couche texte (un scan). Rien n'y est recherché, cité ni contrôlé.",
+    acceptUnread: "Recevoir un PDF scanné sans le lire",
+    unreadHint:
+      "Pour garder cette pièce telle quelle dans la base marché, cochez « Recevoir un PDF scanné sans le lire » et importez-la de nouveau.",
+    importedUnread:
+      "Pièce reçue, non lue : ce PDF n'a pas de couche texte. Rien n'y est recherché, cité ni contrôlé ; la revue de la base marché la compte comme non lue.",
     reconciliation: "{rows} lignes : {read} lues, {skipped} écartées",
   },
   import: {
@@ -2022,6 +2029,10 @@ export const fr: Messages = {
       cancel: "Annuler",
     },
     amendedBy: "Modifiée par la fiche modificative {number}",
+    appliesAmended:
+      "En vigueur aujourd'hui : la fiche modificative {number} fixe {value}. La décision affichée ici a été enregistrée après et ne la remplace pas.",
+    appliesWithdrawn:
+      "En vigueur aujourd'hui : la fiche modificative {number} a retiré cette exigence. La décision affichée ici a été enregistrée après et ne la remplace pas.",
     amendedByNotInForce:
       "Modifiée par la fiche modificative {number}, pas en vigueur aujourd'hui : la version validée précédente s'applique.",
     open: "Exigences",
@@ -2037,8 +2048,18 @@ export const fr: Messages = {
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
     callCap:
       "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
-    counts: { proposed: "Proposées", validated: "Validées", rejected: "Rejetées" },
-    status: { proposed: "Proposée", validated: "Validée", rejected: "Rejetée" },
+    counts: {
+      proposed: "Proposées",
+      validated: "Validées",
+      rejected: "Rejetées",
+      withdrawn: "Supprimées par une fiche modificative",
+    },
+    status: {
+      proposed: "Proposée",
+      validated: "Validée",
+      rejected: "Rejetée",
+      withdrawn: "Supprimée par une fiche modificative",
+    },
     version: "Version {version}",
     origin: { llm: "Proposée par le modèle", human: "Saisie par une personne" },
     fields: {
@@ -2315,6 +2336,70 @@ export const fr: Messages = {
     precedenceNone: "Aucun ordre enregistré.",
     moveUp: "Monter {kind}",
     recordPrecedence: "Enregistrer cet ordre",
+    corrections: {
+      open: "Corriger",
+      openFor: "Corriger {file}",
+      reason: "Motif",
+      outOfBaseline: "Hors de la base marché.",
+      replacedBy: "Remplacée par {file}.",
+      because: "Motif : {reason}",
+      withdraw: "Retirer de la base marché",
+      withdrawHint:
+        "La pièce n'est plus en vigueur. Elle reste lisible, avec ce qui en a été lu, et peut être remise.",
+      withdrawSubmit: "Retirer",
+      putBack: "Remettre dans la base marché",
+      putBackSubmit: "Remettre",
+      replace: "Remplacée par un indice ultérieur",
+      replaceHint:
+        "Cette pièce sort de la base marché et nomme la pièce qui la remplace. Importez d'abord l'indice ultérieur.",
+      noLaterIndex:
+        "Aucune autre pièce de ce type n'est dans la base marché : importez d'abord l'indice ultérieur.",
+      replaceBy: "Remplacée par",
+      replaceSubmit: "Enregistrer le remplacement",
+      detach: "Détacher d'un lot",
+      detachHint:
+        "Les comptes limités à ce lot, et un bureau d'études qui le détient, ne lisent plus la pièce par ce lot.",
+      detachFrom: "Lot",
+      detachSubmit: "Détacher",
+      confirmCommon:
+        "C'est le dernier lot de la pièce : une fois détachée, tous les comptes internes du projet la lisent.",
+      confirmCommonSubmit: "Détacher et la rendre commune",
+      kind: "Corriger le type",
+      kindHint:
+        "Le type décide des lectures faites sur la pièce et de sa lecture par un bureau d'études. Ce qui a déjà été lu reste.",
+      kindLabel: "Nom du type",
+      kindSubmit: "Corriger le type",
+      kindExposure: "{parties} lira cette pièce une fois ce type donné.",
+      kindExposureConfirm: "Corriger et donner l'accès",
+      tradeOpen: "Corriger le métier",
+      trade: "Corriger le métier du lot {code}",
+      tradeHint:
+        "Le métier décide des comptes limités à un domaine qui lisent le lot, et si ses exigences relèvent de la sécurité incendie.",
+      tradeSubmit: "Corriger le métier",
+      confirmReaders:
+        "Des comptes limités au domaine du métier {trade} ne lisent pas ce lot aujourd'hui et le liront, avec ses pièces, après la correction.",
+      confirmReadersSubmit: "Corriger le métier et leur donner la lecture",
+      errors: {
+        forbidden:
+          "Seul un administrateur ou un responsable des modifications qui lit tous les lots peut corriger cela.",
+        reason: "Une correction demande un motif.",
+        ranked: "L'ordre de préséance classe cette pièce en propre : son type est conservé.",
+        separation:
+          "Sortir un lot d'un métier de sécurité incendie revient à un responsable des modifications, un vérificateur ou un approbateur qui n'a ni créé ni lancé une vérification de ce lot.",
+        notReplaceable:
+          "Refusé : la pièce est déjà hors de la base marché, ou l'autre n'est pas son dernier indice dans la base marché.",
+        confirmCommon: "Confirmez que la pièce devient commune au projet.",
+        exposureChanged:
+          "Ce que lisent les intervenants a changé pendant la confirmation : recommencez la correction.",
+        smokeDeliverable:
+          "Une vérification de ce projet porte sur un livrable sans lot : donnez un lot à ce livrable avant que le projet ait du désenfumage.",
+        confirmReaders:
+          "Confirmez que les comptes limités au domaine du nouveau métier liront ce lot.",
+        inventoryRead:
+          "Un inventaire de ce lot a déjà été lu sous son métier : le métier ne se corrige plus.",
+        invalid: "Refusé.",
+      },
+    },
     errors: {
       forbidden: "Seul un administrateur ou un responsable des modifications peut changer ceci.",
       duplicate: "Ce code est déjà utilisé.",
@@ -2363,9 +2448,20 @@ export const fr: Messages = {
       assessment: "Analyse d'une remarque",
       revision_transition: "Décision de circuit",
     },
-    amendTitle: "Modifier une exigence avec {number}",
+    amendTitle: "Modifier ou supprimer une exigence avec {number}",
     amendIntro:
-      "Choisissez l'exigence validée que cette fiche modifie et citez son passage. Les vérifications qui utilisaient l'ancienne valeur passent à revalider.",
+      "Choisissez l'exigence validée que cette fiche modifie ou supprime et citez son passage. Les vérifications qui utilisaient l'ancienne valeur passent à revalider.",
+    effect: "Ce que la fiche lui fait",
+    effects: { amend: "Elle la modifie", withdraw: "Elle la supprime : elle ne s'applique plus" },
+    withdrawHint:
+      "À partir de la date d'effet de cette fiche, l'exigence ne s'applique plus : aucune vérification ne porte sur elle et ses résultats passent à revalider. Ses versions antérieures restent lisibles, et une fiche ultérieure peut la rétablir.",
+    withdrawSubmit: "Enregistrer la suppression",
+    withdrawnMark: "supprimée",
+    bringsBack:
+      "Une fiche modificative a supprimé cette exigence. Valider une version depuis cette fiche la rétablit à partir de sa date d'effet.",
+    withdrawn:
+      "Exigence supprimée. Ses vérifications sont à revalider et aucune nouvelle vérification ne peut l'utiliser tant que cette fiche est en vigueur.",
+    requiredClass: "Classe exigée, échelle {rank}",
     requirement: "Exigence validée",
     choose: "Choisir",
     fragment: "Passage de la fiche modificative",
@@ -2376,7 +2472,7 @@ export const fr: Messages = {
     amendSubmit: "Valider la version modifiée",
     amended:
       "Exigence modifiée. Les vérifications qui utilisaient l'ancienne valeur sont à revalider.",
-    noRequirement: "Aucune exigence validée avec une valeur à modifier.",
+    noRequirement: "Aucune exigence validée ou supprimée du marché à modifier.",
     remarksTitle: "Remarques signalées possiblement hors marché",
     remarksIntro: "Reliez une remarque à la fiche modificative qu'elle a entraînée.",
     remarksNone: "Aucune remarque validée comme possiblement hors marché.",
@@ -2536,7 +2632,11 @@ export const fr: Messages = {
       superseded: "Remplacé par l'indice {index}",
       unreadable: "Illisible",
       unclassified: "Non classé",
+      mayBeUnread: "Peut-être un scan",
+      unread: "Reçue, non lue",
     },
+    mayBeUnreadHint:
+      "La première page de ce PDF n'a pas de couche texte. Si tout le fichier est un scan, il est reçu sans être lu : rien n'y est recherché, cité ni contrôlé.",
     confirm: { one: "Confirmer {count} fichier", other: "Confirmer {count} fichiers" },
     result: "{imported} importés · {failed} non importés",
     expired: "Expiré : déposez le fichier à nouveau.",
@@ -2551,6 +2651,7 @@ export const fr: Messages = {
     dpgf: "DPGF",
     drawing: "Plan",
     schedule: "Planning",
+    equipment_schedule: "Nomenclature ou tableau",
     technical_note: "Note technique",
     meeting_minutes: "Compte rendu de réunion",
     change_order: "Fiche modificative",
@@ -2679,12 +2780,12 @@ export const fr: Messages = {
     open: "Primauté",
     title: "Primauté entre réglementation, normes et marché",
     intro:
-      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : une du marché (pièce signée, ou fiche modificative en vigueur qui remplace sa valeur), et celles de la réglementation ou des normes. L'outil propose la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
+      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : celles des pièces signées (avec les fiches modificatives en vigueur qui remplacent leur valeur), et celles de la réglementation ou des normes. Entre pièces signées, l'ordre de préséance enregistré sur l'écran du marché dit laquelle est lue ; l'outil propose ensuite la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
     create: "Regrouper des exigences",
     subject: "Objet et grandeur",
     subjectHint: "Par exemple : gaine de soufflage de la zone 2, vitesse d'air.",
     members:
-      "Exigences validées : au plus une du marché, au moins une d'un texte réglementaire ou d'une norme",
+      "Exigences validées : des pièces signées, de la réglementation ou des normes. Une exigence introduite par une fiche modificative est la seule du marché dans son groupe",
     noCandidates: "Aucune exigence validée pour l'instant.",
     createSubmit: "Regrouper",
     created: "Groupe enregistré.",
@@ -2719,6 +2820,10 @@ export const fr: Messages = {
       equal_values:
         "Valeurs égales : l'exigence de la réglementation s'applique d'abord, puis celle du marché.",
       only_applicable: "La seule exigence de ce groupe qui s'applique.",
+      higher_rank:
+        "L'ordre de préséance du marché place la pièce de cette exigence avant les autres du groupe.",
+      no_precedence_order:
+        "Plusieurs pièces signées et aucun ordre de préséance qui les classe : enregistrez l'ordre sur l'écran du marché, ou une personne décide.",
       none_applicable: "Aucune exigence de ce groupe ne s'applique.",
       edition_not_in_force:
         "Un texte de référence n'est pas en vigueur aujourd'hui : une personne décide.",
@@ -2745,7 +2850,7 @@ export const fr: Messages = {
       forbidden:
         "Seuls un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistrent une primauté.",
       invalidGroup:
-        "Refusé : regroupez au moins deux exigences, au plus une du marché (pièce signée ou fiche modificative) et au moins une d'un texte réglementaire ou d'une norme.",
+        "Refusé : regroupez au moins deux exigences validées de pièces signées, de la réglementation ou de normes. Une exigence introduite par une fiche modificative n'est pas regroupée avec une autre du marché.",
       refused:
         "Refusé : choisissez une exigence qui s'applique, et dites pourquoi quand la règle ne décide pas.",
     },
@@ -2804,6 +2909,24 @@ export const fr: Messages = {
     sourceSaved: "En usage : les réglages enregistrés ici.",
     sourceEnvironment:
       "En usage : les variables d'environnement du serveur (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    prices: {
+      title: "Prix des modèles",
+      intro:
+        "Le prix public de chaque modèle chez le fournisseur, par million de jetons. Le devis d'une revue de la base marché multiplie ses jetons estimés par ce prix ; sans prix pour un modèle, le devis donne les appels et aucun coût. Un nouveau prix est une nouvelle ligne : les précédents sont conservés.",
+      none: "Aucun prix enregistré.",
+      model: "Nom du modèle, tel que saisi ci-dessus",
+      input: "Entrée, par million de jetons",
+      output: "Sortie, par million de jetons",
+      currency: "Devise",
+      recordedOn: "Enregistré le",
+      record: "Enregistrer le prix",
+      recorded: "Prix enregistré.",
+      errors: {
+        forbidden: "Seul un administrateur du déploiement enregistre un prix.",
+        invalid:
+          "Refusé : un prix est un nombre d'au plus six décimales, une devise trois lettres.",
+      },
+    },
     forbidden: "Seul un administrateur du déploiement lit et modifie ces réglages.",
     baseUrl: "URL de base de l'API",
     baseUrlHint:
@@ -4197,6 +4320,8 @@ export const fr: Messages = {
       notVerifiable: "Vérifications trop serrées pour trancher : {count}",
       unread: "Tableaux illisibles : {count}",
       engineUnavailable: "Contrôles non calculés, moteur de règles indisponible : {count}",
+      roomRows:
+        "Lignes d'un seul local donnant un débit soufflé et un débit repris, non comparées (un local est rarement équilibré seul ; seuls les totaux, les zones et les systèmes le sont) : {count}",
     },
     sheet: {
       title: "Fiche de lecture",
@@ -4280,6 +4405,31 @@ export const fr: Messages = {
         values: "{kind} {comparator} : {values}",
         interface: "{subject}",
         table: "{rule} : calculé {computed}, face à {threshold}",
+      },
+    },
+    findingCheck: {
+      title: "Créer la vérification",
+      hint: "La vérification est créée sur l'exigence par laquelle ce constat a été tranché. Chaque valeur sur laquelle le constat a calculé devient une entrée proposée qui cite son passage : la vérification ne donne un résultat qu'une fois ces entrées validées par une personne.",
+      deliverable: "Livrable",
+      noDeliverable: "Aucun livrable : créez-en un sur l'écran des vérifications.",
+      submit: "Créer la vérification",
+      created:
+        "Vérifications créées depuis ce constat : {count}. Leurs entrées attendent la validation d'une personne.",
+      openChecks: "Ouvrir les vérifications",
+      needsDecision:
+        "Pour créer sa vérification, tranchez d'abord ce constat par une exigence que vous avez validée.",
+      errors: {
+        forbidden: "Seul un producteur qui lit tous les lots crée une vérification.",
+        ruleDoesNotApply:
+          "Le calcul de ce constat ne s'applique pas à l'exigence par laquelle il a été tranché : il prend un écart maximal.",
+        notValidated: "L'exigence par laquelle ce constat a été tranché n'est plus validée.",
+        noWorkPackage:
+          "Ce livrable n'a pas de lot, ce qu'un projet avec désenfumage demande : donnez-lui d'abord un lot.",
+        notDecided: "Tranchez d'abord ce constat par une exigence que vous avez validée.",
+        already: "Ce constat a déjà sa vérification sur ce livrable.",
+        passages:
+          "Deux valeurs de ce constat partagent un même passage : créez la vérification à la main sur l'écran des vérifications.",
+        invalid: "Refusé.",
       },
     },
     triage: {
@@ -4523,7 +4673,7 @@ export const fr: Messages = {
     open: "Repères d'équipement",
     title: "Repères d'équipement sur les plans",
     intro:
-      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les plannings, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
+      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les nomenclatures, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
     indicative: "Non validé, résultat indicatif",
     notProves: "Ce que cela ne montre pas",
     notProvesText:
@@ -4575,10 +4725,10 @@ export const fr: Messages = {
     },
     missing: {
       title: "Équipements trouvés sur aucun plan",
-      text: "Listés dans un planning, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
+      text: "Listés dans une nomenclature, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
     },
     extra: {
-      title: "Repères d'un plan trouvés dans aucun planning, DPGF ou note",
+      title: "Repères d'un plan trouvés dans aucune nomenclature, DPGF ou note",
     },
     misplaced: {
       title: "Repères d'un plan d'un autre lot",
@@ -4597,7 +4747,7 @@ export const fr: Messages = {
     page: "page {page}",
     ocr: "OCR local, confiance {confidence}",
     common: "tous les lots",
-    sources: { schedule: "planning", dpgf: "DPGF", note: "note de calcul" },
+    sources: { schedule: "nomenclature", dpgf: "DPGF", note: "note de calcul" },
     errors: {
       noPattern: "Fixez d'abord un motif de repères.",
       notDrawing: "Ce document n'est pas un plan du registre.",
@@ -4965,7 +5115,7 @@ export const fr: Messages = {
     clear: { updated: "Mise à jour faite", no_change: "Rien à changer" },
     origins: {
       manual: "à la main",
-      schedule: "planning des travaux",
+      schedule: "nomenclature",
       dpgf: "DPGF",
       note: "note de calcul",
       drawing: "plan",
@@ -4990,7 +5140,7 @@ export const fr: Messages = {
     },
     proposals: {
       title: "Propositions à confirmer",
-      text: "Repères trouvés dans les plannings, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
+      text: "Repères trouvés dans les nomenclatures, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
       noPattern:
         "Aucun motif de repère n'est défini : les propositions viendront une fois le motif défini (Repères d'équipement).",
       confirm: "Ajouter à la liste",

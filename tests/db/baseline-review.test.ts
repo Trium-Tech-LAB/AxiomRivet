@@ -6,6 +6,7 @@ import { exportQuestions } from "@/lib/baseline-review/export.server";
 import { advanceReview } from "@/lib/baseline-review/run.server";
 import { readRun } from "@/lib/baseline-review/view.server";
 import { readCalculationNote } from "@/lib/calc-note/read";
+import { runCheck } from "@/lib/checks/run.server";
 import type { Json } from "@/lib/database.types";
 import { type CandidateFragment, type Prompt, SimulatedModel } from "@/lib/llm";
 import { addExternal, ok } from "./access-setup";
@@ -69,7 +70,8 @@ const cellRow = (cells: string[]) =>
 
 /**
  * Tables of the project manager: the first adds up, the second and third do not and read alike
- * (same header, same label), and the fourth sets supply against extract, one room out of balance.
+ * (same header, same label), and the fourth sets supply against extract: two rooms, one of them
+ * out of balance (a room is not compared), and two zones, one of them out of balance.
  */
 async function scheduleDocx() {
   const doc = new Document({
@@ -109,6 +111,8 @@ async function scheduleDocx() {
               cellRow(["Local", "Soufflage (m3/h)", "Reprise (m3/h)"]),
               cellRow(["Bureau 3", "400", "400"]),
               cellRow(["Bureau 4", "300", "250"]),
+              cellRow(["Zone nord", "700", "700"]),
+              cellRow(["Zone sud", "500", "430"]),
             ],
           }),
         ],
@@ -129,7 +133,7 @@ type FragmentIn = {
 async function importPiece(
   db: Db,
   projectId: string,
-  kind: "cctp" | "ccap" | "dpgf" | "drawing" | "schedule" | "technical_note",
+  kind: "cctp" | "ccap" | "dpgf" | "drawing" | "equipment_schedule" | "technical_note",
   packages: string[],
   fileName: string,
   fragments: FragmentIn[],
@@ -294,7 +298,7 @@ beforeAll(async () => {
     schedule: await importPiece(
       owner.db,
       projectId,
-      "schedule",
+      "equipment_schedule",
       [wp.cvc],
       "Tableau des debits.docx",
       scheduleRead.fragments.map((f) => ({
@@ -380,7 +384,7 @@ describe("contract baseline review (1.7)", () => {
             piece_kind: "drawing",
             index_label: "B",
           },
-          { title: "le tableau des débits", piece_kind: "schedule" },
+          { title: "le tableau des débits", piece_kind: "equipment_schedule" },
           { title: "la note de synthèse acoustique", piece_kind: "technical_note" },
         ],
       }),
@@ -601,11 +605,13 @@ describe("contract baseline review (1.7)", () => {
     expect(totals.some((f) => f.sources.some((s) => s.passage?.includes("250 m3/h")))).toBe(false);
     for (const t of totals)
       expect(JSON.stringify(t.detail)).not.toMatch(/"state"|satisfied|violated/);
-    // Supply against extract: the room out of balance only; the balanced one is counted.
+    // Supply against extract (audit J4): the zone out of balance only. The balanced zone is
+    // counted; the rows of single rooms are not compared, balanced or not, and counted apart.
     const balances = run.findings.filter((f) => f.kind === "table_balance");
     expect(balances).toHaveLength(1);
-    expect(balances[0]?.objectKey).toContain("Bureau 4");
+    expect(balances[0]?.objectKey).toContain("Zone sud");
     const counts = run.ended.find((s) => s.pass === "tables")?.counts as Record<string, number>;
+    expect(counts.roomRows).toBe(2);
     expect(counts.noGap).toBeGreaterThanOrEqual(2);
     // Every gap counted is a finding listed (R79).
     expect(counts.gaps).toBe(run.findings.filter((f) => f.pass === "tables").length);
@@ -819,4 +825,133 @@ describe("contract baseline review (1.7)", () => {
       ),
     ).toBe(false);
   });
+
+  it("creates the check of a table finding a person decided on a validated requirement, through the existing path (audit J5)", async () => {
+    const run = await readRun(owner.db, reviewId);
+    if (!run) throw new Error("run not readable");
+    const total = run.findings.find(
+      (f) => f.kind === "table_total" && f.sources.some((s) => s.passage?.includes("300 m3/h")),
+    );
+    if (!total) throw new Error("finding missing");
+    const detail = total.detail as {
+      rule: string;
+      inputs: { name: string; value: string; unit: string }[];
+      threshold: { comparator: "le"; threshold: string; unit: string };
+      computed: string;
+      assurance: string;
+    };
+    const deliverableId = await must(
+      owner.db.rpc("create_deliverable", { p_project_id: projectId, p_title: "Bilan des debits" }),
+    );
+    await ok(
+      owner.db.rpc("set_work_package", {
+        p_table: "deliverable",
+        p_row_id: deliverableId,
+        p_work_package_id: wp.cvc,
+      }),
+    );
+    const create = (db: Db, findingId = total.id) =>
+      db.rpc("create_check_from_finding", {
+        p_finding_id: findingId,
+        p_deliverable_id: deliverableId,
+      });
+    // Not before a person decided the finding on a requirement.
+    expect((await create(owner.db)).error?.code).toBe("AR119");
+
+    // A person writes the requirement on the total's own row and validates it.
+    const source = total.sources[0];
+    if (!source?.fragmentId || !source.passage) throw new Error("source missing");
+    const text = "Le total des debits est la somme des debits des locaux.";
+    const proposed = await must(
+      owner.db.rpc("propose_requirement", {
+        p_fragment_id: source.fragmentId,
+        p_text: text,
+        p_passage: source.passage,
+        p_origin: "human",
+      }),
+    );
+    const validated = await must(
+      owner.db.rpc("decide_requirement", {
+        p_revises_id: proposed,
+        p_status: "validated",
+        p_text: text,
+        p_passage: source.passage,
+        p_quantity_kind: "volume_flow",
+        p_comparator: detail.threshold.comparator,
+        p_threshold: detail.threshold.threshold,
+        p_unit: detail.threshold.unit,
+      }),
+    );
+    await must(
+      owner.db.rpc("triage_baseline_finding", {
+        p_finding_id: total.id,
+        p_status: "decided",
+        p_requirement_version_id: validated,
+      }),
+    );
+    // Neither a limited account nor a design office, which read no finding; nor a finding of
+    // another pass.
+    expect((await create(limited.db)).error?.code).toBe("42501");
+    expect((await create(office.db)).error?.code).toBe("42501");
+    const other = run.findings.find((f) => f.pass !== "tables");
+    expect((await create(owner.db, other?.id)).error?.code).toBe("22023");
+
+    const checkId = await must(create(owner.db));
+    // The existing path: the rule of the finding, each value a proposed input citing its passage.
+    const check = await must(
+      owner.db.from("rule_check").select("rule, deliverable_id").eq("id", checkId).single(),
+    );
+    expect(check).toEqual({ rule: detail.rule, deliverable_id: deliverableId });
+    const inputs = await must(
+      owner.db
+        .from("check_input")
+        .select("id, name, value, unit, status, source, fragment_id, passage")
+        .eq("check_id", checkId)
+        .order("seq"),
+    );
+    expect(inputs.map((i) => ({ name: i.name, value: i.value, unit: i.unit }))).toEqual(
+      detail.inputs,
+    );
+    expect(inputs.every((i) => i.status === "proposed" && i.source === "passage")).toBe(true);
+    expect(inputs.map((i) => ({ fragmentId: i.fragment_id, passage: i.passage }))).toEqual(
+      total.sources.map((s) => ({ fragmentId: s.fragmentId, passage: s.passage })),
+    );
+    // Each value is read in the passage its input cites.
+    for (const i of inputs) expect(i.passage).toContain(i.value);
+
+    // Nobody validated the values: no result, of any state.
+    const early = await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    expect(early.ok).toBe(false);
+    expect(
+      await must(owner.db.from("displayed_check_result").select("id").eq("check_id", checkId)),
+    ).toEqual([]);
+
+    for (const i of inputs)
+      await must(owner.db.rpc("decide_check_input", { p_revises_id: i.id, p_status: "validated" }));
+    const ran = await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    expect(ran.ok).toBe(true);
+    // The result the engine and Lean give on the same values: what they gave for the finding.
+    const result = await must(
+      owner.db
+        .from("displayed_check_result")
+        .select("displayed_state, assurance, value_decimal, validation_status")
+        .eq("check_id", checkId)
+        .eq("is_current", true)
+        .single(),
+    );
+    expect(result).toEqual({
+      displayed_state: "violated",
+      assurance: detail.assurance,
+      value_decimal: detail.computed,
+      validation_status: "not_validated",
+    });
+
+    // One check per finding and deliverable: a second click creates nothing.
+    expect((await create(owner.db)).error?.code).toBe("23505");
+    const after = await readRun(owner.db, reviewId);
+    expect(after?.findings.find((f) => f.id === total.id)?.checks).toEqual([checkId]);
+    expect(
+      await must(limited.db.from("baseline_finding_check").select("id").eq("check_id", checkId)),
+    ).toEqual([]);
+  }, 180_000);
 });

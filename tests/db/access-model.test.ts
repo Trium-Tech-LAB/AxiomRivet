@@ -114,6 +114,11 @@ function do1Expected(): Record<string, string[]> {
     "review_return_code",
     // Audit lot 2b: nor a change of owner (ownership-transfer.test.ts).
     "project_owner_change",
+    // Audit lot 5: nor a correction of a piece or of a work package (piece-corrections.test.ts).
+    "baseline_finding_check",
+    "document_work_package_unlink",
+    "piece_kind_correction",
+    "work_package_trade_change",
     // R12a: an external account reads no link, flag or impact decision; the kept impacts of its
     // packages in its scope only (linked-documents.test.ts), none in this fixture.
     "entry_flag",
