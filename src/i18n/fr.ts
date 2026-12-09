@@ -4666,7 +4666,7 @@ export const fr: Messages = {
       pricing_line_without_price: "Ligne de chiffrage dont la case de prix est vide",
       pricing_line_with_mention: "Ligne de chiffrage avec une mention à la place du prix",
       pricing_line_without_article: "Ligne de chiffrage sans article dans la base marché",
-      quantity_differs: "Quantité différente de celle du DPGF signé",
+      quantity_differs: "Quantité différente de celle de la DPGF signée",
       quantity_units_differ: "Quantités dans des unités qui ne se comparent pas",
       pricing_quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
     },
@@ -4766,7 +4766,7 @@ export const fr: Messages = {
     coverage: {
       title: "Couverture du chiffrage",
       intro:
-        "Les lignes des études de prix et des métrés sont mises en regard de la base marché en vigueur à la date affichée ci-dessus, lot par lot et par numéro d'article : un article ou une ligne du DPGF signé qu'aucune ligne de chiffrage ne porte, une ligne de chiffrage dont la case de prix est vide ou porte une mention, et des quantités écrites différemment. Un prix n'est jamais lu : seulement si sa case est remplie. Ce qui ne peut pas être rapproché est compté, jamais signalé comme manquant.",
+        "Les lignes des études de prix et des métrés sont mises en regard de la base marché en vigueur à la date affichée ci-dessus, lot par lot et par numéro d'article : un article ou une ligne de la DPGF signée qu'aucune ligne de chiffrage ne porte, une ligne de chiffrage dont la case de prix est vide ou porte une mention, et des quantités écrites différemment. Un prix n'est jamais lu : seulement si sa case est remplie. Ce qui ne peut pas être rapproché est compté, jamais signalé comme manquant.",
       notValidated:
         "Non validé : résultat indicatif. Chaque constat est à vérifier sur les pièces qu'il cite.",
       run: "Lire la couverture",
@@ -4944,10 +4944,12 @@ export const fr: Messages = {
           "Toutes les sources de ce constat sont internes : il ne peut pas être une question au maître d'œuvre.",
         invalid:
           "Écarter demande un motif, le motif « Autre » demande une note, et un point de vigilance demande une note qui dit quoi surveiller.",
+        failed: "Le statut n'a pas pu être enregistré : rien n'a changé. Réessayez.",
       },
       export: {
         button: "Exporter les questions (Excel)",
-        hint: "L'export ne porte que le côté marché : les passages des pièces signées, et ceux des pièces du dossier d'offre qu'une personne a enregistrées comme remises au client. Aucun passage, nom ni valeur d'une pièce interne n'y figure. L'outil n'envoie rien.",
+        hint: "L'export ne porte que le côté marché : les passages des pièces signées, et ceux des pièces du dossier d'offre qu'une personne a enregistrées comme remises au client. Aucun passage, nom ni valeur d'une pièce interne n'y figure. Un constat de la couverture du chiffrage n'y est formulé que comme un point de la pièce signée à préciser, parce que ce qu'il a relevé se trouve dans l'étude interne : votre note dit ce que vous demandez. L'outil n'envoie rien.",
+        toClarify: "Article ou ligne de la base signée à préciser",
         fileName: "registre-dossier-offre-questions",
         sheet: "Questions",
         columns: {
@@ -4984,7 +4986,6 @@ export const fr: Messages = {
       group: "Lot {code}",
       common: "Commun à tous les lots",
       shared: "Ce qui concerne deux lots est listé sous chacun.",
-      figuresTable: "Chiffres de {group}",
       listOf: "{figure} : la liste",
       none: "Aucun.",
       figures: {
@@ -4996,11 +4997,10 @@ export const fr: Messages = {
         pairs_undecided: "Paires à décider",
         watch_points: "Points de vigilance",
         questions: "Questions encore ouvertes",
-        to_triage: "Écarts restant à trier",
       },
       columns: {
         workPackage: "Lot",
-        figure: "Chiffre",
+        figure: "Rubrique",
         count: "Nombre",
         piece: "Pièce",
         kind: "Nature",
@@ -5021,7 +5021,7 @@ export const fr: Messages = {
           "Document interne : il contient des informations de l'offre. Non contractuel, à ne transmettre ni au client ni à un bureau d'études externe.",
         exportedOn: "Exporté le {date}",
         sheets: {
-          figures: "Chiffres",
+          figures: "Synthèse",
           pieces: "Pièces",
           pairs: "Paires",
           watchPoints: "Points de vigilance",

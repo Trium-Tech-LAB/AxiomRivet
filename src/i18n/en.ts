@@ -4882,10 +4882,12 @@ export const en = {
           "Every source of this finding is internal: it cannot be a question to the project manager.",
         invalid:
           'A dismissal needs a reason, the reason "Other" needs a note, and a watch point needs a note saying what to watch.',
+        failed: "The status could not be recorded: nothing changed. Try again.",
       },
       export: {
         button: "Export the questions (Excel)",
-        hint: "The export carries the contract side only: the passages of the signed pieces, and of the tender pieces a person recorded as submitted to the client. No passage, name or value of an internal piece is in it. The tool sends nothing.",
+        hint: "The export carries the contract side only: the passages of the signed pieces, and of the tender pieces a person recorded as submitted to the client. No passage, name or value of an internal piece is in it. A finding of the pricing coverage is worded only as a point of the signed piece to clarify, because what it found is in the internal study: your note says what you ask. The tool sends nothing.",
+        toClarify: "Article or row of the signed baseline to clarify",
         fileName: "tender-register-questions",
         sheet: "Questions",
         columns: {
@@ -4922,7 +4924,6 @@ export const en = {
       group: "Work package {code}",
       common: "Common to all work packages",
       shared: "What concerns two work packages is listed under each.",
-      figuresTable: "Figures of {group}",
       listOf: "{figure}: the list",
       none: "None.",
       figures: {
@@ -4934,7 +4935,6 @@ export const en = {
         pairs_undecided: "Pairs to decide",
         watch_points: "Watch points",
         questions: "Questions still open",
-        to_triage: "Gaps still to triage",
       },
       columns: {
         workPackage: "Work package",

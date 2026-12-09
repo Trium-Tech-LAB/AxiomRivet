@@ -2,7 +2,8 @@
 // session. A status is recorded by a person through the database's function; what an export
 // holds is worked out here, from rows the row policies let the caller read.
 import ExcelJS from "exceljs";
-import { type Locale, type MessageKey, translate } from "@/i18n";
+import { type Locale, type MessageKey, translate, translatePlural } from "@/i18n";
+import type { Database } from "../database.types";
 import { validatedFeatures } from "../validation/features";
 import { all, allIn, type Client, type FindingKind, type TenderPass } from "./reading.server";
 import {
@@ -10,6 +11,7 @@ import {
   type Detail,
   type HandoverGroup,
   handoverSheet,
+  kindLeaves,
   PAIR_STATES,
   packagesOf,
   questionLine,
@@ -62,11 +64,16 @@ const fail = (what: string, error: { code?: string } | null) => {
   if (error) throw new Error(`${what}: ${error.code ?? "read"}`);
 };
 
-/** Every finding of the register with the work packages it belongs to; no source yet. */
+type RegisterRow = Database["public"]["Functions"]["tender_register"]["Returns"][number];
+
+/**
+ * Every finding of the register with the work packages it belongs to; no source yet. One
+ * execution, one state: the rows come as a single value, never page by page.
+ */
 async function registerRows(supabase: Client, projectId: string): Promise<Row[]> {
-  const rows = await all((from, to) =>
-    supabase.rpc("tender_register", { p_project_id: projectId }).range(from, to),
-  );
+  const read = await supabase.rpc("tender_register_rows", { p_project_id: projectId });
+  fail("tender_register", read.error);
+  const rows = (read.data ?? []) as unknown as RegisterRow[];
   const links = await all((from, to) =>
     supabase
       .from("tender_piece_work_package")
@@ -284,7 +291,7 @@ export async function readTenderRegister(
 }
 export type TenderRegisterView = Awaited<ReturnType<typeof readTenderRegister>>;
 
-export type TriageError = "forbidden" | "staleReading" | "internalOnly" | "invalid";
+export type TriageError = "forbidden" | "staleReading" | "internalOnly" | "invalid" | "failed";
 
 /** A person gives a status to a finding of the latest reading. */
 export async function triageTenderFinding(
@@ -310,7 +317,10 @@ export async function triageTenderFinding(
         ? "internalOnly"
         : error.code === "23514" || error.code === "22023"
           ? "invalid"
-          : "forbidden";
+          : error.code === "42501"
+            ? "forbidden"
+            : // A call cut short or a lock not obtained: nothing was recorded.
+              "failed";
   return { ok: false, error: code };
 }
 
@@ -373,7 +383,10 @@ export async function exportTenderQuestions(supabase: Client, projectId: string,
     sheet.addRow([
       n,
       packageLabel(t, codeOf, f.workPackageIds),
-      t(`tender.findingKinds.${f.kind}`),
+      // What the pricing study holds is not said while it is internal.
+      kindLeaves(f.pass, line)
+        ? t(`tender.findingKinds.${f.kind}`)
+        : t("tender.register.export.toClarify"),
       line.article,
       [
         line.baselineWritten &&
@@ -543,6 +556,9 @@ export async function exportTenderHandover(supabase: Client, projectId: string, 
         : t("tender.handover.noComparison"),
     ]);
     if (sheet.indicative) s.addRow([t("validation.featureIndicative")]);
+    // The sheet is not complete while a gap is to triage: said above every list.
+    if (sheet.toTriage > 0)
+      s.addRow([translatePlural(locale, "tender.handover.toTriage", sheet.toTriage)]);
     s.addRow([]);
     s.addRow(columns.map((c) => t(c))).font = { bold: true };
     return s;
@@ -555,8 +571,6 @@ export async function exportTenderHandover(supabase: Client, projectId: string, 
   for (const g of sheet.groups)
     for (const f of figuresOf(g))
       figures.addRow([label(g), t(`tender.handover.figures.${f.figure}`), f.count]);
-  figures.addRow([]);
-  figures.addRow([t("tender.handover.figures.to_triage"), "", sheet.toTriage]);
 
   const pieces = add("tender.handover.export.sheets.pieces", [
     "tender.handover.columns.workPackage",

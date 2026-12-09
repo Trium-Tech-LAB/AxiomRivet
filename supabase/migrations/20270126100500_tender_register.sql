@@ -101,8 +101,12 @@ declare
 begin
   perform public.require_aal2();
   select * into v_finding from public.tender_finding f where f.id = p_finding_id;
-  -- An unknown finding and a finding of a project the caller does not write are told alike.
-  perform public.require_tender_writer(v_finding.project_id);
+  -- An unknown finding and a finding of a project the caller does not write are told alike, in
+  -- the same words: the answer does not say whether the finding exists.
+  if v_finding.id is null
+    or not coalesce(public.writes_tender(v_finding.project_id), false) then
+    raise exception 'finding not found' using errcode = 'insufficient_privilege';
+  end if;
   if p_status is null then
     raise exception 'a status' using errcode = 'invalid_parameter_value';
   end if;
@@ -198,6 +202,20 @@ $$;
 revoke execute on function public.tender_register from public, anon, authenticated, service_role;
 grant execute on function public.tender_register to authenticated;
 
+/**
+ * The register as one value: every row of one execution, in its order. A screen or an export
+ * reads the register once, so that what it shows is one state of it, whatever is recorded
+ * meanwhile, and so that a long register is worked out once and not once per page of rows.
+ */
+create function public.tender_register_rows(p_project_id uuid) returns jsonb
+language sql stable security invoker set search_path = '' as $$
+  select coalesce(jsonb_agg(to_jsonb(r) - 'ordinality' order by r.ordinality), '[]')
+  from public.tender_register(p_project_id) with ordinality as r;
+$$;
+revoke execute on function public.tender_register_rows
+  from public, anon, authenticated, service_role;
+grant execute on function public.tender_register_rows to authenticated;
+
 -- 6. Feedback on a finding (R5a): one subject per pass ----------------------------------------------
 
 insert into public.validation_subject (kind, key, version, fire_safety, enabled) values
@@ -208,10 +226,11 @@ do $$
 declare
   v_def text;
   v_old constant text := E'    when \'remark_sort\' then';
+  v_scope constant text := E'    when \'fragment\' then';
 begin
   v_def := pg_get_functiondef('public.send_feedback(public.result_kind, uuid, public.feedback_category, text)'::regprocedure);
-  if position(v_old in v_def) = 0 then
-    raise exception 'send_feedback: expected its remark_sort branch';
+  if (length(v_def) - length(replace(v_def, v_old, ''))) / length(v_old) <> 1 then
+    raise exception 'send_feedback: expected its remark_sort branch, once';
   end if;
   execute replace(v_def, v_old,
     E'    when \'tender_finding\' then\n'
@@ -223,17 +242,16 @@ begin
     || E'        and public.account_reads_tender(f.project_id, auth.uid());\n'
     || v_old);
   v_def := pg_get_functiondef('public.require_scope_of(text, uuid)'::regprocedure);
-  if position(E'    when \'fragment\' then' in v_def) = 0 then
-    raise exception 'require_scope_of: expected its fragment branch';
+  if (length(v_def) - length(replace(v_def, v_scope, ''))) / length(v_scope) <> 1 then
+    raise exception 'require_scope_of: expected its fragment branch, once';
   end if;
-  -- The scope rule answers for a limited or an external account; send_feedback itself asks whether
-  -- the account reads the tender file, which a member with full access may not.
-  execute replace(v_def, E'    when \'fragment\' then',
+  -- send_feedback itself asks whether the account reads the tender file, and answers for a
+  -- finding the account may not report as for one that does not exist: the scope rule says
+  -- nothing here, so that its own refusal does not tell the two apart.
+  execute replace(v_def, v_scope,
     E'    when \'tender_finding\' then\n'
-    || E'      select f.project_id, public.account_reads_tender(f.project_id, auth.uid())\n'
-    || E'      into v_project, v_ok\n'
-    || E'      from public.tender_finding f where f.id = p_id;\n'
-    || E'    when \'fragment\' then');
+    || E'      return;\n'
+    || v_scope);
 end;
 $$;
 

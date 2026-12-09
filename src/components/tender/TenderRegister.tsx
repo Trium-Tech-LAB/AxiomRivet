@@ -52,8 +52,11 @@ function TriageForm({ finding }: { finding: Finding }) {
   const [status, setStatus] = useState<TenderTriage>(
     finding.status === "to_triage" ? "dismissed" : finding.status,
   );
-  const [reason, setReason] = useState<TenderDismissReason>("legitimate_difference");
-  const [note, setNote] = useState("");
+  // What the finding holds now is what the form starts from: recording it again changes nothing.
+  const [reason, setReason] = useState<TenderDismissReason>(
+    finding.reason ?? "legitimate_difference",
+  );
+  const [note, setNote] = useState(finding.note ?? "");
   return (
     <details className="text-sm">
       <summary className="cursor-pointer">{t("tender.register.triage.title")}</summary>
@@ -242,7 +245,10 @@ function FindingCard({
         <p className="text-xs text-muted-foreground">{t("tender.register.internalOnly")}</p>
       )}
       <div className="flex flex-wrap items-start gap-4">
-        {canWrite && finding.change !== "lifted" && <TriageForm finding={finding} />}
+        {canWrite && finding.change !== "lifted" && (
+          // A recorded status gives a fresh form, closed, starting from that status.
+          <TriageForm key={finding.decidedAt ?? "none"} finding={finding} />
+        )}
         <FeedbackButton kind="tender_finding" subjectId={finding.id} />
       </div>
     </li>

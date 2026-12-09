@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   COMMON,
   handoverSheet,
+  kindLeaves,
   PAIR_STATES,
   packagesOf,
   questionLine,
@@ -61,7 +62,8 @@ describe("what of a question leaves", () => {
       baseline("3.2 Gaine acier 92 ml"),
     ]);
     expect(line).toEqual({
-      // The number stands in the signed passage that leaves.
+      tenderLeaves: false,
+      // The signed passage that leaves opens with the number.
       article: "3.2",
       baselineWritten: "92 ml",
       tenderWritten: "",
@@ -84,7 +86,17 @@ describe("what of a question leaves", () => {
       expect(
         questionLine({ article: "3.2" }, [tender("x", false), baseline(passage)])?.article,
       ).toBe("");
-    for (const passage of ["3.2 Gaines", "Article 3.2. Gaines", "(3.2) Gaines", "Voir 3.2"])
+    // Nor a number met further in the text: a reference, a quantity, a diameter.
+    for (const passage of ["Voir 3.2", "(3.2) Gaines", "Gaine de 3.2 m", "Particle 3.2 Gaines"])
+      expect(
+        questionLine({ article: "3.2" }, [tender("x", false), baseline(passage)])?.article,
+      ).toBe("");
+    for (const passage of [
+      "3.2 Gaines",
+      "  3.2. Gaines",
+      "Article 3.2. Gaines",
+      "Art. 3.2 : gaines",
+    ])
       expect(
         questionLine({ article: "3.2" }, [tender("x", false), baseline(passage)])?.article,
       ).toBe("3.2");
@@ -110,6 +122,20 @@ describe("what of a question leaves", () => {
 
   it("carries the article of a finding the signed side alone cites", () => {
     expect(questionLine({ article: "4.1" }, [baseline(null)])?.article).toBe("4.1");
+  });
+
+  it("names a kind of the pricing coverage only with the tender side", () => {
+    const internal = questionLine(detail, [tender("3.2 Gaine", false), baseline("3.2 Gaine")]);
+    const submitted = questionLine(detail, [tender("3.2 Gaine", true), baseline("3.2 Gaine")]);
+    const signedOnly = questionLine(detail, [baseline("3.2 Gaine")]);
+    if (!internal || !submitted || !signedOnly) throw new Error("a line was expected");
+    // What the pricing study holds, or does not hold, is internal like the study.
+    expect(kindLeaves("pricing_coverage", internal)).toBe(false);
+    expect(kindLeaves("pricing_coverage", signedOnly)).toBe(false);
+    expect(kindLeaves("pricing_coverage", submitted)).toBe(true);
+    // A difference between the documents as priced and as signed: the client wrote both.
+    expect(kindLeaves("documents_as_priced", internal)).toBe(true);
+    expect(kindLeaves("documents_as_priced", signedOnly)).toBe(true);
   });
 });
 

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { translate } from "@/i18n";
+import { translate, translatePlural } from "@/i18n";
 import { findBannedWords } from "@/i18n/banned-words";
 import { importSpecificationFile, sha256 } from "@/lib/specification/import.server";
 import { recordTenderPair, runTenderComparison } from "@/lib/tender/compare.server";
@@ -420,7 +420,13 @@ describe("the handover sheet", () => {
         checked += counts.length;
       }
       expect(checked).toBe(sheet.groups.length * 8);
-      expect(Number(figureRows.at(-1)?.[2])).toBe(sheet.toTriage);
+      // What is still to triage is said above the lists of every sheet, never as a figure
+      // without its list.
+      expect(sheet.toTriage).toBeGreaterThan(0);
+      const toTriage = translatePlural(locale, "tender.handover.toTriage", sheet.toTriage);
+      for (const s of file.sheets)
+        expect(s.rows.slice(0, HEAD - 1).map((r) => r[0])).toContain(toTriage);
+      expect(figureRows).toHaveLength(sheet.groups.length * 8);
       // No score, no percentage, no colour: no cell is filled or coloured, no text holds a
       // percent sign or a banned word.
       expect(file.text).not.toMatch(/%|score|taux|rate\b/i);
@@ -468,6 +474,29 @@ describe("who reads the register", () => {
         p_category: "wrong",
       });
       expect(feedback.error?.code).toBe("42501");
+      // A finding that exists is refused in the words of one that does not: neither call tells
+      // such an account whether an identifier is a finding of the tender file.
+      const unknown = crypto.randomUUID();
+      const refusal = async (id: string) => {
+        const sorted = await who.db.rpc("triage_tender_finding", {
+          p_finding_id: id,
+          p_status: "to_triage",
+        });
+        const sent = await who.db.rpc("send_feedback", {
+          p_subject_kind: "tender_finding",
+          p_subject_id: id,
+          p_category: "wrong",
+        });
+        return [sorted.error, sent.error].map((e) => ({
+          code: e?.code,
+          message: e?.message,
+          details: e?.details,
+          hint: e?.hint,
+        }));
+      };
+      const existing = await refusal(first.id);
+      expect(existing.map((e) => e.code)).toEqual(["42501", "42501"]);
+      expect(existing).toEqual(await refusal(unknown));
     }
   });
 

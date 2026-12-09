@@ -7348,6 +7348,9 @@ isOneToOne: false
               "change": string,"contract_sided": boolean,"decided_at": string,"detail": Json,"document_id": string,"earlier_note": string,"earlier_reason": Database["public"]['Enums']["tender_dismiss_reason"],"earlier_status": Database["public"]['Enums']["tender_triage"],"finding_id": string,"informative": boolean,"kind": Database["public"]['Enums']["tender_finding_kind"],"note": string,"pass": Database["public"]['Enums']["tender_pass"],"piece_id": string,"reading_id": string,"reason": Database["public"]['Enums']["tender_dismiss_reason"],"status": Database["public"]['Enums']["tender_triage"],"work_package_id": string
             }[]
                            },
+"tender_register_rows":
+{ Args: { "p_project_id": string }; Returns: Json
+                           },
 "text_names_tag":
 { Args: { "p_tag": string,"p_text": string }; Returns: boolean
                            },

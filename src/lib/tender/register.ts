@@ -52,20 +52,19 @@ const text = (value: Json | undefined) => (typeof value === "string" && value !=
 const written = (detail: Detail, side: "tender" | "baseline") =>
   [text(detail[`${side}_quantity`]), text(detail[`${side}_unit`])].filter(Boolean).join(" ");
 
-/** Whether `number` stands in `passage` as a whole token, never as a part of another number. */
-function holdsNumber(passage: string, number: string) {
-  let from = 0;
-  for (;;) {
-    const at = passage.indexOf(number, from);
-    if (at < 0) return false;
-    const before = passage[at - 1] ?? " ";
-    const after = passage.slice(at + number.length);
-    if (!/[\p{L}\d.]/u.test(before) && !/^(?:[\p{L}\d]|\.\d)/u.test(after)) return true;
-    from = at + 1;
-  }
+/**
+ * Whether `passage` opens with `number` as its own number: a row or an article of a signed piece
+ * starts with it, after the word "Article" at most. The number met further in the text (a
+ * quantity, a diameter, a reference to another article) is not it.
+ */
+function opensWith(passage: string, number: string) {
+  const text = passage.trimStart().replace(/^art(?:icle|\.)?\s+/i, "");
+  return text.startsWith(number) && !/^(?:[\p{L}\d]|\.\d)/u.test(text.slice(number.length));
 }
 
 export type QuestionLine = {
+  /** Whether every tender source of the finding was recorded as handed to the client. */
+  tenderLeaves: boolean;
   /** The article number, when the contract side itself carries it. */
   article: string;
   baselineWritten: string;
@@ -80,8 +79,8 @@ export type QuestionLine = {
  * A source of the baseline always; a source of the tender file only when a person recorded its
  * piece as handed to the client. A value the finding carries from the tender side (a quantity, a
  * mention, an index, an article number) leaves only when every tender source is so recorded; the
- * article number also when a passage of the baseline that leaves holds it. Null when nothing of
- * the finding may leave.
+ * article number also when the finding cites the signed side alone, or when a signed passage
+ * that leaves opens with it. Null when nothing of the finding may leave.
  */
 export function questionLine(detail: Detail, sources: RegisterSource[]): QuestionLine | null {
   const leaving = sources.filter((s) => s.side === "baseline" || s.submitted);
@@ -94,9 +93,10 @@ export function questionLine(detail: Detail, sources: RegisterSource[]): Questio
     (tenderLeaves ||
       tender.length === 0 ||
       leaving.some(
-        (s) => s.side === "baseline" && s.passage !== null && holdsNumber(s.passage, article),
+        (s) => s.side === "baseline" && s.passage !== null && opensWith(s.passage, article),
       ));
   return {
+    tenderLeaves,
     article: articleLeaves ? article : "",
     baselineWritten: written(detail, "baseline"),
     tenderWritten: tenderLeaves ? written(detail, "tender") : "",
@@ -104,6 +104,16 @@ export function questionLine(detail: Detail, sources: RegisterSource[]): Questio
     tenderIndex: tenderLeaves ? text(detail.tender_index) : "",
     sources: leaving.map((s) => ({ name: s.name, passage: s.passage })),
   };
+}
+
+/**
+ * Whether the export may name the kind of a finding. A kind of the pricing coverage says what
+ * the pricing study holds (no row for an article, an empty price cell, a mention, another
+ * quantity): it leaves only with the tender side. A kind of the comparison names a difference
+ * between the tender documents and the signed ones, which the client wrote both.
+ */
+export function kindLeaves(pass: string, line: QuestionLine) {
+  return pass !== "pricing_coverage" || line.tenderLeaves;
 }
 
 export type SheetPiece = {
