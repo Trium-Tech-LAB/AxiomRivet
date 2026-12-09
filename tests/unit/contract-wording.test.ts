@@ -16,6 +16,13 @@ const PIECE_KIND_PAIRS = new Set([
   "baselineReview.counts.articlesWithoutNumber",
   "baselineReview.findings.kinds.article_without_row",
   "baselineReview.findings.kinds.row_without_article",
+  // R88: the pricing coverage reads the articles of the CCTPs and the rows of the DPGFs in force,
+  // and says which of the two a count or a notice is about.
+  "tender.coverage.reading.counts.pieces_without_baseline",
+  "tender.coverage.reading.counts.leaf_articles",
+  "tender.coverage.reading.counts.articles_without_number",
+  "tender.coverage.reading.piecesWithoutBaseline.one",
+  "tender.coverage.reading.piecesWithoutBaseline.other",
 ]);
 
 function leaves(node: unknown, prefix = ""): [string, string][] {

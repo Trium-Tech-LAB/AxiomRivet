@@ -297,7 +297,7 @@ describe("the catalog (design test 2)", () => {
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
-        'record_tender_pair', 'record_tender_reading'])
+        'record_tender_pair', 'record_tender_reading', 'record_tender_coverage'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -620,6 +620,9 @@ describe("the catalog (design test 2)", () => {
         "import_tender_piece",
         "names_tender_readers",
         "reads_tender",
+        // R88: a reading of the pricing coverage, by a writer of the tender file; each finding
+        // is checked against the rows and the pieces in force it cites.
+        "record_tender_coverage",
         // R87: a decision on a pair and a reading of the comparison, by a writer of the tender
         // file (require_tender_writer); the reading works out the state of each pair itself.
         "record_tender_pair",
