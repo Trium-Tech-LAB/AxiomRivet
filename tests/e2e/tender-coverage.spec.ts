@@ -161,6 +161,19 @@ for (const locale of ["en", "fr"] as const) {
     for (const row of await findings.all())
       await expect(row).toContainText(t("tender.coverage.findings.workPackage", { code: CODE }));
 
+    // The gaps in one list; what is only to be read in another, said to be no gap.
+    const gaps = page.getByRole("table", { name: t("tender.coverage.findings.table") });
+    const information = page.getByRole("table", {
+      name: t("tender.coverage.findings.informativeTable"),
+    });
+    await expect(gaps.getByTestId("tender-coverage-finding")).toHaveCount(4);
+    await expect(information.getByTestId("tender-coverage-finding")).toHaveCount(4);
+    await expect(section.getByText(t("tender.coverage.findings.informativeIntro"))).toBeVisible();
+    for (const kind of ["pricing_line_with_mention", "pricing_line_without_article"])
+      await expect(information.locator(`[data-kind="${kind}"]`)).toHaveCount(1);
+    for (const kind of ["article_without_pricing_line", "pricing_line_without_price"])
+      await expect(gaps.locator(`[data-kind="${kind}"]`)).toHaveCount(1);
+
     // The article no pricing row carries: its signed row, and nothing on the pricing side.
     await expect(of("article_without_pricing_line")).toHaveCount(1);
     await expect(of("article_without_pricing_line")).toContainText(

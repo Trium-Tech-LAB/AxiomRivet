@@ -228,6 +228,8 @@ const sameNumber = (a: [bigint, bigint], b: [bigint, bigint]) => a[0] * b[1] ===
 export const foldWrittenUnit = (unit: string | null) =>
   (unit ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "").replace(/\.$/, "");
 
+const CURRENCY = /[€$£]|^(?:eur|euros?|ht|ttc|k€)$/iu;
+
 /**
  * The designation, quantity and unit of a baseline DPGF row, whose stored text is "designation —
  * quantity unit" (R8). The tail is taken for an amount only when it is one number, alone or
@@ -242,7 +244,8 @@ export function splitRowText(text: string): Pick<Row, "designation" | "quantity"
     if (cut > 0) {
       const head = tail.slice(0, cut);
       const unit = tail.slice(cut).trim();
-      if (readNumber(head) && unit.length <= 20 && !/^[\d.,]/.test(unit))
+      // An amount is not a quantity: a currency after the number leaves it in the designation.
+      if (readNumber(head) && unit.length <= 20 && !/^[\d.,]/.test(unit) && !CURRENCY.test(unit))
         return { designation: text.slice(0, at), quantity: head, unit };
     }
     // A unit alone: a row without a quantity, as R8 writes it.

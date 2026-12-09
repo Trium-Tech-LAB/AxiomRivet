@@ -4769,19 +4769,24 @@ export const fr: Messages = {
           groups_without_pricing: "Groupes sans étude de prix",
           pricing_without_numbers: "Groupes dont l'étude de prix ne porte aucun numéro d'article",
           pieces_without_work_package: "Pièces du dossier d'offre laissées de côté : sans lot",
+          pieces_without_baseline:
+            "Pièces du dossier d'offre laissées de côté : ni CCTP ni DPGF en vigueur pour leur lot",
           reference_rows: "Lignes des DPGF signés",
           rows_without_number: "Lignes des DPGF signés sans numéro",
           leaf_articles: "Articles des CCTP, au niveau le plus fin",
-          general_articles: "Dont généralités, non attendues dans le chiffrage",
+          general_articles: "Généralités (articles et lignes), non attendues dans le chiffrage",
           articles_without_number: "Passages des CCTP sans numéro",
           articles_other_numbering:
-            "Articles et lignes d'une pièce que l'étude de prix ne numérote pas de la même façon",
+            "Articles et lignes d'une pièce dont l'étude de prix porte moins de la moitié des numéros",
           pricing_rows: "Lignes des études de prix",
           pricing_rows_without_number: "Lignes des études de prix sans numéro",
+          pricing_rows_other_numbering:
+            "Lignes d'une étude de prix qui ne suit la numérotation d'aucune pièce",
           takeoff_rows: "Lignes des métrés",
           prices_unread: "Cases de prix dont on n'a pas pu dire si elles sont remplies",
           quantities_compared: "Quantités mises en regard",
           quantities_identical: "Quantités identiques",
+          quantities_one_side: "Quantités écrites d'un seul côté : rien à mettre en regard",
           rows_ambiguous:
             "Lignes qui partagent leur numéro ou leur désignation avec une autre : non rapprochées",
         },
@@ -4800,14 +4805,29 @@ export const fr: Messages = {
           other:
             "{count} études de prix ou métrés ne nomment aucun lot alors que la base marché en compte plusieurs : ces pièces n'ont pas été lues.",
         },
+        otherNumbering: {
+          one: "{count} article ou ligne appartient à une pièce dont l'étude de prix porte moins de la moitié des numéros : l'étude est numérotée autrement, ou laisse la plus grande part de cette pièce sans prix. Il n'est pas listé : vérifiez cette pièce à la main.",
+          other:
+            "{count} articles ou lignes appartiennent à une pièce dont l'étude de prix porte moins de la moitié des numéros : l'étude est numérotée autrement, ou laisse la plus grande part de cette pièce sans prix. Aucun n'est listé : vérifiez cette pièce à la main.",
+        },
+        piecesWithoutBaseline: {
+          one: "{count} étude de prix ou métré n'a pas été lu : ni CCTP ni DPGF n'est en vigueur pour son lot à cette date.",
+          other:
+            "{count} études de prix ou métrés n'ont pas été lus : ni CCTP ni DPGF n'est en vigueur pour leur lot à cette date.",
+        },
         numbers:
           "Une ligne d'un DPGF signé est connue par le numéro qui ouvre sa désignation. Un DPGF dont les numéros sont dans une colonne à part est lu sans numéros : ses lignes ne sont alors rapprochées que par leur désignation, et comptées ci-dessus.",
       },
       findings: {
         title: "Constats",
-        table: "Constats de la dernière lecture de la couverture",
+        table: "Écarts de la dernière lecture de la couverture",
         empty:
           "La lecture n'a trouvé aucun écart dans ce qu'elle a pu rapprocher. Les décomptes ci-dessus disent ce qu'elle n'a pas pu rapprocher.",
+        informativeTitle: "Pour information",
+        informativeIntro:
+          "Listé pour être lu, pas comme un écart : une mention dans une case de prix, une ligne propre au chiffreur, des quantités qui ne se comparent pas.",
+        informativeTable:
+          "Lignes listées pour information par la dernière lecture de la couverture",
         columns: {
           kind: "Constat",
           tender: "Étude de prix ou métré",
@@ -4822,7 +4842,7 @@ export const fr: Messages = {
       errors: {
         forbidden: "Votre rôle ne vous permet pas cette action sur le dossier d'offre.",
         tooManyFindings:
-          "La lecture trouve plus d'écarts qu'une lecture n'en contient. Vérifiez le lot de chaque pièce.",
+          "La lecture liste plus de lignes qu'une lecture n'en contient. Vérifiez le lot de chaque pièce et les colonnes choisies à l'import.",
       },
     },
     errors: {

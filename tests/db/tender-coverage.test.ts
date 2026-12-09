@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { importSpecificationFile, sha256 } from "@/lib/specification/import.server";
 import { readTenderCoverage, runTenderCoverage } from "@/lib/tender/coverage.server";
@@ -18,6 +19,12 @@ let workPackage: string;
 let study: string;
 
 const TODAY = new Date().toISOString().slice(0, 10);
+async function workbookWith(rows: (string | number)[][]) {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Feuil1");
+  for (const cells of rows) sheet.addRow(cells);
+  return new Uint8Array(await book.xlsx.writeBuffer());
+}
 const count = (query: string) => Number(ownerSql(`select count(*) from ${query}`));
 
 async function tenderPiece(
@@ -363,6 +370,70 @@ describe("what a coverage reading takes from its caller", () => {
         },
       ],
     ];
+    // What a kind cites and nothing else: a row of a take-off where a price is spoken of, an
+    // article of a specification where a quantity is, a mention on a row that holds none, a
+    // mention or a signed quantity that is not the row's.
+    const row = (table: "tender_fragment" | "fragment", where: string) => {
+      const [id, text] = ownerSql(
+        `select f.id || chr(9) || f.text from public.${table} f where ${where} limit 1`,
+      ).split("\t");
+      return { id, text } as Cited;
+    };
+    const measuredRow = row(
+      "tender_fragment",
+      `f.project_id = '${t.projectId}' and f.piece_id in (select id from public.tender_piece
+        where kind = 'takeoff') and f.row_number is not null`,
+    );
+    const mentionRow = row(
+      "tender_fragment",
+      `f.piece_id = '${study}' and f.price_state = 'mention'`,
+    );
+    const specificationArticle = row("fragment", `f.document_id = '${t.docs.cctpA}'`);
+    cases.push(
+      [
+        /a source is a passage/,
+        {
+          ...base,
+          kind: "pricing_line_without_price",
+          sources: [source("tender", measuredRow), source("baseline", signedRow)],
+        },
+      ],
+      [
+        /a source is a passage/,
+        {
+          ...base,
+          kind: "quantity_differs",
+          sources: [source("tender", empty), source("baseline", specificationArticle)],
+        },
+      ],
+      [
+        /a source is a passage/,
+        {
+          ...base,
+          kind: "pricing_line_with_mention",
+          sources: [source("tender", filled), source("baseline", signedRow)],
+        },
+      ],
+      [
+        /a written value is the one of the row cited/,
+        {
+          ...base,
+          kind: "pricing_line_with_mention",
+          ref: "n:3.5",
+          detail: { article: "3.5", mention: "inclus" },
+          sources: [source("tender", mentionRow), source("baseline", signedRow)],
+        },
+      ],
+      [
+        /a written value is the one of the row cited/,
+        {
+          ...base,
+          kind: "quantity_differs",
+          detail: { article: "3.3", baseline_quantity: "999" },
+          sources: [source("tender", empty), source("baseline", signedRow)],
+        },
+      ],
+    );
     const before = count(`public.tender_reading where project_id = '${t.projectId}'`);
     for (const [why, refused] of cases) {
       const answer = await record([refused]);
@@ -372,11 +443,98 @@ describe("what a coverage reading takes from its caller", () => {
       });
       expect(answer.error?.message).toMatch(why);
     }
-    for (const counts of [{ montant_total_ht: 1 }, { score: 3 }]) {
+    // A piece that was not in force on the day read is not a source of that day.
+    const earlier = await record(
+      [
+        {
+          ...base,
+          kind: "article_without_pricing_line",
+          sources: [source("baseline", signedRow)],
+        },
+      ],
+      { p_effective_on: "2000-01-01" },
+    );
+    expect(earlier.error).toMatchObject({ code: "23514" });
+    expect(earlier.error?.message).toMatch(/^finding 1: a source is a passage/);
+    // Two findings of one kind on one object are one too many.
+    const twice = {
+      ...base,
+      kind: "article_without_pricing_line",
+      sources: [source("baseline", signedRow)],
+    };
+    expect((await record([twice, twice])).error?.code).toBe("23505");
+    for (const counts of [
+      { montant_total_ht: 1 },
+      { score: 3 },
+      { groups: -1 },
+      { groups: 1.5 },
+      { groups: "2" },
+      { groups: { n: 2 } },
+    ]) {
       const answer = await record([], { p_counts: counts });
       expect(answer.error?.code).toBe("22023");
     }
     expect(count(`public.tender_reading where project_id = '${t.projectId}'`)).toBe(before);
+  }, 120_000);
+});
+
+describe("a reading as large as one reading holds", () => {
+  it("is recorded within one call, and one finding more is refused", async () => {
+    const [tender, signed] = await Promise.all([
+      must(
+        t.owner.db
+          .from("tender_fragment")
+          .select("id, text")
+          .eq("piece_id", study)
+          .eq("price_state", "empty")
+          .eq("article", COVERAGE.withoutPrice)
+          .single(),
+      ),
+      must(
+        t.owner.db
+          .from("fragment")
+          .select("id, text")
+          .eq("document_id", signedDpgf)
+          .like("text", "3.3 %")
+          .single(),
+      ),
+    ]);
+    const findings = Array.from({ length: 5000 }, (_, i) => ({
+      kind: "pricing_line_without_price",
+      work_package_id: workPackage,
+      ref: `n:${i + 1}`,
+      detail: { article: String(i + 1) },
+      sources: [
+        { side: "tender", fragment_id: tender.id, passage: tender.text },
+        { side: "baseline", fragment_id: signed.id, passage: signed.text },
+      ],
+    }));
+    const call = (list: object[]) =>
+      t.owner.db.rpc("record_tender_coverage", {
+        p_project_id: t.projectId,
+        p_effective_on: TODAY,
+        p_findings: list as never,
+      });
+    const started = Date.now();
+    const recorded = await call(findings);
+    // A call of an account is cut after eight seconds (statement_timeout).
+    expect(recorded.error).toBeNull();
+    expect(Date.now() - started).toBeLessThan(6000);
+    expect(count(`public.tender_finding where reading_id = '${recorded.data}'`)).toBe(5000);
+    expect(
+      count(`public.tender_finding_source s join public.tender_finding f on f.id = s.finding_id
+        where f.reading_id = '${recorded.data}'`),
+    ).toBe(10_000);
+    // The last finding of a list is checked as the first: a refusal names its position.
+    const forged = await call([
+      ...findings.slice(0, 4999),
+      { ...findings[4999], sources: [findings[4999]?.sources[1]] },
+    ]);
+    expect(forged.error).toMatchObject({ code: "23514" });
+    expect(forged.error?.message).toMatch(/^finding 5000: the sides its kind cites/);
+    expect((await call([...findings, { ...findings[0], ref: "n:5001" }])).error?.code).toBe(
+      "22023",
+    );
   }, 120_000);
 });
 
@@ -398,7 +556,28 @@ describe("a pricing study that follows no numbering", () => {
       { sheet: COVERAGE.studySheet, mapping: COVERAGE.unnumberedMapping },
       [second],
     );
+    // A take-off of a work package that holds no piece in force is not read, and is counted.
+    const bare = await must(
+      t.owner.db.rpc("create_work_package", {
+        p_project_id: t.projectId,
+        p_code: "CVC88C",
+        p_name: "Lot sans pièce (R88)",
+        p_trade: "hvac",
+      }),
+    );
+    const stray = workbookWith([
+      ["Désignation", "Unité", "Quantité"],
+      ["Gaine souple", "ml", 12],
+    ]);
+    await tenderPiece(
+      "Chiffrage/Métré isolé.xlsx",
+      await stray,
+      "takeoff",
+      { sheet: "Feuil1", mapping: { designation: "A", unit: "B", quantity: "C" } },
+      [bare],
+    );
     const reading = await run();
+    expect(reading.counts).toMatchObject({ pieces_without_baseline: 1 });
     const here = reading.findings.filter((f) => f.workPackageId === second);
     // Nothing is said of an article, of an empty price or of a mention: only what a designation
     // matches, the three quantities that are not the same.
@@ -431,6 +610,23 @@ describe("who reads the pricing coverage", () => {
       });
       expect(direct.error?.code).toBe("42501");
     }
+    // A named reader who does not write the tender file reads the coverage and runs nothing.
+    await must(
+      t.owner.db
+        .rpc("grant_tender_reader", { p_project_id: t.projectId, p_user_id: t.checker.userId })
+        .then((r) => ({ ...r, data: r.error ? null : true })),
+    );
+    const view = await readTenderCoverage(t.checker.db, t.projectId);
+    expect(view.reading?.findings.length).toBeGreaterThan(0);
+    expect(await runTenderCoverage(t.checker.db, t.projectId, TODAY)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    const asReader = await t.checker.db.rpc("record_tender_coverage", {
+      p_project_id: t.projectId,
+      p_effective_on: TODAY,
+    });
+    expect(asReader.error?.code).toBe("42501");
     const service = await serviceClient().rpc("record_tender_coverage", {
       p_project_id: t.projectId,
       p_effective_on: TODAY,

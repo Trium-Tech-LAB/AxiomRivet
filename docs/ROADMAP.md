@@ -1811,23 +1811,42 @@ As built (2026-12-09), the points this section left open:
   work packages they are linked to, the pricing studies and the take-offs by those a person gave
   them at import, the pieces without any as one group of their own. A pricing study or a take-off
   without a work package is read against the baseline's only group when it has one, and is
-  otherwise counted as left out. A work package without a pricing study says nothing of its
-  articles: it is counted.
+  otherwise counted as left out; so is one whose work package holds no CCTP and no DPGF in
+  force. A work package without a pricing study says nothing of its articles: it is counted.
+- **Shared numbering.** A number of a piece of the baseline is shared when a row of the pricing
+  study bears it, a finer one, or a coarser one of two levels at least (a lone "1" shares
+  nothing with "1.1"). A piece is followed when at least half of its numbers at the lowest
+  level are shared. Under that, the study numbers otherwise or leaves most of the piece
+  unpriced: the tool cannot tell which, reports none of its articles one by one, counts them and
+  says so on the screen. The threshold of one half is the maintainer's to change. A pricing
+  study that follows no piece is the estimator's own breakdown: its rows are counted, not listed
+  as rows without an article.
 - A row of the pricing study carries an article when it bears its number or a finer one
-  ("5.2.1" for "5.2"); a coarser row ("5" for "5.2") carries it only when its own price cell is
-  not empty, so a chapter title prices nothing of what it heads. A row with an empty price or a
-  mention is reported at the lowest level of the pricing study only.
-- A piece of the baseline none of whose numbers the pricing study shares is numbered otherwise:
-  its rows and articles are counted, never reported missing.
-- Quantities are matched by the number when one row of each side bears it, else by the exact
-  designation (never two rows that bear different numbers); rows that share their number or
-  their designation with another are counted and not matched. Units of one kind (lengths,
-  areas, volumes, counts, lump sums, masses, durations) are compared exactly through the
-  factors of a fixed table; any other pair of units is compared only when written the same.
-- Known limit, to lift with the contract import and not here: the contract DPGF import (R8)
-  maps no number column, so a row of the signed DPGF is known by the number that opens its
-  designation. A DPGF whose numbers sit in a column of their own is read without numbers; its
-  rows are then matched by designation only, and the screen says so.
+  ("5.2.1" for "5.2"); a coarser row ("5" for "5.2") carries it only when it is at the lowest
+  level of its own piece and its price cell is not empty, so a chapter title, or a subtotal above
+  the rows the study itself breaks the chapter into, prices nothing of what it heads. A signed
+  row that a pricing row is written like is carried too, whatever number its designation seems
+  to open with. Each pricing study is read by itself: two versions of one study in a work
+  package do not hide each other's rows.
+- A row with an empty price or a mention is reported at the lowest level of its pricing study
+  only. What is listed as information (a mention, a row of the estimator's own, quantities that
+  cannot be compared) is shown apart from the gaps.
+- Quantities are matched by the number when one row of each side bears it and the tender piece
+  follows the numbering of the signed one, else by the exact designation; rows that share their
+  number or their designation with another are counted and not matched, and so is a quantity
+  written on one side only. Units of one kind (lengths, areas, volumes, counts, lump sums,
+  masses, durations) are compared exactly through the factors of a fixed table; any other pair
+  of units is compared only when written the same. An amount is not a quantity: a number
+  followed by a currency stays in the designation.
+- A general title is counted and not reported, in a CCTP (with what it heads) and in a DPGF.
+- Known limits. The contract DPGF import (R8) maps no number column, so a row of the signed DPGF
+  is known by the number that opens its designation; a DPGF whose numbers sit in a column of
+  their own is read without numbers, its rows are matched by designation only, and the screen
+  says so (to lift with the contract import, not here). A DPGF imported as a PDF has no rows. A
+  piece linked to several work packages is read whole in each. As for R87, the database checks
+  what a finding says against the rows it cites (kind, sources, exact passages, written values),
+  not that the reference it names is the row's nor that every gap is there: a reading is
+  computed by the server, and only a writer of the tender file can record one.
 
 **Done when**: on the fabricated tender file with planted gaps (an article without a pricing
 line, a row with an empty price, a row marked "PM", a quantity that differs, a quantity in

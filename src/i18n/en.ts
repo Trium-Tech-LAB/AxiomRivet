@@ -4711,19 +4711,24 @@ export const en = {
           groups_without_pricing: "Groups without a pricing study",
           pricing_without_numbers: "Groups whose pricing study carries no article number",
           pieces_without_work_package: "Pieces of the tender file left out: no work package",
+          pieces_without_baseline:
+            "Pieces of the tender file left out: no specification or bill of quantities in force for their work package",
           reference_rows: "Rows of the signed bills of quantities",
           rows_without_number: "Rows of the signed bills of quantities without a number",
           leaf_articles: "Articles of the specifications, at their lowest level",
-          general_articles: "General provisions among them, not expected in the pricing",
+          general_articles: "General provisions (articles and rows), not expected in the pricing",
           articles_without_number: "Passages of the specifications without a number",
           articles_other_numbering:
-            "Articles and rows of a piece the pricing study does not number alike",
+            "Articles and rows of a piece fewer than half of whose numbers the pricing study carries",
           pricing_rows: "Rows of the pricing studies",
           pricing_rows_without_number: "Rows of the pricing studies without a number",
+          pricing_rows_other_numbering:
+            "Rows of a pricing study that follows the numbering of no piece",
           takeoff_rows: "Rows of the take-offs",
           prices_unread: "Price cells that could not be told filled or empty",
           quantities_compared: "Quantities set side by side",
           quantities_identical: "Quantities that are the same",
+          quantities_one_side: "Quantities written on one side only: nothing to set them against",
           rows_ambiguous: "Rows sharing their number or designation with another: not matched",
         },
         withoutPricing: {
@@ -4741,14 +4746,28 @@ export const en = {
           other:
             "{count} pricing studies or take-offs name no work package while the baseline holds several: they were not read.",
         },
+        otherNumbering: {
+          one: "{count} article or row belongs to a piece fewer than half of whose numbers the pricing study carries: the study numbers otherwise, or leaves most of that piece unpriced. It is not listed: check that piece by hand.",
+          other:
+            "{count} articles or rows belong to a piece fewer than half of whose numbers the pricing study carries: the study numbers otherwise, or leaves most of that piece unpriced. None is listed: check that piece by hand.",
+        },
+        piecesWithoutBaseline: {
+          one: "{count} pricing study or take-off was not read: no specification and no bill of quantities is in force for its work package on that day.",
+          other:
+            "{count} pricing studies or take-offs were not read: no specification and no bill of quantities is in force for their work package on that day.",
+        },
         numbers:
           "A row of a signed bill of quantities is known by the number that opens its designation. A bill whose numbers sit in a column of their own is read without numbers: its rows are then matched by their designation only, and counted above.",
       },
       findings: {
         title: "Findings",
-        table: "Findings of the latest coverage reading",
+        table: "Gaps of the latest coverage reading",
         empty:
           "The reading found no gap in what it could match. The counts above say what it could not match.",
+        informativeTitle: "For information",
+        informativeIntro:
+          "Listed to be read, not as gaps: a mention in a price cell, a row of the estimator's own, quantities that cannot be compared.",
+        informativeTable: "Rows listed for information by the latest coverage reading",
         columns: {
           kind: "Finding",
           tender: "Pricing study or take-off",
@@ -4763,7 +4782,7 @@ export const en = {
       errors: {
         forbidden: "Your role does not let you do this on the tender file.",
         tooManyFindings:
-          "The reading found more gaps than one reading holds. Check the work package of each piece.",
+          "The reading lists more rows than one reading holds. Check the work package of each piece and the columns mapped at import.",
       },
     },
     errors: {

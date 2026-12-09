@@ -19,6 +19,7 @@ const COUNTS = [
   "groups_without_pricing",
   "pricing_without_numbers",
   "pieces_without_work_package",
+  "pieces_without_baseline",
   "reference_rows",
   "rows_without_number",
   "leaf_articles",
@@ -27,10 +28,12 @@ const COUNTS = [
   "articles_other_numbering",
   "pricing_rows",
   "pricing_rows_without_number",
+  "pricing_rows_other_numbering",
   "takeoff_rows",
   "prices_unread",
   "quantities_compared",
   "quantities_identical",
+  "quantities_one_side",
   "rows_ambiguous",
 ] as const;
 
@@ -96,6 +99,44 @@ function FindingRow({ finding, code }: { finding: Finding; code: string | undefi
   );
 }
 
+function FindingsTable({
+  label,
+  findings,
+  codeOf,
+}: {
+  label: string;
+  findings: Finding[];
+  codeOf: Map<string, string>;
+}) {
+  const t = useT();
+  return (
+    <div className="overflow-x-auto rounded-md border">
+      <table className="w-full text-sm" aria-label={label}>
+        <thead className="border-b bg-muted/40 text-left">
+          <tr>
+            <th className="px-3 py-2 font-medium">{t("tender.coverage.findings.columns.kind")}</th>
+            <th className="w-2/5 px-3 py-2 font-medium">
+              {t("tender.coverage.findings.columns.tender")}
+            </th>
+            <th className="w-2/5 px-3 py-2 font-medium">
+              {t("tender.coverage.findings.columns.baseline")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {findings.map((finding) => (
+            <FindingRow
+              key={finding.id}
+              finding={finding}
+              code={codeOf.get(finding.workPackageId ?? "")}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function TenderCoverage({
   projectId,
   coverage,
@@ -115,6 +156,9 @@ export function TenderCoverage({
   const reading = coverage.reading;
   const count = (name: (typeof COUNTS)[number]) => reading?.counts[name] ?? 0;
   const codeOf = new Map(coverage.workPackages.map((wp) => [wp.id, wp.code]));
+  // What the reading lists as information is shown apart: it is not a gap.
+  const gaps = reading?.findings.filter((f) => !f.informative) ?? [];
+  const listed = reading?.findings.filter((f) => f.informative) ?? [];
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="tender-coverage">
@@ -155,6 +199,8 @@ export function TenderCoverage({
               ["groups_without_pricing", "withoutPricing"],
               ["pricing_without_numbers", "withoutNumbers"],
               ["pieces_without_work_package", "piecesLeftOut"],
+              ["pieces_without_baseline", "piecesWithoutBaseline"],
+              ["articles_other_numbering", "otherNumbering"],
             ] as const
           ).map(
             ([name, notice]) =>
@@ -183,35 +229,27 @@ export function TenderCoverage({
           <p className="text-xs text-muted-foreground">{t("tender.coverage.reading.numbers")}</p>
 
           <h3 className="font-medium">{t("tender.coverage.findings.title")}</h3>
-          {reading.findings.length === 0 ? (
+          {gaps.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("tender.coverage.findings.empty")}</p>
           ) : (
-            <div className="overflow-x-auto rounded-md border">
-              <table className="w-full text-sm" aria-label={t("tender.coverage.findings.table")}>
-                <thead className="border-b bg-muted/40 text-left">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">
-                      {t("tender.coverage.findings.columns.kind")}
-                    </th>
-                    <th className="w-2/5 px-3 py-2 font-medium">
-                      {t("tender.coverage.findings.columns.tender")}
-                    </th>
-                    <th className="w-2/5 px-3 py-2 font-medium">
-                      {t("tender.coverage.findings.columns.baseline")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reading.findings.map((finding) => (
-                    <FindingRow
-                      key={finding.id}
-                      finding={finding}
-                      code={codeOf.get(finding.workPackageId ?? "")}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <FindingsTable
+              label={t("tender.coverage.findings.table")}
+              findings={gaps}
+              codeOf={codeOf}
+            />
+          )}
+          {listed.length > 0 && (
+            <>
+              <h3 className="font-medium">{t("tender.coverage.findings.informativeTitle")}</h3>
+              <p className="text-sm text-muted-foreground">
+                {t("tender.coverage.findings.informativeIntro")}
+              </p>
+              <FindingsTable
+                label={t("tender.coverage.findings.informativeTable")}
+                findings={listed}
+                codeOf={codeOf}
+              />
+            </>
           )}
         </>
       )}

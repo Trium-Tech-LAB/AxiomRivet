@@ -120,20 +120,23 @@ export async function runTenderCoverage(
   }
   const baselineScopes = [...groups.keys()];
   let piecesWithoutWorkPackage = 0;
+  let piecesWithoutBaseline = 0;
   for (const p of pieces) {
     let scopes = p.tender_piece_work_package.map((l) => l.work_package_id);
     if (scopes.length === 0) {
       // One group of baseline pieces: the piece can only be about it.
       if (baselineScopes.length === 1) scopes = baselineScopes;
       else if (baselineScopes.includes("common")) scopes = ["common"];
-      else {
+      else if (baselineScopes.length > 1) {
         piecesWithoutWorkPackage++;
         continue;
       }
     }
-    for (const scope of scopes)
-      if (groups.has(scope))
-        (p.kind === "pricing_study" ? group(scope).pricing : group(scope).takeoff).push(p.id);
+    // No CCTP and no DPGF in force for its work packages: nothing to set the piece against.
+    const read = scopes.filter((scope) => groups.has(scope));
+    if (read.length === 0) piecesWithoutBaseline++;
+    for (const scope of read)
+      (p.kind === "pricing_study" ? group(scope).pricing : group(scope).takeoff).push(p.id);
   }
 
   const used = [...groups.values()];
@@ -163,6 +166,7 @@ export async function runTenderCoverage(
   const counts: Record<string, number> = {
     groups: 0,
     pieces_without_work_package: piecesWithoutWorkPackage,
+    pieces_without_baseline: piecesWithoutBaseline,
   };
   const cite = (side: "tender" | "baseline", cited: { id: string; text: string }[]) =>
     cited.slice(0, CITED).map((c) => ({ side, fragment_id: c.id, passage: headLine(c.text) }));
@@ -277,6 +281,8 @@ export async function runTenderCoverage(
     // A code only: the database's message may name a position, never a text, and is not shown.
     console.warn(`tender: a coverage reading was not recorded (${recorded.error.code})`);
     if (recorded.error.code === "42501") return { ok: false, error: "forbidden" };
+    // The call ran out of time: more than the database checks and stores in one reading.
+    if (recorded.error.code === "57014") return { ok: false, error: "tooManyFindings" };
     throw new Error(`record_tender_coverage: ${recorded.error.code}`);
   }
   return { ok: true, readingId: recorded.data };

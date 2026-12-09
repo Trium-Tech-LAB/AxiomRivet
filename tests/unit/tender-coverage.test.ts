@@ -79,7 +79,7 @@ describe("two written quantities", () => {
     expect(compareQuantities(q("2", "palettes"), q("3", "Palettes"))).toBe("differs");
     // Not one written number, or a quantity on one side only.
     expect(compareQuantities(q("env. 2", "u"), q("2", "u"))).toBe("unread");
-    expect(compareQuantities(q(null, "u"), q("2", "u"))).toBe("unread");
+    expect(compareQuantities(q(null, "u"), q("2", "u"))).toBe("oneSide");
     expect(compareQuantities(q(null, "u"), q(null, null))).toBe("none");
   });
 });
@@ -255,5 +255,159 @@ describe("what is counted and never reported", () => {
     });
     expect(result.findings).toEqual([]);
     expect(result.counts.rowsAmbiguous).toBe(2);
+  });
+
+  it("takes one coinciding chapter number for no shared numbering", () => {
+    // The estimator's own flat breakdown, 1 to 6, against articles numbered by chapter.
+    const result = compareCoverage({
+      cctp: ["1.1", "2.1", "2.2", "3.1", "7.1", "8.3"].map((n) => article(n, `Ouvrage ${n}`)),
+      dpgf: [],
+      pricing: ["1", "2", "3", "4", "5", "6"].map((n) =>
+        priced(n, `Poste ${n}`, "1", "ens", "filled"),
+      ),
+      takeoff: [],
+    });
+    expect(result.findings).toEqual([]);
+    expect(result.counts).toMatchObject({
+      articlesOtherNumbering: 6,
+      pricingRowsOtherNumbering: 6,
+    });
+  });
+
+  it("follows a piece only when half of its numbers are shared, and says so by a count", () => {
+    const rows = ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6"].map((n) =>
+      dpgf(n, `Ouvrage ${n}`, "1", "u"),
+    );
+    const run = (numbers: string[]) =>
+      compareCoverage({
+        cctp: [],
+        dpgf: rows,
+        pricing: numbers.map((n) => priced(n, `Poste ${n}`, "1", "u", "filled")),
+        takeoff: [],
+      });
+    // Two numbers of six: the study numbers otherwise, or prices little of the piece.
+    const few = run(["1.1", "1.2"]);
+    expect(few.findings).toEqual([]);
+    expect(few.counts).toMatchObject({ articlesOtherNumbering: 6, quantitiesCompared: 0 });
+    // Three of six: the three others are reported.
+    const half = run(["1.1", "1.2", "1.3"]);
+    expect(half.findings.map((f) => [f.kind, f.ref])).toEqual([
+      ["article_without_pricing_line", "n:1.4"],
+      ["article_without_pricing_line", "n:1.5"],
+      ["article_without_pricing_line", "n:1.6"],
+    ]);
+    expect(half.counts).toMatchObject({ articlesOtherNumbering: 0, quantitiesIdentical: 3 });
+  });
+
+  it("takes a subtotal above the study's own rows for no price of the rows it lacks", () => {
+    const run = (state: PricingRow["priceState"]) =>
+      compareCoverage({
+        cctp: [],
+        dpgf: [
+          dpgf("3.1", "Centrale", "1", "u"),
+          dpgf("3.2", "Gaine", "92", "ml"),
+          dpgf("3.3", "Clapet", "12", "u"),
+        ],
+        pricing: [
+          priced("3", "VENTILATION", null, null, state),
+          priced("3.1", "Centrale", "1", "u", state),
+          priced("3.2", "Gaine", "92", "ml", state),
+        ],
+        takeoff: [],
+      }).findings.map((f) => [f.kind, f.ref]);
+    // Whatever the chapter row holds: a subtotal, nothing, or a price column nobody mapped.
+    for (const state of ["filled", "unread", null] as const)
+      expect(run(state)).toEqual([["article_without_pricing_line", "n:3.3"]]);
+  });
+
+  it("reads each pricing study by itself when a work package holds two", () => {
+    const study = (pieceId: string, state: PricingRow["priceState"]) => [
+      priced("3.1", "Centrale", "1", "u", "filled", null, pieceId),
+      priced("3.2", "Gaine", "92", "ml", state, null, pieceId),
+    ];
+    const result = compareCoverage({
+      cctp: [],
+      dpgf: [dpgf("3.1", "Centrale", "1", "u"), dpgf("3.2", "Gaine", "92", "ml")],
+      pricing: [...study("first", "empty"), ...study("second", "filled")],
+      takeoff: [],
+    });
+    expect(result.findings.map((f) => [f.kind, f.ref, "tender" in f && f.tender.pieceId])).toEqual([
+      ["pricing_line_without_price", "n:3.2", "first"],
+    ]);
+    expect(result.counts).toMatchObject({ rowsAmbiguous: 0, quantitiesIdentical: 4 });
+  });
+
+  it("does not call missing a signed row whose designation opens with a count", () => {
+    const result = compareCoverage({
+      cctp: [],
+      dpgf: [
+        dpgf("3.1", "3.1 Centrale", "1", "u"),
+        dpgf("3.2", "3.2 Gaine", "92", "ml"),
+        // No number of its own: the count that opens the designation is read as one.
+        dpgf("2", "2 ventilateurs de désenfumage", "2", "u"),
+      ],
+      pricing: [
+        priced("3.1", "Centrale", "1", "u", "filled"),
+        priced("3.2", "Gaine", "92", "ml", "filled"),
+        priced("3.3", "2 ventilateurs de désenfumage", "2", "u", "filled"),
+      ],
+      takeoff: [],
+    });
+    expect(result.findings.filter((f) => f.kind === "article_without_pricing_line")).toEqual([]);
+  });
+
+  it("counts a row of general provisions of the signed bill, and each piece's own articles", () => {
+    const result = compareCoverage({
+      cctp: [
+        article("3.1", "Centrale", "", "cctp-a"),
+        article("3.2", "Gaines", "", "cctp-a"),
+        article("3.1", "Centrale", "", "cctp-b"),
+        article("3.4", "Clapets", "", "cctp-b"),
+      ],
+      dpgf: [
+        dpgf("1", "1 Généralités"),
+        dpgf("3.1", "3.1 Centrale", "1", "u"),
+        dpgf("3.2", "3.2 Gaine", "92", "ml"),
+      ],
+      pricing: [
+        priced("3.1", "Centrale", "1", "u", "filled"),
+        priced("3.2", "Gaine", "92", "ml", "filled"),
+      ],
+      takeoff: [],
+    });
+    // The second specification shares half of its numbers: its own 3.4 is reported.
+    expect(result.findings.map((f) => [f.kind, f.ref])).toEqual([
+      ["article_without_pricing_line", "n:3.4"],
+    ]);
+    expect(result.counts.generalArticles).toBe(1);
+  });
+
+  it("counts a quantity written on one side only, and matches no row by a coinciding number", () => {
+    const result = compareCoverage({
+      cctp: [],
+      dpgf: [
+        dpgf("1.1", "1.1 Centrale", null, "u"),
+        dpgf("1.2", "1.2 Gaine", "92", "ml"),
+        dpgf("2.1", "2.1 Clapet", "12", "u"),
+        dpgf("2.2", "2.2 Bouche", "24", "u"),
+        dpgf("2.3", "2.3 Grille", "6", "u"),
+      ],
+      // The estimator's own breakdown: 1.1 is another row there.
+      pricing: [
+        priced("1.1", "Etudes", "3", "ens", "filled"),
+        priced("4.1", "Centrale", "1", "u", "filled"),
+        priced("4.2", "Gaine", "85", "ml", "filled"),
+      ],
+      takeoff: [],
+    });
+    expect(result.findings.map((f) => [f.kind, f.ref.slice(0, 2)])).toEqual([
+      ["quantity_differs", "d:"],
+    ]);
+    expect(result.counts).toMatchObject({
+      quantitiesOneSide: 1,
+      quantitiesCompared: 1,
+      articlesOtherNumbering: 5,
+      pricingRowsOtherNumbering: 3,
+    });
   });
 });

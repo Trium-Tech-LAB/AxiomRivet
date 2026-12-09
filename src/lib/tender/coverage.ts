@@ -76,17 +76,25 @@ export type CoverageCounts = {
   referenceRows: number;
   rowsWithoutNumber: number;
   leafArticles: number;
+  /** Articles and rows whose title is that of general provisions: not expected in the pricing. */
   generalArticles: number;
   articlesWithoutNumber: number;
-  /** Rows and articles of a piece whose numbering the pricing study does not follow. */
+  /**
+   * Rows and articles of a piece fewer than half of whose numbers the pricing study carries:
+   * it numbers otherwise, or leaves most of the piece unpriced. None is reported one by one.
+   */
   articlesOtherNumbering: number;
   pricingRows: number;
   pricingRowsWithoutNumber: number;
+  /** Numbered rows of a pricing study that follows the numbering of no piece: not reported. */
+  pricingRowsOtherNumbering: number;
   takeoffRows: number;
   pricesUnread: number;
   quantitiesCompared: number;
   quantitiesIdentical: number;
-  /** Rows that share their number or their designation with another row of their side. */
+  /** A quantity written on one side only: nothing to set it against. */
+  quantitiesOneSide: number;
+  /** Rows that share their number or their designation with another row of their piece. */
   rowsAmbiguous: number;
 };
 
@@ -129,11 +137,12 @@ const UNITS: Record<string, [kind: string, numerator: bigint, denominator: bigin
 export function compareQuantities(
   a: { quantity: string | null; unit: string | null },
   b: { quantity: string | null; unit: string | null },
-): "none" | "same" | "differs" | "units" | "unread" {
-  if (a.quantity === null && b.quantity === null) return "none";
-  if (a.quantity === null || b.quantity === null) return "unread";
-  const x = readNumber(normalText(a.quantity));
-  const y = readNumber(normalText(b.quantity));
+): "none" | "oneSide" | "same" | "differs" | "units" | "unread" {
+  const written = (q: string | null) => q !== null && q.trim() !== "";
+  if (!written(a.quantity) && !written(b.quantity)) return "none";
+  if (!written(a.quantity) || !written(b.quantity)) return "oneSide";
+  const x = readNumber(normalText(a.quantity ?? ""));
+  const y = readNumber(normalText(b.quantity ?? ""));
   if (!x || !y) return "unread";
   const ua = foldWrittenUnit(a.unit);
   const ub = foldWrittenUnit(b.unit);
@@ -170,6 +179,11 @@ function alone<T>(rows: T[], key: (row: T) => string | null) {
   return { unique, ambiguous };
 }
 
+const segments = (n: string) => n.split(".").length;
+const isLeaf = (n: string, all: string[]) => !all.some((a) => a.startsWith(`${n}.`));
+/** The designation as written, any case and spacing: the other way two rows are the same one. */
+const writtenKey = (designation: string) => normalText(designation).toLowerCase();
+
 /**
  * The pricing coverage of one work package. `pricing` holds the rows of the pricing studies,
  * `takeoff` those of the take-offs; the reference is the DPGF's rows and the CCTP's articles.
@@ -183,88 +197,141 @@ export function compareCoverage(input: {
   const { cctp, dpgf, pricing, takeoff } = input;
   const findings: CoverageFinding[] = [];
 
-  // --- The reference: numbered rows and articles, by piece. ---
+  // --- The reference: numbered rows and articles, piece by piece. ---
   const rows = dpgf.map((row) => ({ row, key: articleKey(row.article) }));
-  const articles = new Map<string, ReferenceArticle[]>();
-  let articlesWithoutNumber = 0;
-  for (const fragment of cctp) {
-    const key = articleKey(fragment.article);
-    if (key === null) articlesWithoutNumber++;
-    else articles.set(key, [...(articles.get(key) ?? []), fragment]);
-  }
-  const articleNumbers = [...articles.keys()];
-  const rowNumbers = rows.flatMap((r) => (r.key ? [r.key] : []));
-  const isLeaf = (n: string, all: string[]) => !all.some((a) => a.startsWith(`${n}.`));
-  const generalNumbers = articleNumbers.filter((n) =>
-    (articles.get(n) ?? []).some((f) => isGeneralTitle(f.title)),
-  );
-  const isGeneral = (n: string) => generalNumbers.some((g) => n === g || n.startsWith(`${g}.`));
-  const leafArticles = articleNumbers.filter((n) => isLeaf(n, articleNumbers));
+  const articles = cctp.map((fragment) => ({ fragment, key: articleKey(fragment.article) }));
+  const articlesWithoutNumber = articles.filter((a) => a.key === null).length;
+  type Expected = { n: string; documentId: string; cited: Cited; general: boolean };
+  const expected: Expected[] = [];
+  const numbersOf = new Map<string, string[]>();
+  for (const { key, documentId } of [
+    ...rows.map((r) => ({ key: r.key, documentId: r.row.documentId })),
+    ...articles.map((a) => ({ key: a.key, documentId: a.fragment.documentId })),
+  ])
+    if (key) numbersOf.set(documentId, [...(numbersOf.get(documentId) ?? []), key]);
+  const leafOf = (n: string, documentId: string) => isLeaf(n, numbersOf.get(documentId) ?? []);
+  // A general title heads everything numbered under it, in its own piece.
+  const general = new Map<string, string[]>();
+  for (const a of articles)
+    if (a.key && isGeneralTitle(a.fragment.title))
+      general.set(a.fragment.documentId, [...(general.get(a.fragment.documentId) ?? []), a.key]);
+  const underGeneral = (n: string, documentId: string) =>
+    (general.get(documentId) ?? []).some((g) => n === g || n.startsWith(`${g}.`));
+  // The same number twice in one piece is one article.
+  const once = new Set<string>();
+  const first = (documentId: string, n: string) => {
+    const k = `${documentId}:${n}`;
+    if (once.has(k)) return false;
+    once.add(k);
+    return true;
+  };
+  for (const r of rows)
+    if (r.key && leafOf(r.key, r.row.documentId) && first(r.row.documentId, r.key))
+      expected.push({
+        n: r.key,
+        documentId: r.row.documentId,
+        cited: r.row,
+        general: isGeneralTitle(designationWithoutNumber(r.row.designation, r.key)),
+      });
+  let leafArticles = 0;
+  for (const a of articles)
+    if (a.key && leafOf(a.key, a.fragment.documentId) && first(a.fragment.documentId, a.key)) {
+      leafArticles++;
+      expected.push({
+        n: a.key,
+        documentId: a.fragment.documentId,
+        cited: a.fragment,
+        general: underGeneral(a.key, a.fragment.documentId),
+      });
+    }
 
+  // --- The pricing studies: numbered rows, piece by piece. ---
   const priced = pricing.map((row) => ({ row, key: articleKey(row.article) }));
   const pricedNumbers = priced.flatMap((p) => (p.key ? [p.key] : []));
+  const numbersOfPiece = new Map<string, string[]>();
+  for (const p of priced)
+    if (p.key)
+      numbersOfPiece.set(p.row.pieceId, [...(numbersOfPiece.get(p.row.pieceId) ?? []), p.key]);
+  const pricedLeaf = (p: (typeof priced)[number]) =>
+    p.key !== null && isLeaf(p.key, numbersOfPiece.get(p.row.pieceId) ?? []);
+
   const counts: CoverageCounts = {
     groupsWithoutPricing: pricing.length === 0 ? 1 : 0,
     pricingWithoutNumbers: pricing.length > 0 && pricedNumbers.length === 0 ? 1 : 0,
     referenceRows: dpgf.length,
-    rowsWithoutNumber: rows.length - rowNumbers.length,
-    leafArticles: leafArticles.length,
-    generalArticles: leafArticles.filter(isGeneral).length,
+    rowsWithoutNumber: rows.filter((r) => r.key === null).length,
+    leafArticles,
+    generalArticles: expected.filter((e) => e.general).length,
     articlesWithoutNumber,
     articlesOtherNumbering: 0,
     pricingRows: pricing.length,
     pricingRowsWithoutNumber: priced.length - pricedNumbers.length,
+    pricingRowsOtherNumbering: 0,
     takeoffRows: takeoff.length,
     pricesUnread: 0,
     quantitiesCompared: 0,
     quantitiesIdentical: 0,
+    quantitiesOneSide: 0,
     rowsAmbiguous: 0,
   };
 
+  // --- Which pieces a set of numbers follows the numbering of. ---
+  // A number of the piece is shared when a row bears it, a finer one, or a coarser one of two
+  // levels at least: a lone "1" shares nothing with "1.1". A piece is followed when at least
+  // half of its numbers at the lowest level are shared; under that, the study numbers otherwise
+  // or leaves most of the piece unpriced, and nothing of it is reported one by one.
+  const followedBy = (numbers: string[]) => {
+    const shared = (n: string) =>
+      numbers.some(
+        (p) => p === n || p.startsWith(`${n}.`) || (n.startsWith(`${p}.`) && segments(p) >= 2),
+      );
+    const followed = new Set<string>();
+    for (const documentId of new Set(expected.map((e) => e.documentId))) {
+      const own = expected.filter((e) => e.documentId === documentId && !e.general);
+      if (own.length > 0 && own.filter((e) => shared(e.n)).length * 2 >= own.length)
+        followed.add(documentId);
+    }
+    return followed;
+  };
+
   if (pricedNumbers.length > 0) {
+    const followed = followedBy(pricedNumbers);
+
     // --- An article or a row whose number no row of the pricing study carries. ---
-    // A finer pricing row carries it; a coarser one does when its own price cell is not empty
-    // (a chapter title without a price prices nothing of what it heads).
+    // A finer pricing row carries it. A coarser one does when it is at the lowest level of its
+    // own piece and its price cell is not empty: a chapter title, or a subtotal above the rows
+    // the study itself breaks the chapter into, prices nothing of what it heads.
     const carried = (n: string) =>
       priced.some(
         (p) =>
           p.key !== null &&
           (p.key === n ||
             p.key.startsWith(`${n}.`) ||
-            (n.startsWith(`${p.key}.`) && p.row.priceState !== "empty")),
+            (n.startsWith(`${p.key}.`) && pricedLeaf(p) && p.row.priceState !== "empty")),
       );
-    // A piece none of whose numbers the pricing study shares is numbered otherwise: its rows
-    // and articles are counted, never reported missing.
-    const follows = new Map<string, boolean>();
-    const note = (documentId: string, n: string) => {
-      if (pricedNumbers.some((p) => covers(p, n))) follows.set(documentId, true);
-      else if (!follows.has(documentId)) follows.set(documentId, false);
+    // A signed row a pricing row is written like is carried, whatever number its designation
+    // seems to open with ("2 ventilateurs" is not article 2).
+    const pricedNames = new Set(
+      priced.flatMap((p) => [
+        designationKey(p.row.designation, p.key),
+        writtenKey(p.row.designation),
+      ]),
+    );
+    const rowById = new Map(rows.map((r) => [r.row.id, r]));
+    const writtenAlike = (e: Expected) => {
+      const r = rowById.get(e.cited.id);
+      return (
+        r !== undefined &&
+        (pricedNames.has(designationKey(r.row.designation, r.key)) ||
+          pricedNames.has(writtenKey(r.row.designation)))
+      );
     };
-    for (const r of rows) if (r.key) note(r.row.documentId, r.key);
-    for (const [n, set] of articles) for (const f of set) note(f.documentId, n);
-
     const missing = new Map<string, Cited[]>();
-    const expect = (n: string, documentId: string, cited: Cited) => {
-      if (follows.get(documentId) !== true) {
-        counts.articlesOtherNumbering++;
-        return;
-      }
-      if (carried(n)) return;
-      missing.set(n, [...(missing.get(n) ?? []), cited]);
-    };
-    const seenRow = new Set<string>();
-    for (const r of rows) {
-      if (!r.key || !isLeaf(r.key, rowNumbers)) continue;
-      // The same number twice in one piece is one article.
-      const once = `${r.row.documentId}:${r.key}`;
-      if (seenRow.has(once)) continue;
-      seenRow.add(once);
-      expect(r.key, r.row.documentId, r.row);
-    }
-    for (const n of leafArticles) {
-      if (isGeneral(n)) continue;
-      const first = (articles.get(n) ?? [])[0];
-      if (first) expect(n, first.documentId, first);
+    for (const e of expected) {
+      if (e.general) continue;
+      if (!followed.has(e.documentId)) counts.articlesOtherNumbering++;
+      else if (!carried(e.n) && !writtenAlike(e))
+        missing.set(e.n, [...(missing.get(e.n) ?? []), e.cited]);
     }
     for (const [n, cited] of missing)
       findings.push({
@@ -274,62 +341,80 @@ export function compareCoverage(input: {
         baseline: cited,
       });
 
-    // --- The rows of the pricing study, at their lowest level. ---
-    const lines = alone(
-      priced.filter((p) => p.key !== null && isLeaf(p.key, pricedNumbers)),
-      (p) => p.key,
-    );
-    counts.rowsAmbiguous += lines.ambiguous;
+    // --- The rows of each pricing study, at its lowest level. ---
     const referenceOf = (n: string): Cited[] => {
-      const exactRow = rows.find((r) => r.key === n);
-      const exactArticle = articles.get(n)?.[0];
+      const inFollowed = <T extends { documentId: string }>(x: T) => followed.has(x.documentId);
+      const exactRow = rows.find((r) => r.key === n && inFollowed(r.row));
+      const exactArticle = articles.find((a) => a.key === n && inFollowed(a.fragment));
       if (exactRow || exactArticle)
-        return [...(exactRow ? [exactRow.row] : []), ...(exactArticle ? [exactArticle] : [])];
-      const row = rows.find((r) => r.key !== null && covers(r.key, n));
+        return [
+          ...(exactRow ? [exactRow.row] : []),
+          ...(exactArticle ? [exactArticle.fragment] : []),
+        ];
+      const row = rows.find((r) => r.key !== null && covers(r.key, n) && inFollowed(r.row));
       if (row) return [row.row];
-      const article = articleNumbers.find((a) => covers(a, n));
-      const fragment = article ? articles.get(article)?.[0] : undefined;
-      return fragment ? [fragment] : [];
+      const article = articles.find(
+        (a) => a.key !== null && covers(a.key, n) && inFollowed(a.fragment),
+      );
+      return article ? [article.fragment] : [];
     };
-    for (const [n, p] of lines.unique) {
-      const baseline = referenceOf(n);
-      if (baseline.length === 0) {
-        findings.push({
-          kind: "pricing_line_without_article",
-          ref: `n:${n}`,
-          article: n,
-          tender: p.row,
-        });
-        continue;
+    for (const pieceId of new Set(priced.map((p) => p.row.pieceId))) {
+      const lines = alone(
+        priced.filter((p) => p.row.pieceId === pieceId && pricedLeaf(p)),
+        (p) => p.key,
+      );
+      counts.rowsAmbiguous += lines.ambiguous;
+      for (const [n, p] of lines.unique) {
+        const baseline = referenceOf(n);
+        if (baseline.length === 0) {
+          // A study that follows no piece is the estimator's own breakdown: counted.
+          if (followed.size === 0) counts.pricingRowsOtherNumbering++;
+          else
+            findings.push({
+              kind: "pricing_line_without_article",
+              ref: `n:${n}`,
+              article: n,
+              tender: p.row,
+            });
+          continue;
+        }
+        if (p.row.priceState === "empty")
+          findings.push({
+            kind: "pricing_line_without_price",
+            ref: `n:${n}`,
+            article: n,
+            tender: p.row,
+            baseline,
+          });
+        else if (p.row.priceState === "mention")
+          findings.push({
+            kind: "pricing_line_with_mention",
+            ref: `n:${n}`,
+            article: n,
+            tender: p.row,
+            baseline,
+          });
+        else if (p.row.priceState === "unread") counts.pricesUnread++;
       }
-      if (p.row.priceState === "empty")
-        findings.push({
-          kind: "pricing_line_without_price",
-          ref: `n:${n}`,
-          article: n,
-          tender: p.row,
-          baseline,
-        });
-      else if (p.row.priceState === "mention")
-        findings.push({
-          kind: "pricing_line_with_mention",
-          ref: `n:${n}`,
-          article: n,
-          tender: p.row,
-          baseline,
-        });
-      else if (p.row.priceState === "unread") counts.pricesUnread++;
     }
   }
 
   // --- Quantities: a row of the DPGF against the row of a pricing study or of a take-off. ---
-  // By number when one row of each side carries it, else by the exact designation.
+  // By number when one row of each side carries it and the pieces are numbered alike, else by
+  // the exact designation.
   const referenceByNumber = alone(rows, (r) => r.key);
   const referenceByDesignation = alone(rows, (r) => designationKey(r.row.designation, r.key));
   const byPiece = new Map<string, PricingRow[]>();
   for (const row of [...pricing, ...takeoff])
     byPiece.set(row.pieceId, [...(byPiece.get(row.pieceId) ?? []), row]);
-  for (const [, piece] of byPiece) {
+  const takeoffPieces = new Set(takeoff.map((row) => row.pieceId));
+  for (const [pieceId, piece] of byPiece) {
+    // A pricing study by the numbers of the studies together, a take-off by its own.
+    const follows = followedBy(
+      takeoffPieces.has(pieceId)
+        ? piece.flatMap((row) => articleKey(row.article) ?? [])
+        : pricedNumbers,
+    );
     const numbered = alone(piece, (row) => articleKey(row.article));
     const named = alone(piece, (row) => designationKey(row.designation, articleKey(row.article)));
     for (const row of piece) {
@@ -337,14 +422,24 @@ export function compareCoverage(input: {
       let other: ReferenceRow | undefined;
       let ref = "";
       if (number !== null && numbered.unique.has(number)) {
-        other = referenceByNumber.unique.get(number)?.row;
-        ref = `n:${number}`;
+        // A number means the same row only in a piece numbered alike.
+        const same = referenceByNumber.unique.get(number)?.row;
+        if (same && follows.has(same.documentId)) {
+          other = same;
+          ref = `n:${number}`;
+        }
       }
       if (!other) {
         const name = designationKey(row.designation, number);
         const same = named.unique.has(name) ? referenceByDesignation.unique.get(name) : undefined;
-        // Never two rows that carry different numbers.
-        if (same && !(number !== null && same.key !== null && same.key !== number)) {
+        // Never two rows that carry different numbers, in pieces numbered alike.
+        const apart =
+          same !== undefined &&
+          number !== null &&
+          same.key !== null &&
+          same.key !== number &&
+          follows.has(same.row.documentId);
+        if (same && !apart) {
           other = same.row;
           ref = `d:${designationDigest(row.designation)}`;
         }
@@ -352,6 +447,10 @@ export function compareCoverage(input: {
       if (!other) continue;
       const outcome = compareQuantities(row, other);
       if (outcome === "none") continue;
+      if (outcome === "oneSide") {
+        counts.quantitiesOneSide++;
+        continue;
+      }
       counts.quantitiesCompared++;
       if (outcome === "same") {
         counts.quantitiesIdentical++;

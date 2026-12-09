@@ -51,7 +51,8 @@ $$;
  *     the one of the row cited.
  * The key of a finding is computed here, from its kind, its object (the work package, the
  * tender piece when it has one, the article or row) and the normalised text of the fragments
- * cited. A refusal names the position of the finding, never a text.
+ * cited. A refusal names the position of the finding, never a text. The checks run over the
+ * whole list at once: a call has a few seconds, and a reading may hold thousands of findings.
  */
 create function public.record_tender_coverage(
   p_project_id uuid,
@@ -63,26 +64,16 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_id uuid := gen_random_uuid();
   v_now timestamptz;
-  v_rows jsonb := '[]';
-  v_finding jsonb;
-  v_position integer := 0;
-  v_kind public.tender_finding_kind;
-  v_name text;
-  v_quantity boolean;
-  v_wp uuid;
-  v_ref text;
-  v_detail jsonb;
-  v_sources jsonb;
-  v_tender integer;
-  v_baseline integer;
-  v_piece uuid;
-  v_document uuid;
-  v_digests jsonb;
-  v_object text;
-  v_row jsonb;
-  v_finding_id uuid;
-  v_source jsonb;
-  v_ordinal integer;
+  v_in_force uuid[];
+  v_position integer;
+  v_reason text;
+  v_rows jsonb;
+  c_uuid constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+  c_kinds constant text[] := array['article_without_pricing_line', 'pricing_line_without_price',
+    'pricing_line_with_mention', 'pricing_line_without_article', 'quantity_differs',
+    'quantity_units_differ', 'pricing_quantity_not_compared'];
+  c_quantity constant text[] := array['quantity_differs', 'quantity_units_differ',
+    'pricing_quantity_not_compared'];
 begin
   perform public.require_aal2();
   perform public.require_tender_writer(p_project_id);
@@ -95,173 +86,171 @@ begin
       -- The counts this pass writes, by name: nothing else is stored beside them.
       or exists (select 1 from jsonb_object_keys(coalesce(p_counts, '{}')) k
         where k <> all (array['groups', 'groups_without_pricing', 'pricing_without_numbers',
-          'pieces_without_work_package', 'reference_rows', 'rows_without_number',
-          'leaf_articles', 'general_articles', 'articles_without_number',
+          'pieces_without_work_package', 'pieces_without_baseline', 'reference_rows',
+          'rows_without_number', 'leaf_articles', 'general_articles', 'articles_without_number',
           'articles_other_numbering', 'pricing_rows', 'pricing_rows_without_number',
-          'takeoff_rows', 'prices_unread', 'quantities_compared', 'quantities_identical',
+          'pricing_rows_other_numbering', 'takeoff_rows', 'prices_unread',
+          'quantities_compared', 'quantities_identical', 'quantities_one_side',
           'rows_ambiguous'])) then
     raise exception 'findings are a list of at most 5000, counts are whole numbers by name'
       using errcode = 'invalid_parameter_value';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('tender_pair:' || p_project_id::text, 0));
   v_now := clock_timestamp();
+  -- The pieces in force on the day, as the reading's own instant sees them.
+  select coalesce(array_agg(b.document_id), '{}') into v_in_force
+  from public.tender_baseline_pieces(p_project_id, p_effective_on, v_now) b;
 
-  for v_finding in select * from jsonb_array_elements(coalesce(p_findings, '[]')) loop
-    v_position := v_position + 1;
-    begin
-      v_kind := (v_finding ->> 'kind')::public.tender_finding_kind;
-      v_wp := (v_finding ->> 'work_package_id')::uuid;
-    exception when others then
-      raise exception 'finding %: a kind and a work package', v_position
-        using errcode = 'check_violation';
-    end;
-    v_name := v_kind::text;
-    if v_kind is null or public.tender_finding_pass(v_kind)::text <> 'pricing_coverage' then
-      raise exception 'finding %: not a finding of this pass', v_position
-        using errcode = 'check_violation';
-    end if;
-    if v_wp is not null and not exists (select 1 from public.work_package w
-        where w.id = v_wp and w.project_id = p_project_id) then
-      raise exception 'finding %: a work package of the project', v_position
-        using errcode = 'check_violation';
-    end if;
-    v_quantity := v_name in ('quantity_differs', 'quantity_units_differ',
-      'pricing_quantity_not_compared');
-    -- A row without a number is known by its designation, for a quantity only.
-    v_ref := v_finding ->> 'ref';
-    if v_ref is null or v_ref !~ '^(n:[0-9A-Z.]{1,50}|d:[0-9a-f]{32})$'
-        or (not v_quantity and v_ref not like 'n:%') then
-      raise exception 'finding %: an article or a row reference', v_position
-        using errcode = 'check_violation';
-    end if;
-    -- A detail holds the names this pass writes for the kind, and nothing else.
-    v_detail := coalesce(v_finding -> 'detail', '{}');
-    if not public.tender_detail_ok(v_detail)
-        or exists (select 1 from jsonb_each(v_detail) e where
-          (e.key = 'article' and (jsonb_typeof(e.value) <> 'string'
-            or v_ref <> 'n:' || (e.value #>> '{}')))
-          or (e.key <> 'article' and jsonb_typeof(e.value) not in ('string', 'null'))
-          or not (e.key = 'article'
-            or (e.key = 'mention' and v_name = 'pricing_line_with_mention')
-            or (v_quantity and e.key in ('tender_quantity', 'tender_unit', 'baseline_quantity',
-              'baseline_unit')))) then
-      raise exception 'finding %: a detail of the names and short values of its kind', v_position
-        using errcode = 'check_violation';
-    end if;
+  -- Every finding is checked in one pass over the list (a reading holds thousands of them, and
+  -- a call has a few seconds). First what a finding is made of, before anything is looked up.
+  select f.pos, f.reason into v_position, v_reason from (
+    select e.ordinality::integer as pos, case
+      when jsonb_typeof(e.value) is distinct from 'object'
+          or jsonb_typeof(e.value -> 'kind') is distinct from 'string'
+          or coalesce(jsonb_typeof(e.value -> 'work_package_id'), 'null')
+            not in ('null', 'string')
+          or coalesce(e.value ->> 'work_package_id' !~ c_uuid, false)
+        then 'a kind and a work package'
+      when e.value ->> 'kind' <> all (c_kinds) then 'not a finding of this pass'
+      when e.value ->> 'work_package_id' is not null and not exists (
+          select 1 from public.work_package w
+          where w.id = (e.value ->> 'work_package_id')::uuid and w.project_id = p_project_id)
+        then 'a work package of the project'
+      -- A row without a number is known by its designation, for a quantity only.
+      when coalesce(e.value ->> 'ref', '') !~ '^(n:[0-9A-Z.]{1,50}|d:[0-9a-f]{32})$'
+          or (e.value ->> 'kind' <> all (c_quantity) and e.value ->> 'ref' not like 'n:%')
+        then 'an article or a row reference'
+      -- A detail holds the names this pass writes for the kind, and nothing else.
+      when not coalesce(public.tender_detail_ok(coalesce(e.value -> 'detail', '{}')), false)
+          or exists (select 1 from jsonb_each(coalesce(e.value -> 'detail', '{}')) d where
+            (d.key = 'article' and (jsonb_typeof(d.value) <> 'string'
+              or e.value ->> 'ref' <> 'n:' || (d.value #>> '{}')))
+            or (d.key <> 'article' and jsonb_typeof(d.value) not in ('string', 'null'))
+            or not (d.key = 'article'
+              or (d.key = 'mention' and e.value ->> 'kind' = 'pricing_line_with_mention')
+              or (e.value ->> 'kind' = any (c_quantity) and d.key in ('tender_quantity',
+                'tender_unit', 'baseline_quantity', 'baseline_unit'))))
+        then 'a detail of the names and short values of its kind'
+      when jsonb_typeof(e.value -> 'sources') is distinct from 'array'
+          or jsonb_array_length(e.value -> 'sources') not between 1 and 10
+          or exists (select 1 from jsonb_array_elements(e.value -> 'sources') s
+            where jsonb_typeof(s) <> 'object'
+              or coalesce(s ->> 'side', '') not in ('tender', 'baseline')
+              or coalesce(s ->> 'fragment_id', '') !~ c_uuid
+              or coalesce(s ->> 'passage', '') = ''
+              or char_length(s ->> 'passage') > 4000)
+        then 'sources, each a passage of a fragment'
+      end as reason
+    from jsonb_array_elements(coalesce(p_findings, '[]')) with ordinality e
+  ) f where f.reason is not null order by f.pos limit 1;
+  if v_position is not null then
+    raise exception 'finding %: %', v_position, v_reason using errcode = 'check_violation';
+  end if;
 
-    v_sources := coalesce(v_finding -> 'sources', '[]');
-    if jsonb_typeof(v_sources) <> 'array' or jsonb_array_length(v_sources) not between 1 and 10
-        or exists (select 1 from jsonb_array_elements(v_sources) s
-          where jsonb_typeof(s) <> 'object'
-            or coalesce(s ->> 'side', '') not in ('tender', 'baseline')
-            or coalesce(s ->> 'fragment_id', '') !~
-              '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-            or s ->> 'passage' is null or s ->> 'passage' = ''
-            or char_length(s ->> 'passage') > 4000) then
-      raise exception 'finding %: sources, each a passage of a fragment', v_position
-        using errcode = 'check_violation';
-    end if;
-    select count(*) filter (where s ->> 'side' = 'tender'),
-      count(*) filter (where s ->> 'side' = 'baseline')
-    into v_tender, v_baseline from jsonb_array_elements(v_sources) s;
-    if not (
-      (v_name = 'article_without_pricing_line' and v_tender = 0 and v_baseline >= 1)
-      or (v_name = 'pricing_line_without_article' and v_tender = 1 and v_baseline = 0)
-      or (v_quantity and v_tender = 1 and v_baseline = 1)
-      or (v_name in ('pricing_line_without_price', 'pricing_line_with_mention')
-        and v_tender = 1 and v_baseline >= 1)
-    ) then
-      raise exception 'finding %: the sides its kind cites', v_position
-        using errcode = 'check_violation';
-    end if;
-    -- Each source is what the kind says of it, and each passage an exact substring.
-    if exists (
-      select 1 from jsonb_array_elements(v_sources) s
-      where (s ->> 'side' = 'tender' and not exists (
-          select 1 from public.tender_fragment f
-          join public.tender_piece t on t.id = f.piece_id
-          where f.id = (s ->> 'fragment_id')::uuid and f.project_id = p_project_id
-            and f.row_number is not null
-            and (t.kind::text = 'pricing_study' or (v_quantity and t.kind::text = 'takeoff'))
-            and (v_name <> 'pricing_line_without_price' or f.price_state::text = 'empty')
-            and (v_name <> 'pricing_line_with_mention' or f.price_state::text = 'mention')
-            and position(s ->> 'passage' in f.text) > 0))
-        or (s ->> 'side' = 'baseline' and not exists (
-          select 1 from public.fragment f
-          join public.document d on d.id = f.document_id
-          where f.id = (s ->> 'fragment_id')::uuid and f.project_id = p_project_id
-            and (d.piece_kind::text = 'dpgf' or (not v_quantity and d.piece_kind::text = 'cctp'))
-            and d.id in (select b.document_id
-              from public.tender_baseline_pieces(p_project_id, p_effective_on, now()) b)
-            and position(s ->> 'passage' in f.text) > 0))
-    ) then
-      raise exception 'finding %: a source is a passage of a row or an article its kind cites',
-        v_position using errcode = 'check_violation';
-    end if;
-    -- A written quantity, unit or mention is the one of the row cited: the column a person
-    -- mapped on the tender side, a part of the row's text on the signed side.
-    if exists (select 1 from jsonb_each(v_detail) e
-        where e.key in ('tender_quantity', 'tender_unit', 'mention')
-          and jsonb_typeof(e.value) = 'string'
-          and not exists (select 1 from jsonb_array_elements(v_sources) s
-            join public.tender_fragment f on f.id = (s ->> 'fragment_id')::uuid
-            where s ->> 'side' = 'tender' and e.value #>> '{}' = left(case e.key
-              when 'tender_quantity' then f.quantity when 'tender_unit' then f.unit
-              else f.price_mention end, 50)))
-      or exists (select 1 from jsonb_each(v_detail) e
-        where e.key in ('baseline_quantity', 'baseline_unit')
-          and jsonb_typeof(e.value) = 'string'
-          and not exists (select 1 from jsonb_array_elements(v_sources) s
-            join public.fragment f on f.id = (s ->> 'fragment_id')::uuid
-            where s ->> 'side' = 'baseline' and e.value #>> '{}' <> ''
-              and position(e.value #>> '{}' in f.text) > 0)) then
-      raise exception 'finding %: a written value is the one of the row cited', v_position
-        using errcode = 'check_violation';
-    end if;
+  -- Then each source against the row or the fragment it names, and the finding as it is stored.
+  with finding as materialized (
+    select e.ordinality::integer as pos, e.value ->> 'kind' as kind,
+      (e.value ->> 'work_package_id')::uuid as wp, e.value ->> 'ref' as ref,
+      coalesce(e.value -> 'detail', '{}') as detail,
+      e.value ->> 'kind' = any (c_quantity) as quantity, e.value -> 'sources' as sources
+    from jsonb_array_elements(coalesce(p_findings, '[]')) with ordinality e
+  ), source as materialized (
+    select f.pos, f.kind, f.quantity, (s.ordinality - 1)::integer as ordinal,
+      s.value ->> 'side' as side, (s.value ->> 'fragment_id')::uuid as fragment_id,
+      s.value ->> 'passage' as passage
+    from finding f cross join lateral jsonb_array_elements(f.sources) with ordinality s
+  ), cited as materialized (
+    -- The row or the fragment each source names, when it is what the kind cites.
+    select s.*, tf.piece_id, bf.document_id, coalesce(tf.text, bf.text) as text,
+      tf.quantity as row_quantity, tf.unit as row_unit, tf.price_mention as row_mention,
+      -- Unknown is unsound: a row without a price state is neither empty nor a mention.
+      coalesce(case s.side
+        when 'tender' then tf.id is not null
+          and (tp.kind::text = 'pricing_study' or (s.quantity and tp.kind::text = 'takeoff'))
+          and (s.kind <> 'pricing_line_without_price' or tf.price_state::text = 'empty')
+          and (s.kind <> 'pricing_line_with_mention' or tf.price_state::text = 'mention')
+          and position(s.passage in tf.text) > 0
+        else bf.id is not null
+          and (d.piece_kind::text = 'dpgf' or (not s.quantity and d.piece_kind::text = 'cctp'))
+          and position(s.passage in bf.text) > 0
+      end, false) as sound
+    from source s
+    left join public.tender_fragment tf on s.side = 'tender' and tf.id = s.fragment_id
+      and tf.project_id = p_project_id and tf.row_number is not null
+    left join public.tender_piece tp on tp.id = tf.piece_id
+    left join public.fragment bf on s.side = 'baseline' and bf.id = s.fragment_id
+      and bf.project_id = p_project_id and bf.document_id = any (v_in_force)
+    left join public.document d on d.id = bf.document_id
+  ), per_finding as materialized (
+    select c.pos,
+      count(*) filter (where c.side = 'tender') as tender,
+      count(*) filter (where c.side = 'baseline') as baseline,
+      coalesce(bool_and(c.sound), false) as sound,
+      (array_agg(c.piece_id order by c.ordinal) filter (where c.side = 'tender'))[1] as piece_id,
+      (array_agg(c.document_id order by c.ordinal)
+        filter (where c.side = 'baseline'))[1] as document_id,
+      -- What the rows cited on the tender side write, and the text of those of the signed side.
+      coalesce(array_agg(left(c.row_quantity, 50)) filter (where c.side = 'tender'), '{}')
+        as quantities,
+      coalesce(array_agg(left(c.row_unit, 50)) filter (where c.side = 'tender'), '{}') as units,
+      coalesce(array_agg(left(c.row_mention, 50)) filter (where c.side = 'tender'), '{}')
+        as mentions,
+      coalesce(array_agg(c.text) filter (where c.side = 'baseline'), '{}') as signed_texts,
+      jsonb_agg(jsonb_build_object('side', c.side, 'fragment_id', c.fragment_id,
+        'passage', c.passage, 'piece_id', c.piece_id, 'document_id', c.document_id)
+        order by c.ordinal) as sources
+    from cited c group by c.pos
+  ), digest as materialized (
+    select x.pos, jsonb_agg(x.digest order by x.side, x.digest) as digests from (
+      select distinct c.pos, c.side, encode(sha256(convert_to(
+        public.tender_normal_text(c.text), 'UTF8')), 'hex') as digest
+      from cited c) x group by x.pos
+  ), checked as (
+    select f.pos, f.kind, f.wp, f.ref, f.detail, p.piece_id, p.document_id, g.digests, p.sources,
+      case
+        when not (
+            (f.kind = 'article_without_pricing_line' and p.tender = 0 and p.baseline >= 1)
+            or (f.kind = 'pricing_line_without_article' and p.tender = 1 and p.baseline = 0)
+            or (f.quantity and p.tender = 1 and p.baseline = 1)
+            or (f.kind in ('pricing_line_without_price', 'pricing_line_with_mention')
+              and p.tender = 1 and p.baseline >= 1))
+          then 'the sides its kind cites'
+        when not p.sound then 'a source is a passage of a row or an article its kind cites'
+        -- A written quantity, unit or mention is the one of the row cited: the column a person
+        -- mapped on the tender side, a part of the row's text on the signed side.
+        when exists (select 1 from jsonb_each(f.detail) d
+            where d.key in ('tender_quantity', 'tender_unit', 'mention')
+              and jsonb_typeof(d.value) = 'string'
+              and not coalesce(d.value #>> '{}' = any (case d.key
+                when 'tender_quantity' then p.quantities when 'tender_unit' then p.units
+                else p.mentions end), false))
+          or exists (select 1 from jsonb_each(f.detail) d
+            where d.key in ('baseline_quantity', 'baseline_unit')
+              and jsonb_typeof(d.value) = 'string'
+              and not exists (select 1 from unnest(p.signed_texts) t
+                where d.value #>> '{}' <> '' and position(d.value #>> '{}' in t) > 0))
+          then 'a written value is the one of the row cited'
+      end as reason
+    from finding f join per_finding p on p.pos = f.pos join digest g on g.pos = f.pos
+  )
+  select jsonb_agg(jsonb_build_object(
+    'pos', c.pos, 'reason', c.reason, 'id', gen_random_uuid(), 'kind', c.kind,
+    'work_package_id', c.wp, 'piece_id', c.piece_id, 'document_id', c.document_id,
+    'detail', c.detail, 'sources', c.sources, 'object_key', o.object_key,
+    'finding_key', encode(sha256(convert_to(
+      jsonb_build_array(c.kind, o.object_key, c.digests)::text, 'UTF8')), 'hex')) order by c.pos)
+  into v_rows
+  from checked c
+  cross join lateral (select coalesce('line:' || c.piece_id::text || ':', 'coverage:')
+    || coalesce(c.wp::text, 'common') || ':' || c.ref as object_key) o;
+  v_rows := coalesce(v_rows, '[]');
 
-    select f.piece_id into v_piece from jsonb_array_elements(v_sources) s
-    join public.tender_fragment f on f.id = (s ->> 'fragment_id')::uuid
-    where s ->> 'side' = 'tender' limit 1;
-    select f.document_id into v_document from jsonb_array_elements(v_sources) with ordinality s
-    join public.fragment f on f.id = (s.value ->> 'fragment_id')::uuid
-    where s.value ->> 'side' = 'baseline' order by s.ordinality limit 1;
-    if v_tender = 0 then
-      v_piece := null;
-    end if;
-    if v_baseline = 0 then
-      v_document := null;
-    end if;
-    v_object := coalesce('line:' || v_piece::text || ':', 'coverage:')
-      || coalesce(v_wp::text, 'common') || ':' || v_ref;
-    select jsonb_agg(x.digest order by x.side, x.digest) into v_digests from (
-      select distinct s ->> 'side' as side,
-        encode(sha256(convert_to(public.tender_normal_text(
-          case when s ->> 'side' = 'tender'
-            then (select f.text from public.tender_fragment f
-              where f.id = (s ->> 'fragment_id')::uuid)
-            else (select f.text from public.fragment f
-              where f.id = (s ->> 'fragment_id')::uuid)
-          end), 'UTF8')), 'hex') as digest
-      from jsonb_array_elements(v_sources) s
-    ) x;
-    v_rows := v_rows || jsonb_build_object(
-      'kind', v_kind, 'work_package_id', v_wp, 'piece_id', v_piece, 'document_id', v_document,
-      'object_key', v_object, 'detail', v_detail,
-      'finding_key', encode(sha256(convert_to(
-        jsonb_build_array(v_name, v_object, v_digests)::text, 'UTF8')), 'hex'),
-      -- The piece and the document of a source are those of its fragment.
-      'sources', (
-        select jsonb_agg(jsonb_build_object(
-          'side', s.value ->> 'side', 'fragment_id', s.value ->> 'fragment_id',
-          'passage', s.value ->> 'passage',
-          'piece_id', (select f.piece_id from public.tender_fragment f
-            where s.value ->> 'side' = 'tender' and f.id = (s.value ->> 'fragment_id')::uuid),
-          'document_id', (select f.document_id from public.fragment f
-            where s.value ->> 'side' = 'baseline'
-              and f.id = (s.value ->> 'fragment_id')::uuid)) order by s.ordinality)
-        from jsonb_array_elements(v_sources) with ordinality s));
-  end loop;
-
+  select (r ->> 'pos')::integer, r ->> 'reason' into v_position, v_reason
+  from jsonb_array_elements(v_rows) r where r ->> 'reason' is not null
+  order by (r ->> 'pos')::integer limit 1;
+  if v_position is not null then
+    raise exception 'finding %: %', v_position, v_reason using errcode = 'check_violation';
+  end if;
   if exists (
     select 1 from jsonb_array_elements(v_rows) r
     group by r ->> 'kind', r ->> 'object_key' having count(*) > 1
@@ -279,29 +268,27 @@ begin
   from (select e.enumlabel::public.tender_pass as pass from pg_catalog.pg_enum e
     where e.enumtypid = 'public.tender_pass'::regtype and e.enumlabel = 'pricing_coverage') p;
 
-  for v_row in select * from jsonb_array_elements(v_rows) loop
-    v_kind := (v_row ->> 'kind')::public.tender_finding_kind;
-    insert into public.tender_finding (reading_id, project_id, pass, kind, informative,
-      work_package_id, piece_id, document_id, object_key, finding_key, detail, created_by)
-    values (v_id, p_project_id, public.tender_finding_pass(v_kind), v_kind,
-      public.tender_finding_informative(v_kind), (v_row ->> 'work_package_id')::uuid,
-      (v_row ->> 'piece_id')::uuid, (v_row ->> 'document_id')::uuid, v_row ->> 'object_key',
-      v_row ->> 'finding_key', coalesce(v_row -> 'detail', '{}'), auth.uid())
-    returning id into v_finding_id;
-    v_ordinal := 0;
-    for v_source in select * from jsonb_array_elements(v_row -> 'sources') loop
-      insert into public.tender_finding_source (finding_id, project_id, ordinal, side, piece_id,
-        tender_fragment_id, document_id, fragment_id, passage)
-      values (v_finding_id, p_project_id, v_ordinal,
-        (v_source ->> 'side')::public.tender_source_side,
-        (v_source ->> 'piece_id')::uuid,
-        case when v_source ->> 'side' = 'tender' then (v_source ->> 'fragment_id')::uuid end,
-        (v_source ->> 'document_id')::uuid,
-        case when v_source ->> 'side' = 'baseline' then (v_source ->> 'fragment_id')::uuid end,
-        v_source ->> 'passage');
-      v_ordinal := v_ordinal + 1;
-    end loop;
-  end loop;
+  insert into public.tender_finding (id, reading_id, project_id, pass, kind, informative,
+    work_package_id, piece_id, document_id, object_key, finding_key, detail, created_by)
+  select (r ->> 'id')::uuid, v_id, p_project_id, public.tender_finding_pass(k.kind), k.kind,
+    public.tender_finding_informative(k.kind), (r ->> 'work_package_id')::uuid,
+    (r ->> 'piece_id')::uuid, (r ->> 'document_id')::uuid, r ->> 'object_key',
+    r ->> 'finding_key', r -> 'detail', auth.uid()
+  from jsonb_array_elements(v_rows) r
+  cross join lateral (select (r ->> 'kind')::public.tender_finding_kind as kind) k
+  order by (r ->> 'pos')::integer;
+
+  -- The piece and the document of a source are those of its fragment.
+  insert into public.tender_finding_source (finding_id, project_id, ordinal, side, piece_id,
+    tender_fragment_id, document_id, fragment_id, passage)
+  select (r ->> 'id')::uuid, p_project_id, (s.ordinality - 1)::smallint,
+    (s.value ->> 'side')::public.tender_source_side, (s.value ->> 'piece_id')::uuid,
+    case when s.value ->> 'side' = 'tender' then (s.value ->> 'fragment_id')::uuid end,
+    (s.value ->> 'document_id')::uuid,
+    case when s.value ->> 'side' = 'baseline' then (s.value ->> 'fragment_id')::uuid end,
+    s.value ->> 'passage'
+  from jsonb_array_elements(v_rows) r
+  cross join lateral jsonb_array_elements(r -> 'sources') with ordinality s;
   return v_id;
 end;
 $$;
