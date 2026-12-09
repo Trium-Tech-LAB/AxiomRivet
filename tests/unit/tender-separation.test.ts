@@ -9,7 +9,7 @@ const SRC = join(import.meta.dirname, "../../src");
 const OWN = [
   /^lib\/tender\//,
   /^components\/tender\//,
-  /^routes\/_app\/projects\.\$projectId_\.tender\.tsx$/,
+  /^routes\/_app\/projects\.\$projectId_\.tender(-register|-handover)?\.tsx$/,
 ];
 /** Generated types, and the two lines that show or hide the menu entry. */
 const ALLOWED = new Set(["lib/database.types.ts", "routeTree.gen.ts", "lib/shell.server.ts"]);
@@ -36,7 +36,10 @@ describe("the tender file in the source", () => {
   it("is read by no module but its own", () => {
     // The catalogs label the states and counts of R87, whose identifiers end in `_tender`: those
     // keys are set aside, anything else a catalog would name is still caught.
-    const labels = /\b[a-z_]*(only_in|unmatched)_tender\b/g;
+    // R89 adds the kind of result feedback names (R5a) and the two subjects of the validation
+    // catalog, labelled like every other kind and subject.
+    const labels =
+      /\b[a-z_]*(only_in|unmatched)_tender\b|\btender_(finding|documents_as_priced|pricing_coverage): /g;
     const naming = files
       .filter((f) => !OWN.some((rule) => rule.test(f.name)) && !ALLOWED.has(f.name))
       .filter((f) =>
@@ -45,8 +48,9 @@ describe("the tender file in the source", () => {
         ),
       )
       .map((f) => f.name);
-    // The side menu names the screen's address and its label, nothing else.
-    expect(naming).toEqual(["components/nav/SideNav.tsx"]);
+    // The side menu names the screens' addresses and their labels, and the list of the kinds of
+    // result feedback is sent on names the finding's; nothing else.
+    expect(naming).toEqual(["components/nav/SideNav.tsx", "lib/feedback/values.ts"]);
     // The shell asks one question, whether the caller reads the tender file, and reads no table.
     const shell = files.find((f) => f.name === "lib/shell.server.ts")?.text ?? "";
     expect([...shell.matchAll(/rpc\("([a-z_]*tender[a-z_]*)"/g)].map((m) => m[1])).toEqual([

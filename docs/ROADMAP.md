@@ -1883,6 +1883,63 @@ Each pass of R87 and R88 is a subject of the R5a catalog, shipped `not_validated
 feedback button on every finding and the sampled audit of R5b, drawn and reviewed only by
 accounts that read the tender file.
 
+As built (2026-12-09), the points this section left open:
+
+- **What a status holds on.** A status is a row of `tender_finding_triage`, recorded by a writer
+  of the tender file through `triage_tender_finding` on a finding of the latest reading of its
+  pass, and copied with the finding's kind, object key and key. The status of a finding is the
+  latest row of its kind and object when that row was recorded on the same key; on another key
+  the finding is `to_triage` and the row is shown as its earlier status. So a text that changes
+  and then comes back to what it was keeps its first status only while nobody sorted it in
+  between: the latest row decides, never an older one. No reading writes a status. Reasons of a dismissal: legitimate difference, covered elsewhere, outside our scope,
+  other (with a note). A watch point needs its note.
+- **The four cases of a rerun** are worked out by `tender_register` from the latest reading of
+  each pass and the one before it, by kind and object: `new`, `unchanged`, `changed`, and
+  `lifted` for a finding the latest reading no longer holds, listed apart with the status it had
+  and no longer sortable. The first reading of a pass has no case. A screen or an export reads
+  the register in one call (`tender_register_rows`), so its counts, its page and its lists come
+  from one state of the database.
+- **What leaves in the questions export.** A source of the baseline always; a source of the
+  tender file only when a person recorded its piece as submitted to the client; a value the
+  finding carries from the tender side (quantity, unit, index, mention) only when every tender
+  source of the finding is so recorded; the article number in those cases, when the finding
+  cites the signed side alone, or when a signed passage that leaves opens with that number,
+  after the word "Article" at most (a pricing row's own number under a coarser signed article
+  stays out, and so does a number met further in a passage). The name of an internal piece does
+  not leave either. Nor does the kind of a finding of the pricing coverage while the study is
+  internal: "no pricing row", "empty price cell" or "another quantity" say what the internal
+  study holds. Such a question is worded "Article or row of the signed baseline to clarify",
+  with the signed row and the person's note, which says what is asked. A question whose pieces were corrected back to internal
+  since stays recorded, is counted on the screen as withheld, and is left out of the export.
+- **The work package of a finding** is its own (R88), else those of its tender piece, else those
+  of its signed piece, else none: common to all. What concerns two work packages is listed under
+  each of them.
+- **The handover sheet** lists, per work package and then for what is common: the pieces of the
+  tender file, the pairs as the latest comparison recorded them, by state, the watch points and
+  the questions still open (a withheld question included: it is still open). Above the groups,
+  and above the lists of every sheet of its export, the number of gaps still to triage, which
+  on the screen opens the register on that list: the sheet is not complete while there are
+  some. Lines listed for information are not counted there. The
+  assumptions and the priced equipment join the sheet with R90 and R91, and the findings of R91
+  join the register with R91.
+- **Feedback** (R5a). The two passes are subjects of the validation catalog, version 1, shipped
+  `not_validated`; the feedback button stands under every finding, on the register and on the
+  two lists of the tender file. Feedback on a finding is taken only from an account that reads
+  the tender file. Its row is read like every feedback row, by the administrators, who all read
+  the tender file, and by the server's own key: a comment holds what a person typed, and nothing
+  is copied into it from the finding.
+- **Not built in this step: the sampled audit of R5b for these findings**, drawn and reviewed
+  only by accounts that read the tender file. It needs a campaign that the audit's own readers
+  (administrators and compliance officers, who may not read the tender file) do not see; it
+  comes as a step of its own (R89b), built next, before R90.
+- **Refusals that tell nothing.** An account that does not read the tender file is refused a
+  status or a feedback on a finding in the same words whether the identifier it gave is a
+  finding or not.
+- Limits. The register sets the latest reading against the one before only. A status is
+  recorded finding by finding: there is no bulk triage. The register shows fifty findings a
+  page. The earlier rows of a finding's status stay in the table and in the audit trail; the
+  screen shows the current one and the one before a change of text, not the whole history.
+
 **Done when**: a finding cannot change status without a person's action and its history stays
 readable (database tests); a finding whose sources are all internal refuses `question`
 (database test); the questions export holds no passage of an internal piece (test, both

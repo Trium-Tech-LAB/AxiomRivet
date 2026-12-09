@@ -3,6 +3,7 @@
 // score, no colour on a piece: counts, and the findings themselves.
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -226,6 +227,7 @@ function FindingRow({ finding }: { finding: Finding }) {
               })}
             </span>
           )}
+          <FeedbackButton kind="tender_finding" subjectId={finding.id} />
         </div>
       </td>
       <td className="px-3 py-2">
