@@ -3,6 +3,8 @@ import type { ChangeOrderStatus } from "../change-orders/change-orders";
 import type { Database } from "../database.types";
 import { readFollowUp } from "../follow-up/follow-up.server";
 import { readInterfaces } from "../interfaces/interfaces.server";
+import { readPmQuestions } from "../pm-questions/pm-questions.server";
+import { changesContractWithoutOrder, isWaiting } from "../pm-questions/state";
 import { readQuestions } from "../questions/questions.server";
 import { countQuestions } from "../questions/state";
 import { readRefusals } from "../refusals/refusals.server";
@@ -220,6 +222,9 @@ export async function readSteeringInput(
 
   // Interface items: validated ones, open until their latest status is `done`.
   const interfaces = await readInterfaces(supabase, projectId);
+  // R94: the questions to the project manager the reader reads (none for an account without a
+  // role that raises them: the policies return no row).
+  const pmQuestions = await readPmQuestions(supabase, projectId, today);
 
   return {
     today,
@@ -267,6 +272,15 @@ export async function readSteeringInput(
         open: i.status?.status !== "done",
         due: i.due,
       })),
+    pmQuestions: pmQuestions.map((q) => ({
+      id: q.id,
+      number: q.number,
+      body: q.body,
+      workPackageIds: q.workPackageIds,
+      waiting: isWaiting(q.status),
+      dueOn: q.dueOn,
+      changesContractWithoutOrder: changesContractWithoutOrder(q),
+    })),
   };
 }
 

@@ -20,6 +20,7 @@ export const FIGURES = [
   "remarks_due_soon",
   "remarks_raised_again",
   "out_of_scope_without_change_order",
+  "answers_changing_contract_without_change_order",
   "change_orders_unrecorded",
   "change_orders_draft",
   "change_orders_submitted",
@@ -29,17 +30,25 @@ export const FIGURES = [
   "checks_to_revalidate",
   "interfaces_open",
   "interfaces_overdue",
+  "pm_questions_waiting",
+  "pm_questions_overdue",
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
 /** The sections the figures are grouped under on the screen, in the same order. */
-export const FIGURE_GROUPS: { group: string; figures: Figure[] }[] = [
+export const FIGURE_GROUPS = [
   { group: "documents", figures: FIGURES.slice(0, 4) },
-  { group: "remarks", figures: FIGURES.slice(4, 9) },
-  { group: "changeOrders", figures: FIGURES.slice(9, 15) },
-  { group: "checks", figures: FIGURES.slice(15, 16) },
-  { group: "interfaces", figures: FIGURES.slice(16, 18) },
-];
+  { group: "remarks", figures: FIGURES.slice(4, 10) },
+  { group: "changeOrders", figures: FIGURES.slice(10, 16) },
+  { group: "checks", figures: FIGURES.slice(16, 17) },
+  { group: "interfaces", figures: FIGURES.slice(17, 19) },
+  { group: "pmQuestions", figures: FIGURES.slice(19, 21) },
+] as const satisfies readonly { group: string; figures: readonly Figure[] }[];
+
+/** The section a figure is under. */
+export const groupOf = (figure: Figure) =>
+  FIGURE_GROUPS.find((g) => (g.figures as readonly Figure[]).includes(figure))?.group ??
+  "documents";
 
 export const ALERTS = [
   "late_document",
@@ -54,7 +63,13 @@ export const ALERTS = [
 export type AlertKind = (typeof ALERTS)[number];
 
 /** What a line opens: the screen of its item. */
-export type ItemKind = "document" | "remark" | "change_order" | "check" | "interface";
+export type ItemKind =
+  | "document"
+  | "remark"
+  | "change_order"
+  | "check"
+  | "interface"
+  | "pm_question";
 
 /**
  * One line of a list. `workPackageIds` are the packages it is counted under; empty means it
@@ -134,6 +149,19 @@ export type InterfaceIn = {
   due: string | null;
 };
 
+/** R94: a question to the project manager the reader reads. */
+export type PmQuestionIn = {
+  id: string;
+  number: number;
+  body: string;
+  workPackageIds: string[];
+  /** Open or sent: waiting for the project manager's answer. */
+  waiting: boolean;
+  dueOn: string | null;
+  /** The latest answer marked as changing the contract, with no change order linked now. */
+  changesContractWithoutOrder: boolean;
+};
+
 export type SteeringInput = {
   today: string;
   dueSoonDays: number;
@@ -144,6 +172,7 @@ export type SteeringInput = {
   changeOrders: ChangeOrderIn[];
   checks: CheckIn[];
   interfaces: InterfaceIn[];
+  pmQuestions: PmQuestionIn[];
 };
 
 /** `day` (yyyy-mm-dd) moved by `days`, in UTC calendar arithmetic. */
@@ -189,6 +218,16 @@ const interfaceItem = (i: InterfaceIn): Item => ({
   workPackageIds: i.sides,
 });
 
+const pmQuestionItem = (q: PmQuestionIn): Item => ({
+  kind: "pm_question",
+  id: q.id,
+  // The question's own words: its reference (Q-n) is a catalog format, shown on its own screen.
+  label: q.body.slice(0, 200),
+  detail: null,
+  on: q.dueOn,
+  workPackageIds: q.workPackageIds,
+});
+
 const isLateDocument = (d: DocumentIn, today: string) =>
   d.plannedOn !== null && d.plannedOn < today && d.status !== "validated";
 const isOverdueRemark = (r: RemarkIn, today: string) =>
@@ -229,6 +268,9 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
         on: o.flaggedOn,
         workPackageIds: one(o.workPackageId),
       })),
+    answers_changing_contract_without_change_order: input.pmQuestions
+      .filter((q) => q.changesContractWithoutOrder)
+      .map(pmQuestionItem),
     change_orders_unrecorded: orders(null),
     change_orders_draft: orders("draft"),
     change_orders_submitted: orders("submitted"),
@@ -249,6 +291,10 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
     interfaces_overdue: input.interfaces
       .filter((i) => isOverdueInterface(i, today))
       .map(interfaceItem),
+    pm_questions_waiting: input.pmQuestions.filter((q) => q.waiting).map(pmQuestionItem),
+    pm_questions_overdue: input.pmQuestions
+      .filter((q) => q.waiting && q.dueOn !== null && q.dueOn < today)
+      .map(pmQuestionItem),
   };
 }
 
