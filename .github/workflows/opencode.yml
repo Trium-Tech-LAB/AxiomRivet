@@ -13,7 +13,7 @@
 #
 # The agent is read-only (.github/opencode/opencode.json): it reads files and runs `git diff`,
 # `git log`, `git show` and `git merge-base`, nothing else, and answers in a comment posted with
-# this workflow's own token (read the code, write comments). It never commits or pushes.
+# this workflow's own token (read the code, write on issues and pull requests). It never commits or pushes.
 #
 # Secret: OPENCODE_API_KEY, an OpenCode Go key, set for the organisation or the repository.
 name: opencode
@@ -49,9 +49,11 @@ jobs:
           || github.event.comment.body == '/oc'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Comments and reactions on a pull request need `pull-requests: write`; `issues: write` alone
+    # is refused ("Resource not accessible by integration").
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     steps:
       - name: Refuse pull requests from forks
