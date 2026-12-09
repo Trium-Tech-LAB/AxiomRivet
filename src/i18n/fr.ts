@@ -1856,6 +1856,7 @@ export const fr: Messages = {
       tender_finding: "Constat du dossier d'offre",
       tender_item: "Élément proposé du registre des hypothèses de l'offre",
       tender_quote_row: "Ligne de la comparaison d'un devis du dossier d'offre",
+      tender_assistant_exchange: "Réponse de l'assistant qui a utilisé l'offre",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -3224,6 +3225,7 @@ export const fr: Messages = {
       tender_pricing_coverage: "Dossier d'offre : couverture du chiffrage",
       tender_offer_items: "Dossier d'offre : hypothèses de l'offre proposées",
       tender_priced_equipment: "Dossier d'offre : matériel chiffré face aux exigences",
+      tender_assistant: "Dossier de chiffrage : l'assistant avec l'offre pour source",
     },
   },
   steering: {
@@ -5060,6 +5062,30 @@ export const fr: Messages = {
           items: "Hypothèses de l'offre",
           priced: "Matériel chiffré",
         },
+      },
+    },
+    offerAssistant: {
+      include: "Inclure l'offre (interne, non contractuelle)",
+      includeHint:
+        "Pour cette question seulement. Les passages du dossier de chiffrage qu'elle trouve, montants masqués, sont envoyés au fournisseur du modèle ; la réponse est gardée à part de vos autres questions.",
+      title: "Questions avec l'offre : interne, non contractuel",
+      intro:
+        "Gardées à part de vos autres questions : lues par vous tant que vous lisez le dossier de chiffrage, et par les comptes qui l'auditent. Une citation de l'offre n'est jamais une source contractuelle et n'est jamais citée au client. Aucun montant n'est affiché.",
+      none: "Aucune question avec l'offre pour l'instant.",
+      label: {
+        internal: "Offre, interne",
+        submitted: "Offre, remise",
+      },
+      dated: "datée du {date}",
+      offerSent: {
+        one: "{count} passage de l'offre a été envoyé avec la question",
+        other: "{count} passages de l'offre ont été envoyés avec la question",
+      },
+      noOffer: "Aucun passage de l'offre ne contient les mots de la question.",
+      settingOff:
+        "Le réglage du déploiement qui envoie le dossier de chiffrage au modèle est désactivé : l'offre ne peut pas être incluse.",
+      errors: {
+        settingOff: "Le réglage du déploiement est désactivé : rien n'a été envoyé ni enregistré.",
       },
     },
     beside: {

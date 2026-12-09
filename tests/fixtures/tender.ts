@@ -524,3 +524,40 @@ export const AMOUNT_CASES = {
     "Lot 12 chauffage",
   ],
 } as const;
+
+/**
+ * R92b: the offer as a source group of the assistant, on the assistant bench's project (its CTA-01
+ * and its flow). An internal memo writes the flow the offer was priced at, next to an amount; a
+ * letter handed to the client writes the filtration; a supplier's quote names the CTA-01 too and
+ * is never searched. Every sentence carries a mark no contract piece writes.
+ */
+export const OFFER_ASSISTANT = {
+  mark: "REPERE-OFFRE-R92B",
+  memo: "Mémoire technique de l'offre CVC.docx",
+  letter: "Lettre de remise de l'offre.docx",
+  quote: "Devis/Devis fournisseur CTA.pdf",
+  memoDate: "2025-03-14",
+  letterDate: "2025-03-20",
+  flow: "Le débit nominal de la CTA-01 retenu dans l'offre est de 6 000 m³/h REPERE-OFFRE-R92B.",
+  /** Its amount is masked before the model reads it, and on the screen. */
+  priced: "La CTA-01 est chiffrée pour 48 250,00 € HT, pose comprise REPERE-OFFRE-R92B.",
+  filtration: "La CTA-01 de l'offre remise est équipée d'une filtration F7 REPERE-OFFRE-R92B.",
+  quoted: "Devis fournisseur pour la CTA-01, débit 6 000 m³/h, REPERE-OFFRE-R92B-DEVIS.",
+  amounts: [/48[\s.,]?250/],
+} as const;
+
+export async function buildOfferAssistantFile() {
+  return {
+    [OFFER_ASSISTANT.memo]: await docx("Mémoire technique (fixture)", [
+      "1 Prix de la CTA-01",
+      OFFER_ASSISTANT.priced,
+      "2 Débit de la CTA-01",
+      OFFER_ASSISTANT.flow,
+    ]),
+    [OFFER_ASSISTANT.letter]: await docx("Lettre de remise (fixture)", [
+      "1 Équipements",
+      OFFER_ASSISTANT.filtration,
+    ]),
+    [OFFER_ASSISTANT.quote]: await pdf("Devis FAB-2092 (fixture)", [[OFFER_ASSISTANT.quoted]]),
+  } as Record<string, Uint8Array>;
+}

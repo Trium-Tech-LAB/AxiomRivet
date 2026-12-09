@@ -1830,6 +1830,7 @@ export const en = {
       tender_finding: "Finding of the tender file",
       tender_item: "Proposed item of the offer assumptions register",
       tender_quote_row: "Row of the comparison of a quote of the tender file",
+      tender_assistant_exchange: "Answer of the assistant that used the offer",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -3177,6 +3178,7 @@ export const en = {
       tender_pricing_coverage: "Tender file: pricing coverage",
       tender_offer_items: "Tender file: proposed offer assumptions",
       tender_priced_equipment: "Tender file: priced equipment against the requirements",
+      tender_assistant: "Tender file: the assistant with the offer as a source",
     },
   },
   steering: {
@@ -4998,6 +5000,30 @@ export const en = {
           items: "Offer assumptions",
           priced: "Priced equipment",
         },
+      },
+    },
+    offerAssistant: {
+      include: "Include the offer (internal, not contractual)",
+      includeHint:
+        "For this question only. The passages of the tender file it finds, amounts masked, are sent to the model provider; the answer is kept apart from your other questions.",
+      title: "Questions with the offer: internal, not contractual",
+      intro:
+        "Kept apart from your other questions: read by you while you read the tender file, and by the accounts that audit it. A citation of the offer is never a contract source and is never cited to the client. No amount is shown.",
+      none: "No question with the offer yet.",
+      label: {
+        internal: "Offer, internal",
+        submitted: "Offer, submitted",
+      },
+      dated: "dated {date}",
+      offerSent: {
+        one: "{count} passage of the offer was sent with the question",
+        other: "{count} passages of the offer were sent with the question",
+      },
+      noOffer: "No passage of the offer holds the question's words.",
+      settingOff:
+        "The deployment's setting that sends the tender file to the model is off: the offer cannot be included.",
+      errors: {
+        settingOff: "The deployment's setting is off: nothing was sent and nothing was recorded.",
       },
     },
     beside: {
