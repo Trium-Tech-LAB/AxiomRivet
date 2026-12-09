@@ -2,15 +2,21 @@
 -- without ever validating it, and the same file could not be imported again to give the code.
 -- The entry now waits at the step `code`, and a person enters the code of the visa there: one
 -- inserted row per entry of a code, the latest read in place of the import's.
+--
+-- Adversarial review (expert) before merge, fixed here: the view read the entered code through a
+-- function that was planned again for each return (about 12 ms each); a code typed over one the
+-- import carried bypassed the role that maps the codes of a project.
 
 create table public.review_return_code (
   id uuid primary key default gen_random_uuid(),
   seq bigint generated always as identity unique,
   project_id uuid not null references public.project (id) on delete cascade,
-  return_id uuid not null references public.review_return (id) on delete cascade,
+  return_id uuid not null,
   code text not null check (public.clean_label(code, 50)),
   author_id uuid not null references auth.users (id) on delete cascade,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (return_id, project_id) references public.review_return (id, project_id)
+    on delete cascade
 );
 create index review_return_code_return_idx on public.review_return_code (return_id, seq);
 
@@ -35,18 +41,8 @@ grant select on public.review_return_code to authenticated;
 revoke insert, update, delete, truncate on public.review_return_code from service_role;
 revoke all on sequence public.review_return_code_seq_seq from anon, authenticated;
 
--- The review code of a return as it reads now: the latest a person entered, else the import's.
--- With the caller's rights: the view that reads it is the caller's own.
-create function public.return_code_of(p_return_id uuid, p_imported text) returns text
-language sql stable set search_path = '' as $$
-  select coalesce((
-    select c.code from public.review_return_code c
-    where c.return_id = p_return_id order by c.seq desc limit 1
-  ), p_imported);
-$$;
-revoke execute on function public.return_code_of from public, anon;
-grant execute on function public.return_code_of to authenticated;
-
+-- The review code of a return as it reads now is the latest a person entered, else the import's:
+-- read in the view by a join, planned once for the query.
 create or replace view public.register_entry_state with (security_invoker = true) as
 with cur as (
   select e.*, d.index_label, last.kind as last_event, dep.occurred_on as deposited_on,
@@ -69,9 +65,13 @@ with cur as (
     order by v.seq desc limit 1
   ) dep on true
   left join lateral (
-    select r.id, r.document_id, public.return_code_of(r.id, r.review_code) as review_code
+    select r.id, r.document_id, coalesce(entered.code, r.review_code) as review_code
     from public.submission s
     join public.review_return r on r.submission_id = s.id
+    left join lateral (
+      select c.code from public.review_return_code c
+      where c.return_id = r.id order by c.seq desc limit 1
+    ) entered on true
     where s.project_id = e.project_id and s.document_code = e.code and s.revision = d.index_label
   ) ret on true
   left join lateral (
@@ -139,9 +139,13 @@ from stepped s
 -- Natural order of indices: shorter first (B before AA, 9 before 10), then the text.
 left join lateral (
   select x.id, x.revision, r.id as return_id,
-    public.return_code_of(r.id, r.review_code) as review_code
+    coalesce(entered.code, r.review_code) as review_code
   from public.submission x
   left join public.review_return r on r.submission_id = x.id
+  left join lateral (
+    select c.code from public.review_return_code c
+    where c.return_id = r.id order by c.seq desc limit 1
+  ) entered on true
   where x.project_id = s.project_id and x.document_code = s.code
   order by char_length(x.revision) desc, x.revision collate "C" desc limit 1
 ) latest on true
@@ -167,7 +171,9 @@ left join lateral (
 /**
  * Enters the review code of the return of an entry's current index, while the entry waits for it
  * (step `code`: the return came without a code, or with one the project does not map). One of
- * ours who imports a client's return, within the entry's scope.
+ * ours who imports a client's return, within the entry's scope. Over a code the import carried,
+ * only who maps the codes of the project (administrator, change manager): the others ask for the
+ * code to be mapped.
  */
 create function public.record_return_code(p_entry_id uuid, p_code text) returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -176,6 +182,7 @@ declare
   v_step text;
   v_index text;
   v_return uuid;
+  v_imported text;
   v_id uuid;
 begin
   perform public.require_aal2();
@@ -193,10 +200,15 @@ begin
   if v_step is distinct from 'code' then
     raise exception 'entry % does not wait for a review code', p_entry_id using errcode = 'AR005';
   end if;
-  select r.id into v_return from public.submission s
+  select r.id, r.review_code into v_return, v_imported from public.submission s
   join public.review_return r on r.submission_id = s.id
   where s.project_id = v_entry.project_id and s.document_code = v_entry.code
     and s.revision = v_index;
+  if nullif(btrim(v_imported), '') is not null and not public.has_role(v_entry.project_id,
+      array['administrator', 'change_manager']::public.project_role[]) then
+    raise exception 'the return came with a code the project does not map: an administrator or a change manager maps it or enters another'
+      using errcode = 'insufficient_privilege';
+  end if;
   insert into public.review_return_code (project_id, return_id, code, author_id)
   values (v_entry.project_id, v_return, btrim(p_code), auth.uid())
   returning id into v_id;

@@ -6,6 +6,7 @@ import { runCheck } from "@/lib/checks/run.server";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { importExecutionFile } from "@/lib/execution/import.server";
 import { type InventoryModel, SimulatedModel } from "@/lib/llm";
+import { readEntry } from "@/lib/register/register.server";
 import { NOTE_DOCX, NOTE_DWG, NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
 import { SCAN_PDF } from "../fixtures/expected";
 import { addExternal } from "./access-setup";
@@ -476,16 +477,11 @@ describe("calculation note inventory (R19)", () => {
     // Audit lot 4 (J7): the register does not approve the note while one of its checks shows a
     // gap; the entry's screen counts the checks of the note by the state they show.
     expect(code(await event(approver.db, entry.external, "approved"))).toBe("AR114");
-    expect(ok(await approver.db.rpc("entry_check_states", { p_project_id: projectId }))).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          entry_id: entry.external,
-          index_label: "A",
-          state: "violated",
-          checks: 1,
-        }),
-      ]),
+    expect(ok(await approver.db.rpc("entry_check_states", { p_entry_id: entry.external }))).toEqual(
+      [{ index_label: "A", state: "violated", checks: 1, blocking: 1 }],
     );
+    // Another design office reads none of it.
+    expect(ok(await do2.db.rpc("entry_check_states", { p_entry_id: entry.external }))).toEqual([]);
     // The approver lets the violated result through with a derogation: ours only.
     done(
       await approver.db.rpc("grant_derogation", {
@@ -618,8 +614,12 @@ describe("calculation note inventory (R19)", () => {
       }),
     );
     ok(await checker.db.rpc("decide_note_item", { p_revises_id: rowId, p_status: "rejected" }));
-    expect((await coverage(doc.revised))?.examined).toBe(1);
+    expect(await coverage(doc.revised)).toMatchObject({ examined: 1, without_item: 0 });
     expect(code(await event(checker.db, entry.internal, "verified"))).toBe("AR115");
+    // A reason of blanks is no reason.
+    expect(code(await event(checker.db, entry.internal, "verified", { reason: "\t\u00a0 " }))).toBe(
+      "AR115",
+    );
     // A passage of another note is not recorded for this one.
     const other = ok(
       await owner.db.from("fragment").select("id").eq("document_id", doc.pdf).limit(1).single(),
@@ -632,6 +632,51 @@ describe("calculation note inventory (R19)", () => {
         }),
       ),
     ).toBe(0);
+    // Recording passages as examined is an act: who, how many, audited. A passage recorded
+    // without an item is counted apart; one already recorded makes no second act.
+    const another = fragments.find((f) => /\d/.test(f.text) && f.id !== numbered.id);
+    if (!another) throw new Error("no second passage with a number");
+    const record = () =>
+      checker.db.rpc("record_note_examined", {
+        p_document_id: doc.revised,
+        p_fragment_ids: [another.id, numbered.id],
+      });
+    expect(ok(await record())).toBe(2);
+    expect(ok(await record())).toBe(0);
+    expect(await coverage(doc.revised)).toMatchObject({ examined: 2, without_item: 1 });
+    const acts = ok(
+      await owner.db
+        .from("note_examination")
+        .select("id, passages, author_id")
+        .eq("document_id", doc.revised),
+    );
+    expect(acts).toEqual([{ id: expect.any(String), passages: 2, author_id: checker.userId }]);
+    expect(
+      ok(
+        await serviceClient()
+          .from("audit_event")
+          .select("table_name, actor_id")
+          .eq("row_id", acts[0]?.id ?? ""),
+      ),
+    ).toEqual([{ table_name: "note_examination", actor_id: checker.userId }]);
+    // Only a calculation note of the register has passages to examine.
+    const cctp = ok(
+      await owner.db
+        .from("document")
+        .select("id")
+        .eq("project_id", projectId)
+        .neq("type", "execution_document")
+        .limit(1)
+        .single(),
+    );
+    expect(
+      code(
+        await checker.db.rpc("record_note_examined", {
+          p_document_id: cctp.id,
+          p_fragment_ids: [],
+        }),
+      ),
+    ).toBe("22023");
     // With the checker's reason, kept with the act.
     done(
       await event(checker.db, entry.internal, "verified", {
@@ -648,5 +693,80 @@ describe("calculation note inventory (R19)", () => {
         .single(),
     );
     expect(act.reason).toBe("Appendix of catalogue pages left out");
+  });
+
+  // Adversarial review of the lot: one person opened the approval by setting each gap aside, and
+  // the checks of the index before left both the guard and the screen.
+  it("judges a gap set aside as not applicable on the result beneath, and names the checks an earlier index left", async () => {
+    const states = async (db: Db) =>
+      ok(await db.rpc("entry_check_states", { p_entry_id: entry.internal }));
+    // Index B waits for its approval. The checks of index A, to run again since the note was
+    // revised, are counted under their index: they hold its approval, not the one of index B.
+    const earlier = await states(approver.db);
+    expect(earlier.map((s) => s.index_label)).toEqual(earlier.map(() => "A"));
+    expect(earlier).toContainEqual({
+      index_label: "A",
+      state: "to_revalidate",
+      checks: 1,
+      blocking: 1,
+    });
+    const left = earlier.reduce((sum, s) => sum + s.blocking, 0);
+    const read = await readEntry(approver.db, entry.internal);
+    expect(read?.noteChecks).toEqual({
+      counts: {},
+      blocking: 0,
+      earlier: [{ index: "A", blocking: left }],
+    });
+
+    // A check on the note of index B, which shows a gap.
+    const fragments = ok(
+      await owner.db.from("fragment").select("id, text").eq("document_id", doc.revised),
+    );
+    const velocity = fragments.find((f) => f.text.includes("3,8 m/s"));
+    if (!velocity) throw new Error("no velocity passage");
+    const rowId = ok(
+      await checker.db.rpc("propose_note_item", {
+        p_document_id: doc.revised,
+        p_quantity: "Vitesse en gaine principale",
+        p_value: "3.8",
+        p_unit: "m/s",
+        p_inputs: [],
+        p_fragment_id: velocity.id,
+        p_passage: "3,8 m/s",
+      }),
+    );
+    ok(await checker.db.rpc("decide_note_item", { p_revises_id: rowId, p_status: "validated" }));
+    const item = (await items(owner.db, doc.revised)).find((i) => i.passage === "3,8 m/s");
+    if (!item) throw new Error("no item");
+    const checkId = ok(
+      await owner.db.rpc("create_note_check", {
+        p_item_id: item.item_id,
+        p_requirement_id: requirementId,
+        p_rule: "threshold",
+        p_object_label: "Gaine principale, indice B",
+        p_input_name: "value",
+      }),
+    );
+    expect((await runCheck(owner.db, serviceClient(), owner.userId, checkId)).ok).toBe(true);
+    expect(code(await event(approver.db, entry.internal, "approved"))).toBe("AR114");
+
+    // The checker sets it aside alone: the gap beneath still stands in the way, and the screen
+    // says so beside the state it shows.
+    ok(
+      await checker.db.rpc("decide_not_applicable", {
+        p_check_id: checkId,
+        p_reason: "Fabricated reason: outside this study.",
+      }),
+    );
+    expect(await states(approver.db)).toEqual(
+      expect.arrayContaining([
+        { index_label: "B", state: "not_applicable", checks: 1, blocking: 1 },
+      ]),
+    );
+    expect((await readEntry(approver.db, entry.internal))?.noteChecks).toMatchObject({
+      counts: { not_applicable: 1 },
+      blocking: 1,
+    });
+    expect(code(await event(approver.db, entry.internal, "approved"))).toBe("AR114");
   });
 });

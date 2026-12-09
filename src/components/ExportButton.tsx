@@ -13,6 +13,8 @@ export function ExportButton({ projectId }: { projectId: string }) {
   const [pending, setPending] = useState(false);
   // The remarks this export wrote a validated reply for, still open in the follow-up.
   const [toRecord, setToRecord] = useState<string[]>([]);
+  // The replies it did not write: their wording holds a word the tool never writes.
+  const [withheld, setWithheld] = useState(0);
   return (
     <div className="flex flex-col items-end gap-2">
       <Button
@@ -21,8 +23,14 @@ export function ExportButton({ projectId }: { projectId: string }) {
         onClick={async () => {
           setPending(true);
           try {
-            const { fileName, base64, toRecord: open } = await run({ data: { projectId } });
+            const {
+              fileName,
+              base64,
+              toRecord: open,
+              withheld: unwritten,
+            } = await run({ data: { projectId } });
             setToRecord(open);
+            setWithheld(unwritten);
             const url = URL.createObjectURL(
               new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], {
                 type: XLSX_TYPE,
@@ -40,6 +48,11 @@ export function ExportButton({ projectId }: { projectId: string }) {
       >
         {t("export.button")}
       </Button>
+      {withheld > 0 && (
+        <p role="alert" className="max-w-md text-sm" data-testid="export-withheld">
+          {t.plural("export.withheld", withheld)}
+        </p>
+      )}
       <RepliesSent key={toRecord.join()} commentIds={toRecord} />
     </div>
   );

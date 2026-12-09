@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { type Locale, translate } from "../../src/i18n";
+import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { importExecutionFile } from "../../src/lib/execution/import.server";
 import { projectWithAirVelocity } from "../db/checks-setup";
 import { newUser } from "../db/helpers";
@@ -118,7 +118,7 @@ for (const locale of ["en", "fr"] as const) {
       `${t("checks.states.violated")}${t("register.noteChecks.count", { count: 1 })}`,
     );
     await expect(checks.getByTestId("note-checks-blocking")).toHaveText(
-      t("register.noteChecks.blocking"),
+      translatePlural(locale, "register.noteChecks.blocking", 1),
     );
   });
 

@@ -43,6 +43,7 @@ import {
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
+import type { NoteChecks as NoteChecksData } from "@/lib/register/register.server";
 import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
@@ -850,26 +851,24 @@ const NOTE_CHECK_STATES = [
   "not_applicable",
   "satisfied",
 ] as const;
-const BLOCKING_STATES: readonly string[] = ["violated", "possible_gap", "to_revalidate"];
-
 /**
  * Audit lot 4 (J7): the checks of the calculation note read at the current index, counted by the
- * state they show, with what the approval of the index waits for. Counts, never a statement on
- * the note.
+ * state they show, with what the approval of the index waits for, and the checks an earlier index
+ * left with a gap. Counts, never a statement on the note.
  */
 function NoteChecks({
   projectId,
   index,
-  counts,
+  checks,
 }: {
   projectId: string;
   index: string | null;
-  counts: Record<string, number>;
+  checks: NoteChecksData;
 }) {
   const t = useT();
+  const { counts, blocking, earlier } = checks;
   const shown = NOTE_CHECK_STATES.filter((state) => (counts[state] ?? 0) > 0);
-  if (shown.length === 0 || !index) return null;
-  const blocking = shown.some((state) => BLOCKING_STATES.includes(state));
+  if ((shown.length === 0 && earlier.length === 0) || !index) return null;
   return (
     <section
       aria-label={t("register.noteChecks.title", { index })}
@@ -877,18 +876,34 @@ function NoteChecks({
       data-testid="note-checks"
     >
       <h3 className="font-semibold">{t("register.noteChecks.title", { index })}</h3>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1">
-        {shown.map((state) => (
-          <li key={state} data-testid={`note-checks-${state}`}>
-            {state === "not_run" ? t("checks.noResult") : t(`checks.states.${state}`)}
-            {t("register.noteChecks.count", { count: counts[state] ?? 0 })}
-          </li>
-        ))}
-      </ul>
-      {blocking && (
+      {shown.length === 0 ? (
+        <p className="text-muted-foreground">{t("register.noteChecks.none")}</p>
+      ) : (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {shown.map((state) => (
+            <li key={state} data-testid={`note-checks-${state}`}>
+              {state === "not_run" ? t("checks.noResult") : t(`checks.states.${state}`)}
+              {t("register.noteChecks.count", { count: counts[state] ?? 0 })}
+            </li>
+          ))}
+        </ul>
+      )}
+      {blocking > 0 && (
         <p className="text-muted-foreground" data-testid="note-checks-blocking">
-          {t("register.noteChecks.blocking")}
+          {t.plural("register.noteChecks.blocking", blocking)}
         </p>
+      )}
+      {earlier.length > 0 && (
+        <div className="text-muted-foreground" data-testid="note-checks-earlier">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {earlier.map((e) => (
+              <li key={e.index}>
+                {t.plural("register.noteChecks.earlierIndex", e.blocking, { index: e.index })}
+              </li>
+            ))}
+          </ul>
+          <p>{t("register.noteChecks.earlier")}</p>
+        </div>
       )}
       <Link
         to="/projects/$projectId/checks"
@@ -975,7 +990,7 @@ export function EntryDetail({
         }
       />
       <Refusal error={error} />
-      <NoteChecks projectId={projectId} index={row.index} counts={entry.noteChecks} />
+      <NoteChecks projectId={projectId} index={row.index} checks={entry.noteChecks} />
 
       {(row.step === "verification" || row.step === "approval") && entry.checklist.length > 0 && (
         <EntryChecklist

@@ -177,15 +177,27 @@ export const acceptDueProposalFn = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/** What one call of record_replies_sent takes: its locks are held no longer than that. */
+const REPLIES_SENT_BATCH = 500;
+
 /**
  * Records as answered the remarks an export wrote a validated reply for, once a person says the
  * sheet was sent. Returns how many were recorded: a remark answered or closed meanwhile is left.
  */
+
 export const recordRepliesSentFn = createServerFn({ method: "POST" })
-  .validator(z.object({ commentIds: z.array(z.uuid()).min(1).max(5000) }))
+  .validator(z.object({ commentIds: z.array(z.uuid()).min(1).max(20_000) }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const recorded = await supabase.rpc("record_replies_sent", { p_comment_ids: data.commentIds });
-    if (recorded.error) return { ...outcome(recorded.error), recorded: 0 };
-    return { ok: true as const, recorded: recorded.data };
+    const ids = [...new Set(data.commentIds)].sort();
+    let recorded = 0;
+    for (let from = 0; from < ids.length; from += REPLIES_SENT_BATCH) {
+      const batch = await supabase.rpc("record_replies_sent", {
+        p_comment_ids: ids.slice(from, from + REPLIES_SENT_BATCH),
+      });
+      // What the earlier batches recorded stays recorded, and is said.
+      if (batch.error) return { ...outcome(batch.error), recorded };
+      recorded += batch.data;
+    }
+    return { ok: true as const, recorded };
   });

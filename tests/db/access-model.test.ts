@@ -108,6 +108,7 @@ function do1Expected(): Record<string, string[]> {
     "fire_safety_acknowledgement",
     // Audit lot 4: the passages of its own notes a run examined (note-inventory.test.ts), none
     // in this fixture.
+    "note_examination",
     "note_fragment_examined",
     "review_return_code",
     // Audit lot 2b: nor a change of owner (ownership-transfer.test.ts).

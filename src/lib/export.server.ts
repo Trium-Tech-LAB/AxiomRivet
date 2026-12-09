@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "../i18n";
+import { verdictWordsOf } from "./assessment/verdict-words";
 import { readChains } from "./chains/import.server";
 import { readChainView } from "./chains/view.server";
 import { revalidationReason } from "./checks/revalidation";
@@ -50,6 +51,19 @@ export async function buildResponseSheet(
   projectId: string,
   locale: Locale,
 ): Promise<Uint8Array> {
+  return (await buildResponseExport(supabase, projectId, locale)).bytes;
+}
+
+/**
+ * The same file, with the remarks whose reply it did not write: a reply that holds a verdict
+ * word outside its cited passages (validated before the validation refused them, or recorded
+ * around the screen) is never written by the tool (invariant 1); its cell says so instead.
+ */
+export async function buildResponseExport(
+  supabase: SupabaseClient<Database>,
+  projectId: string,
+  locale: Locale,
+): Promise<{ bytes: Uint8Array; withheld: string[] }> {
   // Paged: PostgREST returns at most max_rows per request.
   const comments = await all((from, to) =>
     supabase
@@ -113,9 +127,17 @@ export async function buildResponseSheet(
     width,
   }));
 
+  const withheld: string[] = [];
   for (const comment of comments) {
     const assessment = comment.current_assessment[0];
     const citations = [...(assessment?.citation ?? [])].sort((a, b) => a.ordinal - b.ordinal);
+    const reply = assessment?.proposed_reply ?? "";
+    const unwritable =
+      verdictWordsOf(
+        reply,
+        citations.map((c) => c.passage),
+      ).length > 0;
+    if (unwritable) withheld.push(comment.id);
     // One line per citation, numbered in citation order so that the three columns line up.
     const join = (values: (string | number | null | undefined)[]) =>
       values.map((value, i) => `[${i + 1}] ${value ?? ""}`).join("\n");
@@ -145,7 +167,7 @@ export async function buildResponseSheet(
       contractStatus: assessment
         ? t(`assessment.contractStatus.${assessment.contract_status}`)
         : "",
-      reply: assessment?.proposed_reply ?? "",
+      reply: unwritable ? t("export.replyWithheld") : reply,
       status: t(
         assessment?.status === "validated"
           ? "export.status.validated"
@@ -175,7 +197,7 @@ export async function buildResponseSheet(
   });
   await addChainSheets(supabase, projectId, locale, workbook);
   await addChecksSheet(workbook, supabase, projectId, locale);
-  return new Uint8Array(await workbook.xlsx.writeBuffer());
+  return { bytes: new Uint8Array(await workbook.xlsx.writeBuffer()), withheld };
 }
 
 type FollowRow = Database["public"]["Functions"]["remark_follow_up"]["Returns"][number];

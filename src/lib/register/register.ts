@@ -176,7 +176,7 @@ export const recordReturnCode = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("record_return_code", {
       p_entry_id: data.entryId,
-      p_code: data.code,
+      p_code: data.code.normalize("NFC"),
     });
     return outcome(error);
   });

@@ -1274,6 +1274,12 @@ export const en = {
     reject: "Reject",
   },
   export: {
+    replyWithheld: "Reply not written: its wording is to revise on the review screen.",
+    withheld: {
+      one: "{count} reply was not written: its wording holds a word the tool never writes. Revise it on the review screen, then export again.",
+      other:
+        "{count} replies were not written: their wording holds a word the tool never writes. Revise them on the review screen, then export again.",
+    },
     checksSheet: "Checks",
     checkHeaders: {
       deliverable: "Deliverable",
@@ -1428,7 +1434,7 @@ export const en = {
       wrongStage:
         "This revision is not at this stage, or a check has no result on its current values.",
       noteChecksBlocking:
-        "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotExamined:
         "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
@@ -2650,8 +2656,18 @@ export const en = {
     noteChecks: {
       title: "Checks of the note read at index {index}",
       count: ": {count}",
-      blocking:
-        "The approval of this index waits while a check shows a gap or is to run again, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+      none: "No check on the note read at this index.",
+      blocking: {
+        one: "{count} check holds the approval of this index: it shows a gap, is to run again, or was set aside as not applicable over a gap or over a rule revised since. The approval waits for it, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+        other:
+          "{count} checks hold the approval of this index: each shows a gap, is to run again, or was set aside as not applicable over a gap or over a rule revised since. The approval waits for them, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+      },
+      earlierIndex: {
+        one: "Index {index}: {count} check",
+        other: "Index {index}: {count} checks",
+      },
+      earlier:
+        "These checks of an earlier index showed a gap or were to run again, and no approved revision covers them. They do not hold the approval of this index: see that it answers them.",
       open: "Open the checks",
     },
     open: "Deliverables",
@@ -2960,7 +2976,7 @@ export const en = {
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
       noteChecksBlocking:
-        "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotExamined:
         "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
@@ -3185,7 +3201,7 @@ export const en = {
       forbidden: "Your role does not allow this.",
       wrongStage: "This document is not at that step.",
       noteChecksBlocking:
-        "A check of this calculation note shows a gap or is to run again. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotExamined:
         "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
@@ -4377,6 +4393,11 @@ export const en = {
     coverageLeft:
       "{examined} of {total} passages with a number examined. The verification of the index waits for the rest, or for the checker's reason for leaving it out.",
     coverageDone: "{total} passages with a number, all examined.",
+    coverageWithoutItem: {
+      one: "{count} passage examined gave no item: the run found nothing to check there, or what it proposed was refused. Read it if the note is in doubt, and add what is missing by hand.",
+      other:
+        "{count} passages examined gave no item: the run found nothing to check there, or what it proposed was refused. Read them if the note is in doubt, and add what is missing by hand.",
+    },
     pendingBlock: "While an item is pending, the note does not leave internal checking.",
     noInventory: "No inventory yet: the note does not leave internal checking until it has one.",
     propose: "Propose the inventory",

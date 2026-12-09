@@ -83,6 +83,7 @@ export const getNotes = createServerFn({ method: "GET" })
           passages: {
             withNumber: passages?.with_number ?? 0,
             examined: passages?.examined ?? 0,
+            withoutItem: passages?.without_item ?? 0,
           },
           items: (items.data ?? []).map((i) => ({
             ...i,

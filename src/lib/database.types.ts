@@ -2485,16 +2485,42 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"note_fragment_examined": {
+                },"note_examination": {
                   Row: {
-                    "author_id": string,"created_at": string,"document_id": string,"fragment_id": string,"project_id": string
+                    "author_id": string,"content_digest": string,"created_at": string,"document_id": string,"id": string,"passages": number,"project_id": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"created_at"?: string,"document_id": string,"fragment_id": string,"project_id": string
+                    "author_id": string,"content_digest": string,"created_at"?: string,"document_id": string,"id"?: string,"passages": number,"project_id": string,"seq"?: never
                   }
                   Update: {
-                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"fragment_id"?: string,"project_id"?: string
+                    "author_id"?: string,"content_digest"?: string,"created_at"?: string,"document_id"?: string,"id"?: string,"passages"?: number,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "note_examination_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_examination_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"note_fragment_examined": {
+                  Row: {
+                    "author_id": string,"created_at": string,"document_id": string,"examination_id": string,"fragment_id": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"document_id": string,"examination_id": string,"fragment_id": string,"project_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"document_id"?: string,"examination_id"?: string,"fragment_id"?: string,"project_id"?: string
                   }
                   Relationships: [
                     {
@@ -2504,11 +2530,17 @@ isOneToOne: false
       referencedRelation: "document"
       referencedColumns: ["id","project_id"]
     },{
-      foreignKeyName: "note_fragment_examined_fragment_id_fkey"
-      columns: ["fragment_id"]
+      foreignKeyName: "note_fragment_examined_examination_id_fkey"
+      columns: ["examination_id"]
+isOneToOne: false
+      referencedRelation: "note_examination"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "note_fragment_examined_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "note_fragment_examined_project_id_fkey"
       columns: ["project_id"]
@@ -4392,11 +4424,11 @@ isOneToOne: false
       referencedRelation: "project"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "review_return_code_return_id_fkey"
-      columns: ["return_id"]
+      foreignKeyName: "review_return_code_return_id_project_id_fkey"
+      columns: ["return_id","project_id"]
 isOneToOne: false
       referencedRelation: "review_return"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"review_sheet_mapping": {
@@ -6122,8 +6154,8 @@ isOneToOne: false
 { Args: { "p_check_id": string,"p_fragment_id"?: string,"p_label": string,"p_name": string,"p_note"?: string,"p_passage"?: string,"p_source": Database["public"]['Enums']["value_source"] }; Returns: string
                            },
 "entry_check_states":
-{ Args: { "p_project_id": string }; Returns: {
-              "checks": number,"deliverable_id": string,"entry_id": string,"index_label": string,"state": string
+{ Args: { "p_entry_id": string }; Returns: {
+              "blocking": number,"checks": number,"index_label": string,"state": string
             }[]
                            },
 "entry_checklist":
@@ -6263,6 +6295,9 @@ isOneToOne: false
                            },
 "in_scope":
 { Args: { "p_project_id": string,"p_work_package_id": string }; Returns: boolean
+                           },
+"index_note_documents":
+{ Args: { "p_entry_id": string,"p_index": string }; Returns: string[]
                            },
 "insert_prerequisite":
 { Args: { "p_origin": Database["public"]['Enums']["register_value_source"],"p_prerequisite": string,"p_project_id": string,"p_waiting_entry": string,"p_waiting_item": string }; Returns: Record<string, unknown>
@@ -6424,7 +6459,7 @@ isOneToOne: false
                            },
 "note_coverage":
 { Args: { "p_project_id": string }; Returns: {
-              "document_id": string,"examined": number,"with_number": number
+              "document_id": string,"examined": number,"with_number": number,"without_item": number
             }[]
                            },
 "note_item_states":
@@ -6444,7 +6479,7 @@ isOneToOne: false
                            },
 "note_passages":
 { Args: { "p_document_id": string }; Returns: {
-              "examined": number,"with_number": number
+              "examined": number,"with_number": number,"without_item": number
             }[]
                            },
 "note_superseded":
@@ -6876,9 +6911,6 @@ isOneToOne: false
                            },
 "result_stale":
 { Args: { "p_as_of"?: string,"p_result_id": string }; Returns: boolean
-                           },
-"return_code_of":
-{ Args: { "p_imported": string,"p_return_id": string }; Returns: string
                            },
 "return_index":
 { Args: { "p_cause"?: Database["public"]['Enums']["refusal_cause"],"p_entry_id": string,"p_kind": Database["public"]['Enums']["index_event_kind"],"p_reason": string,"p_remarks"?: (string)[] }; Returns: string

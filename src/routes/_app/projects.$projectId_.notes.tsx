@@ -145,6 +145,11 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
             )}
           </p>
         )}
+        {note.passages.withoutItem > 0 && (
+          <p className="text-sm text-muted-foreground" data-testid="note-coverage-without-item">
+            {t.plural("notes.coverageWithoutItem", note.passages.withoutItem)}
+          </p>
+        )}
       </header>
       {data.canDecide && (
         <div className="flex flex-wrap items-center gap-3">

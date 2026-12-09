@@ -158,7 +158,33 @@ export async function proposeNoteInventory(
   const reading = await readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
     language,
   });
-  for (const fragment of batch) {
+  // The passages the model answered on, recorded as one act once the run ends, with or without
+  // an item, and whatever ends it: a passage the model failed on stays to examine (audit lot 4).
+  const answered: string[] = [];
+  const recordExamined = async () => {
+    if (answered.length === 0) return;
+    const recorded = await supabase.rpc("record_note_examined", {
+      p_document_id: documentId,
+      p_fragment_ids: answered,
+    });
+    if (recorded.error) throw new Error(recorded.error.message);
+  };
+  try {
+    await proposeBatch();
+  } catch (error) {
+    // What was examined before the failure is kept, so the next run does not go over it again;
+    // the failure itself is what the caller hears of.
+    await recordExamined().catch(() => undefined);
+    throw error;
+  }
+  await recordExamined();
+  return run;
+
+  async function proposeBatch() {
+    for (const fragment of batch) await proposeFor(fragment);
+  }
+
+  async function proposeFor(fragment: (typeof batch)[number]) {
     const candidates = reading.values
       .filter((v) => v.fragment === fragment.ordinal)
       .map((v) => ({
@@ -191,7 +217,7 @@ export async function proposeNoteInventory(
     } catch (error) {
       if (!(error instanceof LlmError)) throw error;
       run.refused.push({ fragmentId: fragment.id, reason: "model_error" });
-      continue;
+      return;
     }
     run.usage.inputTokens += answer.usage?.inputTokens ?? 0;
     run.usage.outputTokens += answer.usage?.outputTokens ?? 0;
@@ -224,13 +250,6 @@ export async function proposeNoteInventory(
       if (error) run.refused.push({ fragmentId: fragment.id, reason: "citation" });
       else run.proposed++;
     }
-    // Recorded as examined once the model answered and its items are in, with or without an
-    // item. A passage the model failed on stays to examine (audit lot 4).
-    const recorded = await supabase.rpc("record_note_examined", {
-      p_document_id: documentId,
-      p_fragment_ids: [fragment.id],
-    });
-    if (recorded.error) throw new Error(recorded.error.message);
+    answered.push(fragment.id);
   }
-  return run;
 }

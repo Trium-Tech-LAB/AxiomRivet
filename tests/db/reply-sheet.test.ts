@@ -268,6 +268,21 @@ describe("replies written into the project manager's sheet", () => {
     expect((await send(other.db, [row3, row5])).error?.code).toBe("42501");
     expect(await repliesToRecord(other.db, projectId, documentId)).toEqual([]);
     expect((await send(db, [])).error?.code).toBe("22023");
+    // One call takes 500 remarks at most (the server function sends the rest in further calls),
+    // and the source is written by this function only, which reads the validated reply.
+    expect(
+      (await send(db, [row3, ...Array.from({ length: 500 }, () => crypto.randomUUID())])).error
+        ?.code,
+    ).toBe("22023");
+    expect(
+      (
+        await db.rpc("record_remark_status", {
+          p_comment_id: unvalidated[0] ?? "",
+          p_status: "answered",
+          p_source: "reply_sent",
+        })
+      ).error?.code,
+    ).toBe("23514");
     // Closed by hand meanwhile: left as it is. Not validated: not recorded.
     await must(
       db.rpc("record_remark_status", {

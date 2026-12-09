@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { saveMapping } from "@/lib/comments/mapping.server";
-import { serviceClient, storedAt } from "./helpers";
+import { newUser, serviceClient, storedAt } from "./helpers";
 import {
   deposit,
   event,
@@ -139,6 +139,29 @@ describe("review of the register (R10)", () => {
         .eq("table_name", "review_return_code"),
     );
     expect(audited.map((a) => a.row_id).sort()).toEqual(rows.map((r) => r.id).sort());
+
+    // Expert review of the lot: a producer imports a client's return and enters the code of one
+    // that came without, but over a code the import carried and the project does not map, only
+    // who maps the codes of the project enters another.
+    const producer = await newUser();
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: producer.email,
+        p_role: "producer",
+      }),
+    );
+    const without = await newEntry(t.owner.db, t.projectId, "REV-021", { kind: "drawing" });
+    const unmapped = await newEntry(t.owner.db, t.projectId, "REV-022", { kind: "drawing" });
+    for (const id of [without, unmapped]) await deposit(t, id, "A");
+    await importReturn(t.owner.db, t.projectId, "REV-021", "A", null, []);
+    await importReturn(t.owner.db, t.projectId, "REV-022", "A", "OBS", []);
+    expect((await stateOf(t.owner.db, unmapped)).derived_reason).toBe("code_not_mapped");
+    expect((await code(producer.db, without, "VSO")).error).toBeNull();
+    expect((await code(producer.db, unmapped, "VSO")).error?.code).toBe(PERMISSION_DENIED);
+    expect((await stateOf(t.owner.db, unmapped)).step).toBe("code");
+    expect((await code(t.owner.db, unmapped, "VSO")).error).toBeNull();
+    expect((await stateOf(t.owner.db, unmapped)).step).toBe("done");
   });
 
   it("records a deposit and a visa in the audit trail", async () => {

@@ -247,6 +247,15 @@ function contractOf(
 }
 
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
+/** The checks of a calculation note's entry: counts per displayed state, never a statement. */
+export type NoteChecks = {
+  counts: Record<string, number>;
+  /** Checks that hold the approval of the current index. */
+  blocking: number;
+  /** Earlier indices whose checks showed a gap or were to run again when the index moved on. */
+  earlier: { index: string; blocking: number }[];
+};
+
 export async function readEntry(
   supabase: Client,
   entryId: string,
@@ -332,16 +341,23 @@ export async function readEntry(
   );
   // R37b: the checklist before sending, marked at verification for the current drafting round.
   const checklist = await readEntryChecklist(supabase, entryId, state.data.project_id);
-  // Audit lot 4 (J7): the checks of the note read at the current index, by the state they show.
-  const noteChecks: Record<string, number> = {};
+  // Audit lot 4 (J7): the checks of the note read at the current index, by the state they show,
+  // with those that hold its approval; and the checks of an earlier index that would hold theirs,
+  // which the current index leaves behind (they are named, they hold nothing).
+  const noteChecks: NoteChecks = { counts: {}, blocking: 0, earlier: [] };
   if (state.data.kind === "calculation_note" && state.data.index_label) {
-    const states = await supabase.rpc("entry_check_states", {
-      p_project_id: state.data.project_id ?? "",
-    });
+    const states = await supabase.rpc("entry_check_states", { p_entry_id: entryId });
     if (states.error) throw new Error(states.error.message);
+    const earlier = new Map<string, number>();
     for (const c of states.data ?? [])
-      if (c.entry_id === entryId && c.index_label === state.data.index_label)
-        noteChecks[c.state] = (noteChecks[c.state] ?? 0) + c.checks;
+      if (c.index_label === state.data.index_label) {
+        noteChecks.counts[c.state] = (noteChecks.counts[c.state] ?? 0) + c.checks;
+        noteChecks.blocking += c.blocking;
+      } else if (c.blocking > 0)
+        earlier.set(c.index_label, (earlier.get(c.index_label) ?? 0) + c.blocking);
+    noteChecks.earlier = [...earlier]
+      .map(([index, blocking]) => ({ index, blocking }))
+      .sort((a, b) => a.index.length - b.index.length || a.index.localeCompare(b.index));
   }
   const base = toRow(state.data);
   const steering = await readSteering(supabase, state.data.project_id, base, calibrationRead);
