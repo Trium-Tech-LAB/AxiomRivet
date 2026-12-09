@@ -200,6 +200,20 @@ describe("R104 importing a snag list", () => {
     expect(code(await record(t.owner.db, "f".repeat(64), 1))).toBe("22023");
     expect(code(await record(t.checker.db, list.sha256, 1))).toBe(PERMISSION_DENIED);
     expect(code(await record(t.limitedA.db, list.sha256, 1))).toBe(PERMISSION_DENIED);
+    // A row read on the header row (the write back would write over a header), too many rows.
+    const at = (row: number, source = 1, unread: { row: number; reason: string }[] = []) =>
+      t.owner.db.rpc("record_snag_list", {
+        p_project_id: t.projectId,
+        p_mapping_id: m.id,
+        p_file_name: "x.xlsx",
+        p_sha256: list.sha256,
+        p_source_rows: source,
+        p_unread: unread,
+        p_lines: [{ row, reference: "Z-1", description: "x" }],
+      });
+    expect(code(await at(1))).toBe("22023");
+    const junk = Array.from({ length: 20000 }, (_, i) => ({ row: i + 3, reason: "mergedCell" }));
+    expect(code(await at(2, 20001, junk))).toBe("22023");
     const refused = await importSnagList(t.checker.db, t.projectId, "x.xlsx", t.first, mapping);
     expect(refused).toEqual({ ok: false, error: "forbidden" });
     // A sheet whose mapped header differs is refused before anything is stored.
@@ -285,6 +299,14 @@ describe("R104 who reads (R11 matrix)", () => {
       "R-1",
       "R-2",
     ]);
+    // The predicates behind the policies answer nobody directly: not even a snag's package.
+    const r1 = (await snagOf(t.owner.db, "R-1")).id;
+    expect(code(await t.outsider.db.rpc("snag_package", { p_snag_id: r1 }))).toBe(
+      PERMISSION_DENIED,
+    );
+    expect(code(await t.outsider.db.rpc("snag_reader", { p_project_id: t.projectId }))).toBe(
+      PERMISSION_DENIED,
+    );
     for (const reader of [t.do1, t.outsider]) {
       expect(await readSnags(reader.db, t.projectId)).toEqual([]);
       for (const table of ["snag", "snag_line", "snag_state", "snag_list"] as const)
@@ -333,6 +355,8 @@ describe("R104 writing the states back", () => {
     expect(done.ok).toBe(true);
     if (!done.ok) return;
     expect(done).toMatchObject({ written: 2, untouched: 2, notWritten: [] });
+    // R-1's status cell said "Ouvert": written over, and reported so that a person checks it.
+    expect(done.replaced).toEqual([{ cell: "E2", before: "Ouvert" }]);
     const before = unzipSync(t.first);
     const after = unzipSync(done.bytes);
     expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());

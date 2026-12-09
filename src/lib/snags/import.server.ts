@@ -128,7 +128,15 @@ export async function importSnagList(
     p_unread: reading.unread,
     p_lines: reading.lines,
   });
-  if (recorded.error) return { ok: false, error: snagRefusal(recorded.error.code) };
+  if (recorded.error) {
+    // Bytes this very call stored, for a list that was not recorded, do not stay behind. Bytes
+    // already there are another list's or another import's under way, and are never removed.
+    if (!stored.error && !["23505", "42501"].includes(recorded.error.code))
+      await serviceClient()
+        .storage.from("documents")
+        .remove([`${projectId}/${digest}`]);
+    return { ok: false, error: snagRefusal(recorded.error.code) };
+  }
   const names = new Set(reading.lines.map((l) => l.reference));
   return {
     ok: true,

@@ -786,8 +786,6 @@ describe("the catalog (design test 2)", () => {
         "record_snag_state",
         "save_snag_sheet_mapping",
         "snag_may_import",
-        "snag_package",
-        "snag_reader",
         "snag_readable",
         "snag_rows",
         "snag_sheet_writeback",

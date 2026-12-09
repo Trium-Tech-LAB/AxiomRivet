@@ -423,6 +423,13 @@ function ListPanel({ loaded }: { loaded: Loaded }) {
                       done.notWritten.length > 0
                         ? t("snags.writeBack.notWritten", { cells: done.notWritten.join(", ") })
                         : "",
+                      done.replaced.length > 0
+                        ? t("snags.writeBack.replaced", {
+                            cells: done.replaced
+                              .map((c) => t("snags.writeBack.replacedCell", c))
+                              .join(", "),
+                          })
+                        : "",
                     ]
                       .filter(Boolean)
                       .join(" "),

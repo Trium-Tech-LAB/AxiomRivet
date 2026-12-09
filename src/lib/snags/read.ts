@@ -7,6 +7,9 @@ import { cellText, loadWorkbook } from "../comments/xlsx";
 import { ImportError } from "../import-error";
 import type { SnagColumns, SnagMapping } from "./sheet";
 
+/** The first `n` characters of a text, never cutting a character in two (a lone surrogate). */
+const cut = (text: string, n: number) => [...text].slice(0, n).join("");
+
 export const SNAG_UNREAD_REASONS = [
   "missingReference",
   "missingDescription",
@@ -35,6 +38,8 @@ export type SnagSheetReading =
 
 /** The most lines one list holds (the database refuses more). */
 export const MAX_SNAG_LINES = 5000;
+/** The most rows, read or not, one list counts (the database refuses more). */
+export const MAX_SNAG_SOURCE_ROWS = 20000;
 
 /** The fields read at the import; status and its date are only written back. */
 const READ_FIELDS = ["reference", "description", "location", "workPackage", "due"] as const;
@@ -114,8 +119,8 @@ export async function readSnagSheet(
         description,
         location: location || null,
         // Kept as written for display; the database matches it against the package codes.
-        workPackage: text("workPackage").slice(0, 200) || null,
-        due: due.slice(0, 100) || null,
+        workPackage: cut(text("workPackage"), 200) || null,
+        due: cut(due, 100) || null,
         dueOn: parseSheetDate(due),
       });
     }
@@ -129,7 +134,8 @@ export async function readSnagSheet(
     if ((seen.get(c.reference) ?? 0) > 1) unread.push({ row: c.row, reason: "duplicateReference" });
     else lines.push(c);
   }
-  if (lines.length > MAX_SNAG_LINES) return { ok: false, error: "tooManyRows" };
+  if (lines.length > MAX_SNAG_LINES || sourceRows > MAX_SNAG_SOURCE_ROWS)
+    return { ok: false, error: "tooManyRows" };
   unread.sort((a, b) => a.row - b.row);
   return { ok: true, sourceRows, lines, unread };
 }

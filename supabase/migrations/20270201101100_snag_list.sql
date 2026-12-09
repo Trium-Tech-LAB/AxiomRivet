@@ -125,6 +125,7 @@ create table public.snag_line (
   foreign key (work_package_id, project_id) references public.work_package (id, project_id)
 );
 create index snag_line_snag_idx on public.snag_line (snag_id, seq desc);
+create index snag_line_project_idx on public.snag_line (project_id);
 
 create table public.snag_assignment (
   id uuid primary key default gen_random_uuid(),
@@ -141,6 +142,7 @@ create table public.snag_assignment (
   foreign key (work_package_id, project_id) references public.work_package (id, project_id)
 );
 create index snag_assignment_snag_idx on public.snag_assignment (snag_id, seq desc);
+create index snag_assignment_project_idx on public.snag_assignment (project_id);
 
 create table public.snag_state (
   id uuid primary key default gen_random_uuid(),
@@ -155,6 +157,7 @@ create table public.snag_state (
   foreign key (snag_id, project_id) references public.snag (id, project_id) on delete cascade
 );
 create index snag_state_snag_idx on public.snag_state (snag_id, seq desc);
+create index snag_state_project_idx on public.snag_state (project_id);
 
 do $$
 declare
@@ -266,14 +269,15 @@ create policy snag_sheet_mapping_select on public.snag_sheet_mapping for select 
   using (project_id in (select public.full_projects()));
 create policy snag_list_select on public.snag_list for select to authenticated
   using (project_id in (select public.full_projects()));
+-- Full access first, set-based: snag_readable, once per row, only for limited access.
 create policy snag_select on public.snag for select to authenticated
-  using (public.snag_readable(id));
+  using (project_id in (select public.full_projects()) or public.snag_readable(id));
 create policy snag_line_select on public.snag_line for select to authenticated
-  using (public.snag_readable(snag_id));
+  using (project_id in (select public.full_projects()) or public.snag_readable(snag_id));
 create policy snag_assignment_select on public.snag_assignment for select to authenticated
-  using (public.snag_readable(snag_id));
+  using (project_id in (select public.full_projects()) or public.snag_readable(snag_id));
 create policy snag_state_select on public.snag_state for select to authenticated
-  using (public.snag_readable(snag_id));
+  using (project_id in (select public.full_projects()) or public.snag_readable(snag_id));
 
 -- 3. The mapping and the import -------------------------------------------------------------------
 
@@ -342,12 +346,21 @@ begin
     raise exception 'the rows read and not read do not add up to the sheet''s rows'
       using errcode = 'AR230';
   end if;
-  if jsonb_array_length(p_lines) > 5000 then
+  if jsonb_array_length(p_lines) > 5000 or p_source_rows > 20000 then
     raise exception 'too many rows' using errcode = '22023';
   end if;
+  -- Every row read lies below the mapping's header row (the write back never touches it).
+  if exists (
+    select 1 from jsonb_array_elements(p_lines) e (line), public.snag_sheet_mapping m
+    where m.id = p_mapping_id
+      and coalesce((e.line ->> 'row')::integer <= m.header_row, true)
+  ) then
+    raise exception 'a row read is not below the header row' using errcode = '22023';
+  end if;
+  -- The object of a standard held under a licence is never a snag list (nor written back).
   if not exists (
     select 1 from storage.objects o where o.bucket_id = 'documents' and o.name = v_path
-  ) then
+  ) or v_path in (select public.project_archive_standard_objects(p_project_id)) then
     raise exception 'the sheet is not stored' using errcode = '22023';
   end if;
   insert into public.snag_list (project_id, mapping_id, file_name, sha256, storage_path,
@@ -459,7 +472,7 @@ begin
     raise exception 'snag % not found', p_snag_id using errcode = 'insufficient_privilege';
   end if;
   -- Serialises two states written at once on the same snag.
-  perform 1 from public.snag s where s.id = p_snag_id for update;
+  perform 1 from public.snag s where s.id = p_snag_id for no key update;
   select c.state, c.stated_on into v_current, v_last from public.snag_status_of(p_snag_id) c;
   -- No row: open. Compared as text, so that no NULL can let a state through.
   v_from := coalesce(v_current::text, 'open');
@@ -535,7 +548,7 @@ language sql stable security definer set search_path = '' as $$
       select x.state, x.stated_on from public.snag_state x
       where x.snag_id = s.id order by x.seq desc limit 1
     ) c on true
-    where s.project_id = p_project_id
+    where s.project_id = p_project_id and (select reader from me)
   )
   select r.* from snags_in r, me
   where me.reader
@@ -631,5 +644,6 @@ grant execute on function public.save_snag_sheet_mapping, public.snag_may_import
   public.snag_sheet_writeback
   to authenticated;
 -- The policies call the predicates with the caller's rights.
-grant execute on function public.snag_readable, public.snag_reader, public.snag_package
-  to authenticated;
+-- The policies call snag_readable with the caller's rights; it calls the other predicates with
+-- the owner's, so that none of them answers an outsider (snag_package would give a package).
+grant execute on function public.snag_readable to authenticated;

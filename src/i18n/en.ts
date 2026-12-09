@@ -3991,6 +3991,9 @@ export const en = {
       noStatus: "The mapping of this list has no state column: nothing to write back.",
       done: "{written} states written; {untouched} snags with no state recorded left as they were.",
       notWritten: "Cells left as they were: {cells}",
+      replaced:
+        "Cells where the sheet said something else, now written over: check them before returning the file: {cells}",
+      replacedCell: "{cell} (was “{before}”)",
     },
     errors: {
       forbidden: "Your role does not allow this.",

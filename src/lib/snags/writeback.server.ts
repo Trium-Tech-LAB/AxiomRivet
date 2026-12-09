@@ -5,8 +5,9 @@
 
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Worksheet } from "exceljs";
 import { z } from "zod";
-import { type Locale, translate } from "@/i18n";
+import { type Locale, locales, translate } from "@/i18n";
 import { loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
@@ -45,6 +46,12 @@ export type SnagWriteBack =
       untouched: number;
       /** Cells not written: a formula, a merged cell. */
       notWritten: string[];
+      /**
+       * Cells written over a text of the sheet's own that says something else than what was
+       * written (the project manager's answer, a date): listed so that a person checks them
+       * before returning the file, never replaced without being told.
+       */
+      replaced: { cell: string; before: string }[];
     }
   | { ok: false; error: "forbidden" | "noStatusColumn" | "fileChanged" | "layoutChanged" };
 
@@ -68,8 +75,9 @@ export async function writeBackSnagSheet(
   // The object is named by its digest: bytes that do not hash to it are not the imported sheet.
   if (createHash("sha256").update(bytes).digest("hex") !== list.sha256)
     return { ok: false, error: "fileChanged" };
+  let sheet: Worksheet | undefined;
   try {
-    const sheet = (await loadWorkbook(bytes)).getWorksheet(list.sheetName);
+    sheet = (await loadWorkbook(bytes)).getWorksheet(list.sheetName);
     if (!sheet || !headersMatch(sheet, list.headerRow, list.columns))
       return { ok: false, error: "layoutChanged" };
   } catch (error) {
@@ -97,6 +105,22 @@ export async function writeBackSnagSheet(
     dates.length > 0
       ? fillCells(first.bytes, list.sheetName, dates, { replace: true })
       : { bytes: first.bytes, blocked: [] as string[] };
+  // What the written cells held: a text other than every locale's label of the state written
+  // (or another day than the one written) is the sheet's own answer, and is reported.
+  const written = new Set([...first.blocked, ...second.blocked]);
+  const replaced: { cell: string; before: string }[] = [];
+  for (const r of kept) {
+    const stateCell = `${status.column}${r.row}`;
+    const before = cellText(sheet, stateCell);
+    const labels = locales.map((l) => fold(translate(l, `snags.states.${r.state}`)));
+    if (before && !labels.includes(fold(before))) replaced.push({ cell: stateCell, before });
+    if (!date || !r.statedOn) continue;
+    const dateCell = `${date.column}${r.row}`;
+    if (written.has(dateCell)) continue;
+    const day = cellDay(sheet, dateCell);
+    if (day !== null && day !== r.statedOn)
+      replaced.push({ cell: dateCell, before: cellText(sheet, dateCell) });
+  }
   return {
     ok: true,
     bytes: second.bytes,
@@ -104,5 +128,24 @@ export async function writeBackSnagSheet(
     written: kept.length,
     untouched: list.rows.length - stated.length,
     notWritten: [...first.blocked, ...second.blocked],
+    replaced,
   };
+}
+
+const fold = (text: string) => text.trim().toLocaleLowerCase().normalize("NFC");
+
+/** The text a cell shows, trimmed and cut to a readable length; "" when empty. */
+function cellText(sheet: Worksheet, ref: string): string {
+  const cell = sheet.getCell(ref);
+  const value = cell.value;
+  const text = value instanceof Date ? value.toISOString().slice(0, 10) : (cell.text ?? "");
+  return [...text.trim()].slice(0, 80).join("");
+}
+
+/** The day a cell holds, as YYYY-MM-DD: a date value, or a text that reads as one; null when empty. */
+function cellDay(sheet: Worksheet, ref: string): string | null {
+  const value = sheet.getCell(ref).value;
+  if (value === null || value === undefined || value === "") return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return cellText(sheet, ref) || null;
 }

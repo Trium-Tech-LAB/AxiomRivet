@@ -4049,6 +4049,9 @@ export const fr: Messages = {
       noStatus: "L'association de cette liste n'a pas de colonne d'état : rien à réécrire.",
       done: "{written} états écrits ; {untouched} réserves sans état enregistré laissées telles quelles.",
       notWritten: "Cellules laissées telles quelles : {cells}",
+      replaced:
+        "Cellules où la feuille disait autre chose, maintenant réécrites : à vérifier avant de renvoyer le fichier : {cells}",
+      replacedCell: "{cell} (avant : « {before} »)",
     },
     errors: {
       forbidden: "Votre rôle ne le permet pas.",
