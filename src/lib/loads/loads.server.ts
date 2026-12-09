@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { tagKey } from "../equipment/lines";
 import { datasheetUnitKind } from "../requirements/values";
 import { all, allIn, currentDocuments, currentPattern } from "../tags/tags.server";
 import {
@@ -73,16 +74,18 @@ export async function loadsOverview(db: Client, projectId: string) {
   // The current version of each item of a current note, validated by a person, stating a power.
   // A watt is also a heating or cooling capacity: an item of another trade whose quantity does not
   // name an electrical power is set aside and counted. A power balance's powers are electrical.
-  let notElectrical = 0;
+  const aside: { text: string; workPackageId: string | null }[] = [];
   const note = new Map(notes.map((n) => [n.id, n]));
   const latest = new Map(items.map((i) => [i.item_id, i]));
-  const balanceRead = notes.some((n) => electrical(n.workPackageId));
   const powers = [...latest.values()].flatMap((i) => {
     const n = note.get(i.document_id);
     const kind = powerKind(i.unit);
     if (i.status !== "validated" || !n || !kind || !i.unit) return [];
     if (!electrical(n.workPackageId) && !namesElectricalPower(i.quantity, kind)) {
-      notElectrical += 1;
+      aside.push({
+        text: [i.quantity, i.passage, ...i.inputs].join("\n"),
+        workPackageId: n.workPackageId,
+      });
       return [];
     }
     const source: PowerSource = {
@@ -152,14 +155,18 @@ export async function loadsOverview(db: Client, projectId: string) {
   const versions = await allIn([...new Set(requirementOf.values())], (chunk, from, to) =>
     db
       .from("requirement_version")
-      .select("requirement_id, text, seq")
+      .select("requirement_id, status, text, seq")
       .in("requirement_id", chunk)
-      .eq("status", "validated")
       .order("seq")
       .range(from, to),
   );
-  const requirementText = new Map(versions.map((v) => [v.requirement_id, v.text]));
+  // The requirement's current version, read only when it is validated.
+  const currentVersion = new Map(versions.map((v) => [v.requirement_id, v]));
+  const requirementText = new Map(
+    [...currentVersion].flatMap(([id, v]) => (v.status === "validated" ? [[id, v.text]] : [])),
+  );
   const sheetPowers = new Map<string, PowerSource[]>();
+  const sheetAside = new Map<string, number>();
   for (const i of inputs) {
     const kind = powerKind(i.unit);
     const documentId = i.fragment_id ? documentOf.get(i.fragment_id) : undefined;
@@ -169,7 +176,7 @@ export async function loadsOverview(db: Client, projectId: string) {
     const requirement = requirementOf.get(i.check_id);
     const text = [requirement ? requirementText.get(requirement) : "", i.label ?? ""].join("\n");
     if (!namesElectricalPower(text, kind)) {
-      notElectrical += 1;
+      sheetAside.set(d.entryId, (sheetAside.get(d.entryId) ?? 0) + 1);
       continue;
     }
     sheetPowers.set(d.entryId, [
@@ -190,18 +197,28 @@ export async function loadsOverview(db: Client, projectId: string) {
   }
 
   const lineOf = new Map(lines.map((l) => [l.equipment_id, l]));
+  // The powers set aside as not electrical, counted for the lines they would have been stated for.
+  let notElectrical = 0;
+  // A power balance is read when the reader reads a validated power of a current note of an
+  // electrical power package: without one, nothing is looked for in it.
+  const balanceRead = balance.length > 0;
   const others: EquipmentIn[] = equipment
     .filter((q) => !electrical(q.work_package_id))
     .map((q) => {
       const line = lineOf.get(q.id);
-      // A note of its own package naming its tag, as the database reads a tag in a text. An item
-      // naming several tags (a subtotal) is not compared.
-      const fromNotes = powers
-        .filter((p) => p.workPackageId === q.work_package_id && textNamesTag(p.text, q.tag))
-        .map((p) => ({
-          ...p,
-          comparable: pattern === null || tagsIn(p.ownText, pattern).length === 1,
-        }));
+      // A note of its own package naming its tag, as the database reads a tag in a text. Its power
+      // is compared only when its quantity and passage name this tag alone: never a subtotal's,
+      // nor one its inputs only name.
+      const key = tagKey(q.tag);
+      const named = (p: { text: string; workPackageId: string | null }) =>
+        p.workPackageId === q.work_package_id && textNamesTag(p.text, q.tag);
+      const fromNotes = powers.filter(named).map((p) => {
+        const own = pattern ? tagsIn(p.ownText, pattern) : [];
+        return { ...p, comparable: own.length === 1 && own[0] === key };
+      });
+      notElectrical +=
+        aside.filter(named).length +
+        (line?.datasheet_entry_id ? (sheetAside.get(line.datasheet_entry_id) ?? 0) : 0);
       // Several powers of one dimension from one datasheet: which is this line's is not known.
       const sheetOwn = line?.datasheet_entry_id
         ? (sheetPowers.get(line.datasheet_entry_id) ?? [])

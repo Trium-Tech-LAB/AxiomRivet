@@ -88,12 +88,12 @@ begin
   v_item := nullif(p_locator ->> 'zone_id', '')::uuid;
   v_key := regexp_replace(upper(coalesce(v_tag, '')), '[-_./ ]', '', 'g');
   if v_tag is null then
-    -- The list as a whole: the anchor is the project, which has an electrical power package the
-    -- caller reads.
-    if v_item is not null or not exists (
+    -- The list as a whole: the anchor is the project. A list of the power balance's side needs an
+    -- electrical power package the caller reads; the tags not looked for are listed to anyone.
+    if v_item is not null or (v_list <> 'not_sought' and not exists (
         select 1 from public.work_package w
         where w.project_id = p_anchor_id and w.trade = 'electrical_power'
-          and public.in_scope(p_anchor_id, w.id)) then
+          and public.in_scope(p_anchor_id, w.id))) then
       raise exception 'result not found' using errcode = 'insufficient_privilege';
     end if;
     v_project := p_anchor_id;

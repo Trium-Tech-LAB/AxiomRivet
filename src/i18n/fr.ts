@@ -3255,7 +3255,7 @@ export const fr: Messages = {
       "Les équipements d'un lot désenfumage, détection incendie ou sprinklage sont listés de la même façon : écarts possibles seulement.",
     external: "Le rapprochement est lu par les comptes de l'entreprise sur ce projet.",
     noBalance:
-      "Vous ne lisez aucune note en vigueur d'un lot courants forts : rien n'est cherché dans le bilan de puissance.",
+      "Vous ne lisez aucune puissance validée d'une note en vigueur d'un lot courants forts : rien n'est cherché dans le bilan de puissance.",
     noPattern:
       "Aucun modèle de repère n'est défini pour ce projet : aucun repère n'est lu, chaque équipement annonçant une puissance est listé comme non cherché.",
     origins: { note: "note", datasheet: "fiche technique" },

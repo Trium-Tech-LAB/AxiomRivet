@@ -3213,7 +3213,7 @@ export const en = {
       "The equipment of a smoke control, fire detection or sprinkler package is listed the same way: possible gaps only.",
     external: "The reconciliation is read by the contractor's accounts on this project.",
     noBalance:
-      "You read no current note of an electrical power package: nothing is looked for in the power balance.",
+      "You read no validated power of a current note of an electrical power package: nothing is looked for in the power balance.",
     noPattern:
       "No tag pattern is set for this project: no tag is read, every equipment stating a power is listed as not looked for.",
     origins: { note: "note", datasheet: "datasheet" },

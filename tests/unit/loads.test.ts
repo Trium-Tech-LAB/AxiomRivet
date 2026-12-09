@@ -70,6 +70,8 @@ const list = [
   equipment("CTA-06", [source("s6", "9", "kw")]),
   // Its own power is not comparable (a note item naming several tags): found, not compared.
   equipment("CTA-07", [source("s7", "5", "kw", { comparable: false })]),
+  // Named only in the inputs of an item that is another tag's power: found, not compared.
+  equipment("CTA-09", [source("s9", "3", "kw")]),
 ];
 const items = [
   balance("b1", "Départ CTA-01", "7500", "w"),
@@ -82,6 +84,7 @@ const items = [
   balance("b7", "Sous-total CTA-06 et CTA-08", "11"),
   balance("b8", "Départ CTA-07", "6"),
   balance("b9", "Départ CTA-08", "2"),
+  { ...balance("b10", "Départ DSF-07\nCTA-09", "50"), ownText: "Départ DSF-07" },
 ];
 const allTags = list.map((e) => e.tag);
 
@@ -92,16 +95,19 @@ describe("R100 loads reconciliation", () => {
     expect(r.powers_differ.map((p) => [p.equipment.tag, p.stated.id, p.balance.id])).toEqual([
       ["VEX-02", "s2", "b2"],
     ]);
-    expect(r.balance_not_on_list.map((b) => [b.tag, b.item.id])).toEqual([["DSF-09", "b3"]]);
+    expect(r.balance_not_on_list.map((b) => [b.tag, b.item.id])).toEqual([
+      ["DSF-09", "b3"],
+      ["DSF-07", "b10"],
+    ]);
     expect(r.not_sought.map((e) => e.tag)).toEqual(["PAC-01"]);
     expect(r.counts).toEqual({
-      stating: 7,
-      found: 5,
+      stating: 8,
+      found: 6,
       sameValue: 1,
-      notCompared: 3,
+      notCompared: 4,
       notElectrical: 2,
-      balanceItems: 9,
-      balanceTagged: 8,
+      balanceItems: 10,
+      balanceTagged: 9,
     });
     expect(r.balanceRead).toBe(true);
   });
@@ -116,6 +122,7 @@ describe("R100 loads reconciliation", () => {
       "CTA-04",
       "CTA-06",
       "CTA-07",
+      "CTA-09",
     ]);
     expect([r.stated_not_in_balance, r.powers_differ, r.balance_not_on_list]).toEqual([[], [], []]);
   });
@@ -126,6 +133,11 @@ describe("R100 loads reconciliation", () => {
     expect([r.stated_not_in_balance, r.powers_differ, r.balance_not_on_list]).toEqual([[], [], []]);
     expect(r.not_sought.map((e) => e.tag)).toEqual(["PAC-01"]);
     expect(r.counts.found).toBe(0);
+  });
+
+  it("keys the equipment list as the database does, whatever the pattern reads", () => {
+    const r = reconcileLoads([], ["DSF09"], [balance("b3", "Départ DSF-09", "3")], pattern, true);
+    expect(r.balance_not_on_list).toEqual([]);
   });
 
   it("compares written values exactly, never an active with an apparent power", () => {
@@ -154,6 +166,8 @@ describe("R100 loads reconciliation", () => {
     expect(namesElectricalPower("Puissance de chauffage", "power")).toBe(false);
     expect(namesElectricalPower("Puissance frigorifique", "power")).toBe(false);
     expect(namesElectricalPower("Puissance", "apparent_power")).toBe(true);
+    expect(namesElectricalPower("Puissance d\u2019entrée", "power")).toBe(true);
+    expect(namesElectricalPower("Alimentation en eau", "power")).toBe(false);
   });
 
   it("keeps the feedback lists in step and labels every list in both languages", () => {

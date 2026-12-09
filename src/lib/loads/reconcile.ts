@@ -129,7 +129,7 @@ export function textNamesTag(text: string, tag: string): boolean {
  * is read as electrical. A volt-ampere always is.
  */
 export const ELECTRICAL_TERMS =
-  /absorb|[ée]lectri|electric|moteur|motor|input power|puissance d'entr[ée]e|alimentation/i;
+  /absorb|[ée]lectri|electric|moteur|motor|input power|puissance d['\u2019]entr[ée]e/i;
 export const namesElectricalPower = (text: string, kind: PowerKind) =>
   kind === "apparent_power" || ELECTRICAL_TERMS.test(text);
 
@@ -173,9 +173,14 @@ export function reconcileLoads(
     for (const b of balance) {
       const keys = tagsIn(b.text, pattern);
       if (keys.length > 0) out.counts.balanceTagged += 1;
-      // Its power is compared only when it is the power of one tag: never a subtotal's.
-      const own = { ...b, comparable: b.comparable && tagsIn(b.ownText, pattern).length === 1 };
-      for (const k of keys) byKey.set(k, [...(byKey.get(k) ?? []), own]);
+      // Its power is compared for a tag only when it is that tag's alone: never a subtotal's, nor
+      // for a tag its inputs only name.
+      const own = tagsIn(b.ownText, pattern);
+      for (const k of keys)
+        byKey.set(k, [
+          ...(byKey.get(k) ?? []),
+          { ...b, comparable: b.comparable && own.length === 1 && own[0] === k },
+        ]);
     }
   for (const e of stating) {
     const read = canonical(e.tag, pattern);
@@ -213,9 +218,9 @@ export function reconcileLoads(
     else if (!differs) out.counts.sameValue += 1;
   }
   // Balance tags on no line of the list the reader reads, of any trade.
-  const listed = new Set(
-    allTags.map((t) => canonical(t, pattern)).flatMap((t) => (t ? [tagKey(t)] : [])),
-  );
+  // By the line's own key, as the database keys it: a tag written in a form the pattern does not
+  // read is still on the list.
+  const listed = new Set(allTags.map(tagKey));
   for (const [key, items] of byKey)
     if (!listed.has(key))
       for (const item of items) {

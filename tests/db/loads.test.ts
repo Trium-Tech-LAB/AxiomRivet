@@ -121,6 +121,12 @@ describe("R100 electrical loads between trades", () => {
     await must(send(t.both.db, vex07.item.id, "balance_not_on_list", "VEX-07", null));
     // A tag written in lower case is the same tag.
     await must(send(t.owner.db, pair.equipment.id, "not_sought", "vex-02", null));
+    // The tags not looked for are reported as a whole by an account reading no power balance; the
+    // balance side is not.
+    await must(send(t.limited.db, t.projectId, "not_sought", null, null));
+    expect(
+      (await send(t.limited.db, t.projectId, "stated_not_in_balance", null, null)).error?.code,
+    ).toBe("42501");
     // The limited account does not read the balance note of ELE.
     expect(
       (await send(t.limited.db, pair.equipment.id, "powers_differ", "VEX-02", pair.balance.id))
@@ -136,6 +142,7 @@ describe("R100 electrical loads between trades", () => {
     expect(rows.map((r) => (r.detail as { list: string }).list).sort()).toEqual([
       "balance_not_on_list",
       "balance_not_on_list",
+      "not_sought",
       "not_sought",
       "powers_differ",
       "stated_not_in_balance",
