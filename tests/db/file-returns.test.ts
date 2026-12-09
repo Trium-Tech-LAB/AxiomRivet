@@ -434,7 +434,7 @@ describe("a returned file answering several documents", () => {
     // The remark is never sent to the office: sorted as rework, it asks no new index of P-7,
     // and no empty package leaves.
     const after = await stateOf(t.owner.db, p7);
-    expect(after).toMatchObject({ to_sort: 0, next_index: false });
+    expect(after).toMatchObject({ to_sort: 0, next_index: false, open_rework: 0 });
     expect(after.step).not.toBe("drafting");
     expect((await t.owner.db.rpc("send_rework_package", { p_entry_id: p7 })).error?.code).toBe(
       WRONG_STEP,
@@ -621,6 +621,21 @@ describe("a returned file answering several documents", () => {
     expect(ret?.replySheets).toBe(1);
     expect(ret?.remarks.map((r) => r.replySignal)).toEqual(["no_reply_found"]);
     expect(view?.replies).toEqual([]);
+  });
+
+  it("tells no remark only held that it was not raised again", async () => {
+    const a = await importSheet("H-1", "A", [
+      ["Reprendre le calorifuge du réseau.", null],
+      ["Le plan Z-9 manque.", "Z-9"],
+    ]);
+    await importSheet("H-1", "B", [["Ajouter les repères des registres.", null]]);
+    const view = await readChainView(t.owner.db, t.projectId, "H-1");
+    const first = view?.returns[0];
+    expect(first?.remarks.map((r) => [r.id, r.threadSignal])).toEqual([
+      [a.comments[0], "not_raised_again"],
+      // Held only: it follows no thread of this chain, so the next index says nothing of it.
+      [a.comments[1], null],
+    ]);
   });
 
   it("gives an account limited to one work package its return of a shared file, and the replies to it", async () => {
