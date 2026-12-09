@@ -88,9 +88,8 @@ describe("a thermal transmittance, however written", () => {
 describe("a compound unit that goes on in brackets", () => {
   it("is not read as the unit it starts with, and is counted", () => {
     for (const [text, passage] of [
-      ["Puissance spécifique 0,45 W/(m3/h)", "0,45 W/(m3/h)"],
-      ["SFP 1250 W/(m3/s)", "1250 W/(m3/s)"],
       ["Fuite 0,5 l/(s.m)", "0,5 l/(s.m)"],
+      ["Puissance 0,45 W/(m3.h)", "0,45 W/(m3.h)"],
     ] as const) {
       expect(read(text), text).toEqual([]);
       expect(
@@ -98,6 +97,22 @@ describe("a compound unit that goes on in brackets", () => {
         text,
       ).toEqual([passage]);
     }
+  });
+
+  it("reads a specific fan power whole, never as the power it starts with (R107)", () => {
+    expect(read("Puissance spécifique 0,45 W/(m3/h)")).toEqual([
+      ["0.45", "w/(m3/h)", "specific_fan_power", "0,45 W/(m3/h)"],
+    ]);
+    expect(read("SFP 1250 W/(m³/s)")).toEqual([
+      ["1250", "w/(m3/s)", "specific_fan_power", "1250 W/(m³/s)"],
+    ]);
+    expect(read("SFP 1,8 kW/(m3/s)")).toEqual([
+      ["1.8", "kw/(m3/s)", "specific_fan_power", "1,8 kW/(m3/s)"],
+    ]);
+    expect(read("Δh = 20 kJ/kg")).toEqual([["20", "kj/kg", "specific_enthalpy", "20 kJ/kg"]]);
+    expect(read("I²t 12 kA²s")).toEqual([["12", "ka2s", "let_through_energy", "12 kA²s"]]);
+    // A specific heat goes on: not an enthalpy.
+    expect(read("cp 1,005 kJ/kg.K").map((r) => r[2])).not.toContain("specific_enthalpy");
   });
 
   it("reads the flows per area the engine converts", () => {

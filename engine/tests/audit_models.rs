@@ -221,6 +221,9 @@ fn nr_curve_band_by_band() {
     // A weighted margin is no margin over a curve; a strict comparison is refused.
     let out = eval(req("nr_band_limit", "le", bands(), q("1", "dB(A)")));
     assert_eq!(reason(&out), "dimension_mismatch:threshold");
+    let weighted = with(bands(), "band.2.level", q("40", "dB(A)"));
+    let out = eval(req("nr_band_limit", "le", weighted, q("1", "dB")));
+    assert_eq!(reason(&out), "dimension_mismatch:band.2.level");
     let out = eval(req("nr_band_limit", "lt", bands(), q("1", "dB")));
     assert_eq!(state(&out), "not_verifiable", "{out}");
     let out = eval(req("nr_band_limit", "le", without(bands(), "band.2.limit"), q("1", "dB")));

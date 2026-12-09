@@ -199,6 +199,14 @@ smallest proves it fails) check the two inequalities on the witnesses (`logBelow
 Nat arithmetic), that they are at most 10000 in denominator and 50000 in numerator, and recompute
 both losses and the deviation.
 
+### Pressure drop of a valve from its Kv (R110, 2026-12-09)
+
+`valve_pressure_drop_consistency`: A = |stated − (Q / Kv)² bar|, B = the threshold (a pressure,
+or a ratio of the recomputed drop), maximum. Kv is written as what it is by definition, the flow
+under a drop of one bar (m³/h, or any flow unit), so that Q / Kv is a pure number and the drop
+exact: Lean recomputes it. Example: 2.5 m³/h through Kv 5 m³/h is 0.25 bar. Not validated by
+any practitioner (R5a); not fire safety (its alias runs in a fire safety package).
+
 ## Refusals
 
 A refusal is a `not_verifiable` result with its reason, never a `satisfied` or `violated`, and no

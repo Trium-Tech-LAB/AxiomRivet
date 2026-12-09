@@ -2460,9 +2460,10 @@ probable flow of 150 outlets; earlier checks keep their results (tests).
 
 The specific fan power of a fan or an air handling unit, its electric power over its air flow,
 against the bound of the contract or the regulation, as a maximum: A = P / q, B = the bound. A
-new dimension, power per air flow, read in W/(m³/s), kW/(m³/s), W/(m³/h) and W/(l/s). A note's
-stated specific power, when present, is checked against P / q within the threshold as a
-recomputed result.
+new dimension, power per air flow, read in W/(m³/s), kW/(m³/s), W/(m³/h) and W/(l/s): the
+quotient of a power by a volume flow in the engine's closed table, so that `ratio_max` computes
+it. A specific power a note states is read in that dimension and checked against the bound with
+`threshold` (as built, 2026-12-09: no separate recomputed-result rule).
 
 **Done when**: on a fabricated note, a fan under the bound and one over, in W/(m³/h) and in
 kW/(m³/s), proved and refuted by Lean; the reader takes "0,45 W/(m3/h)" as a specific power and
@@ -2482,11 +2483,11 @@ proved and refuted by Lean, in both languages.
 ### R109 — Voltage drop cumulated from the origin (new)
 
 The drop at the end of a circuit, summed over the sections from the origin of the installation
-(the feeder, then the sub-feeder, then the final circuit), each section recomputed as in R52
-with its own current, length, cross-section, resistivity, reactance and power factor, under one
-kind of circuit and one nature of voltage (audit fix lot 1), against the bound as a maximum.
-Each section's sine is bracketed by two rationals whose squares Lean checks, as √3 is; a sum too
-close to its bound to be decided is "too close to decide".
+(the feeder, then the sub-feeder, then the final circuit), against the bound as a maximum. As
+built (2026-12-09): each section's drop is a value a person validated, all in volts or all as a
+share of the voltage, never mixed; each section's own recomputation stays R52's check of that
+section. The sum is exact: Lean decides it with no bracket. A bound in percent over drops in
+volts is refused (it has no reference voltage).
 
 **Done when**: three sections whose drops each stay under their own bound and whose sum exceeds
 the cumulated bound, refuted by Lean; the same sections under a higher bound, proved (tests).
@@ -2494,9 +2495,10 @@ the cumulated bound, refuted by Lean; the same sections under a higher bound, pr
 ### R110 — Pressure drop of a valve from its Kv (new)
 
 The pressure drop of a valve from its flow coefficient and its flow, ΔP = (Q / Kv)² with Q in
-m³/h and ΔP in bar, against the stated drop within the threshold (recomputed result). The flow
-coefficient is a dimension of its own, read in m³/h/bar^0.5 (written "Kv" in a note); it
-converts to no other dimension. Exact rational: Lean.
+m³/h and ΔP in bar, against the stated drop within the threshold (recomputed result). As built
+(2026-12-09), Kv is written as what it is by definition, the flow under a drop of one bar, in
+m³/h (or any flow unit): the quotient Q / Kv is then a pure number and the drop exact. Exact
+rational: Lean.
 
 **Done when**: a balancing valve whose stated drop matches its Kv and one that does not, proved
 and refuted by Lean (tests).
@@ -2517,12 +2519,13 @@ rule: until a practitioner validates it, it shows possible gaps only.
 The sound pressure levels of a room, band by band (octave bands), against the limit of each band
 for the NR curve the contract sets, as a maximum in every band: A = the largest excess over the
 bands, B = the threshold. Each band's limit is the value of the deployer's imported table for
-that curve and that band, validated by a person with its source; the tool holds no curve. A band
-without a limit is not checked and is listed so.
+that curve and that band, validated by a person with its source; the tool holds no curve. Levels, limits and
+the margin are in unweighted decibels (a level in dB(A) is refused), the comparison `le` only.
+As built (2026-12-09): a band entered without its limit makes the check not verifiable, naming
+the missing input; the result shows the largest excess, not the band it comes from.
 
-**Done when**: on an invented curve `FAB-STD-NR` in the tests, a room under the curve in every
-band and one over it in one band, proved and refuted by Lean, the band in excess named
-(tests, both languages).
+**Done when**: on an invented curve in the tests, a room under the curve in every band and one
+over it in one band, proved and refuted by Lean (tests).
 
 ### R113 — Thermal withstand of a conductor (new)
 
@@ -2532,8 +2535,9 @@ device's data states in place of I and t. The factor k of the conductor (its mat
 insulation) is the value of the deployer's imported table, validated by a person. The same rule
 checks a phase conductor and a protective conductor, each with its own k.
 
-**Done when**: on an invented table `FAB-STD-K`, a conductor that withstands and one that does
-not, in both forms (I and t, or I²t), proved and refuted by Lean (tests).
+**Done when**: on invented values of k, a conductor that withstands and one that does not, in both
+forms (I and t, or I²t), proved and refuted by Lean (tests). k is read in A·s^0.5/mm² or per m²,
+the energy in A²s or kA²s, the breaking time in any duration unit.
 
 ### R114 — Sections of the neutral and of the protective conductor (new)
 
@@ -2542,8 +2546,8 @@ imported table gives for its circuit (the row chosen by the phase cross-section,
 and, for the neutral, the harmonic content), as a minimum. The row and its minimum are validated
 by a person with their source; the tool chooses no row.
 
-**Done when**: on an invented table `FAB-STD-PE`, a section under its minimum and one above,
-proved and refuted by Lean; a check without a validated minimum is refused (tests).
+**Done when**: on invented minimums, a section under its minimum and one above, proved and
+refuted by Lean; a check without a validated minimum is not run (tests).
 
 ### Decisions recorded for this section
 

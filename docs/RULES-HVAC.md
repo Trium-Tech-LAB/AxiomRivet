@@ -265,6 +265,30 @@ terms whose far side is not warmer than the room, then subtracts the others, eac
 natural numbers. A heat-up allowance is not recomputed: the stated loss compared is the one
 before it.
 
+## Calculation models after the 1.7 audit (R107, R108, R112, 2026-12-09)
+
+Not validated by any practitioner (R5a): each result carries the label "not validated,
+indicative result". Every example below is fabricated, every curve invented.
+
+- **Specific fan power (R107).** `ratio_max` (or `ratio_min`) over an electric power and an air
+  flow: the engine's closed table of quotients names power / volume flow a specific fan power,
+  W/(m³/s), read also in kW/(m³/s), W/(m³/h) (3600 W/(m³/s)) and W/(l/s) (1000 W/(m³/s)), and
+  `W.s/m3`. A requirement of the quantity kind `specific_fan_power` binds it. The note reader
+  takes "0,45 W/(m³/h)" as a specific power, never as a power. Example: 1.5 kW over 2000 m³/h is
+  2700 W/(m³/s), under 3000 and over 2.5 kW/(m³/s).
+- **Coil power by enthalpy (`coil_enthalpy_consistency`, R108).** A = |stated − ρ q |h_in −
+  h_out||, B = the threshold (a power, or a ratio of the recomputed power), maximum. The
+  enthalpies are read in kJ/kg or J/kg (a dimension of its own, `specific_enthalpy`) from the note
+  or its psychrometric table, validated by a person: the tool computes no enthalpy from a
+  temperature and a humidity. Example: 3600 m³/h × 1.2 kg/m³ × (50 − 30) kJ/kg = 24 kW.
+- **NR curve band by band (`nr_band_limit`, R112).** Inputs `band.N.level` and `band.N.limit`,
+  each in unweighted dB (a level in dB(A) is refused: `dimension_mismatch`), the limit being the
+  value of the curve the deployment imported (R17) for that band, validated by a person with its
+  source. A = the largest excess of a level over its limit (zero when every band is within), B =
+  the threshold in dB; `le` only (a strict comparison would fail a room within every band with a
+  margin of zero). A band without its limit makes the check not verifiable. Lean recomputes the
+  largest excess from the pairs.
+
 ## Units added for R23
 
 | Dimension | Units as written | SI |

@@ -279,8 +279,17 @@ pub(crate) fn band_excess(request: &Request, inputs: &Inputs) -> Result<Computed
     for i in 1..=n {
         let level_name = format!("band.{i}.level");
         let limit_name = format!("band.{i}.limit");
-        let l = level(inputs.get(&level_name)?, &level_name, false)?;
-        let m = level(inputs.get(&limit_name)?, &limit_name, false)?;
+        // A curve is read in unweighted decibels, band by band: an A-weighted level is no
+        // band level.
+        let (lq, mq) = (inputs.get(&level_name)?, inputs.get(&limit_name)?);
+        let l = level(lq, &level_name, false)?;
+        let m = level(mq, &limit_name, false)?;
+        if fold(&lq.unit) != "db" {
+            return Err(format!("dimension_mismatch:{level_name}"));
+        }
+        if fold(&mq.unit) != "db" {
+            return Err(format!("dimension_mismatch:{limit_name}"));
+        }
         if l > m && &l - &m > largest {
             largest = &l - &m;
         }

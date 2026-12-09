@@ -182,6 +182,19 @@ const WRITTEN_UNITS = [
   "m\u202fWC",
   // Power, power per area, per length, energy. "W/m" after "W/m/K" and "W/(m.K)" above, which it
   // would otherwise cut short.
+  // R107: a specific fan power, read whole before the power it starts with (the audit of 1.7
+  // found one read as a power). R108: a specific enthalpy.
+  "W/(m³/s)",
+  "W/(m3/s)",
+  "kW/(m³/s)",
+  "kW/(m3/s)",
+  "W/(m³/h)",
+  "W/(m3/h)",
+  "W/(l/s)",
+  "W.s/m³",
+  "W.s/m3",
+  "kJ/kg",
+  "J/kg",
   "W/m²",
   "W/m2",
   "W/m",
@@ -213,6 +226,11 @@ const WRITTEN_UNITS = [
   "l",
   "L",
   // Battery capacities (R59), before the ampere they start with.
+  // R113: a let-through energy, before the ampere it starts with.
+  "kA²s",
+  "kA2s",
+  "A²s",
+  "A2s",
   "mAh",
   "Ah",
   // Electrical power (R49), case as written: "A" and "V" only in capitals, never the word "a".
@@ -318,6 +336,16 @@ const NOTE_UNIT_KINDS: Record<string, QuantityKind> = {
   s: "duration",
   ah: "electric_charge",
   mah: "electric_charge",
+  // R107, R108, R113: read from a note only.
+  "w/(m3/s)": "specific_fan_power",
+  "kw/(m3/s)": "specific_fan_power",
+  "w/(m3/h)": "specific_fan_power",
+  "w/(l/s)": "specific_fan_power",
+  "w.s/m3": "specific_fan_power",
+  "j/kg": "specific_enthalpy",
+  "kj/kg": "specific_enthalpy",
+  a2s: "let_through_energy",
+  ka2s: "let_through_energy",
   // R64: kept out of `ENGINE_UNIT_KINDS` as R57 did: the requirement proposals and the datasheet
   // comparison do not read them.
   "l/min": "volume_flow",

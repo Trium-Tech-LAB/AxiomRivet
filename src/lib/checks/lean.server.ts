@@ -58,6 +58,11 @@ export const LEAN_METHODS = [
   "gravityFlow",
   "insulationUpper",
   "insulationLower",
+  "coilEnthalpy",
+  "valveDrop",
+  "dropSum",
+  "bandExcess",
+  "thermal",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -131,7 +136,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "2c3515f4fdffaeb404292f8e77cc182f6ce50c1287b7d1d1b5c25f515fa5115d",
+  "Check/Rules.lean": "5291951338fa5e0fb69a4b079d42bc1538dbc8efc4a2afab44e875081a324ece",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -292,6 +297,32 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "mm/m": "mm_m",
   "cm/m": "cm_m",
   "w/m": "w_m",
+  // R107: a specific fan power.
+  "w/(m3/s)": "w_m3s",
+  "w.s/m3": "w_m3s",
+  "ws/m3": "w_m3s",
+  "kw/(m3/s)": "kw_m3s",
+  "w/(m3/h)": "w_m3h",
+  "w/(l/s)": "w_ls",
+  // R108: a specific enthalpy.
+  "j/kg": "j_kg",
+  "kj/kg": "kj_kg",
+  // R113: the factor k of a conductor and a let-through energy.
+  "a.s^0.5/mm2": "k_mm2",
+  "a.s0.5/mm2": "k_mm2",
+  "a.s0,5/mm2": "k_mm2",
+  "as^0.5/mm2": "k_mm2",
+  "a\u221as/mm2": "k_mm2",
+  "a.\u221as/mm2": "k_mm2",
+  "a\u00b7s^0.5/mm2": "k_mm2",
+  "a.s^0.5/m2": "k_m2",
+  "as^0.5/m2": "k_m2",
+  "a\u221as/m2": "k_m2",
+  "a.\u221as/m2": "k_m2",
+  a2s: "a2s",
+  "a2.s": "a2s",
+  ka2s: "ka2s",
+  "ka2.s": "ka2s",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -1096,6 +1127,75 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: [{ kind: "q", x: fan }],
         ys: [...sections, ...fittings, ...plain("component")],
+      };
+    }
+    // R108, R110: a result recomputed from the note's own inputs.
+    case "coil_enthalpy_consistency":
+    case "valve_pressure_drop_consistency": {
+      const ins = fixed();
+      if (!ins) return null;
+      const method = request.rule === "coil_enthalpy_consistency" ? "coilEnthalpy" : "valveDrop";
+      return { ...base, method, a: null, b: null, ins };
+    }
+    // R109: the drops of the sections from the origin.
+    case "cumulated_voltage_drop":
+      return { ...base, method: "dropSum", a: null, b: null, xs: plain("section") };
+    // R111: each group's flow of one head times their number, and the allowances.
+    case "sprinkler_heads_flow": {
+      const demand = input("design_flow");
+      if (!demand) return null;
+      const groups = listItems<LeanTerm>((i) => {
+        const [r, l] = [input(`head_group.${i}.flow`), input(`head_group.${i}.heads`)];
+        return r && l ? { kind: "linear", r, l } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: demand }],
+        ys: [...groups, ...plain("allowance")],
+      };
+    }
+    // R112: the levels against the curve's limits, band by band.
+    case "nr_band_limit": {
+      const pairs = listItems((i) => {
+        const [level, limit] = [input(`band.${i}.level`), input(`band.${i}.limit`)];
+        return level && limit ? { level, limit } : null;
+      });
+      return {
+        ...base,
+        method: "bandExcess",
+        a: null,
+        b: null,
+        xs: pairs.map((x) => ({ kind: "q" as const, x: x.level })),
+        ys: pairs.map((x) => ({ kind: "q" as const, x: x.limit })),
+      };
+    }
+    // R113: k, S, then the fault current and the breaking time, or the let-through energy.
+    case "conductor_thermal_withstand": {
+      const [k, section] = [input("adiabatic_factor"), input("cross_section")];
+      const [current, time, energy] = [
+        input("fault_current"),
+        input("breaking_time"),
+        input("let_through_energy"),
+      ];
+      if (!k || !section) return null;
+      const rest = energy ? [energy] : current && time ? [current, time] : null;
+      if (!rest) return null;
+      return { ...base, method: "thermal", a: null, b: null, ins: [k, section, ...rest] };
+    }
+    // R114: the section against the table's minimum, as `covers`.
+    case "conductor_section_vs_table": {
+      const [section, minimum] = [input("cross_section"), input("minimum_section")];
+      if (!section || !minimum) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: section }],
+        ys: [{ kind: "q", x: minimum }],
       };
     }
     case "power_balance": {

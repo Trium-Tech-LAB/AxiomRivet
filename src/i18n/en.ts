@@ -1545,6 +1545,20 @@ export const en = {
         "Flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
       insulation_heat_loss_consistency:
         "Stated heat loss per metre of an insulated pipe recomputed (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h when given, bounded by rationals)",
+      coil_enthalpy_consistency:
+        "Stated coil power recomputed from the enthalpies of the air (ρ × Q × |h in − h out|)",
+      cumulated_voltage_drop:
+        "Voltage drop cumulated from the origin: the sum of the validated drops of each section, against the maximum",
+      valve_pressure_drop_consistency:
+        "Stated pressure drop of a valve recomputed from its Kv ((Q / Kv)² bar, Kv the flow under one bar)",
+      sprinkler_heads_flow:
+        "Sprinkler design flow against the heads in operation (flow of one head × their number, per group) plus the allowances",
+      nr_band_limit:
+        "Sound level band by band against the limits of an NR curve from the deployment's table (largest excess, in dB)",
+      conductor_thermal_withstand:
+        "Thermal withstand of a conductor: k² S² against I² t, or against the let-through energy of the protective device",
+      conductor_section_vs_table:
+        "Section of the neutral or of the protective conductor against the minimum of the deployment's table",
       fire_safety_threshold: "Fire safety: value against the threshold",
       fire_safety_ratio_min: "Fire safety: ratio at least a minimum",
       fire_safety_ratio_max: "Fire safety: ratio at most a maximum",
@@ -1600,6 +1614,18 @@ export const en = {
         "Fire safety: flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
       fire_safety_insulation_heat_loss_consistency:
         "Fire safety: stated heat loss per metre of an insulated pipe recomputed (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h when given, bounded by rationals)",
+      fire_safety_coil_enthalpy_consistency:
+        "Fire safety: stated coil power recomputed from the enthalpies of the air (ρ × Q × |h in − h out|)",
+      fire_safety_cumulated_voltage_drop:
+        "Fire safety: voltage drop cumulated from the origin: the sum of the validated drops of each section, against the maximum",
+      fire_safety_valve_pressure_drop_consistency:
+        "Fire safety: stated pressure drop of a valve recomputed from its Kv ((Q / Kv)² bar, Kv the flow under one bar)",
+      fire_safety_nr_band_limit:
+        "Fire safety: sound level band by band against the limits of an NR curve from the deployment's table (largest excess, in dB)",
+      fire_safety_conductor_thermal_withstand:
+        "Fire safety: thermal withstand of a conductor: k² S² against I² t, or against the let-through energy of the protective device",
+      fire_safety_conductor_section_vs_table:
+        "Fire safety: section of the neutral or of the protective conductor against the minimum of the deployment's table",
     },
     ruleGroups: {
       general: "General",
@@ -1755,6 +1781,18 @@ export const en = {
         "Temperature on the far side (unheated room, ground, neighbour), if not the outdoor one",
       group: "Group of identical outlets",
       outlets: "Number of outlets",
+      enthalpy_in: "Enthalpy of the air entering the coil (kJ/kg)",
+      enthalpy_out: "Enthalpy of the air leaving the coil (kJ/kg)",
+      kv: "Kv of the valve (flow under a drop of one bar, m³/h)",
+      head_group: "Group of heads in operation",
+      heads: "Number of heads",
+      limit: "Limit of the curve for this band (dB)",
+      adiabatic_factor: "Factor k of the conductor (A.s^0.5/mm²), from the deployment's table",
+      fault_current: "Fault current (with the breaking time, or give the let-through energy)",
+      breaking_time: "Breaking time of the protective device",
+      let_through_energy:
+        "Let-through energy I²t of the protective device (A²s), instead of the current and the time",
+      minimum_section: "Minimum section from the deployment's table",
     },
     item: "{name} {n}",
     optional: "optional",
@@ -1919,6 +1957,10 @@ export const en = {
       k_factor: "K factor of a sprinkler head",
       volume: "Volume",
       power_per_length: "Power per length (loss per metre of pipe)",
+      specific_fan_power: "Specific fan power (W/(m³/s))",
+      specific_enthalpy: "Specific enthalpy (kJ/kg)",
+      adiabatic_factor: "Factor k of a conductor",
+      let_through_energy: "Let-through energy (A²s)",
     },
     classTitle: "Required class",
     classHint:
