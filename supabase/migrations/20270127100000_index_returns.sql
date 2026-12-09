@@ -62,9 +62,21 @@ end;
 $$;
 
 -- A package names the index it asks to rework: the design office reads together the packages of
--- the files returned for one index. Null on a package sent before this migration, read alone.
+-- the files returned for one index.
 alter table public.rework_package add column index_label text
   check (index_label is null or public.clean_label(index_label, 50));
+-- A package sent before this migration takes the index its file returned for the entry. Left
+-- without one, it was read apart from the package of a file that arrives later for the same
+-- index, and that later package alone was shown to the design office. Null stays only on a
+-- package whose file no longer reads as a return of its entry.
+alter table public.rework_package disable trigger rework_package_refuse_update;
+update public.rework_package p set index_label = s.revision
+from public.register_entry e, public.review_return r, public.submission s
+where p.index_label is null and e.id = p.entry_id
+  and r.document_id = p.return_document_id and s.id = r.submission_id
+  and s.project_id = e.project_id and s.document_code = e.code
+  and public.clean_label(s.revision, 50);
+alter table public.rework_package enable trigger rework_package_refuse_update;
 
 -- 2. The register: the state of an index is the state of all its returned files. ---------------
 
@@ -459,11 +471,18 @@ as $$
     join public.register_entry e on e.id = dp.entry_id and e.project_id = p_project_id
     left join public.submission s on s.project_id = p_project_id and s.document_code = e.code
       and s.revision = dp.index_label
-    -- Several files may return one index: the review ends with the last of them, and reads as
-    -- that file's code.
+    -- Several files may return one index: the review ends with the file received last, and
+    -- reads as that file's code and its own date (none when that file is not dated: its code is
+    -- never paired with the date of another reviewer's file). The code is the one the register
+    -- reads: the code a person entered for the return, when one was.
     left join lateral (
-      select r.id, r.review_code, max(r.returned_on) over () as returned_on
-      from public.review_return r where r.submission_id = s.id
+      select r.id, coalesce(entered.code, r.review_code) as review_code, r.returned_on
+      from public.review_return r
+      left join lateral (
+        select c.code from public.review_return_code c
+        where c.return_id = r.id order by c.seq desc limit 1
+      ) entered on true
+      where r.submission_id = s.id
       order by coalesce(r.returned_on, (r.created_at at time zone 'UTC')::date) desc,
         r.created_at desc, r.id desc
       limit 1
