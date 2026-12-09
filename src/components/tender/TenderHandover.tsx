@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { saveFile } from "@/components/tender/TenderRegister";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { type MessageKey, useDateFormat, useT } from "@/i18n";
+import { type MessageKey, modelName, useDateFormat, useT } from "@/i18n";
 import { COMMON, PAIR_STATES, type SheetFinding } from "@/lib/tender/register";
 import type { getTenderHandover } from "@/lib/tender/tender";
 import { exportTenderHandoverFn } from "@/lib/tender/tender";
@@ -46,6 +46,7 @@ function Figure({ name, items }: { name: string; items: { key: string; node: Rea
 
 function GroupSheet({ group }: { group: Group }) {
   const t = useT();
+  const date = useDateFormat();
   const title =
     group.workPackageId === COMMON
       ? t("tender.handover.common")
@@ -96,6 +97,39 @@ function GroupSheet({ group }: { group: Group }) {
         ))}
         <Figure name="watch_points" items={found(group.watchPoints)} />
         <Figure name="questions" items={found(group.questions)} />
+        <Figure
+          name="offer_items"
+          items={group.items.map((i) => ({
+            key: i.id,
+            node: (
+              <>
+                <span className="font-medium">
+                  {t(`tender.items.kinds.${i.kind}` as MessageKey)}
+                </span>
+                {` · ${i.text}`}
+                {i.article !== "" && ` · ${t("tender.items.article", { article: i.article })}`}
+                {i.equipmentTag !== "" &&
+                  ` · ${t("tender.items.equipmentTag", { tag: i.equipmentTag })}`}
+                {i.fate && ` · ${t(`tender.items.fates.${i.fate}` as MessageKey)}`}
+                {i.model && ` · ${t("tender.items.byModel", { model: modelName(t, i.model) })}`}
+                {i.indicative && ` · ${t("validation.featureIndicative")}`}
+                {" · "}
+                {i.source ? (
+                  <span data-testid="tender-handover-item-citation">
+                    {i.source.pieceName} <q>{i.source.passage}</q>
+                  </span>
+                ) : (
+                  <span data-testid="tender-handover-item-stated">
+                    {t("tender.items.source.stated", {
+                      name: i.statedBy ?? t("tender.items.someone"),
+                      date: date.format(new Date(i.statedAt)),
+                    })}
+                  </span>
+                )}
+              </>
+            ),
+          }))}
+        />
       </div>
     </section>
   );
@@ -152,6 +186,21 @@ export function TenderHandover({ projectId, handover }: { projectId: string; han
               className="text-link hover:underline"
             >
               {t("tender.handover.openToTriage")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
+      {handover.itemsProposed > 0 && (
+        <Alert data-testid="tender-handover-items-proposed" data-count={handover.itemsProposed}>
+          <AlertDescription>
+            {t.plural("tender.handover.itemsProposed", handover.itemsProposed)}{" "}
+            <Link
+              to="/projects/$projectId/tender-assumptions"
+              params={{ projectId }}
+              search={{ status: "proposed" }}
+              className="text-link hover:underline"
+            >
+              {t("tender.handover.openItems")}
             </Link>
           </AlertDescription>
         </Alert>

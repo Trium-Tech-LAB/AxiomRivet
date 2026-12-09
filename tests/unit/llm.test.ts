@@ -580,6 +580,7 @@ describe("reasoning effort per task (evals/MODELS.md)", () => {
       interface: "low",
       assistant: "low",
       sort: "low",
+      offer_item: "low",
     });
     expect(
       effortsFromEnv({ LLM_EFFORT_ASSESSMENT: "high", LLM_EFFORT_CLASSIFICATION: "none" }),

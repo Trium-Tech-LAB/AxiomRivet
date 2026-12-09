@@ -631,12 +631,16 @@ describe("the first separation: the offer and the contract", () => {
     // No view reads a tender table, and no function but the tender file's own names one.
     expect(count(`pg_views where schemaname = 'public' and definition like '%tender\\_%'`)).toBe(0);
     const functions = ownerSql(`select p.proname from pg_proc p
-      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding|sampled)'
+      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding|sampled|item|model)'
       order by 1`).split("\n");
     expect(functions).toEqual([
       "account_reads_tender",
+      // R90: the offer assumptions register and its runs.
+      "claim_tender_item_call",
       // R89b: a campaign of the sampled audit of the tender file's findings.
       "create_tender_sampled_audit",
+      "decide_tender_item",
+      "end_tender_item_run",
       // R89: the export of feedback leaves the rows on a finding of the tender file out for an
       // account that does not read it; it names the kind and reads no tender table.
       "feedback_export",
@@ -644,6 +648,9 @@ describe("the first separation: the offer and the contract", () => {
       "import_tender_piece",
       // R88: the readings of the pricing coverage.
       "record_tender_coverage",
+      "record_tender_item",
+      "record_tender_item_fate",
+      "record_tender_item_scan",
       // R87: the pairs and the readings of the comparison with the signed baseline.
       "record_tender_pair",
       "record_tender_reading",
@@ -654,10 +661,22 @@ describe("the first separation: the offer and the contract", () => {
       // it, for an account that reads the tender file.
       "require_scope_of",
       "send_feedback",
+      // R90: the deployment's setting, off by default.
+      "set_tender_model_setting",
+      "start_tender_item_run",
       // R89b: the findings a campaign draws from, each once.
       "tender_audit_population",
       // R89: whether a finding cites the contract side, the register and the status of a finding.
       "tender_finding_contract_sided",
+      "tender_item_guard",
+      "tender_item_packages",
+      "tender_item_people",
+      "tender_item_remaining",
+      "tender_item_rows",
+      "tender_item_version_guard",
+      "tender_model_enabled",
+      "tender_model_guard",
+      "tender_model_on",
       "tender_pairs_at",
       "tender_piece_counts",
       "tender_reader_follow",
@@ -873,7 +892,7 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(9);
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(17);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the

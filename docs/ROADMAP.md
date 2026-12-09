@@ -1994,6 +1994,75 @@ and model is not sent again. Tender text is data, not instructions (invariant 7)
 The register words what the offer wrote, never what it entitles to: its labels pass the
 banned-word lists, and no label says that an item is or is not owed.
 
+As built (2026-12-09), the points this section left open:
+
+- **The setting.** One row of `tender_model_setting` at most, written by a deployment
+  administrator through `set_tender_model_setting` on the model settings screen, recorded in the
+  audit trail; no row reads as off. While it is off the database itself refuses a run, a call
+  and every row recorded as proposed by the model (`AR124`, a trigger on the tables, not a test
+  in the server), and the register takes hand entries only. It is a setting of the deployment,
+  not of a project: the text of a tender piece goes to the provider configured for every task.
+- **An item and its rows.** `tender_item` holds what never changes (its origin, its fragment
+  and passage, the call, model and prompt version that proposed it); what it says and where it
+  stands are inserted rows of `tender_item_version`, the latest of which holds (invariant 6). A
+  row of the model is `proposed` and nothing else, which a check of the table holds; an item a
+  person enters is `proposed` first too, then validated like any other, so one rule covers both.
+  A person may correct the kind, text, article, tag and work packages when deciding; the passage
+  never changes. The work packages of a proposal are those of its piece.
+- **A fate** (`tender_item_fate`, inserted rows) is recorded on a validated variant or option
+  only (`AR126`); `retained` cites an exact passage of a piece of the baseline in force
+  (`AR127` when the passage is not found word for word, for an item as for a fate).
+- **A run.** A person chooses the pieces; the server shows the estimate of R81 from the sizes of
+  the prompts it would send, and nothing is sent; the person sets the cap, which the database
+  refuses above what it counts itself as left to examine (`AR125`). Each call is claimed from
+  the database before it is made (`claim_tender_item_call`), one fragment at a time, and its
+  answer is recorded as a scan of that fragment (`none`, `proposed`, `refused`) with its token
+  counts. A fragment examined under the same model and prompt version is never claimed again,
+  by any run. A run ends at its cap, when nothing is left, when a person stops it, when another
+  run starts, when the setting goes off, when the model or the prompt version is no longer the
+  one it was started with, or on the provider's refusal or the monthly cap. It advances only
+  while a writer keeps the screen open; a run left open when the screen was closed goes on only
+  when a person continues it from the screen, and a run ended at its cap is over: the rest is
+  another run, with its own estimate and cap. Nothing resumes by itself.
+- **What the model may not do.** Its answer is a list of items with a passage each, validated by
+  Zod. The server keeps an item only when its passage is found word for word in the fragment
+  sent, is at least ten characters long and is not a repeat; a text of the model that holds a
+  banned word or an amount is replaced by the passage, amounts masked. The database checks the
+  passage again and refuses any row of the model that is not `proposed`. A decoy instruction in
+  a fragment yields no row beyond what it is: text.
+- **No amount.** The text of an item, its article and its tag hold no amount of money: the
+  database refuses them (`tender_holds_amount`) and the server uses the same rule
+  (`src/lib/tender/amounts.ts`), the two tested on one table of cases. An amount is a number
+  followed or preceded by a currency sign, code or word, or followed by a tax mark (HT, TTC),
+  whatever blank separates them. A cited passage is the piece's own text and is stored as
+  written; wherever a passage is shown or exported its amounts are masked, read with the
+  thirty-two characters around it so that a passage cut between a number and its sign is masked
+  too. **Limit**: a number with no currency and no tax mark is not recognised as an amount.
+- **Continuous improvement.** The feature is the subject `tender_offer_items` of the validation
+  catalog, version 1, `not_validated`: every item a model proposed carries the indicative label
+  and the model's name on the screen, the handover sheet and its export, validated or not, and
+  has a feedback button, open to the accounts that read the tender file.
+  **Not built: its sampled audit.** The audit of R89b draws findings, not proposed items, and a
+  fragment the model found nothing in is a scan with the outcome `none`, which no campaign
+  draws yet. Extending that audit to the proposed items and to those scans (which would give
+  this feature the rate of misses the findings lack) is a step to add; until then the rule of
+  the section "Continuous improvement" is not fully met for this feature and nothing can move
+  it to `validated`.
+- **The handover sheet** (R89) lists, per work package, the validated items with their source
+  or "stated by", the fate of a variant or an option, and says when proposed items wait for a
+  decision. Its export has a sheet of its own for them.
+- Choices made without the maintainer, to confirm: an item entered by hand is `proposed` before
+  it is validated; a fate on a variant or an option only; the setting is one for the
+  deployment; starting a run ends the one that was open on the project; feedback only on items
+  a model proposed.
+- Limits. A call already sent when the setting is turned off is not recalled: its answer is
+  refused by the database. A writer of the tender file who calls the database directly can
+  record under a call they claimed a `proposed` item in words of their own, shown as proposed
+  by the model; it is still only `proposed`, and its passage is still checked. A person's
+  passage may be as short as three characters. A `retained` fate stays shown after its piece
+  leaves the baseline. Whether the setting is on is readable by any signed-in account. One
+  page lists every item of the project.
+
 **Done when**: on the fabricated memo, quotes and consultation answers with planted items (an
 exclusion, a reserve, a variant, a supplier's condition), each is proposed with its passage and
 none is `validated` without a person (test, database test); a model answer citing a passage

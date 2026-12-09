@@ -70,6 +70,12 @@ draws nor reports them.
   another without a hole or an overlap, a finding is in the population of one campaign only, and
   the same findings cannot be drawn again until a convenient sample comes up. So every campaign
   counts, and there is no overlap to report.
+- **The offer assumptions a model proposes (R90) are not drawn yet.** Their feature
+  (`tender_offer_items`, version 1) is in the validation catalog and each proposed item has its
+  feedback button, but no campaign draws a proposed item, nor a fragment the model was sent and
+  found nothing in (a scan with the outcome `none`, which is kept and could be drawn: it would
+  give this feature a rate of misses). Until a campaign does, nothing can move the feature to
+  `validated`.
 - Sizes: 15 `finding`, 5 `other`, per pass and campaign, cut in the order of the seed
   (`tests/db/tender-audit.test.ts` works the sample out again from the recorded period and seed).
 - **What these sizes can show.** With no false alarm among 15 reviewed gaps, the upper bound of
