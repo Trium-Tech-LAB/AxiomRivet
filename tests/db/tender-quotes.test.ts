@@ -966,6 +966,12 @@ describe("the comparison of a quote", () => {
         linked: false,
       });
     expect(await all()).toEqual([]);
+    // Linked to a line of another work package only: the comparison's rows stand on the
+    // requirements of the packages it was linked to then, and give no finding any more.
+    const ved = { pieceId: quoteCta, equipmentId: equipment["VED-01"] as string };
+    expect(await setQuoteLine(owner.db, { ...ved, linked: true })).toEqual({ ok: true });
+    expect(await all()).toEqual([]);
+    expect(await setQuoteLine(owner.db, { ...ved, linked: false })).toEqual({ ok: true });
     for (const tag of ["CTA-01", "VEX-02"])
       await setQuoteLine(owner.db, {
         pieceId: quoteCta,

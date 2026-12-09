@@ -2152,7 +2152,8 @@ As built (2026-12-09), the points this section left open:
   a reading of the pass `priced_equipment` from the latest comparison of each linked quote:
   `priced_value_differs` (a gap), `priced_value_to_compare` and `priced_requirement_unanswered`
   (information). A row within its bound or with no requirement is not a finding; a row whose
-  requirement was decided again, or whose piece left the baseline, gives none. A finding cites
+  requirement was decided again, whose piece left the baseline, or whose work package the quote
+  is no longer linked to by any line, gives none. A finding cites
   the quote's passage, masked wherever it is shown, and the requirement's.
 - **Detail of a quote.** `tender_quote_detail` (inserted rows): the supplier's reference, the
   quote's date and its validity date, proposed from the quote's text by the rules and recorded

@@ -86,6 +86,11 @@ describe("an amount", () => {
     );
     // A passage its fragment does not write is read alone.
     expect(maskPassageIn("rien", "prix 3 €")).toBe(`prix ${AMOUNT_MASK}`);
+    // Full-width digits whose sign is just outside the passage, and another script's digits.
+    expect(maskPassageIn("Prix : １２５００ € HT.", "Prix : １２５００")).toBe(
+      `Prix : ${AMOUNT_MASK}`,
+    );
+    expect(maskPassageIn("Prix : ١٢٥٠٠ € HT.", "Prix : ١٢٥٠٠ €")).toBe(`Prix : ${AMOUNT_MASK}`);
   });
 
   it("leaves no number in a whole fragment shown to be read", () => {
