@@ -56,7 +56,7 @@ export const getRegister = createServerFn({ method: "GET" })
           .order("seq"),
         supabase
           .from("rework_package")
-          .select("return_document_id")
+          .select("entry_id, return_document_id")
           .eq("project_id", data.projectId),
         supabase
           .from("party")
@@ -78,7 +78,10 @@ export const getRegister = createServerFn({ method: "GET" })
     const officeOf = new Map<string, string | null>();
     for (const a of assigned.data ?? [])
       officeOf.set(a.entry_id, a.party?.kind === "internal" ? null : (a.party?.name ?? null));
-    const sentReturns = new Set((sent.data ?? []).map((p) => p.return_document_id));
+    // A package is the one of an entry: one file may be the return of several entries.
+    const sentReturns = new Set(
+      (sent.data ?? []).map((p) => `${p.entry_id}|${p.return_document_id}`),
+    );
     const offices = Object.fromEntries(
       rows
         .filter((r) => officeOf.get(r.entryId))
@@ -87,7 +90,9 @@ export const getRegister = createServerFn({ method: "GET" })
           {
             name: officeOf.get(r.entryId) ?? "",
             toSend:
-              r.step === "drafting" && r.nextIndex && !sentReturns.has(r.returnDocumentId ?? ""),
+              r.step === "drafting" &&
+              r.nextIndex &&
+              !sentReturns.has(`${r.entryId}|${r.returnDocumentId ?? ""}`),
           },
         ]),
     );

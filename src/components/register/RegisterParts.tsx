@@ -1087,6 +1087,21 @@ export function EntryDetail({
       <ExchangeView exchange={entry.exchange} office={office} roles={roles} />
       {links && <LinksPanel projectId={projectId} links={links} roles={roles} />}
 
+      {(entry.otherRemarks.elsewhere > 0 || entry.otherRemarks.withFirst > 0) && (
+        <ul className="space-y-1 text-sm text-muted-foreground" data-testid="other-remarks">
+          {entry.otherRemarks.elsewhere > 0 && (
+            <li data-testid="other-remarks-elsewhere">
+              {t.plural("register.otherRemarks.elsewhere", entry.otherRemarks.elsewhere)}
+            </li>
+          )}
+          {entry.otherRemarks.withFirst > 0 && (
+            <li data-testid="other-remarks-with-first">
+              {t.plural("register.otherRemarks.withFirst", entry.otherRemarks.withFirst)}
+            </li>
+          )}
+        </ul>
+      )}
+
       {entry.remarks.length > 0 && (
         <>
           <SortPending count={entry.sortPending} />
@@ -1128,6 +1143,11 @@ export function EntryDetail({
                   </td>
                   <td className="py-2 pr-3">
                     {remark.text}
+                    {remark.names !== null && (
+                      <div className="mt-1 text-xs font-semibold" data-testid="remark-names">
+                        {t("register.otherRemarks.names", { document: remark.names })}
+                      </div>
+                    )}
                     {remark.contract && (
                       <div className="mt-1 text-xs" data-testid="remark-contract">
                         <span className="text-muted-foreground">

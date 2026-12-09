@@ -35,6 +35,7 @@ export const DIGEST_READS = new Set([
   "baseline_in_force",
   "checks_as_of",
   "change_order_retroactive",
+  "document_remark_routes",
   "my_access",
   "my_roles",
   "my_work_packages",
