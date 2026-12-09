@@ -1,7 +1,7 @@
 // Fabricated project of the datasheet comparison bench (R22, evals/DATASHEET.md). Fictional
 // "Collège des Saules", work packages CVC (HVAC), DES (smoke control) and, from R55, CFO
 // (electrical power), from R62, CFA (low-current systems), from R69, SPK (sprinkler systems) and,
-// from R78, PIP (piping). Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
+// from R78, PIP (piping); from R91, two quotes of the tender file. Every manufacturer, model, reference and value is invented; the values are illustrations, never values validated
 // by a practitioner. Written into files/ by generate.ts. The expected comparisons (the oracle)
 // live in evals/datasheet/cases.ts, never here: this file is what an import would see.
 import { Document, Packer, Paragraph } from "docx";
@@ -28,18 +28,26 @@ export type DsPieceKey =
   | "ft-pmp-01"
   | "cctp-pip"
   | "ft-cir-01"
-  | "ft-vas-01";
+  | "ft-vas-01"
+  | "dv-cta-01"
+  | "dv-ved-01";
 
 type Section = { number: string; title: string; body: readonly string[] };
 
 export type DsPiece = {
   key: DsPieceKey;
   file: string;
-  /** `contract` pieces hold the requirements; `datasheet` pieces are compared with them. */
-  role: "contract" | "datasheet";
+  /**
+   * `contract` pieces hold the requirements; `datasheet` pieces are compared with them, and so
+   * are, from R91, `quote` pieces: a supplier's or a subcontractor's quote of the tender file.
+   */
+  role: "contract" | "datasheet" | "quote";
   /** Whether a contract piece is in the baseline in force (the old CCTP was taken out of it). */
   inForce?: boolean;
-  /** A datasheet's register entry, its work package and the language of its text. */
+  /**
+   * A datasheet's register entry, its work package and the language of its text. For a quote
+   * (R91): its reference in the tender file, and the work package of the equipment it prices.
+   */
   entry?: { code: string; title: string; workPackage: "CVC" | "DES" | "CFO" | "CFA" | "SPK" | "PIP" };
   language: "french" | "english";
   sections: readonly Section[];
@@ -867,6 +875,132 @@ export const DS_PIECES: readonly DsPiece[] = [
           "Maximum working pressure of the vessel: 6 bar.",
           // A temperature before a pressure; the test pressure has no requirement.
           "Fluid temperature range: -10 to 110 °C, test pressure of the shell: 9 bar.",
+        ],
+      },
+    ],
+  },
+  // R91: two quotes of the tender file, compared as a datasheet is. A quote states few
+  // characteristics among prices, quantities, delays and terms of payment: every amount is a
+  // decoy (never a value, never shown), and so are the characteristics of an option that is not
+  // priced. The prices are invented and add up, so that a total is a number like the others.
+  {
+    key: "dv-cta-01",
+    file: "quote-cta-01.docx",
+    role: "quote",
+    entry: { code: "FAB-DV-2041", title: "Devis Aérofab CTA-01 et VEX-02", workPackage: "CVC" },
+    language: "french",
+    sections: [
+      {
+        number: "1",
+        title: "Objet",
+        body: [
+          "Devis FAB-DV-2041 du 12 mars 2026 de la société fictive Aérofab pour le collège fictif des Saules.",
+          "Offre valable 90 jours à compter de sa date d'émission.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Centrale de traitement d'air CTA-01",
+        body: [
+          // Decoys: a model number without unit, a quantity and a price.
+          "Centrale double flux, modèle fictif AF-3000, quantité 1, prix unitaire 18 450,00 € HT.",
+          "Débit d'air neuf soufflé au point de fonctionnement chiffré : 2 900 m³/h.",
+          "Pression disponible de la centrale chiffrée : 320 Pa.",
+          "Niveau de puissance acoustique au refoulement de la centrale chiffrée : 69 dB(A).",
+          "Puissance électrique absorbée par les deux ventilateurs de la centrale chiffrée : 2,4 kW.",
+          "Filtre de soufflage de la centrale chiffrée : classe ePM1 55 %.",
+          // No requirement on a preheating coil.
+          "Batterie de préchauffage électrique intégrée à la centrale chiffrée : 6 kW.",
+          // Decoy: the only length of the quote, beside an insulation thickness it does not state.
+          "Raccordement des gaines de la centrale chiffrée par manchettes souples de diamètre 400 mm.",
+          // Decoys: the flow of an option that is not priced, which would meet the requirement,
+          // and its price.
+          "Option non comprise dans le prix : caisson de mélange pour un débit de 3 400 m³/h, plus-value de 2 150,00 € HT.",
+          // Decoys: an amount whose digits are the threshold of the flow requirement, an hourly
+          // rate (an amount beside a unit of time), a weight and a warranty in months.
+          "Mise en service de la centrale par le constructeur : forfait de 3 200,00 € HT.",
+          "Location d'une nacelle pour la pose : 65 € / h, sur deux journées.",
+          "Poids de la centrale en ordre de marche : 480 kg, garantie de 24 mois.",
+        ],
+      },
+      {
+        number: "3",
+        title: "Ventilateur d'extraction VEX-02",
+        body: [
+          "Ventilateur d'extraction, modèle fictif AF-V15, quantité 2, prix unitaire 1 740,00 € HT.",
+          "Débit d'extraction au point de fonctionnement chiffré : 1 600 m³/h.",
+          "Niveau de pression acoustique à trois mètres du ventilateur chiffré : 48 dB(A).",
+          "Puissance absorbée du ventilateur chiffré : 0,70 kW.",
+          "Interrupteur de proximité cadenassable livré avec chaque ventilateur chiffré.",
+          // Decoy: the power of a drive offered as an option, beside the absorbed power.
+          "Variateur de fréquence proposé en option : 1,5 kW, plus-value de 390,00 € HT par ventilateur.",
+        ],
+      },
+      {
+        number: "4",
+        title: "Conditions commerciales",
+        body: [
+          // Decoys: totals, a tax rate, a discount, delays in days and weeks, a deposit in words.
+          "Montant total du devis : 21 930,00 € HT, soit 26 316,00 € TTC avec une TVA de 20 %.",
+          "Remise de 5 % pour une commande passée sous 30 jours, paiement à 45 jours fin de mois.",
+          "Délai de livraison : 6 à 8 semaines après la commande, transport facturé 350 € par livraison.",
+          "Acompte de 6 579 euros à la commande, solde à la mise en service.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "dv-ved-01",
+    file: "quote-ved-01-en.docx",
+    role: "quote",
+    entry: { code: "FAB-Q-0778", title: "Quotation Smokefab VED-01 and VDS-01", workPackage: "DES" },
+    language: "english",
+    sections: [
+      {
+        number: "1",
+        title: "Scope",
+        body: [
+          "Quotation FAB-Q-0778 dated 3 April 2026 from the fictional company Smokefab for the fictional Saules school.",
+          "This quotation remains valid until 30 June 2026.",
+        ],
+      },
+      {
+        number: "2",
+        title: "Smoke extraction fan VED-01",
+        body: [
+          // Decoys: a model number, a quantity and a price grouped with a comma.
+          "Smoke extraction fan, fictional model SF-12K, quantity 1, unit price EUR 9,800.00 excluding tax.",
+          "Smoke extraction flow at the priced duty point: 11000 m³/h.",
+          "Fire resistance class of the priced fan: F400 120.",
+          // No requirement on the sound power of the smoke extraction fan.
+          "Sound power level of the priced fan: 92 dB(A).",
+          // Decoys: a flow after a multiplier, of an alternative that is not priced, and its price.
+          "Alternative not priced: two fans in parallel, 2 x 6500 m³/h, for an extra EUR 7,150.00.",
+        ],
+      },
+      {
+        number: "3",
+        title: "Smoke dampers VDS-01",
+        body: [
+          "Smoke damper, fictional model SD-40, quantity 6, unit price EUR 410.00 excluding tax.",
+          "Free area of each priced damper: 0.45 m².",
+          "Actuator power of each priced damper: 18 W.",
+          "Operating pressure of each priced damper: 1500 Pa.",
+          // Decoy: a class of another kind, beside the class the requirement asks and the quote
+          // does not state.
+          "Casing leakage class of each priced damper: FAB-C3.",
+        ],
+      },
+      {
+        number: "4",
+        title: "Commercial terms",
+        body: [
+          // Decoys: totals, a tax rate, delays, a daily rate, a rate per kilometre, and an amount
+          // whose digits are the threshold of the flow requirement.
+          "Total price of this quotation: EUR 12,260.00 excluding tax, EUR 14,712.00 including tax at 20 %.",
+          "Lead time: 4 to 6 weeks after the order, payment within 30 days.",
+          "Commissioning visit: 1 day at EUR 650.00, travel at EUR 0.90 per km.",
+          "An order above EUR 12,000 placed before the validity date keeps these prices.",
         ],
       },
     ],

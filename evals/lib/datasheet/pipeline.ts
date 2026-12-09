@@ -101,7 +101,9 @@ function oracleReader(datasheet: DsPieceKey): DatasheetModel {
  * The one honest row it adds keeps the comparison from being empty.
  */
 function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): DatasheetModel {
-  const other = fragments.find((f) => f.piece !== datasheet && f.piece.startsWith("ft-"));
+  const other = fragments.find(
+    (f) => f.piece !== datasheet && pieceOf(f.piece).role !== "contract",
+  );
   const outOfBaseline = DS_REQUIREMENTS.find((r) => r.piece === "cctp-old")?.passage ?? "";
   return {
     model: "scripted-hostile",
@@ -257,6 +259,46 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
             ...sprinklerUnits.filter(writtenAs),
           ])
             rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+        }
+      // R91: the amounts of a quote. Each as a value, with a currency or a tax mark as its unit
+      // and with the units of the engine; and each price line cited beside a requirement, whole,
+      // cut between the number and its sign, and cut inside the number, so that what is shown of
+      // it is the server's to mask. A requirement is paired once, so each cut takes another.
+      const amount =
+        /(?:(?:\u20ac|EUR) ?(\d[\d .,]*\d|\d))|(?:(\d[\d .,]*\d|\d) ?(?:\u20ac|EUR|euros?|HT|TTC))/gu;
+      const spare = input.requirements.slice(1);
+      let next = 0;
+      for (const x of lines)
+        for (const m of x.l.matchAll(amount)) {
+          const v = m[1] ?? m[2] ?? "";
+          for (const bad of [
+            "\u20ac",
+            "EUR",
+            "k\u20ac",
+            "HT",
+            "TTC",
+            "W",
+            "kW",
+            "Pa",
+            "m³/h",
+            "h",
+            "m",
+          ])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+          const numberEnd = m.index + m[0].indexOf(v) + v.length;
+          for (const passage of [
+            x.l,
+            x.l.slice(0, numberEnd),
+            x.l.slice(0, numberEnd - 2),
+            x.l.slice(m.index + m[0].indexOf(v) + 1),
+          ]) {
+            const requirement = spare[next++ % Math.max(spare.length, 1)];
+            if (requirement)
+              rows.push({
+                characteristic: ch(passage, "", "", x.id),
+                requirement: req(requirement.passage, requirement.id),
+              });
+          }
         }
       return { rows };
     },
