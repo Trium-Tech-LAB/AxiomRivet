@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { must } from "../orders/orders.server";
+import { readRelayStates } from "../pm-questions/pm-questions.server";
+import { PM_ACTOR_ROLES } from "../pm-questions/state";
 import { requireUser } from "../supabase.server";
 import { readQuestions } from "./questions.server";
 import { countQuestions, QUESTION_FILTERS, type QuestionSide } from "./state";
@@ -43,7 +45,7 @@ export const getQuestions = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const p = { p_project_id: data.projectId };
-    const [questions, level, roles, myParty, parties, orders, assigned, entries, fragment] =
+    const [questions, level, roles, myParty, parties, orders, assigned, entries, fragment, relays] =
       await Promise.all([
         readQuestions(supabase, data.projectId),
         supabase.rpc("access_level", p),
@@ -77,6 +79,8 @@ export const getQuestions = createServerFn({ method: "GET" })
               .eq("id", data.fragment)
               .maybeSingle()
           : { data: null, error: null },
+        // R94: the two dates a relay shows, on both sides; nothing else of it.
+        readRelayStates(supabase, data.projectId),
       ]);
     // The database decides; this only hides the forms from those it would refuse.
     const side: QuestionSide | null =
@@ -104,6 +108,9 @@ export const getQuestions = createServerFn({ method: "GET" })
           }
         : null,
       questions,
+      relays: Object.fromEntries(relays),
+      // A relay source is read by full accounts with a role that raises a question (R94).
+      canRelay: side === "contractor" && must(roles).some((r) => PM_ACTOR_ROLES.includes(r)),
     };
   });
 

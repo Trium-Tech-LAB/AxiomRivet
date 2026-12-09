@@ -62,6 +62,17 @@ export function ItemLink({
           {children}
         </Link>
       );
+    case "pm_question":
+      return (
+        <Link
+          to="/projects/$projectId/pm-questions"
+          params={params}
+          hash={hash}
+          className={className}
+        >
+          {children}
+        </Link>
+      );
     case "question":
       return (
         <Link to="/projects/$projectId/questions" params={params} hash={hash} className={className}>
