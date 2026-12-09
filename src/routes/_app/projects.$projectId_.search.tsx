@@ -1,5 +1,11 @@
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
-import { FileSearch, MessageCircleQuestionMark, Search, Waypoints } from "lucide-react";
+import {
+  FileSearch,
+  MessageCircleQuestionMark,
+  MessagesSquare,
+  Search,
+  Waypoints,
+} from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
 import { useOpenSource } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
@@ -242,6 +248,18 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
           className="m-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           <MessageCircleQuestionMark aria-hidden className="size-4" />
+        </Link>
+      )}
+      {citable && (
+        <Link
+          to="/projects/$projectId/pm-questions"
+          params={params}
+          search={{ fragment: hit.id }}
+          title={t("pmQuestions.fromSearch")}
+          aria-label={t("pmQuestions.fromSearch")}
+          className="m-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <MessagesSquare aria-hidden className="size-4" />
         </Link>
       )}
       {interfaceSource && (

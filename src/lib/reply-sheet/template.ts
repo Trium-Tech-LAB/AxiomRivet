@@ -11,6 +11,21 @@ const MAX_HEADER_DEPTH = 4;
  * merged header cell spans (a two-level header gives "Group / Column"). Read, never evaluated.
  */
 export function columnHeaders(sheet: ExcelJS.Worksheet): Map<string, string> {
+  const { first, last } = headerRows(sheet);
+  const headers = new Map<string, string>();
+  for (let column = 1; column <= sheet.columnCount; column++) {
+    const parts: string[] = [];
+    for (let row = first; row <= last; row++) {
+      const text = cellText(sheet.getCell(row, column)) ?? "";
+      if (text && parts.at(-1) !== text) parts.push(text);
+    }
+    if (parts.length > 0) headers.set(sheet.getColumn(column).letter, parts.join(" / "));
+  }
+  return headers;
+}
+
+/** The first and last rows of the header that columnHeaders reads. */
+export function headerRows(sheet: ExcelJS.Worksheet): { first: number; last: number } {
   // Skips empty rows and title rows: one merged cell across the table, above the header.
   const title = (row: number) => {
     const masters = new Set<string>();
@@ -34,16 +49,7 @@ export function columnHeaders(sheet: ExcelJS.Worksheet): Map<string, string> {
     if (!spanned) break;
     last = row;
   }
-  const headers = new Map<string, string>();
-  for (let column = 1; column <= sheet.columnCount; column++) {
-    const parts: string[] = [];
-    for (let row = first; row <= last; row++) {
-      const text = cellText(sheet.getCell(row, column)) ?? "";
-      if (text && parts.at(-1) !== text) parts.push(text);
-    }
-    if (parts.length > 0) headers.set(sheet.getColumn(column).letter, parts.join(" / "));
-  }
-  return headers;
+  return { first, last };
 }
 
 export async function previewTemplate(bytes: Uint8Array): Promise<TemplateSheet[]> {
