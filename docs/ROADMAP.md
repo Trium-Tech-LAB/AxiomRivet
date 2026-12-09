@@ -1739,16 +1739,37 @@ planted in the tender pieces (test); the piece identical to a baseline piece is 
 Deterministic. Each `tender_document` is paired with a piece of the baseline in force at the
 date the person chooses (R35): by SHA-256 when the files are identical, otherwise by a proposal
 of the rules (kind, work package, code or title) that a person confirms; an unconfirmed pair
-gives no finding. Per pair, one state: identical, another index or date, only in the tender
-file, only in the baseline.
+gives no finding. Per pair, one state: identical, different (the index of each piece is shown
+with the finding), only in the tender file, only in the baseline, or to decide. A decision is an
+inserted row (paired, no counterpart, undone), the latest one holds, and a pairing holds only
+while the signed piece is in force at the date read: a signed piece replaced since puts its
+tender piece back to decide (what was decided before that pairing does not come back), and the
+earlier instant still reads the earlier pair. Only the
+pieces of the contract are paired; a change order is not a counterpart. While a tender piece
+is to decide, a signed piece nothing is set against is to decide too, never called absent from
+the tender file.
+
+A comparison is a reading: the database works out the state of every pair itself, the server
+supplies the article and row differences of the pairs that differ, and the database refuses a
+difference on a pair nobody confirmed, a passage that is not an exact substring of a fragment of
+that pair, a written quantity that is not the one of the row cited, any name or value it does
+not know in a detail or in the counts, and a key it did not compose; it records nothing when
+the pairs the server compared are no longer the pairs that differ. A finding keeps its key from one reading to the next
+while its object and the texts it rests on do not change (R89 carries the triage over on it).
 
 For a pair of text pieces that differ, the articles are compared by number: an article added,
-removed, or whose text changed (digest of the article's fragments), both passages side by side.
+removed, or whose text changed (the article's whole text, so that the same text cut otherwise
+by a page break is the same article), both passages side by side.
 A fragment without an article number is matched by its exact text only; what stays unmatched on
 either side is counted, never reported as a change. For a pair of DPGF, the rows are compared
 by article number, or by exact designation when no number is mapped: a row added, removed, or
 whose quantity or unit changed, the two written quantities compared by the server on their
-values and units (second separation); a quantity it cannot read is listed as not compared.
+values and units (second separation), exactly and with no tolerance, the unit as it is written;
+a quantity that is not one written number is listed as not compared, an informative line and
+not a difference. A row whose stored text is the same on both sides is the same row, before
+any other matching. A row found by its number whose designation is not written the same on both
+sides is listed too, as information: the item itself may have changed under its number. A
+designation written twice on one side is counted as unmatched, never guessed.
 
 Each difference is a finding of the tender register (R89) with its kind, its object (a piece, an
 article, a row) and both sources.
