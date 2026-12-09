@@ -291,6 +291,9 @@ describe("the catalog (design test 2)", () => {
         'readable_replies', 'holds_hidden_row', 'import_specification',
         'import_change_order', 'import_site_minutes', 'stage_intake', 'import_comments',
         'attach_review_return', 'import_reply_sheet', 'import_execution_document',
+        'transfer_project_ownership', 'transferable_projects', 'project_owner_changes',
+        'record_note_examined', 'note_coverage', 'record_return_code',
+        'record_replies_sent', 'entry_check_states',
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
@@ -440,7 +443,44 @@ describe("the catalog (design test 2)", () => {
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
       equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
-      fireSafety: ["set_fire_safety_equipment"],
+      fireSafety: [
+        "set_fire_safety_equipment",
+        // Audit lot 3: the mark of a requirement, by a role, within the requirement's scope; the
+        // list of a project's fire safety requirements, within the caller's work packages; and
+        // whether a check is a fire safety one, for the staleness of its results.
+        "fire_safety_requirements",
+        "result_outside_fire_safety",
+        "set_requirement_fire_safety",
+      ],
+      // Audit lot 3 (C3): a result and the frozen content of a revision as displayed, for a
+      // caller who reads the check or the revision (reads_check, reads_revision); what blocks
+      // an approval, for a revision the caller reads.
+      shownResults: [
+        // The acknowledgement of the fire safety checks nothing is stated on: approver or
+        // regulatory officer of ours, the revision in scope, neither its producer nor its checker.
+        "acknowledge_fire_safety",
+        "blocking_results",
+        "reads_check",
+        "reads_revision",
+        "revision_checks",
+        "revisions_of_requirement",
+        "shown_result",
+        // The revisions the caller reads whose deliverable changed since they were submitted.
+        "stale_revisions",
+      ],
+      // Audit lot 2b: the owner of the project or a deployment administrator passes it on; the
+      // list answers with the caller's own projects, or with every project by name and owner
+      // for a deployment administrator.
+      // Audit lot 4: the passages of a note a run examined, recorded by one of ours who proposes
+      // its inventory (require_note_checker); their count, for whoever reads the note.
+      noteCoverage: ["note_coverage", "record_note_examined"],
+      lateReviewCode: ["record_return_code"],
+      // The checks of an entry's calculation notes by displayed state: those the caller reads
+      // (reads_check), each as shown_result displays it to that caller.
+      registerChecks: ["entry_check_states"],
+      repliesSent: ["record_replies_sent"],
+      // The changes of owner, for the accounts that read every work package of the project.
+      ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,
       // one of ours with the remark and the change order in scope.
       changeOrders: [

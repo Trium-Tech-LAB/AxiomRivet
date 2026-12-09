@@ -330,6 +330,38 @@ export const fr: Messages = {
       enrolFailed: "Le second facteur n'a pas pu être configuré. Rechargez la page pour réessayer.",
     },
   },
+  ownership: {
+    title: "Propriétaire du projet",
+    intro:
+      "Le propriétaire gère les membres du projet et peut le transmettre à un autre compte de l'organisation qui a un accès complet et ne tient aucun rôle de vérification ou d'approbation sur ce projet. Le nouveau propriétaire devient administrateur du projet ; vous restez membre avec vos rôles. Le transfert et son motif sont inscrits au journal d'audit.",
+    formLabel: "Transmettre le projet {name} à un autre compte",
+    owner: "Propriétaire actuel : {email}",
+    newOwner: "Nouveau propriétaire",
+    choose: "Choisir un compte",
+    reason: "Motif",
+    transfer: "Transférer la propriété",
+    confirm:
+      "Transmettre le projet {name} à {email} ? Seul le nouveau propriétaire ou un administrateur du déploiement pourra revenir en arrière.",
+    none: "Aucun autre compte ne peut recevoir ce projet : le nouveau propriétaire doit avoir un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+    history: "Changements de propriétaire",
+    change: "{date} : de {from} à {to}, par {author}. Motif : {reason}",
+    changeByAdmin:
+      "{date} : de {from} à {to}, par {author} en tant qu'administrateur du déploiement. Motif : {reason}",
+    adminTitle: "Propriétaires des projets",
+    adminIntro:
+      "Un administrateur du déploiement peut transmettre n'importe quel projet à un autre compte, par exemple quand son propriétaire est parti. Vous ne voyez que le nom de chaque projet et son propriétaire, pas son contenu. Chaque transfert et son motif sont inscrits au journal d'audit.",
+    project: "Projet",
+    chooseProject: "Choisir un projet",
+    projectOption: "{name} (propriétaire : {email})",
+    noProject: "Aucun projet pour l'instant.",
+    errors: {
+      forbidden:
+        "Seul le propriétaire du projet ou un administrateur du déploiement le transfère, et jamais au compte qui le possède déjà.",
+      notEligible:
+        "Ce compte ne peut pas recevoir le projet : il lui faut un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+      invalid: "Le transfert a été refusé. Donnez un motif et choisissez un compte de la liste.",
+    },
+  },
   accounts: {
     title: "Comptes",
     intro:
@@ -606,6 +638,8 @@ export const fr: Messages = {
     },
     import: "Importer les remarques",
     codeCell: "Cellule du code de visa (ex. B1)",
+    headerRow: "Ligne des en-têtes de colonnes",
+    headerRowOption: "Ligne {row} : {headers}",
     savedMapping: "Correspondance du projet utilisée.",
     changeMapping: "Modifier",
     duplicate: "Ce fichier a déjà été importé. Rien n'a été dupliqué.",
@@ -1075,6 +1109,24 @@ export const fr: Messages = {
       written_acceptance: "Acceptation écrite",
       meeting_minutes: "Compte rendu de réunion",
       note: "Note",
+      reply_sent: "Réponse validée envoyée",
+    },
+    repliesSent: {
+      proposal: {
+        one: "{count} remarque dont la réponse validée figure dans cet export est encore ouverte dans le suivi. Une fois le fichier envoyé au maître d'œuvre, enregistrez-la comme répondue.",
+        other:
+          "{count} remarques dont la réponse validée figure dans cet export sont encore ouvertes dans le suivi. Une fois le fichier envoyé au maître d'œuvre, enregistrez-les comme répondues.",
+      },
+      record: {
+        one: "Fichier envoyé : enregistrer {count} remarque comme répondue",
+        other: "Fichier envoyé : enregistrer {count} remarques comme répondues",
+      },
+      recorded: {
+        one: "{count} remarque enregistrée comme répondue.",
+        other: "{count} remarques enregistrées comme répondues.",
+      },
+      refused:
+        "Non enregistré : le suivi de ces remarques ne relève pas de votre rôle ou de vos lots.",
     },
     recorded: "Enregistré par {who} le {date} : {source}",
     notRecorded: "Aucun statut enregistré : ouverte.",
@@ -1214,6 +1266,8 @@ export const fr: Messages = {
       callCap:
         "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
+      verdictWord:
+        "Non validée : la réponse énonce un verdict (relevé : {words}). L'outil signale des écarts et ne certifie rien, il n'écrit donc pas ce mot dans une réponse. Reformulez-la (dites ce qui a été vérifié et sur quel passage), puis validez.",
     },
     progress: "{done} sur {total} remarques qualifiées",
     searchFallback: {
@@ -1235,6 +1289,12 @@ export const fr: Messages = {
     reject: "Rejeter",
   },
   export: {
+    replyWithheld: "Réponse non écrite : sa formulation est à reprendre sur l'écran de relecture.",
+    withheld: {
+      one: "{count} réponse n'a pas été écrite : sa formulation contient un mot que l'outil n'écrit jamais. Reprenez-la sur l'écran de relecture, puis exportez de nouveau.",
+      other:
+        "{count} réponses n'ont pas été écrites : leur formulation contient un mot que l'outil n'écrit jamais. Reprenez-les sur l'écran de relecture, puis exportez de nouveau.",
+    },
     checksSheet: "Vérifications",
     checkHeaders: {
       deliverable: "Livrable",
@@ -1348,7 +1408,19 @@ export const fr: Messages = {
     return: "Retourner",
     derogation: "Dérogation",
     grantDerogation: "Accorder une dérogation pour {object}",
+    acknowledged: "accusé signé",
+    acknowledgement: {
+      intro: {
+        one: "{count} vérification de sécurité incendie suit une règle qu'aucun praticien n'a validée : l'outil n'énonce aucun résultat sur elle.",
+        other:
+          "{count} vérifications de sécurité incendie suivent une règle qu'aucun praticien n'a validée : l'outil n'énonce aucun résultat sur elles.",
+      },
+      scope:
+        "Votre signature en prend acte pour toute la liste, une seule fois, et ne dit rien d'autre sur ces vérifications. Un écart possible demande toujours une dérogation motivée.",
+      sign: "Signer l'accusé",
+    },
     members: "Membres et rôles",
+    owner: "(propriétaire du projet)",
     email: "E-mail du compte",
     role: "Rôle",
     revoke: "Retirer",
@@ -1374,9 +1446,15 @@ export const fr: Messages = {
       stale:
         "Le contenu a changé depuis la soumission de cette révision : elle ne peut pas être décidée.",
       blocking:
-        "Un résultat bloque l'approbation : accordez une dérogation motivée ou retournez la révision.",
+        "Un résultat bloque l'approbation : accordez une dérogation motivée, signez l'accusé des vérifications de sécurité incendie ou retournez la révision.",
+      listChanged:
+        "La liste des vérifications de sécurité incendie à acquitter a changé depuis votre lecture : relisez-la.",
       wrongStage:
         "Cette révision n'est pas à cette étape, ou une vérification n'a pas de résultat sur ses valeurs actuelles.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       noAccount: "Aucun compte n'a cet e-mail.",
@@ -1485,6 +1563,58 @@ export const fr: Messages = {
       fire_safety_sum_balance: "Sécurité incendie : somme des parties face au total",
       fire_safety_class_match: "Sécurité incendie : classe face à la classe exigée",
       fire_safety_pipe_velocity: "Sécurité incendie : vitesse de l'eau dans une canalisation",
+      fire_safety_duct_air_velocity_max:
+        "Sécurité incendie : vitesse de l'air dans une gaine (débit / section)",
+      fire_safety_supply_extract_overpressure:
+        "Sécurité incendie : soufflage rapporté à l'extraction : surpression d'une zone",
+      fire_safety_supply_extract_underpressure:
+        "Sécurité incendie : extraction rapportée au soufflage : dépression d'une zone",
+      fire_safety_fan_pressure_vs_network:
+        "Sécurité incendie : pression disponible du ventilateur rapportée aux pertes du circuit",
+      fire_safety_installed_power_vs_load:
+        "Sécurité incendie : puissance installée rapportée aux déperditions ou aux apports",
+      fire_safety_stated_duct_velocity:
+        "Sécurité incendie : vitesse annoncée en gaine, recalculée (débit / section)",
+      fire_safety_coil_power_consistency:
+        "Sécurité incendie : puissance de batterie annoncée, recalculée (ρ cp Q Δt)",
+      fire_safety_water_flow_consistency:
+        "Sécurité incendie : débit d'eau annoncé, recalculé (P / (ρ cp Δt))",
+      fire_safety_heat_recovery_efficiency:
+        "Sécurité incendie : efficacité de récupération (rapport des écarts de température)",
+      fire_safety_power_balance:
+        "Sécurité incendie : bilan de puissance : sources contre les charges multipliées par leurs coefficients d'utilisation et de simultanéité",
+      fire_safety_device_rating_vs_design_current:
+        "Sécurité incendie : dimensionnement des câbles (1) : courant assigné ou de réglage de la protection contre le courant d'emploi",
+      fire_safety_permissible_current_vs_device:
+        "Sécurité incendie : dimensionnement des câbles (2) : courant admissible du câble (courant tabulé × facteurs de correction) contre la protection",
+      fire_safety_voltage_drop:
+        "Sécurité incendie : chute de tension : recalculée à partir du courant, de la longueur, de la section, de la résistivité, de la réactance et du facteur de puissance, rapportée à la tension entre phase et neutre ou entre phases telle qu'indiquée (l'outil applique lui-même √3)",
+      fire_safety_breaking_capacity_vs_short_circuit:
+        "Sécurité incendie : pouvoir de coupure de la protection contre le courant de court-circuit indiqué",
+      fire_safety_breaking_capacity_vs_impedance:
+        "Sécurité incendie : pouvoir de coupure de la protection contre le courant de court-circuit recalculé à partir des impédances indiquées",
+      fire_safety_sound_level_sum:
+        "Sécurité incendie : acoustique : niveau d'une somme de bandes d'octave ou de sources, pondéré A, 10 log10 Σ 10^(L/10)",
+      fire_safety_sound_room_level:
+        "Sécurité incendie : acoustique : niveau dans le local à partir de la puissance acoustique, de la directivité, de la distance et de la constante de local",
+      fire_safety_sound_attenuation_chain:
+        "Sécurité incendie : acoustique : niveau à la source moins les atténuations le long du réseau",
+      fire_safety_friction_loss_consistency:
+        "Sécurité incendie : perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
+      fire_safety_heat_loss_consistency:
+        "Sécurité incendie : déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+      fire_safety_transported_power_vs_emitters:
+        "Sécurité incendie : puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
+      fire_safety_pump_pressure_vs_network:
+        "Sécurité incendie : pression de la pompe face à la pression qu'exige le réseau (pertes, singularités, composants)",
+      fire_safety_expansion_vessel:
+        "Sécurité incendie : volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
+      fire_safety_domestic_simultaneity:
+        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+      fire_safety_gravity_flow:
+        "Sécurité incendie : débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
+      fire_safety_insulation_heat_loss_consistency:
+        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
     },
     ruleGroups: {
       general: "Général",
@@ -1494,12 +1624,34 @@ export const fr: Messages = {
       low_current: "Courants faibles",
       sprinkler: "Sprinklage",
       piping: "Plomberie et réseaux d'eau",
-      fire_safety: "Sécurité incendie (lots sprinklage et courants faibles)",
+      fire_safety: "Versions sécurité incendie des règles générales",
     },
     tooClose: "Trop proche pour trancher : à revoir par une personne.",
     fireSafetyOnly:
-      "Sur un lot sprinklage ou courants faibles, une vérification utilise une règle de sécurité incendie : une règle générale s'exécute dans sa version sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
-    smokeOnly: "Sur un lot de désenfumage, une vérification utilise une règle de désenfumage.",
+      "Sur un lot sprinklage ou courants faibles, toute vérification relève de la sécurité incendie : une règle générale s'exécute dans sa version sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+    smokeOnly:
+      "Sur un lot de désenfumage, toute vérification relève de la sécurité incendie : une règle générale s'exécute dans sa version désenfumage ou sécurité incendie, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+    requirementFireSafety: {
+      reasons: {
+        package:
+          "Exigence de sécurité incendie : son lot est un lot désenfumage, sprinklage ou courants faibles. Ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+        person:
+          "Exigence de sécurité incendie, marquée ainsi par une personne : ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée.",
+        term: "Exigence de sécurité incendie : son texte nomme la sécurité incendie. Ses vérifications s'exécutent dans la version sécurité incendie de leur règle, qui ne montre que les écarts possibles tant qu'elle n'est pas validée. Une personne peut la marquer autrement.",
+        none: "Pas une exigence de sécurité incendie, marquée ainsi par une personne. Relancez ses vérifications : un résultat déjà enregistré reste tel quel.",
+      },
+      marking: "Exigence de sécurité incendie ?",
+      choices: {
+        auto: "Lu dans son texte",
+        yes: "Oui, sécurité incendie",
+        no: "Non",
+      },
+      option: "sécurité incendie",
+      liftReason: "Motif",
+      lift: "Enregistrer",
+      liftHint:
+        "Cela peut faire apparaître des résultats qui ne trouvent aucun écart. Il faut un motif, et un compte qui n'a ni créé ni lancé une vérification de cette exigence.",
+    },
     workPackage: "Lot",
     noWorkPackage: "Aucun lot",
     inputs: {
@@ -1665,6 +1817,8 @@ export const fr: Messages = {
     },
     reasons: {
       ruleRevised: "La règle a été révisée depuis ce résultat : relancez la vérification",
+      fireSafetySince:
+        "L'exigence relève de la sécurité incendie depuis ce résultat : relancez la vérification",
       requirementVersionChanged: "La version de l'exigence en vigueur a changé",
     },
     assurance: {
@@ -1696,6 +1850,8 @@ export const fr: Messages = {
         "Ce projet a un lot de désenfumage : indiquez le lot du livrable avant d'y ajouter une vérification avec une autre règle.",
       emergencyLighting:
         "Cette exigence porte sur l'éclairement de sécurité : vérifiez-la avec la règle d'éclairage de sécurité, qui ne montre que des écarts possibles. Une exigence vérifiée avec cette règle n'en prend pas d'autre.",
+      markSeparation:
+        "Un compte qui a créé ou lancé une vérification de cette exigence ne dit pas qu'elle n'est pas de sécurité incendie : un autre compte ayant le rôle de responsable des modifications, de vérificateur ou d'approbateur le fait.",
     },
   },
   requirements: {
@@ -2539,6 +2695,23 @@ export const fr: Messages = {
     },
   },
   register: {
+    noteChecks: {
+      title: "Vérifications de la note lue à l'indice {index}",
+      count: " : {count}",
+      none: "Aucune vérification sur la note lue à cet indice.",
+      blocking: {
+        one: "{count} vérification retient l'approbation de cet indice : elle montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart ou une règle révisée depuis. L'approbation l'attend, sauf si la dernière révision de la note a été approuvée dans le circuit des vérifications et que rien n'a changé depuis.",
+        other:
+          "{count} vérifications retiennent l'approbation de cet indice : chacune montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart ou une règle révisée depuis. L'approbation les attend, sauf si la dernière révision de la note a été approuvée dans le circuit des vérifications et que rien n'a changé depuis.",
+      },
+      earlierIndex: {
+        one: "Indice {index} : {count} vérification",
+        other: "Indice {index} : {count} vérifications",
+      },
+      earlier:
+        "Ces vérifications d'un indice antérieur montraient un écart ou étaient à relancer, et aucune révision approuvée ne les couvre. Elles ne retiennent pas l'approbation de cet indice : assurez-vous qu'il y répond.",
+      open: "Ouvrir les vérifications",
+    },
     open: "Livrables",
     title: "Livrables",
     empty: "Aucun document : ajoutez-en un ou importez une liste.",
@@ -2583,7 +2756,7 @@ export const fr: Messages = {
       deposit: "À déposer",
       visa: "Visa",
       sort: "Tri",
-      code: "Code à associer",
+      code: "Code de visa à saisir ou à associer",
       done: "Cycle terminé",
     },
     statuses: { to_do: "À faire", in_progress: "En cours", validated: "Validé" },
@@ -2634,6 +2807,9 @@ export const fr: Messages = {
       indexFile: "Fichier de l'indice (facultatif)",
       indexFileHint:
         "Importé comme document d'exécution de cet indice, pour être lu : une note de calcul n'est vérifiée qu'une fois son inventaire réglé.",
+      verifyReason: "Motif pour vérifier sans les passages non examinés",
+      returnCode: "Code du visa reçu",
+      recordReturnCode: "Enregistrer le code",
       verify: "Vérifié",
       approve: "Approuver",
       returnIt: "Renvoyer",
@@ -2663,6 +2839,12 @@ export const fr: Messages = {
       drop: "Écarter",
       kept: "gardé",
       dropped: "écarté",
+      contract: "Statut contractuel : {status} ({basis})",
+      contractValidated: "validé par une personne",
+      contractProposed: "proposé, non validé",
+      contractRework:
+        "Envoyée en reprise : vérifiez qui la supporte avant que le bureau d'études ne reprenne le document.",
+      contractBeforeRework: "À trancher avant toute reprise demandée au bureau d'études.",
     },
     add: {
       open: "Ajouter un document",
@@ -2835,6 +3017,10 @@ export const fr: Messages = {
       stale: "Refusé.",
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       depositSameAsEarlier:
@@ -3061,6 +3247,10 @@ export const fr: Messages = {
     errors: {
       forbidden: "Votre rôle ne permet pas cette action.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      noteChecksBlocking:
+        "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
+      noteNotExamined:
+        "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
       linkRule: "Refusé : ces documents sont déjà liés ainsi, ou c'était déjà retiré ou levé.",
@@ -4254,6 +4444,14 @@ export const fr: Messages = {
     counts:
       "{checked} vérifiés par le moteur \u00b7 {reviewed} revus par une personne \u00b7 {notApplicable} sans objet \u00b7 {pending} en attente \u00b7 {rejected} rejetés",
     noVerdict: "Des décomptes seulement, jamais un verdict unique sur la note.",
+    coverageLeft:
+      "{examined} passages chiffrés examinés sur {total}. La vérification de l'indice attend le reste, ou le motif du vérificateur pour le laisser de côté.",
+    coverageDone: "{total} passages chiffrés, tous examinés.",
+    coverageWithoutItem: {
+      one: "{count} passage examiné n'a donné aucun élément : le passage n'a rien proposé à vérifier, ou sa proposition a été refusée. Relisez-le en cas de doute sur la note, et ajoutez à la main ce qui manque.",
+      other:
+        "{count} passages examinés n'ont donné aucun élément : le passage n'a rien proposé à vérifier, ou sa proposition a été refusée. Relisez-les en cas de doute sur la note, et ajoutez à la main ce qui manque.",
+    },
     pendingBlock:
       "Tant qu'un élément est en attente, la note ne sort pas de la vérification interne.",
     noInventory:

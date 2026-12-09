@@ -327,6 +327,38 @@ export const en = {
       enrolFailed: "The second factor could not be set up. Reload the page to try again.",
     },
   },
+  ownership: {
+    title: "Project owner",
+    intro:
+      "The owner manages the members of the project and may pass it to another account of the organisation that has full access and holds no checking or approval role on it. The new owner becomes an administrator of the project; you stay a member with your roles. The transfer and its reason are recorded in the audit trail.",
+    formLabel: "Pass the project {name} to another account",
+    owner: "Current owner: {email}",
+    newOwner: "New owner",
+    choose: "Choose an account",
+    reason: "Reason",
+    transfer: "Transfer ownership",
+    confirm:
+      "Pass the project {name} to {email}? Only the new owner or a deployment administrator can undo it.",
+    none: "No other account can receive this project: the new owner needs an active account with full access, and no checking or approval role on the project.",
+    history: "Changes of owner",
+    change: "{date}: from {from} to {to}, by {author}. Reason: {reason}",
+    changeByAdmin:
+      "{date}: from {from} to {to}, by {author} as deployment administrator. Reason: {reason}",
+    adminTitle: "Project owners",
+    adminIntro:
+      "A deployment administrator may pass any project to another account, for instance when its owner has left. You see only the name of each project and its owner, not its content. Each transfer and its reason are recorded in the audit trail.",
+    project: "Project",
+    chooseProject: "Choose a project",
+    projectOption: "{name} (owner: {email})",
+    noProject: "No project yet.",
+    errors: {
+      forbidden:
+        "Only the owner of the project or a deployment administrator transfers it, and never to the account that already owns it.",
+      notEligible:
+        "This account cannot receive the project: it needs an active account with full access, and no checking or approval role on the project.",
+      invalid: "The transfer was refused. Give a reason and choose an account from the list.",
+    },
+  },
   accounts: {
     title: "Accounts",
     intro:
@@ -601,6 +633,8 @@ export const en = {
     },
     import: "Import comments",
     codeCell: "Review code cell (e.g. B1)",
+    headerRow: "Row of the column headers",
+    headerRowOption: "Row {row}: {headers}",
     savedMapping: "Mapping of this project used.",
     changeMapping: "Change",
     duplicate: "This file was already imported. Nothing was duplicated.",
@@ -1063,6 +1097,23 @@ export const en = {
       written_acceptance: "Written acceptance",
       meeting_minutes: "Meeting minutes",
       note: "Note",
+      reply_sent: "Validated reply sent",
+    },
+    repliesSent: {
+      proposal: {
+        one: "{count} remark with a validated reply in this export is still open in the follow-up. Once the file is sent to the project manager, record it as answered.",
+        other:
+          "{count} remarks with a validated reply in this export are still open in the follow-up. Once the file is sent to the project manager, record them as answered.",
+      },
+      record: {
+        one: "File sent: record {count} remark as answered",
+        other: "File sent: record {count} remarks as answered",
+      },
+      recorded: {
+        one: "{count} remark recorded as answered.",
+        other: "{count} remarks recorded as answered.",
+      },
+      refused: "Not recorded: following these remarks is not within your role or work packages.",
     },
     recorded: "Recorded by {who} on {date}: {source}",
     notRecorded: "No status recorded: open.",
@@ -1200,6 +1251,8 @@ export const en = {
       callCap:
         "The monthly cap on model calls is reached: no further call is made this month. A deployment administrator can raise it in the model settings.",
       actionFailed: "The action failed. Nothing was recorded; try again.",
+      verdictWord:
+        "Not validated: the reply states a verdict (found: {words}). The tool flags gaps and certifies nothing, so it writes no such word in a reply. Reword it (say what was checked and against which passage), then validate.",
     },
     progress: "{done} of {total} assessed",
     searchFallback: {
@@ -1221,6 +1274,12 @@ export const en = {
     reject: "Reject",
   },
   export: {
+    replyWithheld: "Reply not written: its wording is to revise on the review screen.",
+    withheld: {
+      one: "{count} reply was not written: its wording holds a word the tool never writes. Revise it on the review screen, then export again.",
+      other:
+        "{count} replies were not written: their wording holds a word the tool never writes. Revise them on the review screen, then export again.",
+    },
     checksSheet: "Checks",
     checkHeaders: {
       deliverable: "Deliverable",
@@ -1333,7 +1392,19 @@ export const en = {
     return: "Return",
     derogation: "Derogation",
     grantDerogation: "Grant a derogation for {object}",
+    acknowledged: "acknowledged",
+    acknowledgement: {
+      intro: {
+        one: "{count} fire safety check follows a rule that no practitioner validated: the tool states no result on it.",
+        other:
+          "{count} fire safety checks follow a rule that no practitioner validated: the tool states no result on them.",
+      },
+      scope:
+        "Your signature acknowledges this for the whole list, once, and says nothing else on these checks. A possible gap still takes a reasoned derogation.",
+      sign: "Sign the acknowledgement",
+    },
     members: "Members and roles",
+    owner: "(owner of the project)",
     email: "E-mail of the account",
     role: "Role",
     revoke: "Remove",
@@ -1356,9 +1427,16 @@ export const en = {
       notValidated: "A requirement or a value is not validated.",
       separation: "Producer, checker and approver of a revision must be three different accounts.",
       stale: "The content changed since this revision was submitted: it cannot be decided.",
-      blocking: "A result blocks the approval: grant a reasoned derogation or return the revision.",
+      blocking:
+        "A result blocks the approval: grant a reasoned derogation, sign the acknowledgement of the fire safety checks, or return the revision.",
+      listChanged:
+        "The list of fire safety checks to acknowledge changed since you read it: read it again.",
       wrongStage:
         "This revision is not at this stage, or a check has no result on its current values.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       noAccount: "No account has this e-mail.",
@@ -1463,6 +1541,55 @@ export const en = {
       fire_safety_sum_balance: "Fire safety: sum of the parts against the total",
       fire_safety_class_match: "Fire safety: class against the required class",
       fire_safety_pipe_velocity: "Fire safety: water velocity in a pipe",
+      fire_safety_duct_air_velocity_max: "Fire safety: air velocity in a duct (flow / section)",
+      fire_safety_supply_extract_overpressure:
+        "Fire safety: supply against extract: overpressure of a zone",
+      fire_safety_supply_extract_underpressure:
+        "Fire safety: extract against supply: underpressure of a zone",
+      fire_safety_fan_pressure_vs_network:
+        "Fire safety: fan available pressure against the losses of the circuit",
+      fire_safety_installed_power_vs_load: "Fire safety: installed power against losses or loads",
+      fire_safety_stated_duct_velocity:
+        "Fire safety: stated duct velocity, recomputed (flow / section)",
+      fire_safety_coil_power_consistency: "Fire safety: stated coil power, recomputed (ρ cp Q Δt)",
+      fire_safety_water_flow_consistency:
+        "Fire safety: stated water flow, recomputed (P / (ρ cp Δt))",
+      fire_safety_heat_recovery_efficiency:
+        "Fire safety: heat recovery efficiency (ratio of temperature differences)",
+      fire_safety_power_balance:
+        "Fire safety: power balance: sources against the loads times their utilisation and simultaneity factors",
+      fire_safety_device_rating_vs_design_current:
+        "Fire safety: cable sizing (1): rated or set current of the protective device against the design current",
+      fire_safety_permissible_current_vs_device:
+        "Fire safety: cable sizing (2): permissible current of the cable (tabulated current × correction factors) against the protective device",
+      fire_safety_voltage_drop:
+        "Fire safety: voltage drop: recomputed from the current, length, section, resistivity, reactance and power factor, over the voltage between phase and neutral or between phases as stated (the root of three is applied by the tool)",
+      fire_safety_breaking_capacity_vs_short_circuit:
+        "Fire safety: breaking capacity of the device against the stated short-circuit current",
+      fire_safety_breaking_capacity_vs_impedance:
+        "Fire safety: breaking capacity of the device against the short-circuit current recomputed from the stated impedances",
+      fire_safety_sound_level_sum:
+        "Fire safety: acoustics: level of a sum of octave bands or sources, A-weighted, 10 log10 Σ 10^(L/10)",
+      fire_safety_sound_room_level:
+        "Fire safety: acoustics: level in the room from the sound power, the directivity, the distance and the room constant",
+      fire_safety_sound_attenuation_chain:
+        "Fire safety: acoustics: level at the source less the attenuations along the duct path",
+      fire_safety_friction_loss_consistency:
+        "Fire safety: stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
+      fire_safety_heat_loss_consistency:
+        "Fire safety: stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+      fire_safety_transported_power_vs_emitters:
+        "Fire safety: power carried by the water flow (ρ × c × Q × Δt) against the power of the emitters it feeds",
+      fire_safety_pump_pressure_vs_network:
+        "Fire safety: pump pressure against the pressure the network needs (losses, fittings, components)",
+      fire_safety_expansion_vessel:
+        "Fire safety: expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
+      fire_safety_domestic_simultaneity:
+        "Fire safety: design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+      fire_safety_gravity_flow:
+        "Fire safety: flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
+      fire_safety_insulation_heat_loss_consistency:
+        "Fire safety: stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
     },
     ruleGroups: {
       general: "General",
@@ -1472,12 +1599,34 @@ export const en = {
       low_current: "Low-current systems",
       sprinkler: "Sprinkler systems",
       piping: "Piping (water networks)",
-      fire_safety: "Fire safety (sprinkler and low-current work packages)",
+      fire_safety: "Fire safety versions of the general rules",
     },
     tooClose: "Too close to decide: review by a person.",
     fireSafetyOnly:
-      "On a sprinkler or low-current work package, a check uses a fire safety rule: a general rule runs as its fire safety version, which shows only possible gaps until validated.",
-    smokeOnly: "On a smoke control work package, a check uses a smoke control rule.",
+      "On a sprinkler or low-current work package, every check is a fire safety one: a general rule runs as its fire safety version, which shows only possible gaps until validated.",
+    smokeOnly:
+      "On a smoke control work package, every check is a fire safety one: a general rule runs as its smoke control or fire safety version, which shows only possible gaps until validated.",
+    requirementFireSafety: {
+      reasons: {
+        package:
+          "Fire safety requirement: its work package is smoke control, sprinkler or low current. Its checks run the fire safety version of their rule, which shows only possible gaps until validated.",
+        person:
+          "Fire safety requirement, as marked by a person: its checks run the fire safety version of their rule, which shows only possible gaps until validated.",
+        term: "Fire safety requirement: its text names fire safety. Its checks run the fire safety version of their rule, which shows only possible gaps until validated. A person can mark it otherwise.",
+        none: "Not a fire safety requirement, as marked by a person. Run its checks again: a result recorded before stays as it was.",
+      },
+      marking: "Fire safety requirement?",
+      choices: {
+        auto: "Read from its text",
+        yes: "Yes, fire safety",
+        no: "No",
+      },
+      option: "fire safety",
+      liftReason: "Reason",
+      lift: "Record",
+      liftHint:
+        "This may show results that find no gap. It takes a reason, and an account that neither set up nor ran a check of this requirement.",
+    },
     workPackage: "Work package",
     noWorkPackage: "No work package",
     inputs: {
@@ -1641,6 +1790,8 @@ export const en = {
     },
     reasons: {
       ruleRevised: "The rule was revised since this result: run the check again",
+      fireSafetySince:
+        "The requirement is a fire safety one since this result: run the check again",
       requirementVersionChanged: "The requirement version in force has changed",
     },
     assurance: {
@@ -1671,6 +1822,8 @@ export const en = {
         "This project has a smoke control work package: give the deliverable its work package before adding a check with any other rule.",
       emergencyLighting:
         "This requirement is an emergency lighting illuminance: check it with the emergency lighting rule, which shows possible gaps only. A requirement checked with that rule takes no other rule.",
+      markSeparation:
+        "An account that set up or ran a check of this requirement does not say it is not a fire safety one: another account with the change manager, checker or approver role does.",
     },
   },
   requirements: {
@@ -2500,6 +2653,23 @@ export const en = {
     },
   },
   register: {
+    noteChecks: {
+      title: "Checks of the note read at index {index}",
+      count: ": {count}",
+      none: "No check on the note read at this index.",
+      blocking: {
+        one: "{count} check holds the approval of this index: it shows a gap, is to run again, or was set aside as not applicable over a gap or over a rule revised since. The approval waits for it, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+        other:
+          "{count} checks hold the approval of this index: each shows a gap, is to run again, or was set aside as not applicable over a gap or over a rule revised since. The approval waits for them, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+      },
+      earlierIndex: {
+        one: "Index {index}: {count} check",
+        other: "Index {index}: {count} checks",
+      },
+      earlier:
+        "These checks of an earlier index showed a gap or were to run again, and no approved revision covers them. They do not hold the approval of this index: see that it answers them.",
+      open: "Open the checks",
+    },
     open: "Deliverables",
     title: "Deliverables",
     empty: "No document yet: add one or import a list.",
@@ -2544,7 +2714,7 @@ export const en = {
       deposit: "To deposit",
       visa: "Visa",
       sort: "Sort",
-      code: "Code to map",
+      code: "Review code to enter or map",
       done: "Cycle over",
     },
     statuses: { to_do: "To do", in_progress: "In progress", validated: "Validated" },
@@ -2595,6 +2765,9 @@ export const en = {
       indexFile: "File of the index (optional)",
       indexFileHint:
         "Imported as the execution document of this index, so that it is read: a calculation note is verified only once its inventory is settled.",
+      verifyReason: "Reason for verifying without the passages not examined",
+      returnCode: "Review code of the return",
+      recordReturnCode: "Record the code",
       verify: "Verified",
       approve: "Approve",
       returnIt: "Return",
@@ -2624,6 +2797,12 @@ export const en = {
       drop: "Drop",
       kept: "kept",
       dropped: "dropped",
+      contract: "Contract status: {status} ({basis})",
+      contractValidated: "validated by a person",
+      contractProposed: "proposed, not validated",
+      contractRework:
+        "Sent for rework: check who bears it before the design office reworks the document.",
+      contractBeforeRework: "To settle before any rework is asked of the design office.",
     },
     add: {
       open: "Add a document",
@@ -2796,6 +2975,10 @@ export const en = {
       stale: "Refused.",
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
@@ -3017,6 +3200,10 @@ export const en = {
     errors: {
       forbidden: "Your role does not allow this.",
       wrongStage: "This document is not at that step.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       linkRule:
@@ -4203,6 +4390,14 @@ export const en = {
     counts:
       "{checked} checked by the engine \u00b7 {reviewed} reviewed by a person \u00b7 {notApplicable} not applicable \u00b7 {pending} pending \u00b7 {rejected} rejected",
     noVerdict: "Counts only, never a single verdict on the note.",
+    coverageLeft:
+      "{examined} of {total} passages with a number examined. The verification of the index waits for the rest, or for the checker's reason for leaving it out.",
+    coverageDone: "{total} passages with a number, all examined.",
+    coverageWithoutItem: {
+      one: "{count} passage examined gave no item: the run found nothing to check there, or what it proposed was refused. Read it if the note is in doubt, and add what is missing by hand.",
+      other:
+        "{count} passages examined gave no item: the run found nothing to check there, or what it proposed was refused. Read them if the note is in doubt, and add what is missing by hand.",
+    },
     pendingBlock: "While an item is pending, the note does not leave internal checking.",
     noInventory: "No inventory yet: the note does not leave internal checking until it has one.",
     propose: "Propose the inventory",

@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { RepliesSent } from "@/components/follow-up/RepliesSent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ import { selectClass } from "@/lib/utils";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-type Outcome = { written: number; unvalidated: number; notWritten: string[] };
+type Outcome = { written: number; unvalidated: number; notWritten: string[]; toRecord: string[] };
 
 function download(fileName: string, base64: string) {
   const url = URL.createObjectURL(
@@ -236,6 +237,9 @@ export function ReplySheetPanel({
                   </div>
                 )}
               </dl>
+            )}
+            {outcome?.id === source.id && (
+              <RepliesSent key={outcome.toRecord.join()} commentIds={outcome.toRecord} />
             )}
           </div>
         ))}
