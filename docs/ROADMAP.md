@@ -4,7 +4,8 @@
 2026-12-04, version 1.3 (steps R49 to R56) on 2026-12-06, and versions 1.4 to 1.6 (steps R57 to
 R78) on 2026-12-07, with every calculation of every trade, including the ones deferred or left
 out before (section "Every calculation" below). Version 1.7 (R79 to R85, section "Contract
-baseline review") was approved on 2026-12-08, R82 included. This document
+baseline review") was approved on 2026-12-08, R82 included, and version 1.8 (R86 to R93, section
+"Tender file") the same day, without amounts. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -187,6 +188,7 @@ gate, if it has one, has run.
 | 1.5 | Sprinkler systems | R64 to R70 | M-sprinkler |
 | 1.6 | Piping | R71 to R78 | M-piping |
 | 1.7 | Contract baseline review | R79 to R85 | M-baseline |
+| 1.8 | Tender file | R86 to R93 | M-tender |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -1570,6 +1572,373 @@ pages not read. Gate of 1.7; no figure is invented while it waits.
 - Still owed by the maintainer: whether real baselines usually hold the project manager's
   calculation tables or notes (it decides R82's value), which inconsistencies proved costly on
   past jobs (it ranks R80's passes), and a real baseline for R85.
+
+## Tender file (1.8, maintainer, 2026-12-08)
+
+**Status.** Written on 2026-12-08 after a study of thirteen possible uses, six kept and five
+refused; the maintainer approved the scope "the tender file used, without amounts" the same day
+(steps R86 to R93); `CLAUDE.md` names it. The `expert` review of the schema and of the access
+rules (2026-12-08, before any code, as for 1.7) amended the steps as written below.
+
+**Purpose.** When a job starts, the contractor holds, beside the signed contract baseline, the
+file its offer was priced from (French *dossier de chiffrage*): the tender documents as they
+were when priced (the DCE), the pricing study, the take-offs, the quotes of suppliers and
+subcontractors, the technical memo, the questions and answers of the consultation, and what the
+offer assumed, excluded, reserved or proposed as a variant or an option. The estimator who built
+it is rarely the person who runs the works, and what the offer assumed and priced is lost at
+that handover. The tender file is imported apart from the baseline and set against it: what
+changed between what was priced and what was signed, what the contract asks that the pricing
+study does not carry, what the offer assumed, whether the equipment priced meets the validated
+requirements, and one handover sheet per work package.
+
+**Terms.** Tender file (`tender`, *dossier d'offre*, *dossier de chiffrage*); tender piece (one
+document of it); pricing study (`pricing_study`, *étude de prix*, *déboursé*); take-off
+(`takeoff`, *métré*); supplier quote and subcontractor quote (`supplier_quote`,
+`subcontractor_quote`, *devis*); technical memo (`technical_memo`, *mémoire technique*);
+consultation questions and answers (`consultation_qa`); offer assumption (`offer_assumption`,
+*hypothèse de l'offre*); handover sheet (*fiche de transfert*).
+
+**What it is not.**
+
+- **Not the contract.** A tender piece is never a contract source: it lives in tables and a
+  storage bucket of its own, which the contract search, the requirement proposals, the citations
+  of an assessment or of a reply and the vector index cannot read; no contract table can
+  reference a tender fragment. The contract-status axis of a remark (invariant
+  4) is judged on the baseline in force, never on the offer. The tool never states that a tender
+  piece binds the client or that it does not: a person records whether a piece was `internal`
+  or `submitted`; a submitted piece that the contract lists (a technical memo, the consultation's
+  answers) is a contract piece, imported into the baseline (R8), where pass 1 of R80 already
+  handles the list.
+- **Not a cost tool.** No amount is read into a field, computed, shown or exported: decision D3
+  and the sentence of `PRD.md` ("the tool estimates no cost") stand. No margin, no budget, no
+  comparison of suppliers' prices, no pricing of a change order. The files hold prices, and so
+  does the text extracted from a quote in PDF: files and text sit behind the access rule below,
+  and that is all the tool does with them.
+- **No statement on the offer.** No score, percentage or colour on a piece, a work package or
+  the offer (invariant 1): counts, each opening its list.
+
+**Refused, and why** (the maintainer may reopen any of them as its own decision): prices read
+and stored, with margin and budget follow-up (another product; every backup, export, search and
+model call would then have to protect amounts); the pricing of a change order from the offer's
+unit prices (the tool opens the row in the source file, the person reads the price); the
+comparison of suppliers' prices (a purchasing tool); tender pieces filed in the contract
+baseline (an internal piece could then be cited as contractual); the use of the tool during the
+tender, before the contract is signed (it changes what a project is: no signed baseline, many
+offers lost).
+
+**Three separations, binding on every step, each held by the database and by tests.**
+
+1. **The offer and the contract.** As above: tables of its own, so that a citation of a tender
+   fragment by an assessment, a reply, a requirement version, a check, a question, an interface
+   item or an equipment line cannot be written, and no server path copies tender text into a
+   table of the studies.
+2. **The model and the operations.** The model only proposes text with its cited passage (an
+   assumption read in a memo, R90; a characteristic read in a quote, R91, through R22's own
+   call). Every match, comparison and count is computed by the server; the model compares and
+   computes no number. Two written quantities are compared by the server on their values and
+   units, as R43 compares two cited values: the rule engine is not run on them, since nobody
+   validated them (R82 stays the one exception). A person validates before a proposal is used
+   anywhere (invariant 3).
+3. **Amounts and everything else.** The tender file is read by the project's owner, by an
+   administrator, and by the internal members with full access they name one by one (a grant is
+   an inserted row; a withdrawal is another; both are in the audit trail). An external design
+   office never reads a row, a fragment, a file or a count of it, and no sharing path exists for
+   a tender piece (no sharing function accepts one); a member limited to some work packages or
+   trades does not either. A reader who stops being an internal member with full access is
+   withdrawn by the database and must be named again. An audit row of a tender table is read
+   only by an account that reads the tender file. A stored file is served by the server on each
+   request, after the access check, never through a link that outlives it. The server's own
+   key reads no tender table. Tender text reaches the model provider only when the deployment's
+   administrator turned on a setting of its own, off by default, recorded in the audit trail, as
+   the standards' passages are (R17): while it is off, no prompt holds a character of a tender
+   piece, the database refuses a row recorded as proposed by the model, R90 and R91 take hand
+   entries only, and R86 to R89 and R92's panels lose nothing. The setting's label says that
+   turning it on sends the text of the chosen pieces, prices included, to the provider.
+
+**What already exists and is reused, not rebuilt** (the code that reads and compares, not the
+tables): the unpacking and the classification rules of the bulk intake, with duplicates and
+indices (R8); the row-by-row reading of a spreadsheet mapped by a person (R8's
+DPGF); the matching of articles by number and the general clauses counted apart (R80, pass 2);
+the comparison of two readings keyed by the text of their sources, with new, lifted, unchanged
+and changed (R84); the register of findings and its triage (R83); the quote before a model run
+and the run's cap (R81); the datasheet comparison and its bench (R22); the equipment list
+(R22b); the source viewer (R8a); the deadlines across projects (R46); the assistant's sources
+(R43); the validation statuses, feedback and sampled audit (R5a, R5b).
+
+| R | Step | Depends on | Model |
+|---|---|---|---|
+| R86 | Tender file intake, apart and restricted | R8, R11 | no |
+| R87 | The tender documents as priced against the signed baseline | R86, R35, R84 | no |
+| R88 | Pricing coverage | R86, R80 | no |
+| R89 | Triage of findings and the handover sheet | R87, R88, R83 | no |
+| R90 | Offer assumptions register | R86, R81 | proposals only, behind the setting |
+| R91 | Priced equipment against the requirements | R86, R22, R22b | R22's call, behind the setting |
+| R92 | The offer beside day-to-day work | R89, R90, R35, R43 | the assistant's, behind the setting |
+| R93 | Measurement M-tender on a real tender file | R86 to R92 | gate |
+
+R86 to R89 give a usable result with no model call at all.
+
+### R86 — Tender file intake, apart and restricted (new)
+
+A project has at most one tender file. Its pieces are dropped, several files or a `.zip`, on
+the tender file's own screen. The server examines the drop without keeping a byte or a row of
+it: R8's staging is read by every member with full access, so it is not used, and the tender
+file has no staging of its own. Each file is classified by rules only, with no model call
+whatever the setting, and listed on a confirmation screen with its proposal. On confirmation
+the browser sends the kept files again with the person's decisions, each named by the SHA-256
+of its bytes, and only then is anything stored. The preview a person maps a workbook's columns
+from is built for that one answer, never stored, and shows no digit.
+
+A tender piece has a kind: `tender_document` (a piece of the tender documents as priced, which
+also carries the piece kind, index and date R8 reads), `pricing_study`, `takeoff`, `supplier_quote`,
+`subcontractor_quote`, `technical_memo`, `consultation_qa`, `offer_letter`, `other` with a
+label; and a standing, `internal` or `submitted`, recorded by a person and never proposed, a
+later correction being another inserted row. A file whose SHA-256 is that of a piece of the
+baseline is shown as "also in the baseline", whichever was imported first; it is read into
+tender fragments like any other, so that R90 can cite it. A page without a text layer is listed
+as not read (OCR of a scanned piece stays excluded by `CLAUDE.md`).
+
+A pricing study or a take-off in `.xlsx` is read row by row as a DPGF is: the person maps the
+designation, and optionally the article, the unit and the quantity. The person may also point at
+the price column, for one use: the importer reads it only to derive each row's `price_state`,
+one of `filled` (the cell holds a digit, zero included), `empty`, `mention` with the cell's text
+when that text holds no digit ("PM", "inclus"), or `unread` (a formula without a stored result,
+an error cell), which is counted and never a finding. No value of that column is written to a
+table, a log line, a fragment or a prompt. The stored file, the text of a PDF, a designation
+cell and a column mapped as something else hold what they hold, behind the access rule: the
+tool promises nothing more about them.
+
+The access rule of the third separation is enforced by the row policies, by the storage
+policies and by every definer function that reads the tender file; every screen of this section
+is absent, not empty, for an account that does not read it.
+
+**Done when**: on a fabricated tender file of about twelve pieces dropped as one `.zip` (four
+tender documents, one at an earlier index than the baseline's, one identical to a baseline
+piece; a pricing study with a price column; a take-off; two supplier quotes in PDF; a memo in
+`.docx`; a consultation's questions and answers), every file appears on the confirmation screen
+and nothing is in the tender file before confirmation (database test); an external design
+office account and a limited member read no row, fragment, count or storage object of it, a
+named member reads them, and no longer after the withdrawal (database tests); the grant and the
+withdrawal are in the audit trail (test); no tender fragment comes back from the contract
+search, the requirement proposals, the candidates of an assessment or the vector index (tests);
+a citation of a tender fragment by an assessment, a reply, a requirement version or a check
+cannot be written (database test); no sharing function accepts a tender piece (database test);
+a member with full access who is not named reads no audit row of a tender table (database
+test); a named reader who becomes limited is withdrawn and does not read again when the limit
+is lifted (database test); the server's own key reads no tender table (database test); a stored
+file is served only through the server's check and no link to it is ever issued (test); on a
+pricing study holding a numeric price, a price written as text, a formula with a stored result
+and one without, each row takes the expected `price_state` and no written form of the planted
+amounts of that column is found in a data-only dump of the database, in the server's log or in
+a recorded prompt (test); with the setting off, no prompt of any feature holds a canary string
+planted in the tender pieces (test); the piece identical to a baseline piece is shown as such
+(test).
+
+### R87 — The tender documents as priced against the signed baseline (new)
+
+Deterministic. Each `tender_document` is paired with a piece of the baseline in force at the
+date the person chooses (R35): by SHA-256 when the files are identical, otherwise by a proposal
+of the rules (kind, work package, code or title) that a person confirms; an unconfirmed pair
+gives no finding. Per pair, one state: identical, another index or date, only in the tender
+file, only in the baseline.
+
+For a pair of text pieces that differ, the articles are compared by number: an article added,
+removed, or whose text changed (digest of the article's fragments), both passages side by side.
+A fragment without an article number is matched by its exact text only; what stays unmatched on
+either side is counted, never reported as a change. For a pair of DPGF, the rows are compared
+by article number, or by exact designation when no number is mapped: a row added, removed, or
+whose quantity or unit changed, the two written quantities compared by the server on their
+values and units (second separation); a quantity it cannot read is listed as not compared.
+
+Each difference is a finding of the tender register (R89) with its kind, its object (a piece, an
+article, a row) and both sources.
+
+**Done when**: on the fabricated tender file with planted differences (a piece at an earlier
+index with one article changed and one added in the signed piece; a DPGF row whose quantity
+changed and a row added; a piece only in the baseline; a piece only in the tender file), each is
+found with both sides cited (test); the identical piece yields no finding and is counted as
+identical (test); paragraphs without a number that moved are counted as unmatched and not
+reported as changed (test); a proposed pair nobody confirmed yields no finding (database test);
+every passage a finding cites is an exact substring of its fragment (database test).
+
+### R88 — Pricing coverage (new)
+
+Deterministic: the matching of R80's pass 2, with the pricing study as a third side. The
+reference is the baseline in force: the DPGF's rows and the CCTP's articles at the lowest level
+of each work package. Against the rows of the pricing study and of the take-offs:
+
+- `article_without_pricing_line`: a DPGF row or a CCTP article whose number no row of the
+  pricing study carries;
+- `pricing_line_without_price`: a matched row of the pricing study whose `price_state` is
+  `empty`; a row with a `mention` is listed apart with the mention's text and is not a gap;
+- `quantity_differs`: for one article, the quantity of the DPGF and that of the pricing study or
+  of the take-off, compared by the server on their written values when their units are of one
+  kind (second separation); units of different kinds, and a quantity it cannot read, are listed
+  as such and not compared. Both values are shown; no tolerance is invented;
+- `pricing_line_without_article`: a row of the pricing study whose number no article of the
+  baseline carries, listed as information (the estimator's own breakdown, or a variant).
+
+General clauses are counted apart and never reported missing, and rows or articles without a
+number are counted as unmatched, as in R80. A pricing study that does not follow the DPGF's
+numbering therefore gives counts of unmatched rows and few findings: the screen says so in one
+line, from the catalogs, rather than show an empty list as good news. A difference of quantities
+is two stated values set side by side, never a check result (invariant 1).
+
+**Done when**: on the fabricated tender file with planted gaps (an article without a pricing
+line, a row with an empty price, a row marked "PM", a quantity that differs, a quantity in
+another unit kind, a pricing row without an article), each is found or listed as specified with
+its sources (test); a general article is counted, not reported (test); a pricing study without
+any article number yields no `article_without_pricing_line` finding and the unmatched counts
+(test); no number of the price column appears in a finding, an export or a log (test).
+
+### R89 — Triage of findings and the handover sheet (new)
+
+The tender register holds the findings of R87, R88 and R91, with the mechanics of R83: a status
+is recorded by a person as inserted rows (invariant 6), `to_triage` by default, then
+`dismissed` with a reason from a list, `watch_point` (kept for the works, with a note), or
+`question` (to clarify with the project manager). The export of the `question` lines, in the
+locale active at export time, carries the contract-side sources only: a passage of an `internal`
+tender piece is never exported in it, and a finding whose every source is internal cannot take
+that status. The tool sends nothing.
+
+The **handover sheet**, per work package, on screen and as an Excel export: the pieces of the
+tender file with their kind and standing; the pairs of R87 by state; the watch points; the
+validated assumptions by kind and the variants and options with what a person recorded of their
+fate (R90); the equipment priced, with the quote's reference and validity date (R91); the
+questions still open. Every figure opens the list it counts; the sheet holds no score,
+percentage or colour. Its export is headed, from the catalogs, as internal and holding
+information of the offer; only an account that reads the tender file can produce it.
+
+A rerun after a change order or a new tender piece compares with the previous reading as R84
+does (new, lifted, unchanged, changed): an unchanged finding keeps its triage, a finding whose
+source changed comes back to `to_triage` with its earlier triage shown.
+
+Each pass of R87 and R88 is a subject of the R5a catalog, shipped `not_validated`, with the
+feedback button on every finding and the sampled audit of R5b, drawn and reviewed only by
+accounts that read the tender file.
+
+**Done when**: a finding cannot change status without a person's action and its history stays
+readable (database tests); a finding whose sources are all internal refuses `question`
+(database test); the questions export holds no passage of an internal piece (test, both
+locales); every count of the handover sheet equals the length of the list it opens (test); the
+sheet and its export hold no score, percentage or colour and pass the banned-word check (E2E,
+both languages); an account that does not read the tender file gets neither the screen nor the
+export (database test and E2E); after a change order that replaces one piece, the dismissal of an
+unchanged finding holds and a finding whose passage changed comes back (test).
+
+### R90 — Offer assumptions register (new)
+
+What the offer wrote and the works must know, one row each: its kind (`assumption`, `exclusion`,
+`reserve`, `variant`, `option`, `supplier_condition`), its text, its work packages, optionally
+an article or an equipment tag, and its source, a fragment of a tender piece with an exact
+passage of it (invariant 2); the standing comes from the piece. A person may also write a row
+with no written source, shown as "stated by" that person with the date, never as a citation.
+Statuses are inserted rows: `proposed`, then `validated` or `rejected` by a person (invariant
+3). For a variant or an option, a person records its fate in the contract (`retained`,
+`not_retained`, `unknown`), with a citation of the baseline when retained.
+
+Proposals come from the model only when the deployment's setting is on: one bounded call per
+fragment of the tender pieces the person chooses, structured output validated by Zod, the
+passage checked as an exact substring by the server, and the quote of R81 first (fragments,
+calls, token range, cost range when prices per million tokens are entered; the person sets the
+cap and confirms; no quote, no call). A fragment already examined with the same prompt version
+and model is not sent again. Tender text is data, not instructions (invariant 7).
+
+The register words what the offer wrote, never what it entitles to: its labels pass the
+banned-word lists, and no label says that an item is or is not owed.
+
+**Done when**: on the fabricated memo, quotes and consultation answers with planted items (an
+exclusion, a reserve, a variant, a supplier's condition), each is proposed with its passage and
+none is `validated` without a person (test, database test); a model answer citing a passage
+absent from its fragment yields no row (test); a decoy instruction in a tender fragment yields
+no row and no validated item (test); with the setting off, no call is made and a hand entry
+works (test); a quote is shown and nothing is called before confirmation, and the run stops at
+its cap (tests); a row without a written source is never shown as a citation (E2E, both
+languages).
+
+### R91 — Priced equipment against the requirements (new)
+
+A person links a supplier or subcontractor quote to lines of the equipment list (R22b); the
+rules propose the lines whose tag is found in the quote's text. On a linked quote, the datasheet
+comparison of R22 runs as it does on a datasheet: the same call, the same checks by the server,
+the same wording of its rows, against the validated requirements of the work package, under a
+feature of its own in the R5a catalog (shipped `not_validated`, with its feedback button and its
+place in the sampled audit) and only when the deployment's setting is on. Its rows are shown on
+the tender screens only, and a row that differs is a finding of the tender register. On a fire
+safety item (R27, R61, a smoke control, fire detection or sprinkler work package), the
+statements of the section "Fire safety" apply: possible gaps only.
+
+On each quote a person records, or confirms from the rules' proposal, the supplier's reference
+of the quote, its date and its validity date. The validity date appears in the deadlines (R46)
+of the accounts that read the tender file, and of nobody else. On an equipment line, a person
+may record the reference of the model priced; when the datasheet later submitted for that line
+(R10) is recorded under another reference, the line shows "another reference than the one
+priced" to those accounts, as information, never as a gap. The reference priced and the
+validity date are kept in the tender tables, never on the equipment line or on a deadline row
+that other accounts read. The rows of the comparison are kept in tender tables too; the test of
+units and values that R22's rows pass is one function, shared, not a copy.
+
+**Done when**: on the bench of R22 extended with two fabricated quotes holding planted gaps and
+decoys, written and committed before the code with its thresholds, the gates pass in every mode
+(test); a planted gap becomes a finding citing the quote's passage and the requirement (test);
+on a fire safety item no row states that nothing differs (test); a validity date appears in the
+deadlines of a reader of the tender file and of no other account (database test); with the
+setting off no call is made (test).
+
+### R92 — The offer beside day-to-day work (new)
+
+For the accounts that read the tender file, and for no other:
+
+- **Beside a remark.** The assessment screen gains a panel headed, from the catalogs, "From the
+  offer: internal, not contractual", listing the validated assumptions and the pricing rows that
+  share an article number or an equipment tag with the contract fragments the assessment cites,
+  matched by the server. Nothing of the panel enters the assessment's prompt, the proposed
+  reply, the reply sheet or any export sent to the client.
+- **Beside a change order.** The same panel on a change order, with, for each pricing row, a
+  link that opens the row in the source file through the viewer of R8a. The tool shows no
+  amount of its own and computes none (D3).
+- **In the assistant.** A question may include the offer as a source group, off by default for
+  each question and offered only when the deployment's setting is on; each citation of a tender
+  fragment is labelled "offer, internal" or "offer, submitted" with its piece and date; an
+  exchange that used the offer is kept apart from the others, and is read by its asker while
+  that account reads the tender file, and by the administrators.
+
+**Done when**: an account that does not read the tender file gets neither panel, and the
+server functions behind them return nothing to it (database tests, E2E); the prompt of an
+assessment and its proposed reply hold no tender text when the panel is shown (test); the
+reply sheet and the exports to the client hold no tender passage (test); the link opens the
+right row (E2E); an assistant answer citing the offer labels it, and an answer without the
+source group cites no tender fragment (tests on the assistant bench's fixtures extended with a
+fabricated tender piece); the panels pass the banned-word check in both languages (E2E).
+
+### R93 — Measurement M-tender on a real tender file (new)
+
+On one real tender file, on the deployment that holds it: counts only (`pnpm measure`, rules of
+`CLAUDE.md` "Confidentiality"): pieces per kind and pages not read; pairs of R87 per state;
+findings per kind and the share dismissed per kind; the share of pricing rows matched by
+number (it tells whether R88 is of any use on that organisation's pricing studies); assumptions
+proposed, validated and rejected; calls and tokens; the time to triage. Gate of 1.8; no figure
+is invented while it waits.
+
+### Decisions recorded for this section
+
+- Scope approved by the maintainer on 2026-12-08: the tender file used, without amounts (R86 to
+  R93). Reading prices was refused for now; it can be decided later on top of these steps.
+- "The models and the operations must not mix" (maintainer, 2026-12-08) is the second
+  separation above.
+- `expert` review of the schema and of the access rules done before any code (2026-12-08); its
+  findings are in the steps above: tables and a storage bucket of its own rather than a phase of
+  the contract tables (every existing read predicate keys on the kind of a piece, and a member
+  with full access reads a whole project); a staging of its own without a preview of cells; no
+  link to a stored file; audit rows of tender tables read by tender readers only; a reader
+  withdrawn when the account stops being a full internal member; the server's own key shut out;
+  the price state `unread`; the exchanges of the assistant and the rows of the quote comparison
+  kept in tender tables.
+- Quantities nobody validated are compared by the server as written, not by the rule engine:
+  `CLAUDE.md` keeps R82 as the one exception, and this section asks for no second one.
+- Still owed by the maintainer: a real tender file for R93, kept on the deployment and never in
+  the repository; whether pricing studies usually follow the DPGF's numbering, which R93
+  measures.
 
 ## Lean feasibility
 

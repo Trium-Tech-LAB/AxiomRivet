@@ -1,0 +1,42 @@
+// R86: the tender file (the file an offer was priced from), kept apart from the contract baseline.
+import type { PieceKind } from "../contract/kinds";
+
+/** What a tender piece is. `tender_document`: a piece of the tender documents as priced. */
+export const TENDER_KINDS = [
+  "tender_document",
+  "pricing_study",
+  "takeoff",
+  "supplier_quote",
+  "subcontractor_quote",
+  "technical_memo",
+  "consultation_qa",
+  "offer_letter",
+  "other",
+] as const;
+export type TenderKind = (typeof TENDER_KINDS)[number];
+
+/** Recorded by a person, never proposed: kept by the contractor, or handed to the client. */
+export const TENDER_STANDINGS = ["internal", "submitted"] as const;
+export type TenderStanding = (typeof TENDER_STANDINGS)[number];
+
+/**
+ * What the price cell of a row holds, never its value: a digit (zero included), nothing, a
+ * mention without a digit ("PM", "inclus"), or something that cannot be read (a formula without
+ * a stored result, an error).
+ */
+export const PRICE_STATES = ["filled", "empty", "mention", "unread"] as const;
+export type PriceState = (typeof PRICE_STATES)[number];
+
+/** The kinds of contract piece a tender document may be: what R8 imports. */
+export const TENDER_PIECE_KINDS = [
+  "cctp",
+  "ccap",
+  "dpgf",
+  "drawing",
+  "schedule",
+  "technical_note",
+  "meeting_minutes",
+  "document_list",
+  "other",
+] as const satisfies readonly PieceKind[];
+export type TenderPieceKind = (typeof TENDER_PIECE_KINDS)[number];
