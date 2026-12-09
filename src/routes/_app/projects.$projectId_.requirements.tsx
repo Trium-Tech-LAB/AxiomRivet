@@ -323,6 +323,18 @@ function RequirementsPage() {
                     )}
                   </span>
                 )}
+                {selected.applies && (
+                  <span data-testid="requirement-applies" className="block font-medium">
+                    {selected.applies.withdrawn
+                      ? t("requirements.appliesWithdrawn", {
+                          number: selected.applies.number ?? "–",
+                        })
+                      : t("requirements.appliesAmended", {
+                          number: selected.applies.number ?? "–",
+                          value: selected.applies.value ?? "–",
+                        })}
+                  </span>
+                )}
                 {selected.indicative && (
                   <span data-testid="requirement-indicative">
                     {" \u00b7 "}

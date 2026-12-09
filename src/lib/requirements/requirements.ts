@@ -8,7 +8,7 @@ import { resolveModel } from "../model-settings/settings.server";
 import { heldPassage, readFragments } from "../reference/held";
 import { KINDS as REGISTER_KINDS, type Kind as RegisterKind } from "../register/calibration";
 import { requireUser } from "../supabase.server";
-import { all } from "../tags/tags.server";
+import { all, allIn } from "../tags/tags.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { proposeRequirements } from "./propose.server";
 import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "./values";
@@ -44,6 +44,11 @@ export type RequirementRow = {
   trades: Trade[];
   /** A version amended by a change order (R35): its number, and whether it is in force then. */
   changeOrder: { number: string; inForce: boolean } | null;
+  /**
+   * The decision that applies today when it is not the one listed: a change order in force
+   * amends or withdraws the requirement, and its reading was decided again since.
+   */
+  applies: { number: string | null; withdrawn: boolean; value: string | null } | null;
   createdAt: string;
 };
 
@@ -157,7 +162,38 @@ export const listRequirements = createServerFn({ method: "GET" })
       supabase,
       (current.data ?? []).map((v) => v.fragment_id as string | null),
     );
+    // Read today only: at a date, the versions listed are already those recorded by then.
+    const appliesOf = new Map<string, RequirementRow["applies"]>();
+    if (!data.asOf) {
+      const other = await all((from, to) =>
+        supabase
+          .rpc("requirements_applying_another", { p_project_id: data.projectId })
+          .order("requirement_id")
+          .range(from, to),
+      );
+      const versions = await allIn(
+        other.map((o) => o.version_id),
+        (chunk, from, to) =>
+          supabase
+            .from("requirement_version")
+            .select("id, requirement_id, status, comparator, threshold, unit, change_order_id")
+            .in("id", chunk)
+            .order("id")
+            .range(from, to),
+      );
+      // A change order that applies while another decision is listed. (A change order listed
+      // while not in force is already said beside it.)
+      for (const v of versions) {
+        if (!v.change_order_id) continue;
+        appliesOf.set(v.requirement_id, {
+          number: changeOrderOf.get(v.change_order_id)?.number ?? null,
+          withdrawn: v.status === "withdrawn",
+          value: v.threshold ? [v.threshold, v.unit].filter(Boolean).join(" ") : null,
+        });
+      }
+    }
     const requirements: RequirementRow[] = (current.data ?? []).map((v) => ({
+      applies: appliesOf.get(v.requirement_id as string) ?? null,
       requirementId: v.requirement_id as string,
       concerns: concernsOf.get(v.requirement_id as string) ?? null,
       fragmentId:

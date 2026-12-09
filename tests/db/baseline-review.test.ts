@@ -946,7 +946,8 @@ describe("contract baseline review (1.7)", () => {
       validation_status: "not_validated",
     });
 
-    // The finding shows its check; a second one is not refused (another deliverable may need it).
+    // One check per finding and deliverable: a second click creates nothing.
+    expect((await create(owner.db)).error?.code).toBe("23505");
     const after = await readRun(owner.db, reviewId);
     expect(after?.findings.find((f) => f.id === total.id)?.checks).toEqual([checkId]);
     expect(

@@ -523,6 +523,7 @@ export const decisionCandidates = createServerFn({ method: "GET" })
 const CHECK_REFUSALS = {
   "42501": "forbidden",
   "23514": "ruleDoesNotApply",
+  "23505": "already",
   AR001: "notValidated",
   AR040: "noWorkPackage",
   AR119: "notDecided",

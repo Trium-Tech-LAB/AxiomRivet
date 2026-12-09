@@ -140,6 +140,22 @@ describe("the version that applies (audit J16)", { timeout: 120_000 }, () => {
     );
     expect(decision).toEqual({ id: laterVersion, threshold: "2,5" });
 
+    // A check run under the change order in force.
+    const { checkId } = await ductCheck(owner.db, s.projectId, s.requirementId);
+    await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    const state = async () =>
+      ok(await owner.db.rpc("checks_as_of", { p_project_id: s.projectId })).find(
+        (c) => c.check_id === checkId,
+      )?.state;
+    const ranUnder = await state();
+    expect(ranUnder).not.toBe("to_revalidate");
+    const other = async () =>
+      ok(await owner.db.rpc("requirements_applying_another", { p_project_id: s.projectId }));
+    // The register lists the decision recorded last, of the earlier change order: it is told
+    // which other version applies today.
+    const applying = [{ requirement_id: s.requirementId, version_id: laterVersion }];
+    expect(await other()).toEqual(applying);
+
     // A later correction of the reading does not undo an amendment in force (R36).
     const reading = ok(
       await decide(
@@ -153,10 +169,21 @@ describe("the version that applies (audit J16)", { timeout: 120_000 }, () => {
     );
     expect((await applies(owner.db, s.requirementId)).id).toBe(laterVersion);
     expect((await applies(owner.db, s.requirementId, day(-25))).id).toBe(reading);
+    // The result was computed against the version that still applies: nothing to run again.
+    // The register lists the correction, and is still told which other version applies today.
+    expect(await state()).toBe(ranUnder);
+    expect(await other()).toEqual(applying);
+    // Not told to an account outside the project.
+    const stranger = await newUser();
+    expect(
+      ok(await stranger.db.rpc("requirements_applying_another", { p_project_id: s.projectId })),
+    ).toEqual([]);
 
     // An amendment a person rejects is not kept: the other change order applies again.
     done(await decide(owner.db, s.requirementId, later.fragmentId, "portée à 2,5 m/s", "rejected"));
     expect((await applies(owner.db, s.requirementId)).id).toBe(earlierVersion);
+    // The version that applies changed under the result: it is to run again.
+    expect(await state()).toBe("to_revalidate");
   });
 });
 
@@ -384,6 +411,29 @@ describe("precedence between the pieces of the contract (audit J16)", () => {
     expect(await outcome(owner.db, sameRank)).toEqual({
       reason: "more_demanding",
       applies: second.requirementId,
+    });
+
+    // A piece ranked by itself takes its own rank, not the rank of its kind.
+    done(
+      await owner.db.rpc("record_precedence_order", {
+        p_project_id: projectId,
+        p_ranks: [
+          { piece_kind: "cctp" },
+          { piece_kind: "dpgf" },
+          { piece_kind: "cctp", document_id: second.documentId },
+        ],
+      }),
+    );
+    const ownRank = ok(
+      await owner.db.rpc("create_precedence_group", {
+        p_project_id: projectId,
+        p_subject: "Main duct, air velocity, a specification ranked last",
+        p_requirement_ids: [second.requirementId, dpgf.requirementId],
+      }),
+    );
+    expect(await outcome(owner.db, ownRank)).toEqual({
+      reason: "higher_rank",
+      applies: dpgf.requirementId,
     });
   });
 });

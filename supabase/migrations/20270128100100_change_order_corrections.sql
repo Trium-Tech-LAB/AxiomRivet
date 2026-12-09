@@ -134,9 +134,10 @@ begin
     and r.requirement_version_id is not null
     -- A version of a change order changes what applies only while that change order is in
     -- force: one effective later is caught at read when its date comes (result_stale).
-    and r.requirement_version_id is distinct from case new.cause
-      when 'change_order' then public.validated_requirement_version(new.requirement_id)
-      else new.id end;
+    -- The same holds for a correction of the reading while a change order in force amends the
+    -- requirement: what applies has not changed, nothing is to run again.
+    and r.requirement_version_id is distinct from
+      public.validated_requirement_version(new.requirement_id);
   return new;
 end;
 $$;
@@ -260,11 +261,13 @@ as $$
   ),
   ranks as (
     -- The order of precedence in force; a piece it does not rank comes after those it ranks.
+    -- A piece the order names by itself takes that rank, before the rank of its kind.
     select b.document_id, (
-      select min(k.rank) from public.precedence_rank k
+      select k.rank from public.precedence_rank k
       where k.order_id = (select o.id from public.precedence_order o, grp
           where o.project_id = grp.project_id order by o.seq desc limit 1)
         and k.piece_kind = b.piece_kind and (k.document_id is null or k.document_id = b.document_id)
+      order by (k.document_id is not null) desc, k.rank limit 1
     ) as rank
     from baseline b
   ),
@@ -281,12 +284,13 @@ as $$
       -- The rank of the piece the requirement was read in, in the order of precedence in force:
       -- a change order that amends it keeps the rank of the piece it amends.
       case when f.phase in ('contract', 'change_order') then (
-        select min(k.rank) from public.precedence_rank k
+        select k.rank from public.precedence_rank k
         join public.document od on od.id = f.document_id
         where k.order_id = (select o.id from public.precedence_order o
             where o.project_id = grp.project_id order by o.seq desc limit 1)
           and k.piece_kind = od.piece_kind
-          and (k.document_id is null or k.document_id = od.id)) end as piece_rank,
+          and (k.document_id is null or k.document_id = od.id)
+        order by (k.document_id is not null) desc, k.rank limit 1) end as piece_rank,
       case when f.phase in ('contract', 'change_order') then f.document_id end
         as origin_document_id,
       v.quantity_kind, v.comparator, public.written_value_number(v.threshold) as threshold,
@@ -390,6 +394,28 @@ as $$
   from judged j, outcome o
   order by j.requirement_id;
 $$;
+
+/**
+ * The requirements whose latest decision is not the one that applies today: a change order in
+ * force amends or withdraws them, and their reading was decided again since. The register lists
+ * the latest decision of each requirement; it shows beside it the decision that applies.
+ * Security invoker: each reader gets the rows it reads.
+ */
+create function public.requirements_applying_another(p_project_id uuid)
+returns table (requirement_id uuid, version_id uuid)
+language sql stable set search_path = '' as $$
+  select r.id, a.id
+  from public.requirement r
+  cross join lateral (select public.requirement_version_applicable(r.id) as id) a
+  where r.project_id = p_project_id
+    and exists (select 1 from public.requirement_version v
+      where v.requirement_id = r.id and v.cause = 'change_order')
+    and a.id is not null
+    and a.id <> (select v.id from public.requirement_version v
+      where v.requirement_id = r.id order by v.seq desc limit 1);
+$$;
+revoke execute on function public.requirements_applying_another from public, anon;
+grant execute on function public.requirements_applying_another to authenticated;
 
 -- J1. The classification prompt names the new kind and tells it from the works planning
 -- (src/lib/intake/prompt.ts "classify-2"): a new version of the feature, not validated until a

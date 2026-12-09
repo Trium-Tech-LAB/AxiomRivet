@@ -201,14 +201,14 @@ isOneToOne: false
                   ]
                 },"baseline_finding_check": {
                   Row: {
-                    "author_id": string,"check_id": string,"created_at": string,"finding_id": string,"finding_key": string,"id": string,"project_id": string,"seq": number
+                    "author_id": string,"check_id": string,"created_at": string,"deliverable_id": string,"finding_id": string,"finding_key": string,"id": string,"project_id": string,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"check_id": string,"created_at"?: string,"finding_id": string,"finding_key": string,"id"?: string,"project_id": string,"seq"?: never
+                    "author_id"?: string,"check_id": string,"created_at"?: string,"deliverable_id": string,"finding_id": string,"finding_key": string,"id"?: string,"project_id": string,"seq"?: never
                   }
                   Update: {
-                    "author_id"?: string,"check_id"?: string,"created_at"?: string,"finding_id"?: string,"finding_key"?: string,"id"?: string,"project_id"?: string,"seq"?: never
+                    "author_id"?: string,"check_id"?: string,"created_at"?: string,"deliverable_id"?: string,"finding_id"?: string,"finding_key"?: string,"id"?: string,"project_id"?: string,"seq"?: never
                   }
                   Relationships: [
                     {
@@ -216,6 +216,12 @@ isOneToOne: false
       columns: ["check_id","project_id"]
 isOneToOne: false
       referencedRelation: "rule_check"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "baseline_finding_check_deliverable_id_project_id_fkey"
+      columns: ["deliverable_id","project_id"]
+isOneToOne: false
+      referencedRelation: "deliverable"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "baseline_finding_check_finding_id_project_id_fkey"
@@ -6163,7 +6169,7 @@ isOneToOne: false
 { Args: { "p_confirm_external"?: boolean,"p_confirmed_parties"?: (string)[],"p_document_id": string,"p_kind": Database["public"]['Enums']["piece_kind"],"p_kind_label": string,"p_reason": string }; Returns: string
                            },
 "correct_work_package_trade":
-{ Args: { "p_reason": string,"p_trade": Database["public"]['Enums']["trade"],"p_work_package_id": string }; Returns: string
+{ Args: { "p_confirm_readers"?: boolean,"p_reason": string,"p_trade": Database["public"]['Enums']["trade"],"p_work_package_id": string }; Returns: string
                            },
 "correctable_kind":
 { Args: { "p_kind": Database["public"]['Enums']["piece_kind"] }; Returns: boolean
@@ -7069,6 +7075,11 @@ isOneToOne: false
                            },
 "requirement_version_applicable":
 { Args: { "p_effective_on"?: string,"p_recorded_at"?: string,"p_requirement_id": string }; Returns: string
+                           },
+"requirements_applying_another":
+{ Args: { "p_project_id": string }; Returns: {
+              "requirement_id": string,"version_id": string
+            }[]
                            },
 "requirements_as_of":
 { Args: { "p_as_of"?: string,"p_project_id": string }; Returns: {

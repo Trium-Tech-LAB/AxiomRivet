@@ -1845,6 +1845,10 @@ export const en = {
       cancel: "Cancel",
     },
     amendedBy: "Amended by change order {number}",
+    appliesAmended:
+      "In force today: change order {number} sets {value}. The decision shown here was recorded later and does not replace it.",
+    appliesWithdrawn:
+      "In force today: change order {number} withdrew this requirement. The decision shown here was recorded later and does not replace it.",
     amendedByNotInForce:
       "Amended by change order {number}, not in force today: the earlier validated version applies.",
     open: "Requirements",
@@ -2176,13 +2180,22 @@ export const en = {
       tradeHint:
         "The trade decides which accounts limited to a domain read the work package, and whether its requirements are fire safety ones.",
       tradeSubmit: "Correct the trade",
+      confirmReaders:
+        "Accounts limited to the domain of the trade {trade} do not read this work package today and will read it, with its pieces, after the correction.",
+      confirmReadersSubmit: "Correct the trade and give them the reading",
       errors: {
         forbidden:
           "Only an administrator or a change manager who reads every work package may correct this.",
         reason: "A correction takes a reason.",
         ranked: "The order of precedence ranks this piece by itself: its kind is kept.",
         separation:
-          "You set up or ran a check of this work package: another person moves it out of a fire safety trade.",
+          "Moving a work package out of a fire safety trade is for a change manager, a checker or an approver who neither set up nor ran a check of it.",
+        exposureChanged:
+          "What the parties read changed while you were confirming: start the correction again.",
+        smokeDeliverable:
+          "A check of this project sits on a deliverable without work package: give that deliverable a work package before the project has smoke control.",
+        confirmReaders:
+          "Confirm that the accounts limited to the domain of the new trade will read this work package.",
         notReplaceable:
           "Refused: the piece is already out of the baseline, or the other one is not its latest index in the baseline.",
         confirmCommon: "Confirm that the piece becomes common to the project.",
@@ -3830,6 +3843,7 @@ export const en = {
         noWorkPackage:
           "This deliverable has no work package, which a project with smoke control asks for: give it one first.",
         notDecided: "First decide this finding through a requirement you validated.",
+        already: "This finding already has its check on this deliverable.",
         passages:
           "Two values of this finding share one passage: create the check by hand on the checks screen.",
         invalid: "Refused.",

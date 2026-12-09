@@ -21,9 +21,12 @@ const REFUSALS = {
   "23514": "reason",
   "23503": "ranked",
   AR002: "separation",
+  AR032: "exposureChanged",
+  AR040: "smokeDeliverable",
   AR050: "notReplaceable",
   AR117: "confirmCommon",
   AR118: "inventoryRead",
+  AR121: "confirmReaders",
 } as const;
 export type CorrectionError = (typeof REFUSALS)[keyof typeof REFUSALS] | "invalid";
 
@@ -162,15 +165,27 @@ export const correctPieceKindFn = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
-/** Corrects the trade of a work package, with the reason; the change is kept. */
+/**
+ * Corrects the trade of a work package, with the reason; the change is kept. Where the new trade
+ * gives the work package to accounts limited to its domain, the correction waits for
+ * `confirmReaders` (`confirmReaders` error first).
+ */
 export const correctTradeFn = createServerFn({ method: "POST" })
-  .validator(z.object({ workPackageId: z.uuid(), trade: z.enum(TRADES), reason }))
+  .validator(
+    z.object({
+      workPackageId: z.uuid(),
+      trade: z.enum(TRADES),
+      reason,
+      confirmReaders: z.boolean().default(false),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("correct_work_package_trade", {
       p_work_package_id: data.workPackageId,
       p_trade: data.trade,
       p_reason: data.reason,
+      p_confirm_readers: data.confirmReaders,
     });
     return outcome(error);
   });

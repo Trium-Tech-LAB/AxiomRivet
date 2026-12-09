@@ -1873,6 +1873,10 @@ export const fr: Messages = {
       cancel: "Annuler",
     },
     amendedBy: "Modifiée par la fiche modificative {number}",
+    appliesAmended:
+      "En vigueur aujourd'hui : la fiche modificative {number} fixe {value}. La décision affichée ici a été enregistrée après et ne la remplace pas.",
+    appliesWithdrawn:
+      "En vigueur aujourd'hui : la fiche modificative {number} a retiré cette exigence. La décision affichée ici a été enregistrée après et ne la remplace pas.",
     amendedByNotInForce:
       "Modifiée par la fiche modificative {number}, pas en vigueur aujourd'hui : la version validée précédente s'applique.",
     open: "Exigences",
@@ -2210,16 +2214,25 @@ export const fr: Messages = {
       tradeHint:
         "Le métier décide des comptes limités à un domaine qui lisent le lot, et si ses exigences relèvent de la sécurité incendie.",
       tradeSubmit: "Corriger le métier",
+      confirmReaders:
+        "Des comptes limités au domaine du métier {trade} ne lisent pas ce lot aujourd'hui et le liront, avec ses pièces, après la correction.",
+      confirmReadersSubmit: "Corriger le métier et leur donner la lecture",
       errors: {
         forbidden:
           "Seul un administrateur ou un responsable des modifications qui lit tous les lots peut corriger cela.",
         reason: "Une correction demande un motif.",
         ranked: "L'ordre de préséance classe cette pièce en propre : son type est conservé.",
         separation:
-          "Vous avez créé ou lancé un contrôle de ce lot : une autre personne le sort d'un métier de sécurité incendie.",
+          "Sortir un lot d'un métier de sécurité incendie revient à un responsable des modifications, un vérificateur ou un approbateur qui n'a ni créé ni lancé une vérification de ce lot.",
         notReplaceable:
           "Refusé : la pièce est déjà hors de la base marché, ou l'autre n'est pas son dernier indice dans la base marché.",
         confirmCommon: "Confirmez que la pièce devient commune au projet.",
+        exposureChanged:
+          "Ce que lisent les intervenants a changé pendant la confirmation : recommencez la correction.",
+        smokeDeliverable:
+          "Une vérification de ce projet porte sur un livrable sans lot : donnez un lot à ce livrable avant que le projet ait du désenfumage.",
+        confirmReaders:
+          "Confirmez que les comptes limités au domaine du nouveau métier liront ce lot.",
         inventoryRead:
           "Un inventaire de ce lot a déjà été lu sous son métier : le métier ne se corrige plus.",
         invalid: "Refusé.",
@@ -3882,6 +3895,7 @@ export const fr: Messages = {
         noWorkPackage:
           "Ce livrable n'a pas de lot, ce qu'un projet avec désenfumage demande : donnez-lui d'abord un lot.",
         notDecided: "Tranchez d'abord ce constat par une exigence que vous avez validée.",
+        already: "Ce constat a déjà sa vérification sur ce livrable.",
         passages:
           "Deux valeurs de ce constat partagent un même passage : créez la vérification à la main sur l'écran des vérifications.",
         invalid: "Refusé.",

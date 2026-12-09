@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runCheck } from "@/lib/checks/run.server";
 import { type AccessProject, accessProject, piece, TERM } from "./access-setup";
@@ -19,6 +20,7 @@ const EXPOSURE = "AR032";
 const BECOMES_COMMON = "AR117";
 const SEPARATION = "AR002";
 const INVENTORY_READ = "AR118";
+const SMOKE_DELIVERABLE = "AR040";
 
 const code = (r: { error: { code?: string } | null }) => r.error?.code;
 
@@ -93,6 +95,36 @@ describe("a later index replaces a piece", () => {
     expect(code(await replace(owner.db, later, docs.cctpC))).toBe(NOT_REPLACEABLE);
     // The piece stays readable.
     expect(await reads(owner.db, docs.cctpC)).toBe(true);
+  });
+
+  it("recorded the wrong way round is undone by putting the piece back", async () => {
+    const { owner, projectId } = t;
+    const first = await piece(owner.db, projectId, "ccap", [], `Le ${TERM}, indice A.`);
+    const second = await piece(owner.db, projectId, "ccap", [], `Le ${TERM}, indice B.`);
+    const replace = (from: string, by: string) =>
+      owner.db.rpc("replace_piece", {
+        p_document_id: from,
+        p_by_document_id: by,
+        p_reason: "Nouvel indice",
+      });
+    // The later index was taken out in place of the earlier one.
+    done(await replace(second, first));
+    expect(code(await replace(first, second))).toBe(NOT_REPLACEABLE);
+
+    // Put back into the baseline, it is a piece like any other again.
+    done(
+      await owner.db.rpc("record_baseline_entry", {
+        p_document_id: second,
+        p_in_baseline: true,
+        p_effective_on: new Date().toISOString().slice(0, 10),
+        p_reason: "Remplacement saisi a l'envers",
+      }),
+    );
+    done(await replace(first, second));
+    expect(code(await replace(second, first))).toBe(NOT_REPLACEABLE);
+    const now = await inForce();
+    expect(now).toContain(second);
+    expect(now).not.toContain(first);
   });
 });
 
@@ -182,6 +214,90 @@ describe("a piece is detached from a work package", () => {
         p_work_package_id: wp.C,
       }),
     );
+  });
+
+  it("takes the file with it, whatever the intake said of its work packages", async () => {
+    const { owner, projectId, wp } = t;
+    // A piece of packages A and C that came through an intake naming A.
+    const staged = await piece(owner.db, projectId, "ccap", [], `Le ${TERM} des lots A et C.`);
+    for (const packageId of [wp.A, wp.C])
+      done(
+        await owner.db.rpc("link_document_work_package", {
+          p_document_id: staged,
+          p_work_package_id: packageId,
+        }),
+      );
+    const { storage_path: path, sha256 } = ok(
+      await owner.db.from("document").select("storage_path, sha256").eq("id", staged).single(),
+    );
+    ok(
+      await serviceClient()
+        .from("intake_file")
+        .insert({
+          project_id: projectId,
+          batch_id: randomUUID(),
+          ordinal: 0,
+          path: "lot-a/piece.pdf",
+          file_name: "piece.pdf",
+          sha256: sha256 as string,
+          byte_size: 6,
+          work_package_ids: [wp.A],
+          created_by: owner.userId,
+        })
+        .select("id")
+        .single(),
+    );
+    const readsFile = async (db: typeof owner.db) =>
+      ok(await db.rpc("can_read_object", { p_name: path as string }));
+    // The account limited to package A reads the piece and its file.
+    expect(await reads(t.limited.db, staged)).toBe(true);
+    expect(await readsFile(t.limited.db)).toBe(true);
+
+    done(
+      await owner.db.rpc("unlink_document_work_package", {
+        p_document_id: staged,
+        p_work_package_id: wp.A,
+        p_reason: "Erreur de lot",
+      }),
+    );
+    expect(await reads(t.limited.db, staged)).toBe(false);
+    expect(await readsFile(t.limited.db)).toBe(false);
+    expect(await readsFile(owner.db)).toBe(true);
+  });
+
+  it("does not hold back the deletion of its project", async () => {
+    const owner = await newUser();
+    const projectId = ok(
+      await owner.db.from("project").insert({ name: "Deleted" }).select("id").single(),
+    ).id;
+    const packageId = ok(
+      await owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "A",
+        p_name: "Lot A",
+        p_trade: "hvac",
+      }),
+    );
+    const linked = await piece(owner.db, projectId, "cctp", [packageId], `Le ${TERM} du lot A.`);
+    const detached = await piece(owner.db, projectId, "cctp", [packageId], `Le ${TERM} detache.`);
+    done(
+      await owner.db.rpc("unlink_document_work_package", {
+        p_document_id: detached,
+        p_work_package_id: packageId,
+        p_reason: "Erreur de lot",
+        p_confirm_common: true,
+      }),
+    );
+    // A link alone is still not deleted.
+    expect(() =>
+      ownerSql(`delete from public.document_work_package where document_id = '${linked}'`),
+    ).toThrow(/insert-only/);
+    ownerSql(`delete from public.project where id = '${projectId}'`);
+    expect(
+      ownerSql(
+        `select count(*) from public.document_work_package where document_id = '${linked}'`,
+      ).trim(),
+    ).toBe("0");
   });
 });
 
@@ -288,6 +404,33 @@ describe("the kind of a piece is corrected", () => {
     expect(await reads(t.do2.db, docs.ccapA)).toBe(false);
   });
 
+  it("asks again when a share recorded for a design office holds again", async () => {
+    const { owner, projectId, parties } = t;
+    // A note of no work package, shared by hand with design office DO2.
+    const note = await piece(owner.db, projectId, "technical_note", [], `Note sur le ${TERM}.`);
+    done(
+      await owner.db.rpc("share_document", {
+        p_document_id: note,
+        p_party_id: parties.Y,
+        p_action: "share",
+      }),
+    );
+    expect(await reads(t.do2.db, note)).toBe(true);
+    // As a CCAP it is shared with nobody, whatever was recorded.
+    done(await correct(owner.db, note, "ccap"));
+    expect(await reads(t.do2.db, note)).toBe(false);
+
+    // Back to a kind that is shared: the share holds again, which is confirmed first.
+    const exposure = ok(
+      await owner.db.rpc("kind_exposure", { p_document_id: note, p_kind: "technical_note" }),
+    );
+    expect(exposure.map((p) => p.party_id)).toEqual([parties.Y]);
+    expect(code(await correct(owner.db, note, "technical_note"))).toBe(EXPOSURE);
+    expect(await reads(t.do2.db, note)).toBe(false);
+    done(await correct(owner.db, note, "technical_note", { confirm: true, parties: [parties.Y] }));
+    expect(await reads(t.do2.db, note)).toBe(true);
+  });
+
   it("keeps the kind of a piece an order of precedence ranks by itself", async () => {
     const { owner, projectId, docs } = t;
     done(
@@ -369,8 +512,17 @@ describe("the trade of a work package is corrected", () => {
         p_work_package_id: packageId,
       }),
     );
-    const { checkId } = await ductCheck(owner.db, projectId, requirementId);
+    const { checkId, deliverableId } = await ductCheck(owner.db, projectId, requirementId);
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
+    // An administrator who holds none of the roles that lift a fire safety mark.
+    const administrator = await newUser();
+    done(
+      await owner.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: administrator.email,
+        p_role: "administrator",
+      }),
+    );
     const shown = async () =>
       ok(
         await owner.db
@@ -392,6 +544,15 @@ describe("the trade of a work package is corrected", () => {
       });
     expect(await shown()).toEqual({ rule: "duct_air_velocity_max", displayed_state: "satisfied" });
 
+    // A project with smoke control has no check on a deliverable without work package.
+    expect(code(await correct(owner.db, "smoke_control"))).toBe(SMOKE_DELIVERABLE);
+    done(
+      await owner.db.rpc("set_work_package", {
+        p_table: "deliverable",
+        p_row_id: deliverableId,
+        p_work_package_id: packageId,
+      }),
+    );
     // Into a fire safety trade: the result its check showed is masked and to run again.
     done(await correct(owner.db, "smoke_control"));
     expect(await shown()).toEqual({
@@ -403,6 +564,8 @@ describe("the trade of a work package is corrected", () => {
     // Out of it: the mark the package gave is lifted, which is not for the account that set up
     // or ran a check of the package.
     expect(code(await correct(owner.db, "hvac"))).toBe(SEPARATION);
+    // Nor for an administrator who is neither change manager, checker nor approver.
+    expect(code(await correct(administrator.db, "hvac"))).toBe(SEPARATION);
     done(await correct(manager.db, "hvac"));
     expect(await shown()).toEqual({ rule: "duct_air_velocity_max", displayed_state: "satisfied" });
   }, 180_000);

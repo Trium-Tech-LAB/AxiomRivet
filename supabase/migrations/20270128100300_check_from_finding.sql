@@ -11,6 +11,7 @@
 -- Access: an account that reads every work package (it reads the findings) with the producer
 -- role (create_check and enter_check_input ask for it themselves). Error codes: 42501 refusal;
 -- 22023 a finding that is not a table computation; AR119 a finding not decided on a requirement;
+-- 23505 the finding already has its check on this deliverable;
 -- AR120 a finding whose passages cannot be told apart per value (two values cited by the same
 -- passage): the check is then created by hand; those of create_check (AR001, 23514).
 
@@ -21,14 +22,17 @@ create table public.baseline_finding_check (
   finding_id uuid not null,
   finding_key text not null check (finding_key ~ '^[0-9a-f]{64}$'),
   check_id uuid not null unique,
+  deliverable_id uuid not null,
   author_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   foreign key (finding_id, project_id) references public.baseline_finding (id, project_id),
   foreign key (check_id, project_id) references public.rule_check (id, project_id)
-    on delete cascade
+    on delete cascade,
+  foreign key (deliverable_id, project_id) references public.deliverable (id, project_id)
 );
-create index baseline_finding_check_key_idx
-  on public.baseline_finding_check (project_id, finding_key);
+-- One check per finding and deliverable: a second click creates nothing.
+create unique index baseline_finding_check_key_idx
+  on public.baseline_finding_check (project_id, finding_key, deliverable_id);
 
 create trigger baseline_finding_check_refuse_update before update on public.baseline_finding_check
   for each row execute function public.refuse_update();
@@ -80,6 +84,14 @@ begin
     raise exception 'only a computation on a table gives a check'
       using errcode = 'invalid_parameter_value';
   end if;
+  if exists (
+    select 1 from public.baseline_finding_check k
+    where k.project_id = v_finding.project_id and k.finding_key = v_finding.finding_key
+      and k.deliverable_id = p_deliverable_id
+  ) then
+    raise exception 'this finding already has its check on this deliverable'
+      using errcode = 'unique_violation';
+  end if;
   -- The latest triage of the finding, by its key as the review reads it: a decision on a
   -- requirement version its author validated on a source of the finding (the triage's guard).
   select t.* into v_triage from public.baseline_finding_triage t
@@ -120,8 +132,9 @@ begin
       using errcode = 'AR120';
   end if;
   insert into public.baseline_finding_check (project_id, finding_id, finding_key, check_id,
-    author_id)
-  values (v_finding.project_id, v_finding.id, v_finding.finding_key, v_check_id, auth.uid());
+    deliverable_id, author_id)
+  values (v_finding.project_id, v_finding.id, v_finding.finding_key, v_check_id,
+    p_deliverable_id, auth.uid());
   return v_check_id;
 end;
 $$;

@@ -196,7 +196,7 @@ export function PieceCorrections({ piece, contract }: { piece: Piece; contract: 
           </div>
         </CorrectionForm>
       )}
-      {piece.withdrawn && !piece.withdrawn.replaced && (
+      {piece.withdrawn && (
         <CorrectionForm
           name="put-back"
           title={t("contract.corrections.putBack")}
@@ -355,9 +355,45 @@ export function TradeCorrection({
   );
   const correct = useServerFn(correctTradeFn);
   const [trade, setTrade] = useState<Trade | "">("");
+  // Accounts limited to the domain of the new trade would read the work package: asked again,
+  // with the trade and the reason kept.
+  const [readers, setReaders] = useState<{ trade: Trade; reason: string } | null>(null);
+  const change = async (to: Trade, reason: string, confirmReaders: boolean) => {
+    setReaders(null);
+    const done = await correct({
+      data: { workPackageId: workPackage.id, trade: to, reason, confirmReaders },
+    });
+    if (!done.ok && done.error === "confirmReaders") setReaders({ trade: to, reason });
+    return done;
+  };
   return (
     <div className="flex flex-col gap-2 text-sm">
       {errorAlert}
+      {readers && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-lg bg-muted p-2"
+          data-testid="confirm-trade-readers"
+        >
+          <span>
+            {t("contract.corrections.confirmReaders", { trade: t(`trades.${readers.trade}`) })}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={async () => {
+                if (await run(() => change(readers.trade, readers.reason, true))) onDone();
+              }}
+            >
+              {t("contract.corrections.confirmReadersSubmit")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setReaders(null)}>
+              {t("contract.cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
       <CorrectionForm
         name="trade"
         title={t("contract.corrections.trade", { code: workPackage.code })}
@@ -365,11 +401,7 @@ export function TradeCorrection({
         submit={t("contract.corrections.tradeSubmit")}
         disabled={busy || !trade}
         onSubmit={async (reason) => {
-          if (
-            trade &&
-            (await run(() => correct({ data: { workPackageId: workPackage.id, trade, reason } })))
-          )
-            onDone();
+          if (trade && (await run(() => change(trade, reason, false)))) onDone();
         }}
       >
         <div className="flex flex-col gap-1">

@@ -30,7 +30,8 @@
 -- Error codes: 42501 refusal; 22023 a correction that makes no sense (same kind, another
 -- project, a kind that is not read as text); AR050 a piece already replaced or out of the
 -- baseline; AR032 and AR117 above; AR002 above; AR118 a work package whose inventories were read
--- under its trade keeps it; 23503 a piece an order of precedence ranks by
+-- under its trade keeps it; AR121 accounts limited to a domain would read the work package:
+-- confirm; AR040 a check on a deliverable without work package bars smoke control; 23503 a piece an order of precedence ranks by
 -- itself keeps its kind.
 
 -- 1. A later index replaces an earlier one --------------------------------------------------------
@@ -178,9 +179,11 @@ $$;
 
 -- A link is deleted by unlink_document_work_package alone, which names it for its transaction.
 create function public.document_work_package_refuse_delete() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 begin
-  if nullif(current_setting('axiomrivet.unlink', true), '') is distinct from old.id::text then
+  -- Rows leave with their project, as those of every insert-only table (refuse_delete).
+  if exists (select 1 from public.project p where p.id = old.project_id)
+     and nullif(current_setting('axiomrivet.unlink', true), '') is distinct from old.id::text then
     raise exception 'document_work_package is insert-only' using errcode = 'insufficient_privilege';
   end if;
   return old;
@@ -261,7 +264,15 @@ language sql stable security definer set search_path = '' as $$
     and public.has_role(d.project_id,
       array['administrator', 'change_manager']::public.project_role[])
     and public.access_level(d.project_id) = 'full'
-    and public.shareable_kind(d.type, p_kind) and public.default_external_kind(d.type, p_kind)
+    and public.shareable_kind(d.type, p_kind)
+    and ((
+      -- A share recorded for this party, void while the kind is one never shared, holds again.
+      not public.shareable_kind(d.type, d.piece_kind)
+      and coalesce((
+        select s.action = 'share' from public.document_share s
+        where s.document_id = d.id and s.party_id = y.id order by s.seq desc limit 1), false)
+    ) or (
+    public.default_external_kind(d.type, p_kind)
     and not (public.shareable_kind(d.type, d.piece_kind)
       and public.default_external_kind(d.type, d.piece_kind))
     and exists (
@@ -275,7 +286,7 @@ language sql stable security definer set search_path = '' as $$
         or exists (
           select 1 from public.invitation i
           where i.party_id = y.id and i.accepted_at is null and i.withdrawn_at is null
-            and i.expires_at > now() and l.work_package_id = any (i.work_package_ids))))
+            and i.expires_at > now() and l.work_package_id = any (i.work_package_ids))))))
   order by 2;
 $$;
 
@@ -376,7 +387,8 @@ for each row when (new.trade is distinct from old.trade)
 execute function public.work_package_trade_recorded();
 
 create function public.correct_work_package_trade(
-  p_work_package_id uuid, p_trade public.trade, p_reason text
+  p_work_package_id uuid, p_trade public.trade, p_reason text,
+  p_confirm_readers boolean default false
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -412,8 +424,41 @@ begin
     raise exception 'an inventory of this work package was read under its trade: the trade is no longer corrected'
       using errcode = 'AR118';
   end if;
+  -- Into smoke control: a check on a deliverable without work package is refused in a project
+  -- with smoke control (AR040), so none may be left behind by the correction.
+  if p_trade = 'smoke_control' and exists (
+    select 1 from public.rule_check c
+    join public.deliverable d on d.id = c.deliverable_id
+    where c.project_id = v_package.project_id and d.work_package_id is null
+  ) then
+    raise exception 'a check of this project is on a deliverable without work package: give it one before the project has smoke control'
+      using errcode = 'AR040';
+  end if;
+  -- The trade decides which internal accounts limited to a domain read the work package (R11).
+  -- Where the correction gives it to such accounts, it is confirmed first, as a link is.
+  if not coalesce(p_confirm_readers, false) and exists (
+    select 1 from public.party_member m
+    join public.account_domain a on a.user_id = m.user_id
+    where m.project_id = v_package.project_id and m.revoked_at is null
+      and a.domain = public.trade_domain_of(p_trade)
+      and public.domain_limited(v_package.project_id, m.user_id)
+      and not exists (
+        select 1 from public.account_domain b
+        where b.user_id = m.user_id and b.domain = public.trade_domain_of(v_package.trade))
+  ) then
+    raise exception 'accounts limited to the domain of this trade will read the work package: confirm it'
+      using errcode = 'AR121';
+  end if;
   -- Out of a fire safety trade: its requirements lose the mark their package gave them, which is
-  -- a lift of that mark on each of them, with the separation a lift takes.
+  -- a lift of that mark on each of them: for the roles that lift a mark, with the separation a
+  -- lift takes.
+  if v_package.trade in ('smoke_control', 'sprinkler', 'low_current')
+     and p_trade not in ('smoke_control', 'sprinkler', 'low_current')
+     and not public.has_role(v_package.project_id,
+       array['change_manager', 'checker', 'approver']::public.project_role[]) then
+    raise exception 'a work package leaves a fire safety trade by a change manager'
+      using errcode = 'AR002';
+  end if;
   if v_package.trade in ('smoke_control', 'sprinkler', 'low_current')
      and p_trade not in ('smoke_control', 'sprinkler', 'low_current')
      and exists (
@@ -440,7 +485,88 @@ begin
 end;
 $$;
 
--- 5. Grants ---------------------------------------------------------------------------------------
+-- 5. What reads a corrected piece ------------------------------------------------------------------
+
+-- A piece replaced by a later index. A replacement is undone by putting the piece back into the
+-- baseline after it left it (replace_piece recorded the wrong way round): the orders and a new
+-- replacement then read the piece as the latest index again.
+create or replace function public.piece_revised(p_document_id uuid)
+returns boolean
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select public.require_aal2();
+  select exists (
+      select 1 from public.piece_revision r
+      where r.document_id = p_document_id
+        -- Undone when, since it was recorded, the piece left the baseline and a person put it
+        -- back: a replacement recorded the wrong way round is corrected so.
+        and not coalesce((
+          select l.in_baseline and exists (
+            select 1 from public.baseline_entry o
+            where o.document_id = p_document_id and not o.in_baseline
+              and o.recorded_at >= r.created_at and o.seq < l.seq)
+          from public.baseline_entry l
+          where l.document_id = p_document_id order by l.seq desc limit 1), false))
+    or coalesce((
+      select b.superseded_by_document_id is not null from public.baseline_entry b
+      where b.document_id = p_document_id order by b.seq desc limit 1
+    ), false);
+$$;
+
+-- The file of a piece follows the corrections of the piece: the intake's own reading rule, fixed
+-- when the file was staged, no longer gives a file whose piece the account does not read.
+create or replace function public.can_read_object(p_name text)
+returns boolean
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select public.require_aal2();
+  select coalesce((
+    select case
+      when l.level is null then false
+      when l.level = 'full' then true
+      else exists (
+          select 1 from public.document d
+          where d.project_id = p.id and d.storage_path = p_name and public.can_read_document(d.id)
+            and (l.level <> 'limited' or not public.holds_hidden_row(d.id))
+        )
+        or (l.level = 'limited' and exists (
+          select 1 from public.comment c
+          where c.project_id = p.id and c.snapshot_path = p_name
+            and public.in_scope(p.id, c.work_package_id)
+            and public.can_read_document(c.document_id)
+        ))
+        or (l.level = 'external' and exists (
+          select 1 from public.comment c
+          where c.project_id = p.id and c.snapshot_path = p_name
+            and c.id in (select public.external_remarks())
+        ))
+        or exists (
+          select 1 from public.intake_file i
+          where i.project_id = p.id and p.id::text || '/' || i.sha256 = p_name
+            and public.can_read_intake(p.id, i.work_package_ids)
+            -- Once the file is a piece, its own readers decide (first branch): its links, and
+            -- its kind, can have been corrected since the intake.
+            and not exists (
+              select 1 from public.document d
+              where d.project_id = p.id and d.storage_path = p_name)
+        )
+        or exists (
+          select 1 from public.index_file f
+          where f.project_id = p.id and f.storage_path = p_name
+            and f.entry_id in (select public.readable_entries())
+        )
+    end
+    from public.project p
+    cross join lateral (select public.access_level(p.id) as level) l
+    where p.id::text = (storage.foldername(p_name))[1]
+  ), false);
+$$;
+
+-- 6. Grants ---------------------------------------------------------------------------------------
 
 revoke execute on function public.replace_piece, public.unlink_document_work_package,
   public.correctable_kind, public.kind_exposure, public.correct_piece_kind,
