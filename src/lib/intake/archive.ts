@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import { ImportError, startsWith } from "../import-error";
 import { MAX_UPLOAD_BYTES } from "../specification/import.server";
+import { cleanText } from "../text";
 
 /**
  * Limits of one drop (files, a folder or .zip archives, all counted after unpacking). An archive
@@ -125,4 +126,38 @@ export function unpackZip(
     path: `${archivePath}/${name.replace(/\\/g, "/")}`,
     bytes: content,
   }));
+}
+
+/**
+ * The files of one drop, archives unpacked within the drop's budget, operating-system leftovers
+ * left out. Throws the ImportError of an unsafe or oversized archive, or `dropTooLarge`. A file
+ * over the size cap stays listed, with `fileTooLarge`: it is shown, never read.
+ */
+export function expandDrop(
+  dropped: DroppedFile[],
+): (DroppedFile & { error: "fileTooLarge" | null })[] {
+  const files: (DroppedFile & { error: "fileTooLarge" | null })[] = [];
+  let total = 0;
+  for (const item of dropped) {
+    const path =
+      cleanText(item.path).replace(/\\/g, "/").replace(/^\/+/, "").slice(0, 1000) || "file";
+    if (isJunk(path)) continue;
+    // An archive is unpacked within what is left of the drop's budget, never past it.
+    const entries = /\.zip$/i.test(path)
+      ? unpackZip(path, item.bytes, {
+          files: INTAKE_LIMITS.maxFiles - files.length,
+          bytes: INTAKE_LIMITS.maxTotalBytes - total,
+        })
+      : [{ path, bytes: item.bytes }];
+    for (const entry of entries) {
+      total += entry.bytes.length;
+      files.push({
+        ...entry,
+        error: entry.bytes.length > INTAKE_LIMITS.maxFileBytes ? "fileTooLarge" : null,
+      });
+    }
+    if (files.length > INTAKE_LIMITS.maxFiles || total > INTAKE_LIMITS.maxTotalBytes)
+      throw new ImportError("dropTooLarge");
+  }
+  return files;
 }
