@@ -2706,7 +2706,7 @@ export const fr: Messages = {
       code: "code {code}",
       noCode: "sans code",
       deciding: "décide pour l’indice",
-      rule: "Le code le plus sévère décide : refusé, puis à reprendre, puis un code non lu, puis accepté. L’indice n’est clos que si chaque fichier se lit comme accepté.",
+      rule: "Le fichier reçu en dernier décide pour l’indice, même si un fichier antérieur le refusait : la date de retour la plus récente, puis le fichier ajouté en dernier. Les fichiers antérieurs restent listés avec leurs codes et leurs remarques.",
       add: "Ajouter un autre fichier retourné pour cet indice",
       from: "Fichier : {file}",
     },

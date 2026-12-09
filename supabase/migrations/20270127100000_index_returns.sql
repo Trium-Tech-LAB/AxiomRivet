@@ -4,10 +4,10 @@
 -- be returned by several files: each reviewer sends its own sheet or its own annotated copy, and
 -- a late one arrives after the others. Until now the second file was refused.
 --
--- What an index's returns say together (maintainer's choice asked on 2026-12-09, the cautious
--- reading built): the most severe code decides. Refused comes before resubmit, then a code
--- nobody reads (none, or one the project does not map), then accepted: an index is closed only
--- when every file returned for it reads as accepted. On a tie the earliest file decides.
+-- What an index's returns say together (maintainer's choice, 2026-12-09): the file received
+-- last decides, even when an earlier file refused the index. Received last is the latest date
+-- of return (the day a file was attached when it has none), then the file attached last. The
+-- files returned before it stay listed with their codes, and their remarks stay the entry's.
 --
 -- The register's state names that deciding return (`return_id`, `return_document_id`,
 -- `return_code`), counts the remarks of every file of the index, and says how many files it has
@@ -16,15 +16,6 @@
 -- 1. An index takes several files; a file still attaches once to an index. ---------------------
 
 alter table public.review_return drop constraint review_return_submission_id_key;
-
-/** The order of severity of what a review code means; a code nobody reads sits above accepted. */
-create function public.review_meaning_rank(p_meaning public.review_meaning) returns integer
-language sql immutable as $$
-  select case p_meaning when 'refused' then 4 when 'resubmit' then 3 when 'accepted' then 1
-    else 2 end;
-$$;
-revoke execute on function public.review_meaning_rank from public, anon;
-grant execute on function public.review_meaning_rank to authenticated;
 
 /**
  * A file is returned for an index the register still holds open: the entry's current index, once
@@ -100,8 +91,8 @@ with cur as (
     order by v.seq desc limit 1
   ) dep on true
   -- The return that decides for the current index: an index may be returned by several files
-  -- (one per reviewer), and the most severe reading of their codes is the index's. A file whose
-  -- code is not read counts above an accepted one: the index is not closed on a code nobody read.
+  -- (one per reviewer), and the file received last is the one read. When its code is not read,
+  -- the index waits for that code, whatever the earlier files said.
   left join lateral (
     select r.id, r.document_id, r.submission_id, k.code as review_code, k.meaning
     from public.submission s
@@ -116,7 +107,8 @@ with cur as (
           as meaning
     ) k
     where s.project_id = e.project_id and s.document_code = e.code and s.revision = d.index_label
-    order by public.review_meaning_rank(k.meaning) desc, r.created_at, r.id
+    order by coalesce(r.returned_on, (r.created_at at time zone 'UTC')::date) desc,
+      r.created_at desc, r.id desc
     limit 1
   ) ret on true
   left join lateral (
@@ -202,10 +194,10 @@ left join lateral (
     where c.return_id = r.id order by c.seq desc limit 1
   ) entered on true
   where x.project_id = s.project_id and x.document_code = s.code
-  -- Of the latest index, the return that decides (the most severe reading, as above).
+  -- Of the latest index, the return that decides (the file received last, as above).
   order by char_length(x.revision) desc, x.revision collate "C" desc,
-    public.review_meaning_rank(public.review_code_meaning_of(s.project_id,
-      coalesce(entered.code, r.review_code))) desc, r.created_at, r.id
+    coalesce(r.returned_on, (r.created_at at time zone 'UTC')::date) desc,
+    r.created_at desc, r.id desc
   limit 1
 ) latest on true
 left join lateral (
@@ -341,7 +333,7 @@ begin
     raise exception 'a review code is named' using errcode = 'invalid_parameter_value';
   end if;
   perform 1 from public.register_entry e where e.id = p_entry_id for no key update;
-  -- The return that keeps the index waiting: the earliest of its files whose code is not read.
+  -- The return that keeps the index waiting: the file received last, whose code is not read.
   select s.step, s.return_id into v_step, v_return
   from public.register_entry_state s where s.entry_id = p_entry_id;
   if v_step is distinct from 'code' then
@@ -468,12 +460,12 @@ as $$
     left join public.submission s on s.project_id = p_project_id and s.document_code = e.code
       and s.revision = dp.index_label
     -- Several files may return one index: the review ends with the last of them, and reads as
-    -- the most severe of their codes.
+    -- that file's code.
     left join lateral (
       select r.id, r.review_code, max(r.returned_on) over () as returned_on
       from public.review_return r where r.submission_id = s.id
-      order by public.review_meaning_rank(
-        public.review_code_meaning_of(p_project_id, r.review_code)) desc, r.created_at, r.id
+      order by coalesce(r.returned_on, (r.created_at at time zone 'UTC')::date) desc,
+        r.created_at desc, r.id desc
       limit 1
     ) rr on true
     left join states st on st.entry_id = dp.entry_id
