@@ -62,6 +62,11 @@ export function quoteFor(
     const n = promptChars(pass, f);
     return n === null ? [] : [n];
   });
+  return quoteFromSizes(calls, sizes, price);
+}
+
+/** The quote of `calls` calls whose prompts have these sizes, in characters (R81, R90). */
+export function quoteFromSizes(calls: number, sizes: number[], price: Price | null): Quote {
   // The fragments left are not known one by one here: the mean prompt of the scope, times calls.
   const mean = sizes.length === 0 ? 0 : sizes.reduce((a, b) => a + b, 0) / sizes.length;
   const inputTokens = {

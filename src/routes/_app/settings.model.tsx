@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { Hint } from "@/components/Hint";
+import { TenderModelSetting } from "@/components/tender/TenderModelSetting";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,12 +17,13 @@ import {
 } from "@/lib/model-settings/settings";
 import type { ModelSettingsView } from "@/lib/model-settings/settings.server";
 import { MODEL_TASKS, type ModelTask, OVERRIDE_TASKS } from "@/lib/model-settings/tasks";
+import { getTenderModelSetting } from "@/lib/tender/tender";
 
 export const Route = createFileRoute("/_app/settings/model")({
   loader: async () => {
-    const loaded = await getModelSettings();
+    const [loaded, tenderModel] = await Promise.all([getModelSettings(), getTenderModelSetting()]);
     // The prices a quote reads: shown with the settings, to the administrators who record them.
-    return { loaded, prices: loaded.ok ? await getModelPrices() : [] };
+    return { loaded, tenderModel, prices: loaded.ok ? await getModelPrices() : [] };
   },
   component: ModelSettingsPage,
 });
@@ -31,7 +33,7 @@ type TestResult = Awaited<ReturnType<typeof testModelConnection>>;
 
 function ModelSettingsPage() {
   const t = useT();
-  const { loaded, prices } = Route.useLoaderData();
+  const { loaded, prices, tenderModel } = Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("modelSettings.title")}</h1>
@@ -43,6 +45,7 @@ function ModelSettingsPage() {
       ) : (
         <p className="text-sm">{t("modelSettings.forbidden")}</p>
       )}
+      {tenderModel && <TenderModelSetting setting={tenderModel} />}
     </section>
   );
 }

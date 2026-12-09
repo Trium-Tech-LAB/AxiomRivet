@@ -1,9 +1,12 @@
 // R86: the tender file's own screen. Every read goes through the caller's session and the row
 // policies; an account that does not read the tender file gets `null`, and the screen is absent.
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { INTAKE_LIMITS } from "../intake/archive";
 import { requireUser } from "../supabase.server";
+import { createTenderAudit, readTenderAudits, recordTenderVerdict } from "./audit.server";
 import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
 import { readTenderCoverage, runTenderCoverage } from "./coverage.server";
 import {
@@ -13,7 +16,41 @@ import {
   type TenderDecision,
   tenderDecisionSchema,
 } from "./import.server";
-import { TENDER_STANDINGS } from "./kinds";
+import { TENDER_ITEM_FATES } from "./items";
+import {
+  advanceOfferRun,
+  decideOfferItem,
+  quoteOfferItems,
+  readOfferItems,
+  readTenderModelSetting,
+  recordOfferFate,
+  recordOfferItem,
+  setTenderModelSetting,
+  startOfferRun,
+  stopOfferRun,
+} from "./items.server";
+import { TENDER_ITEM_KINDS, TENDER_STANDINGS } from "./kinds";
+import {
+  readTenderQuotes,
+  recordPricedReference,
+  recordQuoteDetail,
+  runQuoteComparison,
+  setQuoteLine,
+} from "./quotes.server";
+import {
+  COMMON,
+  TENDER_CHANGES,
+  TENDER_DISMISS_REASONS,
+  TENDER_PASSES,
+  TENDER_TRIAGE,
+} from "./register";
+import {
+  exportTenderHandover,
+  exportTenderQuestions,
+  readTenderHandover,
+  readTenderRegister,
+  triageTenderFinding,
+} from "./register.server";
 import { readTenderFile } from "./view.server";
 
 /** The tender file of a project, or null for an account that does not read it. */
@@ -196,4 +233,263 @@ export const runTenderCoverageFn = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     const result = await runTenderCoverage(supabase, data.projectId, data.effectiveOn);
     return result.ok ? { ok: true as const } : result;
+  });
+
+/** What the address of the register may ask for; anything else is read as "all". */
+export const registerFilter = z.object({
+  status: z.enum(TENDER_TRIAGE).optional(),
+  pass: z.enum(TENDER_PASSES).optional(),
+  change: z.enum(TENDER_CHANGES).optional(),
+  workPackage: z.union([z.uuid(), z.literal(COMMON)]).optional(),
+  listed: z.enum(["gaps", "information"]).optional(),
+});
+
+/**
+ * R89: the tender register, or null for an account that does not read the tender file.
+ */
+export const getTenderRegister = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      filter: registerFilter.optional(),
+      page: z.number().int().min(0).max(100_000).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderRegister(supabase, data.projectId, data.filter, data.page);
+  });
+
+/** A person gives a status to a finding: another row, the earlier ones stay readable. */
+export const triageTenderFindingFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      findingId: z.uuid(),
+      status: z.enum(TENDER_TRIAGE),
+      reason: z.enum(TENDER_DISMISS_REASONS).nullable(),
+      note: z.string().trim().max(2000).nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return triageTenderFinding(supabase, {
+      ...data,
+      reason: data.status === "dismissed" ? data.reason : null,
+      note: data.note || null,
+    });
+  });
+
+const activeLocale = () =>
+  negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
+
+/** The questions to the project manager, the contract side only, for a reader of the tender file. */
+export const exportTenderQuestionsFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return { ok: false as const, error: "forbidden" };
+    const file = await exportTenderQuestions(supabase, data.projectId, activeLocale());
+    return { ok: true as const, ...file };
+  });
+
+/** R89: the handover sheet, or null for an account that does not read the tender file. */
+export const getTenderHandover = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderHandover(supabase, data.projectId);
+  });
+
+/** The handover sheet as a file, headed as internal, for a reader of the tender file. */
+export const exportTenderHandoverFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return { ok: false as const, error: "forbidden" };
+    const file = await exportTenderHandover(supabase, data.projectId, activeLocale());
+    return { ok: true as const, ...file };
+  });
+
+export const TENDER_AUDIT_VERDICTS = ["agreed", "wrong", "missed"] as const;
+
+/**
+ * R89b: the sampled audit of the tender file's findings. Null for an account that does not read
+ * the tender file; `allowed: false` for a reader who does not run audits.
+ */
+export const getTenderAudits = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid(), auditId: z.uuid().optional() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderAudits(supabase, data.projectId, data.auditId);
+  });
+
+/** Draws a campaign: neither its period nor its seed is the caller's. */
+export const createTenderAuditFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => createTenderAudit((await requireUser()).supabase, data.projectId));
+
+export const recordTenderVerdictFn = createServerFn({ method: "POST" })
+  .validator(z.object({ itemId: z.uuid(), verdict: z.enum(TENDER_AUDIT_VERDICTS) }))
+  .handler(async ({ data }) =>
+    recordTenderVerdict((await requireUser()).supabase, data.itemId, data.verdict),
+  );
+
+// --- R90: the offer assumptions register -----------------------------------------------------------
+
+/** The register of a project, or null for an account that does not read the tender file. */
+export const getOfferItems = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return readOfferItems(supabase, data.projectId);
+  });
+
+const itemInput = z.object({
+  kind: z.enum(TENDER_ITEM_KINDS),
+  text: z.string().trim().min(1).max(1000),
+  workPackageIds: z.array(z.uuid()).max(200),
+  article: z.string().trim().max(100),
+  equipmentTag: z.string().trim().max(100),
+});
+
+export const recordOfferItemFn = createServerFn({ method: "POST" })
+  .validator(
+    itemInput.extend({
+      projectId: z.uuid(),
+      pieceId: z.uuid().nullable(),
+      passage: z.string().max(2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordOfferItem(supabase, data.projectId, data);
+  });
+
+export const decideOfferItemFn = createServerFn({ method: "POST" })
+  .validator(itemInput.extend({ itemId: z.uuid(), status: z.enum(["validated", "rejected"]) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return decideOfferItem(supabase, data.itemId, data.status, data);
+  });
+
+export const recordOfferFateFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      itemId: z.uuid(),
+      fate: z.enum(TENDER_ITEM_FATES),
+      documentId: z.uuid().nullable(),
+      passage: z.string().trim().max(2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordOfferFate(
+      supabase,
+      data.itemId,
+      data.fate,
+      data.documentId && data.passage
+        ? { documentId: data.documentId, passage: data.passage }
+        : null,
+    );
+  });
+
+const runPieces = z.object({ projectId: z.uuid(), pieceIds: z.array(z.uuid()).min(1).max(500) });
+
+/** The quote of a run on the chosen pieces: nothing is sent to a model. */
+export const quoteOfferItemsFn = createServerFn({ method: "POST" })
+  .validator(runPieces)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return quoteOfferItems(supabase, data.projectId, data.pieceIds);
+  });
+
+export const startOfferRunFn = createServerFn({ method: "POST" })
+  .validator(runPieces.extend({ callCap: z.number().int().min(1).max(100000) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return startOfferRun(supabase, data.projectId, data.pieceIds, data.callCap);
+  });
+
+/** A bounded batch of calls of an open run; the screen asks again while it stays open. */
+export const advanceOfferRunFn = createServerFn({ method: "POST" })
+  .validator(z.object({ runId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return advanceOfferRun(supabase, data.runId);
+  });
+
+export const stopOfferRunFn = createServerFn({ method: "POST" })
+  .validator(z.object({ runId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return { ok: await stopOfferRun(supabase, data.runId) };
+  });
+
+// --- R91: the priced equipment ---------------------------------------------------------------------
+
+/** The quotes of a project, or null for an account that does not read the tender file. */
+export const getTenderQuotes = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return readTenderQuotes(supabase, data.projectId);
+  });
+
+const optionalDay = z.iso.date().nullable();
+
+export const recordQuoteDetailFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      pieceId: z.uuid(),
+      supplierReference: z.string().trim().max(100),
+      quotedOn: optionalDay,
+      validUntil: optionalDay,
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordQuoteDetail(supabase, data);
+  });
+
+export const setQuoteLineFn = createServerFn({ method: "POST" })
+  .validator(z.object({ pieceId: z.uuid(), equipmentId: z.uuid(), linked: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return setQuoteLine(supabase, data);
+  });
+
+export const recordPricedReferenceFn = createServerFn({ method: "POST" })
+  .validator(z.object({ equipmentId: z.uuid(), reference: z.string().trim().max(100) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordPricedReference(supabase, data);
+  });
+
+/** One call for one linked quote, behind the deployment's setting. */
+export const runQuoteComparisonFn = createServerFn({ method: "POST" })
+  .validator(z.object({ pieceId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return runQuoteComparison(supabase, data.pieceId);
+  });
+
+/** The deployment's setting, for a deployment administrator; null for anyone else. */
+export const getTenderModelSetting = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabase } = await requireUser();
+  return readTenderModelSetting(supabase);
+});
+
+export const setTenderModelSettingFn = createServerFn({ method: "POST" })
+  .validator(z.object({ enabled: z.boolean(), operatorName: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return setTenderModelSetting(supabase, data.enabled, data.operatorName);
   });

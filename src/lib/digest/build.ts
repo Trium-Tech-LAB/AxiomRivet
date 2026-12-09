@@ -10,6 +10,7 @@ import {
   type AlertKind,
   FIGURES,
   type Figure,
+  groupOf,
   type SteeringInput,
   steeringAlerts,
   steeringLists,
@@ -37,11 +38,14 @@ export function digestProject(projectId: string, input: SteeringInput): DigestPr
 }
 
 /**
- * A project is in the digest when something needs attention: an alert, or a remark due soon.
+ * A project is in the digest when something needs attention: an alert, a remark due soon, or a
+ * question to the project manager overdue (R94).
  * A project where nothing moves sends nothing, rather than the same figures every morning.
  */
 export const needsAttention = (p: DigestProject) =>
-  ALERTS.some((k) => p.alerts[k] > 0) || p.figures.remarks_due_soon > 0;
+  ALERTS.some((k) => p.alerts[k] > 0) ||
+  p.figures.remarks_due_soon > 0 ||
+  p.figures.pm_questions_overdue > 0;
 
 /** The figures listed under a project: the non-zero ones, in the view's order. */
 const shownFigures = (p: DigestProject) => FIGURES.filter((f) => p.figures[f] > 0);
@@ -62,16 +66,7 @@ export function renderDigest(
     f === "remarks_due_soon"
       ? translatePlural(locale, "steering.dueSoon", p.dueSoonDays)
       : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
-  const group = (f: Figure) =>
-    f.startsWith("documents")
-      ? t("steering.groups.documents")
-      : f.startsWith("remarks") || f === "out_of_scope_without_change_order"
-        ? t("steering.groups.remarks")
-        : f.startsWith("change_orders")
-          ? t("steering.groups.changeOrders")
-          : f.startsWith("checks")
-            ? t("steering.groups.checks")
-            : t("steering.groups.interfaces");
+  const group = (f: Figure) => t(`steering.groups.${groupOf(f)}`);
   const sections = projects.map((p, i) => {
     const lines = [
       t("mail.digest.project", { n: i + 1, total: projects.length, link: steering(p) }),

@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { SourceButton } from "@/components/source/SourceViewer";
@@ -126,7 +126,14 @@ function QuestionsPage() {
         </p>
       )}
       {[...shown].reverse().map((q) => (
-        <QuestionCard key={q.id} question={q} side={side} />
+        <QuestionCard
+          key={q.id}
+          question={q}
+          side={side}
+          relay={loaded.relays[q.id] ?? null}
+          canRelay={loaded.canRelay}
+          projectId={loaded.project.id}
+        />
       ))}
     </section>
   );
@@ -266,7 +273,19 @@ function NewQuestion({ loaded, onDone }: { loaded: Loaded; onDone: () => void })
   );
 }
 
-function QuestionCard({ question: q, side }: { question: Question; side: QuestionSide | null }) {
+function QuestionCard({
+  question: q,
+  side,
+  relay,
+  canRelay,
+  projectId,
+}: {
+  question: Question;
+  side: QuestionSide | null;
+  relay: { relayedOn: string; answerReceivedOn: string | null } | null;
+  canRelay: boolean;
+  projectId: string;
+}) {
   const t = useT();
   const locale = useLocale();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
@@ -339,6 +358,25 @@ function QuestionCard({ question: q, side }: { question: Question; side: Questio
         <p className="text-sm text-muted-foreground">
           {t("questions.closed", { date: date.format(new Date(q.closedAt)) })}
         </p>
+      )}
+      {relay && (
+        <p className="text-sm text-muted-foreground" data-testid="question-relay">
+          {t("pmQuestions.relayed", { date: day(relay.relayedOn) })}
+          {relay.answerReceivedOn &&
+            ` · ${t("pmQuestions.answerReceived", { date: day(relay.answerReceivedOn) })}`}
+        </p>
+      )}
+      {canRelay && q.askedBy === "party" && !relay && (
+        <div>
+          <Link
+            to="/projects/$projectId/pm-questions"
+            params={{ projectId }}
+            search={{ relay: q.id }}
+            className="text-sm text-link hover:underline"
+          >
+            {t("pmQuestions.relay")}
+          </Link>
+        </div>
       )}
       {side && side !== q.askedBy && q.status === "open" && (
         <form

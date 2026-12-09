@@ -23,6 +23,21 @@ import {
 
 const TODAY = "2026-06-15";
 
+const pm = (
+  id: string,
+  workPackageIds: string[],
+  over: Partial<SteeringInput["pmQuestions"][number]> = {},
+): SteeringInput["pmQuestions"][number] => ({
+  id,
+  number: Number(id.slice(1)),
+  body: `Question ${id}`,
+  workPackageIds,
+  waiting: true,
+  dueOn: null,
+  changesContractWithoutOrder: false,
+  ...over,
+});
+
 function input(over: Partial<SteeringInput> = {}): SteeringInput {
   return {
     today: TODAY,
@@ -160,6 +175,16 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
       { id: "i2", subject: "Openings", sides: ["A", "C"], open: false, due: "2026-06-01" },
       { id: "i3", subject: "Signals", sides: ["B", "C"], open: true, due: null },
     ],
+    pmQuestions: [
+      // Waiting and overdue, on two packages.
+      pm("q1", ["A", "B"], { dueOn: "2026-06-10" }),
+      // Waiting, due today: not overdue.
+      pm("q2", ["B"], { dueOn: TODAY }),
+      // Answered, changes the contract, no change order.
+      pm("q3", ["A"], { waiting: false, changesContractWithoutOrder: true }),
+      // Answered, nothing pending.
+      pm("q4", ["C"], { waiting: false, dueOn: "2026-06-01" }),
+    ],
     ...over,
   };
 }
@@ -206,6 +231,18 @@ describe("R41 steering figures", () => {
     // An item of two packages is counted under each, once in the total.
     expect(ids("interfaces_open", "B")).toEqual(["i1", "i3"]);
     expect(ids("interfaces_open", "C")).toEqual(["i3"]);
+  });
+
+  it("R94: lists the questions to the project manager waiting, overdue, and changing the contract", () => {
+    const lists = steeringLists(input());
+    expect(lists.pm_questions_waiting.map((i) => i.id)).toEqual(["q1", "q2"]);
+    // Due today is not overdue; an answered question is never overdue.
+    expect(lists.pm_questions_overdue.map((i) => i.id)).toEqual(["q1"]);
+    expect(itemsIn(lists.pm_questions_overdue, "B").map((i) => i.id)).toEqual(["q1"]);
+    expect(lists.answers_changing_contract_without_change_order.map((i) => i.id)).toEqual(["q3"]);
+    // Linking a change order takes it out of the list.
+    const linked = steeringLists(input({ pmQuestions: [pm("q3", ["A"], { waiting: false })] }));
+    expect(linked.answers_changing_contract_without_change_order).toEqual([]);
   });
 
   it("follows the due-soon window the project sets", () => {

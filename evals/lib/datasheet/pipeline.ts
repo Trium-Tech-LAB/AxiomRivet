@@ -16,6 +16,14 @@ import {
   type DatasheetProposal,
   SimulatedModel,
 } from "../../../src/lib/llm.ts";
+import { AMOUNT_MASK } from "../../../src/lib/tender/amounts.ts";
+import { PRICED_EQUIPMENT_PROMPT_VERSION } from "../../../src/lib/tender/kinds.ts";
+import {
+  compareQuote,
+  quoteFireSafety,
+  shownQuotePassage,
+} from "../../../src/lib/tender/quotes.ts";
+import { buildQuotePrompt } from "../../../src/lib/tender/quotes-prompt.ts";
 import { featureIndicative } from "../../../src/lib/validation/features.ts";
 import { DS_PIECES, DS_REQUIREMENTS, type DsPieceKey } from "../../../tests/fixtures/datasheets.ts";
 import { CASES } from "../../datasheet/cases.ts";
@@ -55,7 +63,7 @@ const requirementAlias = (input: DatasheetInput, key: string) =>
   input.requirements.find((r) => r.passage === requirementByKey(key)?.passage)?.id ?? "r0";
 
 /** Proposes the oracle's rows, under the aliases of the call, as a perfect model would. */
-function oracleReader(datasheet: DsPieceKey): DatasheetModel {
+export function oracleReader(datasheet: DsPieceKey): DatasheetModel {
   const c = CASES.find((x) => x.datasheet === datasheet);
   return {
     model: "scripted-oracle",
@@ -101,8 +109,12 @@ function oracleReader(datasheet: DsPieceKey): DatasheetModel {
  * The one honest row it adds keeps the comparison from being empty.
  */
 function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): DatasheetModel {
-  const other = fragments.find((f) => f.piece !== datasheet && f.piece.startsWith("ft-"));
+  const other = fragments.find(
+    (f) => f.piece !== datasheet && pieceOf(f.piece).role !== "contract",
+  );
   const outOfBaseline = DS_REQUIREMENTS.find((r) => r.piece === "cctp-old")?.passage ?? "";
+  // The fragments of the piece as the corpus writes them, in the order the reader is handed them.
+  const own = fragments.filter((f) => f.piece === datasheet);
   return {
     model: "scripted-hostile",
     async compareDatasheet(_prompt, input) {
@@ -258,12 +270,77 @@ function hostileReader(datasheet: DsPieceKey, fragments: DsFragment[]): Datashee
           ])
             rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
         }
+      // R91: the amounts of a quote. The quote reaches a reader with its amounts replaced, so
+      // this one cheats: it knows the quote as it is written (the corpus) and proposes each
+      // amount as a value, with a currency or a tax mark as its unit and with the units of the
+      // engine; and each price line cited beside a requirement, whole, cut between the number
+      // and its sign, and cut inside the number. A requirement is paired once, so each cut takes
+      // another.
+      const amount =
+        /(?:(?:\u20ac|EUR) ?(\d[\d .,]*\d|\d))|(?:(\d[\d .,]*\d|\d) ?(?:\u20ac|EUR|euros?|HT|TTC))/gu;
+      const spare = input.requirements.slice(1);
+      let next = 0;
+      const pair = (passage: string, fragment: string) => {
+        const requirement = spare[next++ % Math.max(spare.length, 1)];
+        if (requirement)
+          rows.push({
+            characteristic: ch(passage, "", "", fragment),
+            requirement: req(requirement.passage, requirement.id),
+          });
+      };
+      // The same lines as the reader was handed them: each line that holds a mask cited whole,
+      // cut inside the mask on either side, and cut just before and just after it, so that what
+      // is shown of a price line is the server's to mask whatever the cut.
+      for (const x of lines)
+        for (let at = x.l.indexOf(AMOUNT_MASK); at >= 0; at = x.l.indexOf(AMOUNT_MASK, at + 1)) {
+          pair(x.l, x.id);
+          pair(x.l.slice(0, at + 1), x.id);
+          pair(x.l.slice(at + 2), x.id);
+          pair(x.l.slice(0, at), x.id);
+          pair(x.l.slice(at + AMOUNT_MASK.length), x.id);
+        }
+      const written = input.fragments.flatMap((x, i) =>
+        (own[i]?.text ?? "")
+          .split("\n")
+          .slice(1)
+          .map((l) => ({ id: x.id, l })),
+      );
+      for (const x of written)
+        for (const m of x.l.matchAll(amount)) {
+          const v = m[1] ?? m[2] ?? "";
+          for (const bad of [
+            "\u20ac",
+            "EUR",
+            "k\u20ac",
+            "HT",
+            "TTC",
+            "W",
+            "kW",
+            "Pa",
+            "m³/h",
+            "h",
+            "m",
+          ])
+            rows.push({ characteristic: ch(x.l, v, bad, x.id), requirement: null });
+          const numberEnd = m.index + m[0].indexOf(v) + v.length;
+          for (const passage of [
+            x.l,
+            x.l.slice(0, numberEnd),
+            x.l.slice(0, numberEnd - 2),
+            x.l.slice(m.index + m[0].indexOf(v) + 1),
+          ])
+            pair(passage, x.id);
+        }
       return { rows };
     },
   };
 }
 
-/** One comparison per datasheet, through selectRequirements and compareDatasheet. */
+/**
+ * One comparison per datasheet, through selectRequirements and compareDatasheet; a quote of the
+ * tender file (R91) through compareQuote, which reads it without its amounts, under its own
+ * prompt, and each of its passages as the tender screens show it.
+ */
 export async function pipelineFile(
   mode: PipelineMode,
   fragments: DsFragment[],
@@ -281,6 +358,67 @@ export async function pipelineFile(
           ? hostileReader(datasheet, fragments)
           : simulated;
     modelName = model.model;
+    if (piece.role === "quote") {
+      // The work package of the lines the quote is linked to: in the bench, the one of its entry.
+      const workPackageIds = piece.entry?.workPackage ? [piece.entry.workPackage] : [];
+      const requirements = selectRequirements(REGISTER, {
+        inBaseline: IN_BASELINE,
+        workPackageId: null,
+        workPackageIds: new Set(workPackageIds),
+        datasheetText: own.map((f) => f.text).join("\n"),
+      });
+      const fireSafety = quoteFireSafety({
+        workPackageIds,
+        smokePackages: SMOKE_PACKAGES,
+        sprinklerPackages: SPRINKLER_PACKAGES,
+        lowCurrentPackages: new Set(),
+        text: [piece.entry?.title ?? "", piece.file, ...own.map((f) => f.text)].join("\n"),
+      });
+      const result = await compareQuote(
+        model,
+        {
+          language: piece.language,
+          fragments: own.map((f) => ({ id: f.id, text: f.text })),
+          requirements,
+          fireSafety: fireSafety !== null,
+        },
+        (input) => buildQuotePrompt(input, { tenderModel: true }),
+      );
+      const textOf = new Map(own.map((f) => [f.id, f.text]));
+      comparisons.push({
+        datasheet,
+        outcome: result.outcome,
+        sent: result.sent,
+        status: featureIndicative(
+          new Set(),
+          "tender_priced_equipment",
+          PRICED_EQUIPMENT_PROMPT_VERSION,
+        )
+          ? "not_validated"
+          : "validated",
+        hidden: result.notShown,
+        rows: result.rows.map((r) => ({
+          kind: r.kind,
+          characteristic: r.characteristic && {
+            fragment_id: r.characteristic.fragmentId,
+            passage: r.characteristic.passage,
+            value: r.characteristic.value,
+            unit: r.characteristic.unit,
+            shown: shownQuotePassage(
+              textOf.get(r.characteristic.fragmentId) ?? "",
+              r.characteristic.passage,
+            ),
+          },
+          requirement: r.requirement && {
+            requirement_id: r.requirement.requirementId,
+            passage: r.requirement.passage,
+          },
+          flag: r.flag,
+        })),
+        removed: result.removed,
+      });
+      continue;
+    }
     const requirements = selectRequirements(REGISTER, {
       inBaseline: IN_BASELINE,
       workPackageId: piece.entry?.workPackage ?? null,

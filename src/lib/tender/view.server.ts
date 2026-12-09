@@ -2,6 +2,7 @@
 // the row policies; an account that does not read the tender file gets `null`.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { all } from "./reading.server";
 
 type Client = SupabaseClient<Database>;
 
@@ -22,11 +23,16 @@ export async function readTenderFile(supabase: Client, projectId: string) {
       .eq("project_id", projectId)
       .order("seq"),
     supabase.rpc("tender_piece_counts", { p_project_id: projectId }),
-    supabase
-      .from("tender_piece_standing")
-      .select("piece_id, standing, seq")
-      .eq("project_id", projectId)
-      .order("seq"),
+    // Every record, page by page: a piece's standing is its latest one, and a project holds
+    // more records than one page as soon as standings are corrected (R92 review).
+    all((from, to) =>
+      supabase
+        .from("tender_piece_standing")
+        .select("piece_id, standing, seq")
+        .eq("project_id", projectId)
+        .order("seq")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
     supabase
       .from("tender_piece_work_package")
       .select("piece_id, work_package_id")
