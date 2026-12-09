@@ -50,7 +50,7 @@ function StatusPage() {
                 </Badge>
               </td>
               <td className="py-2 pr-4 font-mono text-xs">
-                {part.version ?? ""}
+                {part.part === "mail" ? "" : (part.version ?? "")}
                 {part.pinned && part.ok ? ` (${t("status.pinned")})` : ""}
               </td>
               <td className="py-2 font-mono text-xs break-all">

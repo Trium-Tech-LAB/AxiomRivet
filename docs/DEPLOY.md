@@ -469,12 +469,14 @@ token): a person whose access was withdrawn, or who does not read that entry, re
   the status page says that e-mail is off. An event more than a day old (the timer stopped, or
   the e-mails were turned off) is handled as expired and sends nothing. With e-mail on and no
   signing secret, the command handles nothing and fails. A read that fails (a token the database
-  refuses, the API down) fails that person's events, never counts them as not read. If the SMTP server does not answer,
+  refuses, the API down) stops the run before it handles anything: the next run takes the same
+  events and sends only what was not sent yet. If the SMTP server does not answer,
   nothing is handled and the command fails, so the next run sends these events.
 - **Logs.** One line of counts (events, e-mails, opted out, not readers, not eligible, expired,
   failures by code): `journalctl -u axiomrivet-mail-events`.
 - **Turn it off for everyone.** `AXR_MAIL_EVENTS=off` in `/etc/axiomrivet/axiomrivet.conf`;
-  `install.sh` then disables the timer. The project manager never receives an e-mail: the tool
+  `install.sh` then disables the timer. Events are still recorded meanwhile: turned back on within
+  a day, the first run sends those of the last day, older ones expire. The project manager never receives an e-mail: the tool
   has no account for them.
 ### Second factor
 

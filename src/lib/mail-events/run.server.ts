@@ -223,11 +223,18 @@ export async function runMailEvents(run: MailEventRun): Promise<MailEventReport>
         report.mails += 1;
       } catch (failure) {
         const code = codeOf(failure);
-        await run.service.from("mail_batch_failure").insert({ batch_id: batch.data.id, code });
+        const noted = await run.service
+          .from("mail_batch_failure")
+          .insert({ batch_id: batch.data.id, code });
         report.failed[code] = (report.failed[code] ?? 0) + 1;
+        if (noted.error) report.failed.failure_record = (report.failed.failure_record ?? 0) + 1;
       }
     } catch (failure) {
       const code = codeOf(failure);
+      // A read refused (a token the database does not accept, the API down) fails the whole run
+      // before anything is handled: the next run takes these events again, and its claims leave
+      // out what this one already sent.
+      if (code.startsWith("read")) throw failure;
       report.failed[code] = (report.failed[code] ?? 0) + 1;
       // Each event of this person not yet recorded is recorded as failed: never sent later, and
       // never a silent gap in the records.

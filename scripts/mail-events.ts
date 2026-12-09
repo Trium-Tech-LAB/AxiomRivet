@@ -35,13 +35,20 @@ if (mailOn) {
   }
 }
 
-const report = await runMailEvents({
-  service: serviceClient(),
-  secret,
-  publicUrl,
-  mailOn,
-  windowMinutes,
-  send,
-});
+let report: Awaited<ReturnType<typeof runMailEvents>>;
+try {
+  report = await runMailEvents({
+    service: serviceClient(),
+    secret,
+    publicUrl,
+    mailOn,
+    windowMinutes,
+    send,
+  });
+} catch (error) {
+  // A read or a record refused: what was not handled is taken again by the next run.
+  console.log(`mail-events: run stopped (${sendFailure(error)}), the next run goes on`);
+  process.exit(1);
+}
 console.log(JSON.stringify({ mailOn, windowMinutes, ...report }));
 process.exit(Object.keys(report.failed).length > 0 ? 1 : 0);

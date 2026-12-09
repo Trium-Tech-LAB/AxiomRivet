@@ -357,24 +357,25 @@ describe("R97 event e-mails", () => {
     expect(mails.map((m) => m.to)).not.toContain(narrow.email);
   });
 
-  it("fails loudly, and records no one as not reading, when the reads are refused", async () => {
+  it("stops the run, handling nothing, when the reads are refused", async () => {
     const r = await newEntry(p.owner.db, p.projectId, "MAIL-SECRET", { work_package_id: p.wp.A });
     await must(p.owner.db.rpc("assign_register_entry", { p_entry_id: r, p_party_id: p.parties.X }));
     const sent = await order(p.owner.db, p.parties.X, r);
     const before = mails.length;
-    const wrong = await runMailEvents({
-      service: serviceClient(),
-      secret: "a-signing-secret-the-database-does-not-know-00",
-      publicUrl: PUBLIC,
-      mailOn: true,
-      windowMinutes: WINDOW,
-      now: later,
-      projectId: p.projectId,
-      send: async (to, subject, text) => {
-        mails.push({ to, subject, text });
-      },
-    });
-    expect(Object.keys(wrong.failed).length).toBeGreaterThan(0);
+    await expect(
+      runMailEvents({
+        service: serviceClient(),
+        secret: "a-signing-secret-the-database-does-not-know-00",
+        publicUrl: PUBLIC,
+        mailOn: true,
+        windowMinutes: WINDOW,
+        now: later,
+        projectId: p.projectId,
+        send: async (to, subject, text) => {
+          mails.push({ to, subject, text });
+        },
+      }),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/^read/) });
     expect(mails.length).toBe(before);
     const [e] = await must(
       serviceClient()
@@ -382,15 +383,20 @@ describe("R97 event e-mails", () => {
         .select("id")
         .eq("object_id", sent as string),
     );
-    const rows = await must(
-      serviceClient()
-        .from("mail_delivery")
-        .select("outcome")
-        .eq("event_id", e?.id as string),
-    );
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.map((x) => x.outcome)).not.toContain("not_reader");
-    expect(new Set(rows.map((x) => x.outcome))).toEqual(new Set(["failed"]));
+    const id = e?.id as string;
+    expect(
+      await must(serviceClient().from("mail_delivery").select("id").eq("event_id", id)),
+    ).toEqual([]);
+    expect(
+      await must(serviceClient().from("mail_event_handled").select("event_id").eq("event_id", id)),
+    ).toEqual([]);
+    // The next run, with the right secret, sends it.
+    await run();
+    expect(
+      (await must(serviceClient().from("mail_delivery").select("outcome").eq("event_id", id))).map(
+        (x) => x.outcome,
+      ),
+    ).toContain("mailed");
   });
 
   it("sends nothing without a mail server, and nothing for an event taken too late", async () => {

@@ -36,7 +36,7 @@ create table public.mail_event (
     'rework_package', 'question', 'question_event', 'index_file', 'party_order_ack',
     'party_order_clause')),
   object_id uuid not null,
-  actor_id uuid references auth.users (id) on delete set null,
+  actor_id uuid references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   foreign key (party_id, project_id) references public.party (id, project_id) on delete cascade,
   check ((party_id is null) = public.mail_kind_to_us(kind))
