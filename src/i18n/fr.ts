@@ -5562,7 +5562,7 @@ export const fr: Messages = {
     },
     audit: {
       open: "Audit du dossier d'offre",
-      title: "Audit par échantillon des constats du dossier d'offre",
+      title: "Audit par échantillon du dossier d'offre",
       intro:
         "Un échantillon aléatoire des constats du dossier d'offre, tiré avec une graine que la base tire et enregistre, pour qu'une personne compétente compte les fausses alertes. Un constat que les lectures suivantes retrouvent sur le même texte est tiré une seule fois, là où il est apparu.",
       noMisses:
@@ -5570,12 +5570,39 @@ export const fr: Messages = {
       apart:
         "Ces campagnes sont tenues à part de l'audit par échantillon du projet : seuls les administrateurs et les responsables réglementaires qui lisent le dossier d'offre les tirent, les voient et rendent un verdict.",
       drawHint:
-        "Une campagne prend les constats apparus depuis la campagne précédente, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et aucun constat n'entre deux fois dans un tirage.",
+        "Une campagne prend les constats apparus depuis la campagne précédente, et ce qu'un modèle a proposé ou reçu depuis, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et rien n'entre deux fois dans un tirage.",
       shouldBeGaps: "auraient dû être des écarts",
+      withMisses:
+        "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces fragments qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un fragment où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
+      offerItems: "Hypothèses de l'offre proposées par un modèle",
+      proposal: "Proposition {order}",
+      fragment: "Fragment {order}",
+      itemStrata: {
+        finding: "Élément proposé",
+        no_gap: "Fragment sans proposition",
+        other: "Fragment dont la réponse a été refusée",
+        all: "Tous",
+      },
+      proposalHints: {
+        agreed: "Le passage écrit bien cet élément, de cette nature.",
+        wrong:
+          "Une fausse alerte : le passage n'écrit pas un tel élément, ou un élément d'une autre nature.",
+        missed:
+          "L'élément est juste, mais le même passage en écrit un autre qui n'a pas été proposé.",
+      },
+      fragmentHints: {
+        agreed:
+          "Le fragment n'écrit ni hypothèse, ni exclusion, ni réserve, ni variante, ni option, ni condition d'un fournisseur.",
+        missed: "Le fragment en écrit au moins un.",
+      },
+      sent: "Texte envoyé au modèle ({model}) ; tous les nombres sont masqués sur cet écran",
+      sentCut: "Le fragment est plus long : seul ce début a été envoyé.",
+      refusedItems:
+        "Éléments de la réponse du modèle refusés par le serveur (passage introuvable mot pour mot, ou champ non gardé) : {count}",
       forbidden:
         "Seuls les administrateurs et les responsables réglementaires du projet qui lisent le dossier d'offre mènent cet audit.",
-      empty: "Aucun constat du dossier d'offre n'est apparu sur cette période.",
-      items: "Constats tirés",
+      empty: "Rien du dossier d'offre n'est apparu sur cette période.",
+      items: "Résultats tirés",
       item: "Constat {order}",
       strata: { finding: "Écart", other: "Listé pour information", all: "Tous" },
       verdictHints: {

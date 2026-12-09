@@ -1,14 +1,16 @@
-// R89b: the sampled audit of the tender file's findings. Each drawn finding is shown as the
-// register shows it, with both sides, and takes one of the three verdicts of R5b. Counts per
-// reading and stratum; a rate only once every drawn finding of a stratum is reviewed.
+// R89b, R90b: the sampled audit of the tender file. A drawn finding is shown as the register
+// shows it, with both sides; an item a model proposed, as the model wrote it, with its passage;
+// a fragment a model was sent and kept nothing of, as it was sent, amounts masked. Each takes a
+// verdict of R5b. Counts per subject and stratum; a rate only once every drawn result of a
+// stratum is reviewed.
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Side } from "@/components/tender/TenderComparison";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useLocale, useT } from "@/i18n";
+import { modelName, useLocale, useT } from "@/i18n";
 import type { Counts, Estimate } from "@/lib/sampled-audit/estimate";
 import type { TenderPass } from "@/lib/tender/reading.server";
 import type { getTenderAudits } from "@/lib/tender/tender";
@@ -21,9 +23,13 @@ import {
 type Loaded = Extract<NonNullable<Awaited<ReturnType<typeof getTenderAudits>>>, { allowed: true }>;
 type Campaign = NonNullable<Loaded["audit"]>;
 type Item = Campaign["items"][number];
-/** The two strata this audit draws: the gaps, and the lines listed for information. */
+/** The strata of a pass: the gaps, and the lines listed for information. */
 type Drawn = "finding" | "other";
-type Stratum = Drawn | "all";
+/** The strata of the offer assumptions: proposed items, fragments with nothing, refused answers. */
+type DrawnOffer = Drawn | "no_gap";
+type Stratum = DrawnOffer | "all";
+type Verdict = (typeof TENDER_AUDIT_VERDICTS)[number];
+const OFFER_ITEMS = "tender_offer_items";
 
 const day = (iso: string) => iso.slice(0, 10);
 /** The pass a subject of the validation catalog stands for: `tender_<pass>`. */
@@ -49,6 +55,7 @@ export function TenderAudit({
           <div className="flex max-w-3xl flex-col gap-2 text-sm text-muted-foreground">
             <p>{t("tender.audit.intro")}</p>
             <p data-testid="tender-audit-no-misses">{t("tender.audit.noMisses")}</p>
+            <p data-testid="tender-audit-with-misses">{t("tender.audit.withMisses")}</p>
             <p>{t("tender.audit.apart")}</p>
           </div>
           <DrawForm projectId={projectId} />
@@ -135,17 +142,20 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
     campaign.items.filter((i) => i.verdict === verdict).length;
   const percent = (x: number) =>
     new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(x);
-  const rate = (e: Estimate) =>
+  const rate = (e: Estimate, offer: boolean) =>
     !e.complete
       ? t("sampledAudit.incomplete", { reviewed: e.reviewed, drawn: e.drawn })
       : e.rate === null
         ? t("sampledAudit.notAvailable")
         : `${
-            // On the gaps, false alarms. On the lines listed for information, the share that
-            // should have been gaps: not a rate of what a reading missed.
+            // On the gaps and the proposed items, false alarms. On the lines a pass lists for
+            // information, the share that should have been gaps: not a rate of what a reading
+            // missed. On the fragments a model kept nothing of, misses.
             e.measure === "false_alarm"
               ? t("sampledAudit.measures.false_alarm")
-              : t("tender.audit.shouldBeGaps")
+              : offer
+                ? t("sampledAudit.measures.miss")
+                : t("tender.audit.shouldBeGaps")
           } ${percent(e.rate)}`;
   const interval = (e: Estimate) =>
     e.interval
@@ -169,9 +179,15 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
             {t("tender.audit.empty")}
           </p>
         )}
-        {campaign.items.map((item) => (
-          <ItemCard key={item.id} item={item} />
-        ))}
+        {campaign.items.map((item) =>
+          item.type === "finding" ? (
+            <FindingCard key={item.id} item={item} />
+          ) : item.type === "proposal" ? (
+            <ProposalCard key={item.id} item={item} />
+          ) : (
+            <FragmentCard key={item.id} item={item} />
+          ),
+        )}
       </section>
       <section aria-label={t("sampledAudit.estimate")} className="text-sm">
         <h2 className="mb-2 font-semibold">{t("sampledAudit.estimate")}</h2>
@@ -192,6 +208,7 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
           </thead>
           <tbody>
             {campaign.subjects.flatMap((s) => {
+              const offer = s.key === OFFER_ITEMS;
               const row = (stratum: Stratum, c: Counts, e: Estimate | null) => (
                 <tr
                   key={`${s.key}/${s.version}/${stratum}`}
@@ -199,8 +216,16 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
                   data-subject={s.key}
                   data-stratum={stratum}
                 >
-                  <td className="py-1 pr-3">{t(`tender.register.passes.${passOf(s.key)}`)}</td>
-                  <td className="pr-3">{t(`tender.audit.strata.${stratum}`)}</td>
+                  <td className="py-1 pr-3">
+                    {offer
+                      ? t("tender.audit.offerItems")
+                      : t(`tender.register.passes.${passOf(s.key)}`)}
+                  </td>
+                  <td className="pr-3">
+                    {offer
+                      ? t(`tender.audit.itemStrata.${stratum}`)
+                      : t(`tender.audit.strata.${stratum as Drawn | "all"}`)}
+                  </td>
                   <td className="pr-3 text-right">{c.population}</td>
                   <td className="pr-3 text-right">{c.drawn}</td>
                   <td className="pr-3 text-right">{c.reviewed}</td>
@@ -208,14 +233,14 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
                   <td className="pr-3 text-right">{c.wrong}</td>
                   <td className="pr-3 text-right">{c.missed}</td>
                   <td className="pr-3 text-right" data-testid="tender-audit-rate">
-                    {e && rate(e)}
+                    {e && rate(e, offer)}
                   </td>
                   <td className="text-right">{e && interval(e)}</td>
                 </tr>
               );
               // The "all" line sums counts only: strata are drawn at different rates.
               return [
-                ...s.strata.map((e) => row(e.stratum as Drawn, e, e)),
+                ...s.strata.map((e) => row(e.stratum as DrawnOffer, e, e)),
                 row("all", s.total, null),
               ];
             })}
@@ -226,14 +251,96 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
   );
 }
 
-/** One drawn finding as the register shows it, its label, and the three verdict buttons. */
-function ItemCard({ item }: { item: Item }) {
+/** A drawn result: its heading, what it shows, the label of its subject, and its verdicts. */
+function Card({
+  item,
+  label,
+  title,
+  stratum,
+  verdicts,
+  hint,
+  kind,
+  children,
+}: {
+  item: Item;
+  label: string;
+  title: string;
+  stratum: string;
+  verdicts: readonly Verdict[];
+  hint: (verdict: Verdict) => string;
+  kind: string;
+  children: ReactNode;
+}) {
   const t = useT();
   const router = useRouter();
   const record = useServerFn(recordTenderVerdictFn);
   const [error, setError] = useState<"invalid" | "forbidden" | null>(null);
   const [pending, setPending] = useState(false);
-  const label = t("tender.audit.item", { order: item.order });
+  return (
+    <article
+      aria-label={label}
+      className="flex flex-col gap-3 rounded-md border p-3 text-sm"
+      data-testid="tender-audit-item"
+      data-type={item.type}
+      data-kind={kind}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{label}</span>
+        <span className="font-semibold">{title}</span>
+        <Badge variant="outline">{stratum}</Badge>
+        <Badge variant="outline" data-testid="tender-audit-verdict">
+          {item.verdict
+            ? t(`sampledAudit.verdicts.${item.verdict}`)
+            : t("sampledAudit.notReviewed")}
+        </Badge>
+      </div>
+      {children}
+      {item.indicative && (
+        <p className="text-xs text-muted-foreground" data-testid="tender-audit-indicative">
+          {t("validation.featureIndicative")}
+        </p>
+      )}
+      <fieldset className="flex flex-wrap items-center gap-2">
+        <legend className="sr-only">{t("sampledAudit.verdict")}</legend>
+        {verdicts.map((verdict) => (
+          <Button
+            key={verdict}
+            type="button"
+            size="sm"
+            variant={item.verdict === verdict ? "default" : "outline"}
+            aria-pressed={item.verdict === verdict}
+            title={hint(verdict)}
+            disabled={pending}
+            onClick={async () => {
+              setPending(true);
+              setError(null);
+              try {
+                const result = await record({ data: { itemId: item.id, verdict } });
+                if (!result.ok) setError(result.error);
+                else await router.invalidate();
+              } catch {
+                setError("invalid");
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            {t(`sampledAudit.verdicts.${verdict}`)}
+          </Button>
+        ))}
+      </fieldset>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(`sampledAudit.errors.${error}`)}</AlertDescription>
+        </Alert>
+      )}
+    </article>
+  );
+}
+
+/** One drawn finding as the register shows it, with both sides. */
+function FindingCard({ item }: { item: Extract<Item, { type: "finding" }> }) {
+  const t = useT();
   const { finding } = item;
   const detail = finding.detail;
   const text = (value: unknown) =>
@@ -243,22 +350,15 @@ function ItemCard({ item }: { item: Item }) {
       .filter((v) => typeof v === "string" && v !== "")
       .join(" ");
   return (
-    <article
-      aria-label={label}
-      className="flex flex-col gap-3 rounded-md border p-3 text-sm"
-      data-testid="tender-audit-item"
-      data-kind={finding.kind}
+    <Card
+      item={item}
+      label={t("tender.audit.item", { order: item.order })}
+      title={t(`tender.findingKinds.${finding.kind}`)}
+      stratum={t(`tender.audit.strata.${item.stratum as Drawn}`)}
+      verdicts={TENDER_AUDIT_VERDICTS}
+      hint={(verdict) => t(`tender.audit.verdictHints.${verdict}`)}
+      kind={finding.kind}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{label}</span>
-        <span className="font-semibold">{t(`tender.findingKinds.${finding.kind}`)}</span>
-        <Badge variant="outline">{t(`tender.audit.strata.${item.stratum as Drawn}`)}</Badge>
-        <Badge variant="outline" data-testid="tender-audit-verdict">
-          {item.verdict
-            ? t(`sampledAudit.verdicts.${item.verdict}`)
-            : t("sampledAudit.notReviewed")}
-        </Badge>
-      </div>
       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
         <span>{t(`tender.register.passes.${finding.pass}`)}</span>
         {typeof detail.article === "string" && (
@@ -298,45 +398,115 @@ function ItemCard({ item }: { item: Item }) {
           <Side finding={finding} side="baseline" />
         </div>
       </div>
-      {item.indicative && (
-        <p className="text-xs text-muted-foreground" data-testid="tender-audit-indicative">
-          {t("validation.featureIndicative")}
+    </Card>
+  );
+}
+
+type Source = Extract<Item, { type: "proposal" }>["proposal"]["source"];
+
+/** Where a fragment is: its piece, the kind of the piece, and its place in it. */
+function Where({ source }: { source: Source }) {
+  const t = useT();
+  return (
+    <>
+      {source.pieceName}
+      {source.pieceKind &&
+        ` · ${
+          source.pieceKind === "other" && source.pieceKindLabel
+            ? source.pieceKindLabel
+            : t(`tender.kinds.${source.pieceKind}`)
+        }`}
+      {source.article && ` · ${t("tender.items.source.article", { article: source.article })}`}
+      {source.page !== null && ` · ${t("tender.items.source.page", { page: source.page })}`}
+      {source.sheet !== null &&
+        source.row !== null &&
+        ` · ${t("tender.items.source.row", { sheet: source.sheet, row: source.row })}`}
+    </>
+  );
+}
+
+/** An item a model proposed, as the model wrote it, with the passage it cites. */
+function ProposalCard({ item }: { item: Extract<Item, { type: "proposal" }> }) {
+  const t = useT();
+  const { proposal } = item;
+  return (
+    <Card
+      item={item}
+      label={t("tender.audit.proposal", { order: item.order })}
+      title={t(`tender.items.kinds.${proposal.kind}`)}
+      stratum={t("tender.audit.itemStrata.finding")}
+      verdicts={TENDER_AUDIT_VERDICTS}
+      hint={(verdict) => t(`tender.audit.proposalHints.${verdict}`)}
+      kind={proposal.kind}
+    >
+      <p className="wrap-anywhere" data-testid="tender-audit-proposal-text">
+        {proposal.text}
+      </p>
+      {(proposal.article || proposal.equipmentTag) && (
+        <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+          {proposal.article && (
+            <span>{t("tender.items.article", { article: proposal.article })}</span>
+          )}
+          {proposal.equipmentTag && (
+            <span>{t("tender.items.equipmentTag", { tag: proposal.equipmentTag })}</span>
+          )}
         </p>
       )}
-      <fieldset className="flex flex-wrap items-center gap-2">
-        <legend className="sr-only">{t("sampledAudit.verdict")}</legend>
-        {TENDER_AUDIT_VERDICTS.map((verdict) => (
-          <Button
-            key={verdict}
-            type="button"
-            size="sm"
-            variant={item.verdict === verdict ? "default" : "outline"}
-            aria-pressed={item.verdict === verdict}
-            title={t(`tender.audit.verdictHints.${verdict}`)}
-            disabled={pending}
-            onClick={async () => {
-              setPending(true);
-              setError(null);
-              try {
-                const result = await record({ data: { itemId: item.id, verdict } });
-                if (!result.ok) setError(result.error);
-                else await router.invalidate();
-              } catch {
-                setError("invalid");
-              } finally {
-                setPending(false);
-              }
-            }}
-          >
-            {t(`sampledAudit.verdicts.${verdict}`)}
-          </Button>
-        ))}
-      </fieldset>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{t(`sampledAudit.errors.${error}`)}</AlertDescription>
-        </Alert>
+      <figure className="flex flex-col gap-1">
+        <figcaption className="text-xs text-muted-foreground">
+          <span className="font-medium">{t("tender.items.source.title")}</span>
+          {" · "}
+          <Where source={proposal.source} />
+        </figcaption>
+        <blockquote className="border-l-2 pl-3 wrap-anywhere" data-testid="tender-audit-passage">
+          {proposal.passage}
+        </blockquote>
+      </figure>
+      <p className="text-xs text-muted-foreground">
+        {t("tender.items.byModel", { model: modelName(t, proposal.model) })}
+      </p>
+    </Card>
+  );
+}
+
+/** A fragment a model was sent and kept nothing of: what was sent, amounts masked. */
+function FragmentCard({ item }: { item: Extract<Item, { type: "fragment" }> }) {
+  const t = useT();
+  const { fragment } = item;
+  return (
+    <Card
+      item={item}
+      label={t("tender.audit.fragment", { order: item.order })}
+      title={t("tender.audit.offerItems")}
+      stratum={t(`tender.audit.itemStrata.${item.stratum === "no_gap" ? "no_gap" : "other"}`)}
+      // On a fragment the question is one: does it write an item or not.
+      verdicts={["agreed", "missed"]}
+      hint={(verdict) =>
+        t(`tender.audit.fragmentHints.${verdict === "missed" ? "missed" : "agreed"}`)
+      }
+      kind={item.stratum}
+    >
+      <figure className="flex flex-col gap-1">
+        <figcaption className="text-xs text-muted-foreground">
+          <span className="font-medium">
+            {t("tender.audit.sent", { model: modelName(t, fragment.model) })}
+          </span>
+          {" · "}
+          <Where source={fragment.source} />
+        </figcaption>
+        <blockquote
+          className="max-h-64 overflow-auto border-l-2 pl-3 whitespace-pre-wrap wrap-anywhere"
+          data-testid="tender-audit-fragment-text"
+        >
+          {fragment.text}
+        </blockquote>
+      </figure>
+      {fragment.cut && <p className="text-xs text-muted-foreground">{t("tender.audit.sentCut")}</p>}
+      {fragment.refused > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="tender-audit-refused">
+          {t("tender.audit.refusedItems", { count: fragment.refused })}
+        </p>
       )}
-    </article>
+    </Card>
   );
 }

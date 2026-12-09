@@ -10,7 +10,8 @@
 //
 // Limit, said in docs/ROADMAP.md (R90, as built): an amount written with no currency and no tax
 // mark ("prix : 12 500") is not recognised, and "HT" in front of a number or in "HT/BT" is not
-// a mark of one ("HT 20 kV" is a voltage).
+// a mark of one ("HT 20 kV" is a voltage). Where a whole fragment is shown (the audit of R90b),
+// every number is masked instead (maskNumbers).
 
 /** Every blank a number or a sign may be separated by, by code point (the database's list). */
 export const AMOUNT_BLANKS = [
@@ -68,3 +69,34 @@ export function maskPassage(passage: string, before = "", after = "") {
   }
   return maskAmounts(out + whole.slice(at, end));
 }
+
+const masks = (text: string) => text.split(AMOUNT_MASK).length - 1;
+
+/**
+ * A passage as it is shown or exported, read in the fragment that writes it. A fragment may
+ * write the passage more than once: it is read at every place, and the reading that masks the
+ * most is the one shown, so that an amount one place makes of it is never shown.
+ */
+export function maskPassageIn(fragment: string, passage: string) {
+  let shown = maskPassage(passage);
+  if (passage === "") return shown;
+  for (let at = fragment.indexOf(passage); at >= 0; at = fragment.indexOf(passage, at + 1)) {
+    const here = maskPassage(
+      passage,
+      fragment.slice(Math.max(0, at - AMOUNT_CONTEXT), at),
+      fragment.slice(at + passage.length, at + passage.length + AMOUNT_CONTEXT),
+    );
+    if (masks(here) > masks(shown)) shown = here;
+  }
+  return shown;
+}
+
+/** A decimal digit of any script, and the digits that follow it across at most two separators. */
+const ANY_NUMBER = new RegExp(`\\p{Nd}(?:(?:[.,${APOSTROPHES}]|${S}){0,2}\\p{Nd})*`, "gu");
+
+/**
+ * A text shown with no number at all: its amounts masked with their sign, then every number
+ * left. For a whole fragment of a tender piece shown to be read, not cited: a price table
+ * writes amounts with no currency beside them, which the rule of an amount does not see.
+ */
+export const maskNumbers = (text: string) => maskAmounts(text).replace(ANY_NUMBER, AMOUNT_MASK);

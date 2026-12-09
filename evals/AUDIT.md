@@ -43,11 +43,14 @@ The population of each (subject, stratum) is counted at the draw and stored with
 (`sampled_audit_stratum`): the report never reads the live population, so it stays the same once a
 subject is disabled or results are added.
 
-## The tender file (R89b)
+## The tender file (R89b, R90b)
 
 **Status of this section: reviewed by expert 2026-12-09** (method and access boundary; one
-blocking finding, a period given by hand, fixed before the step was proposed). The status at the
-top of this document does not cover it.
+blocking finding, a period given by hand, fixed before the step was proposed), and again the
+same day for the offer assumptions a model proposes (R90b: access and locks held; one blocking
+finding, an amount shown where a fragment longer than what is sent was cut inside it, and six
+more, fixed before the step was proposed). The status at the top of this document does not
+cover it.
 
 The findings of the tender file (R87, R88) are **not** in this population. A regulatory officer
 reads the campaigns above and may not read the tender file, and the operator's key, which draws
@@ -70,12 +73,6 @@ draws nor reports them.
   another without a hole or an overlap, a finding is in the population of one campaign only, and
   the same findings cannot be drawn again until a convenient sample comes up. So every campaign
   counts, and there is no overlap to report.
-- **The offer assumptions a model proposes (R90) are not drawn yet.** Their feature
-  (`tender_offer_items`, version 1) is in the validation catalog and each proposed item has its
-  feedback button, but no campaign draws a proposed item, nor a fragment the model was sent and
-  found nothing in (a scan with the outcome `none`, which is kept and could be drawn: it would
-  give this feature a rate of misses). Until a campaign does, nothing can move the feature to
-  `validated`.
 - Sizes: 15 `finding`, 5 `other`, per pass and campaign, cut in the order of the seed
   (`tests/db/tender-audit.test.ts` works the sample out again from the recorded period and seed).
 - **What these sizes can show.** With no false alarm among 15 reviewed gaps, the upper bound of
@@ -84,7 +81,7 @@ draws nor reports them.
   campaign of a project samples a few of many findings and the later ones review nearly all of
   the few that appeared since: adding their counts up estimates nothing. Read each campaign on
   its own.
-- **No `no_gap` stratum, so no miss rate.** A reading keeps counts of what it found nothing on
+- **No `no_gap` stratum for the two passes, so no miss rate for them.** A reading keeps counts of what it found nothing on
   (pairs recorded identical, articles matched to a priced row), not one row per article, and a
   count cannot be drawn. This audit estimates the false-alarm rate of the gaps, and on the lines
   listed for information the share that should have been gaps (the screen words it so, not as
@@ -95,6 +92,77 @@ draws nor reports them.
   version of a pass has to be recorded on its readings before its findings can be drawn apart.
 - The audit trail holds one row per campaign, with a digest of its period, seed, populations and
   drawn findings, and one row per verdict; never which finding was drawn or what a verdict says.
+
+### The offer assumptions a model proposes (R90b)
+
+The same campaigns also draw, for the feature `tender_offer_items` under the number of its
+prompt version (R90), what a model proposed and what it was sent and kept nothing of. A scan is
+the record of one fragment sent in one call, with what the server kept of the answer.
+
+| Result | Stratum | Size |
+|---|---|---:|
+| An item a model proposed, **as the model wrote it** (its kind, its text, its passage) | `finding` | 15 |
+| A fragment whose answer held nothing at all | `no_gap` | 30 |
+| A fragment whose answer held only items the server refused (passage not found word for word, a field not kept) | `other` | 5 |
+
+Not drawn, and why:
+
+- an item a person entered, and a person's correction of a model's item: a person's decision;
+- a fragment in which the model proposed an item, as a fragment: its items are drawn;
+- a fragment whose answer held an item the register already had from that passage (proposed by
+  an earlier scan under another model, or entered by a person), whether or not the rest of the
+  answer was refused: the answer was not empty, and it added no row to judge;
+- anything recorded under a version of the feature that is disabled in the validation catalog
+  at the draw. A run cannot start under a version the catalog does not hold, nor under one
+  written another way (`offeritems-07`): what a run records can always be drawn.
+
+Verdicts. On a proposed item, the three of the section "Verdicts" below: `wrong` is a false alarm (the
+passage writes no such item, or one of another kind), `missed` says the item is right and the
+same passage writes another one, counted in no rate. On a fragment the question is one, does it
+write an assumption, an exclusion, a reserve, a variant, an option or a supplier's condition:
+`agreed` (none) or `missed` (at least one); `wrong` is refused by the database.
+
+What the reviewer sees. A proposed item with its passage, amounts masked as in the register. A
+fragment as it was sent, that is its first 6000 characters, the rest never having been read by
+the model, **with every number masked**: a whole fragment is where a price table is, and its
+amounts carry no currency the rule of an amount could see. The model received the text as
+written; the masking is the screen's.
+
+**What the rates mean, and what they do not.**
+
+- `finding`: the share of false alarms among the proposed items. With none among 15, the upper
+  bound of the 95 % Wilson interval is 20.4 %.
+- `no_gap`: the share of the empty-answer fragments that do write an item. With none among 30,
+  the upper bound is 11.4 %. **It is not the share of the items the model missed** (it is not a
+  recall): an item missed in a fragment where the model proposed another one is never seen,
+  since the card of a proposed item shows its passage, not its fragment; and most fragments of
+  a file write no item, so a low rate here is compatible with a model that misses half of them.
+  Worked example: 1000 fragments, 50 of which write an item, 25 found. The stratum holds 975
+  fragments, 2.6 % of which hide an item; a sample of 30 shows no miss nearly one time in two.
+  What the counts do bound, from below, is the share of the item-bearing fragments in which the
+  model proposed something: at least T / (T + u × N), with T the fragments with a proposed item
+  judged right, N the population of `no_gap` and u the upper bound of its rate. In the example,
+  with no miss among 30: 25 / (25 + 0.114 × 975), about 18 %. The sizes are small; they tell a
+  bad model apart from a usable one, not a good one from a very good one.
+- `other`: with none among 5, the upper bound is 43.4 %: a sanity look.
+- Each campaign is read on its own, as above. Counts of several campaigns add up to a rate only
+  when each campaign drew its whole stratum (a population of at most its size).
+
+Limits.
+
+- **Whose words.** An item is recorded as a model's by the session of the member who ran the
+  call: the model has no key of its own, and the server's own key does not write in the tender
+  file. A member who writes the tender file and calls the database directly can record, under
+  a run they started with a model name of their choice, items and empty answers no model gave;
+  they are drawn like the others. The card names the model of each result.
+- **What is run is a person's choice.** A person chooses the pieces of a run, and a campaign is
+  drawn when a person draws it: what was recorded since the last campaign is in no sample until
+  the next one. The screen does not yet say how much waits.
+- A second version of the prompt will find in its `finding` stratum only the passages the first
+  one never proposed (the others are known): its false-alarm rate will not compare with the
+  first one's.
+- The masking of a passage reads 32 characters on each side, at every place its fragment
+  writes it.
 
 ## Sample sizes, per subject and stratum
 

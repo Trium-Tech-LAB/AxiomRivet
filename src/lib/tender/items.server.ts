@@ -15,7 +15,7 @@ import {
 } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
-import { holdsAmount, maskPassage } from "./amounts";
+import { holdsAmount, maskPassage, maskPassageIn } from "./amounts";
 import {
   FATED_KINDS,
   guardOfferItems,
@@ -47,8 +47,10 @@ type Row = {
   model: string | null;
   prompt_version: string | null;
   passage: string | null;
-  /** What the fragment writes just before and just after the passage. */
+  /** What the fragment writes just before and just after the passage, where it first writes it. */
   around: { before: string; after: string } | null;
+  /** The fragment's text, only when it writes the passage more than once. */
+  repeated: string | null;
   piece: {
     id: string;
     file_name: string;
@@ -80,6 +82,7 @@ type Row = {
     fate: TenderItemFate;
     passage: string | null;
     around: { before: string; after: string } | null;
+    repeated: string | null;
     document_id: string | null;
     file_name: string | null;
     article: string | null;
@@ -163,7 +166,9 @@ export async function offerItems(supabase: Client, projectId: string): Promise<O
               page: r.fragment?.page ?? null,
               sheet: r.fragment?.sheet ?? null,
               row: r.fragment?.row_number ?? null,
-              passage: maskPassage(r.passage, r.around?.before, r.around?.after),
+              passage: r.repeated
+                ? maskPassageIn(r.repeated, r.passage)
+                : maskPassage(r.passage, r.around?.before, r.around?.after),
             }
           : null,
       status: r.version.status,
@@ -184,7 +189,9 @@ export async function offerItems(supabase: Client, projectId: string): Promise<O
               passage:
                 r.fate.passage === null
                   ? null
-                  : maskPassage(r.fate.passage, r.fate.around?.before, r.fate.around?.after),
+                  : r.fate.repeated
+                    ? maskPassageIn(r.fate.repeated, r.fate.passage)
+                    : maskPassage(r.fate.passage, r.fate.around?.before, r.fate.around?.after),
               by: email.get(r.fate.author_id) ?? null,
               at: r.fate.created_at,
             }

@@ -4,7 +4,7 @@ import { findBannedWords } from "@/i18n/banned-words";
 import { locatePassage } from "../assessment/verify";
 import { type Price, type Quote, quoteFromSizes } from "../baseline-review/quote";
 import type { OfferItemsProposal } from "../llm";
-import { AMOUNT_CONTEXT, holdsAmount, maskPassage } from "./amounts";
+import { holdsAmount, maskPassageIn } from "./amounts";
 import type { TenderItemKind } from "./kinds";
 
 export const TENDER_ITEM_STATUSES = ["proposed", "validated", "rejected"] as const;
@@ -57,19 +57,9 @@ export function guardOfferItems(
     }
     const restated = oneLine(item.text, ITEM_LIMITS.text);
     const usable = restated && findBannedWords(restated).length === 0 && !holdsAmount(restated);
-    const at = fragmentText.indexOf(passage);
     const text = usable
       ? restated
-      : oneLine(
-          maskPassage(
-            passage,
-            fragmentText.slice(Math.max(0, at - AMOUNT_CONTEXT), Math.max(0, at)),
-            at < 0
-              ? ""
-              : fragmentText.slice(at + passage.length, at + passage.length + AMOUNT_CONTEXT),
-          ),
-          ITEM_LIMITS.text,
-        );
+      : oneLine(maskPassageIn(fragmentText, passage), ITEM_LIMITS.text);
     if (!text || holdsAmount(text)) {
       refused++;
       continue;

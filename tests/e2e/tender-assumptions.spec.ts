@@ -251,6 +251,73 @@ for (const locale of ["en", "fr"] as const) {
       expect(sheet).not.toContain(OFFER_ITEMS.variant);
       for (const amount of OFFER_ITEMS.amounts) expect(sheet).not.toMatch(amount);
 
+      // --- The sampled audit draws what the model proposed, and what it kept nothing of ----------
+      await page.goto(`/projects/${projectId}/tender-audit`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("tender.audit.title"));
+      await hydrated(page, t("language.label"));
+      await expect(page.getByTestId("tender-audit-with-misses")).toHaveText(
+        t("tender.audit.withMisses"),
+      );
+      await page.getByRole("button", { name: t("sampledAudit.draw"), exact: true }).click();
+      await expect(page).toHaveURL(/audit=[0-9a-f-]{36}/);
+      const drawn = page.getByTestId("tender-audit-item");
+      const drawnProposals = page.locator(
+        '[data-testid="tender-audit-item"][data-type="proposal"]',
+      );
+      const drawnFragments = page.locator(
+        '[data-testid="tender-audit-item"][data-type="fragment"]',
+      );
+      // The five items of the model, the validated one included, each as the model wrote it.
+      await expect(drawnProposals).toHaveCount(5);
+      await expect(
+        page.locator('[data-testid="tender-audit-item"][data-type="finding"]'),
+      ).toHaveCount(0);
+      const fragments = await drawnFragments.count();
+      expect(fragments).toBeGreaterThan(0);
+      await expect(drawn).toHaveCount(5 + fragments);
+      for (const card of await drawn.all()) {
+        await expect(card.getByTestId("tender-audit-indicative")).toHaveText(
+          t("validation.featureIndicative"),
+        );
+        await expect(card.getByTestId("tender-audit-verdict")).toHaveText(
+          t("sampledAudit.notReviewed"),
+        );
+      }
+      // A proposed item takes the three verdicts; a fragment, whether it writes an item or not.
+      await expect(drawnProposals.first().locator("fieldset button")).toHaveCount(3);
+      await expect(drawnFragments.first().locator("fieldset button")).toHaveCount(2);
+      await expect(
+        page
+          .locator('[data-testid="tender-audit-item"][data-kind="option"]')
+          .getByTestId("tender-audit-passage"),
+      ).toContainText(AMOUNT_MASK);
+      const audited = (await content.textContent()) ?? "";
+      for (const amount of OFFER_ITEMS.amounts) expect(audited).not.toMatch(amount);
+      expect(audited).toContain(OFFER_ITEMS.plain);
+      expect(findBannedWords(audited)).toEqual([]);
+      // One fragment did write an item, the others did not: a rate of misses, once all are judged.
+      const nothing = page.locator(
+        '[data-testid="tender-audit-estimate"] tr[data-subject="tender_offer_items"][data-stratum="no_gap"]',
+      );
+      await expect(nothing.locator("td").first()).toHaveText(t("tender.audit.offerItems"));
+      await expect(nothing.locator("td").nth(1)).toHaveText(t("tender.audit.itemStrata.no_gap"));
+      await expect(nothing.getByTestId("tender-audit-rate")).toHaveText(
+        t("sampledAudit.incomplete", { reviewed: 0, drawn: fragments }),
+      );
+      for (let index = 0; index < fragments; index++) {
+        const verdict = index === 0 ? "missed" : "agreed";
+        await drawnFragments
+          .nth(index)
+          .getByRole("button", { name: t(`sampledAudit.verdicts.${verdict}`), exact: true })
+          .click();
+        await expect(drawnFragments.nth(index).getByTestId("tender-audit-verdict")).toHaveText(
+          t(`sampledAudit.verdicts.${verdict}`),
+        );
+      }
+      await expect(nothing.getByTestId("tender-audit-rate")).toContainText(
+        t("sampledAudit.measures.miss"),
+      );
+
       // --- A member who does not read the tender file: no screen, no entry in the menu ----------
       await signIn(page, member, locale);
       await page.goto(`/projects/${projectId}/tender-assumptions`);

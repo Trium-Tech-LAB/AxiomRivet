@@ -49,10 +49,17 @@ async function run() {
   return result.readingId;
 }
 
+/** A campaign of this file's project, which holds findings of the passes only. */
 async function campaign(db: Db = t.owner.db, auditId?: string) {
   const view = await readTenderAudits(db, t.projectId, auditId);
   if (!view.allowed || !view.audit) throw new Error("no campaign is read");
-  return view.audit;
+  return {
+    ...view.audit,
+    items: view.audit.items.map((item) => {
+      if (item.type !== "finding") throw new Error(`drawn ${item.type}: no model ran here`);
+      return item;
+    }),
+  };
 }
 
 /** What a refusal tells: compared between an identifier that exists and one that does not. */
@@ -146,7 +153,7 @@ describe("a campaign of the tender file", () => {
     expect(Number.isSafeInteger(audit.seed)).toBe(true);
     expect(
       ownerSql(`select sizes::text from public.tender_sampled_audit where id = '${first}'`),
-    ).toBe('{"other": 5, "finding": 15}');
+    ).toBe('{"other": 5, "no_gap": 30, "finding": 15}');
     // The population is counted once per finding, and stored with the campaign.
     expect(
       Number(
