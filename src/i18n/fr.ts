@@ -594,6 +594,13 @@ export const fr: Messages = {
     },
     location: "{sheet}, ligne {row}",
     notRead: "Listée, non lue.",
+    receivedNotRead:
+      "Reçue, non lue : ce PDF n'a pas de couche texte (un scan). Rien n'y est recherché, cité ni contrôlé.",
+    acceptUnread: "Recevoir un PDF scanné sans le lire",
+    unreadHint:
+      "Pour garder cette pièce telle quelle dans la base marché, cochez « Recevoir un PDF scanné sans le lire » et importez-la de nouveau.",
+    importedUnread:
+      "Pièce reçue, non lue : ce PDF n'a pas de couche texte. Rien n'y est recherché, cité ni contrôlé ; la revue de la base marché la compte comme non lue.",
     reconciliation: "{rows} lignes : {read} lues, {skipped} écartées",
   },
   import: {
@@ -1881,8 +1888,18 @@ export const fr: Messages = {
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
     callCap:
       "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
-    counts: { proposed: "Proposées", validated: "Validées", rejected: "Rejetées" },
-    status: { proposed: "Proposée", validated: "Validée", rejected: "Rejetée" },
+    counts: {
+      proposed: "Proposées",
+      validated: "Validées",
+      rejected: "Rejetées",
+      withdrawn: "Supprimées par une fiche modificative",
+    },
+    status: {
+      proposed: "Proposée",
+      validated: "Validée",
+      rejected: "Rejetée",
+      withdrawn: "Supprimée par une fiche modificative",
+    },
     version: "Version {version}",
     origin: { llm: "Proposée par le modèle", human: "Saisie par une personne" },
     fields: {
@@ -2201,9 +2218,17 @@ export const fr: Messages = {
       assessment: "Analyse d'une remarque",
       revision_transition: "Décision de circuit",
     },
-    amendTitle: "Modifier une exigence avec {number}",
+    amendTitle: "Modifier ou supprimer une exigence avec {number}",
     amendIntro:
-      "Choisissez l'exigence validée que cette fiche modifie et citez son passage. Les vérifications qui utilisaient l'ancienne valeur passent à revalider.",
+      "Choisissez l'exigence validée que cette fiche modifie ou supprime et citez son passage. Les vérifications qui utilisaient l'ancienne valeur passent à revalider.",
+    effect: "Ce que la fiche lui fait",
+    effects: { amend: "Elle la modifie", withdraw: "Elle la supprime : elle ne s'applique plus" },
+    withdrawHint:
+      "À partir de la date d'effet de cette fiche, l'exigence ne s'applique plus : aucune vérification ne porte sur elle et ses résultats passent à revalider. Ses versions antérieures restent lisibles, et une fiche ultérieure peut la rétablir.",
+    withdrawSubmit: "Enregistrer la suppression",
+    withdrawn:
+      "Exigence supprimée. Ses vérifications sont à revalider et aucune nouvelle vérification ne peut l'utiliser tant que cette fiche est en vigueur.",
+    requiredClass: "Classe exigée, échelle {rank}",
     requirement: "Exigence validée",
     choose: "Choisir",
     fragment: "Passage de la fiche modificative",
@@ -2214,7 +2239,7 @@ export const fr: Messages = {
     amendSubmit: "Valider la version modifiée",
     amended:
       "Exigence modifiée. Les vérifications qui utilisaient l'ancienne valeur sont à revalider.",
-    noRequirement: "Aucune exigence validée avec une valeur à modifier.",
+    noRequirement: "Aucune exigence validée du marché à modifier.",
     remarksTitle: "Remarques signalées possiblement hors marché",
     remarksIntro: "Reliez une remarque à la fiche modificative qu'elle a entraînée.",
     remarksNone: "Aucune remarque validée comme possiblement hors marché.",
@@ -2374,7 +2399,11 @@ export const fr: Messages = {
       superseded: "Remplacé par l'indice {index}",
       unreadable: "Illisible",
       unclassified: "Non classé",
+      mayBeUnread: "Peut-être un scan",
+      unread: "Reçue, non lue",
     },
+    mayBeUnreadHint:
+      "La première page de ce PDF n'a pas de couche texte. Si tout le fichier est un scan, il est reçu sans être lu : rien n'y est recherché, cité ni contrôlé.",
     confirm: { one: "Confirmer {count} fichier", other: "Confirmer {count} fichiers" },
     result: "{imported} importés · {failed} non importés",
     expired: "Expiré : déposez le fichier à nouveau.",
@@ -2389,6 +2418,7 @@ export const fr: Messages = {
     dpgf: "DPGF",
     drawing: "Plan",
     schedule: "Planning",
+    equipment_schedule: "Nomenclature ou tableau",
     technical_note: "Note technique",
     meeting_minutes: "Compte rendu de réunion",
     change_order: "Fiche modificative",
@@ -3669,6 +3699,8 @@ export const fr: Messages = {
       notVerifiable: "Vérifications trop serrées pour trancher : {count}",
       unread: "Tableaux illisibles : {count}",
       engineUnavailable: "Contrôles non calculés, moteur de règles indisponible : {count}",
+      roomRows:
+        "Lignes d'un seul local donnant un débit soufflé et un débit repris, non comparées (un local est rarement équilibré seul ; seuls les totaux, les zones et les systèmes le sont) : {count}",
     },
     sheet: {
       title: "Fiche de lecture",
@@ -3956,7 +3988,7 @@ export const fr: Messages = {
     open: "Repères d'équipement",
     title: "Repères d'équipement sur les plans",
     intro:
-      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les plannings, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
+      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les nomenclatures, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
     indicative: "Non validé, résultat indicatif",
     notProves: "Ce que cela ne montre pas",
     notProvesText:
@@ -4008,10 +4040,10 @@ export const fr: Messages = {
     },
     missing: {
       title: "Équipements trouvés sur aucun plan",
-      text: "Listés dans un planning, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
+      text: "Listés dans une nomenclature, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
     },
     extra: {
-      title: "Repères d'un plan trouvés dans aucun planning, DPGF ou note",
+      title: "Repères d'un plan trouvés dans aucune nomenclature, DPGF ou note",
     },
     misplaced: {
       title: "Repères d'un plan d'un autre lot",
@@ -4030,7 +4062,7 @@ export const fr: Messages = {
     page: "page {page}",
     ocr: "OCR local, confiance {confidence}",
     common: "tous les lots",
-    sources: { schedule: "planning", dpgf: "DPGF", note: "note de calcul" },
+    sources: { schedule: "nomenclature", dpgf: "DPGF", note: "note de calcul" },
     errors: {
       noPattern: "Fixez d'abord un motif de repères.",
       notDrawing: "Ce document n'est pas un plan du registre.",
@@ -4398,7 +4430,7 @@ export const fr: Messages = {
     clear: { updated: "Mise à jour faite", no_change: "Rien à changer" },
     origins: {
       manual: "à la main",
-      schedule: "planning des travaux",
+      schedule: "nomenclature",
       dpgf: "DPGF",
       note: "note de calcul",
       drawing: "plan",
@@ -4423,7 +4455,7 @@ export const fr: Messages = {
     },
     proposals: {
       title: "Propositions à confirmer",
-      text: "Repères trouvés dans les plannings, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
+      text: "Repères trouvés dans les nomenclatures, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
       noPattern:
         "Aucun motif de repère n'est défini : les propositions viendront une fois le motif défini (Repères d'équipement).",
       confirm: "Ajouter à la liste",

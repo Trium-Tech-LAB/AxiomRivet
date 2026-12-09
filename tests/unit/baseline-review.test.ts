@@ -10,6 +10,7 @@ import { citedIndices, codeOf, compareCitedIndices } from "@/lib/baseline-review
 import { comparePieceList, type Piece, proposeLines } from "@/lib/baseline-review/piece-list";
 import {
   MAX_PARTS,
+  roomRowsNotBalanced,
   roundingAllowance,
   sheetTables,
   type TableValue,
@@ -567,12 +568,12 @@ describe("R82: the arithmetic of a table", () => {
     expect(checks.map((c) => c.rule)).toEqual(["stated_duct_velocity"]);
   });
 
-  it("sets supply against extract on one row, and never compares a value with a requirement", () => {
+  it("sets supply against extract on a zone's row, and never compares a value with a requirement", () => {
     const at = (row: number, column: number) =>
       ({ format: "docx", paragraph: row, cell: { table: 1, row, column, span: 1 } }) as const;
     const checks = tableChecks([
-      value({ value: "500", label: "Salle 1", header: "Soufflage (m3/h)", anchor: at(1, 1) }),
-      value({ value: "450", label: "Salle 1", header: "Reprise (m3/h)", anchor: at(1, 2) }),
+      value({ value: "500", label: "Zone 1", header: "Soufflage (m3/h)", anchor: at(1, 1) }),
+      value({ value: "450", label: "Zone 1", header: "Reprise (m3/h)", anchor: at(1, 2) }),
       value({ value: "6", unit: "m/s", kind: "velocity", header: "Vitesse", anchor: at(1, 3) }),
     ]);
     expect(checks.map((c) => [c.kind, c.rule])).toEqual([["table_balance", "sum_balance"]]);
@@ -583,13 +584,36 @@ describe("R82: the arithmetic of a table", () => {
     expect(checks[0]?.requirement.threshold).toBe("1");
   });
 
+  it("does not compare the row of a single room: it is counted (audit J4)", () => {
+    const at = (row: number, column: number) =>
+      ({ format: "docx", paragraph: row, cell: { table: 1, row, column, span: 1 } }) as const;
+    const row = (n: number, label: string, supply: string, extract: string) => [
+      value({ value: supply, label, header: "Soufflage (m3/h)", anchor: at(n, 1) }),
+      value({ value: extract, label, header: "Reprise (m3/h)", anchor: at(n, 2) }),
+    ];
+    const values = [
+      ...row(1, "Bureau 12 (CTA 01)", "300", "0"),
+      ...row(2, "Sanitaires", "0", "300"),
+      ...row(3, "Sous-total niveau 1", "300", "300"),
+      ...row(4, "CTA 02", "900", "850"),
+      ...row(5, "Total", "1200", "1150"),
+    ];
+    const balances = tableChecks(values).filter((c) => c.kind === "table_balance");
+    expect(balances.map((c) => c.object.split(" | ")[0])).toEqual([
+      "Sous-total niveau 1",
+      "CTA 02",
+      "Total",
+    ]);
+    expect(roomRowsNotBalanced(values)).toBe(2);
+  });
+
   it("leaves a row with two supply columns to a person", () => {
     const at = (column: number) =>
       ({ format: "docx", paragraph: 1, cell: { table: 1, row: 1, column, span: 1 } }) as const;
     const checks = tableChecks([
-      value({ value: "500", label: "Salle 1", header: "Soufflage (m3/h)", anchor: at(1) }),
-      value({ value: "100", label: "Salle 1", header: "Air soufflé (m3/h)", anchor: at(2) }),
-      value({ value: "450", label: "Salle 1", header: "Reprise (m3/h)", anchor: at(3) }),
+      value({ value: "500", label: "Zone 1", header: "Soufflage (m3/h)", anchor: at(1) }),
+      value({ value: "100", label: "Zone 1", header: "Air soufflé (m3/h)", anchor: at(2) }),
+      value({ value: "450", label: "Zone 1", header: "Reprise (m3/h)", anchor: at(3) }),
     ]);
     expect(checks.filter((c) => c.kind === "table_balance")).toHaveLength(0);
   });

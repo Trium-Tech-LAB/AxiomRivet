@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { THRESHOLD_PATTERN } from "../requirements/values";
+import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "../requirements/values";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { all, allIn } from "../tags/tags.server";
 import {
   type ChangeOrderImportResult,
   changeOrderSchema,
@@ -101,17 +102,52 @@ export const getChangeOrders = createServerFn({ method: "GET" })
           .select("comment_id, document_id, linked, seq")
           .eq("project_id", data.projectId)
           .order("seq"),
-        supabase
-          .from("current_requirement")
-          .select(
-            "id, requirement_id, text, quantity_kind, comparator, threshold, tolerance, unit, cause",
-          )
-          .eq("project_id", data.projectId)
-          .eq("status", "validated")
-          .not("quantity_kind", "is", null),
+        // Every validated requirement, with or without a value (audit J15), page by page.
+        all((from, to) =>
+          supabase
+            .from("current_requirement")
+            .select(
+              "id, requirement_id, text, quantity_kind, comparator, threshold, tolerance, unit, cause",
+            )
+            .eq("project_id", data.projectId)
+            .eq("status", "validated")
+            .order("requirement_id")
+            .range(from, to),
+        ).then((rows) => ({ data: rows, error: null })),
       ]);
-    for (const r of [roles, access, workPackages, orders, statuses, remarks, links, requirements])
+    for (const r of [roles, access, workPackages, orders, statuses, remarks, links])
       if (r.error) throw new Error(r.error.message);
+    // A change order amends a requirement of the contract, never one of a reference text; a
+    // requirement with a required class is amended on its scales.
+    const versions = requirements.data.filter((v) => v.id && v.requirement_id);
+    const [origins, classes] = await Promise.all([
+      allIn(
+        versions.map((v) => v.requirement_id as string),
+        (chunk, from, to) =>
+          supabase
+            .from("requirement")
+            .select("id, fragment(phase)")
+            .in("id", chunk)
+            .order("id")
+            .range(from, to),
+      ),
+      allIn(
+        versions.map((v) => v.id as string),
+        (chunk, from, to) =>
+          supabase
+            .from("requirement_class")
+            .select("requirement_version_id, required, scales")
+            .in("requirement_version_id", chunk)
+            .order("requirement_version_id")
+            .range(from, to),
+      ),
+    ]);
+    const ofContract = new Set(
+      origins
+        .filter((r) => r.fragment?.phase === "contract" || r.fragment?.phase === "change_order")
+        .map((r) => r.id),
+    );
+    const classOf = new Map(classes.map((c) => [c.requirement_version_id, c]));
     const history = new Map<string, NonNullable<typeof statuses.data>>();
     for (const s of statuses.data ?? [])
       history.set(s.document_id, [...(history.get(s.document_id) ?? []), s]);
@@ -166,16 +202,28 @@ export const getChangeOrders = createServerFn({ method: "GET" })
             .filter((o) => linked.get(`${r.comment_id}:${o.documentId}`))
             .map((o) => o.documentId),
         })),
-      requirements: (requirements.data ?? []).map((v) => ({
-        versionId: v.id as string,
-        requirementId: v.requirement_id as string,
-        text: v.text as string,
-        quantityKind: v.quantity_kind,
-        comparator: v.comparator,
-        threshold: v.threshold,
-        tolerance: v.tolerance,
-        unit: v.unit,
-      })),
+      requirements: versions
+        .filter((v) => ofContract.has(v.requirement_id as string))
+        .map((v) => {
+          const required = classOf.get(v.id as string);
+          return {
+            versionId: v.id as string,
+            requirementId: v.requirement_id as string,
+            text: v.text as string,
+            quantityKind: v.quantity_kind,
+            comparator: v.comparator,
+            threshold: v.threshold,
+            tolerance: v.tolerance,
+            unit: v.unit,
+            /** The required class on each scale, for a class requirement (R20). */
+            classes: required
+              ? required.required.map((label, i) => ({
+                  required: label,
+                  scale: ((required.scales as string[][])[i] ?? []) as string[],
+                }))
+              : null,
+          };
+        }),
     };
   });
 
@@ -233,44 +281,112 @@ export const linkChangeOrderRemarkFn = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+const citation = {
+  versionId: z.uuid(),
+  fragmentId: z.uuid(),
+  passage: z.string().min(1).max(4000),
+  text: z.string().trim().min(1).max(2000),
+};
+
 /**
  * A validated requirement amended by an accepted change order: a new validated version citing
- * a passage of one of its fragments, with the threshold and tolerance the person enters. The
- * database derives the cause and refuses a passage outside the fragment or a change order not
- * accepted.
+ * a passage of one of its fragments. A requirement with a value takes the quantity, direction,
+ * value, unit and tolerance the person enters; one with a required class takes the class the
+ * person picks on each of its scales; one with neither takes its new text only. The database
+ * derives the cause and refuses a passage outside the fragment or a change order not accepted.
  */
 export const amendRequirementFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
-      versionId: z.uuid(),
-      fragmentId: z.uuid(),
-      passage: z.string().min(1).max(4000),
-      text: z.string().trim().min(1).max(2000),
-      threshold: z.string().trim().regex(THRESHOLD_PATTERN),
-      tolerance: z.string().trim().regex(THRESHOLD_PATTERN),
+      ...citation,
+      quantity: z
+        .object({
+          kind: z.enum(QUANTITY_KINDS),
+          comparator: z.enum(COMPARATORS),
+          threshold: z.string().trim().regex(THRESHOLD_PATTERN),
+          unit: z.string().trim().min(1).max(20),
+          tolerance: z.string().trim().regex(THRESHOLD_PATTERN),
+        })
+        .nullable(),
+      /** The required label on each scale of a class requirement, in the scales' order. */
+      required: z.array(z.string().trim().min(1).max(40)).min(1).max(6).nullable(),
     }),
   )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const current = await supabase
-      .from("requirement_version")
-      .select("quantity_kind, comparator, unit")
-      .eq("id", data.versionId)
-      .single();
-    if (current.error) return outcome(current.error);
-    const { quantity_kind, comparator, unit } = current.data;
-    if (!quantity_kind || !comparator || !unit) return { ok: false as const, error: "invalid" };
+    if (data.required) {
+      // The scales are those of the version amended: a change order changes the class required,
+      // not the scale it is read on.
+      const current = await supabase
+        .from("requirement_class")
+        .select("scales")
+        .eq("requirement_version_id", data.versionId)
+        .maybeSingle();
+      if (current.error) return outcome(current.error);
+      if (!current.data) return { ok: false as const, error: "invalid" as const };
+      const { error } = await supabase.rpc("decide_class_requirement", {
+        p_revises_id: data.versionId,
+        p_text: data.text,
+        p_passage: data.passage.normalize("NFC"),
+        p_required: data.required,
+        p_scales: current.data.scales,
+        p_fragment_id: data.fragmentId,
+      });
+      if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
+      return outcome(error);
+    }
     const { error } = await supabase.rpc("decide_requirement", {
       p_revises_id: data.versionId,
       p_status: "validated",
       p_text: data.text,
       p_passage: data.passage.normalize("NFC"),
       p_fragment_id: data.fragmentId,
-      p_quantity_kind: quantity_kind,
-      p_comparator: comparator,
-      p_threshold: data.threshold,
-      p_unit: unit,
-      p_tolerance: data.tolerance,
+      ...(data.quantity && {
+        p_quantity_kind: data.quantity.kind,
+        p_comparator: data.quantity.comparator,
+        p_threshold: data.quantity.threshold,
+        p_unit: data.quantity.unit,
+        p_tolerance: data.quantity.tolerance,
+      }),
+    });
+    if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
+    return outcome(error);
+  });
+
+/**
+ * A validated requirement an accepted change order withdraws (audit J15): a version of status
+ * `withdrawn` citing the passage that says so. From the change order's effective date the
+ * requirement no longer applies: no check runs on it and its results are to revalidate. Its
+ * earlier versions stay readable, and a later change order may bring it back.
+ */
+export const withdrawRequirementFn = createServerFn({ method: "POST" })
+  .validator(z.object(citation))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const current = await supabase
+      .from("requirement_version")
+      .select("quantity_kind, comparator, threshold, unit, tolerance")
+      .eq("id", data.versionId)
+      .single();
+    if (current.error) return outcome(current.error);
+    // The value as it stood is kept on the row, so that the history shows what was withdrawn.
+    const { quantity_kind, comparator, threshold, unit, tolerance } = current.data;
+    const { error } = await supabase.rpc("decide_requirement", {
+      p_revises_id: data.versionId,
+      p_status: "withdrawn",
+      p_text: data.text,
+      p_passage: data.passage.normalize("NFC"),
+      p_fragment_id: data.fragmentId,
+      ...(quantity_kind &&
+        comparator &&
+        threshold &&
+        unit && {
+          p_quantity_kind: quantity_kind,
+          p_comparator: comparator,
+          p_threshold: threshold,
+          p_unit: unit,
+          p_tolerance: tolerance ?? undefined,
+        }),
     });
     if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };
     return outcome(error);

@@ -22,7 +22,7 @@ export type RequirementRow = {
   /** The clause it cites instead of a passage, with its text's reference. */
   clause: { reference: string; clause: string } | null;
   versionId: string;
-  status: "proposed" | "validated" | "rejected";
+  status: "proposed" | "validated" | "rejected" | "withdrawn";
   version: number | null;
   text: string;
   passage: string | null;
@@ -207,6 +207,7 @@ export const listRequirements = createServerFn({ method: "GET" })
         proposed: count("proposed"),
         validated: count("validated"),
         rejected: count("rejected"),
+        withdrawn: count("withdrawn"),
       },
     };
   });

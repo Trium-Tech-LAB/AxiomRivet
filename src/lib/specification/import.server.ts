@@ -45,6 +45,9 @@ export const pieceSchema = z
       .nullish(),
     // Bulk intake: an earlier index, kept out of the baseline and superseded by this document.
     supersededBy: z.uuid().nullish(),
+    // A PDF without a text layer (a scan) is received without being read, when the person asked
+    // for it: it holds no fragment, so nothing of it is searched, cited or checked.
+    acceptUnread: z.boolean().default(false),
   })
   .refine((p) => (p.kind === "other") === Boolean(p.kindLabel))
   .refine((p) => !p.dpgf || p.kind === "dpgf");
@@ -60,6 +63,8 @@ export type SpecificationImportResult =
       documentId: string;
       duplicate: boolean;
       fragmentCount: number;
+      /** Received without being read: a PDF without a text layer, other than a drawing. */
+      unread: boolean;
       pendingLinks: PendingLink[];
     }
   | { ok: false; error: UploadErrorCode };
@@ -83,11 +88,14 @@ type Client = SupabaseClient<Database>;
 
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
 
-/** The fragments of a piece and, for a DPGF workbook, its reconciliation. A drawing is not read. */
+/**
+ * The fragments of a piece and, for a DPGF workbook, its reconciliation. A drawing is not read;
+ * neither is a PDF without a text layer the person chose to receive as it is (`unread`).
+ */
 async function readPiece(bytes: Uint8Array, piece: z.output<typeof pieceSchema>) {
   if (piece.kind === "drawing") {
     if (!startsWith(bytes, PDF)) throw new ImportError("unsupportedFormat");
-    return { fragments: [] as FragmentDraft[], reconciliation: null };
+    return { fragments: [] as FragmentDraft[], reconciliation: null, unread: false };
   }
   if (piece.dpgf) {
     const reading = await parseDpgf(
@@ -96,9 +104,15 @@ async function readPiece(bytes: Uint8Array, piece: z.output<typeof pieceSchema>)
       piece.dpgf.mapping as DpgfMapping,
       piece.dpgf.headerRow,
     );
-    return { fragments: reading.fragments, reconciliation: reading };
+    return { fragments: reading.fragments, reconciliation: reading, unread: false };
   }
-  return { fragments: await splitSpecification(bytes), reconciliation: null };
+  try {
+    return { fragments: await splitSpecification(bytes), reconciliation: null, unread: false };
+  } catch (error) {
+    if (!(error instanceof ImportError && error.code === "pdfWithoutText" && piece.acceptUnread))
+      throw error;
+    return { fragments: [] as FragmentDraft[], reconciliation: null, unread: true };
+  }
 }
 
 /**
@@ -134,6 +148,7 @@ export async function importSpecificationFile(
       documentId: existing.data.id,
       duplicate: true,
       fragmentCount,
+      unread: false,
       pendingLinks: await linkMissing(supabase, existing.data.id, piece.workPackageIds),
     };
   }
@@ -196,6 +211,7 @@ export async function importSpecificationFile(
     documentId: imported.data,
     duplicate: false,
     fragmentCount: read.fragments.length,
+    unread: read.unread,
     pendingLinks,
   };
 }

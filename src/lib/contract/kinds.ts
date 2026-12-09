@@ -5,6 +5,7 @@ export const PIECE_KINDS = [
   "dpgf",
   "drawing",
   "schedule",
+  "equipment_schedule",
   "technical_note",
   "meeting_minutes",
   "document_list",

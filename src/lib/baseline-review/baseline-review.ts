@@ -354,6 +354,7 @@ const PIECE_KIND = z.enum([
   "dpgf",
   "drawing",
   "schedule",
+  "equipment_schedule",
   "technical_note",
   "meeting_minutes",
   "change_order",

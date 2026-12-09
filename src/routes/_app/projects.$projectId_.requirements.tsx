@@ -225,14 +225,16 @@ function RequirementsPage() {
         </p>
       )}
       <dl className="flex gap-6 text-sm" aria-label={t("requirements.list")}>
-        {(["proposed", "validated", "rejected"] as const).map((status) => (
-          <div key={status} className="flex gap-2">
-            <dt className="text-muted-foreground">{t(`requirements.counts.${status}`)}</dt>
-            <dd data-testid={`count-${status}`} className="font-semibold">
-              {counts[status]}
-            </dd>
-          </div>
-        ))}
+        {(["proposed", "validated", "rejected", "withdrawn"] as const)
+          .filter((status) => status !== "withdrawn" || counts.withdrawn > 0)
+          .map((status) => (
+            <div key={status} className="flex gap-2">
+              <dt className="text-muted-foreground">{t(`requirements.counts.${status}`)}</dt>
+              <dd data-testid={`count-${status}`} className="font-semibold">
+                {counts[status]}
+              </dd>
+            </div>
+          ))}
       </dl>
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-label={t("requirements.fragments")} className="flex flex-col gap-2">

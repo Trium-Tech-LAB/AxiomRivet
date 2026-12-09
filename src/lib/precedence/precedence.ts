@@ -109,7 +109,7 @@ export const listPrecedence = createServerFn({ method: "GET" })
       const document = documentId ? documentOf.get(documentId) : undefined;
       return {
         requirementId,
-        status: (v?.status ?? null) as "proposed" | "validated" | "rejected" | null,
+        status: (v?.status ?? null) as "proposed" | "validated" | "rejected" | "withdrawn" | null,
         version: v?.version ?? null,
         text: v?.text ?? null,
         quantity:

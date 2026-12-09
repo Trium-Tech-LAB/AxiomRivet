@@ -307,16 +307,23 @@ const EXTRACT =
   /(?<![\p{L}\d])(reprise|extraction|extraite?s?|extract|exhaust|rejet)(?![\p{L}\d])/iu;
 
 /**
- * Supply against extract on one row (a room or a zone, or the table's total): the flow in a supply
- * column against the flow in an extract column. A deliberate imbalance (a room kept under
- * pressure) is a possible gap a person dismisses with its reason, carried to the next run.
+ * A row that stands for a whole whose air is expected to balance: a zone, an air handling unit, a
+ * system, a building. The label starts with the word: "Bureau 12 (CTA 01)" is a room.
  */
-function balances(values: TableValue[]): TableCheck[] {
+const WHOLE =
+  /^\s*(zones?|b[âa]timents?|ensemble|cta|centrales?|syst[èe]mes?|r[ée]seaux?|building|ahu|air handling units?|systems?)(?![\p{L}\d])/iu;
+
+/** A total, a subtotal, or a row that names a zone or a system: the rows a balance is read on. */
+const balancedRow = (label: string) =>
+  TOTAL.test(label) || SUBTOTAL.test(label) || WHOLE.test(label);
+
+/** The rows that state one supply flow and one extract flow in the same unit. */
+function supplyExtractRows(values: TableValue[]): { supply: TableValue; extract: TableValue }[] {
   const rows = new Map<string, TableValue[]>();
   for (const v of values)
     if (usable(v) && v.kind === "volume_flow" && v.header)
       rows.set(placeOf(v).row, [...(rows.get(placeOf(v).row) ?? []), v]);
-  const out: TableCheck[] = [];
+  const out: { supply: TableValue; extract: TableValue }[] = [];
   for (const row of rows.values()) {
     const side = (re: RegExp, other: RegExp) => {
       const found = row.filter((v) => re.test(v.header ?? "") && !other.test(v.header ?? ""));
@@ -324,7 +331,32 @@ function balances(values: TableValue[]): TableCheck[] {
     };
     const supply = side(SUPPLY, EXTRACT);
     const extract = side(EXTRACT, SUPPLY);
-    if (!supply || !extract || supply.unit !== extract.unit) continue;
+    if (supply && extract && supply.unit === extract.unit) out.push({ supply, extract });
+  }
+  return out;
+}
+
+/**
+ * The rows of single rooms that state a supply and an extract flow: counted, never compared. A
+ * room is seldom balanced on its own (the air supplied to an office is extracted in the corridor
+ * or the sanitary rooms), so a difference on its row is no gap.
+ */
+export function roomRowsNotBalanced(values: TableValue[]): number {
+  return supplyExtractRows(values).filter(
+    ({ supply, extract }) => !balancedRow(supply.label ?? extract.label ?? ""),
+  ).length;
+}
+
+/**
+ * Supply against extract on the row of a total, a subtotal, a zone or a system: the flow in a
+ * supply column against the flow in an extract column. The row of a single room is not compared
+ * (`roomRowsNotBalanced`). A deliberate imbalance (a zone kept under pressure) is a possible gap a
+ * person dismisses with its reason, carried to the next run.
+ */
+function balances(values: TableValue[]): TableCheck[] {
+  const out: TableCheck[] = [];
+  for (const { supply, extract } of supplyExtractRows(values)) {
+    if (!balancedRow(supply.label ?? extract.label ?? "")) continue;
     out.push({
       kind: "table_balance",
       object:

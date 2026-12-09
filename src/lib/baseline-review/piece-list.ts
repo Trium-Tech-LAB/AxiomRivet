@@ -20,6 +20,10 @@ const KIND_WORDS: [RegExp, PieceKind][] = [
     /\bD\.?P\.?G\.?F\.?\b|\bB\.?P\.?U\.?\b|d[ée]composition du prix|bordereau des prix|bill of quantities/iu,
     "dpgf",
   ],
+  [
+    /nomenclature|(?:tableaux?|listes?|bordereaux?) (?:des |d['’]|de )?(?:[ée]quipements?|mat[ée]riels?|appareils?|terminaux|d[ée]bits?)|equipment (?:schedule|list)/iu,
+    "equipment_schedule",
+  ],
   [/\bplans?\b|pi[èe]ces? graphiques|drawings?/iu, "drawing"],
   [/planning|calendrier|schedule of works|programme/iu, "schedule"],
   [/notice|note technique|note de calcul|technical note/iu, "technical_note"],

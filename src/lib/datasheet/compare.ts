@@ -32,7 +32,7 @@ export const MAX_REQUIREMENTS = 60;
 /** One decision on a requirement, in `seq` order. */
 export type RegisterVersion = {
   id: string;
-  status: "proposed" | "validated" | "rejected";
+  status: "proposed" | "validated" | "rejected" | "withdrawn";
   text: string;
   passage: string | null;
   /** The document of the fragment the version cites; null when it cites a clause of a standard. */

@@ -69,7 +69,8 @@ const cellRow = (cells: string[]) =>
 
 /**
  * Tables of the project manager: the first adds up, the second and third do not and read alike
- * (same header, same label), and the fourth sets supply against extract, one room out of balance.
+ * (same header, same label), and the fourth sets supply against extract: two rooms, one of them
+ * out of balance (a room is not compared), and two zones, one of them out of balance.
  */
 async function scheduleDocx() {
   const doc = new Document({
@@ -109,6 +110,8 @@ async function scheduleDocx() {
               cellRow(["Local", "Soufflage (m3/h)", "Reprise (m3/h)"]),
               cellRow(["Bureau 3", "400", "400"]),
               cellRow(["Bureau 4", "300", "250"]),
+              cellRow(["Zone nord", "700", "700"]),
+              cellRow(["Zone sud", "500", "430"]),
             ],
           }),
         ],
@@ -129,7 +132,7 @@ type FragmentIn = {
 async function importPiece(
   db: Db,
   projectId: string,
-  kind: "cctp" | "ccap" | "dpgf" | "drawing" | "schedule" | "technical_note",
+  kind: "cctp" | "ccap" | "dpgf" | "drawing" | "equipment_schedule" | "technical_note",
   packages: string[],
   fileName: string,
   fragments: FragmentIn[],
@@ -294,7 +297,7 @@ beforeAll(async () => {
     schedule: await importPiece(
       owner.db,
       projectId,
-      "schedule",
+      "equipment_schedule",
       [wp.cvc],
       "Tableau des debits.docx",
       scheduleRead.fragments.map((f) => ({
@@ -380,7 +383,7 @@ describe("contract baseline review (1.7)", () => {
             piece_kind: "drawing",
             index_label: "B",
           },
-          { title: "le tableau des débits", piece_kind: "schedule" },
+          { title: "le tableau des débits", piece_kind: "equipment_schedule" },
           { title: "la note de synthèse acoustique", piece_kind: "technical_note" },
         ],
       }),
@@ -601,11 +604,13 @@ describe("contract baseline review (1.7)", () => {
     expect(totals.some((f) => f.sources.some((s) => s.passage?.includes("250 m3/h")))).toBe(false);
     for (const t of totals)
       expect(JSON.stringify(t.detail)).not.toMatch(/"state"|satisfied|violated/);
-    // Supply against extract: the room out of balance only; the balanced one is counted.
+    // Supply against extract (audit J4): the zone out of balance only. The balanced zone is
+    // counted; the rows of single rooms are not compared, balanced or not, and counted apart.
     const balances = run.findings.filter((f) => f.kind === "table_balance");
     expect(balances).toHaveLength(1);
-    expect(balances[0]?.objectKey).toContain("Bureau 4");
+    expect(balances[0]?.objectKey).toContain("Zone sud");
     const counts = run.ended.find((s) => s.pass === "tables")?.counts as Record<string, number>;
+    expect(counts.roomRows).toBe(2);
     expect(counts.noGap).toBeGreaterThanOrEqual(2);
     // Every gap counted is a finding listed (R79).
     expect(counts.gaps).toBe(run.findings.filter((f) => f.pass === "tables").length);

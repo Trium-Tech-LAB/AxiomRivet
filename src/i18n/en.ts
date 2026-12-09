@@ -589,6 +589,13 @@ export const en = {
     },
     location: "{sheet}, row {row}",
     notRead: "Listed, not read.",
+    receivedNotRead:
+      "Received, not read: this PDF has no text layer (a scan). Nothing of it is searched, quoted or checked.",
+    acceptUnread: "Receive a scanned PDF without reading it",
+    unreadHint:
+      "To keep this piece in the contract baseline as it is, tick \u201cReceive a scanned PDF without reading it\u201d and import it again.",
+    importedUnread:
+      "Piece received, not read: this PDF has no text layer. Nothing of it is searched, quoted or checked; the baseline review counts it as not read.",
     reconciliation: "{rows} rows: {read} read, {skipped} skipped",
   },
   import: {
@@ -1853,8 +1860,18 @@ export const en = {
     noProvider: "No language model is configured: requirements cannot be proposed.",
     callCap:
       "The monthly cap on model calls is reached: requirements cannot be proposed this month.",
-    counts: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
-    status: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
+    counts: {
+      proposed: "Proposed",
+      validated: "Validated",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn by a change order",
+    },
+    status: {
+      proposed: "Proposed",
+      validated: "Validated",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn by a change order",
+    },
     version: "Version {version}",
     origin: { llm: "Proposed by the model", human: "Entered by a person" },
     fields: {
@@ -2168,9 +2185,17 @@ export const en = {
       assessment: "Remark assessment",
       revision_transition: "Workflow decision",
     },
-    amendTitle: "Amend a requirement with {number}",
+    amendTitle: "Amend or withdraw a requirement with {number}",
     amendIntro:
-      "Choose the validated requirement this change order amends and cite its passage. The checks that used the earlier value turn to revalidate.",
+      "Choose the validated requirement this change order amends or withdraws and cite its passage. The checks that used the earlier value turn to revalidate.",
+    effect: "What the change order does to it",
+    effects: { amend: "It amends it", withdraw: "It withdraws it: it no longer applies" },
+    withdrawHint:
+      "From the effective date of this change order the requirement no longer applies: no check runs on it and its results turn to revalidate. Its earlier versions stay readable, and a later change order may bring it back.",
+    withdrawSubmit: "Record the withdrawal",
+    withdrawn:
+      "Requirement withdrawn. Its checks are to revalidate and no new check can use it while this change order is in force.",
+    requiredClass: "Required class, scale {rank}",
     requirement: "Validated requirement",
     choose: "Choose",
     fragment: "Passage of the change order",
@@ -2180,7 +2205,7 @@ export const en = {
     tolerance: "Tolerance",
     amendSubmit: "Validate the amended version",
     amended: "Requirement amended. The checks that used the earlier value are to revalidate.",
-    noRequirement: "No validated requirement with a value to amend.",
+    noRequirement: "No validated requirement of the contract to amend.",
     remarksTitle: "Remarks flagged possibly outside the contract",
     remarksIntro: "Link a remark to the change order it led to.",
     remarksNone: "No remark validated as possibly outside the contract.",
@@ -2339,7 +2364,11 @@ export const en = {
       superseded: "Superseded by index {index}",
       unreadable: "Unreadable",
       unclassified: "Unclassified",
+      mayBeUnread: "May be a scan",
+      unread: "Received, not read",
     },
+    mayBeUnreadHint:
+      "The first page of this PDF has no text layer. If the whole file is a scan, it is received without being read: nothing of it is searched, quoted or checked.",
     confirm: { one: "Confirm {count} file", other: "Confirm {count} files" },
     result: "{imported} imported \u00b7 {failed} not imported",
     expired: "Expired: drop the file again.",
@@ -2353,7 +2382,8 @@ export const en = {
     ccap: "CCAP",
     dpgf: "DPGF",
     drawing: "Drawing",
-    schedule: "Schedule",
+    schedule: "Works planning",
+    equipment_schedule: "Equipment schedule or table",
     technical_note: "Technical note",
     meeting_minutes: "Meeting minutes",
     change_order: "Change order",
@@ -3618,6 +3648,8 @@ export const en = {
       notVerifiable: "Checks too close to decide: {count}",
       unread: "Tables that could not be read: {count}",
       engineUnavailable: "Checks not computed, the rule engine was unavailable: {count}",
+      roomRows:
+        "Rows of a single room stating a supply and an extract flow, not compared (a room is seldom balanced on its own; only totals, zones and systems are): {count}",
     },
     sheet: {
       title: "Reading sheet",
@@ -3904,7 +3936,7 @@ export const en = {
     open: "Equipment tags",
     title: "Equipment tags on drawings",
     intro:
-      "The equipment tags found on the drawings of the register, by a pattern a person sets, set against the equipment listed in the works schedules, the bills of quantities (DPGF) and the calculation notes. Each line is a candidate for a person to read.",
+      "The equipment tags found on the drawings of the register, by a pattern a person sets, set against the equipment listed in the equipment schedules, the bills of quantities (DPGF) and the calculation notes. Each line is a candidate for a person to read.",
     indicative: "Not validated, indicative result",
     notProves: "What this does not show",
     notProvesText:
@@ -3978,7 +4010,11 @@ export const en = {
     page: "page {page}",
     ocr: "local OCR, confidence {confidence}",
     common: "every work package",
-    sources: { schedule: "works schedule", dpgf: "bill of quantities", note: "calculation note" },
+    sources: {
+      schedule: "equipment schedule",
+      dpgf: "bill of quantities",
+      note: "calculation note",
+    },
     errors: {
       noPattern: "Set a tag pattern first.",
       notDrawing: "This document is not a drawing of the register.",
@@ -4345,7 +4381,7 @@ export const en = {
     clear: { updated: "Updated", no_change: "No change needed" },
     origins: {
       manual: "by hand",
-      schedule: "works schedule",
+      schedule: "equipment schedule",
       dpgf: "bill of quantities",
       note: "calculation note",
       drawing: "drawing",

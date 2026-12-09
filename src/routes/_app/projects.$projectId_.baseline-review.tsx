@@ -591,6 +591,7 @@ const COUNT_KEYS = [
   "notVerifiable",
   "engineUnavailable",
   "unread",
+  "roomRows",
 ] as const;
 
 function Counts({ run }: { run: RunView }) {
@@ -1031,6 +1032,7 @@ const LINE_KINDS: LineKind[] = [
   "dpgf",
   "drawing",
   "schedule",
+  "equipment_schedule",
   "technical_note",
   "meeting_minutes",
   "document_list",
