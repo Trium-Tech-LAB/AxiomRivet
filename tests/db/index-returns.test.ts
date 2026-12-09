@@ -8,9 +8,10 @@ import { newUser, serviceClient, storedAt } from "./helpers";
 import { deposit, event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // Audit lot 4b, part 2 (J11): one index of a document may be returned by several files, one per
-// reviewer. The most severe reading of their codes is the index's: refused, then resubmit, then
-// a code nobody reads, then accepted; on a tie the earliest file decides. The remarks of every
-// file are the entry's, and each file's remarks to rework leave in a package of their own.
+// reviewer. The file received last decides for the index, even when an earlier file refused it
+// (maintainer's choice, 2026-12-09): the latest date of return, then the file attached last. The
+// remarks of every file are the entry's, and each file's remarks to rework leave in a package of
+// their own.
 
 const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";
@@ -142,7 +143,7 @@ describe("an index returned by several files", () => {
       p_returned_on: TODAY,
     });
     expect(again.error?.code).toBe(UNIQUE_VIOLATION);
-    // The remarks of both files are the entry's to sort; the refused file decides.
+    // The remarks of both files are the entry's to sort; the file received last decides.
     expect(await stateOf(t.owner.db, entry)).toMatchObject({
       step: "sort",
       to_sort: 3,
@@ -166,8 +167,8 @@ describe("an index returned by several files", () => {
     expect(read?.otherRemarks).toEqual({ elsewhere: 0, withFirst: 0 });
   });
 
-  it("reads the index as the most severe of its files' codes", async () => {
-    // Accepted by one reviewer, to resubmit for another: the index is to resubmit.
+  it("reads the index as the file received last reads", async () => {
+    // Accepted by one reviewer, then to resubmit for another: the index is to resubmit.
     const mixed = await ours("R-2");
     await returned("R-2", "A", "VSO", []);
     const resubmit = await returned("R-2", "A", "VAO", []);
@@ -178,32 +179,43 @@ describe("an index returned by several files", () => {
       latest_code: "VAO",
       derived_status: "in_progress",
     });
-    // Whatever the order the files came in.
+    // Refused by one reviewer, then accepted by another: the last file closes the index. The
+    // refusal stays listed with its code.
     const reversed = await ours("R-3");
     const refused = await returned("R-3", "A", "REF", []);
-    await returned("R-3", "A", "VSO", []);
+    const acceptedLast = await returned("R-3", "A", "VSO", []);
     expect(await stateOf(t.owner.db, reversed)).toMatchObject({
-      step: "drafting",
-      return_id: refused.returnId,
-      latest_code: "REF",
-    });
-    // Every file accepted: the index is closed, and the earliest file is the one named.
-    const accepted = await ours("R-4");
-    const earliest = await returned("R-4", "A", "VSO", []);
-    await returned("R-4", "A", "VSO", []);
-    expect(await stateOf(t.owner.db, accepted)).toMatchObject({
       step: "done",
-      return_id: earliest.returnId,
+      return_id: acceptedLast.returnId,
+      latest_code: "VSO",
       derived_status: "validated",
+      return_count: 2,
+    });
+    const read = await readEntry(t.owner.db, reversed);
+    expect(read?.returns.map((r) => [r.id, r.code, r.deciding])).toEqual([
+      [refused.returnId, "REF", false],
+      [acceptedLast.returnId, "VSO", true],
+    ]);
+    // Received last is the date of the return, not the day the file was attached: an older
+    // sheet attached late does not undo the visa that followed it.
+    const day = (after: number) =>
+      new Date(Date.parse(TODAY) + after * 86_400_000).toISOString().slice(0, 10);
+    const dated = await ours("R-4");
+    const recent = await returned("R-4", "A", "REF", [], day(-2));
+    await returned("R-4", "A", "VSO", [], day(-9));
+    expect(await stateOf(t.owner.db, dated)).toMatchObject({
+      step: "drafting",
+      return_id: recent.returnId,
+      latest_code: "REF",
       return_count: 2,
     });
   });
 
-  it("keeps the index open on a file whose code nobody read, and takes the code on that file", async () => {
+  it("waits for the code of the file received last when nobody read it, and takes it on that file", async () => {
     const entry = await ours("R-5");
     await returned("R-5", "A", "VSO", []);
     const silent = await returned("R-5", "A", null, []);
-    // An accepted file does not close an index another file of which says nothing readable.
+    // The file received last says nothing readable: the index waits for its code.
     expect(await stateOf(t.owner.db, entry)).toMatchObject({
       step: "code",
       return_id: silent.returnId,
@@ -228,6 +240,15 @@ describe("an index returned by several files", () => {
       step: "drafting",
       return_id: late.returnId,
       derived_status: "in_progress",
+    });
+    // A code nobody read on an earlier file is not asked once a later file is read.
+    const other = await ours("R-5b");
+    await returned("R-5b", "A", null, []);
+    const readable = await returned("R-5b", "A", "VSO", []);
+    expect(await stateOf(t.owner.db, other)).toMatchObject({
+      step: "done",
+      return_id: readable.returnId,
+      derived_status: "validated",
     });
   });
 

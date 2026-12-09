@@ -2783,7 +2783,7 @@ export const en = {
       code: "code {code}",
       noCode: "no code",
       deciding: "decides for the index",
-      rule: "The most severe code decides: refused, then to resubmit, then a code not read, then accepted. The index is closed only when every file reads as accepted.",
+      rule: "The file received last decides for the index, even when an earlier file refused it: the latest date of return, then the file added last. The earlier files stay listed with their codes and their remarks.",
       add: "Add another file returned for this index",
       from: "File: {file}",
     },

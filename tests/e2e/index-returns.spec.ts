@@ -35,7 +35,7 @@ for (const [locale, c] of [
   ["en", en],
   ["fr", fr],
 ] as const) {
-  test(`an index returned by two files: both listed, the most severe decides (${locale})`, async ({
+  test(`an index returned by two files: both listed, the file received last decides (${locale})`, async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -80,7 +80,7 @@ for (const [locale, c] of [
           p_type: "review_sheet",
         }),
       );
-    await returned("visa-architecte.xlsx", "VSO", ["Compléter le cartouche."]);
+    await returned("visa-bureau-de-controle.xlsx", "REF", ["Revoir le dimensionnement."]);
 
     const detail = page.getByRole("region", { name: c.register.detailLabel, exact: true });
     const open = async () => {
@@ -97,9 +97,9 @@ for (const [locale, c] of [
     await expect(detail.getByTestId("remark-file")).toHaveCount(0);
     await expect(files.getByText(c.register.indexReturns.add)).toBeVisible();
 
-    // A second reviewer refuses the same index.
-    await returned("visa-bureau-de-controle.xlsx", "REF", [
-      "Revoir le dimensionnement.",
+    // A second reviewer accepts the same index afterwards, with two remarks: its file decides.
+    await returned("visa-architecte.xlsx", "VSO", [
+      "Compléter le cartouche.",
       "Préciser le levage.",
     ]);
     await open();
@@ -107,21 +107,27 @@ for (const [locale, c] of [
       translatePlural(locale, "register.indexReturns.title", 2),
     );
     await expect(files.getByTestId("index-return")).toHaveCount(2);
-    await expect(files.getByTestId("index-return").nth(0)).toContainText("visa-architecte.xlsx");
     await expect(files.getByTestId("index-return").nth(0)).toContainText(
-      c.register.indexReturns.code.replace("{code}", "VSO"),
+      "visa-bureau-de-controle.xlsx",
     );
+    await expect(files.getByTestId("index-return").nth(0)).toContainText(
+      c.register.indexReturns.code.replace("{code}", "REF"),
+    );
+    await expect(
+      files.getByTestId("index-return").nth(0).getByTestId("index-return-deciding"),
+    ).toHaveCount(0);
     const deciding = files.getByTestId("index-return").nth(1);
-    await expect(deciding).toContainText("visa-bureau-de-controle.xlsx");
+    await expect(deciding).toContainText("visa-architecte.xlsx");
+    await expect(deciding).toContainText(c.register.indexReturns.code.replace("{code}", "VSO"));
     await expect(deciding.getByTestId("index-return-deciding")).toHaveText(
       c.register.indexReturns.deciding,
     );
     await expect(files).toContainText(c.register.indexReturns.rule);
     await expect(detail.getByTestId("remark")).toHaveCount(3);
     await expect(detail.getByTestId("remark-file")).toHaveText([
+      c.register.indexReturns.from.replace("{file}", "visa-bureau-de-controle.xlsx"),
       c.register.indexReturns.from.replace("{file}", "visa-architecte.xlsx"),
-      c.register.indexReturns.from.replace("{file}", "visa-bureau-de-controle.xlsx"),
-      c.register.indexReturns.from.replace("{file}", "visa-bureau-de-controle.xlsx"),
+      c.register.indexReturns.from.replace("{file}", "visa-architecte.xlsx"),
     ]);
   });
 }

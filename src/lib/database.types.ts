@@ -7139,9 +7139,6 @@ isOneToOne: false
 "review_lease_held":
 { Args: { "p_actor_id": string,"p_review_id": string,"p_token": string }; Returns: string
                            },
-"review_meaning_rank":
-{ Args: { "p_meaning": Database["public"]['Enums']["review_meaning"] }; Returns: number
-                           },
 "review_open":
 { Args: { "p_review_id": string }; Returns: boolean
                            },
