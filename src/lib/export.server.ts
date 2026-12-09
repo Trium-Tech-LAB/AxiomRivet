@@ -63,7 +63,7 @@ export async function buildResponseExport(
   supabase: SupabaseClient<Database>,
   projectId: string,
   locale: Locale,
-): Promise<{ bytes: Uint8Array; withheld: string[] }> {
+): Promise<{ bytes: Uint8Array; withheld: string[]; written: string[] }> {
   // Paged: PostgREST returns at most max_rows per request.
   const comments = await all((from, to) =>
     supabase
@@ -128,6 +128,9 @@ export async function buildResponseExport(
   }));
 
   const withheld: string[] = [];
+  // The remarks whose validated reply this workbook holds, as read for it: a reply validated
+  // while the file was being built is not in it, and is not proposed as sent.
+  const repliesWritten: string[] = [];
   for (const comment of comments) {
     const assessment = comment.current_assessment[0];
     const citations = [...(assessment?.citation ?? [])].sort((a, b) => a.ordinal - b.ordinal);
@@ -138,6 +141,7 @@ export async function buildResponseExport(
         citations.map((c) => c.passage),
       ).length > 0;
     if (unwritable) withheld.push(comment.id);
+    else if (assessment?.status === "validated") repliesWritten.push(comment.id);
     // One line per citation, numbered in citation order so that the three columns line up.
     const join = (values: (string | number | null | undefined)[]) =>
       values.map((value, i) => `[${i + 1}] ${value ?? ""}`).join("\n");
@@ -197,7 +201,11 @@ export async function buildResponseExport(
   });
   await addChainSheets(supabase, projectId, locale, workbook);
   await addChecksSheet(workbook, supabase, projectId, locale);
-  return { bytes: new Uint8Array(await workbook.xlsx.writeBuffer()), withheld };
+  return {
+    bytes: new Uint8Array(await workbook.xlsx.writeBuffer()),
+    withheld,
+    written: repliesWritten,
+  };
 }
 
 type FollowRow = Database["public"]["Functions"]["remark_follow_up"]["Returns"][number];

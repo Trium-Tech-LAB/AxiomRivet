@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readChainView } from "@/lib/chains/view.server";
 import { readExchanges } from "@/lib/office/office.server";
 import { readEntry } from "@/lib/register/register.server";
 import { addExternal } from "./access-setup";
-import { newUser, serviceClient, storedAt } from "./helpers";
+import { newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 import { deposit, event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // Audit lot 4b, part 2 (J11): one index of a document may be returned by several files, one per
@@ -59,7 +60,7 @@ async function returned(
   index: string,
   reviewCode: string | null,
   remarks: string[],
-  on = TODAY,
+  on: string | null = TODAY,
 ) {
   const fileName = `visa-${randomUUID()}.xlsx`;
   const documentId = await must(
@@ -77,7 +78,7 @@ async function returned(
       p_document_code: code,
       p_revision: index,
       p_review_code: reviewCode ?? undefined,
-      p_returned_on: on,
+      p_returned_on: on ?? undefined,
       p_type: "review_sheet",
     }),
   );
@@ -322,6 +323,25 @@ describe("an index returned by several files", () => {
       ...first.comments,
       ...late.comments,
     ]);
+    // A package sent before packages named their index has none: the office would read the late
+    // package alone. The migration gives such a package the index its file returned.
+    const together = async () =>
+      (await readExchanges(t.office.db, [entry], false))
+        .get(entry)
+        ?.rework?.remarks.map((r) => r.id);
+    ownerSql(`alter table public.rework_package disable trigger rework_package_refuse_update;
+      update public.rework_package set index_label = null where id = '${sent}';
+      alter table public.rework_package enable trigger rework_package_refuse_update;`);
+    expect(await together()).toEqual(late.comments);
+    const backfill = readFileSync(
+      "supabase/migrations/20270127100000_index_returns.sql",
+      "utf8",
+    ).match(
+      /alter table public\.rework_package disable trigger[\s\S]*?enable trigger rework_package_refuse_update;/,
+    )?.[0];
+    expect(backfill).toBeDefined();
+    ownerSql(backfill as string);
+    expect(await together()).toEqual([...first.comments, ...late.comments]);
     expect(
       await must(t.office.db.rpc("design_office_work", { p_project_id: t.projectId })),
     ).toEqual([{ entry_id: entry, index_label: "A", holder: "design_office", due: true }]);
@@ -388,6 +408,11 @@ describe("an index returned by several files", () => {
     await ours("R-8");
     await returned("R-8", "A", "VSO", [], day(10));
     await returned("R-8", "A", "VAO", [], day(20));
+    // The file received last decides, with its own date: when it is not dated, the review is
+    // not given the date of another reviewer's file.
+    await ours("R-8U");
+    await returned("R-8U", "A", "VSO", [], day(-3));
+    await returned("R-8U", "A", "VAO", [], null);
     const observed = await must(
       t.owner.db.rpc("duration_observations", {
         p_project_id: t.projectId,
@@ -398,6 +423,7 @@ describe("an index returned by several files", () => {
       }),
     );
     expect(observed.filter((o) => o.code === "R-8").map((o) => o.value)).toEqual([20]);
+    expect(observed.filter((o) => o.code === "R-8U")).toEqual([]);
   });
 
   it("follows a remark from the files of an index to those of the next, never between two of one", async () => {
