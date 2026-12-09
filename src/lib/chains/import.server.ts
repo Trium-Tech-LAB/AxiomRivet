@@ -4,6 +4,7 @@ import { AlreadyInChainError, importCommentFile } from "../comments/import.serve
 import type { SkippedEntry } from "../comments/types";
 import type { Database } from "../database.types";
 import type { UploadErrorCode } from "../specification/import.server";
+import { all } from "../tags/tags.server";
 import { compareRevisions } from "./pattern";
 
 type Client = SupabaseClient<Database>;
@@ -98,10 +99,22 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
   const result = await supabase
     .from("review_return")
     .select(
-      "id, document_id, review_code, returned_on, submission(id, document_code, revision), document(comment(count)), review_return_code(code, seq)",
+      "id, document_id, review_code, returned_on, submission(id, document_code, revision), review_return_code(code, seq)",
     )
     .eq("project_id", projectId);
   if (result.error) throw new Error(result.error.message);
+  // The remarks routed to each return: its file may be the return of other documents too.
+  const routed = await all((from, to) =>
+    supabase
+      .from("return_remark")
+      .select("return_id")
+      .eq("project_id", projectId)
+      .order("comment_id")
+      .range(from, to),
+  );
+  const remarksOf = new Map<string, number>();
+  for (const r of routed)
+    if (r.return_id) remarksOf.set(r.return_id, (remarksOf.get(r.return_id) ?? 0) + 1);
   const chains = new Map<string, ChainReturn[]>();
   for (const row of result.data) {
     if (!row.submission) continue;
@@ -115,7 +128,7 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
       reviewCode:
         [...row.review_return_code].sort((a, b) => b.seq - a.seq)[0]?.code ?? row.review_code,
       returnedOn: row.returned_on,
-      comments: row.document?.comment[0]?.count ?? 0,
+      comments: remarksOf.get(row.id) ?? 0,
     });
     chains.set(row.submission.document_code, list);
   }

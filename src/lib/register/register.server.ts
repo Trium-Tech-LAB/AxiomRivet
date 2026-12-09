@@ -246,6 +246,36 @@ function contractOf(
   return { status, validated: assessment.status === "validated" };
 }
 
+/**
+ * The remarks of an entry's returned file that are not this entry's: those routed to another
+ * document the file returns, and those naming a document the file is not attached to, which no
+ * entry holds until the file is attached to it. Counted, never dropped.
+ */
+export type OtherRemarks = {
+  elsewhere: number;
+  unrouted: { document: string; remarks: number }[];
+};
+
+function otherRemarksOf(
+  rows: { id: string; reviewed_document: string | null }[],
+  routeOf: Map<string, string | null>,
+): OtherRemarks {
+  const unrouted = new Map<string, number>();
+  let elsewhere = 0;
+  for (const r of rows)
+    if (routeOf.get(r.id)) elsewhere++;
+    else {
+      const document = r.reviewed_document?.trim() ?? "";
+      unrouted.set(document, (unrouted.get(document) ?? 0) + 1);
+    }
+  return {
+    elsewhere,
+    unrouted: [...unrouted]
+      .map(([document, remarks]) => ({ document, remarks }))
+      .sort((a, b) => a.document.localeCompare(b.document)),
+  };
+}
+
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
 /** The checks of a calculation note's entry: counts per displayed state, never a statement. */
 export type NoteChecks = {
@@ -269,7 +299,7 @@ export async function readEntry(
   if (state.error) throw new Error(state.error.message);
   if (!state.data) return null;
   const documentId = state.data.return_document_id;
-  const [events, remarks, sorts, refused, links, impacts] = await Promise.all([
+  const [events, remarks, sorts, refused, links, impacts, routes] = await Promise.all([
     supabase
       .from("register_index_event")
       .select("id, index_label, kind, occurred_on, reason, created_at")
@@ -313,9 +343,18 @@ export async function readEntry(
           .eq("entry_id", entryId)
           .order("seq")
       : null,
+    // Audit lot 4b: the return each remark of the file is routed to. The file may be the return
+    // of other documents too; only the remarks routed to this entry's return are its own.
+    documentId ? supabase.rpc("document_remark_routes", { p_document_id: documentId }) : null,
   ]);
-  for (const r of [events, remarks, sorts, refused, links, impacts])
+  for (const r of [events, remarks, sorts, refused, links, impacts, routes])
     if (r?.error) throw new Error(r.error.message);
+  const routeOf = new Map((routes?.data ?? []).map((r) => [r.comment_id, r.return_id]));
+  const own = (remarks?.data ?? []).filter((r) => routeOf.get(r.id) === state.data?.return_id);
+  const otherRemarks = otherRemarksOf(
+    (remarks?.data ?? []).filter((r) => routeOf.get(r.id) !== state.data?.return_id),
+    routeOf,
+  );
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
   const validated = sorts?.data?.some((s) => s.proposal_id)
     ? await validatedFeatures(supabase)
@@ -370,7 +409,8 @@ export async function readEntry(
     checklist,
     noteChecks,
     exchange,
-    remarks: (remarks?.data ?? []).map((r) => ({
+    otherRemarks,
+    remarks: own.map((r) => ({
       id: r.id,
       text: r.original_text,
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
@@ -397,8 +437,7 @@ export async function readEntry(
       // Only a remark that can travel to the design office (send_rework_package's filter) has
       // possible impacts through this entry's links.
       impacts:
-        (r.reviewed_document && r.reviewed_document !== state.data?.code) ||
-        (r.work_package_id && r.work_package_id !== state.data?.work_package_id)
+        r.work_package_id && r.work_package_id !== state.data?.work_package_id
           ? []
           : inForce.map((l, i) => ({
               linkId: l.id,

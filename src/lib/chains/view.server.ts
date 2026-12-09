@@ -89,7 +89,9 @@ export async function readChainView(
     (c) => c.documentCode === documentCode,
   );
   if (!chain) return null;
-  const remarks = await Promise.all(chain.returns.map((r) => remarksOf(supabase, r.documentId)));
+  const remarks = await Promise.all(
+    chain.returns.map((r) => remarksOf(supabase, r.documentId, r.id)),
+  );
   const returnIds = chain.returns.map((r) => r.id);
 
   const [threadRows, replyRows, replyLinkRows] = await Promise.all([

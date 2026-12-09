@@ -2653,6 +2653,18 @@ export const en = {
     },
   },
   register: {
+    otherRemarks: {
+      elsewhere: {
+        one: "{count} other remark of this returned file is about another document: it is on that document's entry.",
+        other:
+          "{count} other remarks of this returned file are about other documents: each is on its document's entry.",
+      },
+      unrouted: {
+        one: "{count} remark of this file names « {document} », a document the file is not attached to: no entry holds it. Import the same file as the return of that document to attach it.",
+        other:
+          "{count} remarks of this file name « {document} », a document the file is not attached to: no entry holds them. Import the same file as the return of that document to attach them.",
+      },
+    },
     noteChecks: {
       title: "Checks of the note read at index {index}",
       count: ": {count}",

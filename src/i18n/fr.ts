@@ -2695,6 +2695,18 @@ export const fr: Messages = {
     },
   },
   register: {
+    otherRemarks: {
+      elsewhere: {
+        one: "{count} autre remarque de ce fichier de retour porte sur un autre document : elle figure sur l'entrée de ce document.",
+        other:
+          "{count} autres remarques de ce fichier de retour portent sur d'autres documents : chacune figure sur l'entrée de son document.",
+      },
+      unrouted: {
+        one: "{count} remarque de ce fichier vise « {document} », un document auquel le fichier n'est pas rattaché : aucune entrée ne la porte. Importer ce même fichier comme retour de ce document pour la rattacher.",
+        other:
+          "{count} remarques de ce fichier visent « {document} », un document auquel le fichier n'est pas rattaché : aucune entrée ne les porte. Importer ce même fichier comme retour de ce document pour les rattacher.",
+      },
+    },
     noteChecks: {
       title: "Vérifications de la note lue à l'indice {index}",
       count: " : {count}",

@@ -29,7 +29,18 @@ export type SortRun = { proposed: number; unsure: number; failed: number };
  * The remarks of one return the model should sort: none a person sorted, none this prompt
  * version already proposed, in their order, at most MAX_SORTED_REMARKS.
  */
-async function remarksToSort(db: Client, projectId: string, documentId: string) {
+async function remarksToSort(db: Client, projectId: string, documentId: string, returnId?: string) {
+  // A file may be the return of several documents: one return's remarks are those routed to it.
+  let routed: Set<string> | null = null;
+  if (returnId) {
+    const rows = await db
+      .from("return_remark")
+      .select("comment_id")
+      .eq("return_id", returnId)
+      .limit(MAX_SORTED_REMARKS * 10);
+    if (rows.error) throw new Error(rows.error.message);
+    routed = new Set(rows.data.map((r) => r.comment_id ?? ""));
+  }
   const comments = await db
     .from("comment")
     .select("id, ordinal, original_text")
@@ -51,7 +62,9 @@ async function remarksToSort(db: Client, projectId: string, documentId: string) 
       .filter((s) => s.action !== "to_sort" || s.proposal_prompt_version === SORT_PROMPT_VERSION)
       .map((s) => s.comment_id),
   );
-  return comments.data.filter((c) => !done.has(c.id) && c.original_text.trim());
+  return comments.data.filter(
+    (c) => !done.has(c.id) && c.original_text.trim() && (!routed || routed.has(c.id)),
+  );
 }
 
 /**
@@ -67,14 +80,15 @@ export async function proposeSorts(
   projectId: string,
   documentId: string,
   document: { code: string; title: string },
+  returnId?: string,
 ): Promise<SortRun> {
-  const remarks = await claim(db, projectId, documentId);
+  const remarks = await claim(db, projectId, documentId, returnId);
   return runSorts(db, model, projectId, documentId, document, remarks);
 }
 
 /** The remarks to sort, counted as waiting from now on. */
-async function claim(db: Client, projectId: string, documentId: string) {
-  const remarks = await remarksToSort(db, projectId, documentId);
+async function claim(db: Client, projectId: string, documentId: string, returnId?: string) {
+  const remarks = await remarksToSort(db, projectId, documentId, returnId);
   if (remarks.length > 0) waiting.set(documentId, (waiting.get(documentId) ?? 0) + remarks.length);
   return remarks;
 }
@@ -153,6 +167,7 @@ export async function startSortProposals(
   projectId: string,
   documentId: string,
   document: { code: string; title: string },
+  returnId?: string,
 ): Promise<void> {
   let model: SortModel;
   try {
@@ -163,16 +178,17 @@ export async function startSortProposals(
   }
   // Counted before the import answers, so that the register shows the run at once.
   const db = serviceClient();
-  const remarks = await claim(db, projectId, documentId);
+  const remarks = await claim(db, projectId, documentId, returnId);
   void runSorts(db, model, projectId, documentId, document, remarks).catch((error: Error) =>
     console.warn(`remark sort: not proposed: ${error.message}`),
   );
 }
 
 /**
- * After a return is imported (from the register or a chain): when it is the latest return of a
- * register entry the caller reads, starts the model's sort of its remarks. Never fails the
- * import: a failure here leaves the remarks to sort by a person.
+ * After a return is imported (from the register or a chain): for each register entry the caller
+ * reads whose current return this file is, starts the model's sort of the remarks routed to that
+ * return, with that entry as their document. A remark routed nowhere is proposed nothing. Never
+ * fails the import: a failure here leaves the remarks to sort by a person.
  */
 export async function sortReturnInBackground(
   supabase: Client,
@@ -180,19 +196,21 @@ export async function sortReturnInBackground(
   documentId: string,
 ): Promise<void> {
   try {
-    const entry = await supabase
+    const entries = await supabase
       .from("register_entry_state")
-      .select("code, title")
+      .select("code, title, return_id")
       .eq("project_id", projectId)
       .eq("return_document_id", documentId)
-      .limit(1)
-      .maybeSingle();
-    if (entry.error) throw new Error(entry.error.message);
-    if (!entry.data?.code) return;
-    await startSortProposals(projectId, documentId, {
-      code: entry.data.code,
-      title: entry.data.title ?? "",
-    });
+      .order("code");
+    if (entries.error) throw new Error(entries.error.message);
+    for (const entry of entries.data)
+      if (entry.code && entry.return_id)
+        await startSortProposals(
+          projectId,
+          documentId,
+          { code: entry.code, title: entry.title ?? "" },
+          entry.return_id,
+        );
   } catch (error) {
     console.warn(`remark sort: not started: ${(error as Error).message}`);
   }

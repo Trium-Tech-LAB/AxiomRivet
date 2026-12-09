@@ -232,6 +232,8 @@ function do1Expected(): Record<string, string[]> {
     "remark_theme_name",
     "reply",
     "reply_link",
+    // Audit lot 4b: the routing of remarks to returns reads submissions, which no external reads.
+    "return_remark",
     "reply_sheet_template",
     // R12b: the returns of the entries its party produces, never our remarks not accepted; this
     // fixture returns none (refusals.test.ts).

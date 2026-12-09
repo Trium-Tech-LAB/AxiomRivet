@@ -73,8 +73,6 @@ export type NoveltyEvidence = {
 const emptyCounts = () =>
   Object.fromEntries(NOT_PROPOSED.map((k) => [k, 0])) as Record<NotProposed, number>;
 
-const sameCode = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
-
 /** Pages the import listed as without text (the reader's `pageWithoutText`). */
 function blankPages(skipped: Json): Set<number> {
   const pages = new Set<number>();
@@ -183,7 +181,7 @@ export async function compareReturns(
         previous: blankOf.get(previousText) ?? new Set(),
         reviewed: blankOf.get(reviewedText) ?? new Set(),
       };
-      const [before, now, anchors] = await Promise.all([
+      const [before, now, anchors, routes] = await Promise.all([
         fragmentsOf(previousText),
         fragmentsOf(reviewedText),
         supabase
@@ -191,10 +189,15 @@ export async function compareReturns(
           .select("id, ordinal, anchor, original_text, reviewed_document")
           .eq("document_id", ret.documentId)
           .order("ordinal"),
+        supabase.rpc("document_remark_routes", { p_document_id: ret.documentId }),
       ]);
       if (anchors.error) throw new Error(anchors.error.message);
+      if (routes.error) throw new Error(routes.error.message);
+      // The remarks of this return are those routed to it: the file may return other documents,
+      // and a remark naming a document it does not return is no remark of this one.
+      const routeOf = new Map(routes.data.map((r) => [r.comment_id, r.return_id]));
       for (const c of anchors.data) {
-        if (c.reviewed_document && !sameCode(c.reviewed_document, chain.documentCode)) {
+        if (routeOf.get(c.id) !== ret.id) {
           base.counts.otherDocument++;
           continue;
         }

@@ -1072,6 +1072,21 @@ export function EntryDetail({
       <ExchangeView exchange={entry.exchange} office={office} roles={roles} />
       {links && <LinksPanel projectId={projectId} links={links} roles={roles} />}
 
+      {(entry.otherRemarks.elsewhere > 0 || entry.otherRemarks.unrouted.length > 0) && (
+        <ul className="space-y-1 text-sm text-muted-foreground" data-testid="other-remarks">
+          {entry.otherRemarks.elsewhere > 0 && (
+            <li data-testid="other-remarks-elsewhere">
+              {t.plural("register.otherRemarks.elsewhere", entry.otherRemarks.elsewhere)}
+            </li>
+          )}
+          {entry.otherRemarks.unrouted.map((u) => (
+            <li key={u.document} data-testid="other-remarks-unrouted">
+              {t.plural("register.otherRemarks.unrouted", u.remarks, { document: u.document })}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {entry.remarks.length > 0 && (
         <>
           <SortPending count={entry.sortPending} />

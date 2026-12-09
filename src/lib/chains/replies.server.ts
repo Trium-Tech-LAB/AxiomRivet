@@ -152,6 +152,7 @@ async function attachByReference(supabase: Client, projectId: string, documentId
 export async function remarksOf(
   supabase: Client,
   documentId: string,
+  returnId?: string,
 ): Promise<(Remark & { ordinal: number })[]> {
   const rows = await supabase
     .from("comment")
@@ -159,14 +160,23 @@ export async function remarksOf(
     .eq("document_id", documentId)
     .order("ordinal");
   if (rows.error) throw new Error(rows.error.message);
-  return rows.data.map((c) => {
-    const anchor = (c.anchor ?? {}) as { page?: unknown; rect?: unknown };
-    return {
-      id: c.id,
-      ordinal: c.ordinal,
-      page: typeof anchor.page === "number" ? anchor.page : null,
-      rect: Array.isArray(anchor.rect) ? (anchor.rect as number[]) : null,
-      text: c.original_text,
-    };
-  });
+  // The remarks of one return of the file: those routed to it.
+  let routed: Set<string> | null = null;
+  if (returnId) {
+    const routes = await supabase.rpc("document_remark_routes", { p_document_id: documentId });
+    if (routes.error) throw new Error(routes.error.message);
+    routed = new Set(routes.data.filter((r) => r.return_id === returnId).map((r) => r.comment_id));
+  }
+  return rows.data
+    .filter((c) => !routed || routed.has(c.id))
+    .map((c) => {
+      const anchor = (c.anchor ?? {}) as { page?: unknown; rect?: unknown };
+      return {
+        id: c.id,
+        ordinal: c.ordinal,
+        page: typeof anchor.page === "number" ? anchor.page : null,
+        rect: Array.isArray(anchor.rect) ? (anchor.rect as number[]) : null,
+        text: c.original_text,
+      };
+    });
 }
