@@ -148,7 +148,8 @@ export async function importSpecificationFile(
       documentId: existing.data.id,
       duplicate: true,
       fragmentCount,
-      unread: false,
+      // A piece received unread holds no fragment: the same file dropped again says so.
+      unread: fragmentCount === 0 && piece.kind !== "drawing",
       pendingLinks: await linkMissing(supabase, existing.data.id, piece.workPackageIds),
     };
   }
