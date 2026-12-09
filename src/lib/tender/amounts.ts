@@ -60,7 +60,9 @@ export function maskPassage(passage: string, before = "", after = "") {
   const end = start + passage.length;
   let out = "";
   let at = start;
-  for (const found of whole.matchAll(new RegExp(AMOUNT, "giu"))) {
+  // Read on the shadow of the text (same length), so that full-width digits and other
+  // scripts' digits are seen at their own place, as `maskForReading` reads them.
+  for (const found of shadow(whole).matchAll(new RegExp(AMOUNT, "giu"))) {
     const from = found.index;
     const to = from + found[0].length;
     if (to <= start || from >= end) continue;

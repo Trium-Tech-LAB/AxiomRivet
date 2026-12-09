@@ -663,17 +663,22 @@ declare
   v_counts jsonb;
 begin
   with linked as (
-    select l.piece_id, count(*) as lines
-    from public.tender_quote_links(p_project_id) l group by l.piece_id
+    select l.piece_id, count(*) as lines, array_agg(distinct e.work_package_id) as packages
+    from public.tender_quote_links(p_project_id) l
+    join public.equipment e on e.id = l.equipment_id
+    group by l.piece_id
   ), latest as (
-    select distinct on (c.piece_id) c.*
+    select distinct on (c.piece_id) c.*, k.packages as linked_packages
     from public.tender_quote_comparison c join linked k on k.piece_id = c.piece_id
     order by c.piece_id, c.seq desc
   ), listed as (
     select r.*, c.piece_id,
-      -- A requirement decided again, or a piece taken out of the baseline, since: no finding.
+      -- A requirement decided again, a piece taken out of the baseline, or a work package the
+      -- quote is no longer linked to by any line, since: no finding.
       r.requirement_id is null or coalesce(
         r.requirement_version_id = public.validated_requirement_version(r.requirement_id)
+        and (select q.work_package_id from public.requirement q where q.id = r.requirement_id)
+          = any (c.linked_packages)
         and exists (
           select 1 from public.requirement_version v join public.fragment f on f.id = v.fragment_id
           where v.id = r.requirement_version_id and f.document_id in (
