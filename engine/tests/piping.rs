@@ -524,6 +524,71 @@ fn domestic_flow_refusals() {
     );
 }
 
+/// R106: 150 outlets in two groups, 100 of 0.1 l/s and 50 of 0.2 l/s, with a coefficient of 0.7:
+/// 0.7 x 20 / sqrt(149) = 1.146930 l/s. One list could not hold them (100 items at most).
+fn groups(design: &str, count: &str) -> Value {
+    json!({
+        "design_flow": q(design, "l/s"),
+        "coefficient": q("0,7", "1"),
+        "count": q(count, "u"),
+        "group.1.flow": q("0,1", "l/s"),
+        "group.1.outlets": q("100", "u"),
+        "group.2.flow": q("0,2", "l/s"),
+        "group.2.outlets": q("50", "u"),
+    })
+}
+
+#[test]
+fn domestic_flow_of_groups_beyond_a_hundred_outlets() {
+    let rule = "domestic_simultaneity";
+    let out = eval(min(rule, groups("1,15", "150"), q("0", "l/s")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    let shown = f(&rat(&out["computed"]));
+    assert!((shown - 0.7 * 0.02 / 149f64.sqrt()).abs() < 1e-12, "{out}");
+    assert_eq!(
+        eval(min(rule, groups("1,14", "150"), q("0", "l/s")))["state"],
+        "violated"
+    );
+    // The count is every outlet of every group, and of the single outlets beside them.
+    assert_eq!(
+        reason(&eval(min(rule, groups("1,15", "2"), q("0", "l/s")))),
+        "count_mismatch:count"
+    );
+    let mut mixed = groups("1,16", "151");
+    mixed["outlet.1"] = q("0,15", "l/s");
+    let out = eval(min(rule, mixed, q("0", "l/s")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert!(
+        (f(&rat(&out["computed"])) - 0.7 * 0.02015 / 150f64.sqrt()).abs() < 1e-12,
+        "{out}"
+    );
+    // A group's number is a positive whole number, its flow positive.
+    let mut bad = groups("1,15", "150");
+    bad["group.2.outlets"] = q("2,5", "u");
+    assert_eq!(
+        reason(&eval(min(rule, bad, q("0", "l/s")))),
+        "not_a_whole_number:group.2.outlets"
+    );
+    let mut bad = groups("1,15", "100");
+    bad["group.2.outlets"] = q("0", "u");
+    assert_eq!(
+        reason(&eval(min(rule, bad, q("0", "l/s")))),
+        "non_positive_input:group.2.outlets"
+    );
+    let mut bad = groups("1,15", "150");
+    bad["group.1.flow"] = q("0", "l/s");
+    assert_eq!(
+        reason(&eval(min(rule, bad, q("0", "l/s")))),
+        "non_positive_input:group.1.flow"
+    );
+    let mut bad = groups("1,15", "150");
+    bad.as_object_mut().unwrap().remove("group.2.outlets");
+    assert_eq!(
+        reason(&eval(min(rule, bad, q("0", "l/s")))),
+        "missing_input:group.2.outlets"
+    );
+}
+
 // ---- R76: gravity flow ------------------------------------------------------------------------
 
 /// K = 71, a wetted area of 0.0314 m2, a hydraulic radius of 0.0393 m and a slope of 12 mm/m:
@@ -692,6 +757,58 @@ fn insulation_refines_the_bracket_then_gives_up() {
     let mut inputs = insulated("17,5");
     inputs["outer_diameter"] = q("60,301", "mm");
     assert_eq!(reason(&eval(heat(inputs, q("0,1", "W/m")))), "too_close_to_decide");
+}
+
+/// R106, the case of the audit: a DN 50 pipe (60.3 mm) under 30 mm of insulation of 0.035
+/// W/(m.K), 50 K: 15.92047 W/m without the surface resistance, 14.55770 W/m with h = 9 W/(m2.K)
+/// (pi x 50 / (ln(120.3 / 60.3) / 0.07 + 1 / (9 x 0.1203))).
+fn audit_pipe(stated: &str, h: Option<&str>) -> Value {
+    let mut inputs = json!({
+        "conductivity": q("0,035", "W/(m.K)"),
+        "temperature_difference": q("50", "K"),
+        "outer_diameter": q("120,3", "mm"),
+        "inner_diameter": q("60,3", "mm"),
+        "stated": q(stated, "W/m"),
+    });
+    if let Some(h) = h {
+        inputs["surface_coefficient"] = q(h, "W/(m2.K)");
+    }
+    inputs
+}
+
+#[test]
+fn insulation_with_its_surface_resistance() {
+    // The note's loss, computed with the surface resistance, within 5 %: satisfied with h,
+    // violated without it (the model of version 1 expects 15.92 W/m).
+    let out = eval(heat(audit_pipe("14,56", Some("9")), q("5", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert!(bracket_holds(&out, 1203, 603), "{out}");
+    let (lo, hi) = (rat(&out["interval"][0]), rat(&out["interval"][1]));
+    assert!(f(&lo) <= 14.557703 && 14.557703 <= f(&hi), "{out}");
+    let out = eval(heat(audit_pipe("14,56", None), q("5", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    let (lo, hi) = (rat(&out["interval"][0]), rat(&out["interval"][1]));
+    assert!(f(&lo) <= 15.920467 && 15.920467 <= f(&hi), "{out}");
+    // Tight: 0.01 W/m around 14.5577.
+    assert_eq!(
+        eval(heat(audit_pipe("14,56", Some("9")), q("0,01", "W/m")))["state"],
+        "satisfied"
+    );
+    assert_eq!(
+        eval(heat(audit_pipe("14,6", Some("9")), q("0,01", "W/m")))["state"],
+        "violated"
+    );
+    // A coefficient of zero or of another dimension is refused.
+    assert_eq!(
+        reason(&eval(heat(audit_pipe("14,56", Some("0")), q("5", "%")))),
+        "non_positive_input:surface_coefficient"
+    );
+    let mut inputs = audit_pipe("14,56", None);
+    inputs["surface_coefficient"] = q("9", "W/(m.K)");
+    assert_eq!(
+        reason(&eval(heat(inputs, q("5", "%")))),
+        "dimension_mismatch:surface_coefficient"
+    );
 }
 
 #[test]

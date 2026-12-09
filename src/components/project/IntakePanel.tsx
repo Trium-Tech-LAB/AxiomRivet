@@ -442,6 +442,16 @@ function Confirmation({
                           {t("intake.status.superseded", { index: later.index ?? "" })}
                         </Badge>
                       )}
+                      {state.mayBeUnread && !state.problem && (
+                        <Badge variant="outline" title={t("intake.mayBeUnreadHint")}>
+                          {t("intake.status.mayBeUnread")}
+                        </Badge>
+                      )}
+                      {outcome?.ok && outcome.unread && (
+                        <Badge variant="outline" data-testid="intake-unread">
+                          {t("intake.status.unread")}
+                        </Badge>
+                      )}
                       {state.problem && (
                         <Badge
                           variant="destructive"

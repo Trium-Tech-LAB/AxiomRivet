@@ -189,7 +189,8 @@ describe("bulk intake", () => {
       .filter(([, problem]) => problem);
     expect(problems).toEqual([
       ["divers.docx", "unclassified", null],
-      ["scan.pdf", "unreadable", "pdfWithoutText"],
+      // A scan is received unread once a person gives it a kind (audit J2): no longer a dead end.
+      ["scan.pdf", "unclassified", "pdfWithoutText"],
       ["ancien.doc", "unreadable", "legacyWordFormat"],
       ["dessin.dwg", "unreadable", "unsupportedFormat"],
     ]);
@@ -543,7 +544,7 @@ describe("bulk intake", () => {
     expect(staged.ok).toBe(true);
     const rows = await stagedRows(db, projectId);
     expect(rows.map((r) => [r.kind, r.origin, r.model, r.prompt_version, r.piece_index])).toEqual([
-      ["technical_note", "model", "stub", "classify-1", "B"],
+      ["technical_note", "model", "stub", "classify-2", "B"],
       ["ccap", "rule", null, null, null],
     ]);
     const subject = await db

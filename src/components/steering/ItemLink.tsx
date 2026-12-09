@@ -9,7 +9,7 @@ export function ItemLink({
   projectId,
   children,
 }: {
-  item: { kind: ItemKind | "question"; id: string };
+  item: { kind: ItemKind | "question" | "tender_quote"; id: string };
   projectId: string;
   children: React.ReactNode;
 }) {
@@ -76,6 +76,17 @@ export function ItemLink({
     case "question":
       return (
         <Link to="/projects/$projectId/questions" params={params} hash={hash} className={className}>
+          {children}
+        </Link>
+      );
+    case "tender_quote":
+      return (
+        <Link
+          to="/projects/$projectId/tender-quotes"
+          params={params}
+          hash={hash}
+          className={className}
+        >
           {children}
         </Link>
       );

@@ -239,6 +239,147 @@ export const fr: Messages = {
         text: "Le temps gagné n'a pas été mesuré.",
       },
     },
+    view: {
+      label: "Niveau de détail",
+      simple: "Version simple",
+      expert: "Version experte",
+      expertHint: "Le fonctionnement en détail : modèle de langage, moteur de calcul et preuve.",
+      simpleHint: "Revenir à l'explication courte, avec la vidéo.",
+    },
+    simple: {
+      intro:
+        "AxiomRivet relit les documents de vos chantiers et les compare au marché signé. Il vous montre les écarts possibles, chacun avec sa source. C'est toujours vous qui décidez.",
+      nav: {
+        problem: "Le problème",
+        solution: "Ce qu'il fait",
+        how: "Comment",
+        examples: "Exemples",
+        benefits: "Ce que vous y gagnez",
+        trades: "Métiers",
+        limits: "Limites",
+      },
+      video: {
+        title: "L'outil en trois minutes",
+        label: "Vidéo de présentation d'AxiomRivet",
+        note: "Vidéo en français, sous-titrée à l'écran. Le texte de cette page reprend son contenu.",
+        unsupported: "Votre navigateur ne peut pas lire cette vidéo.",
+      },
+      problem: {
+        title: "Le problème : des piles de documents, tout à vérifier à la main",
+        pile: {
+          title: "Les documents s'empilent",
+          text: "Pièces du marché, notes de calcul, fiches techniques, plans, remarques du client.",
+        },
+        recompute: {
+          title: "Des calculs refaits à la main",
+          text: "Vérifier une note de calcul, c'est souvent refaire chaque calcul.",
+        },
+        article: {
+          title: "Le bon article à retrouver",
+          text: "Répondre à une remarque du client, c'est retrouver le passage des pièces du marché sur lequel s'appuyer.",
+        },
+        tables: {
+          title: "Des tableaux de suivi à tenir à jour",
+          text: "Qui a quoi, entre vous, le bureau d'études et la maîtrise d'œuvre.",
+        },
+        rework: {
+          title: "Une reprise sur le chantier",
+          text: "Un écart qui passe au visa se paie plus tard, sur le chantier.",
+        },
+      },
+      solution: {
+        title: "Ce que fait AxiomRivet",
+        source: "Il retrouve chaque exigence du marché, avec sa source.",
+        compute: "Il refait les calculs et vous signale les écarts possibles.",
+        reply: "Il prépare les réponses aux remarques et tient le suivi à jour.",
+        decide: "Et c'est toujours vous qui décidez.",
+      },
+      how: {
+        title: "Comment ça marche, en trois étapes",
+        upload: {
+          title: "Vous déposez vos documents",
+          text: "Pièces du marché, notes de calcul, fiches techniques, remarques du client.",
+        },
+        read: {
+          title: "L'outil lit et refait les calculs",
+          ai: "Une intelligence artificielle les lit, repère les exigences et les valeurs, et cite le passage exact.",
+          program:
+            "Les calculs, eux, sont refaits par un programme qui ne devine rien, puis contre-vérifiés automatiquement.",
+        },
+        decide: {
+          title: "Vous relisez et décidez",
+          text: "Valider, corriger ou rejeter. Rien ne part sans vous.",
+        },
+        safeguard:
+          "L'intelligence artificielle peut se tromper : chaque passage qu'elle cite est recherché mot pour mot dans le document, et vous relisez chaque ligne.",
+      },
+      examples: {
+        title: "Trois exemples",
+        fictional: "Sur un projet inventé",
+        note: {
+          title: "Une note de calcul du bureau d'études",
+          requirement: "Les pièces du marché",
+          requirementText: "Vitesse de l'air dans les gaines principales : 3 m/s au plus",
+          values: "La note, gaine G3",
+          valuesText: "2 000 m³/h · section 0,18 m²",
+          result: "Calcul refait",
+          resultText: "3,09 m/s",
+          gap: "Au-dessus de la limite : écart possible",
+          decide:
+            "À vous de décider : interroger le bureau d'études, ou accepter avec une justification.",
+        },
+        comment: {
+          title: "Une remarque du client",
+          propose:
+            "L'outil propose une réponse, et montre le passage des pièces du marché sur lequel elle s'appuie.",
+          remark: "La remarque",
+          remarkText: "« Préciser la classe d'étanchéité des gaines. »",
+          reply: "Réponse proposée",
+          replyText: "La classe d'étanchéité est fixée à l'article 3.2 des clauses techniques.",
+          passage: "Passage cité, article 3.2",
+          passageText: "« Les réseaux de gaines sont de classe d'étanchéité C. »",
+          decide: "Vous la validez, la corrigez ou la rejetez.",
+        },
+        daily: {
+          title: "Le suivi au quotidien",
+          text: "Un écran vous montre ce qui est chez vous, chez le bureau d'études ou chez la maîtrise d'œuvre, et ce qui est en retard.",
+          us: "Chez vous",
+          office: "Chez le bureau d'études",
+          manager: "Chez la maîtrise d'œuvre",
+          late: "En retard",
+        },
+      },
+      benefits: {
+        title: "Ce que vous y gagnez",
+        source: "Chaque réponse cite sa source.",
+        early: "Les écarts peuvent être repérés avant le visa, plutôt que sur le chantier.",
+        trace: "Chaque décision est tracée : qui, quand et pourquoi.",
+      },
+      trades: {
+        title: "Les métiers couverts",
+        hvac: "Ventilation, chauffage et désenfumage",
+        power: "Électricité",
+        lowCurrent: "Courants faibles",
+        sprinkler: "Sprinklage",
+        piping: "Plomberie et tuyauterie",
+        fire: "En sécurité incendie, l'outil signale seulement des écarts possibles, jamais un avis de sécurité.",
+      },
+      limits: {
+        title: "En toute transparence : une préversion, pas une certification",
+        certify: {
+          title: "Il ne certifie rien",
+          text: "Il signale des écarts possibles. Vous gardez le dernier mot.",
+        },
+        rules: {
+          title: "Des règles encore à relire",
+          text: "Tant qu'un praticien ne les a pas relues, les résultats sont indicatifs.",
+        },
+        measured: {
+          title: "Pas encore mesuré",
+          text: "Le temps gagné n'a pas encore été mesuré sur de vrais chantiers.",
+        },
+      },
+    },
     ctaTitle: "Chaque exigence, sa source. Chaque décision, la vôtre.",
   },
   auth: {
@@ -594,6 +735,13 @@ export const fr: Messages = {
     },
     location: "{sheet}, ligne {row}",
     notRead: "Listée, non lue.",
+    receivedNotRead:
+      "Reçue, non lue : ce PDF n'a pas de couche texte (un scan). Rien n'y est recherché, cité ni contrôlé.",
+    acceptUnread: "Recevoir un PDF scanné sans le lire",
+    unreadHint:
+      "Pour garder cette pièce telle quelle dans la base marché, cochez « Recevoir un PDF scanné sans le lire » et importez-la de nouveau.",
+    importedUnread:
+      "Pièce reçue, non lue : ce PDF n'a pas de couche texte. Rien n'y est recherché, cité ni contrôlé ; la revue de la base marché la compte comme non lue.",
     reconciliation: "{rows} lignes : {read} lues, {skipped} écartées",
   },
   import: {
@@ -695,7 +843,10 @@ export const fr: Messages = {
     },
     result: "Résultat de l’import",
     imported: "{entries} entrées dans la source, {created} commentaires, {skipped} ignorées",
-    alreadyInChain: "cet indice ou ce fichier appartient déjà à une chaîne : rien n’a été modifié",
+    alreadyInChain:
+      "ce fichier est déjà un retour de ce document, ou d’un autre sans remarque qui vise celui-ci : rien n’a été modifié",
+    indexNotOpen:
+      "cet indice ne prend pas de retour : il n’est pas encore déposé, ou sa ligne de registre est passée à un indice suivant. Rien n’a été modifié",
     importFailed: "l’import a échoué : rien n’est connu comme écrit pour ce fichier",
     unmatched: "Fichiers non importés",
     list: "Chaînes du projet",
@@ -1528,7 +1679,7 @@ export const fr: Messages = {
       friction_loss_consistency:
         "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       heat_loss_consistency:
-        "Déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+        "Déperditions annoncées d'un local, recalculées (Σ U A × Δt + Σ ψ L × Δt + débit d'air × capacité thermique × Δt, un Δt par paroi quand son autre côté est indiqué)",
       power_budget:
         "Budget de puissance d'un switch PoE ou d'une alimentation face aux consommations de ses équipements",
       battery_autonomy:
@@ -1552,11 +1703,25 @@ export const fr: Messages = {
       expansion_vessel:
         "Volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
       domestic_simultaneity:
-        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1), points de puisage un par un ou par groupes), tranché par élévation au carré",
       gravity_flow:
         "Débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
       insulation_heat_loss_consistency:
-        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h s'il est indiqué, encadrée par des rationnels)",
+      coil_enthalpy_consistency:
+        "Puissance indiquée d'une batterie, recalculée à partir des enthalpies de l'air (ρ × Q × |h entrée − h sortie|)",
+      cumulated_voltage_drop:
+        "Chute de tension cumulée depuis l'origine : somme des chutes validées de chaque tronçon, face au maximum",
+      valve_pressure_drop_consistency:
+        "Perte de charge indiquée d'une vanne, recalculée à partir de son Kv ((Q / Kv)² bar, Kv le débit sous un bar)",
+      sprinkler_heads_flow:
+        "Débit de calcul sprinkler face aux têtes en fonctionnement (débit d'une tête × leur nombre, par groupe) plus les ajouts",
+      nr_band_limit:
+        "Niveau sonore bande par bande face aux limites d'une courbe NR de la table du déploiement (plus grand dépassement, en dB)",
+      conductor_thermal_withstand:
+        "Contrainte thermique d'un conducteur : k² S² face à I² t, ou à l'énergie traversante du dispositif de protection",
+      conductor_section_vs_table:
+        "Section du neutre ou du conducteur de protection face au minimum de la table du déploiement",
       fire_safety_threshold: "Sécurité incendie : valeur face au seuil",
       fire_safety_ratio_min: "Sécurité incendie : rapport au moins égal à un minimum",
       fire_safety_ratio_max: "Sécurité incendie : rapport au plus égal à un maximum",
@@ -1602,7 +1767,7 @@ export const fr: Messages = {
       fire_safety_friction_loss_consistency:
         "Sécurité incendie : perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       fire_safety_heat_loss_consistency:
-        "Sécurité incendie : déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+        "Sécurité incendie : déperditions annoncées d'un local, recalculées (Σ U A × Δt + Σ ψ L × Δt + débit d'air × capacité thermique × Δt, un Δt par paroi quand son autre côté est indiqué)",
       fire_safety_transported_power_vs_emitters:
         "Sécurité incendie : puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
       fire_safety_pump_pressure_vs_network:
@@ -1610,11 +1775,23 @@ export const fr: Messages = {
       fire_safety_expansion_vessel:
         "Sécurité incendie : volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
       fire_safety_domestic_simultaneity:
-        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1), points de puisage un par un ou par groupes), tranché par élévation au carré",
       fire_safety_gravity_flow:
         "Sécurité incendie : débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
       fire_safety_insulation_heat_loss_consistency:
-        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h s'il est indiqué, encadrée par des rationnels)",
+      fire_safety_coil_enthalpy_consistency:
+        "Sécurité incendie : puissance indiquée d'une batterie, recalculée à partir des enthalpies de l'air (ρ × Q × |h entrée − h sortie|)",
+      fire_safety_cumulated_voltage_drop:
+        "Sécurité incendie : chute de tension cumulée depuis l'origine : somme des chutes validées de chaque tronçon, face au maximum",
+      fire_safety_valve_pressure_drop_consistency:
+        "Sécurité incendie : perte de charge indiquée d'une vanne, recalculée à partir de son Kv ((Q / Kv)² bar, Kv le débit sous un bar)",
+      fire_safety_nr_band_limit:
+        "Sécurité incendie : niveau sonore bande par bande face aux limites d'une courbe NR de la table du déploiement (plus grand dépassement, en dB)",
+      fire_safety_conductor_thermal_withstand:
+        "Sécurité incendie : contrainte thermique d'un conducteur : k² S² face à I² t, ou à l'énergie traversante du dispositif de protection",
+      fire_safety_conductor_section_vs_table:
+        "Sécurité incendie : section du neutre ou du conducteur de protection face au minimum de la table du déploiement",
     },
     ruleGroups: {
       general: "Général",
@@ -1766,6 +1943,25 @@ export const fr: Messages = {
       conductivity: "Conductivité thermique du calorifuge (W/(m.K))",
       outer_diameter: "Diamètre extérieur, calorifuge compris",
       inner_diameter: "Diamètre intérieur du calorifuge (extérieur de la canalisation)",
+      surface_coefficient:
+        "Coefficient d'échange superficiel extérieur h (W/(m².K)), si la note en utilise un",
+      temperature_beyond:
+        "Température de l'autre côté (local non chauffé, sol, voisin), si ce n'est pas l'extérieure",
+      group: "Groupe de points de puisage identiques",
+      outlets: "Nombre de points de puisage",
+      enthalpy_in: "Enthalpie de l'air à l'entrée de la batterie (kJ/kg)",
+      enthalpy_out: "Enthalpie de l'air à la sortie de la batterie (kJ/kg)",
+      kv: "Kv de la vanne (débit sous une perte de charge d'un bar, m³/h)",
+      head_group: "Groupe de têtes en fonctionnement",
+      heads: "Nombre de têtes",
+      limit: "Limite de la courbe pour cette bande (dB)",
+      adiabatic_factor: "Facteur k du conducteur (A.s^0,5/mm²), de la table du déploiement",
+      fault_current:
+        "Courant de défaut (avec le temps de coupure, ou indiquer l'énergie traversante)",
+      breaking_time: "Temps de coupure du dispositif de protection",
+      let_through_energy:
+        "Énergie traversante I²t du dispositif de protection (A²s), à la place du courant et du temps",
+      minimum_section: "Section minimale de la table du déploiement",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -1863,6 +2059,10 @@ export const fr: Messages = {
       cancel: "Annuler",
     },
     amendedBy: "Modifiée par la fiche modificative {number}",
+    appliesAmended:
+      "En vigueur aujourd'hui : la fiche modificative {number} fixe {value}. La décision affichée ici a été enregistrée après et ne la remplace pas.",
+    appliesWithdrawn:
+      "En vigueur aujourd'hui : la fiche modificative {number} a retiré cette exigence. La décision affichée ici a été enregistrée après et ne la remplace pas.",
     amendedByNotInForce:
       "Modifiée par la fiche modificative {number}, pas en vigueur aujourd'hui : la version validée précédente s'applique.",
     open: "Exigences",
@@ -1878,8 +2078,18 @@ export const fr: Messages = {
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
     callCap:
       "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
-    counts: { proposed: "Proposées", validated: "Validées", rejected: "Rejetées" },
-    status: { proposed: "Proposée", validated: "Validée", rejected: "Rejetée" },
+    counts: {
+      proposed: "Proposées",
+      validated: "Validées",
+      rejected: "Rejetées",
+      withdrawn: "Supprimées par une fiche modificative",
+    },
+    status: {
+      proposed: "Proposée",
+      validated: "Validée",
+      rejected: "Rejetée",
+      withdrawn: "Supprimée par une fiche modificative",
+    },
     version: "Version {version}",
     origin: { llm: "Proposée par le modèle", human: "Saisie par une personne" },
     fields: {
@@ -1918,6 +2128,10 @@ export const fr: Messages = {
       k_factor: "Facteur K d'une tête sprinkler",
       volume: "Volume",
       power_per_length: "Puissance linéique (déperdition par mètre de canalisation)",
+      specific_fan_power: "Puissance spécifique de ventilateur (W/(m³/s))",
+      specific_enthalpy: "Enthalpie massique (kJ/kg)",
+      adiabatic_factor: "Facteur k d'un conducteur",
+      let_through_energy: "Énergie traversante (A²s)",
     },
     classTitle: "Classe exigée",
     classHint:
@@ -2009,6 +2223,10 @@ export const fr: Messages = {
       fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
       sprinkler_reconciliation_item: "Élément du rapprochement des installations sprinkler",
       baseline_finding: "Constat d'une revue de la base marché",
+      tender_finding: "Constat du dossier d'offre",
+      tender_item: "Élément proposé du registre des hypothèses de l'offre",
+      tender_quote_row: "Ligne de la comparaison d'un devis du dossier d'offre",
+      tender_assistant_exchange: "Réponse de l'assistant qui a utilisé l'offre",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -2150,6 +2368,70 @@ export const fr: Messages = {
     precedenceNone: "Aucun ordre enregistré.",
     moveUp: "Monter {kind}",
     recordPrecedence: "Enregistrer cet ordre",
+    corrections: {
+      open: "Corriger",
+      openFor: "Corriger {file}",
+      reason: "Motif",
+      outOfBaseline: "Hors de la base marché.",
+      replacedBy: "Remplacée par {file}.",
+      because: "Motif : {reason}",
+      withdraw: "Retirer de la base marché",
+      withdrawHint:
+        "La pièce n'est plus en vigueur. Elle reste lisible, avec ce qui en a été lu, et peut être remise.",
+      withdrawSubmit: "Retirer",
+      putBack: "Remettre dans la base marché",
+      putBackSubmit: "Remettre",
+      replace: "Remplacée par un indice ultérieur",
+      replaceHint:
+        "Cette pièce sort de la base marché et nomme la pièce qui la remplace. Importez d'abord l'indice ultérieur.",
+      noLaterIndex:
+        "Aucune autre pièce de ce type n'est dans la base marché : importez d'abord l'indice ultérieur.",
+      replaceBy: "Remplacée par",
+      replaceSubmit: "Enregistrer le remplacement",
+      detach: "Détacher d'un lot",
+      detachHint:
+        "Les comptes limités à ce lot, et un bureau d'études qui le détient, ne lisent plus la pièce par ce lot.",
+      detachFrom: "Lot",
+      detachSubmit: "Détacher",
+      confirmCommon:
+        "C'est le dernier lot de la pièce : une fois détachée, tous les comptes internes du projet la lisent.",
+      confirmCommonSubmit: "Détacher et la rendre commune",
+      kind: "Corriger le type",
+      kindHint:
+        "Le type décide des lectures faites sur la pièce et de sa lecture par un bureau d'études. Ce qui a déjà été lu reste.",
+      kindLabel: "Nom du type",
+      kindSubmit: "Corriger le type",
+      kindExposure: "{parties} lira cette pièce une fois ce type donné.",
+      kindExposureConfirm: "Corriger et donner l'accès",
+      tradeOpen: "Corriger le métier",
+      trade: "Corriger le métier du lot {code}",
+      tradeHint:
+        "Le métier décide des comptes limités à un domaine qui lisent le lot, et si ses exigences relèvent de la sécurité incendie.",
+      tradeSubmit: "Corriger le métier",
+      confirmReaders:
+        "Des comptes limités au domaine du métier {trade} ne lisent pas ce lot aujourd'hui et le liront, avec ses pièces, après la correction.",
+      confirmReadersSubmit: "Corriger le métier et leur donner la lecture",
+      errors: {
+        forbidden:
+          "Seul un administrateur ou un responsable des modifications qui lit tous les lots peut corriger cela.",
+        reason: "Une correction demande un motif.",
+        ranked: "L'ordre de préséance classe cette pièce en propre : son type est conservé.",
+        separation:
+          "Sortir un lot d'un métier de sécurité incendie revient à un responsable des modifications, un vérificateur ou un approbateur qui n'a ni créé ni lancé une vérification de ce lot.",
+        notReplaceable:
+          "Refusé : la pièce est déjà hors de la base marché, ou l'autre n'est pas son dernier indice dans la base marché.",
+        confirmCommon: "Confirmez que la pièce devient commune au projet.",
+        exposureChanged:
+          "Ce que lisent les intervenants a changé pendant la confirmation : recommencez la correction.",
+        smokeDeliverable:
+          "Une vérification de ce projet porte sur un livrable sans lot : donnez un lot à ce livrable avant que le projet ait du désenfumage.",
+        confirmReaders:
+          "Confirmez que les comptes limités au domaine du nouveau métier liront ce lot.",
+        inventoryRead:
+          "Un inventaire de ce lot a déjà été lu sous son métier : le métier ne se corrige plus.",
+        invalid: "Refusé.",
+      },
+    },
     errors: {
       forbidden: "Seul un administrateur ou un responsable des modifications peut changer ceci.",
       duplicate: "Ce code est déjà utilisé.",
@@ -2198,9 +2480,20 @@ export const fr: Messages = {
       assessment: "Analyse d'une remarque",
       revision_transition: "Décision de circuit",
     },
-    amendTitle: "Modifier une exigence avec {number}",
+    amendTitle: "Modifier ou supprimer une exigence avec {number}",
     amendIntro:
-      "Choisissez l'exigence validée que cette fiche modifie et citez son passage. Les vérifications qui utilisaient l'ancienne valeur passent à revalider.",
+      "Choisissez l'exigence validée que cette fiche modifie ou supprime et citez son passage. Les vérifications qui utilisaient l'ancienne valeur passent à revalider.",
+    effect: "Ce que la fiche lui fait",
+    effects: { amend: "Elle la modifie", withdraw: "Elle la supprime : elle ne s'applique plus" },
+    withdrawHint:
+      "À partir de la date d'effet de cette fiche, l'exigence ne s'applique plus : aucune vérification ne porte sur elle et ses résultats passent à revalider. Ses versions antérieures restent lisibles, et une fiche ultérieure peut la rétablir.",
+    withdrawSubmit: "Enregistrer la suppression",
+    withdrawnMark: "supprimée",
+    bringsBack:
+      "Une fiche modificative a supprimé cette exigence. Valider une version depuis cette fiche la rétablit à partir de sa date d'effet.",
+    withdrawn:
+      "Exigence supprimée. Ses vérifications sont à revalider et aucune nouvelle vérification ne peut l'utiliser tant que cette fiche est en vigueur.",
+    requiredClass: "Classe exigée, échelle {rank}",
     requirement: "Exigence validée",
     choose: "Choisir",
     fragment: "Passage de la fiche modificative",
@@ -2211,7 +2504,7 @@ export const fr: Messages = {
     amendSubmit: "Valider la version modifiée",
     amended:
       "Exigence modifiée. Les vérifications qui utilisaient l'ancienne valeur sont à revalider.",
-    noRequirement: "Aucune exigence validée avec une valeur à modifier.",
+    noRequirement: "Aucune exigence validée ou supprimée du marché à modifier.",
     remarksTitle: "Remarques signalées possiblement hors marché",
     remarksIntro: "Reliez une remarque à la fiche modificative qu'elle a entraînée.",
     remarksNone: "Aucune remarque validée comme possiblement hors marché.",
@@ -2371,7 +2664,11 @@ export const fr: Messages = {
       superseded: "Remplacé par l'indice {index}",
       unreadable: "Illisible",
       unclassified: "Non classé",
+      mayBeUnread: "Peut-être un scan",
+      unread: "Reçue, non lue",
     },
+    mayBeUnreadHint:
+      "La première page de ce PDF n'a pas de couche texte. Si tout le fichier est un scan, il est reçu sans être lu : rien n'y est recherché, cité ni contrôlé.",
     confirm: { one: "Confirmer {count} fichier", other: "Confirmer {count} fichiers" },
     result: "{imported} importés · {failed} non importés",
     expired: "Expiré : déposez le fichier à nouveau.",
@@ -2386,6 +2683,7 @@ export const fr: Messages = {
     dpgf: "DPGF",
     drawing: "Plan",
     schedule: "Planning",
+    equipment_schedule: "Nomenclature ou tableau",
     technical_note: "Note technique",
     meeting_minutes: "Compte rendu de réunion",
     change_order: "Fiche modificative",
@@ -2514,12 +2812,12 @@ export const fr: Messages = {
     open: "Primauté",
     title: "Primauté entre réglementation, normes et marché",
     intro:
-      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : une du marché (pièce signée, ou fiche modificative en vigueur qui remplace sa valeur), et celles de la réglementation ou des normes. L'outil propose la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
+      "Regroupez les exigences qui fixent une valeur pour la même grandeur sur le même objet : celles des pièces signées (avec les fiches modificatives en vigueur qui remplacent leur valeur), et celles de la réglementation ou des normes. Entre pièces signées, l'ordre de préséance enregistré sur l'écran du marché dit laquelle est lue ; l'outil propose ensuite la valeur qui s'applique (la réglementation d'abord, le marché là où sa valeur est plus exigeante) et une personne l'enregistre. C'est une proposition décidée par une personne, jamais un constat sur les ouvrages.",
     create: "Regrouper des exigences",
     subject: "Objet et grandeur",
     subjectHint: "Par exemple : gaine de soufflage de la zone 2, vitesse d'air.",
     members:
-      "Exigences validées : au plus une du marché, au moins une d'un texte réglementaire ou d'une norme",
+      "Exigences validées : des pièces signées, de la réglementation ou des normes. Une exigence introduite par une fiche modificative est la seule du marché dans son groupe",
     noCandidates: "Aucune exigence validée pour l'instant.",
     createSubmit: "Regrouper",
     created: "Groupe enregistré.",
@@ -2554,6 +2852,10 @@ export const fr: Messages = {
       equal_values:
         "Valeurs égales : l'exigence de la réglementation s'applique d'abord, puis celle du marché.",
       only_applicable: "La seule exigence de ce groupe qui s'applique.",
+      higher_rank:
+        "L'ordre de préséance du marché place la pièce de cette exigence avant les autres du groupe.",
+      no_precedence_order:
+        "Plusieurs pièces signées et aucun ordre de préséance qui les classe : enregistrez l'ordre sur l'écran du marché, ou une personne décide.",
       none_applicable: "Aucune exigence de ce groupe ne s'applique.",
       edition_not_in_force:
         "Un texte de référence n'est pas en vigueur aujourd'hui : une personne décide.",
@@ -2580,7 +2882,7 @@ export const fr: Messages = {
       forbidden:
         "Seuls un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistrent une primauté.",
       invalidGroup:
-        "Refusé : regroupez au moins deux exigences, au plus une du marché (pièce signée ou fiche modificative) et au moins une d'un texte réglementaire ou d'une norme.",
+        "Refusé : regroupez au moins deux exigences validées de pièces signées, de la réglementation ou de normes. Une exigence introduite par une fiche modificative n'est pas regroupée avec une autre du marché.",
       refused:
         "Refusé : choisissez une exigence qui s'applique, et dites pourquoi quand la règle ne décide pas.",
     },
@@ -2639,6 +2941,24 @@ export const fr: Messages = {
     sourceSaved: "En usage : les réglages enregistrés ici.",
     sourceEnvironment:
       "En usage : les variables d'environnement du serveur (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    prices: {
+      title: "Prix des modèles",
+      intro:
+        "Le prix public de chaque modèle chez le fournisseur, par million de jetons. Le devis d'une revue de la base marché multiplie ses jetons estimés par ce prix ; sans prix pour un modèle, le devis donne les appels et aucun coût. Un nouveau prix est une nouvelle ligne : les précédents sont conservés.",
+      none: "Aucun prix enregistré.",
+      model: "Nom du modèle, tel que saisi ci-dessus",
+      input: "Entrée, par million de jetons",
+      output: "Sortie, par million de jetons",
+      currency: "Devise",
+      recordedOn: "Enregistré le",
+      record: "Enregistrer le prix",
+      recorded: "Prix enregistré.",
+      errors: {
+        forbidden: "Seul un administrateur du déploiement enregistre un prix.",
+        invalid:
+          "Refusé : un prix est un nombre d'au plus six décimales, une devise trois lettres.",
+      },
+    },
     forbidden: "Seul un administrateur du déploiement lit et modifie ces réglages.",
     baseUrl: "URL de base de l'API",
     baseUrlHint:
@@ -2656,6 +2976,7 @@ export const fr: Messages = {
       assistant: "Assistant",
       datasheet_comparison: "Comparaison de fiches techniques",
       remark_sort: "Tri des remarques retournées",
+      offer_item_proposal: "Hypothèses de l'offre proposées depuis le dossier d'offre",
     },
     apiKey: "Clé d'API",
     apiKeyHint:
@@ -2695,6 +3016,18 @@ export const fr: Messages = {
     },
   },
   register: {
+    indexReturns: {
+      title: {
+        one: "Fichier retourné pour cet indice",
+        other: "{count} fichiers retournés pour cet indice",
+      },
+      code: "code {code}",
+      noCode: "sans code",
+      deciding: "décide pour l’indice",
+      rule: "Le fichier reçu en dernier décide pour l’indice, même si un fichier antérieur le refusait : la date de retour la plus récente, puis le fichier ajouté en dernier. Les fichiers antérieurs restent listés avec leurs codes et leurs remarques.",
+      add: "Ajouter un autre fichier retourné pour cet indice",
+      from: "Fichier : {file}",
+    },
     otherRemarks: {
       elsewhere: {
         one: "{count} autre remarque de ce fichier de retour porte sur un autre document que le fichier retourne : elle figure sur l'entrée de ce document.",
@@ -3043,7 +3376,8 @@ export const fr: Messages = {
       noAccount: "Refusé.",
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
-      notAwaitingReturn: "Cet indice n'attend pas de retour.",
+      notAwaitingReturn:
+        "Cet indice ne prend pas de retour : il n’est pas déposé, l’entrée est passée à un indice suivant, ou ce fichier est déjà l’un de ses retours.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",
@@ -3598,6 +3932,20 @@ export const fr: Messages = {
       sprinkler_reconciliation: "Rapprochement des installations sprinkler",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
+      baseline_cctp_dpgf: "Revue de la base marché : articles du CCTP face aux lignes de la DPGF",
+      baseline_differing_values:
+        "Revue de la base marché : valeurs qui diffèrent d'une pièce à l'autre",
+      baseline_indices: "Revue de la base marché : indices cités face aux indices en vigueur",
+      baseline_interfaces: "Revue de la base marché : interfaces entre lots",
+      baseline_piece_list: "Revue de la base marché : pièces listées face aux pièces reçues",
+      baseline_tables: "Revue de la base marché : calculs des tableaux du maître d'œuvre",
+      baseline_tags: "Revue de la base marché : repères des plans face aux tableaux",
+      tender_documents_as_priced:
+        "Dossier d'offre : pièces telles que chiffrées face à la base signée",
+      tender_pricing_coverage: "Dossier d'offre : couverture du chiffrage",
+      tender_offer_items: "Dossier d'offre : hypothèses de l'offre proposées",
+      tender_priced_equipment: "Dossier d'offre : matériel chiffré face aux exigences",
+      tender_assistant: "Dossier de chiffrage : l'assistant avec l'offre pour source",
     },
   },
   steering: {
@@ -3847,6 +4195,8 @@ export const fr: Messages = {
       notVerifiable: "Vérifications trop serrées pour trancher : {count}",
       unread: "Tableaux illisibles : {count}",
       engineUnavailable: "Contrôles non calculés, moteur de règles indisponible : {count}",
+      roomRows:
+        "Lignes d'un seul local donnant un débit soufflé et un débit repris, non comparées (un local est rarement équilibré seul ; seuls les totaux, les zones et les systèmes le sont) : {count}",
     },
     sheet: {
       title: "Fiche de lecture",
@@ -3930,6 +4280,31 @@ export const fr: Messages = {
         values: "{kind} {comparator} : {values}",
         interface: "{subject}",
         table: "{rule} : calculé {computed}, face à {threshold}",
+      },
+    },
+    findingCheck: {
+      title: "Créer la vérification",
+      hint: "La vérification est créée sur l'exigence par laquelle ce constat a été tranché. Chaque valeur sur laquelle le constat a calculé devient une entrée proposée qui cite son passage : la vérification ne donne un résultat qu'une fois ces entrées validées par une personne.",
+      deliverable: "Livrable",
+      noDeliverable: "Aucun livrable : créez-en un sur l'écran des vérifications.",
+      submit: "Créer la vérification",
+      created:
+        "Vérifications créées depuis ce constat : {count}. Leurs entrées attendent la validation d'une personne.",
+      openChecks: "Ouvrir les vérifications",
+      needsDecision:
+        "Pour créer sa vérification, tranchez d'abord ce constat par une exigence que vous avez validée.",
+      errors: {
+        forbidden: "Seul un producteur qui lit tous les lots crée une vérification.",
+        ruleDoesNotApply:
+          "Le calcul de ce constat ne s'applique pas à l'exigence par laquelle il a été tranché : il prend un écart maximal.",
+        notValidated: "L'exigence par laquelle ce constat a été tranché n'est plus validée.",
+        noWorkPackage:
+          "Ce livrable n'a pas de lot, ce qu'un projet avec désenfumage demande : donnez-lui d'abord un lot.",
+        notDecided: "Tranchez d'abord ce constat par une exigence que vous avez validée.",
+        already: "Ce constat a déjà sa vérification sur ce livrable.",
+        passages:
+          "Deux valeurs de ce constat partagent un même passage : créez la vérification à la main sur l'écran des vérifications.",
+        invalid: "Refusé.",
       },
     },
     triage: {
@@ -4134,7 +4509,7 @@ export const fr: Messages = {
     open: "Repères d'équipement",
     title: "Repères d'équipement sur les plans",
     intro:
-      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les plannings, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
+      "Les repères d'équipement trouvés sur les plans du registre, selon un motif fixé par une personne, rapprochés des équipements listés dans les nomenclatures, les DPGF et les notes de calcul. Chaque ligne est une piste qu'une personne examine.",
     indicative: "Non validé, résultat indicatif",
     notProves: "Ce que cela ne montre pas",
     notProvesText:
@@ -4186,10 +4561,10 @@ export const fr: Messages = {
     },
     missing: {
       title: "Équipements trouvés sur aucun plan",
-      text: "Listés dans un planning, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
+      text: "Listés dans une nomenclature, une DPGF ou une note, lus sur aucun plan. Un plan non lu ou une page illisible peut les porter.",
     },
     extra: {
-      title: "Repères d'un plan trouvés dans aucun planning, DPGF ou note",
+      title: "Repères d'un plan trouvés dans aucune nomenclature, DPGF ou note",
     },
     misplaced: {
       title: "Repères d'un plan d'un autre lot",
@@ -4208,7 +4583,7 @@ export const fr: Messages = {
     page: "page {page}",
     ocr: "OCR local, confiance {confidence}",
     common: "tous les lots",
-    sources: { schedule: "planning", dpgf: "DPGF", note: "note de calcul" },
+    sources: { schedule: "nomenclature", dpgf: "DPGF", note: "note de calcul" },
     errors: {
       noPattern: "Fixez d'abord un motif de repères.",
       notDrawing: "Ce document n'est pas un plan du registre.",
@@ -4576,7 +4951,7 @@ export const fr: Messages = {
     clear: { updated: "Mise à jour faite", no_change: "Rien à changer" },
     origins: {
       manual: "à la main",
-      schedule: "planning des travaux",
+      schedule: "nomenclature",
       dpgf: "DPGF",
       note: "note de calcul",
       drawing: "plan",
@@ -4601,7 +4976,7 @@ export const fr: Messages = {
     },
     proposals: {
       title: "Propositions à confirmer",
-      text: "Repères trouvés dans les plannings, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
+      text: "Repères trouvés dans les nomenclatures, les DPGF et les éléments validés des notes en vigueur, et sur les plans lus, qui ne sont pas encore dans la liste. Rien n'est ajouté tant qu'une personne ne l'a pas confirmé.",
       noPattern:
         "Aucun motif de repère n'est défini : les propositions viendront une fois le motif défini (Repères d'équipement).",
       confirm: "Ajouter à la liste",
@@ -4899,6 +5274,8 @@ export const fr: Messages = {
     none: "Rien en retard ni proche de l'échéance dans vos projets.",
     alert: "Alerte",
     questionsOverdue: "Questions en retard",
+    quotesValidity: "Devis du dossier d'offre dont la validité se termine (interne)",
+    quoteValidUntil: "prix valables jusqu'au",
     figures: {
       documents_late: "Documents en retard",
       remarks_overdue: "Remarques en retard",
@@ -5061,9 +5438,12 @@ export const fr: Messages = {
       pricing_line_without_price: "Ligne de chiffrage dont la case de prix est vide",
       pricing_line_with_mention: "Ligne de chiffrage avec une mention à la place du prix",
       pricing_line_without_article: "Ligne de chiffrage sans article dans la base marché",
-      quantity_differs: "Quantité différente de celle du DPGF signé",
+      quantity_differs: "Quantité différente de celle de la DPGF signée",
       quantity_units_differ: "Quantités dans des unités qui ne se comparent pas",
       pricing_quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
+      priced_value_differs: "Valeur d'un devis qui diffère de l'exigence",
+      priced_value_to_compare: "Valeur d'un devis à comparer avec l'exigence",
+      priced_requirement_unanswered: "Exigence à laquelle un devis ne répond pas",
     },
     comparison: {
       title: "Le DCE chiffré face au marché signé",
@@ -5161,7 +5541,7 @@ export const fr: Messages = {
     coverage: {
       title: "Couverture du chiffrage",
       intro:
-        "Les lignes des études de prix et des métrés sont mises en regard de la base marché en vigueur à la date affichée ci-dessus, lot par lot et par numéro d'article : un article ou une ligne du DPGF signé qu'aucune ligne de chiffrage ne porte, une ligne de chiffrage dont la case de prix est vide ou porte une mention, et des quantités écrites différemment. Un prix n'est jamais lu : seulement si sa case est remplie. Ce qui ne peut pas être rapproché est compté, jamais signalé comme manquant.",
+        "Les lignes des études de prix et des métrés sont mises en regard de la base marché en vigueur à la date affichée ci-dessus, lot par lot et par numéro d'article : un article ou une ligne de la DPGF signée qu'aucune ligne de chiffrage ne porte, une ligne de chiffrage dont la case de prix est vide ou porte une mention, et des quantités écrites différemment. Un prix n'est jamais lu : seulement si sa case est remplie. Ce qui ne peut pas être rapproché est compté, jamais signalé comme manquant.",
       notValidated:
         "Non validé : résultat indicatif. Chaque constat est à vérifier sur les pièces qu'il cite.",
       run: "Lire la couverture",
@@ -5250,6 +5630,573 @@ export const fr: Messages = {
         forbidden: "Votre rôle ne vous permet pas cette action sur le dossier d'offre.",
         tooManyFindings:
           "La lecture liste plus de lignes qu'une lecture n'en contient. Vérifiez le lot de chaque pièce et les colonnes choisies à l'import.",
+      },
+    },
+    register: {
+      open: "Registre du dossier d'offre",
+      title: "Registre du dossier d'offre",
+      intro:
+        "Les constats de la comparaison avec la base marché signée et de la couverture du chiffrage, triés par une personne : écartés avec un motif, gardés comme point de vigilance pour les travaux, ou gardés comme question au maître d'œuvre. Un statut tient tant que le texte sur lequel repose le constat ne change pas ; quand une lecture ultérieure retrouve le même objet sur un autre texte, le constat revient à trier, avec son statut antérieur affiché. Interne : rien ici n'est une source du marché.",
+      notValidated:
+        "Non validé : résultat indicatif. Les constats viennent de règles qu'aucun praticien n'a encore revues. Le bouton sous un constat sert à signaler un constat faux, manqué ou peu clair.",
+      back: "Dossier d'offre",
+      handover: "Fiche de passation",
+      common: "Commun à tous les lots",
+      workPackage: "Lot {code}",
+      informative: "Listé pour information",
+      passes: {
+        documents_as_priced: "Pièces de la consultation telles que chiffrées face à la base signée",
+        pricing_coverage: "Couverture du chiffrage",
+        priced_equipment: "Matériel chiffré face aux exigences",
+      },
+      readingOf: "{pass} : lecture enregistrée le {date}",
+      noReading:
+        "Aucune lecture enregistrée : lancez la comparaison ou la couverture du chiffrage depuis le dossier d'offre.",
+      countsTable: "Constats des dernières lectures, par statut",
+      lifted: {
+        one: "{count} constat de la lecture précédente n'est plus trouvé",
+        other: "{count} constats de la lecture précédente ne sont plus trouvés",
+      },
+      questionsWithheld: {
+        one: "{count} question ne cite plus que des pièces internes : elle est laissée hors de l'export. Triez-la de nouveau, ou enregistrez sa pièce comme remise au client.",
+        other:
+          "{count} questions ne citent plus que des pièces internes : elles sont laissées hors de l'export. Triez-les de nouveau, ou enregistrez leurs pièces comme remises au client.",
+      },
+      filters: {
+        title: "Constats listés",
+        status: "Statut",
+        pass: "Lecture",
+        change: "Depuis la lecture précédente",
+        workPackage: "Lot",
+        listed: "Listé comme",
+        all: "Tous",
+        gaps: "Écarts",
+        information: "Information",
+        reset: "Tout afficher",
+      },
+      total: { one: "{count} constat listé", other: "{count} constats listés" },
+      page: "Page {page} sur {pages}",
+      previous: "Page précédente",
+      next: "Page suivante",
+      empty: "Aucun constat à lister.",
+      table: "Constats du registre du dossier d'offre",
+      statuses: {
+        to_triage: "À trier",
+        dismissed: "Écarté",
+        watch_point: "Point de vigilance pour les travaux",
+        question: "Question au maître d'œuvre",
+      },
+      reasons: {
+        legitimate_difference: "Différence légitime",
+        covered_elsewhere: "Traité ailleurs",
+        out_of_scope: "Hors de notre périmètre",
+        other: "Autre",
+      },
+      changes: {
+        new: "Nouveau depuis la lecture précédente",
+        unchanged: "Inchangé depuis la lecture précédente",
+        changed: "Texte modifié depuis la lecture précédente",
+        lifted: "N'est plus trouvé par la dernière lecture",
+      },
+      by: "{status} le {date}",
+      earlier: "Avant le changement du texte : {status}",
+      internalOnly:
+        "Toutes les sources de ce constat sont internes : il ne peut pas être une question au maître d'œuvre.",
+      triage: {
+        title: "Trier ce constat",
+        status: "Statut",
+        reason: "Motif",
+        note: "Note",
+        noteWatchPoint: "Ce qu'il faut surveiller pendant les travaux",
+        save: "Enregistrer",
+        forbidden:
+          "Les constats sont triés par le propriétaire, un administrateur, ou un lecteur nommé qui a le rôle de responsable des modifications ou de producteur.",
+      },
+      errors: {
+        forbidden: "Votre rôle ne vous permet pas de trier les constats du dossier d'offre.",
+        staleReading:
+          "Une lecture plus récente a été enregistrée depuis le chargement de cette page. Rechargez-la et triez le constat tel qu'il est maintenant.",
+        internalOnly:
+          "Toutes les sources de ce constat sont internes : il ne peut pas être une question au maître d'œuvre.",
+        invalid:
+          "Écarter demande un motif, le motif « Autre » demande une note, et un point de vigilance demande une note qui dit quoi surveiller.",
+        failed: "Le statut n'a pas pu être enregistré : rien n'a changé. Réessayez.",
+      },
+      export: {
+        button: "Exporter les questions (Excel)",
+        hint: "L'export ne porte que le côté marché : les passages des pièces signées, et ceux des pièces du dossier d'offre qu'une personne a enregistrées comme remises au client. Aucun passage, nom ni valeur d'une pièce interne n'y figure. Un constat de la couverture du chiffrage n'y est formulé que comme un point de la pièce signée à préciser, parce que ce qu'il a relevé se trouve dans l'étude interne : votre note dit ce que vous demandez. L'outil n'envoie rien.",
+        toClarify: "Article ou ligne de la base signée à préciser",
+        fileName: "registre-dossier-offre-questions",
+        sheet: "Questions",
+        columns: {
+          number: "N°",
+          workPackage: "Lot",
+          kind: "Constat",
+          article: "Article",
+          written: "Tel qu'écrit",
+          sources: "Sources",
+          note: "Note",
+          validation: "Validation",
+        },
+        baselineWritten: "Signé : {written}",
+        tenderWritten: "Remis : {written}",
+        baselineIndex: "Signé : indice {index}",
+        tenderIndex: "Remis : indice {index}",
+      },
+    },
+    handover: {
+      open: "Fiche de passation",
+      title: "Fiche de passation de l'offre",
+      intro:
+        "Ce que les personnes qui conduisent les travaux reprennent de celles qui ont chiffré l'offre, par lot : les pièces du dossier d'offre, les paires de la dernière comparaison par état, les points de vigilance et les questions encore ouvertes. Des listes et leurs comptes seulement : rien ici ne juge un lot ni l'offre.",
+      back: "Dossier d'offre",
+      register: "Registre du dossier d'offre",
+      comparisonOf: "Paires telles qu'enregistrées par la comparaison du {date}.",
+      noComparison: "Aucune comparaison enregistrée : aucune paire n'est listée.",
+      toTriage: {
+        one: "{count} écart reste à trier : la fiche n'est pas complète.",
+        other: "{count} écarts restent à trier : la fiche n'est pas complète.",
+      },
+      openToTriage: "Ouvrir la liste",
+      itemsProposed: {
+        one: "{count} élément du registre des hypothèses de l'offre est encore proposé : il est listé une fois validé par une personne.",
+        other:
+          "{count} éléments du registre des hypothèses de l'offre sont encore proposés : ils sont listés une fois validés par une personne.",
+      },
+      openItems: "Ouvrir le registre",
+      empty: "Rien à lister pour l'instant : le dossier d'offre ne contient aucune pièce.",
+      group: "Lot {code}",
+      common: "Commun à tous les lots",
+      shared: "Ce qui concerne deux lots est listé sous chacun.",
+      listOf: "{figure} : la liste",
+      none: "Aucun.",
+      figures: {
+        pieces: "Pièces du dossier d'offre",
+        pairs_identical: "Paires : identiques",
+        pairs_different: "Paires : différentes",
+        pairs_only_in_tender: "Pièces seulement dans le dossier d'offre",
+        pairs_only_in_baseline: "Pièces seulement dans la base marché",
+        pairs_undecided: "Paires à décider",
+        watch_points: "Points de vigilance",
+        questions: "Questions encore ouvertes",
+        offer_items: "Éléments du registre des hypothèses de l'offre, validés",
+        priced_equipment: "Lignes de la liste de matériel chiffrées dans un devis",
+      },
+      columns: {
+        workPackage: "Lot",
+        figure: "Rubrique",
+        count: "Nombre",
+        piece: "Pièce",
+        kind: "Nature",
+        standing: "Statut de remise",
+        state: "État",
+        tender: "Chiffré",
+        baseline: "Signé",
+        finding: "Constat",
+        article: "Article",
+        note: "Note",
+        item: "Ce que l'offre a écrit",
+        equipmentTag: "Repère d'équipement",
+        source: "Source",
+        passage: "Passage",
+        fate: "Au marché",
+        proposedBy: "Proposé par un modèle",
+        designation: "Désignation",
+        quote: "Devis",
+        supplierReference: "Référence du devis chez le fournisseur",
+        quotedOn: "Date du devis",
+        validUntil: "Prix valables jusqu'au",
+        pricedReference: "Référence du modèle chiffré",
+      },
+      noNote: "Sans note",
+      export: {
+        button: "Exporter la fiche (Excel)",
+        fileName: "fiche-passation-offre",
+        title: "Fiche de passation de l'offre",
+        internal:
+          "Document interne : il contient des informations de l'offre. Non contractuel, à ne transmettre ni au client ni à un bureau d'études externe.",
+        exportedOn: "Exporté le {date}",
+        sheets: {
+          figures: "Synthèse",
+          pieces: "Pièces",
+          pairs: "Paires",
+          watchPoints: "Points de vigilance",
+          questions: "Questions",
+          items: "Hypothèses de l'offre",
+          priced: "Matériel chiffré",
+        },
+      },
+    },
+    offerAssistant: {
+      include: "Inclure l'offre (interne, non contractuelle)",
+      includeHint:
+        "Pour cette question seulement. Les passages du dossier de chiffrage qu'elle trouve, montants masqués, sont envoyés au fournisseur du modèle ; la réponse est gardée à part de vos autres questions.",
+      title: "Questions avec l'offre : interne, non contractuel",
+      intro:
+        "Gardées à part de vos autres questions : lues par vous tant que vous lisez le dossier de chiffrage, et par les comptes qui l'auditent. Une citation de l'offre n'est jamais une source contractuelle et n'est jamais citée au client. Aucun montant n'est affiché.",
+      none: "Aucune question avec l'offre pour l'instant.",
+      label: {
+        internal: "Offre, interne",
+        submitted: "Offre, remise",
+      },
+      dated: "datée du {date}",
+      offerSent: {
+        one: "{count} passage de l'offre a été envoyé avec la question",
+        other: "{count} passages de l'offre ont été envoyés avec la question",
+      },
+      noOffer: "Aucun passage de l'offre ne contient les mots de la question.",
+      settingOff:
+        "Le réglage du déploiement qui envoie le dossier de chiffrage au modèle est désactivé : l'offre ne peut pas être incluse.",
+      errors: {
+        settingOff: "Le réglage du déploiement est désactivé : rien n'a été envoyé ni enregistré.",
+      },
+    },
+    beside: {
+      title: "Selon l'offre : interne, non contractuel",
+      intro:
+        "Ce que le dossier d'offre contient sur les mêmes numéros d'article ou repères d'équipement que le côté contractuel. Lu par les lecteurs du dossier d'offre seulement : rien n'entre dans une réponse proposée, une fiche réponse ou un export au client. Aucun montant n'est affiché.",
+      noKey:
+        "Le côté contractuel ne nomme aucun numéro d'article ni repère d'équipement : rien à rapprocher.",
+      nothing: "Rien de l'offre ne partage {keys}.",
+      items: "Éléments validés des hypothèses de l'offre ({count})",
+      rows: "Lignes des études de prix ({count})",
+      byArticle: "article {article}",
+      byTag: "repère {tag}",
+      row: "ligne {row}",
+      mention: "case prix : {mention}",
+      priceStates: {
+        filled: "case prix remplie",
+        empty: "case prix vide",
+        unread: "case prix non lue",
+      },
+      viewer:
+        "Les lignes de l'étude de prix telles que le dossier d'offre les garde : la colonne prix dit ce que contient sa case, jamais sa valeur.",
+      columns: {
+        row: "Ligne",
+        article: "N°",
+        designation: "Désignation",
+        quantity: "Quantité",
+        unit: "Unité",
+        price: "Case prix",
+      },
+    },
+    quotes: {
+      open: "Matériel chiffré",
+      title: "Matériel chiffré dans les devis",
+      intro:
+        "Chaque devis de fournisseur ou de sous-traitant du dossier d'offre, lié par une personne aux lignes de la liste de matériel qu'il chiffre, puis comparé aux exigences validées des lots de ces lignes, comme l'est une fiche technique. Ce sont des écarts et des questions à trancher par une personne, pas un verdict. Interne : rien ici n'est contractuel, et rien ici n'est envoyé au client.",
+      amounts:
+        "Aucun montant n'est conservé ni affiché : un devis est lu sans les montants que l'outil reconnaît, et les montants d'un passage cité sont affichés {mask}.",
+      back: "Dossier d'offre",
+      register: "Registre de l'offre",
+      empty: "Le dossier d'offre ne contient aucun devis de fournisseur ou de sous-traitant.",
+      quote: "Devis {name}",
+      detail: {
+        title: "Ce que le devis dit de lui-même",
+        supplierReference: "Référence du devis chez le fournisseur",
+        quotedOn: "Date du devis",
+        validUntil: "Prix valables jusqu'au",
+        record: "Enregistrer",
+        recorded: "Enregistré par {name} le {date}.",
+        none: "Rien d'enregistré pour l'instant.",
+        proposal:
+          "Le formulaire est rempli avec ce que les règles lisent dans le texte du devis, à confirmer ou à corriger. Rien n'est enregistré tant que vous ne le faites pas.",
+        proposalNone: "Les règles ne lisent ni référence ni date dans le texte du devis.",
+        deadline:
+          "La date de validité apparaît dans les échéances des comptes qui lisent le dossier d'offre, et de personne d'autre, à partir de {days} jours avant.",
+      },
+      lines: {
+        title: "Lignes de la liste de matériel que ce devis chiffre",
+        none: "Lié à aucune ligne pour l'instant : un devis est comparé une fois lié.",
+        proposed: "Repères de la liste de matériel trouvés dans le texte du devis",
+        link: "Lier",
+        unlink: "Retirer le lien",
+        add: "Lier une autre ligne",
+        choose: "Ligne de la liste de matériel",
+        noEquipment: "La liste de matériel du projet est vide.",
+        pricedReference: "Référence du modèle chiffré",
+        recordReference: "Enregistrer la référence",
+        referenceStates: {
+          written:
+            "La référence chiffrée est écrite dans la fiche technique déposée pour cette ligne.",
+          not_written:
+            "Une autre référence que celle chiffrée ? La référence chiffrée n'est pas écrite dans la fiche technique déposée pour cette ligne. Information, pas un écart.",
+          unread:
+            "La référence chiffrée est trop courte pour être cherchée dans la fiche technique déposée pour cette ligne.",
+        },
+      },
+      comparison: {
+        title: "Comparaison avec le marché",
+        run: "Comparer avec le marché",
+        rerun: "Comparer à nouveau",
+        running: "Comparaison…",
+        settingOff:
+          "Le réglage du déploiement qui laisse un modèle lire le dossier d'offre est désactivé : aucun devis n'est comparé et rien n'est envoyé. Un administrateur du déploiement l'active depuis les réglages du modèle.",
+        meta: "Comparé le {date} par {model} : {requirements} exigences proposées, {removed} lignes retirées par les contrôles.",
+        notCompared: "Pas encore comparé.",
+        nothingFound:
+          "Rien de retenu de cette comparaison : aucune caractéristique et aucune exigence n'ont été rapprochées.",
+        notShown: {
+          one: "{count} ligne non affichée : sécurité incendie, écarts possibles seulement.",
+          other: "{count} lignes non affichées : sécurité incendie, écarts possibles seulement.",
+        },
+        stale: "Les lignes liées ont changé depuis cette comparaison : comparez à nouveau.",
+        fireSafety:
+          "Sécurité incendie : ce devis chiffre du matériel d'un lot de désenfumage ou de sprinklage, ou nomme un matériel de sécurité incendie. Seuls les écarts possibles sont conservés.",
+        characteristic: "Le devis indique",
+        findings:
+          "Une valeur qui diffère, une valeur à comparer et une exigence à laquelle le devis ne répond pas sont des constats du registre de l'offre, où une personne les trie.",
+      },
+      errors: {
+        forbidden: "Votre accès ne le permet pas.",
+        invalid:
+          "Refusé : une référence de 100 caractères au plus et sans montant, et une date de validité qui ne précède pas la date du devis.",
+        failed: "Rien n'a été enregistré. Réessayez.",
+        settingOff:
+          "Le réglage du déploiement est désactivé : aucun appel n'a été fait et rien n'a été enregistré.",
+        noProvider: "Aucun fournisseur de modèle n'est configuré : rien n'a été envoyé.",
+        notLinked: "Liez d'abord le devis à une ligne de la liste de matériel.",
+        linesChanged:
+          "Les lignes reliées au devis ont changé pendant la comparaison : rien n'est enregistré. Comparez à nouveau.",
+        cap: "Le plafond mensuel d'appels au modèle est atteint : rien n'a été envoyé.",
+        modelError:
+          "Le modèle n'a pas répondu : le devis garde sa comparaison précédente. Réessayez plus tard.",
+      },
+    },
+    items: {
+      open: "Hypothèses de l'offre",
+      title: "Registre des hypothèses de l'offre",
+      intro:
+        "Ce que l'offre a écrit et que les travaux doivent savoir, un élément chacun : une hypothèse, une exclusion, une réserve, une variante, une option ou une condition d'un fournisseur, avec le passage de la pièce du dossier d'offre qui l'écrit. Le registre consigne ce que l'offre a écrit ; il ne dit rien de ce que prévoit le marché.",
+      amounts:
+        "Aucun montant n'est repris : le texte d'un élément qui en contient un est refusé, et les montants d'un passage cité sont affichés {mask}.",
+      back: "Dossier d'offre",
+      handover: "Fiche de passation",
+      counts: "Éléments par statut",
+      statuses: {
+        proposed: "Proposé",
+        validated: "Validé par une personne",
+        rejected: "Écarté par une personne",
+      },
+      kinds: {
+        assumption: "Hypothèse",
+        exclusion: "Exclusion",
+        reserve: "Réserve",
+        variant: "Variante",
+        option: "Option",
+        supplier_condition: "Condition du fournisseur",
+      },
+      fates: {
+        retained: "Retenue au marché",
+        not_retained: "Non retenue au marché",
+        unknown: "Non connu",
+      },
+      filters: { title: "Éléments", status: "Statut", kind: "Nature", all: "Tous" },
+      none: "Aucun élément ne correspond.",
+      empty: "Aucun élément pour l'instant.",
+      byModel: "Proposé par un modèle : {model}",
+      common: "Commun à tous les lots",
+      workPackage: "Lot {code}",
+      article: "Article {article}",
+      equipmentTag: "Équipement {tag}",
+      someone: "un membre qui a quitté le projet",
+      source: {
+        title: "Source",
+        noStanding: "statut de remise non renseigné",
+        article: "article {article}",
+        page: "page {page}",
+        row: "feuille {sheet}, ligne {row}",
+        stated: "Déclaré par {name} le {date}. Sans source écrite : ceci n'est pas une citation.",
+      },
+      decision: {
+        proposed: "Saisi par {name} le {date}",
+        proposedByModel: "Proposé le {date}, dans un lancement de {name}",
+        validated: "Validé par {name} le {date}",
+        rejected: "Écarté par {name} le {date}",
+      },
+      decide: {
+        open: "Valider ou écarter",
+        kind: "Nature",
+        text: "Ce que l'offre a écrit, en une phrase",
+        workPackages: "Lots",
+        article: "Article (facultatif)",
+        equipmentTag: "Repère d'équipement (facultatif)",
+        validate: "Valider",
+        reject: "Écarter",
+        forbidden:
+          "Seuls le propriétaire, un administrateur, un responsable des modifications ou un producteur qui lisent le dossier d'offre écrivent dans ce registre.",
+      },
+      add: {
+        title: "Ajouter un élément à la main",
+        piece: "Pièce source",
+        noPiece: "Sans source écrite : déclaré par moi",
+        passage: "Passage, recopié mot pour mot de la pièce",
+        passageHint:
+          "Le serveur cherche le passage dans le texte lu de la pièce : il doit s'y trouver à l'identique.",
+        statedHint:
+          "Sans source écrite, l'élément est affiché comme déclaré par vous à la date du jour, jamais comme une citation.",
+        save: "Ajouter comme proposé",
+      },
+      fate: {
+        title: "Ce qu'il en est advenu au marché",
+        none: "Pas encore renseigné.",
+        recorded: "{fate} · renseigné par {name} le {date}",
+        citation: "Base marché : {piece}",
+        label: "Devenir",
+        piece: "Pièce de la base marché en vigueur",
+        passage: "Passage de cette pièce, recopié mot pour mot",
+        save: "Enregistrer",
+      },
+      errors: {
+        forbidden: "Votre compte n'écrit pas dans ce registre.",
+        amount:
+          "Aucun montant n'est repris dans le registre : retirez le montant et dites ce que l'offre a écrit.",
+        passageNotFound: "Le passage n'est pas retrouvé mot pour mot dans cette pièce.",
+        notFated: "Un devenir ne se renseigne que sur une variante ou une option validée.",
+        invalid: "L'élément n'a pas pu être enregistré : vérifiez ses champs.",
+        failed: "L'élément n'a pas pu être enregistré.",
+      },
+      model: {
+        title: "Propositions par le modèle",
+        off: "Sur ce déploiement, aucun texte d'une pièce du dossier d'offre n'est envoyé à un modèle : le registre se remplit à la main. Un administrateur du déploiement peut activer le réglage dans les réglages du modèle.",
+        on: "Le réglage du déploiement est activé : le texte des pièces que vous choisissez ici, prix compris, est envoyé au fournisseur de modèle configuré, un appel par fragment. Le modèle ne fait que proposer des éléments avec leur passage ; le serveur vérifie chaque passage, et une personne valide.",
+        pieces: "Pièces à lire",
+        quote: "Estimer les appels",
+        quoteTitle: "Estimation, avant tout appel",
+        modelName: "Modèle : {model}",
+        scope:
+          "{pieces} pièces, {fragments} fragments, dont {examined} déjà examinés avec ce modèle.",
+        calls: { one: "{count} appel au plus.", other: "{count} appels au plus." },
+        tokens: "Entrée : {low} à {high} jetons. Sortie : {outLow} à {outHigh} jetons.",
+        cost: "Coût des appels : {low} à {high} {currency}, d'après les prix enregistrés pour ce modèle.",
+        noCost: "Aucun prix n'est enregistré pour ce modèle : aucun coût n'est affiché.",
+        nothingLeft: "Tous les fragments de ces pièces ont déjà été examinés avec ce modèle.",
+        cut: {
+          one: "{count} fragment dépasse {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+          other:
+            "{count} fragments dépassent {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+        },
+        cap: "Plafond d'appels de ce lancement",
+        confirm: "Confirmer et lancer",
+        running: "Lancement en cours : {calls} appels faits sur {cap}. Gardez cet écran ouvert.",
+        stop: "Arrêter le lancement",
+        paused:
+          "Un lancement est ouvert : {calls} appels faits sur {cap}. Il n'avance que tant qu'une personne le fait avancer depuis cet écran.",
+        resume: "Poursuivre le lancement",
+        last: "Dernier lancement, {date}, avec {model} : {calls} appels sur {cap}.",
+        results:
+          "{proposed} proposés, {refused} refusés (passage non retrouvé ou texte non repris), {known} déjà au registre, {unanswered} appels sans réponse exploitable.",
+        ended: {
+          done: "Tous les fragments des pièces choisies ont été examinés.",
+          cap: "Le lancement s'est arrêté à son plafond.",
+          stopped_by_person: "Le lancement a été arrêté par une personne.",
+          superseded: "Le lancement a été remplacé par un lancement plus récent.",
+          setting_off: "Le lancement s'est arrêté : le réglage du déploiement a été désactivé.",
+          model_changed: "Le lancement s'est arrêté : le modèle configuré a changé.",
+          no_provider: "Le lancement s'est arrêté : aucun fournisseur de modèle n'est configuré.",
+          monthly_cap:
+            "Le lancement s'est arrêté : le plafond d'appels du mois du déploiement est atteint.",
+          provider_error: "Le lancement s'est arrêté : le fournisseur n'a pas répondu.",
+        },
+        errors: {
+          forbidden: "Votre compte ne lance pas de lecture par le modèle.",
+          settingOff: "Le réglage du déploiement est désactivé : rien n'est envoyé à un modèle.",
+          noProvider: "Aucun fournisseur de modèle n'est configuré.",
+          nothingLeft: "Il ne reste rien à examiner.",
+          modelChanged:
+            "Le modèle configuré a changé depuis l'estimation : rien n'a été lancé. Estimez de nouveau les appels.",
+          cap: "Le plafond est compris entre un appel et le nombre d'appels de l'estimation.",
+          failed: "Le lancement n'a pas pu continuer.",
+        },
+      },
+      setting: {
+        title: "Dossier d'offre : texte envoyé au modèle",
+        intro:
+          "Désactivé par défaut. L'activer permet aux personnes qui écrivent dans un dossier d'offre d'envoyer le texte des pièces qu'elles choisissent, prix compris, au fournisseur de modèle configuré, qui propose les hypothèses de l'offre. Tant qu'il est désactivé, aucun prompt ne contient un caractère d'une pièce du dossier d'offre. Chaque changement est inscrit au journal d'audit sous le nom donné.",
+        on: "Activé depuis le {date}, par {name}.",
+        off: "Désactivé depuis le {date}, par {name}.",
+        never: "Désactivé : jamais activé.",
+        operator: "Nom de la personne qui décide",
+        turnOn: "Activer",
+        turnOff: "Désactiver",
+        errors: {
+          forbidden: "Seul un administrateur du déploiement règle ceci.",
+          failed: "Le réglage n'a pas pu être enregistré.",
+        },
+      },
+    },
+    audit: {
+      open: "Audit du dossier d'offre",
+      title: "Audit par échantillon du dossier d'offre",
+      intro:
+        "Un échantillon aléatoire des constats du dossier d'offre, tiré avec une graine que la base tire et enregistre, pour qu'une personne compétente compte les fausses alertes. Un constat que les lectures suivantes retrouvent sur le même texte est tiré une seule fois, là où il est apparu.",
+      noMisses:
+        "Cet audit ne mesure pas ce qu'une lecture a manqué : une lecture ne garde que des comptes de ce sur quoi elle n'a rien trouvé, et un compte ne se tire pas. Sur un écart, le taux est la part de fausses alertes ; un verdict « Oubli » y est compté et n'entre dans aucun taux. Sur une ligne listée pour information, le taux est la part qui aurait dû être signalée comme écart.",
+      apart:
+        "Ces campagnes sont tenues à part de l'audit par échantillon du projet : seuls les administrateurs et les responsables réglementaires qui lisent le dossier d'offre les tirent, les voient et rendent un verdict.",
+      drawHint:
+        "Une campagne prend les constats apparus depuis la campagne précédente, et ce qu'un modèle a proposé ou reçu depuis, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et rien n'entre deux fois dans un tirage.",
+      shouldBeGaps: "auraient dû être des écarts",
+      withMisses:
+        "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces fragments qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un fragment où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
+      assistant: "Réponses de l'assistant qui ont utilisé l'offre",
+      exchange: "Réponse {order}",
+      withAnswers:
+        "Pour les réponses de l'assistant qui ont utilisé l'offre, l'échantillon contient aussi des réponses qui n'ont rien trouvé. Le taux y est la part de ces réponses dont les sources contenaient une réponse. Une réponse est jugée telle que son auteur l'a lue.",
+      exchangeStrata: {
+        finding: "Réponse avec citations",
+        no_gap: "Réponse sans résultat",
+        other: "Réponse sans avis",
+        all: "Tous",
+      },
+      exchangeHints: {
+        agreed:
+          "Chaque phrase dit ce que disent ses citations, et une citation de l'offre n'est pas présentée comme le marché.",
+        wrong:
+          "Une fausse alerte : une phrase dit ce que ses citations ne disent pas, ou présente l'offre comme le marché.",
+        missed: "La réponse est juste, mais les passages envoyés en contenaient davantage.",
+      },
+      notFoundHints: {
+        agreed: "Les passages cherchés ne contiennent pas de réponse à la question.",
+        missed: "Les passages cherchés contiennent une réponse qui n'a pas été donnée.",
+      },
+      offerItems: "Hypothèses de l'offre proposées par un modèle",
+      proposal: "Proposition {order}",
+      fragment: "Fragment {order}",
+      itemStrata: {
+        finding: "Élément proposé",
+        no_gap: "Fragment sans proposition",
+        other: "Fragment dont la réponse a été refusée",
+        all: "Tous",
+      },
+      proposalHints: {
+        agreed: "Le passage écrit bien cet élément, de cette nature.",
+        wrong:
+          "Une fausse alerte : le passage n'écrit pas un tel élément, ou un élément d'une autre nature.",
+        missed:
+          "L'élément est juste, mais le même passage en écrit un autre qui n'a pas été proposé.",
+      },
+      fragmentHints: {
+        agreed:
+          "Le fragment n'écrit ni hypothèse, ni exclusion, ni réserve, ni variante, ni option, ni condition d'un fournisseur.",
+        missed: "Le fragment en écrit au moins un.",
+      },
+      sent: "Texte envoyé au modèle ({model}) ; tous les nombres sont masqués sur cet écran",
+      sentCut: "Le fragment est plus long : seul ce début a été envoyé.",
+      refusedItems:
+        "Éléments de la réponse du modèle refusés par le serveur (passage introuvable mot pour mot, ou champ non gardé) : {count}",
+      forbidden:
+        "Seuls les administrateurs et les responsables réglementaires du projet qui lisent le dossier d'offre mènent cet audit.",
+      empty: "Rien du dossier d'offre n'est apparu sur cette période.",
+      items: "Résultats tirés",
+      item: "Constat {order}",
+      strata: { finding: "Écart", other: "Listé pour information", all: "Tous" },
+      verdictHints: {
+        agreed: "Le constat est juste.",
+        wrong:
+          "Une fausse alerte : les deux côtés ne diffèrent pas comme le dit le constat. Sur une ligne listée pour information : elle est mal lue.",
+        missed:
+          "Le constat est juste, mais un autre écart sur le même article ou la même ligne n'a pas été signalé. Sur une ligne listée pour information : elle aurait dû être signalée comme un écart.",
       },
     },
     errors: {

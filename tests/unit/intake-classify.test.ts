@@ -28,6 +28,12 @@ describe("classification rules", () => {
     ["DQE_DES_rev2.xlsx", "dpgf", ["wp-des"], "2", null],
     ["Décomposition du prix global et forfaitaire.pdf", "dpgf", [], null, null],
     ["Planning travaux 15-03-2026.pdf", "schedule", [], null, "2026-03-15"],
+    // Audit J1: a list of equipment is not the works planning.
+    ["Nomenclature CVC ind A.xlsx", "equipment_schedule", ["wp-cvc"], "A", null],
+    ["Tableau des équipements lot 04.xlsx", "equipment_schedule", ["wp-04"], null, null],
+    ["Liste des matériels DES.pdf", "equipment_schedule", ["wp-des"], null, null],
+    ["Tableau de débits CVC.docx", "equipment_schedule", ["wp-cvc"], null, null],
+    ["Equipment schedule.xlsx", "equipment_schedule", [], null, null],
     ["Notice CTA.pdf", "technical_note", [], null, null],
     ["Note de calcul désenfumage indice A.pdf", "technical_note", [], "A", null],
     ["CR réunion 12.pdf", "meeting_minutes", [], null, null],
@@ -116,18 +122,22 @@ describe("intake plan", () => {
     expect(states.get("old")?.supersededBy).toBe("new");
   });
 
-  it("lists unreadable and unclassified files; a drawing survives a missing text layer", () => {
+  it("lists unreadable and unclassified files; a missing text layer is survived (audit J2)", () => {
     const states = planIntake([
       row("dwg", "dessin.dwg", { readError: "unsupportedFormat" }),
       row("scan", "scan.pdf", { readError: "pdfWithoutText" }),
       row("plan", "PLN-CVC.pdf", { readError: "pdfWithoutText" }),
+      row("cctp", "CCTP scanné.pdf", { readError: "pdfWithoutText" }),
       row("misc", "divers.docx"),
     ]);
-    expect([...states].map(([id, s]) => [id, s.problem])).toEqual([
-      ["dwg", "unreadable"],
-      ["scan", "unreadable"],
-      ["plan", null],
-      ["misc", "unclassified"],
+    // A scan is no longer refused: once a person gives it a kind it is received, flagged as a
+    // piece that may not be read. A drawing is never read, so it carries no flag.
+    expect([...states].map(([id, s]) => [id, s.problem, s.mayBeUnread])).toEqual([
+      ["dwg", "unreadable", false],
+      ["scan", "unclassified", true],
+      ["plan", null, false],
+      ["cctp", null, true],
+      ["misc", "unclassified", false],
     ]);
   });
 });

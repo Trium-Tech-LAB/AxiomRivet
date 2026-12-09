@@ -18,6 +18,10 @@ export const RESULT_KINDS = [
   "fire_detection_reconciliation_item",
   "sprinkler_reconciliation_item",
   "baseline_finding",
+  "tender_finding",
+  "tender_item",
+  "tender_quote_row",
+  "tender_assistant_exchange",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [

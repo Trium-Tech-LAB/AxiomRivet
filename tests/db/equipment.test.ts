@@ -454,4 +454,29 @@ describe("the tag matcher", () => {
     expect(code(await confirm(t.wp.CVC))).toBe(RULE);
     await must(confirm(t.wp.DES));
   });
+
+  it("confirms a row of an equipment schedule, never one of the works planning", async () => {
+    const rowOf = async (kind: "equipment_schedule" | "schedule", text: string) => {
+      const id = await piece(t.owner.db, t.projectId, kind, [t.wp.DES], text);
+      return (await must(t.owner.db.from("fragment").select("id").eq("document_id", id).single()))
+        .id;
+    };
+    const listed = await rowOf("equipment_schedule", "VEX-09 Ventilateur 900 m3/h");
+    const planned = await rowOf("schedule", "Semaine 12 : pose de VEX-10");
+    const overview = await equipmentOverview(t.owner.db, t.projectId);
+    expect(overview.proposals.filter((p) => p.tag === "VEX-09").map((p) => p.origin)).toEqual([
+      "schedule",
+    ]);
+    expect(overview.proposals.some((p) => p.tag === "VEX-10")).toBe(false);
+    const confirm = (tag: string, source: string) =>
+      t.owner.db.rpc("record_equipment_line", {
+        p_work_package_id: t.wp.DES,
+        p_tag: tag,
+        p_designation: "Ventilateur",
+        p_origin: "schedule",
+        p_source_id: source,
+      });
+    await must(confirm("VEX-09", listed));
+    expect(code(await confirm("VEX-10", planned))).toBe(RULE);
+  });
 });

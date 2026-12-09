@@ -2,6 +2,7 @@ import { createFileRoute, useHydrated, useNavigate, useRouter } from "@tanstack/
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp } from "lucide-react";
 import { useState } from "react";
+import { PieceCorrections, TradeCorrection } from "@/components/project/PieceCorrections";
 import { PieceKind as PieceKindLabel } from "@/components/project/piece";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -333,6 +334,7 @@ function WorkPackageRow({
   const rename = useServerFn(renameWorkPackageFn);
   const hydrated = useHydrated();
   const [editing, setEditing] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const [pending, setPending] = useState(false);
   const label = t("contract.renameWorkPackage", { code: workPackage.code });
   return (
@@ -377,19 +379,36 @@ function WorkPackageRow({
           workPackage.name
         )}
       </td>
-      <td className="py-2 pr-4">{t(`trades.${workPackage.trade}`)}</td>
-      <td className="py-2">
-        {canEdit && !editing && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 px-2"
-            disabled={!hydrated}
-            onClick={() => setEditing(true)}
-            aria-label={label}
-          >
-            {t("contract.rename")}
-          </Button>
+      <td className="py-2 pr-4">
+        {t(`trades.${workPackage.trade}`)}
+        {correcting && (
+          <TradeCorrection workPackage={workPackage} onDone={() => setCorrecting(false)} />
+        )}
+      </td>
+      <td className="py-2 align-top">
+        {canEdit && !editing && !correcting && (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2"
+              disabled={!hydrated}
+              onClick={() => setEditing(true)}
+              aria-label={label}
+            >
+              {t("contract.rename")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2"
+              disabled={!hydrated}
+              onClick={() => setCorrecting(true)}
+              aria-label={t("contract.corrections.trade", { code: workPackage.code })}
+            >
+              {t("contract.corrections.tradeOpen")}
+            </Button>
+          </>
         )}
       </td>
     </tr>
@@ -412,8 +431,10 @@ function PieceRow({
   const setLanguage = useServerFn(setDocumentLanguageFn);
   const [date, setDraft] = useState(piece.effectiveOn ?? "");
   const [language, setLanguageDraft] = useState(piece.language);
-  // A link is never removed (R11 scope), so choosing a package asks for a second click.
+  // A link gives a reading, so choosing a package asks for a second click.
   const [chosen, setChosen] = useState("");
+  const hydrated = useHydrated();
+  const [correcting, setCorrecting] = useState(false);
   // The external parties that would read the piece once linked, waiting for a confirmation.
   const [readers, setReaders] = useState<{
     workPackageId: string;
@@ -437,139 +458,170 @@ function PieceRow({
   const linked = contract.workPackages.filter((wp) => piece.workPackageIds.includes(wp.id));
   const unlinked = contract.workPackages.filter((wp) => !piece.workPackageIds.includes(wp.id));
   return (
-    <tr className="border-t align-middle">
-      <td className="py-2 pr-4">
-        <span className="flex items-center gap-2">
-          {piece.fileName}
-          <SourceButton source={{ documentId: piece.id }} />
-        </span>
-      </td>
-      <td className="py-2 pr-4">
-        <PieceKindLabel kind={piece.kind} label={piece.kindLabel} />
-      </td>
-      <td className="py-2 pr-4">
-        <PieceReference piece={piece} canEdit={contract.canEdit} onOutcome={onOutcome} />
-      </td>
-      <td className="py-2 pr-4">
-        {piece.kind === "drawing" ? (
-          "–"
-        ) : contract.canEdit ? (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(setLanguage({ data: { documentId: piece.id, language } }));
-            }}
-          >
-            <select
-              aria-label={t("contract.languageOf", { file: piece.fileName })}
-              className={selectClass}
-              value={language}
-              onChange={(event) => setLanguageDraft(event.target.value as DocumentLanguage)}
-            >
-              {DOCUMENT_LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  {t(`documentLanguages.${l}`)}
-                </option>
-              ))}
-            </select>
-            {language !== piece.language && (
-              <Button type="submit" size="sm" variant="outline">
-                {t("contract.save")}
-              </Button>
-            )}
-          </form>
-        ) : (
-          t(`documentLanguages.${piece.language}`)
-        )}
-      </td>
-      <td className="py-2 pr-4">
-        {contract.canEdit && piece.effectiveOn && !piece.changeOrder ? (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (DATE.test(date))
-                void run(setDate({ data: { documentId: piece.id, effectiveOn: date } }));
-            }}
-          >
-            <Input
-              type="date"
-              aria-label={`${t("contract.effectiveOn")} ${piece.fileName}`}
-              className="w-auto"
-              value={date}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-            {date !== (piece.effectiveOn ?? "") && (
-              <Button type="submit" size="sm" variant="outline">
-                {t("contract.save")}
-              </Button>
-            )}
-          </form>
-        ) : (
-          (piece.effectiveOn ?? "–")
-        )}
-      </td>
-      <td className="py-2 pr-4">{piece.inForce ? t("contract.yes") : t("contract.no")}</td>
-      <td className="py-2">
-        <div className="flex flex-wrap items-center gap-1">
-          {linked.length === 0 ? (
-            <span className="text-muted-foreground">{t("contract.common")}</span>
-          ) : (
-            linked.map((wp) => (
-              <Badge key={wp.id} variant="secondary">
-                {wp.code}
-              </Badge>
-            ))
+    <>
+      <tr className="border-t align-middle">
+        <td className="py-2 pr-4">
+          <span className="flex items-center gap-2">
+            {piece.fileName}
+            <SourceButton source={{ documentId: piece.id }} />
+          </span>
+          {piece.withdrawn && (
+            <span className="block text-muted-foreground" data-testid="piece-withdrawn">
+              {piece.withdrawn.replaced
+                ? t("contract.corrections.replacedBy", { file: piece.withdrawn.replacedBy ?? "–" })
+                : t("contract.corrections.outOfBaseline")}
+              {piece.withdrawn.reason &&
+                ` ${t("contract.corrections.because", { reason: piece.withdrawn.reason })}`}
+            </span>
           )}
-          {contract.canEdit && unlinked.length > 0 && (
-            <select
-              aria-label={`${t("contract.link")} ${piece.fileName}`}
-              className={selectClass}
-              value={chosen}
-              onChange={(event) => setChosen(event.target.value)}
-            >
-              <option value="">{t("contract.link")}</option>
-              {unlinked.map((wp) => (
-                <option key={wp.id} value={wp.id}>
-                  {wp.code}
-                </option>
-              ))}
-            </select>
-          )}
-          {chosen && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setChosen("");
-                void linkTo(chosen, false);
+        </td>
+        <td className="py-2 pr-4">
+          <PieceKindLabel kind={piece.kind} label={piece.kindLabel} />
+        </td>
+        <td className="py-2 pr-4">
+          <PieceReference piece={piece} canEdit={contract.canEdit} onOutcome={onOutcome} />
+        </td>
+        <td className="py-2 pr-4">
+          {piece.kind === "drawing" ? (
+            "–"
+          ) : contract.canEdit ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(setLanguage({ data: { documentId: piece.id, language } }));
               }}
             >
-              {t("contract.linkConfirm")}
-            </Button>
+              <select
+                aria-label={t("contract.languageOf", { file: piece.fileName })}
+                className={selectClass}
+                value={language}
+                onChange={(event) => setLanguageDraft(event.target.value as DocumentLanguage)}
+              >
+                {DOCUMENT_LANGUAGES.map((l) => (
+                  <option key={l} value={l}>
+                    {t(`documentLanguages.${l}`)}
+                  </option>
+                ))}
+              </select>
+              {language !== piece.language && (
+                <Button type="submit" size="sm" variant="outline">
+                  {t("contract.save")}
+                </Button>
+              )}
+            </form>
+          ) : (
+            t(`documentLanguages.${piece.language}`)
           )}
-        </div>
-        {readers && (
-          <div role="status" className="mt-2 flex flex-col gap-2 rounded-lg bg-muted p-2 text-sm">
-            <span>
-              {t("contract.exposure", { parties: readers.parties.map((p) => p.name).join(", ") })}{" "}
-              <span className="font-medium">
-                <PieceKindLabel kind={piece.kind} label={piece.kindLabel} /> {piece.fileName}
-              </span>
-            </span>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => void linkTo(readers.workPackageId, true)}>
-                {t("contract.exposureConfirm")}
+        </td>
+        <td className="py-2 pr-4">
+          {contract.canEdit && piece.effectiveOn && !piece.changeOrder ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (DATE.test(date))
+                  void run(setDate({ data: { documentId: piece.id, effectiveOn: date } }));
+              }}
+            >
+              <Input
+                type="date"
+                aria-label={`${t("contract.effectiveOn")} ${piece.fileName}`}
+                className="w-auto"
+                value={date}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              {date !== (piece.effectiveOn ?? "") && (
+                <Button type="submit" size="sm" variant="outline">
+                  {t("contract.save")}
+                </Button>
+              )}
+            </form>
+          ) : (
+            (piece.effectiveOn ?? "–")
+          )}
+        </td>
+        <td className="py-2 pr-4">{piece.inForce ? t("contract.yes") : t("contract.no")}</td>
+        <td className="py-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {linked.length === 0 ? (
+              <span className="text-muted-foreground">{t("contract.common")}</span>
+            ) : (
+              linked.map((wp) => (
+                <Badge key={wp.id} variant="secondary">
+                  {wp.code}
+                </Badge>
+              ))
+            )}
+            {contract.canEdit && unlinked.length > 0 && (
+              <select
+                aria-label={`${t("contract.link")} ${piece.fileName}`}
+                className={selectClass}
+                value={chosen}
+                onChange={(event) => setChosen(event.target.value)}
+              >
+                <option value="">{t("contract.link")}</option>
+                {unlinked.map((wp) => (
+                  <option key={wp.id} value={wp.id}>
+                    {wp.code}
+                  </option>
+                ))}
+              </select>
+            )}
+            {chosen && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setChosen("");
+                  void linkTo(chosen, false);
+                }}
+              >
+                {t("contract.linkConfirm")}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setReaders(null)}>
-                {t("contract.exposureCancel")}
+            )}
+            {contract.canEdit && !piece.changeOrder && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2"
+                disabled={!hydrated}
+                aria-expanded={correcting}
+                aria-label={t("contract.corrections.openFor", { file: piece.fileName })}
+                onClick={() => setCorrecting(!correcting)}
+              >
+                {t("contract.corrections.open")}
               </Button>
-            </div>
+            )}
           </div>
-        )}
-      </td>
-    </tr>
+          {readers && (
+            <div role="status" className="mt-2 flex flex-col gap-2 rounded-lg bg-muted p-2 text-sm">
+              <span>
+                {t("contract.exposure", { parties: readers.parties.map((p) => p.name).join(", ") })}{" "}
+                <span className="font-medium">
+                  <PieceKindLabel kind={piece.kind} label={piece.kindLabel} /> {piece.fileName}
+                </span>
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => void linkTo(readers.workPackageId, true)}>
+                  {t("contract.exposureConfirm")}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setReaders(null)}>
+                  {t("contract.exposureCancel")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </td>
+      </tr>
+      {correcting && (
+        <tr>
+          <td colSpan={7}>
+            <PieceCorrections piece={piece} contract={contract} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 

@@ -67,7 +67,7 @@ describe("revision chain import", () => {
     );
   });
 
-  it("refuses a second return for the same revision and duplicates nothing", async () => {
+  it("refuses the same file twice for a revision, and takes another reviewer's file for it", async () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
     await importChain(db, projectId);
@@ -81,16 +81,6 @@ describe("revision chain import", () => {
       returnedOn: null,
     });
     expect(again).toEqual({ ok: false, error: "alreadyInChain" });
-    // Another file claiming a revision that already has its return.
-    const other = await importChainFile(db, projectId, file(ANNOTATED_PDF.file), {
-      documentCode: CHAIN_FIXTURE.documentCode,
-      revision: first.revision,
-      reviewCode: null,
-      returnedOn: null,
-    });
-    expect(other).toEqual({ ok: false, error: "alreadyInChain" });
-    const chains = await readChains(db, projectId);
-    expect(chains[0]?.returns).toHaveLength(CHAIN_FIXTURE.returns.length);
     // The refused file left nothing behind: no document, no comment to assess.
     const documents = await db.from("document").select("id").eq("project_id", projectId);
     expect(documents.data).toHaveLength(CHAIN_FIXTURE.returns.length);
@@ -98,6 +88,18 @@ describe("revision chain import", () => {
     expect(comments.data).toHaveLength(
       CHAIN_FIXTURE.returns.reduce((n, r) => n + r.remarks.length, 0),
     );
+    // Another file for a revision that already has its return: a second reviewer's, kept beside
+    // the first (audit lot 4b, part 2).
+    const other = await importChainFile(db, projectId, file(ANNOTATED_PDF.file), {
+      documentCode: CHAIN_FIXTURE.documentCode,
+      revision: first.revision,
+      reviewCode: null,
+      returnedOn: null,
+    });
+    expect(other.ok).toBe(true);
+    const chains = await readChains(db, projectId);
+    expect(chains[0]?.returns).toHaveLength(CHAIN_FIXTURE.returns.length + 1);
+    expect(chains[0]?.returns.filter((r) => r.revision === first.revision)).toHaveLength(2);
   });
 
   it("attaches a PDF imported earlier outside a chain, without duplicating its comments", async () => {
