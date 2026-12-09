@@ -412,12 +412,15 @@ begin
   where d.id = new.deliverable_id for share;
   perform 1 from public.requirement r where r.id = new.requirement_id for share;
   if public.is_smoke_rule(new.rule) then
-    -- The first smoke control check makes its requirement a smoke control requirement: a check
-    -- with a rule that is not a fire safety one already on it would keep showing results
-    -- unmasked (automated review).
+    -- The first smoke control check makes its requirement a smoke control requirement: it does
+    -- not join a check with a rule that is not a fire safety one whose results show unmasked.
+    -- A check that a smoke control package already covers (its deliverable or its requirement
+    -- moved there with it) is displayed masked (5) and refuses nothing: it keeps its rule for
+    -- good, and would close its requirement to every later check (automated review).
     if exists (select 1 from public.rule_check c
                where c.requirement_id = new.requirement_id
-                 and not public.is_fire_safety_rule(c.rule))
+                 and not public.is_fire_safety_rule(c.rule)
+                 and not public.check_is_smoke(c.deliverable_id, c.requirement_id))
     then
       raise exception 'requirement % already has checks with a rule other than smoke control',
         new.requirement_id using errcode = 'check_violation';

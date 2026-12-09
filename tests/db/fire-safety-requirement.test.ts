@@ -408,6 +408,43 @@ describe("a fire safety requirement in a work package of another trade (audit of
       displayed_state: "not_shown_fire_safety",
     });
   }, 120_000);
+
+  // Automated review of the lot: the check set up before the move keeps its general rule for
+  // good, and it must not close the requirement to every later check.
+  it("takes a new check on a requirement or a deliverable moved with its general checks", async () => {
+    const another = (deliverableId: string, requirementId: string, rule: (typeof RULES)[number]) =>
+      t.owner.db.rpc("create_check", {
+        p_deliverable_id: deliverableId,
+        p_requirement_id: requirementId,
+        p_rule: rule,
+        p_object_label: "Another fabricated object",
+      });
+    for (const moved of ["deliverable", "requirement"] as const) {
+      const requirementId = await requirement("Débit du ventilateur VEX 4", FLOW, t.wp.C);
+      const deliverableId = await deliverable(t.wp.C);
+      const before = await check(deliverableId, requirementId, "threshold");
+      done(
+        await t.owner.db.rpc("set_work_package", {
+          p_table: moved,
+          p_row_id: moved === "deliverable" ? deliverableId : requirementId,
+          p_work_package_id: smokePackage,
+        }),
+      );
+      const after = ok(await another(deliverableId, requirementId, "threshold"));
+      expect(await ruleOf(before)).toBe("threshold");
+      expect(await ruleOf(after)).toBe("smoke_threshold");
+    }
+    // What stays refused: a smoke control check joining a check whose results show unmasked.
+    const requirementId = await requirement("Débit du ventilateur VEX 5", FLOW, t.wp.C);
+    const deliverableId = await deliverable(t.wp.C);
+    const general = await check(deliverableId, requirementId, "threshold");
+    await enterValidated(t.owner.db, general, "value", "12000", "m3/h");
+    await run(general);
+    expect((await another(deliverableId, requirementId, "smoke_threshold")).error?.code).toBe(
+      "23514",
+    );
+    expect((await shown(general)).displayed_state).toBe("satisfied");
+  }, 180_000);
 });
 
 describe("who marks a requirement", () => {
