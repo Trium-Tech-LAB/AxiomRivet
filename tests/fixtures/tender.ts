@@ -86,6 +86,67 @@ export const TENDER_FILES = [
   { path: "Lettre d'offre.docx", kind: "offer_letter", pieceKind: null, index: null },
 ] as const;
 
+/**
+ * R87: what the signed baseline holds against the tender documents as priced. The CCTP was
+ * signed at index B (article 2.1 changed, article 2.3 added, the two paragraphs of the preamble,
+ * which carry no number, swapped); the signed DPGF has one quantity changed and one row added.
+ */
+export const AS_PRICED = {
+  cctp: "DCE/CCTP CVC indice A.docx",
+  dpgf: "DCE/DPGF CVC.xlsx",
+  drawing: "DCE/Plan CTA.pdf",
+  preamble: ["Le marché est à prix global et forfaitaire.", "Les plans priment sur les pièces écrites."],
+  changedArticle: "2.1",
+  addedArticle: "2.3",
+  sheet: "DPGF CVC",
+  tenderMapping: { designation: "B", article: "A", unit: "C", quantity: "D" },
+  baselineMapping: { designation: "B", unit: "C", quantity: "D" },
+  changedRow: { designation: "Gaine acier galvanisé Ø250", tender: "85", baseline: "92" },
+  addedRow: "Piège à son",
+} as const;
+
+const SIGNED_CCTP = [
+    ...[...AS_PRICED.preamble].reverse(),
+    "1 Objet",
+    "Le présent document décrit les ouvrages du lot CVC de la Résidence des Tilleuls (fictive).",
+    "2 Ventilation",
+    "2.1 Gaines principales",
+    "La vitesse de l'air dans les gaines principales ne dépasse pas 5 m/s.",
+    "2.2 Clapets coupe-feu",
+    "Un clapet coupe-feu est posé à chaque traversée de paroi.",
+    "2.3 Bouches",
+    "Les bouches d'extraction sont autoréglables.",
+];
+
+/** The signed pieces of R87, built in memory: a CCTP at index B and the signed DPGF. */
+export async function buildSignedPieces() {
+  const cctp = await docx("CCTP lot CVC indice B (fixture)", SIGNED_CCTP);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(readFileSync(join(FILES, "dpgf-cvc.xlsx")) as never);
+  const sheet = wb.getWorksheet(AS_PRICED.sheet);
+  if (!sheet) throw new Error("the fabricated DPGF lost its sheet");
+  sheet.getCell("D4").value = Number(AS_PRICED.changedRow.baseline);
+  sheet.getCell("A10").value = "3.6";
+  sheet.getCell("B10").value = AS_PRICED.addedRow;
+  sheet.getCell("C10").value = "u";
+  sheet.getCell("D10").value = 2;
+  return { cctp, dpgf: new Uint8Array(await wb.xlsx.writeBuffer()) };
+}
+
+/**
+ * The CCTP as a later change replaces it, at index C: what index B changed stays as it is, and
+ * article 2.2 now differs from what was priced.
+ */
+export const buildReplacingCctp = () =>
+  docx(
+    "CCTP lot CVC indice C (fixture)",
+    SIGNED_CCTP.map((line) =>
+      line.startsWith("Un clapet coupe-feu")
+        ? "Un clapet coupe-feu motorisé est posé à chaque traversée de paroi."
+        : line,
+    ),
+  );
+
 export const UNSUPPORTED_FILE = "notes.txt";
 /** The quote whose second page is a scan: stored, and that page listed as not read. */
 export const SCANNED_PAGE = { path: "Devis/Devis fournisseur ventilateurs.pdf", pages: 2 } as const;
@@ -166,6 +227,7 @@ async function pdf(title: string, pages: string[][]) {
 export async function buildTenderFile() {
   const files: Record<string, Uint8Array> = {
     "DCE/CCTP CVC indice A.docx": await docx("CCTP lot CVC indice A (fixture)", [
+      ...AS_PRICED.preamble,
       "1 Objet",
       "Le présent document décrit les ouvrages du lot CVC de la Résidence des Tilleuls (fictive).",
       "2 Ventilation",
