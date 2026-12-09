@@ -42,6 +42,11 @@ export type AwaitedIn = {
   /** The client's review duration in calendar days, null when none is set. */
   reviewDays: number | null;
   reviewLevel: Level;
+  /**
+   * R99: the expected reviewers (labels) with no file for this index yet. Empty when the project
+   * expects no reviewer: the index then awaits its first return only.
+   */
+  missing: string[];
 };
 
 export type LateReturn = AwaitedIn & {
@@ -68,27 +73,43 @@ export const plusDays = (day: string, days: number) =>
 /** Whole calendar days from `from` to `to`. */
 export const daysBetween = (from: string, to: string) => Math.round((time(to) - time(from)) / DAY);
 
+/** The steps of an index with at least one returned file, its next index not drafted yet. */
+const returned = (r: RegisterRow) =>
+  r.step === "sort" ||
+  r.step === "code" ||
+  r.step === "done" ||
+  (r.step === "drafting" && r.nextIndex);
+
 /**
  * The indices of the register that wait for the project manager's return: the current index is
- * deposited and no return of it is recorded (step `visa`, held by the project manager). A status a
- * person recorded on the entry is not read: it may date from an earlier index.
+ * deposited and no return of it is recorded (step `visa`, held by the project manager). R99: an
+ * index returned by some reviewers waits as well while an expected reviewer has not returned it.
+ * A status a person recorded on the entry is not read: it may date from an earlier index.
  */
 export function awaitedReturns(
   rows: (RegisterRow & { reviewDays: number | null; reviewLevel: Level })[],
+  /** R99: the expected reviewers still to return each row's current index (labels). */
+  missingOf: (row: RegisterRow) => string[] = () => [],
 ): AwaitedIn[] {
-  return rows
-    .filter((r) => r.step === "visa")
-    .map((r) => ({
-      entryId: r.entryId,
-      code: r.code,
-      title: r.title,
-      kind: r.kind,
-      workPackageId: r.workPackageId,
-      index: r.index,
-      depositedOn: r.depositedOn,
-      reviewDays: r.reviewDays,
-      reviewLevel: r.reviewLevel,
-    }));
+  return rows.flatMap((r) => {
+    if (r.step !== "visa" && !returned(r)) return [];
+    const missing = missingOf(r);
+    if (r.step !== "visa" && missing.length === 0) return [];
+    return [
+      {
+        entryId: r.entryId,
+        code: r.code,
+        title: r.title,
+        kind: r.kind,
+        workPackageId: r.workPackageId,
+        index: r.index,
+        depositedOn: r.depositedOn,
+        reviewDays: r.reviewDays,
+        reviewLevel: r.reviewLevel,
+        missing,
+      },
+    ];
+  });
 }
 
 /**

@@ -217,6 +217,7 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
         depositedOn: "2026-05-26",
         reviewDays: 15,
         reviewLevel: "contract",
+        missing: [],
         source: "contract",
         indicative: false,
         dueOn: "2026-06-10",

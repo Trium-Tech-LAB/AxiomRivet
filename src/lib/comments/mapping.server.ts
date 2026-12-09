@@ -21,6 +21,11 @@ export type SavedMapping = {
   codeCell: string | null;
   /** Set when the mapping fits a row other than the detected header row of this file. */
   headerRow?: number;
+  /**
+   * R99: the reviewer saved with the mapping, proposed for the file; null when none was, or when
+   * the same layout was saved for several reviewers (a sheet imposed on all of them).
+   */
+  reviewerId?: string | null;
 };
 
 type StoredColumns = Partial<Record<MappedField, { column: string; header: string }>>;
@@ -38,11 +43,13 @@ export async function findSavedMapping(
 ): Promise<SavedMapping | null> {
   const rows = await supabase
     .from("review_sheet_mapping")
-    .select("sheet, columns, code_cell")
+    .select("sheet, columns, code_cell, reviewer_id")
     .eq("project_id", projectId)
     .order("seq", { ascending: false })
     .limit(20);
   if (rows.error) throw new Error(rows.error.message);
+  let found: SavedMapping | null = null;
+  const reviewers = new Set<string | null>();
   for (const row of rows.data) {
     const sheet = sheets.find((s) => s.name === row.sheet);
     if (!sheet) continue;
@@ -56,7 +63,9 @@ export async function findSavedMapping(
       ? undefined
       : sheet.rows?.find((r) => r.row !== sheet.headerRow && fits(r.columns))?.row;
     if (!fits(sheet.columns) && other === undefined) continue;
-    return {
+    reviewers.add(row.reviewer_id);
+    if (found) continue;
+    found = {
       ...(other !== undefined && { headerRow: other }),
       sheet: row.sheet,
       mapping: {
@@ -68,9 +77,13 @@ export async function findSavedMapping(
         dueDate: columns.dueDate?.column ?? null,
       },
       codeCell: row.code_cell,
+      reviewerId: row.reviewer_id,
     };
   }
-  return null;
+  // The latest fitting mapping is used; its reviewer is proposed only when no other reviewer's
+  // mapping fits the same file.
+  if (found) found.reviewerId = reviewers.size === 1 ? (found.reviewerId ?? null) : null;
+  return found;
 }
 
 /** Records the mapping used for an import, unless it is already the project's latest one. */
@@ -94,10 +107,15 @@ export async function saveMapping(
     new Set(mapped.map((c) => c.column)).size < mapped.length
   )
     return;
-  const latest = await supabase
+  // The latest mapping saved for this reviewer (or for none): each reviewer's own layout is kept.
+  const latestQuery = supabase
     .from("review_sheet_mapping")
     .select("sheet, columns, code_cell")
-    .eq("project_id", projectId)
+    .eq("project_id", projectId);
+  const latest = await (used.reviewerId
+    ? latestQuery.eq("reviewer_id", used.reviewerId)
+    : latestQuery.is("reviewer_id", null)
+  )
     .order("seq", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -116,6 +134,7 @@ export async function saveMapping(
     sheet: used.sheet,
     columns,
     code_cell: used.codeCell,
+    reviewer_id: used.reviewerId ?? null,
   });
   if (saved.error) throw new Error(saved.error.message);
 }

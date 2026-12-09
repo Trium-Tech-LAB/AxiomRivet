@@ -4,6 +4,7 @@ import {
   AlreadyInChainError,
   IndexNotOpenError,
   importCommentFile,
+  ReviewerNotOfferedError,
 } from "../comments/import.server";
 import type { SkippedEntry } from "../comments/types";
 import type { Database } from "../database.types";
@@ -30,6 +31,8 @@ export const returnFieldsSchema = z.object({
   revision: field(50),
   reviewCode: field(50).nullable(),
   returnedOn: z.iso.date().nullable(),
+  /** R99: the reviewer a person chose for the file (null or absent: not recorded). */
+  reviewerId: z.uuid().nullish(),
 });
 
 export type ChainFileResult =
@@ -41,7 +44,15 @@ export type ChainFileResult =
       created: number;
       skipped: SkippedEntry[];
     }
-  | { ok: false; error: UploadErrorCode | "alreadyInChain" | "indexNotOpen" };
+  | {
+      ok: false;
+      error:
+        | UploadErrorCode
+        | "alreadyInChain"
+        | "indexNotOpen"
+        | "reviewerNotOffered"
+        | "otherReviewer";
+    };
 
 /** SQLSTATE of a unique violation: the file is already attached, or no remark names the document. */
 const UNIQUE_VIOLATION = "23505";
@@ -75,6 +86,7 @@ export async function importChainFile(
   } catch (error) {
     if (error instanceof AlreadyInChainError) return { ok: false, error: "alreadyInChain" };
     if (error instanceof IndexNotOpenError) return { ok: false, error: "indexNotOpen" };
+    if (error instanceof ReviewerNotOfferedError) return { ok: false, error: "reviewerNotOffered" };
     throw error;
   }
   if (!imported.ok || !imported.duplicate) return imported;
@@ -84,7 +96,10 @@ export async function importChainFile(
     p_revision: fields.revision,
     p_review_code: fields.reviewCode ?? undefined,
     p_returned_on: fields.returnedOn ?? undefined,
+    p_reviewer_id: fields.reviewerId ?? undefined,
   });
+  if (attached.error?.code === "AR225") return { ok: false, error: "otherReviewer" };
+  if (attached.error?.code === "AR224") return { ok: false, error: "reviewerNotOffered" };
   if (attached.error?.code === UNIQUE_VIOLATION || attached.error?.code === OTHER_INDEX)
     return { ok: false, error: "alreadyInChain" };
   if (attached.error?.code === INDEX_NOT_OPEN) return { ok: false, error: "indexNotOpen" };

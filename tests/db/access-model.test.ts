@@ -129,6 +129,10 @@ function do1Expected(): Record<string, string[]> {
     "equipment_supply",
     "points_reading",
     "points_row",
+    // R99: the reviewers and the reviewer of each file, read by our accounts only.
+    "reviewer",
+    "reviewer_version",
+    "review_file_reviewer",
     "feedback",
     "feedback_triage",
     "checklist_item",

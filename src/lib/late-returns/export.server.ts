@@ -15,6 +15,7 @@ const COLUMNS = [
   "source",
   "dueOn",
   "daysOver",
+  "awaiting",
 ] as const;
 
 export async function exportLateReturns(read: LateReturnsRead, locale: Locale) {
@@ -41,9 +42,11 @@ export async function exportLateReturns(read: LateReturnsRead, locale: Locale) {
         : t(`lateReturns.sources.${r.source}`),
       day(r.dueOn),
       r.daysOver,
+      // R99: the expected reviewers that have not returned the index.
+      r.missing.join(", "),
     ]);
   sheet.columns.forEach((column, i) => {
-    column.width = [50, 12, 8, 12, 12, 28, 12, 10][i];
+    column.width = [50, 12, 8, 12, 12, 28, 12, 10, 30][i];
   });
   return {
     fileName: `${t("lateReturns.export.fileName")}.xlsx`,

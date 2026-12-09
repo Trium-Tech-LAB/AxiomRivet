@@ -114,6 +114,8 @@ export async function readFollowUp(supabase: SupabaseClient<Database>, projectId
           id: c.id,
           text: c.original_text,
           itemMark: c.item_mark,
+          /** The file that brought the remark (R99: its reviewer filters it). */
+          documentId: c.document_id,
           source: c.document?.file_name ?? "",
           ordinal: c.ordinal,
           workPackageId: r.work_package_id,

@@ -116,6 +116,8 @@ export type RegisterRow = {
   derivedStatus: Status;
   derivedReason: StatusReason;
   latestCode: string | null;
+  /** R99: the reviewer of the file whose code is the latest one (null: not recorded). */
+  latestReviewerId?: string | null;
   recordedStatus: Status | null;
   recordedReason: string | null;
   pinnedPosition: number | null;

@@ -26,6 +26,7 @@ import {
   STATUS_FILTER_VALUES,
   type StatusFilter,
 } from "@/lib/review";
+import { keptByReviewer, NOT_RECORDED } from "@/lib/reviewers/reviewers";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/review")({
   loader: ({ params }) => getReview({ data: { projectId: params.projectId } }),
@@ -60,6 +61,8 @@ function ReviewScreen() {
   const assess = useServerFn(runAssessment);
   const record = useServerFn(decide);
   const [filter, setFilter] = useState<StatusFilter>("all");
+  // R99: the remarks of one reviewer's files, or of returned files whose reviewer is not recorded.
+  const [reviewer, setReviewer] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [citationIndex, setCitationIndex] = useState(0);
   const [pending, setPending] = useState(false);
@@ -76,9 +79,12 @@ function ReviewScreen() {
     () =>
       review.comments.filter((c) => {
         const status = reviewStatus(c);
-        return filter === "all" || status === filter;
+        return (
+          (filter === "all" || status === filter) &&
+          keptByReviewer(c.source ? review.fileReviewers[c.source.id] : null, reviewer || undefined)
+        );
       }),
-    [review.comments, filter],
+    [review.comments, review.fileReviewers, filter, reviewer],
   );
   const index = Math.max(
     0,
@@ -295,6 +301,24 @@ function ReviewScreen() {
             ))}
           </select>
         </label>
+        {review.reviewers.length > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <span>{t("reviewers.filter")}</span>
+            <select
+              className="h-8 rounded-md border bg-background px-2"
+              value={reviewer}
+              onChange={(event) => setReviewer(event.target.value)}
+            >
+              <option value="">{t("reviewers.all")}</option>
+              {review.reviewers.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+              <option value={NOT_RECORDED}>{t("reviewers.notRecorded")}</option>
+            </select>
+          </label>
+        )}
         <div className="ml-auto flex items-center gap-3">
           <ExportButton projectId={projectId} />
           {unassessed > 0 && (

@@ -26,6 +26,7 @@ const awaited = (over: Partial<AwaitedIn> & { entryId: string }): AwaitedIn => (
   depositedOn: "2026-05-20",
   reviewDays: 14,
   reviewLevel: "contract",
+  missing: [],
   ...over,
 });
 
@@ -149,6 +150,7 @@ describe("R95 export", () => {
             "source",
             "dueOn",
             "daysOver",
+            "awaiting",
           ] as const
         ).map((c) => translate(locale, `lateReturns.export.columns.${c}`)),
       );

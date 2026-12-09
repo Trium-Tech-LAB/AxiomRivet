@@ -4,6 +4,7 @@ import { verdictWordsOf } from "./assessment/verdict-words";
 import type { Anchor } from "./comments/types";
 import { latestPrecedence } from "./contract/precedence";
 import { copiedCitations } from "./library/copy.server";
+import { readFileReviewers, readReviewers } from "./reviewers/reviewers.server";
 import { requireUser } from "./supabase.server";
 import { browserUrl } from "./supabase-config";
 import { featureIndicative, validatedFeatures } from "./validation/features";
@@ -16,27 +17,31 @@ export const getReview = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [comments, fragments, specifications, validated, precedence] = await Promise.all([
-      supabase
-        .from("comment")
-        .select(
-          "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, prompt_version, status, created_at, citation(ordinal, fragment_id, passage))",
-        )
-        .eq("project_id", data.projectId)
-        .order("document_id")
-        .order("ordinal"),
-      supabase
-        .from("fragment")
-        .select("id, document_id, section_path, article, page, sheet, row_number, text")
-        .eq("project_id", data.projectId),
-      supabase
-        .from("document")
-        .select("id, file_name, storage_path, piece_kind, piece_kind_label")
-        .eq("project_id", data.projectId)
-        .eq("type", "specification"),
-      validatedFeatures(supabase),
-      latestPrecedence(supabase, data.projectId),
-    ]);
+    const [comments, fragments, specifications, validated, precedence, reviewers, files] =
+      await Promise.all([
+        supabase
+          .from("comment")
+          .select(
+            "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, prompt_version, status, created_at, citation(ordinal, fragment_id, passage))",
+          )
+          .eq("project_id", data.projectId)
+          .order("document_id")
+          .order("ordinal"),
+        supabase
+          .from("fragment")
+          .select("id, document_id, section_path, article, page, sheet, row_number, text")
+          .eq("project_id", data.projectId),
+        supabase
+          .from("document")
+          .select("id, file_name, storage_path, piece_kind, piece_kind_label")
+          .eq("project_id", data.projectId)
+          .eq("type", "specification"),
+        validatedFeatures(supabase),
+        latestPrecedence(supabase, data.projectId),
+        // R99: the project's reviewers and the reviewer of each returned file (our members only).
+        readReviewers(supabase, data.projectId),
+        readFileReviewers(supabase, data.projectId),
+      ]);
     for (const result of [comments, fragments, specifications])
       if (result.error) throw new Error(result.error.message);
 
@@ -102,6 +107,9 @@ export const getReview = createServerFn({ method: "GET" })
     );
     return {
       comments: rows,
+      reviewers,
+      /** The reviewer key of each returned file; a file that is no return is absent. */
+      fileReviewers: Object.fromEntries(files.ofFile),
       fragments: fragments.data ?? [],
       pieces,
       precedence,

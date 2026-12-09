@@ -1,14 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { reviewerFilterSchema } from "../reviewers/reviewers";
 import { requireUser } from "../supabase.server";
 import { readSteering } from "./steering.server";
 
 /** R41: the steering view of a project, or `{ allowed: false }` for an account that reads none. */
 export const getSteering = createServerFn({ method: "GET" })
-  .validator(z.object({ projectId: z.uuid() }))
+  .validator(z.object({ projectId: z.uuid(), reviewer: reviewerFilterSchema.optional() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const steering = await readSteering(supabase, data.projectId);
+    const steering = await readSteering(supabase, data.projectId, undefined, data.reviewer);
     return steering ? { allowed: true as const, ...steering } : { allowed: false as const };
   });
 

@@ -743,6 +743,10 @@ export const en = {
   },
   import: {
     errors: {
+      reviewerNotOffered:
+        "The reviewer chosen is withdrawn or is not of this project: nothing was imported.",
+      otherReviewer:
+        "This file already names another reviewer: change it on the entry, or choose that reviewer.",
       referenceText:
         "This looks like a standard: import it on the Regulations and standards screen. It was not sent to the model.",
       pdfWithoutText:
@@ -3177,6 +3181,12 @@ export const en = {
       duplicate: "This code is already in the register.",
       notAwaitingReturn:
         "This index takes no return: it is not deposited, the entry has moved on to a later index, or this file is already one of its returns.",
+      reviewerNotOffered:
+        "The reviewer chosen is withdrawn or is not of this project: nothing was imported.",
+      otherReviewer:
+        "This file already names another reviewer: change it on the entry, or choose that reviewer.",
+      labelTaken: "Another reviewer of the project already has this name.",
+      reviewerWithdrawn: "This reviewer is withdrawn or is not of this project.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
       prerequisiteSelf: "A document cannot wait on itself.",
       prerequisiteDuplicate: "This prerequisite is already recorded.",
@@ -3506,6 +3516,7 @@ export const en = {
         source: "Duration source",
         dueOn: "Return due on",
         daysOver: "Days over",
+        awaiting: "Still awaited from",
       },
     },
   },
@@ -4272,6 +4283,44 @@ export const en = {
       failed: "The list could not be recorded.",
       proposed: "Proposed by the tool from the clause: check every line and its match.",
     },
+  },
+  reviewers: {
+    open: "Reviewers",
+    title: "Reviewers",
+    intro:
+      "The people and bodies that return their own opinion on our documents, each with its own review codes. Each returned file names its reviewer; the tool gives no opinion more weight than another and says nothing of what one binds.",
+    forbidden: "The reviewers are read by the members of our side only.",
+    empty: 'No reviewer yet: returned files read "reviewer not recorded".',
+    label: "Name",
+    kind: "Kind",
+    kinds: {
+      project_manager: "Project manager",
+      technical_inspector: "Technical inspector",
+      architect: "Architect",
+      fire_safety_coordinator: "Fire safety system coordinator",
+      client_adviser: "Client's adviser",
+      other: "Other",
+    },
+    expected: "Every index deposited from now on awaits this reviewer's return",
+    expectedBadge: "Awaited on every index",
+    withdrawnBadge: "Withdrawn",
+    edit: "Change",
+    save: "Save",
+    add: "Add the reviewer",
+    withdraw: "Withdraw",
+    restore: "Put back",
+    codesOf: "Codes of",
+    projectTable: "The project's own table (reviewer not recorded)",
+    startFromProject: "Start this reviewer's table from the project's",
+    ofFile: "Reviewer of the file",
+    ofFiles: "Reviewer of these files",
+    notRecorded: "Reviewer not recorded",
+    choose: "Choose the reviewer",
+    filter: "Reviewer",
+    all: "All reviewers",
+    steeringScope:
+      "The filter applies to the documents, the remarks, the late returns and the refusals; the other figures are not about a reviewer.",
+    awaiting: "Still awaited from: {reviewers}",
   },
   refusals: {
     open: "Refusals",

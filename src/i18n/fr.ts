@@ -749,6 +749,10 @@ export const fr: Messages = {
   },
   import: {
     errors: {
+      reviewerNotOffered:
+        "Le viseur choisi est retiré ou n'est pas de ce projet : rien n'a été importé.",
+      otherReviewer:
+        "Ce fichier nomme déjà un autre viseur : changez-le sur la fiche, ou choisissez ce viseur.",
       referenceText:
         "Ce fichier ressemble à une norme : importez-le depuis l'écran Réglementation et normes. Il n'a pas été envoyé au modèle.",
       pdfWithoutText:
@@ -3220,6 +3224,12 @@ export const fr: Messages = {
       duplicate: "Ce code est déjà au registre.",
       notAwaitingReturn:
         "Cet indice ne prend pas de retour : il n’est pas déposé, l’entrée est passée à un indice suivant, ou ce fichier est déjà l’un de ses retours.",
+      reviewerNotOffered:
+        "Le viseur choisi est retiré ou n'est pas de ce projet : rien n'a été importé.",
+      otherReviewer:
+        "Ce fichier nomme déjà un autre viseur : changez-le sur la fiche, ou choisissez ce viseur.",
+      labelTaken: "Un autre viseur du projet porte déjà ce nom.",
+      reviewerWithdrawn: "Ce viseur est retiré ou n'est pas de ce projet.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",
@@ -3552,6 +3562,7 @@ export const fr: Messages = {
         source: "Source de la durée",
         dueOn: "Retour attendu le",
         daysOver: "Jours de dépassement",
+        awaiting: "Encore attendu de",
       },
     },
   },
@@ -4336,6 +4347,45 @@ export const fr: Messages = {
       proposed:
         "Proposée par l'outil à partir de la clause : vérifiez chaque ligne et son rapprochement.",
     },
+  },
+  reviewers: {
+    open: "Viseurs",
+    title: "Viseurs",
+    intro:
+      "Les personnes et organismes qui rendent leur propre avis sur nos documents, chacun avec ses codes de visa. Chaque fichier retourné nomme son viseur ; l'outil ne donne à aucun avis plus de poids qu'à un autre et ne dit rien de ce qu'il engage.",
+    forbidden: "Les viseurs sont lus par les membres de notre côté seulement.",
+    empty:
+      "Aucun viseur pour l'instant : les fichiers retournés se lisent « viseur non renseigné ».",
+    label: "Nom",
+    kind: "Type",
+    kinds: {
+      project_manager: "Maîtrise d'œuvre",
+      technical_inspector: "Contrôleur technique",
+      architect: "Architecte",
+      fire_safety_coordinator: "Coordinateur SSI",
+      client_adviser: "Assistant à maîtrise d'ouvrage",
+      other: "Autre",
+    },
+    expected: "Chaque indice déposé à partir de maintenant attend le retour de ce viseur",
+    expectedBadge: "Attendu à chaque indice",
+    withdrawnBadge: "Retiré",
+    edit: "Modifier",
+    save: "Enregistrer",
+    add: "Ajouter le viseur",
+    withdraw: "Retirer",
+    restore: "Remettre",
+    codesOf: "Codes de",
+    projectTable: "La table propre au projet (viseur non renseigné)",
+    startFromProject: "Partir de la table du projet pour ce viseur",
+    ofFile: "Viseur du fichier",
+    ofFiles: "Viseur de ces fichiers",
+    notRecorded: "Viseur non renseigné",
+    choose: "Choisir le viseur",
+    filter: "Viseur",
+    all: "Tous les viseurs",
+    steeringScope:
+      "Le filtre porte sur les documents, les remarques, les retours en retard et les refus ; les autres chiffres ne dépendent pas d'un viseur.",
+    awaiting: "Encore attendu de : {reviewers}",
   },
   refusals: {
     open: "Refus",

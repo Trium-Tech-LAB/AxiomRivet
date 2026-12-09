@@ -61,6 +61,9 @@ async function parse(bytes: Uint8Array, source: CommentSource): Promise<Reconcil
   return parseBcf(bytes);
 }
 
+/** Thrown when the reviewer chosen for a returned file is no longer offered; nothing was written. */
+export class ReviewerNotOfferedError extends Error {}
+
 /** Thrown when a returned drawing cannot join its chain; the transaction wrote nothing. */
 export class AlreadyInChainError extends Error {}
 
@@ -79,6 +82,8 @@ export async function importCommentFile(
     revision: string;
     reviewCode: string | null;
     returnedOn: string | null;
+    /** R99: the reviewer a person chose for the file, named in the same transaction. */
+    reviewerId?: string | null;
   },
 ): Promise<CommentImportResult> {
   // Owner, administrator, change manager or producer reading every work package (may_import).
@@ -161,12 +166,15 @@ export async function importCommentFile(
         p_review_code: chain.reviewCode ?? undefined,
         p_returned_on: chain.returnedOn ?? undefined,
         p_type: source.type,
+        p_reviewer_id: chain.reviewerId ?? undefined,
       })
     : await supabase.rpc("import_comments", { ...args, p_type: source.type });
   // The file is already attached, or none of its remarks names the document: nothing was written.
   if (chain && imported.error?.code === "23505") throw new AlreadyInChainError();
   // The register does not hold this index open: nothing was written.
   if (chain && imported.error?.code === "AR005") throw new IndexNotOpenError();
+  // R99: the reviewer chosen is withdrawn or not of this project: nothing was written.
+  if (chain && imported.error?.code === "AR224") throw new ReviewerNotOfferedError();
   if (imported.error) throw new Error(imported.error.message);
   // The mapping is set once per project and reused for every later return whose headers match.
   if (source.type === "review_sheet") {
@@ -176,6 +184,7 @@ export async function importCommentFile(
         sheet: source.sheet,
         mapping: source.mapping,
         codeCell: source.codeCell ?? null,
+        reviewerId: chain?.reviewerId ?? null,
       });
   }
   return {
