@@ -45,9 +45,14 @@ for (const [locale, m] of [
     await expect(page.getByText(m.home.simple.trades.fire)).toBeVisible();
     await expect(page.getByText(m.home.simple.examples.note.gap)).toBeVisible();
 
-    // The video is the deployment's own file (docs/DEPLOY.md, "Presentation video"): when there is
-    // one, nothing of it loads before the visitor presses play.
+    // The video is the deployment's own file (docs/DEPLOY.md, "Presentation video"), named for
+    // the dev server by playwright.config.ts; a deployed server may have none. When there is one,
+    // nothing of it loads before the visitor presses play.
     const video = page.getByLabel(m.home.simple.video.label);
+    if (!process.env.E2E_BASE_URL) {
+      await expect(video).toHaveCount(1);
+      await expect(video.locator("source")).toHaveAttribute("src", "/media/presentation-test.mp4");
+    }
     if ((await video.count()) > 0) {
       await expect(video).toHaveAttribute("preload", "none");
       await expect(video.locator("source")).toHaveAttribute("type", "video/mp4");

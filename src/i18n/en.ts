@@ -249,7 +249,6 @@ export const en = {
       intro:
         "AxiomRivet reads the documents of your projects and sets them against the signed contract. It shows you the possible gaps, each with its source. You always decide.",
       nav: {
-        label: "On this page",
         problem: "The problem",
         solution: "What it does",
         how: "How",

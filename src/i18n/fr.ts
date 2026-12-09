@@ -250,7 +250,6 @@ export const fr: Messages = {
       intro:
         "AxiomRivet relit les documents de vos chantiers et les compare au marché signé. Il vous montre les écarts possibles, chacun avec sa source. C'est toujours vous qui décidez.",
       nav: {
-        label: "Sur cette page",
         problem: "Le problème",
         solution: "Ce qu'il fait",
         how: "Comment",
