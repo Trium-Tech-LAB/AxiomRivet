@@ -5,6 +5,7 @@ import { LOCALE_COOKIE, negotiateLocale, translate } from "@/i18n";
 import { commentSourceSchema } from "../comments/import.server";
 import { executionSchema, recordIndexWithFile } from "../execution/import.server";
 import { ImportError } from "../import-error";
+import { readWaitingEntries } from "../pm-questions/pm-questions.server";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { outcome, type ProjectRole } from "../workflow/workflow";
@@ -65,6 +66,11 @@ export const getRegister = createServerFn({ method: "GET" })
         calibrationRead,
         supabase.rpc("access_level", { p_project_id: data.projectId }),
       ]);
+    const internalAccount = level.data === "full" || level.data === "limited";
+    // R94: entries waiting for an answer of the project manager, derived from the rows (ours only).
+    const waiting = internalAccount
+      ? await readWaitingEntries(supabase, data.projectId)
+      : new Set();
     for (const r of [packages, roles, codes, assigned, sent, parties, level])
       if (r.error) throw new Error(r.error.message);
     // R12: the design office producing each entry (latest assignment), and whether the remarks to
@@ -107,7 +113,8 @@ export const getRegister = createServerFn({ method: "GET" })
       calibration,
       fullAccess: level.data === "full",
       // R39 panels: internal accounts only (an external office reads none of it).
-      internal: level.data === "full" || level.data === "limited",
+      internal: internalAccount,
+      waitingForAnswer: rows.filter((r) => waiting.has(r.entryId)).map((r) => r.entryId),
       parties: (parties.data ?? []).map((p) => ({
         id: p.id,
         name: p.kind === "internal" ? null : p.name,

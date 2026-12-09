@@ -636,6 +636,24 @@ describe("the catalog (design test 2)", () => {
         "withdraw_tender_reader",
         "writes_tender",
       ],
+      // 1.9, R94: questions to the project manager. One of our accounts (full, or limited within
+      // every package the question names) with a role that raises them (pm_question_actor) raises,
+      // records states and marks an answer; an administrator or a change manager links a change
+      // order and maps the sheet. The readers return only what pm_question_readable lets through;
+      // a design office reads the two dates of its own relayed questions only (pm_relay_states).
+      pmQuestions: [
+        "link_pm_question_change_order",
+        "mark_pm_answer_contract",
+        "pm_question_actor",
+        "pm_question_has_change_order",
+        "pm_question_readable",
+        "pm_relay_states",
+        "pm_source_readable",
+        "pm_waiting_entries",
+        "raise_pm_question",
+        "record_pm_question_state",
+        "save_pm_question_sheet_template",
+      ],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

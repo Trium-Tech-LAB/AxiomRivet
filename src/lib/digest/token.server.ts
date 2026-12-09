@@ -40,6 +40,7 @@ export const DIGEST_READS = new Set([
   "my_roles",
   "my_work_packages",
   "owns_project",
+  "pm_question_has_change_order",
   "project_members",
   "readable_interface_items",
   "interface_flags",
