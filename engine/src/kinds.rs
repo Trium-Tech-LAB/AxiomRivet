@@ -71,6 +71,11 @@ pub enum Kind {
     /// R77: the stated loss per metre of an insulated pipe against 2 pi lambda dT / ln(De / Di),
     /// the logarithm bracketed by witnesses Lean checks with integer powers (`piping`).
     Insulation,
+    /// R112: the largest excess of a band's level over the limit of its band (zero when every
+    /// band is within), against the threshold (`levels`).
+    BandExcess,
+    /// R113: k^2 S^2 against I^2 t, or against the let-through energy, plus the margin.
+    Withstand,
 }
 
 pub struct KindDef {
@@ -325,6 +330,52 @@ pub const RULES: &[KindDef] = &[
         kind: Kind::Classification,
         comparators: AT_LEAST,
     },
+    // R108 to R114 (calculation models after the 1.7 audit): a coil by enthalpy, the drop
+    // cumulated from the origin, a valve's drop from its Kv, the sprinkler demand from its heads,
+    // the bands of an NR curve, the thermal withstand of a conductor and its section against a
+    // table. R107 (the specific fan power) is `ratio_max` over a power and a flow.
+    KindDef {
+        id: "coil_enthalpy_consistency",
+        version: 1,
+        kind: Kind::Consistency,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "cumulated_voltage_drop",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "valve_pressure_drop_consistency",
+        version: 1,
+        kind: Kind::Consistency,
+        comparators: MAX,
+    },
+    KindDef {
+        id: "sprinkler_heads_flow",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "nr_band_limit",
+        version: 1,
+        kind: Kind::BandExcess,
+        comparators: &[Comparator::Le],
+    },
+    KindDef {
+        id: "conductor_thermal_withstand",
+        version: 1,
+        kind: Kind::Withstand,
+        comparators: MIN,
+    },
+    KindDef {
+        id: "conductor_section_vs_table",
+        version: 1,
+        kind: Kind::Covers,
+        comparators: MIN,
+    },
 ];
 
 /// Fixed inputs of each rule, in the order Lean receives them; list inputs are named below.
@@ -427,6 +478,23 @@ pub fn fixed_inputs(id: &str) -> &'static [&'static str] {
             "temperature_extract",
             "temperature_supply",
         ],
+        "coil_enthalpy_consistency" => &[
+            "flow",
+            "density",
+            "enthalpy_in",
+            "enthalpy_out",
+            "stated",
+        ],
+        "valve_pressure_drop_consistency" => &["flow", "kv", "stated"],
+        "sprinkler_heads_flow" => &["design_flow"],
+        "conductor_thermal_withstand" => &[
+            "adiabatic_factor",
+            "cross_section",
+            "fault_current",
+            "breaking_time",
+            "let_through_energy",
+        ],
+        "conductor_section_vs_table" => &["cross_section", "minimum_section"],
         _ => &[],
     }
 }
@@ -471,6 +539,13 @@ pub fn list_inputs(id: &str) -> &'static [(&'static str, &'static [&'static str]
         // R75: the base flow of each outlet.
         // R106: groups of identical outlets, a base flow and a number each.
         "domestic_simultaneity" => &[("outlet", &[]), ("group", &["flow", "outlets"])],
+        // R109: the drop of each section from the origin, as the note states it.
+        "cumulated_voltage_drop" => &[("section", &[])],
+        // R111: groups of heads in operation, the flow of one head and their number, and the
+        // allowances of R65.
+        "sprinkler_heads_flow" => &[("head_group", &["flow", "heads"]), ("allowance", &[])],
+        // R112: each band's level and the limit of the curve for that band.
+        "nr_band_limit" => &[("band", &["level", "limit"])],
         "fan_pressure_vs_network" | "sprinkler_pressure_vs_path" | "pump_pressure_vs_network" => &[
             ("section", &["loss_per_m", "length"]),
             ("fitting", &["zeta", "velocity"]),
@@ -728,6 +803,8 @@ fn compute(rule: &KindDef, request: &Request) -> Result<Computed, String> {
         Kind::Simultaneity => crate::piping::simultaneity(request, &inputs),
         Kind::GravityFlow => crate::piping::gravity_flow(request, &inputs),
         Kind::Insulation => crate::piping::insulation(request, &inputs),
+        Kind::BandExcess => crate::levels::band_excess(request, &inputs),
+        Kind::Withstand => withstand(request, &inputs),
     }
 }
 
@@ -850,6 +927,27 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
             (capacity, sum(&devices), Dimension::Number)
         }
         "sprinkler_design_flow" => sprinkler_design_flow(inputs)?,
+        "sprinkler_heads_flow" => sprinkler_heads_flow(inputs)?,
+        // R109: the sum of the drops of the sections from the origin, against the bound alone.
+        "cumulated_voltage_drop" => {
+            let (dimension, drops) = plain_list(inputs, "section", None)?;
+            if !matches!(dimension, Dimension::Voltage | Dimension::Ratio) {
+                return Err("dimension_not_supported:section.1".into());
+            }
+            for (i, d) in drops.iter().enumerate() {
+                if d.is_negative() {
+                    return Err(format!("non_positive_input:section.{}", i + 1));
+                }
+            }
+            (sum(&drops), zero(), dimension)
+        }
+        // R114: the section of a neutral or a protective conductor against the minimum the
+        // deployer's table gives for its circuit, a value a person validated.
+        "conductor_section_vs_table" => (
+            inputs.positive("cross_section", Dimension::Area)?,
+            inputs.positive("minimum_section", Dimension::Area)?,
+            Dimension::Area,
+        ),
         "water_supply_vs_demand" => (
             inputs.read("supply_pressure", Dimension::Pressure)?,
             inputs.read("demand_pressure", Dimension::Pressure)?,
@@ -965,6 +1063,9 @@ fn reference_side(id: &str) -> &'static str {
         "device_rating_vs_design_current" => "design_current",
         "permissible_current_vs_device" => "device_rating",
         "breaking_capacity_vs_short_circuit" => "short_circuit_current",
+        "sprinkler_heads_flow" => "head_group",
+        "cumulated_voltage_drop" => "section",
+        "conductor_section_vs_table" => "minimum_section",
         _ => "network",
     }
 }
@@ -1030,6 +1131,65 @@ fn sprinkler_design_flow(inputs: &Inputs) -> Result<(BigRational, BigRational, D
         demand += inputs.read(&format!("allowance.{i}"), Dimension::VolumeFlow)?;
     }
     Ok((stated, demand, Dimension::VolumeFlow))
+}
+
+/// R111: the stated design flow, or the supply's (A), against the heads in operation, the flow
+/// of one head times their number in each group, plus the allowances of R65 (B). The number of
+/// heads and the flow of one come from the imported rule book or the note, through a person.
+fn sprinkler_heads_flow(inputs: &Inputs) -> Result<(BigRational, BigRational, Dimension), String> {
+    let stated = inputs.read("design_flow", Dimension::VolumeFlow)?;
+    let groups = inputs.count("head_group", false)?;
+    let mut demand = zero();
+    for i in 1..=groups {
+        let flow = inputs.positive(&format!("head_group.{i}.flow"), Dimension::VolumeFlow)?;
+        let name = format!("head_group.{i}.heads");
+        let heads = inputs.positive(&name, Dimension::Number)?;
+        whole(&heads, &name)?;
+        demand += flow * heads;
+    }
+    let allowances = inputs.count("allowance", true)?;
+    for i in 1..=allowances {
+        demand += inputs.read(&format!("allowance.{i}"), Dimension::VolumeFlow)?;
+    }
+    Ok((stated, demand, Dimension::VolumeFlow))
+}
+
+/// R113: the adiabatic check of a conductor during a fault, k^2 S^2 (A) against I^2 t, or
+/// against the let-through energy the protective device's data states (B), plus the margin as a
+/// ratio of B. k is the factor of the conductor's material and insulation from the deployer's
+/// table, through a person; t is read in hours as every duration is, so I^2 t is times 3600.
+fn withstand(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let k = inputs.positive("adiabatic_factor", Dimension::AdiabaticFactor)?;
+    let section = inputs.positive("cross_section", Dimension::Area)?;
+    let energy = match (
+        inputs.map.contains_key("let_through_energy"),
+        inputs.map.contains_key("fault_current"),
+        inputs.map.contains_key("breaking_time"),
+    ) {
+        (true, false, false) => inputs.positive("let_through_energy", Dimension::LetThroughEnergy)?,
+        (false, true, true) => {
+            let current = inputs.positive("fault_current", Dimension::Current)?;
+            let time = inputs.positive("breaking_time", Dimension::Duration)?;
+            &current * &current * time * BigRational::from_integer(BigInt::from(3600))
+        }
+        // Either the energy, or the current and the time; never both, never a part.
+        (true, _, _) => return Err("unexpected_input:fault_current".into()),
+        (false, false, _) => return Err("missing_input:let_through_energy".into()),
+        (false, true, false) => return Err("missing_input:breaking_time".into()),
+    };
+    let (t, relative) = threshold(request, Dimension::LetThroughEnergy)?;
+    let bound = if relative { &energy * (one() + t) } else { &energy + t };
+    let ks = k * section;
+    Ok(Computed {
+        a: &ks * &ks,
+        b: bound,
+        unit: Dimension::LetThroughEnergy.si_unit(),
+        computed: None,
+        ranks: None,
+        shown: None,
+        witnesses: None,
+        interval: None,
+    })
 }
 
 /// A number of devices is a whole number.
@@ -1189,6 +1349,25 @@ fn consistency(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Com
             (power / (density * cp * dt), Dimension::VolumeFlow)
         }
         "heat_loss_consistency" => (heat_loss(inputs)?, Dimension::Power),
+        // R108: rho q |h_in - h_out|, the enthalpies of the air entering and leaving the coil.
+        "coil_enthalpy_consistency" => {
+            let flow = inputs.read("flow", Dimension::VolumeFlow)?;
+            let density = inputs.positive("density", Dimension::Density)?;
+            let h_in = inputs.read("enthalpy_in", Dimension::SpecificEnthalpy)?;
+            let h_out = inputs.read("enthalpy_out", Dimension::SpecificEnthalpy)?;
+            (density * flow * abs_diff(&h_in, &h_out), Dimension::Power)
+        }
+        // R110: (Q / Kv)^2 bar, Kv the flow of the valve under a drop of one bar, written as a
+        // flow (m3/h): the quotient is a pure number and the drop exact.
+        "valve_pressure_drop_consistency" => {
+            let flow = inputs.read("flow", Dimension::VolumeFlow)?;
+            let kv = inputs.positive("kv", Dimension::VolumeFlow)?;
+            let r = flow / kv;
+            (
+                &r * &r * BigRational::from_integer(BigInt::from(100_000)),
+                Dimension::Pressure,
+            )
+        }
         _ => unreachable!("every consistency rule has its formula"),
     };
     let stated = inputs.read("stated", dimension)?;

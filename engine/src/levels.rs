@@ -267,3 +267,42 @@ pub(crate) fn chain(request: &Request, inputs: &Inputs) -> Result<Computed, Stri
         interval: None,
     })
 }
+
+/// R112: each band's sound pressure level against the limit the deployer's NR curve gives for
+/// that band (a value a person validated with its source), both in decibels. A = the largest
+/// excess of a level over its limit, zero when every band is within; B = the threshold, a margin
+/// in decibels, at most (`le` only: a strict comparison would fail on a room within every band
+/// with a margin of zero). The band in excess the most is named by the value shown.
+pub(crate) fn band_excess(request: &Request, inputs: &Inputs) -> Result<Computed, String> {
+    let n = inputs.count("band", false)?;
+    let mut largest = zero();
+    for i in 1..=n {
+        let level_name = format!("band.{i}.level");
+        let limit_name = format!("band.{i}.limit");
+        let l = level(inputs.get(&level_name)?, &level_name, false)?;
+        let m = level(inputs.get(&limit_name)?, &limit_name, false)?;
+        if l > m && &l - &m > largest {
+            largest = &l - &m;
+        }
+    }
+    let q = request
+        .requirement
+        .threshold
+        .as_ref()
+        .ok_or("missing_threshold")?;
+    if fold(&q.unit) != "db" {
+        // A margin over a curve is in unweighted decibels.
+        return Err("dimension_mismatch:threshold".into());
+    }
+    let bound = level(q, "threshold", false)?;
+    Ok(Computed {
+        a: largest,
+        b: bound,
+        unit: "dB",
+        computed: None,
+        ranks: None,
+        shown: None,
+        witnesses: None,
+        interval: None,
+    })
+}
