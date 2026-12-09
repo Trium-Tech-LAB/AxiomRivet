@@ -480,7 +480,21 @@ manages accounts on the **Accounts** screen:
   who asks, by another channel than e-mail, and have the person sign in at once; if the password
   may be known to someone else, disable the account and create a new one instead.
 
-Both actions are written in the audit chain (table `account_action`, with the administrator as
+The same screen lists every project of the deployment by its name and its owner, nothing of its
+content, and lets a deployment administrator pass a project to another account, with a reason:
+for instance when its owner has left and can no longer pass it on from the project's page. The
+new owner is an active account of the organisation that reads every work package of the project
+and neither checks nor approves in it; it becomes an administrator of the project. The
+deployment administrator gains no membership and reads nothing of the project by it, and cannot
+take a project for their own account. Each transfer is kept with both accounts, its author and
+its reason (table `project_owner_change`, insert-only, in the audit chain), and listed on the
+project's page. A project is deleted with the Auth account of its owner: transfer the projects
+an account owns before anything is done to it. An account that left a trace in a project that
+still exists (a work package it created, an assessment, a role it granted, a transfer it made
+or gave up) is then not deleted but disabled: the insert-only tables refuse the deletion Auth
+would cascade to them, and the history keeps the account it names.
+
+Both account actions are written in the audit chain (table `account_action`, with the administrator as
 actor) before Auth is changed, and both end the account's sessions at once: a session opened
 before the reset cannot enrol the new factor, but anyone who signs in with the password after it
 can. An administrator cannot act on their

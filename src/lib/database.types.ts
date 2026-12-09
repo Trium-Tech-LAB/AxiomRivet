@@ -3145,6 +3145,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"project_owner_change": {
+                  Row: {
+                    "author_id": string,"by_deployment_admin": boolean,"created_at": string,"from_user_id": string,"id": string,"project_id": string,"reason": string,"seq": number,"to_user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"by_deployment_admin": boolean,"created_at"?: string,"from_user_id": string,"id"?: string,"project_id": string,"reason": string,"seq"?: never,"to_user_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"by_deployment_admin"?: boolean,"created_at"?: string,"from_user_id"?: string,"id"?: string,"project_id"?: string,"reason"?: string,"seq"?: never,"to_user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_owner_change_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"question": {
                   Row: {
                     "asked_by": Database["public"]['Enums']["question_side"],"author_id": string,"body": string,"created_at": string,"due_on": string,"due_source": Database["public"]['Enums']["due_source"],"entry_id": string | null,"fragment_id": string | null,"id": string,"order_id": string | null,"party_id": string,"passage": string | null,"project_id": string,"seq": number
@@ -5976,6 +5996,9 @@ isOneToOne: false
 "access_level":
 { Args: { "p_project_id": string }; Returns: string
                            },
+"account_active":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "account_full_access":
 { Args: { "p_project_id": string,"p_user_id": string }; Returns: boolean
                            },
@@ -6595,6 +6618,9 @@ isOneToOne: false
 "may_import":
 { Args: { "p_entry_id"?: string,"p_project_id": string,"p_source": string }; Returns: boolean
                            },
+"may_own":
+{ Args: { "p_project_id": string,"p_user_id": string }; Returns: boolean
+                           },
 "member_domains":
 { Args: { "p_project_id": string }; Returns: {
               "domains": (Database["public"]['Enums']["trade_domain"])[],"narrowed": boolean,"user_id": string
@@ -6713,6 +6739,11 @@ isOneToOne: false
 "project_members":
 { Args: { "p_project_id": string }; Returns: {
               "email": string,"granted_at": string,"role": Database["public"]['Enums']["project_role"],"user_id": string
+            }[]
+                           },
+"project_owner_changes":
+{ Args: { "p_project_id": string }; Returns: {
+              "author_email": string,"by_deployment_admin": boolean,"created_at": string,"from_email": string,"id": string,"reason": string,"to_email": string
             }[]
                            },
 "prompt_number":
@@ -7386,6 +7417,14 @@ isOneToOne: false
                            },
 "trade_domain_of":
 { Args: { "p_trade": Database["public"]['Enums']["trade"] }; Returns: Database["public"]['Enums']["trade_domain"]
+                           },
+"transfer_project_ownership":
+{ Args: { "p_project_id": string,"p_reason": string,"p_to": string }; Returns: string
+                           },
+"transferable_projects":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "candidates": Json,"name": string,"owner_email": string,"owner_id": string,"project_id": string
+            }[]
                            },
 "triage_baseline_finding":
 { Args: { "p_comment"?: string,"p_finding_id": string,"p_reason"?: Database["public"]['Enums']["review_dismiss_reason"],"p_requirement_version_id"?: string,"p_status": Database["public"]['Enums']["review_triage"] }; Returns: string

@@ -219,7 +219,16 @@ function Decision({
 }
 
 /** Members and roles; administrators grant roles. */
-export function MembersPanel({ projectId, workflow }: { projectId: string; workflow: Workflow }) {
+export function MembersPanel({
+  projectId,
+  ownerId,
+  workflow,
+}: {
+  projectId: string;
+  /** The owner's administrator role cannot be removed: no button offers it. */
+  ownerId: string;
+  workflow: Workflow;
+}) {
   const t = useT();
   const { act, pending, errorAlert } = useAction(refusalKey);
   // A click before hydration would be lost.
@@ -237,8 +246,16 @@ export function MembersPanel({ projectId, workflow }: { projectId: string; workf
             data-testid="member-role"
           >
             {m.email} — {t(`workflow.roles.${m.role}`)}
+            {m.user_id === ownerId && m.role === "administrator" && (
+              <span className="text-muted-foreground" data-testid="member-owner">
+                {t("workflow.owner")}
+              </span>
+            )}
             {has(workflow, "administrator") &&
-              !(m.user_id === workflow.userId && m.role === "administrator") && (
+              !(
+                (m.user_id === workflow.userId || m.user_id === ownerId) &&
+                m.role === "administrator"
+              ) && (
                 <Button
                   size="sm"
                   variant="ghost"

@@ -330,6 +330,38 @@ export const fr: Messages = {
       enrolFailed: "Le second facteur n'a pas pu être configuré. Rechargez la page pour réessayer.",
     },
   },
+  ownership: {
+    title: "Propriétaire du projet",
+    intro:
+      "Le propriétaire gère les membres du projet et peut le transmettre à un autre compte de l'organisation qui a un accès complet et ne tient aucun rôle de vérification ou d'approbation sur ce projet. Le nouveau propriétaire devient administrateur du projet ; vous restez membre avec vos rôles. Le transfert et son motif sont inscrits au journal d'audit.",
+    formLabel: "Transmettre le projet {name} à un autre compte",
+    owner: "Propriétaire actuel : {email}",
+    newOwner: "Nouveau propriétaire",
+    choose: "Choisir un compte",
+    reason: "Motif",
+    transfer: "Transférer la propriété",
+    confirm:
+      "Transmettre le projet {name} à {email} ? Seul le nouveau propriétaire ou un administrateur du déploiement pourra revenir en arrière.",
+    none: "Aucun autre compte ne peut recevoir ce projet : le nouveau propriétaire doit avoir un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+    history: "Changements de propriétaire",
+    change: "{date} : de {from} à {to}, par {author}. Motif : {reason}",
+    changeByAdmin:
+      "{date} : de {from} à {to}, par {author} en tant qu'administrateur du déploiement. Motif : {reason}",
+    adminTitle: "Propriétaires des projets",
+    adminIntro:
+      "Un administrateur du déploiement peut transmettre n'importe quel projet à un autre compte, par exemple quand son propriétaire est parti. Vous ne voyez que le nom de chaque projet et son propriétaire, pas son contenu. Chaque transfert et son motif sont inscrits au journal d'audit.",
+    project: "Projet",
+    chooseProject: "Choisir un projet",
+    projectOption: "{name} (propriétaire : {email})",
+    noProject: "Aucun projet pour l'instant.",
+    errors: {
+      forbidden:
+        "Seul le propriétaire du projet ou un administrateur du déploiement le transfère, et jamais au compte qui le possède déjà.",
+      notEligible:
+        "Ce compte ne peut pas recevoir le projet : il lui faut un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+      invalid: "Le transfert a été refusé. Donnez un motif et choisissez un compte de la liste.",
+    },
+  },
   accounts: {
     title: "Comptes",
     intro:
@@ -1360,6 +1392,7 @@ export const fr: Messages = {
       sign: "Signer l'accusé",
     },
     members: "Membres et rôles",
+    owner: "(propriétaire du projet)",
     email: "E-mail du compte",
     role: "Rôle",
     revoke: "Retirer",
