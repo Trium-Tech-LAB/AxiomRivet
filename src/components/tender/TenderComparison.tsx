@@ -142,11 +142,25 @@ function PairRow({
   );
 }
 
-function Side({ finding, side }: { finding: Finding; side: "tender" | "baseline" }) {
+/** The passages one side of a finding cites, each under the name of its piece. */
+export function Side({
+  finding,
+  side,
+  absent,
+}: {
+  finding: Pick<Finding, "sources" | "detail">;
+  side: "tender" | "baseline";
+  /** What to say when the finding cites nothing on this side. */
+  absent?: string;
+}) {
   const t = useT();
   const sources = finding.sources.filter((s) => s.side === side);
   if (sources.length === 0)
-    return <span className="text-muted-foreground">{t("tender.comparison.findings.absent")}</span>;
+    return (
+      <span className="text-muted-foreground">
+        {absent ?? t("tender.comparison.findings.absent")}
+      </span>
+    );
   const unmatched = finding.detail[`${side}_fragments`];
   const more = typeof unmatched === "number" ? unmatched - sources.length : 0;
   return (
@@ -189,9 +203,7 @@ function FindingRow({ finding }: { finding: Finding }) {
     <tr className="border-t align-top" data-testid="tender-finding" data-kind={finding.kind}>
       <td className="px-3 py-2">
         <div className="flex flex-col gap-1">
-          <span className="font-medium">
-            {t(`tender.comparison.findings.kinds.${finding.kind}`)}
-          </span>
+          <span className="font-medium">{t(`tender.findingKinds.${finding.kind}`)}</span>
           {typeof detail.article === "string" && (
             <span className="text-xs text-muted-foreground">
               {t("tender.comparison.findings.article", { article: detail.article })}
