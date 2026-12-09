@@ -88,6 +88,9 @@ tables of NF C 15-100 and any other protected text are imported per deployment (
 invented tables under invented references.
 Release 1.3.0 (2026-12-07), the first public release, holds 1.3 and the 1.2 audit fixes, on
 fabricated data, with its limits stated in [releases/1.3.0.md](releases/1.3.0.md).
+Release 1.8.0 holds 1.4 to 1.8, the corrections after the audit of 1.7 (R106 to R114 included)
+and R94, the first step of 1.9, on fabricated data, with its limits stated in
+[releases/1.8.0.md](releases/1.8.0.md).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
