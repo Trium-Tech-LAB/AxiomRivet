@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { saveMapping } from "@/lib/comments/mapping.server";
-import { newUser, serviceClient, storedAt } from "./helpers";
+import { newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 import {
   deposit,
   event,
@@ -162,6 +162,27 @@ describe("review of the register (R10)", () => {
     expect((await stateOf(t.owner.db, unmapped)).step).toBe("code");
     expect((await code(t.owner.db, unmapped, "VSO")).error).toBeNull();
     expect((await stateOf(t.owner.db, unmapped)).step).toBe("done");
+  });
+
+  it("counts the cycle a code entered by a person calls for", async () => {
+    const t = await registerTeam();
+    await must(
+      t.owner.db
+        .from("review_code_meaning")
+        .insert({ project_id: t.projectId, code: "VAR", meaning: "resubmit" })
+        .select("id"),
+    );
+    const entryId = await newEntry(t.owner.db, t.projectId, "REV-025", { kind: "drawing" });
+    await deposit(t, entryId, "A");
+    await importReturn(t.owner.db, t.projectId, "REV-025", "A", null, []);
+    const cycles = () =>
+      ownerSql(`select value from public.duration_observation_rows('${t.projectId}', current_date)
+        where duration = 'review_cycles' and source_id = '${entryId}'`).trim();
+    // One index deposited, and nothing read of its return yet.
+    expect(cycles()).toBe("1");
+    await must(t.owner.db.rpc("record_return_code", { p_entry_id: entryId, p_code: "VAR" }));
+    // The entered code reads as "to resubmit": one more index is to come.
+    expect(cycles()).toBe("2");
   });
 
   it("records a deposit and a visa in the audit trail", async () => {

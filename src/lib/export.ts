@@ -12,14 +12,20 @@ export const exportResponseSheet = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
-    const { bytes, withheld } = await buildResponseExport(supabase, data.projectId, locale);
+    const { bytes, withheld, written } = await buildResponseExport(
+      supabase,
+      data.projectId,
+      locale,
+    );
     const open = await repliesToRecord(supabase, data.projectId);
+    const sent = new Set(written);
     return {
       fileName: `${translate(locale, "export.fileNameStem")}.xlsx`,
       base64: Buffer.from(bytes).toString("base64"),
-      // The validated replies this export wrote, still open in the follow-up: one it withheld
-      // was not sent, and is not proposed as answered.
-      toRecord: open.filter((id) => !withheld.includes(id)),
+      // The validated replies this export wrote, still open in the follow-up. One it withheld
+      // was not sent, nor one validated after the file read its remarks: neither is proposed
+      // as answered.
+      toRecord: open.filter((id) => sent.has(id)),
       withheld: withheld.length,
     };
   });

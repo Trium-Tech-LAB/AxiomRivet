@@ -34,11 +34,14 @@ describe("the tender file in the source", () => {
   });
 
   it("is read by no module but its own", () => {
+    // The catalogs label the states and counts of R87, whose identifiers end in `_tender`: those
+    // keys are set aside, anything else a catalog would name is still caught.
+    const labels = /\b[a-z_]*(only_in|unmatched)_tender\b/g;
     const naming = files
       .filter((f) => !OWN.some((rule) => rule.test(f.name)) && !ALLOWED.has(f.name))
       .filter((f) =>
-        /tender_(piece|fragment|reader)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|lib\/tender\//.test(
-          f.text,
+        /tender_(piece|fragment|reader|pair|reading|finding)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|lib\/tender\//.test(
+          /^i18n\/[a-z]+\.ts$/.test(f.name) ? f.text.replace(labels, "") : f.text,
         ),
       )
       .map((f) => f.name);
